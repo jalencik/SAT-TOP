@@ -1,3 +1,7 @@
+# SAT TOP
+
+Digital SAT practice platform for Uzbek students. See `CLAUDE.md` for the rules this project is built under.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
