@@ -1,0 +1,60 @@
+"use client";
+
+import { useState } from "react";
+import { quickAddWord } from "@/lib/vocabulary";
+
+export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [word, setWord] = useState("");
+  const [state, setState] = useState<"idle" | "saving" | "done">("idle");
+
+  if (!open) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!word.trim()) return;
+    setState("saving");
+    await quickAddWord(word);
+    setState("done");
+    setTimeout(() => {
+      setWord("");
+      setState("idle");
+      onClose();
+    }, 900);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+      <div className="w-full max-w-sm rounded-[2px] border border-divider bg-surface p-6">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-heading text-lg text-text">Add a word</h2>
+          <button onClick={onClose} className="min-h-11 min-w-11 text-text-2 hover:text-text" aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {state === "done" ? (
+          <p className="py-4 text-center text-text">Added to your vocabulary.</p>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <input
+              autoFocus
+              value={word}
+              onChange={(e) => setWord(e.target.value)}
+              placeholder="Type the word you didn't understand"
+              className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
+            />
+            <button
+              type="submit"
+              disabled={state === "saving" || !word.trim()}
+              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-text disabled:opacity-60"
+            >
+              {state === "saving" ? "Adding…" : "Add"}
+            </button>
+            <p className="text-xs text-text-3">
+              You&apos;ll fill in the definition later from your Vocabulary page.
+            </p>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -37,10 +37,21 @@ function mapWordRow(row: WordRow): VocabularyWord {
   };
 }
 
-// TODO(phase2): once the question screen's "collect a word" control merges,
-// have it call addWord too (word only, definition/example left blank for
-// the student to fill in from this page later) instead of only wiring up
-// through this page's Activate form.
+// The question screen's collect-word control (Phase 2) calls this instead of
+// addWord - just the word, no definition yet. The student fills that in
+// later from the vocabulary page, same row, via updateDefinition below.
+export async function quickAddWord(word: string): Promise<void> {
+  const trimmed = word.trim();
+  if (!trimmed) return;
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("vocabulary_words")
+    .insert({ user_id: userId, word: trimmed, definition: "" });
+  if (error) throw error;
+  revalidatePath("/vocabulary");
+}
+
 export async function addWord(formData: FormData): Promise<void> {
   const userId = await getCurrentUserId();
   const word = String(formData.get("word") ?? "").trim();

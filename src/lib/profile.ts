@@ -1,5 +1,9 @@
+"use server";
+
 import { currentUser } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getCurrentUserId } from "@/lib/current-user";
 
 export type Profile = {
   id: string;
@@ -7,6 +11,7 @@ export type Profile = {
   name: string | null;
   avatarUrl: string | null;
   role: "member" | "admin";
+  examDate: string | null;
 };
 
 // No Clerk webhook to configure: every /app request upserts the signed-in
@@ -40,9 +45,30 @@ export async function syncCurrentProfile(): Promise<Profile> {
       { id: user.id, email, name, avatar_url: avatarUrl, role, updated_at: new Date().toISOString() },
       { onConflict: "id" }
     )
-    .select("id, email, name, avatar_url, role")
+    .select("id, email, name, avatar_url, role, exam_date")
     .single();
   if (error) throw error;
 
-  return { id: data.id, email: data.email, name: data.name, avatarUrl: data.avatar_url, role: data.role };
+  return {
+    id: data.id,
+    email: data.email,
+    name: data.name,
+    avatarUrl: data.avatar_url,
+    role: data.role,
+    examDate: data.exam_date,
+  };
+}
+
+// Student-set target SAT date, shown as a countdown on the Dashboard. Not
+// tied to any real registration system - just a personal goal-post.
+export async function setExamDate(examDate: string | null): Promise<void> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ exam_date: examDate, updated_at: new Date().toISOString() })
+    .eq("id", userId);
+  if (error) throw error;
+  revalidatePath("/app");
+  revalidatePath("/app/profile");
 }

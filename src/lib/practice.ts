@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 export type Section = "math" | "rw";
 export type Difficulty = "E" | "M" | "H";
@@ -23,20 +24,23 @@ export type DomainGroup = {
 export async function getFilterTree(userId: string, section: Section): Promise<DomainGroup[]> {
   const supabase = createServerSupabaseClient();
 
-  const [{ data: questions, error: qErr }, { data: attempts, error: aErr }] = await Promise.all([
-    supabase.from("questions").select("id, domain, skill").eq("section", section),
-    supabase
-      .from("question_attempts")
-      .select("question_id, is_correct, answered_at")
-      .eq("user_id", userId),
+  const [questions, attempts] = await Promise.all([
+    fetchAllRows<{ id: string; domain: string; skill: string }>((from, to) =>
+      supabase.from("questions").select("id, domain, skill").eq("section", section).range(from, to)
+    ),
+    fetchAllRows<{ question_id: string; is_correct: boolean | null; answered_at: string | null }>((from, to) =>
+      supabase
+        .from("question_attempts")
+        .select("question_id, is_correct, answered_at")
+        .eq("user_id", userId)
+        .range(from, to)
+    ),
   ]);
-  if (qErr) throw qErr;
-  if (aErr) throw aErr;
 
-  const attemptByQuestion = new Map((attempts ?? []).map((a) => [a.question_id, a]));
+  const attemptByQuestion = new Map(attempts.map((a) => [a.question_id, a]));
 
   const domains = new Map<string, Map<string, { total: number; solved: number; correct: number }>>();
-  for (const q of questions ?? []) {
+  for (const q of questions) {
     if (!domains.has(q.domain)) domains.set(q.domain, new Map());
     const skills = domains.get(q.domain)!;
     if (!skills.has(q.skill)) skills.set(q.skill, { total: 0, solved: 0, correct: 0 });

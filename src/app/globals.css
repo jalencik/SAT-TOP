@@ -38,3 +38,33 @@ body {
   background: var(--color-canvas);
   color: var(--color-text);
 }
+
+/* Question/passage text is not brand typography - build spec: 18px/1.65,
+   max ~72 characters per line. Readability over personality inside the
+   exam. Covers raw HTML from stem_html/stimulus_html/rationale_html
+   (paragraphs, native MathML, inline SVG figures, tables). */
+.prose-question {
+  font-size: 18px;
+  line-height: 1.65;
+  max-width: 72ch;
+}
+.prose-question p {
+  margin-bottom: 0.75em;
+}
+.prose-question table {
+  border-collapse: collapse;
+  margin: 0.75em 0;
+}
+.prose-question table td,
+.prose-question table th {
+  border: 1px solid var(--color-divider);
+  padding: 0.4em 0.75em;
+}
+.prose-question svg,
+.prose-question img {
+  max-width: 100%;
+  height: auto;
+}
+.prose-question math {
+  font-size: 1em;
+}
