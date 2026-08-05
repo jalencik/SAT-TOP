@@ -6,11 +6,17 @@ export function Footer() {
     <footer className="border-t border-divider bg-canvas px-6 py-10 sm:px-10 lg:px-16">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-text-2">
-            <Link href="/privacy" className="hover:text-text">
+          <div className="flex flex-wrap gap-x-4 text-sm text-text-2">
+            <Link
+              href="/privacy"
+              className="flex min-h-[44px] items-center hover:text-text"
+            >
               Privacy policy
             </Link>
-            <Link href="/terms" className="hover:text-text">
+            <Link
+              href="/terms"
+              className="flex min-h-[44px] items-center hover:text-text"
+            >
               Terms
             </Link>
           </div>
