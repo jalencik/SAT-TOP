@@ -18,6 +18,11 @@
   --color-yellow: #ffc53d;
   --color-green: #3dd68c;
   --color-red: #ff6b6b;
+  /* the build spec's 4-tier skill-progress color (0-32 red / 33-64 orange /
+     65-85 yellow / 86-100 green) needs a 5th token CLAUDE.md's original
+     palette didn't list - chosen to match the same passing contrast ratio
+     pattern as the others (7.2:1 on canvas, same family as --color-red). */
+  --color-orange: #ff9142;
 
   --radius-control: 2px;
 }
