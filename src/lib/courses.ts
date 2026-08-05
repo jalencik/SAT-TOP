@@ -84,3 +84,32 @@ export function buildEnrollUrl(course: Pick<Course, "title">): string {
   const message = `Salom! "${course.title}" kursiga yozilmoqchiman.`;
   return `https://t.me/SAT_Top_admin?text=${encodeURIComponent(message)}`;
 }
+
+export type CourseChapter = {
+  id: string;
+  label: string;
+  startTimeSec: number;
+};
+
+type CourseChapterRow = {
+  id: string;
+  label: string;
+  start_time_sec: number;
+};
+
+export async function getChaptersForCourse(
+  courseId: string
+): Promise<CourseChapter[]> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("course_chapters")
+    .select("id, label, start_time_sec")
+    .eq("course_id", courseId)
+    .order("sort_order", { ascending: true });
+  if (error) throw error;
+  return (data as CourseChapterRow[]).map((row) => ({
+    id: row.id,
+    label: row.label,
+    startTimeSec: row.start_time_sec,
+  }));
+}
