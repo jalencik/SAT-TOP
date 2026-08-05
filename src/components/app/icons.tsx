@@ -22,6 +22,24 @@ export function HomeIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function FlameIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12 3c.6 3.2 2.4 4.3 3.9 6a7 7 0 1 1-11.2 5.6c0-2.6 1.3-4.3 2.8-5.8.4 1 1 1.7 1.9 2.1C9.2 8 10 5.4 12 3Z" />
+    </svg>
+  );
+}
+
+export function TargetIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function BookIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>

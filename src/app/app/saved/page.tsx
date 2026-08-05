@@ -4,7 +4,6 @@ import { SavedIcon } from "@/components/app/icons";
 
 export default async function SavedPage() {
   const items = await getSavedQuestions();
-  const ids = items.map((q) => q.id).join(",");
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -22,7 +21,7 @@ export default async function SavedPage() {
       ) : (
         <div className="mt-6 flex flex-col gap-3">
           {items.map((item, i) => (
-            <QuestionListCard key={item.id} item={item} href={`/app/practice?ids=${ids}&start=${i}`} />
+            <QuestionListCard key={item.id} item={item} href={`/app/practice?source=saved&start=${i}`} />
           ))}
         </div>
       )}

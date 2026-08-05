@@ -35,5 +35,5 @@ export default async function PracticePage({
     );
   }
 
-  return <QuestionScreen questionIds={ids} />;
+  return <QuestionScreen questionIds={ids} returnHref={`/app/question-bank/${section}`} />;
 }

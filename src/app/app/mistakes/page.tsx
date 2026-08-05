@@ -4,7 +4,6 @@ import { MistakesIcon } from "@/components/app/icons";
 
 export default async function MistakesPage() {
   const items = await getMistakeQuestions();
-  const ids = items.map((q) => q.id).join(",");
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -20,7 +19,7 @@ export default async function MistakesPage() {
       ) : (
         <div className="mt-6 flex flex-col gap-3">
           {items.map((item, i) => (
-            <QuestionListCard key={item.id} item={item} href={`/app/practice?ids=${ids}&start=${i}`} />
+            <QuestionListCard key={item.id} item={item} href={`/app/practice?source=mistakes&start=${i}`} />
           ))}
         </div>
       )}
