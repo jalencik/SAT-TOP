@@ -89,6 +89,29 @@ loop (`npm run typecheck && npm run lint && npm run build`) after every step, pa
 output, commit after every green loop. When a change touches the database, also run
 `npm run verify-bank`.
 
+## When you think you're done — run this self-review before saying so
+
+Paste this to yourself and act on it honestly. Report first, don't fix in the same pass:
+
+```
+This phase is finished. Act as a reviewer who did not write this code
+and is looking for reasons to reject it.
+
+1. Run typecheck, lint, build and verify-bank. Paste all output.
+2. List every button, link and form added in this phase. For each, say
+   whether it actually does something or is currently dead.
+3. Find every place a student could lose typed input by refreshing,
+   going back, or switching tabs.
+4. Find every clickable element smaller than 44x44 pixels.
+5. Find every hardcoded number, date or statistic in the UI.
+6. Name the three most likely ways this phase breaks in production.
+7. Tell me one thing you would remove to make this simpler.
+
+Do not fix anything yet. Just report. I will choose what to fix.
+```
+
 ## When you're done
-Push: `git push -u origin phase6-8-vocab-video`. Tell the user it's ready for review —
-don't merge it yourself.
+Push: `git push -u origin phase6-8-vocab-video`. **Do not merge into `development`
+yourself, and do not delete or `git worktree remove` this folder yourself** — tell the
+user (or the orchestrating session) it's ready, and let that happen from the main repo
+folder after review.
