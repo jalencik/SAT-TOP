@@ -141,7 +141,27 @@ type Row = {
   detailed: string;
 };
 
-async function mapModernRow(row: Row, det: any): Promise<NormalizedQuestion> {
+type ModernDetail = {
+  type: string;
+  stem: string | null;
+  stimulus?: string | null;
+  rationale: string | null;
+  answerOptions?: { id: string; content: string }[];
+  correct_answer: string[];
+};
+
+type LegacyDetail = {
+  prompt?: string | null;
+  body?: string | null;
+  answer: {
+    style: string;
+    rationale: string;
+    correct_choice?: string;
+    choices: Record<string, { body: string }>;
+  };
+};
+
+async function mapModernRow(row: Row, det: ModernDetail): Promise<NormalizedQuestion> {
   const type = String(det.type).trim().toLowerCase();
   if (type !== "mcq" && type !== "spr") throw new Error(`Unexpected modern type "${det.type}" on ${row.uId}`);
 
@@ -183,7 +203,7 @@ async function mapModernRow(row: Row, det: any): Promise<NormalizedQuestion> {
   };
 }
 
-async function mapLegacyRow(row: Row, det: any): Promise<NormalizedQuestion> {
+async function mapLegacyRow(row: Row, det: LegacyDetail): Promise<NormalizedQuestion> {
   const style = det.answer?.style;
   if (style !== "Multiple Choice" && style !== "SPR") {
     throw new Error(`Unexpected legacy answer.style "${style}" on ${row.uId}`);
@@ -276,9 +296,12 @@ async function main() {
 
   let processed = 0;
   for (const row of toImport) {
-    const det = JSON.parse(row.detailed);
+    const det: unknown = JSON.parse(row.detailed);
+    const isLegacy = Boolean((det as { item_id?: string }).item_id);
     try {
-      const q = det.item_id ? await mapLegacyRow(row, det) : await mapModernRow(row, det);
+      const q = isLegacy
+        ? await mapLegacyRow(row, det as LegacyDetail)
+        : await mapModernRow(row, det as ModernDetail);
       normalized.push(q);
     } catch (err) {
       rowFailures.push({ uId: row.uId, error: (err as Error).message });
