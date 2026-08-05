@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "verify-bank": "tsx scripts/verify-bank.ts"
+    "verify-bank": "tsx scripts/verify-bank.ts",
+    "verify-past-papers": "tsx scripts/verify-past-papers.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.1",

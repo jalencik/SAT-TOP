@@ -1,0 +1,637 @@
+{
+  "paper": { "id": "2017-01-usa", "year": 2017, "month": 1, "region": "USA", "title": "January 2017 USA" },
+  "section": { "id": "2017-01-usa-math", "section": "math", "source_page_start": 40, "source_page_end": 65 },
+  "questions": [
+    {
+      "position": 1,
+      "stem_html": "<math display=\"block\"><mrow><mn>3</mn><mi>x</mi><mo>+</mo><mi>x</mi><mo>+</mo><mi>x</mi><mo>+</mo><mi>x</mi><mo>−</mo><mn>3</mn><mo>−</mo><mn>2</mn><mo>=</mo><mn>7</mn><mo>+</mo><mi>x</mi><mo>+</mo><mi>x</mi></mrow></math><p>In the equation above, what is the value of <i>x</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mo>−</mo><mfrac><mn>5</mn><mn>7</mn></mfrac></mrow></math>" },
+        { "label": "B", "html": "<math><mn>1</mn></math>" },
+        { "label": "C", "html": "<math><mfrac><mn>12</mn><mn>7</mn></mfrac></math>" },
+        { "label": "D", "html": "<math><mn>3</mn></math>" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Combining like terms on each side of the given equation yields 6x − 5 = 7 + 2x. Adding 5 to both sides of 6x − 5 = 7 + 2x and subtracting 2x from both sides yields 4x = 12. Dividing both sides of 4x = 12 by 4 yields x = 3.</p><p>Choices A, B, and C are incorrect because substituting those values into the equation 3x + x + x + x − 3 − 2 = 7 + x + x will result in a false statement. For example, in choice B, substituting 1 for x in the equation would give 3(1) + 1 + 1 + 1 – 3 – 2 = 7 + 1 + 1, which yields the false statement 1 = 9; therefore, x cannot equal 1.</p>"
+    },
+    {
+      "position": 2,
+      "stem_html": "<svg viewBox=\"0 0 260 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><line x1=\"40\" y1=\"170\" x2=\"40\" y2=\"20\" stroke=\"black\"/><line x1=\"40\" y1=\"170\" x2=\"240\" y2=\"170\" stroke=\"black\"/><polyline points=\"40,170 100,20\" stroke=\"black\" fill=\"none\" stroke-width=\"2\"/><text x=\"36\" y=\"14\" font-size=\"11\">d</text><text x=\"244\" y=\"174\" font-size=\"11\">m</text><text x=\"10\" y=\"60\" font-size=\"10\">7</text><text x=\"10\" y=\"100\" font-size=\"10\">4</text><text x=\"10\" y=\"166\" font-size=\"10\">0</text><text x=\"55\" y=\"185\" font-size=\"10\">2</text><text x=\"95\" y=\"185\" font-size=\"10\">3.5</text><text x=\"-70\" y=\"100\" font-size=\"10\" transform=\"rotate(-90 20 100)\">Distance traveled (feet)</text><text x=\"120\" y=\"195\" font-size=\"10\">Time (minutes)</text></svg><p>The graph above shows the distance traveled <i>d</i>, in feet, by a product on a conveyor belt <i>m</i> minutes after the product is placed on the belt. The line passes through the origin and through (2, 4). Which of the following equations correctly relates <i>d</i> and <i>m</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>d</mi><mo>=</mo><mn>2</mn><mi>m</mi></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>d</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>m</mi></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>d</mi><mo>=</mo><mi>m</mi><mo>+</mo><mn>2</mn></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>d</mi><mo>=</mo><mn>2</mn><mi>m</mi><mo>+</mo><mn>2</mn></mrow></math>" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>The line passes through the origin. Therefore, this is a relationship of the form d = km, where k is a constant representing the slope of the graph. To find the value of k, choose a point (m, d) on the graph of the line other than the origin and substitute the values of m and d into the equation. For example, if the point (2, 4) is chosen, then 4 = k(2), and k = 2. Therefore, the equation of the line is d = 2m.</p><p>Choice B is incorrect and may result from calculating the slope of the line as the change in time over the change in distance traveled instead of the change in distance traveled over the change in time. Choices C and D are incorrect because each of these equations represents a line with a d-intercept of 2. However, the graph shows a line with a d-intercept of 0.</p>"
+    },
+    {
+      "position": 3,
+      "stem_html": "<math display=\"block\"><mrow><mi>E</mi><mo>=</mo><mfrac><mrow><mi>O</mi><mo>+</mo><mn>4</mn><mi>M</mi><mo>+</mo><mi>P</mi></mrow><mn>6</mn></mfrac></mrow></math><p>The formula above is often used by project managers to compute <i>E</i>, the estimated time to complete a job, where <i>O</i> is the shortest completion time, <i>P</i> is the longest completion time, and <i>M</i> is the most likely completion time. Which of the following correctly gives <i>P</i> in terms of <i>E</i>, <i>O</i>, and <i>M</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>P</mi><mo>=</mo><mn>6</mn><mi>E</mi><mo>−</mo><mi>O</mi><mo>−</mo><mn>4</mn><mi>M</mi></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>P</mi><mo>=</mo><mo>−</mo><mn>6</mn><mi>E</mi><mo>+</mo><mi>O</mi><mo>+</mo><mn>4</mn><mi>M</mi></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>P</mi><mo>=</mo><mfrac><mrow><mi>O</mi><mo>+</mo><mn>4</mn><mi>M</mi><mo>+</mo><mi>E</mi></mrow><mn>6</mn></mfrac></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>P</mi><mo>=</mo><mfrac><mrow><mi>O</mi><mo>+</mo><mn>4</mn><mi>M</mi><mo>−</mo><mi>E</mi></mrow><mn>6</mn></mfrac></mrow></math>" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Multiplying both sides of the equation by 6 results in 6E = O + 4M + P. Then, subtracting O + 4M from both sides of 6E = O + 4M + P gives P = 6E − O – 4M.</p><p>Choice B is incorrect. This choice may result from solving for −P instead of for P. Choice C is incorrect and may result from transposing P with E in the given equation rather than solving for P. Choice D is incorrect and may result from transposing P with E and changing the sign of E rather than solving for P.</p>"
+    },
+    {
+      "position": 4,
+      "stem_html": "<svg viewBox=\"0 0 300 220\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:300px\"><polygon points=\"70,90 220,220 45,220\" fill=\"none\" stroke=\"black\"/><line x1=\"70\" y1=\"90\" x2=\"120\" y2=\"220\" stroke=\"black\"/><text x=\"58\" y=\"85\" font-size=\"12\">S</text><text x=\"75\" y=\"115\" font-size=\"11\">31°</text><text x=\"124\" y=\"205\" font-size=\"12\">T</text><text x=\"128\" y=\"195\" font-size=\"11\">114°</text><text x=\"25\" y=\"225\" font-size=\"12\">R</text><text x=\"60\" y=\"215\" font-size=\"10\">x°</text><text x=\"92\" y=\"215\" font-size=\"11\">V</text><text x=\"224\" y=\"225\" font-size=\"12\">U</text></svg><p>In the figure above, <i>RT</i> = <i>TU</i>. What is the value of <i>x</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "72" },
+        { "label": "B", "html": "66" },
+        { "label": "C", "html": "64" },
+        { "label": "D", "html": "58" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Since RT = TU, it follows that △RTU is an isosceles triangle with base RU. Therefore, ∠TRU and ∠TUR are the base angles of an isosceles triangle and are congruent. Let the measures of both ∠TRU and ∠TUR be t°. According to the triangle sum theorem, the sum of the measures of the three angles of a triangle is 180°. Therefore, 114° + 2t° = 180°, so t = 33.</p><p>Note that ∠TUR is the same angle as ∠SUV. Thus, the measure of ∠SUV is 33°. According to the triangle exterior angle theorem, an external angle of a triangle is equal to the sum of the opposite interior angles. Therefore, x° is equal to the sum of the measures of ∠VSU and ∠SUV; that is, 31° + 33° = 64°. Thus, the value of x is 64.</p><p>Choice B is incorrect. This is the measure of ∠STR, but ∠STR is not congruent to ∠SVR. Choices A and D are incorrect and may result from a calculation error.</p>"
+    },
+    {
+      "position": 5,
+      "stem_html": "<p>The width of a rectangular dance floor is <i>w</i> feet. The length of the floor is 6 feet longer than its width. Which of the following expresses the perimeter, in feet, of the dance floor in terms of <i>w</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mn>2</mn><mi>w</mi><mo>+</mo><mn>6</mn></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mn>4</mn><mi>w</mi><mo>+</mo><mn>12</mn></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><msup><mi>w</mi><mn>2</mn></msup><mo>+</mo><mn>6</mn></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><msup><mi>w</mi><mn>2</mn></msup><mo>+</mo><mn>6</mn><mi>w</mi></mrow></math>" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>It is given that the width of the dance floor is w feet. The length is 6 feet longer than the width; therefore, the length of the dance floor is w + 6. So the perimeter is w + w + (w + 6) + (w + 6) = 4w + 12.</p><p>Choice A is incorrect because it is the sum of one length and one width, which is only half the perimeter. Choice C is incorrect and may result from using the formula for the area instead of the formula for the perimeter and making a calculation error. Choice D is incorrect because this is the area, not the perimeter, of the dance floor.</p>"
+    },
+    {
+      "position": 6,
+      "stem_html": "<math display=\"block\"><mtable><mtr><mtd><mi>y</mi><mo>&gt;</mo><mn>2</mn><mi>x</mi><mo>−</mo><mn>1</mn></mtd></mtr><mtr><mtd><mn>2</mn><mi>x</mi><mo>&gt;</mo><mn>5</mn></mtd></mtr></mtable></math><p>Which of the following consists of the <i>y</i>-coordinates of all the points that satisfy the system of inequalities above?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>y</mi><mo>&gt;</mo><mn>6</mn></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>y</mi><mo>&gt;</mo><mn>4</mn></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>y</mi><mo>&gt;</mo><mfrac><mn>5</mn><mn>2</mn></mfrac></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>y</mi><mo>&gt;</mo><mfrac><mn>3</mn><mn>2</mn></mfrac></mrow></math>" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Subtracting the same number from each side of an inequality gives an equivalent inequality. Hence, subtracting 1 from each side of the inequality 2x > 5 gives 2x − 1 > 4. So the given system of inequalities is equivalent to the system of inequalities y > 2x − 1 and 2x − 1 > 4, which can be rewritten as y > 2x − 1 > 4. Using the transitive property of inequalities, it follows that y > 4.</p><p>Choice A is incorrect because there are points with a y-coordinate less than 6 that satisfy the given system of inequalities. For example, (3, 5.5) satisfies both inequalities. Choice C is incorrect. This may result from solving the inequality 2x > 5 for x, then replacing x with y. Choice D is incorrect because this inequality allows y-values that are not the y-coordinate of any point that satisfies both inequalities.</p>"
+    },
+    {
+      "position": 7,
+      "stem_html": "<math display=\"block\"><mrow><msqrt><mrow><mn>2</mn><mi>x</mi><mo>+</mo><mn>6</mn></mrow></msqrt><mo>+</mo><mn>4</mn><mo>=</mo><mi>x</mi><mo>+</mo><mn>3</mn></mrow></math><p>What is the solution set of the equation above?</p>",
+      "choices": [
+        { "label": "A", "html": "{−1}" },
+        { "label": "B", "html": "{5}" },
+        { "label": "C", "html": "{−1, 5}" },
+        { "label": "D", "html": "{0, −1, 5}" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Subtracting 4 from both sides of √(2x + 6) + 4 = x + 3 isolates the radical expression on the left side of the equation as follows: √(2x + 6) = x – 1. Squaring both sides yields 2x + 6 = x² − 2x + 1, which can be rewritten as the quadratic equation x² – 4x – 5 = 0, or (x – 5)(x + 1) = 0. It follows that 5 and –1 are the solutions to the quadratic equation. However, the solutions must be verified by checking whether 5 and –1 satisfy the original equation. When x = −1, the original equation gives √4 + 4 = 2, or 6 = 2, which is false. Therefore, −1 does not satisfy the original equation. When x = 5, the original equation gives √16 + 4 = 8, or 8 = 8, which is true. Therefore, x = 5 is the only solution to the original equation, and so the solution set is {5}.</p><p>Choices A, C, and D are incorrect because each of these sets contains at least one value that results in a false statement when substituted into the given equation.</p>"
+    },
+    {
+      "position": 8,
+      "stem_html": "<math display=\"block\"><mtable><mtr><mtd><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msup><mi>x</mi><mn>3</mn></msup><mo>−</mo><mn>9</mn><mi>x</mi></mtd></mtr><mtr><mtd><mi>g</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msup><mi>x</mi><mn>2</mn></msup><mo>−</mo><mn>2</mn><mi>x</mi><mo>−</mo><mn>3</mn></mtd></mtr></mtable></math><p>Which of the following expressions is equivalent to <math><mfrac><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow><mrow><mi>g</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mfrac></math>, for <i>x</i> &gt; 3?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mfrac><mn>1</mn><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></mfrac></math>" },
+        { "label": "B", "html": "<math><mfrac><mrow><mi>x</mi><mo>+</mo><mn>3</mn></mrow><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></mfrac></math>" },
+        { "label": "C", "html": "<math><mfrac><mrow><mi>x</mi><mo>(</mo><mi>x</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></mfrac></math>" },
+        { "label": "D", "html": "<math><mfrac><mrow><mi>x</mi><mo>(</mo><mi>x</mi><mo>+</mo><mn>3</mn><mo>)</mo></mrow><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></mfrac></math>" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Since x³ – 9x = x(x + 3)(x − 3) and x² – 2x – 3 = (x + 1)(x – 3), the fraction f(x)/g(x) can be written as x(x + 3)(x − 3) / (x + 1)(x − 3). It is given that x > 3, so the common factor x – 3 is not equal to 0. Therefore, the fraction can be further simplified to x(x + 3) / (x + 1).</p><p>Choice A is incorrect. Choice B is incorrect and results from omitting the factor x in the factorization of f(x). Choice C is incorrect and may result from incorrectly factoring g(x) as (x + 1)(x + 3) instead of (x + 1)(x – 3).</p>"
+    },
+    {
+      "position": 9,
+      "stem_html": "<math display=\"block\"><mrow><msup><mrow><mo>(</mo><mi>x</mi><mo>−</mo><mn>6</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mi>y</mi><mo>+</mo><mn>5</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>=</mo><mn>16</mn></mrow></math><p>In the <i>xy</i>-plane, the graph of the equation above is a circle. Point <i>P</i> is on the circle and has coordinates (10, −5). If <i>PQ</i> is a diameter of the circle, what are the coordinates of point <i>Q</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "(2, −5)" },
+        { "label": "B", "html": "(6, −1)" },
+        { "label": "C", "html": "(6, −5)" },
+        { "label": "D", "html": "(6, −9)" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>The standard form for the equation of a circle is (x – h)² + (y – k)² = r², where (h, k) are the coordinates of the center and r is the length of the radius. According to the given equation, the center of the circle is (6, –5). Since point P (10, –5) and point Q (x1, y1) are the endpoints of a diameter of the circle, the center (6, –5) lies on the diameter, halfway between P and Q. Solving (x1+10)/2 = 6 and (y1−5)/2 = −5 yields x1 = 2 and y1 = −5. Therefore, the coordinates of point Q are (2, –5).</p><p>Alternate approach: Since point P (10, −5) on the circle and the center of the circle (6, −5) have the same y-coordinate, it follows that the radius of the circle is 10 – 6 = 4. The opposite end of the diameter must have the same y-coordinate as P and be 4 units away from the center, giving (2, −5).</p><p>Choices B and D are incorrect because the points given lie on a diameter that is perpendicular to diameter PQ. Choice C is incorrect because (6, −5) is the center of the circle and does not lie on the circle.</p>"
+    },
+    {
+      "position": 10,
+      "stem_html": "<p>A group of 202 people went on an overnight camping trip, taking 60 tents with them. Some of the tents held 2 people each, and the rest held 4 people each. Assuming all the tents were filled to capacity and every person got to sleep in a tent, exactly how many of the tents were 2-person tents?</p>",
+      "choices": [
+        { "label": "A", "html": "30" },
+        { "label": "B", "html": "20" },
+        { "label": "C", "html": "19" },
+        { "label": "D", "html": "18" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Let x represent the number of 2-person tents and let y represent the number of 4-person tents. It is given that the total number of tents was 60 and the total number of people in the group was 202. This gives the system x + y = 60 and 2x + 4y = 202. Substituting y = −x + 60 into the second equation yields 2x + 4(−x + 60) = 202, so −2x + 240 = 202, and x = 19. Therefore, the number of 2-person tents is 19.</p><p>Alternate approach: If each of the 60 tents held 4 people, the total would be 240. The actual total was 202, a difference of 38, which accounts for the 2-person tents at 2 fewer people each: 38 / 2 = 19.</p><p>Choice A may result from assuming exactly half of the tents hold 2 people (which gives 180, not 202). Choice B (20 two-person tents) gives 200, not 202. Choice D (18 two-person tents) gives 204, not 202.</p>"
+    },
+    {
+      "position": 11,
+      "stem_html": "<svg viewBox=\"0 0 300 220\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:300px\"><line x1=\"20\" y1=\"110\" x2=\"280\" y2=\"110\" stroke=\"black\"/><line x1=\"150\" y1=\"20\" x2=\"150\" y2=\"200\" stroke=\"black\"/><path d=\"M40,40 C70,90 90,180 120,180 C140,180 145,140 150,110 C155,90 165,110 180,110 C200,110 210,60 235,30\" fill=\"none\" stroke=\"black\" stroke-width=\"2\"/><text x=\"152\" y=\"18\" font-size=\"11\">y</text><text x=\"284\" y=\"114\" font-size=\"11\">x</text><text x=\"18\" y=\"75\" font-size=\"10\">10</text><text x=\"18\" y=\"150\" font-size=\"10\">−10</text><text x=\"38\" y=\"122\" font-size=\"10\">−3</text><text x=\"88\" y=\"122\" font-size=\"10\">−2</text><text x=\"118\" y=\"122\" font-size=\"10\">−1</text><text x=\"178\" y=\"122\" font-size=\"10\">2</text><text x=\"218\" y=\"122\" font-size=\"10\">3</text></svg><p>The graph above touches the <i>x</i>-axis at <i>x</i> = 0 without crossing it, and crosses the <i>x</i>-axis at <i>x</i> = −3 and <i>x</i> = 2. Which of the following could be the equation of the graph above?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>y</mi><mo>=</mo><mi>x</mi><mo>(</mo><mi>x</mi><mo>−</mo><mn>2</mn><mo>)</mo><mo>(</mo><mi>x</mi><mo>+</mo><mn>3</mn><mo>)</mo></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>y</mi><mo>=</mo><msup><mi>x</mi><mn>2</mn></msup><mo>(</mo><mi>x</mi><mo>−</mo><mn>2</mn><mo>)</mo><mo>(</mo><mi>x</mi><mo>+</mo><mn>3</mn><mo>)</mo></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>y</mi><mo>=</mo><mi>x</mi><mo>(</mo><mi>x</mi><mo>+</mo><mn>2</mn><mo>)</mo><mo>(</mo><mi>x</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>y</mi><mo>=</mo><msup><mi>x</mi><mn>2</mn></msup><mo>(</mo><mi>x</mi><mo>+</mo><mn>2</mn><mo>)</mo><mo>(</mo><mi>x</mi><mo>−</mo><mn>3</mn><mo>)</mo></mrow></math>" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>The x-coordinates of the x-intercepts of the graph are –3, 0, and 2. This means (x + 3), x, and (x − 2) are factors of f. Of the choices given, A and B have the correct factors; in choice A, x is raised to the first power, and in choice B, x is raised to the second power. At x = 0 the graph touches the x-axis but doesn't cross it, meaning x as a factor is raised to an even power. Alternatively, choice A is a third-degree polynomial and choice B a fourth-degree polynomial; the y-values become large and positive as x becomes large and negative, consistent with a fourth-degree polynomial. Therefore, only choice B could be the equation of the graph.</p><p>Choice A is incorrect because at x = 0 its graph crosses the x-axis rather than touching it. Choices C and D are incorrect and are likely the result of misinterpreting the relationship between x-intercepts and factors.</p>"
+    },
+    {
+      "position": 12,
+      "stem_html": "<p>If <math><mrow><mfrac><mrow><mn>2</mn><mi>a</mi></mrow><mi>b</mi></mfrac><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow></math>, what is the value of <math><mfrac><mi>b</mi><mi>a</mi></mfrac></math>?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mfrac><mn>1</mn><mn>8</mn></mfrac></math>" },
+        { "label": "B", "html": "<math><mfrac><mn>1</mn><mn>4</mn></mfrac></math>" },
+        { "label": "C", "html": "2" },
+        { "label": "D", "html": "4" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Dividing both sides of the equation 2a/b = 1/2 by 2 gives a/b = 1/4. Taking the reciprocal of both sides yields b/a = 4.</p><p>Choice A is incorrect. This is the value of a/2b, not b/a. Choice B is incorrect. This is the value of a/b, not b/a. Choice C is incorrect. This is the value of b/2a, not b/a.</p>"
+    },
+    {
+      "position": 13,
+      "stem_html": "<p>Oil and gas production in a certain area dropped from 4 million barrels in 2000 to 1.9 million barrels in 2013. Assuming that the oil and gas production decreased at a constant rate, which of the following linear functions <i>f</i> best models the production, in millions of barrels, <i>t</i> years after the year 2000?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>f</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mfrac><mn>21</mn><mn>130</mn></mfrac><mi>t</mi><mo>+</mo><mn>4</mn></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>f</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mfrac><mn>19</mn><mn>130</mn></mfrac><mi>t</mi><mo>+</mo><mn>4</mn></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>f</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mo>−</mo><mfrac><mn>21</mn><mn>130</mn></mfrac><mi>t</mi><mo>+</mo><mn>4</mn></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>f</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mo>−</mo><mfrac><mn>19</mn><mn>130</mn></mfrac><mi>t</mi><mo>+</mo><mn>4</mn></mrow></math>" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Since the oil and gas production decreased at a constant rate, the function f can be written as f(t) = mt + b, where b is the production in 2000. Since there were 4 million barrels in 2000, b = 4. The rate of change is (4 − 1.9)/(0 − 13) = −2.1/13 = −21/130, the rate in choice C.</p><p>Choices A and B are incorrect because each has a positive rate of change, but production decreased over time. Choice D may result from misinterpreting 1.9 million barrels as the amount by which production decreased.</p>"
+    },
+    {
+      "position": 14,
+      "stem_html": "<math display=\"block\"><mtable><mtr><mtd><mi>y</mi><mo>=</mo><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>7</mn></mtd></mtr><mtr><mtd><mi>y</mi><mo>−</mo><mn>5</mn><mi>x</mi><mo>+</mo><mn>8</mn><mo>=</mo><mn>0</mn></mtd></mtr></mtable></math><p>How many solutions are there to the system of equations above?</p>",
+      "choices": [
+        { "label": "A", "html": "There are exactly 4 solutions." },
+        { "label": "B", "html": "There are exactly 2 solutions." },
+        { "label": "C", "html": "There is exactly 1 solution." },
+        { "label": "D", "html": "There are no solutions." }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>The second equation can be rewritten as y = 5x − 8. Substituting 5x − 8 for y in the first equation gives 5x − 8 = x² + 3x − 7, which simplifies to x² − 2x + 1 = 0, or (x − 1)² = 0, so x = 1. Substituting 1 for x in y = 5x − 8 gives y = −3. Therefore, (1, −3) is the only solution to the system.</p><p>Choice A is incorrect: a parabola and a line can intersect at no more than two points. Choice B is incorrect: there is a single ordered pair that satisfies both equations. Choice D is incorrect because (1, −3) satisfies both equations.</p>"
+    },
+    {
+      "position": 15,
+      "stem_html": "<math display=\"block\"><mtable><mtr><mtd><mi>g</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mn>2</mn><mi>x</mi><mo>−</mo><mn>1</mn></mtd></mtr><mtr><mtd><mi>h</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mn>1</mn><mo>−</mo><mi>g</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd></mtr></mtable></math><p>The functions <i>g</i> and <i>h</i> are defined above. What is the value of <i>h</i>(0)?</p>",
+      "choices": [
+        { "label": "A", "html": "−2" },
+        { "label": "B", "html": "0" },
+        { "label": "C", "html": "1" },
+        { "label": "D", "html": "2" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Since h(x) = 1 − g(x), substituting 0 for x yields h(0) = 1 − g(0). Evaluating g(0) gives g(0) = 2(0) − 1 = −1. Therefore, h(0) = 1 − (−1) = 2.</p><p>Choice A may result from an arithmetic error. Choice B may result from incorrectly evaluating g(0) to be 1. Choice C may result from evaluating 1 − 0 instead of 1 − g(0).</p>"
+    },
+    {
+      "position": 16,
+      "stem_html": "<math display=\"block\"><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>x</mi><mo>−</mo><mn>12</mn><mo>=</mo><mn>0</mn></mrow></math><p>If <i>a</i> is a solution of the equation above and <i>a</i> &gt; 0, what is the value of <i>a</i>?</p>",
+      "choices": null,
+      "correct_answer": "3",
+      "rationale_html": "<p>The solution to the given equation can be found by factoring the quadratic expression. The factors can be determined by finding two numbers with a sum of 1 and a product of −12. The two numbers that meet these constraints are 4 and –3. Therefore, the given equation can be rewritten as (x + 4)(x − 3) = 0. It follows that the solutions to the equation are x = −4 or x = 3. Since it is given that a > 0, a must equal 3.</p>"
+    },
+    {
+      "position": 17,
+      "stem_html": "<p>The sum of <math><mrow><mo>−</mo><mn>2</mn><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>x</mi><mo>+</mo><mn>31</mn></mrow></math> and <math><mrow><mn>3</mn><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>7</mn><mi>x</mi><mo>−</mo><mn>8</mn></mrow></math> can be written in the form <math><mrow><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>b</mi><mi>x</mi><mo>+</mo><mi>c</mi></mrow></math>, where <i>a</i>, <i>b</i>, and <i>c</i> are constants. What is the value of <i>a</i> + <i>b</i> + <i>c</i>?</p>",
+      "choices": null,
+      "correct_answer": "32",
+      "rationale_html": "<p>The sum of the given expressions is (−2x² + x + 31) + (3x² + 7x − 8). Combining like terms yields x² + 8x + 23. Based on the form of the given equation, a = 1, b = 8, and c = 23. Therefore, a + b + c = 32.</p><p>Alternate approach: Because a + b + c is the value of ax² + bx + c when x = 1, substitute x = 1 into each polynomial before adding: −2 + 1 + 31 = 30 and 3 + 7 − 8 = 2. The sum of 30 and 2 is 32.</p>"
+    },
+    {
+      "position": 18,
+      "stem_html": "<math display=\"block\"><mtable><mtr><mtd><mo>−</mo><mi>x</mi><mo>+</mo><mi>y</mi><mo>=</mo><mo>−</mo><mn>3.5</mn></mtd></mtr><mtr><mtd><mi>x</mi><mo>+</mo><mn>3</mn><mi>y</mi><mo>=</mo><mn>9.5</mn></mtd></mtr></mtable></math><p>If (<i>x</i>, <i>y</i>) satisfies the system of equations above, what is the value of <i>y</i>?</p>",
+      "choices": null,
+      "correct_answer": "3/2",
+      "rationale_html": "<p>One method for solving the system of equations for y is to add corresponding sides of the two equations. Adding the left-hand sides gives (−x + y) + (x + 3y), or 4y. Adding the right-hand sides yields −3.5 + 9.5 = 6. It follows that 4y = 6. Finally, dividing both sides of 4y = 6 by 4 yields y = 6/4 or 3/2. Any of 3/2, 6/4, 9/6, 12/8 or the decimal equivalent 1.5 will be scored as correct.</p>"
+    },
+    {
+      "position": 19,
+      "stem_html": "<p>A start-up company opened with 8 employees. The company’s growth plan assumes that 2 new employees will be hired each quarter (every 3 months) for the first 5 years. If an equation is written in the form <math><mrow><mi>y</mi><mo>=</mo><mi>a</mi><mi>x</mi><mo>+</mo><mi>b</mi></mrow></math> to represent the number of employees, <i>y</i>, employed by the company <i>x</i> quarters after the company opened, what is the value of <i>b</i>?</p>",
+      "choices": null,
+      "correct_answer": "8",
+      "rationale_html": "<p>The number of employees, y, expected to be employed by the company x quarters after the company opened can be modeled by the equation y = ax + b, where a represents the constant rate of change in the number of employees each quarter and b represents the number of employees with which the company opened. The company’s growth plan assumes that 2 employees will be hired each quarter, so a = 2. The number of employees the company opened with was 8, so b = 8.</p>"
+    },
+    {
+      "position": 20,
+      "stem_html": "<svg viewBox=\"0 0 240 220\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:240px\"><circle cx=\"120\" cy=\"110\" r=\"90\" fill=\"none\" stroke=\"black\"/><circle cx=\"120\" cy=\"110\" r=\"3\"/><line x1=\"120\" y1=\"110\" x2=\"70\" y2=\"45\" stroke=\"black\"/><line x1=\"120\" y1=\"110\" x2=\"195\" y2=\"110\" stroke=\"black\"/><line x1=\"70\" y1=\"45\" x2=\"195\" y2=\"110\" stroke=\"black\"/><text x=\"60\" y=\"38\" font-size=\"12\">B</text><text x=\"125\" y=\"104\" font-size=\"10\">x°</text><text x=\"100\" y=\"120\" font-size=\"12\">A</text><text x=\"200\" y=\"114\" font-size=\"12\">C</text></svg><p>Note: Figure not drawn to scale. In the circle above, point <i>A</i> is the center and the length of arc <i>BC</i> is 2/5 of the circumference of the circle. What is the value of <i>x</i>?</p>",
+      "choices": null,
+      "correct_answer": "144",
+      "rationale_html": "<p>In a circle, the ratio of the length of a given arc to the circle’s circumference is equal to the ratio of the measure of the arc, in degrees, to 360°. The ratio between the arc length and the circle’s circumference is given as 2/5. It follows that 2/5 = x/360. Solving this proportion for x gives x = 144.</p>"
+    },
+    {
+      "position": 21,
+      "stem_html": "<p>One pound of grapes costs $2. At this rate, how many dollars will <i>c</i> pounds of grapes cost?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mn>2</mn><mi>c</mi></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mn>2</mn><mo>+</mo><mi>c</mi></mrow></math>" },
+        { "label": "C", "html": "<math><mfrac><mn>2</mn><mi>c</mi></mfrac></math>" },
+        { "label": "D", "html": "<math><mfrac><mi>c</mi><mn>2</mn></mfrac></math>" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>If one pound of grapes costs $2, two pounds of grapes will cost 2 times $2, three pounds of grapes will cost 3 times $2, and so on. Therefore, c pounds of grapes will cost c times $2, which is 2c dollars.</p><p>Choice B is incorrect and may result from incorrectly adding instead of multiplying. Choice C is incorrect and may result from assuming that c pounds cost $2, and then finding the cost per pound. Choice D is incorrect and could result from incorrectly assuming that 2 pounds cost $c, and then finding the cost per pound.</p>"
+    },
+    {
+      "position": 22,
+      "stem_html": "<svg viewBox=\"0 0 260 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><line x1=\"50\" y1=\"170\" x2=\"50\" y2=\"20\" stroke=\"black\"/><line x1=\"50\" y1=\"170\" x2=\"240\" y2=\"170\" stroke=\"black\"/><polyline points=\"50,110 80,95 105,105 135,60 160,80 195,20\" fill=\"none\" stroke=\"black\" stroke-width=\"2\"/><text x=\"46\" y=\"14\" font-size=\"10\" transform=\"rotate(0)\">Number of figurines</text><text x=\"120\" y=\"195\" font-size=\"10\">Time (months)</text><text x=\"48\" y=\"182\" font-size=\"9\">1</text><text x=\"78\" y=\"182\" font-size=\"9\">2</text><text x=\"103\" y=\"182\" font-size=\"9\">3</text><text x=\"133\" y=\"182\" font-size=\"9\">4</text><text x=\"158\" y=\"182\" font-size=\"9\">5</text></svg><p>Tracy collects, sells, and trades figurines, and she tracks the number of figurines in her collection on the graph above. On what interval did the number of figurines decrease the fastest?</p>",
+      "choices": [
+        { "label": "A", "html": "Between 1 and 2 months" },
+        { "label": "B", "html": "Between 2 and 3 months" },
+        { "label": "C", "html": "Between 3 and 4 months" },
+        { "label": "D", "html": "Between 4 and 5 months" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>According to the graph, the number of figurines decreased between 1 and 2 months and between 3 and 4 months. Because the line segment between 3 and 4 months is steeper than the line segment between 1 and 2 months, it follows that the number of figurines decreased the fastest between 3 and 4 months.</p><p>Choice A is incorrect: the number of figurines decreased between 1 and 2 months, but slower than between 3 and 4 months. Choices B and D are incorrect: the number of figurines during these intervals was increasing, not decreasing.</p>"
+    },
+    {
+      "position": 23,
+      "stem_html": "<p>In a random sample of 200 cars of a particular model, 3 have a manufacturing defect. At this rate, how many of 10,000 cars of the same model will have a manufacturing defect?</p>",
+      "choices": [
+        { "label": "A", "html": "150" },
+        { "label": "B", "html": "200" },
+        { "label": "C", "html": "250" },
+        { "label": "D", "html": "300" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>The fraction of the cars in the random sample that have a manufacturing defect is 3/200 = 0.015. At this rate, out of 10,000 cars there would be 0.015 × 10,000 = 150 cars that have a manufacturing defect.</p><p>Choices B, C, and D are incorrect because the fractions of cars in the population that have a defect (0.02, 0.025, 0.03 respectively) are all different from the fraction of cars in the sample with a manufacturing defect, which is 0.015.</p>"
+    },
+    {
+      "position": 24,
+      "stem_html": "<svg viewBox=\"0 0 300 230\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:300px\"><text x=\"20\" y=\"14\" font-size=\"11\">Dimensions of Iris Petals</text><line x1=\"50\" y1=\"190\" x2=\"50\" y2=\"30\" stroke=\"black\"/><line x1=\"50\" y1=\"190\" x2=\"270\" y2=\"190\" stroke=\"black\"/><line x1=\"40\" y1=\"160\" x2=\"260\" y2=\"60\" stroke=\"black\"/><circle cx=\"90\" cy=\"110\" r=\"2\"/><circle cx=\"110\" cy=\"140\" r=\"2\"/><circle cx=\"130\" cy=\"120\" r=\"2\"/><circle cx=\"140\" cy=\"105\" r=\"2\"/><circle cx=\"150\" cy=\"100\" r=\"2\"/><circle cx=\"165\" cy=\"95\" r=\"2\"/><circle cx=\"180\" cy=\"90\" r=\"2\"/><circle cx=\"195\" cy=\"85\" r=\"2\"/><circle cx=\"210\" cy=\"78\" r=\"2\"/><circle cx=\"225\" cy=\"70\" r=\"2\"/><text x=\"170\" y=\"75\" font-size=\"10\">y = 1.67x + 21.1</text><text x=\"10\" y=\"110\" font-size=\"10\">Length (mm)</text><text x=\"140\" y=\"210\" font-size=\"10\">Width (mm)</text><text x=\"46\" y=\"200\" font-size=\"9\">8</text><text x=\"262\" y=\"200\" font-size=\"9\">18</text></svg><p>The scatterplot above shows data collected on the lengths and widths of <i>Iris setosa</i> petals. A line of best fit for the data is also shown, with equation <i>y</i> = 1.67<i>x</i> + 21.1. Based on the line of best fit, if the width of an <i>Iris setosa</i> petal is 19 millimeters, what is the predicted length, in millimeters, of the petal?</p>",
+      "choices": [
+        { "label": "A", "html": "21.10" },
+        { "label": "B", "html": "31.73" },
+        { "label": "C", "html": "52.83" },
+        { "label": "D", "html": "55.27" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>The given line of best fit can be used to predict the length when the width is known. If the width of the petal is 19 millimeters, then x = 19 and y = 1.67(19) + 21.1 = 52.83.</p><p>Choice A is incorrect and may result from incorrectly using x = 0 in the equation. Choice B is incorrect and may result from neglecting to add 21.1 in the computation. Choice D is incorrect and may result from an arithmetic error.</p>"
+    },
+    {
+      "position": 25,
+      "stem_html": "<svg viewBox=\"0 0 300 180\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:300px\"><line x1=\"20\" y1=\"80\" x2=\"260\" y2=\"40\" stroke=\"black\"/><line x1=\"70\" y1=\"140\" x2=\"280\" y2=\"90\" stroke=\"black\"/><text x=\"264\" y=\"44\" font-size=\"12\">ℓ</text><text x=\"284\" y=\"94\" font-size=\"12\">m</text><text x=\"115\" y=\"65\" font-size=\"11\">x°</text><text x=\"150\" y=\"85\" font-size=\"11\">z°</text><text x=\"75\" y=\"128\" font-size=\"11\">y°</text></svg><p>Note: Figure not drawn to scale. In the figure above, lines <i>ℓ</i> and <i>m</i> are parallel, <i>y</i> = 20, and <i>z</i> = 60. What is the value of <i>x</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "120" },
+        { "label": "B", "html": "100" },
+        { "label": "C", "html": "90" },
+        { "label": "D", "html": "80" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Let the measure of the third angle in the smaller triangle be a°. Since lines ℓ and m are parallel and cut by transversals, the corresponding angles formed are congruent, so a° = y° = 20°. The sum of the interior angles of the smaller triangle gives a + x + z = 180. Given z = 60 and a = 20, 20 + x + 60 = 180, so x = 100.</p><p>Choice A may result from incorrectly assuming x + z = 180. Choice C may result from incorrectly assuming the smaller triangle is a right triangle with x as the right angle. Choice D may result from a misunderstanding of the exterior angle theorem, incorrectly assuming x = y + z.</p>"
+    },
+    {
+      "position": 26,
+      "stem_html": "<p>Two types of tickets were sold for a concert held at an amphitheater. Tickets to sit on a bench during the concert cost $75 each, and tickets to sit on the lawn during the concert cost $40 each. Organizers of the concert announced that 350 tickets had been sold and that $19,250 had been raised through ticket sales alone. Which of the following systems of equations could be used to find the number of tickets for bench seats, <i>B</i>, and the number of tickets for lawn seats, <i>L</i>, that were sold for the concert?</p>",
+      "choices": [
+        { "label": "A", "html": "(75B)(40L) = 1,950<br/>B + L = 350" },
+        { "label": "B", "html": "40B + 75L = 19,250<br/>B + L = 350" },
+        { "label": "C", "html": "75B + 40L = 350<br/>B + L = 19,250" },
+        { "label": "D", "html": "75B + 40L = 19,250<br/>B + L = 350" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Since only two types of tickets were sold and a total of 350 tickets were sold, B + L = 350. Since bench tickets were $75 each, income from B bench tickets was 75B; income from L lawn tickets was 40L. The total income was $19,250, so 75B + 40L = 19,250. Only choice D has both correct equations.</p><p>Choice A may result from incorrectly multiplying the income from each type of ticket instead of adding, and incorrectly uses 1,950 instead of 19,250. Choice B may result from confusing the cost of bench tickets with the cost of lawn tickets. Choice C may result from confusing the total number of tickets sold with the total amount raised.</p>"
+    },
+    {
+      "position": 27,
+      "stem_html": "<p>In the <i>xy</i>-plane, the graph of which of the following equations is a line with a slope of 3?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>y</mi><mo>=</mo><mfrac><mn>1</mn><mn>3</mn></mfrac><mi>x</mi></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>y</mi><mo>=</mo><mi>x</mi><mo>−</mo><mn>3</mn></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>y</mi><mo>=</mo><mn>3</mn><mi>x</mi><mo>+</mo><mn>2</mn></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>y</mi><mo>=</mo><mn>6</mn><mi>x</mi><mo>+</mo><mn>3</mn></mrow></math>" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>The graph of an equation given in the form y = mx + b has slope m. The equation in choice C is y = 3x + 2, so the slope of its graph is 3.</p><p>Choices A, B, and D are incorrect. They are all given in the form y = mx + b: choice A has a graph with a slope of 1/3, choice B has a graph with a slope of 1, and choice D has a graph with a slope of 6.</p>"
+    },
+    {
+      "position": 28,
+      "stem_html": "<math display=\"block\"><mrow><mi>x</mi><mo>+</mo><mn>1</mn><mo>=</mo><mfrac><mn>2</mn><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></mfrac></mrow></math><p>In the equation above, which of the following is a possible value of <i>x</i> + 1?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mn>1</mn><mo>−</mo><msqrt><mn>2</mn></msqrt></mrow></math>" },
+        { "label": "B", "html": "<math><msqrt><mn>2</mn></msqrt></math>" },
+        { "label": "C", "html": "2" },
+        { "label": "D", "html": "4" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Multiplying both sides of the equation by x + 1 gives (x + 1)² = 2. This means x + 1 is a number whose square is 2, so (x + 1) is either √2 or −√2. Therefore, √2 is a possible value for x + 1.</p><p>Choice A may result from trying to find the value of x instead of x + 1 and making a sign error. Choice C may result from solving for (x + 1)² instead of x + 1. Choice D may result from squaring instead of taking the square root to find the value of x + 1.</p>"
+    },
+    {
+      "position": 29,
+      "stem_html": "<p>Questions 29–31 refer to the following information: The glass pictured below can hold a maximum volume of 473 cubic centimeters, which is approximately 16 fluid ounces.</p><svg viewBox=\"0 0 220 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:220px\"><polygon points=\"60,30 160,30 130,180 90,180\" fill=\"none\" stroke=\"black\"/><ellipse cx=\"110\" cy=\"30\" rx=\"50\" ry=\"8\" fill=\"none\" stroke=\"black\"/><path d=\"M90,180 A20,4 0 0 0 130,180\" fill=\"none\" stroke=\"black\" stroke-dasharray=\"3,2\"/><text x=\"95\" y=\"18\" font-size=\"11\">k</text><text x=\"170\" y=\"110\" font-size=\"11\">k</text><text x=\"95\" y=\"196\" font-size=\"10\">k/2</text><text x=\"20\" y=\"120\" font-size=\"10\">Volume = 7πk³/48</text></svg><p>What is the value of <i>k</i>, in centimeters?</p>",
+      "choices": [
+        { "label": "A", "html": "2.52" },
+        { "label": "B", "html": "7.67" },
+        { "label": "C", "html": "7.79" },
+        { "label": "D", "html": "10.11" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Using the volume formula V = 7πk³/48 and the given information that the volume of the glass is 473 cubic centimeters: 473 = 7πk³/48, so k³ = 473(48)/7π, and k = cube root of [473(48)/7π] ≈ 10.10690. Therefore, the value of k is approximately 10.11 centimeters.</p><p>Choices A, B, and C are incorrect. Substituting the values of k from these choices in the formula results in volumes of approximately 7, 207, and 217 cubic centimeters respectively, all of which contradict the given volume of 473 cubic centimeters.</p>"
+    },
+    {
+      "position": 30,
+      "stem_html": "<p>Water pours into the glass described above slowly and at a constant rate. Which of the following graphs best illustrates the height of the water level in the glass as it fills?</p><div style=\"display:flex;gap:12px;flex-wrap:wrap\"><svg viewBox=\"0 0 140 110\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:140px\"><text x=\"2\" y=\"10\" font-size=\"10\">A</text><line x1=\"25\" y1=\"95\" x2=\"25\" y2=\"15\" stroke=\"black\"/><line x1=\"25\" y1=\"95\" x2=\"130\" y2=\"95\" stroke=\"black\"/><line x1=\"25\" y1=\"90\" x2=\"120\" y2=\"20\" stroke=\"black\"/></svg><svg viewBox=\"0 0 140 110\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:140px\"><text x=\"2\" y=\"10\" font-size=\"10\">B</text><line x1=\"25\" y1=\"95\" x2=\"25\" y2=\"15\" stroke=\"black\"/><line x1=\"25\" y1=\"95\" x2=\"130\" y2=\"95\" stroke=\"black\"/><path d=\"M25,93 C60,92 100,80 120,20\" fill=\"none\" stroke=\"black\"/></svg><svg viewBox=\"0 0 140 110\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:140px\"><text x=\"2\" y=\"10\" font-size=\"10\">C</text><line x1=\"25\" y1=\"95\" x2=\"25\" y2=\"15\" stroke=\"black\"/><line x1=\"25\" y1=\"95\" x2=\"130\" y2=\"95\" stroke=\"black\"/><path d=\"M25,90 C40,30 80,20 120,18\" fill=\"none\" stroke=\"black\"/></svg><svg viewBox=\"0 0 140 110\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:140px\"><text x=\"2\" y=\"10\" font-size=\"10\">D</text><line x1=\"25\" y1=\"95\" x2=\"25\" y2=\"15\" stroke=\"black\"/><line x1=\"25\" y1=\"95\" x2=\"130\" y2=\"95\" stroke=\"black\"/><line x1=\"25\" y1=\"40\" x2=\"120\" y2=\"40\" stroke=\"black\"/></svg></div>",
+      "choices": [
+        { "label": "A", "html": "Height increases at a constant rate over time (straight line)." },
+        { "label": "B", "html": "Height increases slowly at first, then faster (concave up)." },
+        { "label": "C", "html": "Height increases faster at first, then more slowly (concave down)." },
+        { "label": "D", "html": "Height stays constant over time." }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Due to the shape of the glass, if the water is poured at a constant rate, the height of the water level will increase faster initially, where the diameter of the glass is smaller, and increase more slowly later, as the diameter of the glass increases. Choice C is the only graph that shows this behavior: it is steeper initially and then gets less steep.</p><p>Choice A is incorrect since it shows the height increasing at a constant rate. Choice B is incorrect since it shows the height increasing slowly at first and faster later. Choice D is incorrect since it shows the height staying constant even as water is being poured into the glass.</p>"
+    },
+    {
+      "position": 31,
+      "stem_html": "<p>Jenny has a pitcher that contains 1 gallon of water. How many times could Jenny completely fill the glass described above with 1 gallon of water? (1 gallon = 128 fluid ounces)</p>",
+      "choices": [
+        { "label": "A", "html": "16" },
+        { "label": "B", "html": "8" },
+        { "label": "C", "html": "4" },
+        { "label": "D", "html": "3" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>It is given that the volume of the glass is approximately 16 fluid ounces. If Jenny has 1 gallon of water, which is 128 fluid ounces, she could fill the glass 128/16 = 8 times.</p><p>Choice A is incorrect because Jenny would need 16 × 16 = 256 fluid ounces, or 2 gallons, of water to fill the glass 16 times. Choice C is incorrect because Jenny would need only 4 × 16 = 64 fluid ounces to fill the glass 4 times. Choice D is incorrect because Jenny would need only 3 × 16 = 48 fluid ounces to fill the glass 3 times.</p>"
+    },
+    {
+      "position": 32,
+      "stem_html": "<p>Roberto is an insurance agent who sells two types of policies: a $50,000 policy and a $100,000 policy. Last month, his goal was to sell at least 57 insurance policies. While he did not meet his goal, the total value of the policies he sold was over $3,000,000. Which of the following systems of inequalities describes <i>x</i>, the possible number of $50,000 policies, and <i>y</i>, the possible number of $100,000 policies, that Roberto sold last month?</p>",
+      "choices": [
+        { "label": "A", "html": "x + y &lt; 57<br/>50,000x + 100,000y &lt; 3,000,000" },
+        { "label": "B", "html": "x + y &gt; 57<br/>50,000x + 100,000y &gt; 3,000,000" },
+        { "label": "C", "html": "x + y &lt; 57<br/>50,000x + 100,000y &gt; 3,000,000" },
+        { "label": "D", "html": "x + y &gt; 57<br/>50,000x + 100,000y &lt; 3,000,000" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Since Roberto sells only two types of policies and he didn’t meet his goal of selling at least 57 policies, x + y < 57. The total value from selling x $50,000 policies is 50,000x, and from y $100,000 policies is 100,000y. Since the total value sold was over $3,000,000, 50,000x + 100,000y > 3,000,000. Only choice C has both correct inequalities.</p><p>Choice A is incorrect because the total value was greater than, not less than, 3,000,000. Choice B is incorrect because Roberto didn’t meet his goal, so x + y should be less than, not greater than, 57. Choice D is incorrect because both inequalities misrepresent the situation.</p>"
+    },
+    {
+      "position": 33,
+      "stem_html": "<p>If <math><mrow><msup><mi>a</mi><mrow><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow></msup><mo>=</mo><mi>x</mi></mrow></math>, where <i>a</i> &gt; 0, what is <i>a</i> in terms of <i>x</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><msqrt><mi>x</mi></msqrt></math>" },
+        { "label": "B", "html": "<math><mrow><mo>−</mo><msqrt><mi>x</mi></msqrt></mrow></math>" },
+        { "label": "C", "html": "<math><mfrac><mn>1</mn><msup><mi>x</mi><mn>2</mn></msup></mfrac></math>" },
+        { "label": "D", "html": "<math><mrow><mo>−</mo><mfrac><mn>1</mn><msup><mi>x</mi><mn>2</mn></msup></mfrac></mrow></math>" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Since a has the exponent −1/2, a can be isolated by raising both sides of the equation to the −2 power: a^((−1/2)(−2)) = x⁻², so a = x⁻² = 1/x².</p><p>Alternate method: a^(−1/2) = 1/√a = x, so 1/a = x², and a = 1/x².</p><p>Choice A may result from incorrectly taking the square root of both sides to eliminate the exponent of a. Choice B may result from the same error plus incorrectly multiplying by −1 to make the exponent positive. Choice D may result from incorrectly multiplying by −1 to make the exponent positive.</p>"
+    },
+    {
+      "position": 34,
+      "stem_html": "<p>Which of the following is a value of <i>x</i> for which the expression <math><mfrac><mrow><mo>−</mo><mn>3</mn></mrow><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>10</mn></mrow></mfrac></math> is undefined?</p>",
+      "choices": [
+        { "label": "A", "html": "−3" },
+        { "label": "B", "html": "−2" },
+        { "label": "C", "html": "0" },
+        { "label": "D", "html": "2" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>A rational expression is undefined when the denominator is 0. To determine the values of x that result in a denominator of 0: x² + 3x − 10 = 0, so (x + 5)(x − 2) = 0, giving x = −5 or x = 2. Among the answer choices, only the value x = 2 is listed, so choice D is correct.</p><p>Choice A is incorrect. When x = −3, the denominator is (−3)² + 3(−3) − 10 = −10, so the expression is not undefined. Choice B may result from incorrectly factoring the denominator or incorrectly assuming that if (x − 2) is a factor, then x = −2 is a solution. Choice C may result from giving the value of the denominator that makes the expression undefined rather than the value of x.</p>"
+    },
+    {
+      "position": 35,
+      "stem_html": "<p>A granite block in the shape of a right rectangular prism has dimensions 30 centimeters by 40 centimeters by 50 centimeters. The block has a density of 2.8 grams per cubic centimeter. What is the mass of the block, in grams? (Density is mass per unit volume.)</p>",
+      "choices": [
+        { "label": "A", "html": "336" },
+        { "label": "B", "html": "3,360" },
+        { "label": "C", "html": "16,800" },
+        { "label": "D", "html": "168,000" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Since density is mass per unit volume, the mass is the density times volume. The volume of a right rectangular prism is the product of the lengths of the sides. Mass = (2.8 grams per cubic centimeter) × (30 × 40 × 50 cubic centimeters) = (2.8) × (60,000) = 168,000 grams.</p><p>Choice A may result from adding, instead of multiplying, the lengths of the sides to find the volume. Choice B may result from the same error as in choice A, as well as a place value error. Choice C may result from a place value error when finding the volume.</p>"
+    },
+    {
+      "position": 36,
+      "stem_html": "<table><thead><tr><th>Cold</th><th>No cold</th><th>Total</th></tr></thead><tbody><tr><td>Vitamin C: 21</td><td>129</td><td>150</td></tr><tr><td>Sugar pill: 33</td><td>117</td><td>150</td></tr><tr><td>Total: 54</td><td>246</td><td>300</td></tr></tbody></table><p>The table above shows the results of a research study that investigated the therapeutic value of vitamin C in preventing colds. A random sample of 300 adults received either a vitamin C pill or a sugar pill each day during a 2-week period, and the adults reported whether they contracted a cold during that time period. What proportion of adults who received a sugar pill reported contracting a cold?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mfrac><mn>11</mn><mn>18</mn></mfrac></math>" },
+        { "label": "B", "html": "<math><mfrac><mn>11</mn><mn>50</mn></mfrac></math>" },
+        { "label": "C", "html": "<math><mfrac><mn>9</mn><mn>50</mn></mfrac></math>" },
+        { "label": "D", "html": "<math><mfrac><mn>11</mn><mn>100</mn></mfrac></math>" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>A total of 150 adults received the sugar pill. Of those, 33 reported contracting a cold. Therefore, 33/150, or the equivalent 11/50, is the proportion of adults receiving a sugar pill who reported contracting a cold.</p><p>Choice A is incorrect. This is the proportion of adults receiving a sugar pill and contracting a cold to all adults contracting a cold (33/54). Choice C is incorrect. This is the proportion of adults who reported contracting a cold to all participants (54/300 = 9/50). Choice D is incorrect. This is the proportion of adults who received a sugar pill and reported contracting a cold to all the participants (33/300 = 11/100).</p>"
+    },
+    {
+      "position": 37,
+      "stem_html": "<table><caption>Ages of 20 Students Enrolled in a College Class</caption><thead><tr><th>Age</th><th>Frequency</th></tr></thead><tbody><tr><td>18</td><td>6</td></tr><tr><td>19</td><td>5</td></tr><tr><td>20</td><td>4</td></tr><tr><td>21</td><td>2</td></tr><tr><td>22</td><td>1</td></tr><tr><td>23</td><td>1</td></tr><tr><td>30</td><td>1</td></tr></tbody></table><p>The table above shows the distribution of ages of the 20 students enrolled in a college class. Which of the following gives the correct order of the mean, median, and mode of the ages?</p>",
+      "choices": [
+        { "label": "A", "html": "mode &lt; median &lt; mean" },
+        { "label": "B", "html": "mode &lt; mean &lt; median" },
+        { "label": "C", "html": "median &lt; mode &lt; mean" },
+        { "label": "D", "html": "mean &lt; mode &lt; median" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>The mode is the data value with the highest frequency: 18. The median is the middle data value when sorted; with 20 ages, it is the average of the 10th and 11th values, both 19, so the median is 19. The mean is the sum of the data values divided by 20, which works out to 20. Since the mode is 18, the median is 19, and the mean is 20, mode < median < mean.</p><p>Choices B and D are incorrect because the mean is greater than the median. Choice C is incorrect because the median is greater than the mode.</p><p>Alternate approach: After determining the mode (18) and median (19), compare the data to 19 to determine the balance of deviation. There is a total deviation of only 6 below 19 (the six values of 18); however, the data value 30 alone deviates by 11 above 19. Thus the mean must be greater than 19.</p>"
+    },
+    {
+      "position": 38,
+      "stem_html": "<svg viewBox=\"0 0 300 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:300px\"><line x1=\"40\" y1=\"170\" x2=\"40\" y2=\"20\" stroke=\"black\"/><line x1=\"40\" y1=\"170\" x2=\"270\" y2=\"170\" stroke=\"black\"/><path d=\"M40,45 C90,80 130,110 150,120 C170,130 200,140 260,150\" fill=\"none\" stroke=\"black\"/><text x=\"5\" y=\"110\" font-size=\"9\">Leaf litter mass remaining (%)</text><text x=\"110\" y=\"192\" font-size=\"9\">Mean annual temperature (°C)</text><text x=\"36\" y=\"48\" font-size=\"9\">100</text><text x=\"36\" y=\"172\" font-size=\"9\">40</text></svg><p>The figure above shows the relationship between the percent of leaf litter mass remaining after decomposing for 3 years and the mean annual temperature, in degrees Celsius, in 18 forests in Canada. A line of best fit is also shown. A particular forest in Canada, whose data is not included in the figure, had a mean annual temperature of −2°C. Based on the line of best fit, which of the following is closest to the predicted percent of leaf litter mass remaining in this particular forest after decomposing for 3 years?</p>",
+      "choices": [
+        { "label": "A", "html": "50%" },
+        { "label": "B", "html": "63%" },
+        { "label": "C", "html": "70%" },
+        { "label": "D", "html": "82%" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Based on the line of best fit shown, the predicted percent of leaf litter mass remaining for a forest with a mean annual temperature of −2°C is about 70%.</p><p>Choice A is incorrect; it is the predicted percent remaining at about 6.5°C. Choice B is incorrect; it is the predicted percent remaining at 2°C instead of at −2°C. Choice D is incorrect; it is the predicted percent remaining at about −7°C.</p>"
+    },
+    {
+      "position": 39,
+      "stem_html": "<p>The range of the polynomial function <i>f</i> is the set of real numbers less than or equal to 4. If the zeros of <i>f</i> are −3 and 1, which of the following could be the graph of <i>y</i> = <i>f</i>(<i>x</i>) in the <i>xy</i>-plane?</p><div style=\"display:flex;gap:12px;flex-wrap:wrap\"><svg viewBox=\"0 0 130 130\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:130px\"><text x=\"2\" y=\"10\" font-size=\"10\">A</text><line x1=\"15\" y1=\"65\" x2=\"120\" y2=\"65\" stroke=\"black\"/><line x1=\"65\" y1=\"15\" x2=\"65\" y2=\"120\" stroke=\"black\"/><path d=\"M35,110 Q65,25 95,110\" fill=\"none\" stroke=\"black\" stroke-width=\"2\"/></svg><svg viewBox=\"0 0 130 130\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:130px\"><text x=\"2\" y=\"10\" font-size=\"10\">B</text><line x1=\"15\" y1=\"65\" x2=\"120\" y2=\"65\" stroke=\"black\"/><line x1=\"65\" y1=\"15\" x2=\"65\" y2=\"120\" stroke=\"black\"/><path d=\"M35,120 Q65,45 95,120\" fill=\"none\" stroke=\"black\" stroke-width=\"2\"/></svg><svg viewBox=\"0 0 130 130\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:130px\"><text x=\"2\" y=\"10\" font-size=\"10\">C</text><line x1=\"15\" y1=\"65\" x2=\"120\" y2=\"65\" stroke=\"black\"/><line x1=\"65\" y1=\"15\" x2=\"65\" y2=\"120\" stroke=\"black\"/><path d=\"M45,20 Q65,110 90,20\" fill=\"none\" stroke=\"black\" stroke-width=\"2\"/></svg><svg viewBox=\"0 0 130 130\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:130px\"><text x=\"2\" y=\"10\" font-size=\"10\">D</text><line x1=\"15\" y1=\"65\" x2=\"120\" y2=\"65\" stroke=\"black\"/><line x1=\"65\" y1=\"15\" x2=\"65\" y2=\"120\" stroke=\"black\"/><path d=\"M30,15 C50,60 55,90 65,90 C75,90 80,50 100,15\" fill=\"none\" stroke=\"black\" stroke-width=\"2\"/></svg></div>",
+      "choices": [
+        { "label": "A", "html": "Downward parabola, zeros at −3 and 1, vertex below y = 4" },
+        { "label": "B", "html": "Downward parabola, zeros at −1 and 3, vertex below y = 4" },
+        { "label": "C", "html": "Upward parabola with y-values above 4" },
+        { "label": "D", "html": "Graph with an additional zero at 0 and unbounded range" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Since zeros of f correspond to the x-intercepts of the graph of f, and the range of f gives all the possible y-values on the graph of the function, the correct graph of the function has only points with y-values less than or equal to 4, and crosses the x-axis at only (−3, 0) and (1, 0). The graph in choice A satisfies both of these conditions.</p><p>Choice B is incorrect. The graph of the function matches the range given, but the zeros are at −1 and 3, not −3 and 1. Choice C is incorrect. The graph has y-values greater than 4. Choice D is incorrect. Even though the graph has zeros at −3 and 1, it has an additional zero at 0, and the range of the graph is the set of all real numbers.</p>"
+    },
+    {
+      "position": 40,
+      "stem_html": "<p>The average annual energy cost for a certain home is $4,334. The homeowner plans to spend $25,000 to install a geothermal heating system. The homeowner estimates that the average annual energy cost will then be $2,712. Which of the following inequalities can be solved to find <i>t</i>, the number of years after installation at which the total amount of energy cost savings will exceed the installation cost?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mn>25,000</mn><mo>&gt;</mo><mo>(</mo><mn>4,334</mn><mo>−</mo><mn>2,712</mn><mo>)</mo><mi>t</mi></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mn>25,000</mn><mo>&lt;</mo><mo>(</mo><mn>4,334</mn><mo>−</mo><mn>2,712</mn><mo>)</mo><mi>t</mi></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mn>25,000</mn><mo>−</mo><mn>4,334</mn><mo>&gt;</mo><mn>2,712</mn><mi>t</mi></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mn>25,000</mn><mo>&gt;</mo><mfrac><mn>4,332</mn><mn>2,712</mn></mfrac><mi>t</mi></mrow></math>" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>The savings each year from installing the geothermal heating system will be (4,334 − 2,712) dollars. In t years, the savings will be (4,334 − 2,712)t dollars. Therefore, the inequality that can be solved to find the number of years after installation at which the total amount of energy cost savings will exceed the installation cost, $25,000, is 25,000 < (4,334 − 2,712)t.</p><p>Choice A is incorrect. It gives the number of years after installation at which the total amount of energy cost savings will be less than the installation cost. Choice C is incorrect and may result from subtracting the average annual energy cost from the onetime installation cost. Choice D is incorrect and may result from misunderstanding the context.</p>"
+    },
+    {
+      "position": 41,
+      "stem_html": "<p>Questions 41 and 42 refer to the following information: Between 1985 and 2003, data were collected every three years on the amount of plastic produced annually in the United States, in billions of pounds. The equation of the line of best fit is <i>y</i> = 3.39<i>x</i> + 46.89, where <i>x</i> is the number of years since 1985 and <i>y</i> is the amount of plastic produced annually, in billions of pounds.</p><p>Which of the following is the best interpretation of the number 3.39 in the context of the problem?</p>",
+      "choices": [
+        { "label": "A", "html": "The amount of plastic, in billions of pounds, produced in the United States during the year 1985" },
+        { "label": "B", "html": "The number of years it took the United States to produce 1 billion pounds of plastic" },
+        { "label": "C", "html": "The average annual plastic production, in billions of pounds, in the United States from 1985 to 2003" },
+        { "label": "D", "html": "The average annual increase, in billions of pounds, of plastic produced per year in the United States from 1985 to 2003" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>The number 3.39 in the equation y = 3.39x + 46.89 is the slope, which is the change in y per unit change in x. Because y represents the amount of plastic produced annually, in billions of pounds, and x represents the number of years since 1985, the number 3.39 represents the rate of change of the amount of plastic produced with respect to time, in units of billions of pounds per year. The change is an increase since 3.39 is positive, and it is described as an average change because the data show increases that are sometimes more and sometimes less than 3.39.</p><p>Choice A is incorrect. It is the interpretation of the number 46.89. Choices B and C are incorrect because they are expressed in the wrong units.</p>"
+    },
+    {
+      "position": 42,
+      "stem_html": "<p>Which of the following is closest to the percent increase in the billions of pounds of plastic produced in the United States from 2000 to 2003?</p>",
+      "choices": [
+        { "label": "A", "html": "10%" },
+        { "label": "B", "html": "44%" },
+        { "label": "C", "html": "77%" },
+        { "label": "D", "html": "110%" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Since x is the number of years since 1985, the year 2000 corresponds to x = 15 and the year 2003 corresponds to x = 18. The corresponding points on the line of best fit are approximately (15, 98) and (18, 107). This means approximately 98 billion pounds of plastic were produced in 2000 and approximately 107 billion pounds in 2003. The percent increase is ((107 − 98)/98) × 100 ≈ 9.2, or approximately 10%.</p><p>Choices B and C may be the result of misreading the graph or an arithmetic error. Choice D may be the result of approximating the amount of plastic produced in 2003 incorrectly.</p>"
+    },
+    {
+      "position": 43,
+      "stem_html": "<math display=\"block\"><mrow><mi>M</mi><mo>=</mo><mn>1,800</mn><msup><mrow><mo>(</mo><mn>1.02</mn><mo>)</mo></mrow><mi>t</mi></msup></mrow></math><p>The equation above models the number of members, <i>M</i>, of a gym <i>t</i> years after the gym opens. Of the following, which equation models the number of members of the gym <i>q</i> quarter years after the gym opens?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>M</mi><mo>=</mo><mn>1,800</mn><msup><mrow><mo>(</mo><mn>1.02</mn><mo>)</mo></mrow><mrow><mi>q</mi><mo>/</mo><mn>4</mn></mrow></msup></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>M</mi><mo>=</mo><mn>1,800</mn><msup><mrow><mo>(</mo><mn>1.02</mn><mo>)</mo></mrow><mrow><mn>4</mn><mi>q</mi></mrow></msup></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>M</mi><mo>=</mo><mn>1,800</mn><msup><mrow><mo>(</mo><mn>1.005</mn><mo>)</mo></mrow><mrow><mn>4</mn><mi>q</mi></mrow></msup></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>M</mi><mo>=</mo><mn>1,800</mn><msup><mrow><mo>(</mo><mn>1.082</mn><mo>)</mo></mrow><mi>q</mi></msup></mrow></math>" }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>In 1 year, there are 4 quarter years, so the number of quarter years, q, is 4 times the number of years, t: q = 4t. This is equivalent to t = q/4. Substituting gives M = 1,800(1.02)^(q/4). This can be rewritten: (1.02)^(1/4) ≈ 1.005, so M = 1,800(1.005)^(4q).</p><p>Choices B and D may result from incorrectly using t = 4q. Choice A may result from unnecessarily dividing 0.02 by 4.</p>"
+    },
+    {
+      "position": 44,
+      "stem_html": "<p>For the finale of a TV show, viewers could use either social media or a text message to vote for their favorite of two contestants. The contestant receiving more than 50% of the vote won. An estimated 10% of the viewers voted, and 30% of the votes were cast on social media. Contestant 2 earned 70% of the votes cast using social media and 40% of the votes cast using a text message. Based on this information, which of the following is an accurate conclusion?</p>",
+      "choices": [
+        { "label": "A", "html": "If all viewers had voted, Contestant 2 would have won." },
+        { "label": "B", "html": "Viewers voting by social media were likely to be younger than viewers voting by text message." },
+        { "label": "C", "html": "If all viewers who voted had voted by social media instead of by text message, Contestant 2 would have won." },
+        { "label": "D", "html": "Viewers voting by social media were more likely to prefer Contestant 2 than were viewers voting by text message." }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>It is given that Contestant 2 earned 70% of the votes cast using social media and 40% of the votes cast using a text message. Based on this information, viewers voting by social media were more likely to prefer Contestant 2 than were viewers voting by text message.</p><p>Choices A, B, and C are incorrect. There is not enough information about the viewers to reach these conclusions.</p>"
+    },
+    {
+      "position": 45,
+      "stem_html": "<table><caption>Population of Greenleaf, Idaho</caption><thead><tr><th>Year</th><th>Population</th></tr></thead><tbody><tr><td>2000</td><td>862</td></tr><tr><td>2010</td><td>846</td></tr></tbody></table><p>The table above shows the population of Greenleaf, Idaho, for the years 2000 and 2010. If the relationship between population and year is linear, which of the following functions <i>P</i> models the population of Greenleaf <i>t</i> years after 2000?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>862</mn><mo>−</mo><mn>1.6</mn><mi>t</mi></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>862</mn><mo>−</mo><mn>16</mn><mi>t</mi></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>862</mn><mo>+</mo><mn>16</mn><mo>(</mo><mi>t</mi><mo>−</mo><mn>2,000</mn><mo>)</mo></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>862</mn><mo>−</mo><mn>1.6</mn><mo>(</mo><mi>t</mi><mo>−</mo><mn>2,000</mn><mo>)</mo></mrow></math>" }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Since the relationship between population and year is linear, the function that models the population t years after 2000 is P(t) = mt + b, where b is the population when t = 0. In the year 2000, t = 0, so b = 862. The slope is m = (846 − 862)/(10 − 0) = −16/10 = −1.6. Therefore, P(t) = −1.6t + 862, equivalent to choice A.</p><p>Choice B may result from incorrectly calculating the slope as just the change in the value of P. Choice C may result from the same error as B, in addition to incorrectly using t to represent the year. Choice D may result from incorrectly using t to represent the year instead of the number of years after 2000.</p>"
+    },
+    {
+      "position": 46,
+      "stem_html": "<p>To determine the mean number of children per household in a community, Tabitha surveyed 20 families at a playground. For the 20 families surveyed, the mean number of children per household was 2.4. Which of the following statements must be true?</p>",
+      "choices": [
+        { "label": "A", "html": "The mean number of children per household in the community is 2.4." },
+        { "label": "B", "html": "A determination about the mean number of children per household in the community should not be made because the sample size is too small." },
+        { "label": "C", "html": "The sampling method is flawed and may produce a biased estimate of the mean number of children per household in the community." },
+        { "label": "D", "html": "The sampling method is not flawed and is likely to produce an unbiased estimate of the mean number of children per household in the community." }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>In order to use a sample mean to estimate the mean for a population, the sample must be representative of the population. In this case, Tabitha surveyed 20 families in a playground. Families in the playground are more likely to have children than other households in the community. Therefore, the sample isn’t representative of the population. Hence, the sampling method is flawed and may produce a biased estimate.</p><p>Choices A and D are incorrect because they incorrectly assume the sampling method is unbiased. Choice B is incorrect because a sample of size 20 could be large enough to make an estimate if the sample had been representative of all the families in the community.</p>"
+    },
+    {
+      "position": 47,
+      "stem_html": "<p>In the <i>xy</i>-plane, the point (<i>p</i>, <i>r</i>) lies on the line with equation <i>y</i> = <i>x</i> + <i>b</i>, where <i>b</i> is a constant. The point with coordinates (2<i>p</i>, 5<i>r</i>) lies on the line with equation <i>y</i> = 2<i>x</i> + <i>b</i>. If <i>p</i> ≠ 0, what is the value of <i>r</i>/<i>p</i>?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mfrac><mn>2</mn><mn>5</mn></mfrac></math>" },
+        { "label": "B", "html": "<math><mfrac><mn>3</mn><mn>4</mn></mfrac></math>" },
+        { "label": "C", "html": "<math><mfrac><mn>4</mn><mn>3</mn></mfrac></math>" },
+        { "label": "D", "html": "<math><mfrac><mn>5</mn><mn>2</mn></mfrac></math>" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Since the point (p, r) lies on the line y = x + b, r = p + b. Since the point (2p, 5r) lies on the line y = 2x + b, 5r = 2(2p) + b, or 5r = 4p + b. Solving each equation for b gives b = r − p and b = 5r − 4p. Setting these equal: r − p = 5r − 4p. This simplifies to 3p = 4r, so r/p = 3/4.</p><p>Choices A, C, and D are incorrect. Choices A and D may result from incorrectly forming the answer out of the coefficients in the point (2p, 5r). Choice C may result from confusing r and p.</p>"
+    },
+    {
+      "position": 48,
+      "stem_html": "<p>The 22 students in a health class conducted an experiment in which they each recorded their pulse rates, in beats per minute, before and after completing a light exercise routine. Dot plots display the results: before exercise, the data cluster tightly between about 60 and 80 beats per minute; after exercise, the data are more spread out, between about 80 and 112 beats per minute. Let <i>s</i>₁ and <i>r</i>₁ be the standard deviation and range, respectively, of the data before exercise, and let <i>s</i>₂ and <i>r</i>₂ be the standard deviation and range, respectively, of the data after exercise. Which of the following is true?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><msub><mi>s</mi><mn>1</mn></msub><mo>=</mo><msub><mi>s</mi><mn>2</mn></msub></mrow></math> and <math><mrow><msub><mi>r</mi><mn>1</mn></msub><mo>=</mo><msub><mi>r</mi><mn>2</mn></msub></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><msub><mi>s</mi><mn>1</mn></msub><mo>&lt;</mo><msub><mi>s</mi><mn>2</mn></msub></mrow></math> and <math><mrow><msub><mi>r</mi><mn>1</mn></msub><mo>&lt;</mo><msub><mi>r</mi><mn>2</mn></msub></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><msub><mi>s</mi><mn>1</mn></msub><mo>&gt;</mo><msub><mi>s</mi><mn>2</mn></msub></mrow></math> and <math><mrow><msub><mi>r</mi><mn>1</mn></msub><mo>&gt;</mo><msub><mi>r</mi><mn>2</mn></msub></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><msub><mi>s</mi><mn>1</mn></msub><mo>≠</mo><msub><mi>s</mi><mn>2</mn></msub></mrow></math> and <math><mrow><msub><mi>r</mi><mn>1</mn></msub><mo>=</mo><msub><mi>r</mi><mn>2</mn></msub></mrow></math>" }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>The two data sets have the same range: the first has a range of 88 − 56 = 32, and the second has a range of 112 − 80 = 32. The two data sets have different standard deviations: the first dot plot shows most values clustered near the mean, while the second shows most values farther from the mean. Therefore, the standard deviations are not equal – the data represented by the second dot plot has a greater standard deviation.</p><p>Choices A, B, and C are incorrect because they incorrectly assert either that the standard deviations are the same or that the ranges are different.</p>"
+    },
+    {
+      "position": 49,
+      "stem_html": "<p>A photocopy machine is initially loaded with 5,000 sheets of paper. The machine starts a large job and copies at a constant rate. After 20 minutes, it has used 30% of the paper. Which of the following equations models the number of sheets of paper, <i>p</i>, remaining in the machine <i>m</i> minutes after the machine started printing?</p>",
+      "choices": [
+        { "label": "A", "html": "<math><mrow><mi>p</mi><mo>=</mo><mn>5,000</mn><mo>−</mo><mn>20</mn><mi>m</mi></mrow></math>" },
+        { "label": "B", "html": "<math><mrow><mi>p</mi><mo>=</mo><mn>5,000</mn><mo>−</mo><mn>75</mn><mi>m</mi></mrow></math>" },
+        { "label": "C", "html": "<math><mrow><mi>p</mi><mo>=</mo><mn>5,000</mn><msup><mrow><mo>(</mo><mn>0.3</mn><mo>)</mo></mrow><mrow><mi>m</mi><mo>/</mo><mn>20</mn></mrow></msup></mrow></math>" },
+        { "label": "D", "html": "<math><mrow><mi>p</mi><mo>=</mo><mn>5,000</mn><msup><mrow><mo>(</mo><mn>0.7</mn><mo>)</mo></mrow><mrow><mi>m</mi><mo>/</mo><mn>20</mn></mrow></msup></mrow></math>" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Since the machine copies at a constant rate, the relationship between p and m is linear. The initial number of sheets is 5,000. The machine used 30% of those 5,000 sheets in 20 minutes, so it used 0.30 × 5,000 = 1,500 sheets in 20 minutes. Therefore, the number of sheets used per minute is 1,500/20 = 75. A linear equation modeling this is p = 5,000 − 75m.</p><p>Choice A may result from using the given number of minutes, 20, as the rate. Choices C and D are incorrect because they aren’t linear equations; they assume the copy machine prints at a nonconstant rate.</p>"
+    },
+    {
+      "position": 50,
+      "stem_html": "<svg viewBox=\"0 0 300 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:300px\"><line x1=\"40\" y1=\"100\" x2=\"280\" y2=\"100\" stroke=\"black\"/><line x1=\"40\" y1=\"180\" x2=\"40\" y2=\"20\" stroke=\"black\"/><path d=\"M50,60 L80,80 L100,55 L120,90 L140,40\" fill=\"none\" stroke=\"black\" stroke-width=\"2\"/><circle cx=\"80\" cy=\"40\" r=\"2\"/><circle cx=\"140\" cy=\"40\" r=\"2\"/><circle cx=\"200\" cy=\"90\" r=\"2\"/><text x=\"60\" y=\"14\" font-size=\"10\">y = f(x)</text><table></table></svg><table><caption>Table of values for g</caption><thead><tr><th>x</th><th>g(x)</th></tr></thead><tbody><tr><td>−2</td><td>1</td></tr><tr><td>−1</td><td>2</td></tr><tr><td>0</td><td>3</td></tr><tr><td>1</td><td>4</td></tr><tr><td>2</td><td>5</td></tr><tr><td>3</td><td>6</td></tr><tr><td>4</td><td>7</td></tr></tbody></table><p>The complete graph of the function <i>f</i> (a curve starting at (2, 2), rising to a local maximum of (4, 3), dipping down to a local minimum of about (8, −3), then ending near (10, 0)) and a table of values for the function <i>g</i> are shown above. The maximum value of <i>f</i> is <i>k</i>. What is the value of <i>g</i>(<i>k</i>)?</p>",
+      "choices": [
+        { "label": "A", "html": "7" },
+        { "label": "B", "html": "6" },
+        { "label": "C", "html": "3" },
+        { "label": "D", "html": "0" }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>The maximum value of the function f occurs at the highest point on the graph of y = f(x); the highest point on the graph is (4, 3). For any point on the graph of f, the y-coordinate gives the value of the function at the x-coordinate; therefore, the maximum value of the function f is 3. It is stated that k is the maximum value of f, so k = 3. Thus, g(k) = g(3). From the table of values for g, when x = 3, g(3) = 6.</p><p>Choice A may result from using the x-coordinate of the maximum point as the value of k. Choice C is incorrect; it is the value of k, not of g(k). Choice D may result from giving the value of x that makes g(x) = 3 instead of finding the value of g(x) when x = 3.</p>"
+    },
+    {
+      "position": 51,
+      "stem_html": "<p>There are two atoms of hydrogen and one atom of oxygen in one molecule of water. How many atoms of hydrogen are there in 51 molecules of water?</p>",
+      "choices": null,
+      "correct_answer": "102",
+      "rationale_html": "<p>Since each molecule of water has 2 atoms of hydrogen, 51 molecules of water have a total of (51)(2) = 102 atoms of hydrogen.</p>"
+    },
+    {
+      "position": 52,
+      "stem_html": "<math display=\"block\"><mrow><mi>x</mi><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>a</mi><mo>=</mo><mn>0</mn></mrow></math><p>If <i>x</i> = 1 in the equation above, what is the value of <i>a</i>?</p>",
+      "choices": null,
+      "correct_answer": "2",
+      "rationale_html": "<p>Substituting x = 1 in the equation x − (1/2)a = 0 gives 1 − (1/2)a = 0. Adding (1/2)a to both sides gives 1 = (1/2)a. Multiplying both sides by 2 gives 2 = a.</p>"
+    },
+    {
+      "position": 53,
+      "stem_html": "<p>In the <i>xy</i>-plane, the equations <math><mrow><mi>x</mi><mo>+</mo><mn>2</mn><mi>y</mi><mo>=</mo><mn>10</mn></mrow></math> and <math><mrow><mn>3</mn><mi>x</mi><mo>+</mo><mn>6</mn><mi>y</mi><mo>=</mo><mi>c</mi></mrow></math> represent the same line for some constant <i>c</i>. What is the value of <i>c</i>?</p>",
+      "choices": null,
+      "correct_answer": "30",
+      "rationale_html": "<p>Since the equations x + 2y = 10 and 3x + 6y = c represent the same line in the xy-plane, they must be equivalent equations. The expression 3x + 6y is equivalent to 3(x + 2y), which is 3 times the left-hand side of the first equation. Thus, to be equivalent, c must be 3 times the right-hand side of the first equation, 10. Therefore, c = 30.</p>"
+    },
+    {
+      "position": 54,
+      "stem_html": "<p>On April 18, 1775, Paul Revere set off on his midnight ride from Charlestown to Lexington. If he had ridden straight to Lexington without stopping, he would have traveled 11 miles in 26 minutes. In such a ride, what would the average speed of his horse have been, to the nearest tenth of a mile per hour?</p>",
+      "choices": null,
+      "correct_answer": "25.4",
+      "rationale_html": "<p>The average speed is the total distance divided by the total time. The total distance is 11 miles and the total time is 26 minutes. Thus, the average speed is 11/26 miles per minute. Converting to miles per hour: (11/26) × 60 = 660/26 ≈ 25.38 miles per hour. Therefore, to the nearest tenth of a mile per hour, the average speed would have been 25.4 miles per hour.</p>"
+    },
+    {
+      "position": 55,
+      "stem_html": "<svg viewBox=\"0 0 260 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><line x1=\"30\" y1=\"170\" x2=\"30\" y2=\"20\" stroke=\"black\"/><line x1=\"30\" y1=\"170\" x2=\"250\" y2=\"170\" stroke=\"black\"/><path d=\"M40,140 Q120,20 220,150\" fill=\"none\" stroke=\"black\" stroke-width=\"2\"/><text x=\"150\" y=\"55\" font-size=\"10\">y = f(x)</text><text x=\"26\" y=\"18\" font-size=\"10\">y</text><text x=\"254\" y=\"174\" font-size=\"10\">x</text></svg><p>The graph of the function <i>f</i>, defined by <math><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mrow><mo>(</mo><mi>x</mi><mo>−</mo><mn>4</mn><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><mn>10</mn></mrow></math>, is shown in the <i>xy</i>-plane above (vertex at (4, 10), passing through (0, 2)). If the function <i>g</i> (not shown) is defined by <math><mrow><mi>g</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mo>−</mo><mi>x</mi><mo>+</mo><mn>10</mn></mrow></math>, what is one possible value of <i>a</i> such that <i>f</i>(<i>a</i>) = <i>g</i>(<i>a</i>)?</p>",
+      "choices": null,
+      "correct_answer": "2 or 8",
+      "rationale_html": "<p>Substituting x = a in the definitions for f and g gives f(a) = −(1/2)(a − 4)² + 10 and g(a) = −a + 10. If f(a) = g(a), then −(1/2)(a − 4)² + 10 = −a + 10. Subtracting 10 from both sides gives −(1/2)(a − 4)² = −a. Multiplying both sides by −2 gives (a − 4)² = 2a. Expanding gives a² − 8a + 16 = 2a, or a² − 10a + 16 = 0. Factoring: (a − 2)(a − 8) = 0. Therefore, the possible values of a are 2 or 8. Either 2 or 8 will be scored as a correct answer.</p><p>Alternate approach: Graphically, the condition f(a) = g(a) implies the graphs of y = f(x) and y = g(x) intersect at x = a. The graph of y = g(x) may be sketched as a line with y-intercept 10 and slope −1. These two graphs intersect at x = 2 and x = 8.</p>"
+    },
+    {
+      "position": 56,
+      "stem_html": "<svg viewBox=\"0 0 260 160\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><polygon points=\"30,110 220,40 230,110\" fill=\"none\" stroke=\"black\"/><rect x=\"212\" y=\"92\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"black\"/><text x=\"14\" y=\"120\" font-size=\"12\">R</text><text x=\"215\" y=\"32\" font-size=\"12\">S</text><text x=\"234\" y=\"116\" font-size=\"12\">T</text><text x=\"110\" y=\"65\" font-size=\"11\">12</text><text x=\"232\" y=\"68\" font-size=\"11\">5</text></svg><p>In triangle <i>RST</i> above, point <i>W</i> (not shown) lies on <i>RT</i>. What is the value of <math><mrow><mo>cos</mo><mo>(</mo><mo>∠</mo><mi>RSW</mi><mo>)</mo><mo>−</mo><mo>sin</mo><mo>(</mo><mo>∠</mo><mi>WST</mi><mo>)</mo></mrow></math>?</p>",
+      "choices": null,
+      "correct_answer": "0",
+      "rationale_html": "<p>No matter where point W is on RT, the sum of the measures of ∠RSW and ∠WST is equal to the measure of ∠RST, which is 90°. Thus, ∠RSW and ∠WST are complementary angles. Since the cosine of an angle is equal to the sine of its complementary angle, cos(∠RSW) = sin(∠WST). Therefore, cos(∠RSW) − sin(∠WST) = 0.</p>"
+    },
+    {
+      "position": 57,
+      "stem_html": "<p>Questions 57 and 58 refer to the following information: When a patient receives a penicillin injection, the kidneys begin removing the penicillin from the body.</p><table><caption>Penicillin concentration after injection</caption><thead><tr><th>Minutes after injection</th><th>Penicillin concentration (micrograms per milliliter)</th></tr></thead><tbody><tr><td>0</td><td>200</td></tr><tr><td>5</td><td>152</td></tr><tr><td>10</td><td>118</td></tr><tr><td>15</td><td>93</td></tr><tr><td>20</td><td>74</td></tr></tbody></table><p>According to the table, how many more micrograms of penicillin are present in 10 milliliters of blood drawn from the patient 5 minutes after the injection than are present in 8 milliliters of blood drawn 10 minutes after the injection?</p>",
+      "choices": null,
+      "correct_answer": "576",
+      "rationale_html": "<p>According to the table, 5 minutes after the injection, the penicillin concentration is 152 micrograms per milliliter. Thus, there are 10 × 152 = 1,520 micrograms of penicillin in 10 milliliters of blood drawn 5 minutes after the injection. Similarly, 10 minutes after the injection, the concentration is 118 micrograms per milliliter, so there are 8 × 118 = 944 micrograms in 8 milliliters of blood drawn 10 minutes after the injection. Therefore, there are 1,520 − 944 = 576 more micrograms of penicillin in 10 milliliters of blood drawn 5 minutes after the injection than in 8 milliliters of blood drawn 10 minutes after the injection.</p>"
+    },
+    {
+      "position": 58,
+      "stem_html": "<p>The penicillin concentration, in micrograms per milliliter, in the patient’s bloodstream <i>t</i> minutes after the penicillin injection is modeled by the function <i>P</i> defined by <math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>200</mn><msup><mi>b</mi><mrow><mi>t</mi><mo>/</mo><mn>5</mn></mrow></msup></mrow></math>. If <i>P</i> approximates the values in the table above to within 10 micrograms per milliliter, what is the value of <i>b</i>, rounded to the nearest tenth?</p>",
+      "choices": null,
+      "correct_answer": "0.8",
+      "rationale_html": "<p>The value of b in the equation P(t) = 200b^(t/5) can be estimated using any row of the table other than the first one. Substituting t = 5 and P(5) = 152 from the second row into the definition of P yields 152 = 200b^(5/5), or 152 = 200b. Dividing both sides by 200 yields b = 152/200 = 76/100, or the decimal equivalent 0.76. Rounded to the nearest tenth, this value is 0.8. Other rows of the table also give a value of b that rounds to 0.8. Either 0.8, or its fractional equivalents 4/5 or 8/10, can be gridded as the correct answer.</p>"
+    }
+  ]
+}
