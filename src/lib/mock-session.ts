@@ -1,0 +1,682 @@
+"use server";
+
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getCurrentUserId } from "@/lib/current-user";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { isAnswerCorrect } from "@/lib/answer-check";
+
+// The mock exam session runtime. Everything the exam does to the database
+// happens in this file, on the server, so there is one place to look when a
+// student says "it took my time" or "it lost my answer".
+//
+// The two rules that shape all of it:
+//   1. The server owns the clock. The browser is told what time the server
+//      thinks it is and when the module expires, and renders a countdown from
+//      that. It never decides that time is up.
+//   2. Every read and every write calls reconcile() first, so a module whose
+//      time ran out while the student was disconnected is closed on the
+//      server's authority the moment anything touches the session.
+
+type Supa = ReturnType<typeof createServerSupabaseClient>;
+
+export type ExamSection = "rw" | "math";
+export type ExamVariant = "base" | "easy" | "hard";
+
+// awaiting_start = a module is queued but its clock has not been started.
+// live           = a module is running and expiresAtMs is set.
+// complete       = all four modules are done.
+export type ExamPhase = "awaiting_start" | "live" | "complete";
+
+// Everything the exam screen needs to draw a question - and nothing else.
+// correct_answer, rationale_html and difficulty are deliberately absent:
+// this object is serialised into the browser, where any of the three would
+// be an answer key. Practice mode sends them; an exam must not.
+export type ExamQuestion = {
+  id: string;
+  section: ExamSection;
+  questionType: "mcq" | "spr";
+  stimulusHtml: string | null;
+  stemHtml: string;
+  choices: { label: string; html: string }[] | null;
+};
+
+export type ExamModule = {
+  seq: number;
+  section: ExamSection;
+  moduleNo: number;
+  variant: ExamVariant;
+  timeLimitSec: number;
+  questions: ExamQuestion[];
+};
+
+export type ExamAnswer = {
+  questionId: string;
+  choice: string | null;
+  marked: boolean;
+};
+
+export type FinishedModule = {
+  seq: number;
+  section: ExamSection;
+  moduleNo: number;
+  variant: ExamVariant;
+  rawScore: number;
+  questionCount: number;
+  endedBy: "student" | "timeout" | null;
+};
+
+export type ExamState = {
+  sessionId: string;
+  mockTitle: string;
+  status: "in_progress" | "submitted" | "expired";
+  phase: ExamPhase;
+  // The server's clock at the instant of this read, and when the running
+  // module expires - both from the server. The browser subtracts one from the
+  // other to get remaining time, then counts down with a monotonic timer. It
+  // never reads the device clock, so changing the device clock does nothing.
+  serverNowMs: number;
+  expiresAtMs: number | null;
+  module: ExamModule | null;
+  answers: ExamAnswer[];
+  finished: FinishedModule[];
+};
+
+export type SaveResult = { saved: boolean; reason?: "module_closed" | "not_in_module" };
+
+export type MockListItem = {
+  id: string;
+  title: string;
+  sessionId: string | null;
+  sessionStatus: "in_progress" | "submitted" | "expired" | null;
+};
+
+// The four modules a student sits, in order. A mock defines six (Module 2
+// exists in both an easy and a hard build); routing picks one of each pair.
+const MODULE_ORDER = [
+  { section: "rw", moduleNo: 1 },
+  { section: "rw", moduleNo: 2 },
+  { section: "math", moduleNo: 1 },
+  { section: "math", moduleNo: 2 },
+] as const;
+
+type OrderEntry = (typeof MODULE_ORDER)[number];
+
+// Adaptive routing threshold.
+//
+// College Board documents that the second module is "either (on average)
+// higher difficulty or lower difficulty ... based on how they perform in the
+// first module" (Assessment Framework for the Digital SAT Suite) but has never
+// published the cut point or even whether it is a raw score or an IRT ability
+// estimate. Test-prep reverse-engineering of Bluebook converges on roughly two
+// thirds correct - 18 of 27 in R&W, 15 of 22 in Math - and ceil(2/3) reproduces
+// both of those exactly, so there is one number here rather than one per
+// section.
+//
+// A raw count is defensible here specifically because generate-mock.ts builds
+// every Module 1 as the 'base' variant, an even third each of easy, medium and
+// hard. Every student sees the same difficulty mix, so counting correct answers
+// ranks them the same way a difficulty-weighted score would.
+//
+// Retune routing by changing this one number.
+const HARD_MODULE_RATIO = 2 / 3;
+
+function hardModuleThreshold(questionCount: number): number {
+  return Math.ceil(questionCount * HARD_MODULE_RATIO);
+}
+
+type SessionRow = {
+  id: string;
+  user_id: string;
+  mock_id: string;
+  started_at: string | null;
+  expires_at: string | null;
+  current_module_id: string | null;
+  status: "in_progress" | "submitted" | "expired";
+};
+
+type ModuleRow = {
+  id: string;
+  mock_id: string;
+  section: ExamSection;
+  module_no: number;
+  variant: ExamVariant;
+  time_limit_sec: number;
+  question_count: number;
+};
+
+type SessionModuleRow = {
+  seq: number;
+  mock_module_id: string;
+  submitted_at: string | null;
+  raw_score: number | null;
+  ended_by: "student" | "timeout" | null;
+};
+
+const SESSION_COLUMNS = "id, user_id, mock_id, started_at, expires_at, current_module_id, status";
+const MODULE_COLUMNS = "id, mock_id, section, module_no, variant, time_limit_sec, question_count";
+
+// CLAUDE.md non-negotiable #3: every read of user data filters by the
+// signed-in user's id. It happens here so no caller can forget - a session id
+// guessed or copied from another student resolves to nothing.
+async function readSession(supabase: Supa, sessionId: string, userId: string): Promise<SessionRow> {
+  const { data, error } = await supabase
+    .from("mock_sessions")
+    .select(SESSION_COLUMNS)
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Exam session not found for this student.");
+  return data as SessionRow;
+}
+
+async function readModule(supabase: Supa, moduleId: string): Promise<ModuleRow> {
+  const { data, error } = await supabase
+    .from("mock_modules")
+    .select(MODULE_COLUMNS)
+    .eq("id", moduleId)
+    .single();
+  if (error) throw error;
+  return data as ModuleRow;
+}
+
+// 27 rows for R&W, 22 for Math. Paged anyway: Supabase truncates unbounded
+// selects at ~1000 rows without erroring, and this codebase has already been
+// bitten by that once, so nothing here is allowed to assume a query is small.
+async function moduleQuestionIds(supabase: Supa, moduleId: string): Promise<string[]> {
+  const rows = await fetchAllRows<{ position: number; question_id: string }>((from, to) =>
+    supabase
+      .from("mock_questions")
+      .select("position, question_id")
+      .eq("mock_module_id", moduleId)
+      .order("position")
+      .range(from, to)
+  );
+  return rows.map((r) => r.question_id);
+}
+
+// At most four rows - one per module the student sits.
+async function readSessionModules(supabase: Supa, sessionId: string): Promise<SessionModuleRow[]> {
+  const { data, error } = await supabase
+    .from("mock_session_modules")
+    .select("seq, mock_module_id, submitted_at, raw_score, ended_by")
+    .eq("session_id", sessionId)
+    .order("seq");
+  if (error) throw error;
+  return (data ?? []) as SessionModuleRow[];
+}
+
+// At most four ids.
+async function readModuleDefs(supabase: Supa, ids: string[]): Promise<Map<string, ModuleRow>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase.from("mock_modules").select(MODULE_COLUMNS).in("id", ids);
+  if (error) throw error;
+  return new Map(((data ?? []) as ModuleRow[]).map((m) => [m.id, m]));
+}
+
+// Loads a whole module's questions in one request - 27 for R&W, 22 for Math.
+// On a slow mobile connection one response beats 27 round trips, and once it
+// has landed the student can move between questions with no network at all,
+// which is the difference between a dropped connection being an annoyance and
+// it being the end of the attempt.
+async function readExamQuestions(supabase: Supa, questionIds: string[]): Promise<ExamQuestion[]> {
+  if (questionIds.length === 0) return [];
+  type Row = {
+    id: string;
+    section: ExamSection;
+    question_type: "mcq" | "spr";
+    stimulus_html: string | null;
+    stem_html: string;
+    choices: { label: string; html: string }[] | null;
+  };
+  const rows = await fetchAllRows<Row>((from, to) =>
+    supabase
+      .from("questions")
+      .select("id, section, question_type, stimulus_html, stem_html, choices")
+      .in("id", questionIds)
+      .range(from, to)
+  );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  // .in() returns rows in whatever order Postgres likes. Exam order is
+  // mock_questions.position, so re-order by the ids we asked for.
+  return questionIds
+    .map((id) => byId.get(id))
+    .filter((r): r is Row => r != null)
+    .map((r) => ({
+      id: r.id,
+      section: r.section,
+      questionType: r.question_type,
+      stimulusHtml: r.stimulus_html,
+      stemHtml: r.stem_html,
+      choices: r.choices,
+    }));
+}
+
+async function readAnswers(supabase: Supa, sessionId: string, questionIds: string[]): Promise<ExamAnswer[]> {
+  if (questionIds.length === 0) return [];
+  const rows = await fetchAllRows<{
+    question_id: string;
+    choice: string | null;
+    marked_for_review: boolean;
+  }>((from, to) =>
+    supabase
+      .from("mock_answers")
+      .select("question_id, choice, marked_for_review")
+      .eq("session_id", sessionId)
+      .in("question_id", questionIds)
+      .range(from, to)
+  );
+  return rows.map((r) => ({ questionId: r.question_id, choice: r.choice, marked: r.marked_for_review }));
+}
+
+// Scores a module by comparing saved answers against the bank. Runs only on
+// the server; the correct answers never leave it.
+async function scoreModule(supabase: Supa, sessionId: string, questionIds: string[]): Promise<number> {
+  if (questionIds.length === 0) return 0;
+  const [answers, keys] = await Promise.all([
+    fetchAllRows<{ question_id: string; choice: string | null }>((from, to) =>
+      supabase
+        .from("mock_answers")
+        .select("question_id, choice")
+        .eq("session_id", sessionId)
+        .in("question_id", questionIds)
+        .range(from, to)
+    ),
+    fetchAllRows<{ id: string; question_type: "mcq" | "spr"; correct_answer: string }>((from, to) =>
+      supabase
+        .from("questions")
+        .select("id, question_type, correct_answer")
+        .in("id", questionIds)
+        .range(from, to)
+    ),
+  ]);
+  const keyById = new Map(keys.map((k) => [k.id, k]));
+  let correct = 0;
+  for (const answer of answers) {
+    if (!answer.choice) continue;
+    const key = keyById.get(answer.question_id);
+    if (key && isAnswerCorrect(key.question_type, answer.choice, key.correct_answer)) correct++;
+  }
+  return correct;
+}
+
+// Closes the module that is currently open, scores it, and either routes to
+// the next module or ends the session.
+//
+// Safe to call twice, from two tabs, at the same moment: closing the module is
+// a conditional update guarded on submitted_at still being null, so exactly one
+// caller wins and owns the routing decision. The loser re-reads and sees the
+// same outcome.
+async function finalizeCurrentModule(
+  supabase: Supa,
+  session: SessionRow,
+  endedBy: "student" | "timeout"
+): Promise<SessionRow> {
+  const moduleId = session.current_module_id;
+  if (!moduleId) return session;
+
+  const questionIds = await moduleQuestionIds(supabase, moduleId);
+  const rawScore = await scoreModule(supabase, session.id, questionIds);
+  const closedAt = new Date().toISOString();
+
+  const { data: closed, error: closeErr } = await supabase
+    .from("mock_session_modules")
+    .update({ submitted_at: closedAt, raw_score: rawScore, ended_by: endedBy })
+    .eq("session_id", session.id)
+    .eq("mock_module_id", moduleId)
+    .is("submitted_at", null)
+    .select("seq");
+  if (closeErr) throw closeErr;
+  if (!closed || closed.length === 0) {
+    // Someone else already closed this module. Their decision stands.
+    return readSession(supabase, session.id, session.user_id);
+  }
+  const seq = (closed[0] as { seq: number }).seq;
+
+  // MODULE_ORDER is 0-based and seq is 1-based, so MODULE_ORDER[seq] is the
+  // module AFTER the one just closed. Past the end means the exam is over.
+  const next: OrderEntry | undefined = MODULE_ORDER[seq];
+
+  if (!next) {
+    const { error } = await supabase
+      .from("mock_sessions")
+      .update({
+        // 'expired' and 'submitted' both mean finished. They record whether the
+        // student pressed submit on the last module or ran out of time on it.
+        status: endedBy === "timeout" ? "expired" : "submitted",
+        current_module_id: null,
+        started_at: null,
+        expires_at: null,
+      })
+      .eq("id", session.id)
+      .eq("user_id", session.user_id)
+      .eq("status", "in_progress");
+    if (error) throw error;
+    return readSession(supabase, session.id, session.user_id);
+  }
+
+  // Adaptive routing. Module 2 always directly follows Module 1 of the same
+  // section, so the score just computed is always the score to route on.
+  // Module 1 is always 'base' - identical for every student.
+  const variant: ExamVariant =
+    next.moduleNo === 1
+      ? "base"
+      : rawScore >= hardModuleThreshold(questionIds.length)
+        ? "hard"
+        : "easy";
+
+  const { data: nextModule, error: nextErr } = await supabase
+    .from("mock_modules")
+    .select("id")
+    .eq("mock_id", session.mock_id)
+    .eq("section", next.section)
+    .eq("module_no", next.moduleNo)
+    .eq("variant", variant)
+    .single();
+  if (nextErr) throw nextErr;
+  const nextModuleId = (nextModule as { id: string }).id;
+
+  const { error: queueErr } = await supabase
+    .from("mock_session_modules")
+    .upsert(
+      { session_id: session.id, mock_module_id: nextModuleId, seq: seq + 1 },
+      { onConflict: "session_id,seq", ignoreDuplicates: true }
+    );
+  if (queueErr) throw queueErr;
+
+  // started_at and expires_at go null: the next module's clock does not start
+  // until the student presses Start. A student who was offline when time ran
+  // out does not come back to find the next module already draining away.
+  const { error: advanceErr } = await supabase
+    .from("mock_sessions")
+    .update({ current_module_id: nextModuleId, started_at: null, expires_at: null })
+    .eq("id", session.id)
+    .eq("user_id", session.user_id)
+    .eq("current_module_id", moduleId)
+    .eq("status", "in_progress");
+  if (advanceErr) throw advanceErr;
+
+  return readSession(supabase, session.id, session.user_id);
+}
+
+// Check-and-expire: the answer to "what happens when time runs out and the
+// student is not connected?".
+//
+// Called at the top of every read and every write. Nothing schedules this and
+// nothing polls - the outcome is already determined by expires_at the instant
+// it passes, and this is where the database is brought into line with it.
+//
+// Only one module has a clock at a time, and the next module's clock does not
+// start on its own, so at most one module can ever be overdue here.
+async function reconcile(supabase: Supa, session: SessionRow): Promise<SessionRow> {
+  if (session.status !== "in_progress") return session;
+  if (!session.expires_at) return session;
+  if (Date.now() <= Date.parse(session.expires_at)) return session;
+  return finalizeCurrentModule(supabase, session, "timeout");
+}
+
+// The single read path for the exam screen. Everything the client knows about
+// the session comes from here, already reconciled.
+export async function getExamState(sessionId: string): Promise<ExamState> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
+
+  const [{ data: mock, error: mockErr }, sessionModules] = await Promise.all([
+    supabase.from("mocks").select("title").eq("id", session.mock_id).single(),
+    readSessionModules(supabase, session.id),
+  ]);
+  if (mockErr) throw mockErr;
+
+  const defs = await readModuleDefs(
+    supabase,
+    sessionModules.map((m) => m.mock_module_id)
+  );
+
+  const finished: FinishedModule[] = sessionModules
+    .filter((m) => m.submitted_at !== null)
+    .map((m) => {
+      const def = defs.get(m.mock_module_id);
+      return {
+        seq: m.seq,
+        section: def?.section ?? "rw",
+        moduleNo: def?.module_no ?? 0,
+        variant: def?.variant ?? "base",
+        rawScore: m.raw_score ?? 0,
+        questionCount: def?.question_count ?? 0,
+        endedBy: m.ended_by,
+      };
+    });
+
+  let live: ExamModule | null = null;
+  let answers: ExamAnswer[] = [];
+
+  if (session.status === "in_progress" && session.current_module_id) {
+    const def = defs.get(session.current_module_id) ?? (await readModule(supabase, session.current_module_id));
+    const current = sessionModules.find((m) => m.mock_module_id === session.current_module_id);
+    const questionIds = await moduleQuestionIds(supabase, def.id);
+    const [questions, saved] = await Promise.all([
+      readExamQuestions(supabase, questionIds),
+      readAnswers(supabase, session.id, questionIds),
+    ]);
+    live = {
+      seq: current?.seq ?? finished.length + 1,
+      section: def.section,
+      moduleNo: def.module_no,
+      variant: def.variant,
+      timeLimitSec: def.time_limit_sec,
+      questions,
+    };
+    answers = saved;
+  }
+
+  const phase: ExamPhase =
+    session.status !== "in_progress" ? "complete" : session.expires_at ? "live" : "awaiting_start";
+
+  return {
+    sessionId: session.id,
+    mockTitle: (mock as { title: string }).title,
+    status: session.status,
+    phase,
+    serverNowMs: Date.now(),
+    expiresAtMs: session.expires_at ? Date.parse(session.expires_at) : null,
+    module: live,
+    answers,
+    finished,
+  };
+}
+
+// Published mocks plus, for each, this student's session if they have one.
+export async function listMocks(): Promise<MockListItem[]> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const [mocks, sessions] = await Promise.all([
+    fetchAllRows<{ id: string; title: string; created_at: string }>((from, to) =>
+      supabase
+        .from("mocks")
+        .select("id, title, created_at")
+        .eq("status", "published")
+        .order("created_at")
+        .range(from, to)
+    ),
+    fetchAllRows<{ id: string; mock_id: string; status: "in_progress" | "submitted" | "expired" }>(
+      (from, to) =>
+        supabase.from("mock_sessions").select("id, mock_id, status").eq("user_id", userId).range(from, to)
+    ),
+  ]);
+
+  // An unfinished attempt always wins the card, so "Resume" is never hidden
+  // behind an older finished attempt at the same mock.
+  const byMock = new Map<string, (typeof sessions)[number]>();
+  for (const s of sessions) {
+    const existing = byMock.get(s.mock_id);
+    if (!existing || (existing.status !== "in_progress" && s.status === "in_progress")) {
+      byMock.set(s.mock_id, s);
+    }
+  }
+
+  return mocks.map((m) => {
+    const session = byMock.get(m.id);
+    return {
+      id: m.id,
+      title: m.title,
+      sessionId: session?.id ?? null,
+      sessionStatus: session?.status ?? null,
+    };
+  });
+}
+
+// Resumes the student's unfinished attempt at this mock, or opens a new one.
+// Creating a session does NOT start a clock - the student presses Start.
+export async function startOrResumeSession(mockId: string): Promise<string> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+
+  const { data: existing, error: existingErr } = await supabase
+    .from("mock_sessions")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("mock_id", mockId)
+    .eq("status", "in_progress")
+    // Ordering by id is arbitrary but deterministic: if two tabs ever manage to
+    // create a session at the same instant, both settle on the same one.
+    .order("id")
+    .limit(1);
+  if (existingErr) throw existingErr;
+  if (existing && existing.length > 0) return (existing[0] as { id: string }).id;
+
+  const first = MODULE_ORDER[0];
+  const { data: firstModule, error: modErr } = await supabase
+    .from("mock_modules")
+    .select("id")
+    .eq("mock_id", mockId)
+    .eq("section", first.section)
+    .eq("module_no", first.moduleNo)
+    .eq("variant", "base")
+    .single();
+  if (modErr) throw modErr;
+  const firstModuleId = (firstModule as { id: string }).id;
+
+  const { data: created, error: createErr } = await supabase
+    .from("mock_sessions")
+    .insert({ user_id: userId, mock_id: mockId, current_module_id: firstModuleId, status: "in_progress" })
+    .select("id")
+    .single();
+  if (createErr) throw createErr;
+  const sessionId = (created as { id: string }).id;
+
+  const { error: seqErr } = await supabase
+    .from("mock_session_modules")
+    .insert({ session_id: sessionId, mock_module_id: firstModuleId, seq: 1 });
+  if (seqErr) throw seqErr;
+
+  return sessionId;
+}
+
+// Starts the clock on the queued module. The server stamps both times.
+export async function startCurrentModule(sessionId: string): Promise<ExamState> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
+
+  if (session.status === "in_progress" && session.current_module_id && !session.expires_at) {
+    const def = await readModule(supabase, session.current_module_id);
+    const startedAt = new Date();
+    const expiresAt = new Date(startedAt.getTime() + def.time_limit_sec * 1000);
+
+    // A module's clock can be started exactly once. `.is("expires_at", null)`
+    // makes this a compare-and-set: a second tab pressing Start updates zero
+    // rows, so reopening the exam cannot reset the countdown.
+    const { data: started, error } = await supabase
+      .from("mock_sessions")
+      .update({ started_at: startedAt.toISOString(), expires_at: expiresAt.toISOString() })
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .eq("current_module_id", def.id)
+      .eq("status", "in_progress")
+      .is("expires_at", null)
+      .select("id");
+    if (error) throw error;
+
+    if (started && started.length > 0) {
+      const { error: rowErr } = await supabase
+        .from("mock_session_modules")
+        .update({ started_at: startedAt.toISOString(), expires_at: expiresAt.toISOString() })
+        .eq("session_id", sessionId)
+        .eq("mock_module_id", def.id)
+        .is("started_at", null);
+      if (rowErr) throw rowErr;
+    }
+  }
+
+  return getExamState(sessionId);
+}
+
+// Writes one field of one answer row, but only if the server still considers
+// the module open. Shared by answering and marking for review.
+async function writeToOpenModule(
+  sessionId: string,
+  questionId: string,
+  patch: Record<string, unknown>
+): Promise<SaveResult> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
+
+  // The server decides whether this write is allowed. A browser whose clock
+  // says there is time left does not get to write into a closed module, and
+  // neither does an answer that sat in an offline queue and arrived late.
+  if (
+    session.status !== "in_progress" ||
+    !session.current_module_id ||
+    !session.expires_at ||
+    Date.now() > Date.parse(session.expires_at)
+  ) {
+    return { saved: false, reason: "module_closed" };
+  }
+
+  const questionIds = await moduleQuestionIds(supabase, session.current_module_id);
+  if (!questionIds.includes(questionId)) return { saved: false, reason: "not_in_module" };
+
+  // Upsert sets only the columns in the payload, so saving an answer does not
+  // clear a mark and marking does not clear an answer.
+  const { error } = await supabase
+    .from("mock_answers")
+    .upsert({ session_id: sessionId, question_id: questionId, ...patch }, { onConflict: "session_id,question_id" });
+  if (error) throw error;
+  return { saved: true };
+}
+
+// CLAUDE.md non-negotiable #5: this is called the instant a choice is picked,
+// never batched and never deferred to unmount.
+export async function saveExamAnswer(
+  sessionId: string,
+  questionId: string,
+  choice: string
+): Promise<SaveResult> {
+  return writeToOpenModule(sessionId, questionId, {
+    choice,
+    answered_at: new Date().toISOString(),
+  });
+}
+
+export async function setExamMarked(
+  sessionId: string,
+  questionId: string,
+  marked: boolean
+): Promise<SaveResult> {
+  return writeToOpenModule(sessionId, questionId, { marked_for_review: marked });
+}
+
+// The student pressing Submit. Identical to running out of time except for
+// what gets recorded in ended_by.
+export async function submitCurrentModule(sessionId: string): Promise<ExamState> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
+
+  if (session.status === "in_progress" && session.current_module_id && session.expires_at) {
+    await finalizeCurrentModule(supabase, session, "student");
+  }
+  return getExamState(sessionId);
+}

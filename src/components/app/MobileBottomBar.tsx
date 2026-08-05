@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HomeIcon, BookIcon, SavedIcon, ProfileIcon } from "@/components/app/icons";
+import { HomeIcon, BookIcon, TimerIcon, SavedIcon, ProfileIcon } from "@/components/app/icons";
 
+// Five tabs at 375px is 75px each - comfortably past the 44px minimum
+// (CLAUDE.md non-negotiable #6), and mocks are too central to bury in a menu
+// most students on phones will never open.
 const ITEMS = [
   { label: "Practice", href: "/app/question-bank", icon: BookIcon },
+  { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
   { label: "Home", href: "/app", icon: HomeIcon },
   { label: "Saved", href: "/app/saved", icon: SavedIcon },
   { label: "Profile", href: "/app/profile", icon: ProfileIcon },
