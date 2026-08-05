@@ -13,6 +13,7 @@ import { MountainIcon, TimerIcon, SavedIcon, VocabIcon } from "@/components/app/
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
+import { QuestionChips } from "@/components/practice/QuestionChips";
 
 const CHOICE_KEYS = ["a", "b", "c", "d", "e"];
 
@@ -167,9 +168,12 @@ export function QuestionScreen({
     });
   }
 
+  // Fullscreen on the whole document, not just the question pane - anything
+  // narrower leaves browser chrome and the rest of the app on screen, which
+  // is the opposite of what focus mode is for.
   function toggleFocusMode() {
     if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen?.().catch(() => {});
+      document.documentElement.requestFullscreen?.().catch(() => {});
     } else {
       document.exitFullscreen?.().catch(() => {});
     }
@@ -316,6 +320,16 @@ export function QuestionScreen({
           </div>
         )}
         <div className={`flex-1 px-6 py-6 pb-24 ${isRw ? "md:w-1/2" : "mx-auto w-full max-w-2xl"}`}>
+          {/* Identity of the question reads better above it as chips than as a
+              stray line of "Difficulty: H  Domain: ..." trailing the answer. */}
+          <div className="mb-4">
+            <QuestionChips
+              section={question.section}
+              domain={question.domain}
+              skill={question.skill}
+              difficulty={question.difficulty}
+            />
+          </div>
           <div className="flex items-start justify-between gap-3">
             <div className="prose-question flex-1" dangerouslySetInnerHTML={{ __html: question.stemHtml }} />
             <button
@@ -418,7 +432,7 @@ export function QuestionScreen({
             </div>
           )}
 
-          <MetadataPanel question={question} />
+          <p className="mt-6 text-[11px] text-text-3">Question ID {question.id.slice(0, 8)}</p>
         </div>
       </div>
 
@@ -473,13 +487,3 @@ function MenuItem({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-function MetadataPanel({ question }: { question: QuestionData }) {
-  return (
-    <div className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
-      <span>Difficulty: {question.difficulty}</span>
-      <span>Domain: {question.domain}</span>
-      <span>Skill: {question.skill}</span>
-      <span>ID: {question.id.slice(0, 8)}</span>
-    </div>
-  );
-}

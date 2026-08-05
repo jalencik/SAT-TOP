@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { BookIcon } from "@/components/app/icons";
+import { MathArt, ReadingArt } from "@/components/practice/SectionArt";
 
 async function getSectionCounts() {
   const supabase = createServerSupabaseClient();
@@ -20,22 +20,56 @@ export default async function QuestionBankPage() {
       <p className="mt-1 text-text-2">Pick a section to filter by topic and start practicing.</p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <SectionCard href="/app/question-bank/math" title="Math" count={counts.math} />
-        <SectionCard href="/app/question-bank/rw" title="Reading & Writing" count={counts.rw} />
+        <SectionCard
+          href="/app/question-bank/math"
+          title="Math"
+          count={counts.math}
+          accent="text-blue"
+          hover="hover:border-blue"
+          art={<MathArt className="h-full w-full text-blue" />}
+        />
+        <SectionCard
+          href="/app/question-bank/rw"
+          title="Reading &amp; Writing"
+          count={counts.rw}
+          accent="text-yellow"
+          hover="hover:border-yellow"
+          art={<ReadingArt className="h-full w-full text-yellow" />}
+        />
       </div>
     </div>
   );
 }
 
-function SectionCard({ href, title, count }: { href: string; title: string; count: number }) {
+function SectionCard({
+  href,
+  title,
+  count,
+  accent,
+  hover,
+  art,
+}: {
+  href: string;
+  title: string;
+  count: number;
+  accent: string;
+  hover: string;
+  art: React.ReactNode;
+}) {
   return (
     <Link
       href={href}
-      className="flex flex-col gap-3 rounded-[2px] border border-divider bg-surface p-6 hover:border-blue"
+      className={`group relative flex min-h-40 flex-col justify-end overflow-hidden rounded-[2px] border border-divider bg-surface p-6 ${hover}`}
     >
-      <BookIcon className="text-blue" />
-      <span className="font-heading text-xl text-text">{title}</span>
-      <span className="text-sm text-text-2">{count.toLocaleString("en-US")} questions</span>
+      <div className="pointer-events-none absolute inset-0 opacity-[0.18] transition-opacity duration-300 group-hover:opacity-30">
+        {art}
+      </div>
+      <div className="relative">
+        <span className={`font-heading text-xl ${accent}`}>{title}</span>
+        <span className="mt-1 block text-sm text-text-2">
+          {count.toLocaleString("en-US")} questions
+        </span>
+      </div>
     </Link>
   );
 }

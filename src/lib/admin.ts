@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 // Every action here is reachable directly as a server-action endpoint, not
 // just through the /app/admin layout's page guard - so each one re-checks
@@ -22,6 +23,11 @@ export type AdminAccount = {
   name: string | null;
   role: "member" | "admin";
   createdAt: string;
+  examDate: string | null;
+  answered: number;
+  correct: number;
+  accuracyPercent: number | null;
+  lastActiveAt: string | null;
 };
 
 export async function listAccounts(): Promise<AdminAccount[]> {
@@ -29,16 +35,67 @@ export async function listAccounts(): Promise<AdminAccount[]> {
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, email, name, role, created_at")
+    .select("id, email, name, role, created_at, exam_date")
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []).map((p) => ({
-    id: p.id,
-    email: p.email,
-    name: p.name,
-    role: p.role,
-    createdAt: p.created_at,
-  }));
+  const profiles = data ?? [];
+  if (profiles.length === 0) return [];
+
+  // One pass over every attempt, folded per user - cheaper and simpler than a
+  // per-student query, and paginated because this table grows without bound.
+  const attempts = await fetchAllRows<{
+    user_id: string;
+    is_correct: boolean | null;
+    answered_at: string | null;
+  }>((from, to) =>
+    supabase.from("question_attempts").select("user_id, is_correct, answered_at").range(from, to)
+  );
+
+  const stats = new Map<string, { answered: number; correct: number; lastActiveAt: string | null }>();
+  for (const a of attempts) {
+    if (!a.answered_at) continue;
+    const row = stats.get(a.user_id) ?? { answered: 0, correct: 0, lastActiveAt: null };
+    row.answered++;
+    if (a.is_correct) row.correct++;
+    if (!row.lastActiveAt || a.answered_at > row.lastActiveAt) row.lastActiveAt = a.answered_at;
+    stats.set(a.user_id, row);
+  }
+
+  return profiles.map((p) => {
+    const s = stats.get(p.id) ?? { answered: 0, correct: 0, lastActiveAt: null };
+    return {
+      id: p.id,
+      email: p.email,
+      name: p.name,
+      role: p.role,
+      createdAt: p.created_at,
+      examDate: p.exam_date,
+      answered: s.answered,
+      correct: s.correct,
+      accuracyPercent: s.answered === 0 ? null : Math.round((s.correct / s.answered) * 100),
+      lastActiveAt: s.lastActiveAt,
+    };
+  });
+}
+
+// Admins can correct a student's display name and target exam date from the
+// panel - the two fields students most often get wrong at signup.
+export async function updateAccountDetails(
+  userId: string,
+  details: { name: string | null; examDate: string | null }
+): Promise<void> {
+  await requireAdmin();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      name: details.name?.trim() || null,
+      exam_date: details.examDate || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", userId);
+  if (error) throw error;
+  revalidatePath("/app/admin/accounts");
 }
 
 export async function setAccountRole(userId: string, role: "member" | "admin"): Promise<void> {

@@ -52,6 +52,7 @@ function buildGroups(opts: { onBugReport: () => void; onContactSupport: () => vo
     {
       title: "Settings",
       items: [
+        { label: "Messages", href: "/app/messages", icon: MessageIcon },
         { label: "Bug report", icon: BugIcon, onClick: opts.onBugReport },
         { label: "Contact support", icon: MessageIcon, onClick: opts.onContactSupport },
       ],

@@ -1,56 +1,100 @@
 "use client";
 
-import { MessageIcon } from "@/components/app/icons";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { startThread } from "@/lib/support";
+import { SUPPORT_TOPICS } from "@/lib/support-topics";
 
-// A real in-app live chat (with "admin is online" presence) is exactly the
-// class of feature the project's own risk review flags as unmaintainable by
-// a non-coder when it breaks silently. This keeps the UX New Infrastructure
-// describes - a right-side panel with quick reply options - but each option
-// hands off to a real person on Telegram instead of a backend to babysit.
-const QUICK_REPLIES = [
-  { label: "Want to know the current available courses?", text: "Salom! Hozirgi mavjud kurslar haqida bilmoqchi edim." },
-  { label: "Give feedback about lesson quality", text: "Salom! Darslar sifati haqida fikr bildirmoqchi edim." },
-  { label: "Feedback about the website", text: "Salom! Sayt haqida fikr bildirmoqchi edim." },
-  { label: "Free consultation", text: "Salom! Bepul konsultatsiya olishni xohlardim." },
-];
-
-function telegramUrl(text: string) {
-  return `https://t.me/SAT_Top_admin?text=${encodeURIComponent(text)}`;
-}
-
+// The conversation now lives on the site rather than handing off to Telegram,
+// so the history stays attached to the student's account and an admin can
+// pick it up from the admin panel.
 export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [topic, setTopic] = useState<string>(SUPPORT_TOPICS[0]);
+  const [body, setBody] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("");
+
   if (!open) return null;
 
+  async function handleSend(e: React.FormEvent) {
+    e.preventDefault();
+    if (!body.trim()) return;
+    setState("sending");
+    try {
+      const { threadId } = await startThread(topic, body);
+      setBody("");
+      setState("idle");
+      onClose();
+      router.push(`/app/messages/${threadId}`);
+    } catch (err) {
+      setState("error");
+      setErrorMsg(err instanceof Error ? err.message : "Could not send your message.");
+    }
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-sm flex-col border-l border-divider bg-surface p-6"
+        className="flex h-full w-full max-w-md flex-col border-l border-divider bg-surface"
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className="flex items-center justify-between border-b border-divider px-5 py-4">
           <h2 className="font-heading text-lg text-text">Contact support</h2>
           <button onClick={onClose} className="min-h-11 min-w-11 text-text-2 hover:text-text" aria-label="Close">
             ✕
           </button>
         </div>
-        <p className="mb-4 text-sm text-text-2">
-          Pick what you need — this opens Telegram with your teacher/admin, prefilled.
-        </p>
-        <ul className="flex flex-col gap-2">
-          {QUICK_REPLIES.map((q) => (
-            <li key={q.label}>
-              <a
-                href={telegramUrl(q.text)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-11 items-center gap-3 rounded-[2px] border border-divider px-3 text-sm text-text hover:border-blue"
-              >
-                <MessageIcon className="shrink-0 text-text-3" />
-                {q.label}
-              </a>
-            </li>
-          ))}
-        </ul>
+
+        <form onSubmit={handleSend} className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+          <p className="text-sm text-text-2">
+            Your teacher replies here on the site. You&apos;ll find the answer under Messages.
+          </p>
+
+          <div>
+            <p className="mb-2 text-sm text-text-2">What do you need?</p>
+            <div className="flex flex-col gap-2">
+              {SUPPORT_TOPICS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTopic(t)}
+                  className={`flex min-h-11 items-center rounded-[2px] border px-3 text-left text-sm ${
+                    topic === t
+                      ? "border-blue bg-blue/10 text-text"
+                      : "border-divider text-text-2 hover:text-text"
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-1 flex-col">
+            <label htmlFor="support-body" className="mb-2 text-sm text-text-2">
+              Your message
+            </label>
+            <textarea
+              id="support-body"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={6}
+              placeholder="Write your question here…"
+              className="min-h-32 w-full flex-1 rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
+            />
+          </div>
+
+          {state === "error" && <p className="text-sm text-red">{errorMsg}</p>}
+
+          <button
+            type="submit"
+            disabled={state === "sending" || !body.trim()}
+            className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-text disabled:opacity-60"
+          >
+            {state === "sending" ? "Sending…" : "Send message"}
+          </button>
+        </form>
       </div>
     </div>
   );

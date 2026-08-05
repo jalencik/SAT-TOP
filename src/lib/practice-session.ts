@@ -139,12 +139,24 @@ export async function submitAnswer(
   const supabase = createServerSupabaseClient();
   const isCorrect = isAnswerCorrect(questionType, choice, correctAnswer);
 
+  // "How many times I have mistaken" is a running total across attempts, so it
+  // has to be read before the upsert overwrites the row. A student can only
+  // answer one question at a time, so a read-then-write is safe here.
+  const { data: existing } = await supabase
+    .from("question_attempts")
+    .select("wrong_count")
+    .eq("user_id", userId)
+    .eq("question_id", questionId)
+    .maybeSingle();
+  const wrongCount = (existing?.wrong_count ?? 0) + (isCorrect ? 0 : 1);
+
   const { error } = await supabase.from("question_attempts").upsert(
     {
       user_id: userId,
       question_id: questionId,
       selected_choice: choice,
       is_correct: isCorrect,
+      wrong_count: wrongCount,
       answered_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     },
@@ -182,6 +194,7 @@ export type QuestionListItem = {
   skill: string;
   difficulty: "E" | "M" | "H";
   preview: string;
+  wrongCount: number;
 };
 
 const HTML_ENTITIES: Record<string, string> = {
@@ -216,13 +229,14 @@ async function getQuestionsByAttemptFlag(
   const supabase = createServerSupabaseClient();
   const { data: attempts, error: aErr } = await supabase
     .from("question_attempts")
-    .select("question_id, updated_at")
+    .select("question_id, updated_at, wrong_count")
     .eq("user_id", userId)
     .eq(column, value)
     .order("updated_at", { ascending: false });
   if (aErr) throw aErr;
   const ids = (attempts ?? []).map((a) => a.question_id as string);
   if (ids.length === 0) return [];
+  const wrongById = new Map((attempts ?? []).map((a) => [a.question_id as string, a.wrong_count as number]));
 
   const { data: questions, error: qErr } = await supabase
     .from("questions")
@@ -241,6 +255,7 @@ async function getQuestionsByAttemptFlag(
       skill: q.skill,
       difficulty: q.difficulty,
       preview: stripHtmlPreview(q.stem_html),
+      wrongCount: wrongById.get(q.id) ?? 0,
     }));
 }
 

@@ -1,33 +1,71 @@
 import Link from "next/link";
 import { listAccounts, listBugReports } from "@/lib/admin";
+import { listAllThreads } from "@/lib/support";
 
 export default async function AdminOverviewPage() {
-  const [accounts, reports] = await Promise.all([listAccounts(), listBugReports()]);
+  const [accounts, reports, threads] = await Promise.all([
+    listAccounts(),
+    listBugReports(),
+    listAllThreads(),
+  ]);
   const openReports = reports.filter((r) => r.status === "open").length;
+  const openThreads = threads.filter((t) => t.status === "open").length;
+  const activeStudents = accounts.filter((a) => a.answered > 0).length;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <h1 className="font-heading text-2xl text-text">Admin</h1>
-      <p className="mt-1 text-text-2">Manage students and keep an eye on reported issues.</p>
+      <p className="mt-1 text-text-2">Manage students, answer questions, and keep an eye on reported issues.</p>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Link
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <Card
           href="/app/admin/accounts"
-          className="rounded-[2px] border border-divider bg-surface p-5 hover:border-blue"
-        >
-          <p className="font-medium text-text">Accounts</p>
-          <p className="mt-1 text-sm text-text-2">{accounts.length} registered students</p>
-        </Link>
-        <Link
+          title="Accounts"
+          value={accounts.length}
+          note={`${activeStudents} practicing`}
+        />
+        <Card
+          href="/app/admin/messages"
+          title="Messages"
+          value={openThreads}
+          note={`open of ${threads.length}`}
+          highlight={openThreads > 0}
+        />
+        <Card
           href="/app/admin/bug-reports"
-          className="rounded-[2px] border border-divider bg-surface p-5 hover:border-blue"
-        >
-          <p className="font-medium text-text">Bug reports</p>
-          <p className="mt-1 text-sm text-text-2">
-            {openReports} open of {reports.length} total
-          </p>
-        </Link>
+          title="Bug reports"
+          value={openReports}
+          note={`open of ${reports.length}`}
+          highlight={openReports > 0}
+        />
       </div>
     </div>
+  );
+}
+
+function Card({
+  href,
+  title,
+  value,
+  note,
+  highlight = false,
+}: {
+  href: string;
+  title: string;
+  value: number;
+  note: string;
+  highlight?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`rounded-[2px] border bg-surface p-5 hover:border-blue ${
+        highlight ? "border-orange/50" : "border-divider"
+      }`}
+    >
+      <p className="text-sm text-text-2">{title}</p>
+      <p className={`font-heading text-2xl ${highlight ? "text-orange" : "text-text"}`}>{value}</p>
+      <p className="mt-0.5 text-xs text-text-3">{note}</p>
+    </Link>
   );
 }

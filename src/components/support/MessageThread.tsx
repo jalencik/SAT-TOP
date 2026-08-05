@@ -1,0 +1,88 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { replyToThread, type SupportMessage } from "@/lib/support";
+
+function formatWhen(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export function MessageThread({
+  threadId,
+  messages,
+  viewerIsAdmin,
+}: {
+  threadId: string;
+  messages: SupportMessage[];
+  viewerIsAdmin: boolean;
+}) {
+  const router = useRouter();
+  const [body, setBody] = useState("");
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  async function handleSend(e: React.FormEvent) {
+    e.preventDefault();
+    if (!body.trim()) return;
+    setSending(true);
+    setErrorMsg(null);
+    try {
+      await replyToThread(threadId, body);
+      setBody("");
+      router.refresh();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not send.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <ul className="flex flex-col gap-3">
+        {messages.map((m) => {
+          // "Mine" flips depending on who is looking at the same thread.
+          const mine = viewerIsAdmin ? m.fromAdmin : !m.fromAdmin;
+          return (
+            <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+              <div
+                className={`max-w-[85%] rounded-[2px] border px-4 py-3 ${
+                  mine ? "border-blue/40 bg-blue/10" : "border-divider bg-surface"
+                }`}
+              >
+                <p className="text-xs text-text-3">
+                  {m.fromAdmin ? "SAT TOP team" : viewerIsAdmin ? "Student" : "You"} · {formatWhen(m.createdAt)}
+                </p>
+                <p className="mt-1 text-sm whitespace-pre-wrap text-text">{m.body}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <form onSubmit={handleSend} className="mt-6 flex flex-col gap-2">
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          rows={3}
+          placeholder={viewerIsAdmin ? "Write your reply…" : "Write a message…"}
+          className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
+        />
+        {errorMsg && <p className="text-sm text-red">{errorMsg}</p>}
+        <button
+          type="submit"
+          disabled={sending || !body.trim()}
+          className="flex min-h-11 items-center justify-center self-end rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text disabled:opacity-60"
+        >
+          {sending ? "Sending…" : "Send"}
+        </button>
+      </form>
+    </div>
+  );
+}
