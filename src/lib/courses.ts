@@ -60,7 +60,9 @@ export async function getCourseById(id: string): Promise<Course | null> {
     .select(COURSE_COLUMNS)
     .eq("id", id)
     .maybeSingle();
-  if (error) throw error;
+  // 22P02 = invalid input syntax for uuid - a malformed id (bad bookmark,
+  // typo, stale link) is a 404, not a server error.
+  if (error && error.code !== "22P02") throw error;
   return data ? mapCourse(data as CourseRow) : null;
 }
 
