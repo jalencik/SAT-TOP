@@ -104,6 +104,33 @@ student rehearses a wrong answer before a real exam.
 - Do not build any screen. That's a later phase, once the data exists.
 - Do not leave any base64 image in the database.
 
+## When you think you're done — run this self-review before saying so
+
+This is data work, not UI work, so review it like Phase 1 was reviewed — adversarially,
+against the actual database, not by reasoning about the code:
+
+```
+This phase is finished. Act as a reviewer who did not write this script
+and is looking for reasons to reject the data it produced.
+
+1. Run typecheck, lint, build and verify-past-papers. Paste all output.
+2. Print 5 full extracted questions (stem, choices, correct answer,
+   rationale). For each: does it make sense, is the marked answer
+   actually correct, does the rationale match the question?
+3. Query for any row with an empty stem, empty rationale, or empty
+   correct_answer. There should be zero.
+4. Query for any base64 data still left in the database. There should
+   be zero - everything is a Storage URL.
+5. Confirm the entry 33/34 page-boundary fix, if you touched that range.
+6. Name the two most likely ways this extraction is subtly wrong for
+   questions you didn't manually check.
+
+Do not fix anything yet unless it's a one-line bug. If the data itself
+is wrong, report it and stop - do not guess at a correction.
+```
+
 ## When you're done
-Push: `git push -u origin phase7-past-papers-data`. Tell the user it's ready for review —
-don't merge it yourself.
+Push: `git push -u origin phase7-past-papers-data`. **Do not merge into `development`
+yourself, and do not delete or `git worktree remove` this folder yourself** — tell the
+user (or the orchestrating session) it's ready, and let that happen from the main repo
+folder after review.
