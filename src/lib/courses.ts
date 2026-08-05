@@ -1,0 +1,117 @@
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export type CourseSubject = "math" | "english";
+
+export type Course = {
+  id: string;
+  title: string;
+  subject: CourseSubject;
+  teacherName: string;
+  price: number;
+  currency: string;
+  videoId: string;
+  startTimeSec: number;
+};
+
+type CourseRow = {
+  id: string;
+  title: string;
+  subject: CourseSubject;
+  teacher_name: string;
+  price: number;
+  currency: string;
+  video_id: string;
+  start_time_sec: number;
+};
+
+function mapCourse(row: CourseRow): Course {
+  return {
+    id: row.id,
+    title: row.title,
+    subject: row.subject,
+    teacherName: row.teacher_name,
+    price: row.price,
+    currency: row.currency,
+    videoId: row.video_id,
+    startTimeSec: row.start_time_sec,
+  };
+}
+
+const COURSE_COLUMNS =
+  "id, title, subject, teacher_name, price, currency, video_id, start_time_sec";
+
+export async function getCourses(subject?: CourseSubject): Promise<Course[]> {
+  const supabase = createServerSupabaseClient();
+  let query = supabase
+    .from("courses")
+    .select(COURSE_COLUMNS)
+    .order("created_at", { ascending: true });
+  if (subject) query = query.eq("subject", subject);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data as CourseRow[]).map(mapCourse);
+}
+
+export async function getCourseById(id: string): Promise<Course | null> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("courses")
+    .select(COURSE_COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  // 22P02 = invalid input syntax for uuid - a malformed id (bad bookmark,
+  // typo, stale link) is a 404, not a server error.
+  if (error && error.code !== "22P02") throw error;
+  return data ? mapCourse(data as CourseRow) : null;
+}
+
+export function formatPrice(price: number, currency: string): string {
+  return `${price.toLocaleString("en-US")} ${currency}`;
+}
+
+// -nocookie + rel=0 + modestbranding=1 kills related-video suggestions and
+// the cookie drop. The YouTube logo itself can't be removed - licensing
+// term, not something this code controls.
+export function buildEmbedUrl(videoId: string, startTimeSec: number): string {
+  const params = new URLSearchParams({
+    start: String(startTimeSec),
+    modestbranding: "1",
+    rel: "0",
+  });
+  return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
+}
+
+export function buildEnrollUrl(course: Pick<Course, "title">): string {
+  const message = `Salom! "${course.title}" kursiga yozilmoqchiman.`;
+  return `https://t.me/SAT_Top_admin?text=${encodeURIComponent(message)}`;
+}
+
+export type CourseChapter = {
+  id: string;
+  label: string;
+  startTimeSec: number;
+};
+
+type CourseChapterRow = {
+  id: string;
+  label: string;
+  start_time_sec: number;
+};
+
+export async function getChaptersForCourse(
+  courseId: string
+): Promise<CourseChapter[]> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("course_chapters")
+    .select("id, label, start_time_sec")
+    .eq("course_id", courseId)
+    .order("sort_order", { ascending: true });
+  if (error) throw error;
+  return (data as CourseChapterRow[]).map((row) => ({
+    id: row.id,
+    label: row.label,
+    startTimeSec: row.start_time_sec,
+  }));
+}
