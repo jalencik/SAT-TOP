@@ -132,8 +132,37 @@ exceptions (CLAUDE.md non-negotiable #3).
 - [ ] `npm run typecheck && npm run lint && npm run build` all pass, output pasted
 - [ ] `npm run verify-bank` still passes (you haven't touched question data)
 
-## When you're done (or need to pause for review)
-Push your branch: `git push -u origin phase2-practice-engine`. Tell the user it's ready
-for merge into `development` — do not merge it yourself. This branch will very likely
-merge first among the four, since Mocks/Vocabulary/AI all build on the question screen
-and autosave you're building here.
+## When you think you're done — run this self-review before saying so
+
+Paste this to yourself and act on it honestly. Do not fix anything it finds in the same
+pass — report first, let a human choose what to fix, exactly like CLAUDE.md's validation
+loop:
+
+```
+This phase is finished. Act as a reviewer who did not write this code
+and is looking for reasons to reject it.
+
+1. Run typecheck, lint, build and verify-bank. Paste all output.
+2. List every button, link and form added in this phase. For each, say
+   whether it actually does something or is currently dead.
+3. Find every place a student could lose typed input by refreshing,
+   going back, or switching tabs.
+4. Find every clickable element smaller than 44x44 pixels.
+5. Find every hardcoded number, date or statistic in the UI.
+6. Name the three most likely ways this phase breaks in production.
+7. Tell me one thing you would remove to make this simpler.
+
+Do not fix anything yet. Just report. I will choose what to fix.
+```
+
+Only after that report is clean (or its findings are fixed and re-checked) is this phase
+actually done — not before.
+
+## When you're done
+
+Push your branch: `git push -u origin phase2-practice-engine`. **Do not merge into
+`development` yourself, and do not delete or `git worktree remove` this folder yourself**
+— tell the user (or the orchestrating session) it's ready, and let that happen from the
+main repo folder after review. This branch will very likely merge first among the four,
+since Mocks/Vocabulary/AI all build on the question screen and autosave you're building
+here.
