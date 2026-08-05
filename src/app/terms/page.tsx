@@ -1,0 +1,111 @@
+import Link from "next/link";
+import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
+
+export const metadata = {
+  title: "Terms — SAT TOP",
+};
+
+export default function TermsPage() {
+  return (
+    <div className="flex flex-1 flex-col bg-canvas px-6 py-16 sm:px-10 lg:px-16">
+      <div className="mx-auto w-full max-w-2xl">
+        <Link href="/" className="text-sm text-text-2 hover:text-text">
+          ← Back to SAT TOP
+        </Link>
+
+        <h1 className="mt-6 font-heading text-3xl font-semibold text-text sm:text-4xl">
+          Terms
+        </h1>
+        <p className="mt-2 text-sm text-text-3">Last updated: August 5, 2026</p>
+
+        <div className="mt-10 space-y-10 text-base leading-7 text-text-2">
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              1. Using SAT TOP
+            </h2>
+            <p className="mt-3">
+              SAT TOP is a Digital SAT practice platform. Your account is for
+              your own personal exam preparation. You are responsible for
+              keeping your sign-in secure and for the accuracy of the
+              information you provide.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              2. Practice results are not guaranteed scores
+            </h2>
+            <p className="mt-3">
+              The results shown on our landing page are real, verified scores
+              from students who used SAT TOP. They describe what has
+              happened for those students, not a guarantee of what will
+              happen for you — your own result depends on your own practice.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              3. Lessons and courses
+            </h2>
+            <p className="mt-3">
+              Lessons and courses are booked and paid for directly with SAT
+              TOP over Telegram. This website does not process payments or
+              handle a booking calendar — every Book a lesson or Enroll
+              button opens a Telegram chat with our team to arrange details.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              4. Question content
+            </h2>
+            <p className="mt-3">
+              The questions, official rationales, and mock exams on SAT TOP
+              are for your personal practice only and may not be copied or
+              redistributed.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              5. College Board
+            </h2>
+            <p className="mt-3">
+              SAT TOP is not affiliated with or endorsed by the College
+              Board, which does not review or endorse this product. SAT is a
+              trademark of the College Board.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              6. Governing law
+            </h2>
+            <p className="mt-3">
+              These terms are governed by the laws of the Republic of
+              Uzbekistan.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              7. Contact
+            </h2>
+            <p className="mt-3">
+              Questions about these terms can be sent to us on Telegram at{" "}
+              <a
+                href={`https://t.me/${TELEGRAM_ADMIN_USERNAME}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue hover:underline"
+              >
+                @{TELEGRAM_ADMIN_USERNAME}
+              </a>
+              .
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

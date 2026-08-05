@@ -1,0 +1,160 @@
+import Link from "next/link";
+import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
+
+export const metadata = {
+  title: "Privacy Policy — SAT TOP",
+};
+
+export default function PrivacyPolicyPage() {
+  return (
+    <div className="flex flex-1 flex-col bg-canvas px-6 py-16 sm:px-10 lg:px-16">
+      <div className="mx-auto w-full max-w-2xl">
+        <Link href="/" className="text-sm text-text-2 hover:text-text">
+          ← Back to SAT TOP
+        </Link>
+
+        <h1 className="mt-6 font-heading text-3xl font-semibold text-text sm:text-4xl">
+          Privacy Policy
+        </h1>
+        <p className="mt-2 text-sm text-text-3">Last updated: August 5, 2026</p>
+
+        <div className="mt-10 space-y-10 text-base leading-7 text-text-2">
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              1. What this policy covers
+            </h2>
+            <p className="mt-3">
+              This policy explains what personal data SAT TOP collects from
+              students who create an account and practice on the platform,
+              why we collect it, who processes it on our behalf, how long we
+              keep it, and how you can ask us to delete it. It is written to
+              comply with the Law of the Republic of Uzbekistan &ldquo;On
+              Personal Data,&rdquo; as amended on March 26, 2026 and in force
+              from March 27, 2026.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              2. What we collect
+            </h2>
+            <ul className="mt-3 list-disc space-y-2 pl-5">
+              <li>Your name and email address, provided when you sign in.</li>
+              <li>
+                Your practice answers, mock exam scores, and progress history,
+                created when you use the practice engine.
+              </li>
+            </ul>
+            <p className="mt-3">
+              We do not collect biometric data, genetic data, or any payment
+              card details — course and lesson payments are arranged directly
+              with SAT TOP over Telegram, not through this website.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              3. Why we collect it
+            </h2>
+            <p className="mt-3">
+              We use your name and email to identify your account and let you
+              sign back in. We use your answers, scores, and progress history
+              to show you your own practice history, track which skills you
+              still need to drill, and show you the official rationale for
+              questions you got wrong.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              4. Who processes your data
+            </h2>
+            <p className="mt-3">
+              Two processors handle your data on our behalf, and no others:
+            </p>
+            <ul className="mt-3 list-disc space-y-2 pl-5">
+              <li>
+                <span className="text-text">Clerk</span> handles sign-in and
+                authentication.
+              </li>
+              <li>
+                <span className="text-text">Supabase</span> stores your
+                account data, answers, and scores.
+              </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              5. Where your data is stored
+            </h2>
+            <p className="mt-3">
+              Under the March 2026 amendment to the Law &ldquo;On Personal
+              Data,&rdquo; the earlier requirement to store all personal data
+              exclusively inside Uzbekistan was relaxed. Most personal data —
+              including the account and practice data described above — may
+              now be stored on servers outside Uzbekistan where the
+              destination provides adequate protection or under an approved
+              contractual clause, which is how Clerk and Supabase store your
+              data. Only biometric and genetic data must remain stored inside
+              Uzbekistan, and SAT TOP does not collect either.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              6. How long we keep it
+            </h2>
+            <p className="mt-3">
+              We keep your data for as long as your account is active. If you
+              delete your account, we delete your personal data within 30
+              days, except where we are required to keep a record for longer
+              under Uzbek law.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              7. Requesting deletion
+            </h2>
+            <p className="mt-3">
+              To delete your account and personal data, message us on
+              Telegram at{" "}
+              <a
+                href={`https://t.me/${TELEGRAM_ADMIN_USERNAME}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue hover:underline"
+              >
+                @{TELEGRAM_ADMIN_USERNAME}
+              </a>{" "}
+              and ask for your data to be deleted. We will confirm once it is
+              done.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              8. Governing law
+            </h2>
+            <p className="mt-3">
+              This policy is governed by the laws of the Republic of
+              Uzbekistan, including the Law &ldquo;On Personal Data&rdquo; as
+              amended in March 2026.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-heading text-xl font-semibold text-text">
+              9. Changes to this policy
+            </h2>
+            <p className="mt-3">
+              If we change what we collect or how we use it, we will update
+              this page and change the date at the top.
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

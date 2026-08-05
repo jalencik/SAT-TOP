@@ -1,5 +1,7 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 
+// Real Clerk identity now covers every route below, including /vocabulary -
+// see src/lib/current-user.ts for the matching swap from the old cookie stub.
 export default clerkMiddleware();
 
 export const config = {

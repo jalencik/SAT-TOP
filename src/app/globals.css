@@ -1,32 +1,35 @@
 @import "tailwindcss";
 
-/*
- * SAT TOP design tokens - CLAUDE.md "Design tokens" section.
- * Components reference these Tailwind utilities (bg-canvas, text-text-2, ...)
- * and must never use raw hex values directly.
- */
+/* Design tokens - see CLAUDE.md "Design tokens". Never use raw hex in
+   components; use the Tailwind utilities these generate instead
+   (bg-canvas, text-text-2, border-divider, bg-blue-button, etc). */
 @theme {
   --color-canvas: #0a0c10;
   --color-surface: #141820;
   --color-divider: #242a35;
   --color-input-border: #5c6880;
+
   --color-text: #f2f4f7;
   --color-text-2: #98a2b3;
   --color-text-3: #8792a6;
+
   --color-blue: #3d7bff;
   --color-blue-button: #2450c7;
   --color-yellow: #ffc53d;
   --color-green: #3dd68c;
   --color-red: #ff6b6b;
 
-  --font-heading: var(--font-unbounded);
-  --font-sans: var(--font-onest);
-
   --radius-control: 2px;
 }
 
+@theme inline {
+  --font-heading: var(--font-unbounded);
+  --font-sans: var(--font-onest);
+}
+
+/* SAT TOP is a single fixed dark surface, not a light/dark pair - no
+   prefers-color-scheme branch needed. */
 body {
   background: var(--color-canvas);
   color: var(--color-text);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }

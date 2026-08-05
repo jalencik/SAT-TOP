@@ -6,6 +6,7 @@ import "./globals.css";
 const unbounded = Unbounded({
   variable: "--font-unbounded",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
 const onest = Onest({
@@ -14,8 +15,9 @@ const onest = Onest({
 });
 
 export const metadata: Metadata = {
-  title: "SAT TOP",
-  description: "Digital SAT practice for Uzbek students.",
+  title: "SAT TOP — Reach your Summit",
+  description:
+    "Real-exam-style Digital SAT mocks, a built-in calculator, and an SAT community for Uzbek students. 15 students, average +111 points.",
 };
 
 const clerkAppearance = {
@@ -46,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         lang="en"
         className={`${unbounded.variable} ${onest.variable} h-full antialiased dark`}
       >
-        <body className="min-h-full flex flex-col bg-canvas text-text">
+        <body className="min-h-full flex flex-col font-sans bg-canvas text-text">
           {children}
         </body>
       </html>
