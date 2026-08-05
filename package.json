@@ -9,7 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "verify-bank": "tsx scripts/verify-bank.ts",
-    "verify-past-papers": "tsx scripts/verify-past-papers.ts"
+    "verify-past-papers": "tsx scripts/verify-past-papers.ts",
+    "generate-mock": "tsx scripts/generate-mock.ts",
+    "verify-mocks": "tsx scripts/verify-mocks.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.1",
