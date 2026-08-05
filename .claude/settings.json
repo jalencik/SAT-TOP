@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/stop-validation-loop.sh",
+            "shell": "bash",
+            "timeout": 120,
+            "statusMessage": "Running validation loop (typecheck, lint, build)..."
+          }
+        ]
+      }
+    ]
+  }
+}
