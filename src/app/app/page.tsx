@@ -1,10 +1,41 @@
 import Link from "next/link";
-import { syncCurrentProfile } from "@/lib/profile";
+import { syncCurrentProfile, listExamDates } from "@/lib/profile";
 import { getDashboardStats } from "@/lib/dashboard";
 import { percentColor } from "@/lib/practice";
 import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { StreakCard } from "@/components/app/StreakCard";
+import type { ReactNode } from "react";
 import { SavedIcon, MistakesIcon, TargetIcon } from "@/components/app/icons";
+
+function StatLink({
+  href,
+  label,
+  value,
+  hint,
+  icon,
+  accent,
+}: {
+  href: string;
+  label: string;
+  value: number;
+  hint: string;
+  icon: ReactNode;
+  accent: string;
+}) {
+  return (
+    <Link href={href} className="group rounded-[2px] border border-divider bg-surface p-5 hover:border-blue">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-text-2">{label}</p>
+        {icon}
+      </div>
+      <p className={`mt-2 font-heading text-3xl ${value === 0 ? "text-text-3" : accent}`}>{value}</p>
+      <p className="mt-1 flex items-center justify-between text-xs text-text-3">
+        {hint}
+        <span className="opacity-0 transition-opacity group-hover:opacity-100">→</span>
+      </p>
+    </Link>
+  );
+}
 
 const SECTION_LABEL = { math: "Math", rw: "Reading & Writing" } as const;
 
@@ -16,7 +47,11 @@ function greeting(hourInTashkent: number): string {
 }
 
 export default async function AppHomePage() {
-  const [profile, stats] = await Promise.all([syncCurrentProfile(), getDashboardStats()]);
+  const [profile, stats, examDates] = await Promise.all([
+    syncCurrentProfile(),
+    getDashboardStats(),
+    listExamDates(),
+  ]);
   const firstName = profile.name?.split(" ")[0];
   const hour = Number(
     new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Tashkent" }).format(new Date())
@@ -41,7 +76,7 @@ export default async function AppHomePage() {
           last7Days={stats.last7Days}
           answeredLast7Days={stats.answeredLast7Days}
         />
-        <ExamCountdown examDate={profile.examDate} />
+        <ExamCountdown examDate={profile.examDate} options={examDates} />
       </div>
 
       {stats.mistakeCount > 0 && (
@@ -87,29 +122,40 @@ export default async function AppHomePage() {
         })}
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-4">
-        <div className="flex flex-col items-center rounded-[2px] border border-divider bg-surface px-2 py-4">
-          <span className="font-heading text-xl text-text">
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <div className="rounded-[2px] border border-divider bg-surface p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-text-2">Accuracy</p>
+            <TargetIcon className="h-4 w-4 text-text-3" />
+          </div>
+          <p
+            className={`mt-2 font-heading text-3xl ${
+              stats.accuracyPercent === null ? "text-text-3" : percentColor(stats.accuracyPercent)
+            }`}
+          >
             {stats.accuracyPercent === null ? "—" : `${stats.accuracyPercent}%`}
-          </span>
-          <span className="mt-0.5 text-[11px] text-text-3">Accuracy</span>
+          </p>
+          <p className="mt-1 text-xs text-text-3">
+            {stats.totalCorrect.toLocaleString("en-US")} of {stats.totalAnswered.toLocaleString("en-US")} correct
+          </p>
         </div>
-        <Link
+
+        <StatLink
           href="/app/saved"
-          className="flex flex-col items-center rounded-[2px] border border-divider bg-surface px-2 py-4 hover:border-blue"
-        >
-          <SavedIcon className="text-yellow" />
-          <span className="mt-1 font-heading text-lg text-text">{stats.savedCount}</span>
-          <span className="text-[11px] text-text-3">Saved</span>
-        </Link>
-        <Link
+          label="Saved"
+          value={stats.savedCount}
+          hint="Bookmarked to revisit"
+          icon={<SavedIcon className="h-4 w-4 text-yellow" />}
+          accent="text-yellow"
+        />
+        <StatLink
           href="/app/mistakes"
-          className="flex flex-col items-center rounded-[2px] border border-divider bg-surface px-2 py-4 hover:border-blue"
-        >
-          <MistakesIcon className="text-red" />
-          <span className="mt-1 font-heading text-lg text-text">{stats.mistakeCount}</span>
-          <span className="text-[11px] text-text-3">Mistakes</span>
-        </Link>
+          label="Mistakes"
+          value={stats.mistakeCount}
+          hint={stats.mistakeCount === 0 ? "Nothing outstanding" : "Waiting to be cleared"}
+          icon={<MistakesIcon className="h-4 w-4 text-red" />}
+          accent="text-red"
+        />
       </div>
     </div>
   );

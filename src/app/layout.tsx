@@ -46,8 +46,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
       <html
         lang="en"
+        data-theme="dark"
+        suppressHydrationWarning
         className={`${unbounded.variable} ${onest.variable} h-full antialiased dark`}
       >
+        <head>
+          {/* Runs before first paint so a light-mode student never sees a
+              dark flash on load. Reads the same key ThemeToggle writes. */}
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){try{var t=localStorage.getItem('sat-top-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`,
+            }}
+          />
+        </head>
         <body className="min-h-full flex flex-col font-sans bg-canvas text-text">
           {children}
         </body>

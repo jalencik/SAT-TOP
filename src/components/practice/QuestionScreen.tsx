@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   getQuestionWithAttempt,
   submitAnswer,
@@ -9,7 +10,9 @@ import {
   type QuestionData,
   type AttemptState,
 } from "@/lib/practice-session";
-import { MountainIcon, TimerIcon, SavedIcon, VocabIcon } from "@/components/app/icons";
+import { MountainIcon, TimerIcon, SavedIcon, VocabIcon, ListIcon, ArrowLeftIcon } from "@/components/app/icons";
+import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
@@ -46,6 +49,7 @@ export function QuestionScreen({
   const [vocabOpen, setVocabOpen] = useState(false);
   const [results, setResults] = useState<SessionResult[]>([]);
   const [finished, setFinished] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const currentId = questionIds[index];
@@ -249,14 +253,21 @@ export function QuestionScreen({
   const progressPercent = Math.round(((index + 1) / questionIds.length) * 100);
 
   return (
-    <div ref={containerRef} className="flex flex-1 flex-col bg-canvas">
+    // Bounded to the viewport so the answer controls stay pinned at the bottom
+    // and only the question body scrolls - a long math question must never
+    // push Check/Next off the screen.
+    <div ref={containerRef} className="flex h-full min-h-0 flex-1 flex-col bg-canvas">
       {/* top bar */}
-      <div className="flex min-h-14 items-center justify-between border-b border-divider px-4">
+      <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-divider px-4">
         <div className="flex items-center gap-3">
-          <MountainIcon className="text-yellow" />
-          <span className="text-sm text-text-2">
-            Question {index + 1} of {questionIds.length}
-          </span>
+          <Link
+            href={returnHref}
+            className="flex min-h-11 items-center gap-1.5 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
+          >
+            <ArrowLeftIcon className="h-4 w-4" />
+            <span className="hidden sm:inline">Back</span>
+          </Link>
+          <MountainIcon className="hidden text-yellow sm:block" />
         </div>
         <div className="flex items-center gap-3">
           {timerVisible ? (
@@ -289,8 +300,11 @@ export function QuestionScreen({
               ⋯
             </button>
             {moreOpen && (
-              <div className="absolute right-0 z-20 mt-1 w-48 rounded-[2px] border border-divider bg-surface py-1 shadow-lg">
+              <div className="absolute right-0 z-20 mt-1 w-52 rounded-[2px] border border-divider bg-surface py-1 shadow-lg">
                 <MenuItem label="Focus mode" onClick={toggleFocusMode} />
+                <div className="px-3 py-1">
+                  <ThemeToggle withLabel className="text-text hover:text-blue" />
+                </div>
                 <MenuItem
                   label="Report a bug"
                   onClick={() => {
@@ -313,16 +327,16 @@ export function QuestionScreen({
       </div>
 
       {/* body */}
-      <div className={`flex flex-1 flex-col overflow-y-auto ${isRw ? "md:flex-row md:divide-x md:divide-divider" : ""}`}>
+      <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${isRw ? "md:flex-row md:divide-x md:divide-divider" : ""}`}>
         {isRw && (
           <div className="flex-1 px-6 py-6 md:w-1/2">
             <div className="prose-question" dangerouslySetInnerHTML={{ __html: question.stimulusHtml! }} />
           </div>
         )}
         <div className={`flex-1 px-6 py-6 pb-24 ${isRw ? "md:w-1/2" : "mx-auto w-full max-w-2xl"}`}>
-          {/* Identity of the question reads better above it as chips than as a
-              stray line of "Difficulty: H  Domain: ..." trailing the answer. */}
-          <div className="mb-4">
+          {/* Identity of the question sits in its own panel above the question
+              rather than trailing under the answer as a stray line of text. */}
+          <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
             <QuestionChips
               section={question.section}
               domain={question.domain}
@@ -437,7 +451,7 @@ export function QuestionScreen({
       </div>
 
       {/* bottom bar */}
-      <div className="flex min-h-14 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
+      <div className="relative flex min-h-14 shrink-0 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
         <button
           onClick={() => goTo(index - 1)}
           disabled={index === 0}
@@ -446,14 +460,31 @@ export function QuestionScreen({
           Previous
         </button>
 
-        <button
-          onClick={() => setVocabOpen(true)}
-          aria-label="Add a word to your vocabulary"
-          title="Add a word to your vocabulary"
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider text-text-3 hover:text-text"
-        >
-          <VocabIcon />
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Position in the set, and the way into the full question list. */}
+          <button
+            onClick={() => setNavOpen(true)}
+            className="flex min-h-11 items-center gap-2 rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue"
+          >
+            <ListIcon className="h-4 w-4 text-text-3" />
+            <span className="font-medium">
+              {index + 1} <span className="text-text-3">of</span> {questionIds.length}
+            </span>
+          </button>
+
+          {/* Collecting unknown words is a Reading & Writing habit; on Math it
+              was just an extra control in the way. */}
+          {question.section === "rw" && (
+            <button
+              onClick={() => setVocabOpen(true)}
+              aria-label="Add a word to your vocabulary"
+              title="Add a word to your vocabulary"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider text-text-3 hover:text-text"
+            >
+              <VocabIcon />
+            </button>
+          )}
+        </div>
 
         <div className="flex items-center gap-2">
           {!checked && (
@@ -472,6 +503,18 @@ export function QuestionScreen({
           </button>
         </div>
       </div>
+
+      {navOpen && (
+        <QuestionNavigator
+          total={questionIds.length}
+          currentIndex={index}
+          onPick={(i) => {
+            goTo(i);
+            setNavOpen(false);
+          }}
+          onClose={() => setNavOpen(false)}
+        />
+      )}
 
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
       <AddVocabWordModal open={vocabOpen} onClose={() => setVocabOpen(false)} />

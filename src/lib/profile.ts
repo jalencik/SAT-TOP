@@ -59,6 +59,26 @@ export async function syncCurrentProfile(): Promise<Profile> {
   };
 }
 
+export type ExamDateOption = { examDate: string; label: string; isConfirmed: boolean };
+
+// Only future sittings are offered - a countdown to a date that has already
+// passed is noise on the dashboard.
+export async function listExamDates(): Promise<ExamDateOption[]> {
+  const supabase = createServerSupabaseClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const { data, error } = await supabase
+    .from("sat_exam_dates")
+    .select("exam_date, label, is_confirmed")
+    .gte("exam_date", today)
+    .order("exam_date", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((d) => ({
+    examDate: d.exam_date,
+    label: d.label,
+    isConfirmed: d.is_confirmed,
+  }));
+}
+
 // Student-set target SAT date, shown as a countdown on the Dashboard. Not
 // tied to any real registration system - just a personal goal-post.
 export async function setExamDate(examDate: string | null): Promise<void> {

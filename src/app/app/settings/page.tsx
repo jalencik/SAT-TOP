@@ -1,0 +1,55 @@
+import { SignOutButton } from "@clerk/nextjs";
+import Link from "next/link";
+import { syncCurrentProfile, listExamDates } from "@/lib/profile";
+import { ExamCountdown } from "@/components/app/ExamCountdown";
+import { ThemeToggle } from "@/components/app/ThemeToggle";
+
+export default async function SettingsPage() {
+  const [profile, examDates] = await Promise.all([syncCurrentProfile(), listExamDates()]);
+
+  return (
+    <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+      <h1 className="font-heading text-2xl text-text">Settings</h1>
+      <p className="mt-1 text-text-2">Appearance, your test date, and your account.</p>
+
+      <section className="mt-6">
+        <h2 className="mb-2 text-sm font-medium text-text-2">Appearance</h2>
+        <div className="flex items-center justify-between rounded-[2px] border border-divider bg-surface p-5">
+          <div>
+            <p className="text-sm text-text">Theme</p>
+            <p className="mt-0.5 text-xs text-text-3">
+              Light mode makes official exam figures easier to read.
+            </p>
+          </div>
+          <ThemeToggle withLabel className="border border-divider px-3 text-text-2 hover:text-text" />
+        </div>
+      </section>
+
+      <section className="mt-6">
+        <h2 className="mb-2 text-sm font-medium text-text-2">Your test date</h2>
+        <ExamCountdown examDate={profile.examDate} options={examDates} />
+      </section>
+
+      <section className="mt-6">
+        <h2 className="mb-2 text-sm font-medium text-text-2">Account</h2>
+        <div className="rounded-[2px] border border-divider bg-surface p-5">
+          <p className="text-sm text-text">{profile.name ?? "SAT TOP student"}</p>
+          <p className="mt-0.5 text-sm text-text-2">{profile.email}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              href="/app/profile"
+              className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
+            >
+              View profile
+            </Link>
+            <SignOutButton>
+              <button className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text">
+                Sign out
+              </button>
+            </SignOutButton>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

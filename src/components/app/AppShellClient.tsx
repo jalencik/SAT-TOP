@@ -19,15 +19,17 @@ export function AppShellClient({
   const [contactOpen, setContactOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen">
+    // The shell owns the viewport height and only the main column scrolls, so
+    // the sidebar can never drift down the page behind a long math question.
+    <div className="flex h-screen overflow-hidden">
       <Sidebar
         isAdmin={isAdmin}
         profileName={profileName}
         onBugReport={() => setBugOpen(true)}
         onContactSupport={() => setContactOpen(true)}
       />
-      <div className="flex flex-1 flex-col pb-14 md:pb-0">
-        <main className="flex flex-1 flex-col">{children}</main>
+      <div className="flex min-h-0 flex-1 flex-col pb-14 md:pb-0">
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
       </div>
       <MobileBottomBar />
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />

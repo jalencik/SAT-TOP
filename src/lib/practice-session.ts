@@ -216,8 +216,15 @@ function decodeHtmlEntities(text: string): string {
   });
 }
 
+// Flattening MathML into plain text produces garbage: a fraction like 3 over 2
+// loses its bar and reads as "3 2", and "12x+28 over 4" became
+// "12 x + 28 4". Whole <math> blocks are dropped instead, leaving the readable
+// prose - a preview is for recognising the question, not for doing it.
 function stripHtmlPreview(html: string, maxLen = 140): string {
-  const text = decodeHtmlEntities(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
+  const withoutMath = html.replace(/<math[\s\S]*?<\/math>/gi, " ");
+  const text = decodeHtmlEntities(withoutMath.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
+  // Some questions are nothing but an equation; say so rather than show "".
+  if (text.length < 12) return "Equation-only question — open to view it.";
   return text.length > maxLen ? `${text.slice(0, maxLen).trimEnd()}…` : text;
 }
 

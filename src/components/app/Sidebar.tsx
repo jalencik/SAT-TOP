@@ -16,6 +16,7 @@ import {
   MessageIcon,
   ShieldIcon,
   MountainIcon,
+  SettingsIcon,
 } from "@/components/app/icons";
 
 type NavItem = {
@@ -80,19 +81,19 @@ export function Sidebar({
   const groups = buildGroups({ onBugReport, onContactSupport });
 
   return (
-    <nav className="hidden w-64 shrink-0 flex-col border-r border-divider bg-surface md:flex">
-      <Link href="/app" className="flex items-center gap-2 px-5 py-5">
-        <MountainIcon className="text-yellow" />
-        <span className="font-heading text-sm tracking-wide text-text">SAT TOP</span>
+    <nav className="hidden h-full w-64 shrink-0 flex-col border-r border-divider bg-surface md:flex">
+      <Link href="/app" className="flex shrink-0 items-center gap-3 px-5 py-6">
+        <MountainIcon className="h-8 w-8 text-yellow" />
+        <span className="font-heading text-lg tracking-wide text-text">SAT TOP</span>
       </Link>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {groups.map((group) => (
-          <div key={group.title} className="mb-4">
-            <p className="px-3 pb-1 text-xs font-medium tracking-wide text-text-3 uppercase">
+          <div key={group.title} className="mb-6">
+            <p className="px-3 pb-2 text-xs font-medium tracking-wide text-text-3 uppercase">
               {group.title}
             </p>
-            <ul className="flex flex-col gap-0.5">
+            <ul className="flex flex-col gap-1">
               {group.items.map((item) => (
                 <li key={item.label}>
                   <SidebarLink item={item} active={item.href ? pathname === item.href : false} />
@@ -102,9 +103,9 @@ export function Sidebar({
           </div>
         ))}
 
-        <div className="mb-4">
-          <p className="px-3 pb-1 text-xs font-medium tracking-wide text-text-3 uppercase">Social</p>
-          <ul className="flex flex-col gap-0.5">
+        <div className="mb-6">
+          <p className="px-3 pb-2 text-xs font-medium tracking-wide text-text-3 uppercase">Social</p>
+          <ul className="flex flex-col gap-1">
             {SOCIAL_LINKS.map((s) => (
               <li key={s.label}>
                 <a
@@ -134,17 +135,29 @@ export function Sidebar({
         )}
       </div>
 
-      <Link
-        href="/app/profile"
-        className={`flex min-h-14 items-center gap-3 border-t border-divider px-4 ${
-          pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
-        }`}
-      >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-button text-xs font-medium text-text">
-          {profileName.charAt(0).toUpperCase() || "?"}
-        </span>
-        <span className="truncate text-sm">{profileName}</span>
-      </Link>
+      <div className="flex shrink-0 items-center gap-1 border-t border-divider px-3 py-2">
+        <Link
+          href="/app/profile"
+          className={`flex min-h-12 flex-1 items-center gap-3 rounded-[2px] px-2 ${
+            pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
+          }`}
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-button text-sm font-medium text-text">
+            {profileName.charAt(0).toUpperCase() || "?"}
+          </span>
+          <span className="truncate text-sm">{profileName}</span>
+        </Link>
+        <Link
+          href="/app/settings"
+          aria-label="Settings"
+          title="Settings"
+          className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] ${
+            pathname === "/app/settings" ? "bg-canvas text-text" : "text-text-3 hover:bg-canvas hover:text-text"
+          }`}
+        >
+          <SettingsIcon />
+        </Link>
+      </div>
     </nav>
   );
 }
