@@ -1,28 +1,12 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-const COOKIE_NAME = "sat_uid";
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
-
-// TODO(auth): replace this stub with the real Clerk user id once Phase 2's
-// auth merges into development. Every vocabulary read/write keys off this
-// cookie for now so "every DB read of user data filters by the signed-in
-// user's id" (CLAUDE.md non-negotiable #3) still holds pre-Clerk.
-export function proxy(request: NextRequest) {
-  if (request.cookies.has(COOKIE_NAME)) {
-    return NextResponse.next();
-  }
-
-  const response = NextResponse.next();
-  response.cookies.set(COOKIE_NAME, crypto.randomUUID(), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: ONE_YEAR_SECONDS,
-    path: "/",
-  });
-  return response;
-}
+// Real Clerk identity now covers every route below, including /vocabulary -
+// see src/lib/current-user.ts for the matching swap from the old cookie stub.
+export default clerkMiddleware();
 
 export const config = {
-  matcher: ["/vocabulary/:path*"],
+  matcher: [
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/(api|trpc)(.*)",
+  ],
 };

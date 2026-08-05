@@ -14,6 +14,7 @@
     "verify-mocks": "tsx scripts/verify-mocks.ts"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.6.5",
     "@supabase/supabase-js": "^2.112.1",
     "next": "16.3.0",
     "react": "19.2.8",

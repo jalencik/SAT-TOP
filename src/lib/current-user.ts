@@ -1,18 +1,15 @@
-import { cookies } from "next/headers";
+import { auth } from "@clerk/nextjs/server";
 
-const COOKIE_NAME = "sat_uid";
-
-// TODO(auth): swap for Clerk's auth()/userId once Phase 2's auth merges.
-// src/proxy.ts guarantees this cookie exists for every /vocabulary
-// request, so this should never actually throw in practice.
+// Real Clerk identity - replaces the pre-Phase-2 sat_uid cookie stub.
+// Every caller of this already assumes the route is behind Clerk middleware
+// (see src/proxy.ts), so userId should never be null in practice.
 export async function getCurrentUserId(): Promise<string> {
-  const store = await cookies();
-  const uid = store.get(COOKIE_NAME)?.value;
-  if (!uid) {
+  const { userId } = await auth();
+  if (!userId) {
     throw new Error(
-      "Missing sat_uid cookie - src/proxy.ts should have set this. " +
-        "Check the proxy's matcher covers this route."
+      "No signed-in Clerk user - this route should be behind clerkMiddleware(). " +
+        "Check src/proxy.ts's matcher covers it."
     );
   }
-  return uid;
+  return userId;
 }
