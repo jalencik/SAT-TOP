@@ -1,0 +1,1188 @@
+{
+  "paper": {
+    "id": "2018-10-usa",
+    "year": 2018,
+    "month": 10,
+    "region": "USA",
+    "title": "October 2018 USA"
+  },
+  "section": {
+    "id": "2018-10-usa-math",
+    "section": "math",
+    "source_page_start": 1498,
+    "source_page_end": 1521
+  },
+  "questions": [
+    {
+      "position": 1,
+      "stem_html": "<math display=\"block\"><mrow><mn>2</mn><mi>z</mi><mo>+</mo><mn>1</mn><mo>=</mo><mi>z</mi></mrow></math><p>What value of <i>z</i> satisfies the equation above?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mo>−</mo><mn>2</mn></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mo>−</mo><mn>1</mn></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mn>1</mn></math>"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. Subtracting <i>z</i> from both sides of 2<i>z</i> + 1 = <i>z</i> results in <i>z</i> + 1 = 0. Subtracting 1 from both sides of <i>z</i> + 1 = 0 results in <i>z</i> = −1.</p><p>Choices A, C, and D are incorrect. When each of these values is substituted for <i>z</i> in the given equation, the result is a false statement. Substituting −2 for <i>z</i> yields 2(−2) + 1 = −2, or −3 = −2. Substituting 1/2 for <i>z</i> yields 2(1/2) + 1 = 1/2, or 2 = 1/2. Substituting 1 for <i>z</i> yields 2(1) + 1 = 1, or 3 = 1.</p>"
+    },
+    {
+      "position": 2,
+      "stem_html": "<p>A television with a price of $300 is to be purchased with an initial payment of $60 and weekly payments of $30. Which of the following equations can be used to find the number of weekly payments, <i>w</i>, required to complete the purchase, assuming there are no taxes or fees?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mn>300</mn><mo>=</mo><mn>30</mn><mi>w</mi><mo>−</mo><mn>60</mn></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mn>300</mn><mo>=</mo><mn>30</mn><mi>w</mi></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mn>300</mn><mo>=</mo><mn>30</mn><mi>w</mi><mo>+</mo><mn>60</mn></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mn>300</mn><mo>=</mo><mn>60</mn><mi>w</mi><mo>−</mo><mn>30</mn></mrow></math>"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. To complete the purchase, the initial payment of $60 plus the <i>w</i> weekly payments of $30 must be equivalent to the $300 price of the television. The total, in dollars, of <i>w</i> weekly payments of $30 can be expressed by 30<i>w</i>. It follows that 300 = 30<i>w</i> + 60 can be used to find the number of weekly payments, <i>w</i>, required to complete the purchase.</p><p>Choice A is incorrect. Since the television is to be purchased with an initial payment and <i>w</i> weekly payments, the price of the television must be equivalent to the sum, not the difference, of these payments. Choice B is incorrect. This equation represents a situation where the television is purchased using only <i>w</i> weekly payments of $30, with no initial payment of $60. Choice D is incorrect. This equation represents a situation where the <i>w</i> weekly payments are $60 each, not $30 each, and the initial payment is $30, not $60. Also, since the television is to be purchased with weekly payments and an initial payment, the price of the television must be equivalent to the sum, not the difference, of these payments.</p>"
+    },
+    {
+      "position": 3,
+      "stem_html": "<p><b>Shipping Charges</b></p><table><thead><tr><th>Merchandise weight (pounds)</th><th>Shipping charge</th></tr></thead><tbody><tr><td>5</td><td>$16.94</td></tr><tr><td>10</td><td>$21.89</td></tr><tr><td>20</td><td>$31.79</td></tr><tr><td>40</td><td>$51.59</td></tr></tbody></table><p>The table above shows shipping charges for an online retailer that sells sporting goods. There is a linear relationship between the shipping charge and the weight of the merchandise. Which function can be used to determine the total shipping charge <i>f</i>(<i>x</i>), in dollars, for an order with a merchandise weight of <i>x</i> pounds?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mn>0.99</mn><mi>x</mi></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mn>0.99</mn><mi>x</mi><mo>+</mo><mn>11.99</mn></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mn>3.39</mn><mi>x</mi></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mn>3.39</mn><mi>x</mi><mo>+</mo><mn>16.94</mn></mrow></math>"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. Since the relationship between the merchandise weight <i>x</i> and the shipping charge <i>f</i>(<i>x</i>) is linear, a function in the form <i>f</i>(<i>x</i>) = <i>mx</i> + <i>b</i>, where <i>m</i> and <i>b</i> are constants, can be used. In this situation, the constant <i>m</i> represents the additional shipping charge, in dollars, for each additional pound of merchandise shipped, and the constant <i>b</i> represents a one-time charge, in dollars, for shipping any weight, in pounds, of merchandise. Using any two pairs of values from the table, such as (10, 21.89) and (20, 31.79), and dividing the difference in the charges by the difference in the weights gives the value of <i>m</i>: <i>m</i> = (31.79 − 21.89)/(20 − 10), which simplifies to 9.9/10, or 0.99. Substituting the value of <i>m</i> and any pair of values from the table, such as (10, 21.89), for <i>x</i> and <i>f</i>(<i>x</i>), respectively, gives the value of <i>b</i>: 21.89 = 0.99(10) + <i>b</i>, or <i>b</i> = 11.99. Therefore, the function <i>f</i>(<i>x</i>) = 0.99<i>x</i> + 11.99 can be used to determine the total shipping charge <i>f</i>(<i>x</i>), in dollars, for an order with a merchandise weight of <i>x</i> pounds.</p><p>Choices A, C, and D are incorrect. If any pair of values from the table is substituted for <i>x</i> and <i>f</i>(<i>x</i>), respectively, in these functions, the result is false. For example, substituting 10 for <i>x</i> and 21.89 for <i>f</i>(<i>x</i>) in <i>f</i>(<i>x</i>) = 0.99<i>x</i> yields 21.89 = 0.99(10), or 21.89 = 9.9, which is false. Similarly, substituting the values (10, 21.89) for <i>x</i> and <i>f</i>(<i>x</i>) into the functions in choices C and D results in 21.89 = 33.9 and 21.89 = 50.84, respectively. Both are false.</p>"
+    },
+    {
+      "position": 4,
+      "stem_html": "<svg viewBox=\"0 0 260 220\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><line x1=\"50\" y1=\"190\" x2=\"50\" y2=\"10\" stroke=\"black\"/><text x=\"40\" y=\"18\" font-size=\"11\">y</text><line x1=\"50\" y1=\"190\" x2=\"240\" y2=\"190\" stroke=\"black\"/><text x=\"236\" y=\"205\" font-size=\"11\">x</text><line x1=\"50\" y1=\"190\" x2=\"200\" y2=\"20\" stroke=\"black\" stroke-width=\"1.5\"/><text x=\"66\" y=\"70\" font-size=\"11\">y = h(x)</text><text x=\"18\" y=\"146\" font-size=\"10\">7</text><text x=\"18\" y=\"122\" font-size=\"10\">14</text><text x=\"18\" y=\"98\" font-size=\"10\">21</text><text x=\"18\" y=\"74\" font-size=\"10\">28</text><text x=\"18\" y=\"50\" font-size=\"10\">35</text><text x=\"18\" y=\"26\" font-size=\"10\">42</text><text x=\"70\" y=\"205\" font-size=\"10\">1</text><text x=\"94\" y=\"205\" font-size=\"10\">2</text><text x=\"118\" y=\"205\" font-size=\"10\">3</text><text x=\"142\" y=\"205\" font-size=\"10\">4</text><text x=\"166\" y=\"205\" font-size=\"10\">5</text><text x=\"190\" y=\"205\" font-size=\"10\">6</text><text x=\"32\" y=\"194\" font-size=\"10\">O</text></svg><p>The line in the <i>xy</i>-plane above represents the relationship between the height <i>h</i>(<i>x</i>), in feet, and the base diameter <i>x</i>, in feet, for cylindrical Doric columns in ancient Greek architecture. How much greater is the height of a Doric column that has a base diameter of 5 feet than the height of a Doric column that has a base diameter of 2 feet?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "7 feet"
+        },
+        {
+          "label": "B",
+          "html": "14 feet"
+        },
+        {
+          "label": "C",
+          "html": "21 feet"
+        },
+        {
+          "label": "D",
+          "html": "24 feet"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. It's given that the graph represents <i>y</i> = <i>h</i>(<i>x</i>), thus the <i>y</i>-coordinate of each point on the graph corresponds to the height, in feet, of a Doric column with a base diameter of <i>x</i> feet. A Doric column with a base diameter of 5 feet is represented by the point (5, 35), and a Doric column with a base diameter of 2 feet is represented by the point (2, 14). Therefore, the column with a base diameter of 5 feet has a height of 35 feet, and the column with a base diameter of 2 feet has a height of 14 feet. It follows that the difference in heights of these two columns is 35 − 14, or 21 feet.</p><p>Choice A is incorrect. This value is the slope of the line and represents the increase in the height of a Doric column for each increase in the base diameter by 1 foot. Choice B is incorrect. This value represents the height of a Doric column with a base diameter of 2 feet, or the difference in height between a Doric column with base diameter of 5 feet and a Doric column with base diameter of 3 feet. Choice D is incorrect and may result from conceptual or calculation errors.</p>"
+    },
+    {
+      "position": 5,
+      "stem_html": "<p>If <i>x</i> &gt; 0, which of the following is equivalent to the given expression<br/><math display=\"block\"><msqrt><mrow><mn>9</mn><msup><mi>x</mi><mn>2</mn></msup></mrow></msqrt></math>?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mn>3</mn><mi>x</mi></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mn>3</mn><msup><mi>x</mi><mn>2</mn></msup></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mn>18</mn><mi>x</mi></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mn>18</mn><msup><mi>x</mi><mn>4</mn></msup></mrow></math>"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. The expression √(9<i>x</i>²) can be rewritten as (√9)(√<i>x</i>²). The square root symbol in an expression represents the principal square root, or the positive square root, thus √9 = 3. Since <i>x</i> &gt; 0, taking the square root of the second factor, √<i>x</i>², gives <i>x</i>. It follows that √(9<i>x</i>²) is equivalent to 3<i>x</i>.</p><p>Choice B is incorrect and may result from rewriting √(9<i>x</i>²) as (√9)(<i>x</i>²) rather than (√9)(√<i>x</i>²). Choices C and D are incorrect and may result from misunderstanding the operation indicated by a radical symbol. In both of these choices, instead of finding the square root of the coefficient 9, the coefficient has been multiplied by 2. Additionally, in choice D, <i>x</i>² has been squared to give <i>x</i>⁴, instead of taking the square root of <i>x</i>² to get <i>x</i>.</p>"
+    },
+    {
+      "position": 6,
+      "stem_html": "<math display=\"block\"><mrow><mfrac><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>−</mo><mn>1</mn></mrow><mrow><mi>x</mi><mo>−</mo><mn>1</mn></mrow></mfrac><mo>=</mo><mo>−</mo><mn>2</mn></mrow></math><p>What are all values of <i>x</i> that satisfy the equation above?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "−3"
+        },
+        {
+          "label": "B",
+          "html": "0"
+        },
+        {
+          "label": "C",
+          "html": "1"
+        },
+        {
+          "label": "D",
+          "html": "−3 and −1"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. Factoring the numerator of the rational expression (<i>x</i>² − 1)/(<i>x</i> − 1) yields (<i>x</i> + 1)(<i>x</i> − 1)/(<i>x</i> − 1). The expression (<i>x</i> + 1)(<i>x</i> − 1)/(<i>x</i> − 1) can be rewritten as (<i>x</i> + 1)/1 · (<i>x</i> − 1)/(<i>x</i> − 1). Since (<i>x</i> − 1)/(<i>x</i> − 1) = 1, when <i>x</i> is not equal to 1, it follows that (<i>x</i> + 1)/1 · (<i>x</i> − 1)/(<i>x</i> − 1) = (<i>x</i> + 1)/1 (1) or <i>x</i> + 1. Therefore, the given equation is equivalent to <i>x</i> + 1 = −2. Subtracting 1 from both sides of <i>x</i> + 1 = −2 yields <i>x</i> = −3.</p><p>Choices B, C, and D are incorrect. Substituting 0, 1, or −1, respectively, for <i>x</i> in the given equation yields a false statement. Substituting 0 for <i>x</i> in the given equation yields (0 − 1)/(0 − 1) = −2 or 1 = −2, which is false. Substituting 1 for <i>x</i> in the given equation makes the left-hand side (1 − 1)/(1 − 1) = 0/0, which is undefined and not equal to −2. Substituting −1 for <i>x</i> in the given equation yields ((−1)² − 1)/(−1 − 1) = −2, or 0 = −2, which is false. Therefore, these values don't satisfy the given equation.</p>"
+    },
+    {
+      "position": 7,
+      "stem_html": "<svg viewBox=\"0 0 260 220\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:280px\"><line x1=\"130\" y1=\"10\" x2=\"130\" y2=\"190\" stroke=\"black\"/><text x=\"134\" y=\"18\" font-size=\"11\">y</text><line x1=\"20\" y1=\"150\" x2=\"250\" y2=\"150\" stroke=\"black\"/><text x=\"246\" y=\"164\" font-size=\"11\">x</text><path d=\"M 30 165 Q 100 168 130 105 Q 145 65 150 20\" stroke=\"black\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"82\" y=\"98\" font-size=\"11\">y = f(x)</text><text x=\"118\" y=\"98\" font-size=\"10\">4</text><text x=\"118\" y=\"130\" font-size=\"10\">2</text><text x=\"118\" y=\"176\" font-size=\"10\">−2</text><text x=\"66\" y=\"164\" font-size=\"10\">−6</text><text x=\"94\" y=\"164\" font-size=\"10\">−4</text><text x=\"112\" y=\"164\" font-size=\"10\">−2</text><text x=\"164\" y=\"164\" font-size=\"10\">2</text><text x=\"192\" y=\"164\" font-size=\"10\">4</text><text x=\"220\" y=\"164\" font-size=\"10\">6</text><text x=\"116\" y=\"164\" font-size=\"11\">O</text></svg><p>The graph of <i>y</i> = <i>f</i>(<i>x</i>) is shown in the <i>xy</i>-plane. What is the value of <i>f</i>(0)?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "0"
+        },
+        {
+          "label": "B",
+          "html": "2"
+        },
+        {
+          "label": "C",
+          "html": "3"
+        },
+        {
+          "label": "D",
+          "html": "4"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. Since <i>y</i> = <i>f</i>(<i>x</i>), the value of <i>f</i>(0) is equal to the value of <i>f</i>(<i>x</i>), or <i>y</i>, when <i>x</i> = 0. The graph indicates that when <i>x</i> = 0, <i>y</i> = 4. It follows that the value of <i>f</i>(0) = 4.</p><p>Choice A is incorrect. If the value of <i>f</i>(0) were 0, then when <i>x</i> = 0, the value of <i>f</i>(<i>x</i>), or <i>y</i>, would be 0 and the graph would pass through the point (0, 0). Choice B is incorrect. If the value of <i>f</i>(0) were 2, then when <i>x</i> = 0, the value of <i>f</i>(<i>x</i>), or <i>y</i>, would be 2 and the graph would pass through the point (0, 2). Choice C is incorrect. If the value of <i>f</i>(0) were 3, then when <i>x</i> = 0, the value of <i>f</i>(<i>x</i>), or <i>y</i>, would be 3 and the graph would pass through the point (0, 3).</p>"
+    },
+    {
+      "position": 8,
+      "stem_html": "<svg viewBox=\"0 0 260 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><line x1=\"40\" y1=\"150\" x2=\"220\" y2=\"150\" stroke=\"black\"/><text x=\"16\" y=\"154\" font-size=\"12\">A</text><text x=\"228\" y=\"154\" font-size=\"12\">D</text><line x1=\"80\" y1=\"150\" x2=\"80\" y2=\"30\" stroke=\"black\"/><text x=\"76\" y=\"20\" font-size=\"12\">C</text><line x1=\"80\" y1=\"150\" x2=\"140\" y2=\"50\" stroke=\"black\"/><line x1=\"80\" y1=\"150\" x2=\"190\" y2=\"90\" stroke=\"black\"/><rect x=\"72\" y=\"142\" width=\"8\" height=\"8\" fill=\"none\" stroke=\"black\"/><text x=\"84\" y=\"80\" font-size=\"11\">x°</text><text x=\"100\" y=\"105\" font-size=\"11\">2x°</text><text x=\"120\" y=\"128\" font-size=\"11\">2x°</text><text x=\"72\" y=\"168\" font-size=\"12\">B</text></svg><p>In the figure above, point <i>B</i> lies on segment <i>AD</i>. What is the value of 3<i>x</i>?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "18"
+        },
+        {
+          "label": "B",
+          "html": "36"
+        },
+        {
+          "label": "C",
+          "html": "54"
+        },
+        {
+          "label": "D",
+          "html": "72"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. Since point <i>B</i> lies on <i>AD</i>, angles <i>ABC</i> and <i>CBD</i> are supplementary. It's given that angle <i>ABC</i> is a right angle; therefore, its measure is 90°. It follows that the measure of angle <i>CBD</i> is 180° − 90°, or 90°. By the angle addition postulate, the measure of angle <i>CBD</i> is equivalent to <i>x</i>° + 2<i>x</i>° + 2<i>x</i>°. Therefore, 90 = <i>x</i> + 2<i>x</i> + 2<i>x</i>. Combining like terms gives 90 = 5<i>x</i>. Dividing both sides of this equation by 5 yields <i>x</i> = 18. Therefore, the value of 3<i>x</i> is 3(18), or 54.</p><p>Choice A is incorrect. This is the value of <i>x</i>. Choice B is incorrect. This is the value of 2<i>x</i>. Choice D is incorrect. This is the value of 4<i>x</i>.</p>"
+    },
+    {
+      "position": 9,
+      "stem_html": "<svg viewBox=\"0 0 260 220\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:280px\"><line x1=\"130\" y1=\"10\" x2=\"130\" y2=\"190\" stroke=\"black\"/><text x=\"134\" y=\"18\" font-size=\"11\">y</text><line x1=\"20\" y1=\"100\" x2=\"250\" y2=\"100\" stroke=\"black\"/><text x=\"246\" y=\"114\" font-size=\"11\">x</text><line x1=\"40\" y1=\"30\" x2=\"230\" y2=\"185\" stroke=\"black\" stroke-width=\"1.5\"/><text x=\"150\" y=\"150\" font-size=\"12\">ℓ</text><text x=\"112\" y=\"60\" font-size=\"10\">4</text><text x=\"112\" y=\"80\" font-size=\"10\">2</text><text x=\"112\" y=\"120\" font-size=\"10\">−2</text><text x=\"108\" y=\"140\" font-size=\"10\">−4</text><text x=\"66\" y=\"114\" font-size=\"10\">−4</text><text x=\"98\" y=\"114\" font-size=\"10\">−2</text><text x=\"162\" y=\"114\" font-size=\"10\">2</text><text x=\"194\" y=\"114\" font-size=\"10\">4</text><text x=\"118\" y=\"114\" font-size=\"11\">O</text></svg><p>Which of the following is an equation of line ℓ in the <i>xy</i>-plane above?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mi>x</mi><mo>−</mo><mi>y</mi><mo>=</mo><mo>−</mo><mn>4</mn></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mi>x</mi><mo>−</mo><mi>y</mi><mo>=</mo><mn>4</mn></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mi>x</mi><mo>+</mo><mi>y</mi><mo>=</mo><mo>−</mo><mn>4</mn></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mi>x</mi><mo>+</mo><mi>y</mi><mo>=</mo><mn>4</mn></mrow></math>"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. The equation defining any line can be written in the form <i>y</i> = <i>mx</i> + <i>b</i>, where <i>m</i> is the slope of the line and <i>b</i> is the <i>y</i>-coordinate of the <i>y</i>-intercept. Line ℓ passes through the point (0, −4), which is the <i>y</i>-intercept. Therefore, for line ℓ, <i>b</i> = −4. The slope of a line is the ratio of the difference between the <i>y</i>-coordinates of any two points to the difference between the <i>x</i>-coordinates of the same points. Calculating the slope using two points that line ℓ passes through, (−4, 0) and (0, −4), gives <i>m</i> = (0 − (−4))/((−4) − 0) = 4/(−4) = −1. Since <i>m</i> = −1 and <i>b</i> = −4, the equation of line ℓ can be written as <i>y</i> = (−1)<i>x</i> + (−4), or <i>y</i> = −<i>x</i> − 4. Adding <i>x</i> to both sides of <i>y</i> = −<i>x</i> − 4 yields <i>x</i> + <i>y</i> = −4.</p><p>Choices A and B are incorrect. These equations both represent lines with a positive slope, but line ℓ has a negative slope. Choice D is incorrect. This equation represents a line that passes through the points (4, 0) and (0, 4), not the points (−4, 0) and (0, −4).</p>"
+    },
+    {
+      "position": 10,
+      "stem_html": "<svg viewBox=\"0 0 220 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:220px\"><line x1=\"90\" y1=\"10\" x2=\"90\" y2=\"180\" stroke=\"black\"/><text x=\"94\" y=\"18\" font-size=\"11\">y</text><line x1=\"20\" y1=\"150\" x2=\"200\" y2=\"150\" stroke=\"black\"/><text x=\"196\" y=\"164\" font-size=\"11\">x</text><path d=\"M 55 150 Q 90 30 125 150\" stroke=\"black\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"98\" y=\"34\" font-size=\"11\">k</text><text x=\"72\" y=\"164\" font-size=\"11\">O</text></svg><p>The graph of <math><mrow><mi>y</mi><mo>=</mo><mn>2</mn><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>10</mn><mi>x</mi><mo>+</mo><mn>12</mn></mrow></math> is shown. If the graph crosses the <i>y</i>-axis at the point (0, <i>k</i>), what is the value of <i>k</i>?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "2"
+        },
+        {
+          "label": "B",
+          "html": "6"
+        },
+        {
+          "label": "C",
+          "html": "10"
+        },
+        {
+          "label": "D",
+          "html": "12"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. Since the graph represents the equation <i>y</i> = 2<i>x</i>² + 10<i>x</i> + 12, it follows that each point (<i>x</i>, <i>y</i>) on the graph is a solution to this equation. Since the graph crosses the <i>y</i>-axis at (0, <i>k</i>), then substituting 0 for <i>x</i> and <i>k</i> for <i>y</i> in <i>y</i> = 2<i>x</i>² + 10<i>x</i> + 12 creates a true statement: <i>k</i> = 2(0)² + 10(0) + 12, or <i>k</i> = 12.</p><p>Choice A is incorrect. If <i>k</i> = 2 when <i>x</i> = 0, it follows that 2 = 2(0)² + 10(0) + 12, or 2 = 12, which is false. Choice B is incorrect. If <i>k</i> = 6 when <i>x</i> = 0, it follows that 6 = 2(0)² + 10(0) + 12, or 6 = 12, which is false. Choice C is incorrect. If <i>k</i> = 10 when <i>x</i> = 0, it follows that 10 = 2(0)² + 10(0) + 12, or 10 = 12, which is false.</p>"
+    },
+    {
+      "position": 11,
+      "stem_html": "<p>A circle in the <i>xy</i>-plane has center (5, 7) and radius 2. Which of the following is an equation of the circle?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mo>(</mo><mi>x</mi><mo>−</mo><mn>5</mn><msup><mo>)</mo><mn>2</mn></msup><mo>+</mo><mo>(</mo><mi>y</mi><mo>−</mo><mn>7</mn><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>4</mn></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mo>(</mo><mi>x</mi><mo>+</mo><mn>5</mn><msup><mo>)</mo><mn>2</mn></msup><mo>+</mo><mo>(</mo><mi>y</mi><mo>+</mo><mn>7</mn><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>4</mn></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mo>(</mo><mi>x</mi><mo>−</mo><mn>5</mn><msup><mo>)</mo><mn>2</mn></msup><mo>+</mo><mo>(</mo><mi>y</mi><mo>−</mo><mn>7</mn><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>2</mn></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mo>(</mo><mi>x</mi><mo>+</mo><mn>5</mn><msup><mo>)</mo><mn>2</mn></msup><mo>+</mo><mo>(</mo><mi>y</mi><mo>+</mo><mn>7</mn><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mn>2</mn></mrow></math>"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. A circle in the <i>xy</i>-plane with center (<i>h</i>, <i>k</i>) and radius <i>r</i> is defined by the equation (<i>x</i> − <i>h</i>)² + (<i>y</i> − <i>k</i>)² = <i>r</i>². Therefore, an equation of a circle with center (5, 7) and radius 2 is (<i>x</i> − 5)² + (<i>y</i> − 7)² = 2², or (<i>x</i> − 5)² + (<i>y</i> − 7)² = 4.</p><p>Choice B is incorrect. This equation defines a circle with center (−5, −7) and radius 2. Choice C is incorrect. This equation defines a circle with center (5, 7) and radius √2. Choice D is incorrect. This equation defines a circle with center (−5, −7) and radius √2.</p>"
+    },
+    {
+      "position": 12,
+      "stem_html": "<svg viewBox=\"0 0 300 180\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:300px\"><polyline points=\"60,150 60,50 120,150 60,150\" stroke=\"black\" fill=\"none\"/><rect x=\"60\" y=\"140\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"black\"/><text x=\"40\" y=\"100\" font-size=\"12\">12</text><text x=\"90\" y=\"95\" font-size=\"12\">13</text><text x=\"48\" y=\"42\" font-size=\"12\">B</text><text x=\"42\" y=\"164\" font-size=\"12\">A</text><text x=\"126\" y=\"164\" font-size=\"12\">C</text><text x=\"88\" y=\"164\" font-size=\"10\">5</text><polyline points=\"200,40 200,150 260,150\" stroke=\"black\" fill=\"none\"/><rect x=\"200\" y=\"140\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"black\"/><text x=\"188\" y=\"32\" font-size=\"12\">E</text><text x=\"182\" y=\"164\" font-size=\"12\">D</text><text x=\"266\" y=\"164\" font-size=\"12\">F</text></svg><p>In the figure above, triangle <i>ABC</i> is similar to triangle <i>DEF</i>. What is the value of cos(<i>E</i>)?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mfrac><mn>12</mn><mn>5</mn></mfrac></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mfrac><mn>12</mn><mn>13</mn></mfrac></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mfrac><mn>5</mn><mn>12</mn></mfrac></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mfrac><mn>5</mn><mn>13</mn></mfrac></math>"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. Since figures are drawn to scale unless otherwise stated and triangle <i>ABC</i> is similar to triangle <i>DEF</i>, it follows that the measure of angle <i>B</i> is equal to the measure of angle <i>E</i>. Furthermore, it follows that side <i>AB</i> corresponds to side <i>DE</i> and that side <i>BC</i> corresponds to side <i>EF</i>. For similar triangles, corresponding sides are proportional, so <i>AB</i>/<i>BC</i> = <i>DE</i>/<i>EF</i>. In right triangle <i>DEF</i>, the cosine of angle <i>E</i>, or cos(<i>E</i>), is equal to the length of the side adjacent to angle <i>E</i> divided by the length of the hypotenuse in triangle <i>DEF</i>. Therefore, cos(<i>E</i>) = <i>DE</i>/<i>EF</i>, which is equivalent to <i>AB</i>/<i>BC</i>. Therefore, cos(<i>E</i>) = 12/13.</p><p>Choice A is incorrect. This value represents the tangent of angle <i>F</i>, or tan(<i>F</i>), which is defined as the length of the side opposite angle <i>F</i> divided by the length of the side adjacent to angle <i>F</i>. Choice C is incorrect. This value represents the tangent of angle <i>E</i>, or tan(<i>E</i>), which is defined as the length of the side opposite angle <i>E</i> divided by the length of the side adjacent to angle <i>E</i>. Choice D is incorrect. This value represents the sine of angle <i>E</i>, or sin(<i>E</i>), which is defined as the length of the side opposite angle <i>E</i> divided by the length of the hypotenuse.</p>"
+    },
+    {
+      "position": 13,
+      "stem_html": "<p>In the <i>xy</i>-plane, the graph of the function <math><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>5</mn><mi>x</mi><mo>+</mo><mn>4</mn></mrow></math> has two <i>x</i>-intercepts. What is the distance between the <i>x</i>-intercepts?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "1"
+        },
+        {
+          "label": "B",
+          "html": "2"
+        },
+        {
+          "label": "C",
+          "html": "3"
+        },
+        {
+          "label": "D",
+          "html": "4"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. The <i>x</i>-intercepts of the graph of <i>f</i>(<i>x</i>) = <i>x</i>² + 5<i>x</i> + 4 are the points (<i>x</i>, <i>f</i>(<i>x</i>)) on the graph where <i>f</i>(<i>x</i>) = 0. Substituting 0 for <i>f</i>(<i>x</i>) in the function equation yields 0 = <i>x</i>² + 5<i>x</i> + 4. Factoring the right-hand side of 0 = <i>x</i>² + 5<i>x</i> + 4 yields 0 = (<i>x</i> + 4)(<i>x</i> + 1). If 0 = (<i>x</i> + 4)(<i>x</i> + 1), then 0 = <i>x</i> + 4 or 0 = <i>x</i> + 1. Solving both of these equations for <i>x</i> yields <i>x</i> = −4 and <i>x</i> = −1. Therefore, the <i>x</i>-intercepts of the graph of <i>f</i>(<i>x</i>) = <i>x</i>² + 5<i>x</i> + 4 are (−4, 0) and (−1, 0). Since both points lie on the <i>x</i>-axis, the distance between (−4, 0) and (−1, 0) is equivalent to the number of unit spaces between −4 and −1 on the <i>x</i>-axis, which is 3.</p><p>Choice A is incorrect. This is the distance from the origin to the <i>x</i>-intercept (−1, 0). Choice B is incorrect and may result from incorrectly calculating the <i>x</i>-intercepts. Choice D is incorrect. This is the distance from the origin to the <i>x</i>-intercept (−4, 0).</p>"
+    },
+    {
+      "position": 14,
+      "stem_html": "<p><math><mrow><msqrt><mrow><mn>4</mn><mi>x</mi></mrow></msqrt><mo>=</mo><mi>x</mi><mo>−</mo><mn>3</mn></mrow></math></p><p>What are all values of <i>x</i> that satisfy the given equation?</p><table><thead><tr><th>Statement</th><th>Value</th></tr></thead><tbody><tr><td>Statement 1</td><td>1</td></tr><tr><td>Statement 2</td><td>9</td></tr></tbody></table>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Statement 1 only"
+        },
+        {
+          "label": "B",
+          "html": "Statement 2 only"
+        },
+        {
+          "label": "C",
+          "html": "Statement 1 and Statement 2"
+        },
+        {
+          "label": "D",
+          "html": "Neither Statement 1 nor Statement 2"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. Squaring both sides of the equation √(4<i>x</i>) = <i>x</i> − 3 yields 4<i>x</i> = (<i>x</i> − 3)², or 4<i>x</i> = (<i>x</i> − 3)(<i>x</i> − 3). Applying the distributive property on the right-hand side of the equation 4<i>x</i> = (<i>x</i> − 3)(<i>x</i> − 3) yields 4<i>x</i> = <i>x</i>² − 3<i>x</i> − 3<i>x</i> + 9. Subtracting 4<i>x</i> from both sides of 4<i>x</i> = <i>x</i>² − 3<i>x</i> − 3<i>x</i> + 9 yields 0 = <i>x</i>² − 3<i>x</i> − 3<i>x</i> − 4<i>x</i> + 9, which can be rewritten as 0 = <i>x</i>² − 10<i>x</i> + 9. Factoring the right-hand side of 0 = <i>x</i>² − 10<i>x</i> + 9 gives 0 = (<i>x</i> − 1)(<i>x</i> − 9). By the zero product property, if 0 = (<i>x</i> − 1)(<i>x</i> − 9), then 0 = <i>x</i> − 1 or 0 = <i>x</i> − 9. Adding 1 to both sides of 0 = <i>x</i> − 1 gives <i>x</i> = 1. Adding 9 to both sides of 0 = <i>x</i> − 9 gives <i>x</i> = 9. Substituting these values for <i>x</i> into the given equation will determine whether they satisfy the equation. Substituting 1 for <i>x</i> in the given equation yields √4 = 1 − 3, or 2 = −2, which is false. Therefore, <i>x</i> = 1 doesn't satisfy the given equation. Substituting 9 for <i>x</i> in the given equation yields √36 = 9 − 3, or 6 = 6, which is true. Therefore, <i>x</i> = 9 satisfies the given equation.</p><p>Choices A and C are incorrect because <i>x</i> = 1 doesn't satisfy the given equation: √(4<i>x</i>) represents the principal square root of 4<i>x</i>, which can't be negative. Choice D is incorrect because <i>x</i> = 9 does satisfy the given equation.</p>"
+    },
+    {
+      "position": 15,
+      "stem_html": "<math display=\"block\"><mrow><mo>−</mo><mn>3</mn><mi>x</mi><mo>+</mo><mi>y</mi><mo>=</mo><mn>6</mn></mrow></math><math display=\"block\"><mrow><mi>a</mi><mi>x</mi><mo>+</mo><mn>2</mn><mi>y</mi><mo>=</mo><mn>4</mn></mrow></math><p>In the system of equations above, <i>a</i> is a constant. For which of the following values of <i>a</i> does the system have no solution?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "−6"
+        },
+        {
+          "label": "B",
+          "html": "−3"
+        },
+        {
+          "label": "C",
+          "html": "3"
+        },
+        {
+          "label": "D",
+          "html": "6"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. A system of two linear equations has no solution if the graphs of the lines represented by the equations are parallel and are not equivalent. Parallel lines have equal slopes but different <i>y</i>-intercepts. The slopes and <i>y</i>-intercepts for the two given equations can be found by solving each equation for <i>y</i> in terms of <i>x</i>, thus putting the equations in slope-intercept form. This yields <i>y</i> = 3<i>x</i> + 6 and <i>y</i> = −(<i>a</i>/2)<i>x</i> + 2. The slope and <i>y</i>-intercept of the line with equation −3<i>x</i> + <i>y</i> = 6 are 3 and (0, 6), respectively. The slope and <i>y</i>-intercept of the line with equation <i>ax</i> + 2<i>y</i> = 4 are represented by the expression −<i>a</i>/2 and the point (0, 2), respectively. The value of <i>a</i> can be found by setting the two slopes equal to each other, which gives −<i>a</i>/2 = 3. Multiplying both sides of this equation by −2 gives <i>a</i> = −6. When <i>a</i> = −6, the lines are parallel and have different <i>y</i>-intercepts.</p><p>Choices B, C, and D are incorrect because these values of <i>a</i> would result in two lines that are not parallel, and therefore the resulting system of equations would have a solution.</p>"
+    },
+    {
+      "position": 16,
+      "stem_html": "<math display=\"block\"><mrow><mi>T</mi><mo>=</mo><mn>5</mn><mi>c</mi><mo>+</mo><mn>12</mn><mi>f</mi></mrow></math><p>A manufacturer shipped units of a certain product to two locations. The equation above shows the total shipping cost <i>T</i>, in dollars, for shipping <i>c</i> units to the closer location and shipping <i>f</i> units to the farther location. If the total shipping cost was $47,000 and 3000 units were shipped to the farther location, how many units were shipped to the closer location?</p>",
+      "choices": null,
+      "correct_answer": "2200",
+      "rationale_html": "<p>The correct answer is 2200. If the total shipping cost was $47,000, then <i>T</i> = 47,000. If 3000 units were shipped to the farther location, then <i>f</i> = 3000. Substituting 47,000 for <i>T</i> and 3000 for <i>f</i> in the equation <i>T</i> = 5<i>c</i> + 12<i>f</i> yields 47,000 = 5<i>c</i> + 12(3000). Multiplying 12 by 3000 yields 47,000 = 5<i>c</i> + 36,000. Subtracting 36,000 from both sides of the equation yields 11,000 = 5<i>c</i>. Dividing both sides by 5 yields <i>c</i> = 2200. Therefore, 2200 units were shipped to the closer location.</p>"
+    },
+    {
+      "position": 17,
+      "stem_html": "<p>If <i>a</i> and <i>b</i> are the solutions to the equation <math><mrow><mo>|</mo><mn>2</mn><mi>x</mi><mo>+</mo><mn>1</mn><mo>|</mo><mo>=</mo><mn>5</mn></mrow></math>, what is the value of <math><mrow><mo>|</mo><mi>a</mi><mo>−</mo><mi>b</mi><mo>|</mo></mrow></math>?</p>",
+      "choices": null,
+      "correct_answer": "5",
+      "rationale_html": "<p>The correct answer is 5. By definition of absolute value, if |2<i>x</i> + 1| = 5, then 2<i>x</i> + 1 = 5 or −(2<i>x</i> + 1) = 5, which can be rewritten as 2<i>x</i> + 1 = −5. Subtracting 1 from both sides of 2<i>x</i> + 1 = 5 and 2<i>x</i> + 1 = −5 yields 2<i>x</i> = 4 and 2<i>x</i> = −6, respectively. Dividing both sides of 2<i>x</i> = 4 and 2<i>x</i> = −6 by 2 yields <i>x</i> = 2 and <i>x</i> = −3, respectively. If <i>a</i> and <i>b</i> are the solutions to the given equation, then <i>a</i> = 2 and <i>b</i> = −3. It follows then that |<i>a</i> − <i>b</i>| = |2 − (−3)| = |5|, which is 5. Similarly, if <i>a</i> = −3 and <i>b</i> = 2, it follows that |<i>a</i> − <i>b</i>| = |−3 − 2| = |−5|, which is also 5.</p>"
+    },
+    {
+      "position": 18,
+      "stem_html": "<p>Juan purchased an antique that had a value of $200 at the time of purchase. Each year, the value of the antique is estimated to increase 10 percent over its value the previous year. The estimated value of the antique, in dollars, 2 years after purchase can be represented by the expression 200<i>a</i>, where <i>a</i> is a constant. What is the value of <i>a</i>?</p>",
+      "choices": null,
+      "correct_answer": "1.21",
+      "rationale_html": "<p>The correct answer is 1.21. It's given that each year, the value of the antique is estimated to increase by 10% over its value the previous year. Increasing a quantity by 10% is equivalent to the quantity increasing to 110% of its original value or multiplying the original quantity by 1.1. Therefore, 1 year after the purchase, the estimated value of the antique is 200(1.1) dollars. Then, 2 years after purchase, the estimated value of the antique is 200(1.1)(1.1), or 200(1.21) dollars. It's given that the estimated value of the antique after 2 years is 200<i>a</i> dollars. Therefore, 200(1.21) = 200<i>a</i>. It follows that <i>a</i> = 1.21.</p>"
+    },
+    {
+      "position": 19,
+      "stem_html": "<math display=\"block\"><mrow><mn>2</mn><mi>x</mi><mo>+</mo><mn>3</mn><mi>y</mi><mo>=</mo><mn>1200</mn></mrow></math><math display=\"block\"><mrow><mn>3</mn><mi>x</mi><mo>+</mo><mn>2</mn><mi>y</mi><mo>=</mo><mn>1300</mn></mrow></math><p>Based on the system of equations above, what is the value of <math><mrow><mn>5</mn><mi>x</mi><mo>+</mo><mn>5</mn><mi>y</mi></mrow></math>?</p>",
+      "choices": null,
+      "correct_answer": "2500",
+      "rationale_html": "<p>The correct answer is 2500. Adding the given equations yields (2<i>x</i> + 3<i>y</i>) + (3<i>x</i> + 2<i>y</i>) = (1200 + 1300). Combining like terms yields 5<i>x</i> + 5<i>y</i> = 2500. Therefore, the value of 5<i>x</i> + 5<i>y</i> is 2500.</p>"
+    },
+    {
+      "position": 20,
+      "stem_html": "<p>If <math><mrow><mi>u</mi><mo>+</mo><mi>t</mi><mo>=</mo><mn>5</mn></mrow></math> and <math><mrow><mi>u</mi><mo>−</mo><mi>t</mi><mo>=</mo><mn>2</mn></mrow></math>, what is the value of <math><mrow><mo>(</mo><mi>u</mi><mo>−</mo><mi>t</mi><mo>)</mo><mo>(</mo><msup><mi>u</mi><mn>2</mn></msup><mo>−</mo><msup><mi>t</mi><mn>2</mn></msup><mo>)</mo></mrow></math>?</p>",
+      "choices": null,
+      "correct_answer": "20",
+      "rationale_html": "<p>The correct answer is 20. Factoring the expression <i>u</i>² − <i>t</i>² yields (<i>u</i> − <i>t</i>)(<i>u</i> + <i>t</i>). Therefore, the expression (<i>u</i> − <i>t</i>)(<i>u</i>² − <i>t</i>²) can be rewritten as (<i>u</i> − <i>t</i>)(<i>u</i> − <i>t</i>)(<i>u</i> + <i>t</i>). Substituting 5 for <i>u</i> + <i>t</i> and 2 for <i>u</i> − <i>t</i> in this expression yields (2)(2)(5), which is equal to 20.</p>"
+    },
+    {
+      "position": 21,
+      "stem_html": "<p>A helicopter, initially hovering 40 feet above the ground, begins to gain altitude at a rate of 21 feet per second. Which of the following functions represents the helicopter's altitude above the ground <i>y</i>, in feet, <i>t</i> seconds after the helicopter begins to gain altitude?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mi>y</mi><mo>=</mo><mn>40</mn><mo>+</mo><mn>21</mn></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mi>y</mi><mo>=</mo><mn>40</mn><mo>+</mo><mn>21</mn><mi>t</mi></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mi>y</mi><mo>=</mo><mn>40</mn><mo>−</mo><mn>21</mn><mi>t</mi></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mi>y</mi><mo>=</mo><mn>40</mn><mi>t</mi><mo>+</mo><mn>21</mn></mrow></math>"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. It's given that the helicopter's initial height is 40 feet above the ground and that when the helicopter's altitude begins to increase, it increases at a rate of 21 feet per second. Therefore, the altitude gain <i>t</i> seconds after the helicopter begins rising is represented by the expression 21<i>t</i>. Adding this expression to the helicopter's initial height gives the helicopter's altitude above the ground <i>y</i>, in feet, <i>t</i> seconds after the helicopter begins to gain altitude: <i>y</i> = 40 + 21<i>t</i>.</p><p>Choice A is incorrect. This is the helicopter's altitude above the ground 1 second after it began to gain altitude, not <i>t</i> seconds after it began to gain altitude. Choice C is incorrect because adding the expression −21<i>t</i> makes this function represent a decrease in altitude. Choice D is incorrect and is the result of using the initial height of 40 feet as the rate at which the helicopter's altitude increases per second and the rate of 21 feet per second as the initial height.</p>"
+    },
+    {
+      "position": 22,
+      "stem_html": "<p>A text messaging plan charges a flat fee of $5 per month for up to 100 text messages sent plus $0.25 for each additional text message sent that month. Which of the following graphs represents the cost, <i>y</i>, of sending <i>x</i> texts in a month?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<svg viewBox=\"0 0 220 160\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:220px\"><line x1=\"40\" y1=\"10\" x2=\"40\" y2=\"130\" stroke=\"black\"/><line x1=\"40\" y1=\"130\" x2=\"200\" y2=\"130\" stroke=\"black\"/><text x=\"10\" y=\"60\" font-size=\"9\">Cost ($)</text><text x=\"150\" y=\"145\" font-size=\"9\">Texts sent</text><text x=\"30\" y=\"60\" font-size=\"9\">5</text><text x=\"150\" y=\"126\" font-size=\"9\">100</text><line x1=\"40\" y1=\"60\" x2=\"120\" y2=\"60\" stroke=\"black\" stroke-width=\"1.5\"/><line x1=\"120\" y1=\"60\" x2=\"190\" y2=\"20\" stroke=\"black\" stroke-width=\"1.5\"/></svg>"
+        },
+        {
+          "label": "B",
+          "html": "<svg viewBox=\"0 0 220 160\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:220px\"><line x1=\"40\" y1=\"10\" x2=\"40\" y2=\"130\" stroke=\"black\"/><line x1=\"40\" y1=\"130\" x2=\"200\" y2=\"130\" stroke=\"black\"/><text x=\"10\" y=\"60\" font-size=\"9\">Cost ($)</text><text x=\"150\" y=\"145\" font-size=\"9\">Texts sent</text><text x=\"30\" y=\"60\" font-size=\"9\">5</text><text x=\"150\" y=\"126\" font-size=\"9\">100</text><line x1=\"40\" y1=\"60\" x2=\"120\" y2=\"60\" stroke=\"black\" stroke-width=\"1.5\"/><line x1=\"120\" y1=\"60\" x2=\"190\" y2=\"120\" stroke=\"black\" stroke-width=\"1.5\"/></svg>"
+        },
+        {
+          "label": "C",
+          "html": "<svg viewBox=\"0 0 220 160\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:220px\"><line x1=\"40\" y1=\"10\" x2=\"40\" y2=\"130\" stroke=\"black\"/><line x1=\"40\" y1=\"130\" x2=\"200\" y2=\"130\" stroke=\"black\"/><text x=\"10\" y=\"60\" font-size=\"9\">Cost ($)</text><text x=\"150\" y=\"145\" font-size=\"9\">Texts sent</text><text x=\"30\" y=\"60\" font-size=\"9\">5</text><text x=\"150\" y=\"126\" font-size=\"9\">100</text><line x1=\"40\" y1=\"60\" x2=\"190\" y2=\"20\" stroke=\"black\" stroke-width=\"1.5\"/></svg>"
+        },
+        {
+          "label": "D",
+          "html": "<svg viewBox=\"0 0 220 160\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:220px\"><line x1=\"40\" y1=\"10\" x2=\"40\" y2=\"130\" stroke=\"black\"/><line x1=\"40\" y1=\"130\" x2=\"200\" y2=\"130\" stroke=\"black\"/><text x=\"10\" y=\"60\" font-size=\"9\">Cost ($)</text><text x=\"150\" y=\"145\" font-size=\"9\">Texts sent</text><text x=\"30\" y=\"60\" font-size=\"9\">5</text><text x=\"150\" y=\"126\" font-size=\"9\">100</text><line x1=\"40\" y1=\"60\" x2=\"120\" y2=\"130\" stroke=\"black\" stroke-width=\"1.5\"/></svg>"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. The text messaging plan charges a flat fee of $5 per month for up to 100 text messages. This is represented graphically with a constant value of <i>y</i> = 5 for 0 ≤ <i>x</i> ≤ 100. After 100 messages, each additional message sent costs $0.25. This is represented graphically with an increase of 0.25 on the <i>y</i>-axis for every increase of 1 on the <i>x</i>-axis. Choice A matches these descriptions.</p><p>Choice B is incorrect. This choice shows a linear decrease after <i>x</i> = 100, indicating the price of the plan would decrease, rather than increase, after 100 text messages. Choices C and D are incorrect. These choices don't represent a constant value of <i>y</i> = 5 for 0 ≤ <i>x</i> ≤ 100, which is needed to represent the $5 per month for the first 100 text messages.</p>"
+    },
+    {
+      "position": 23,
+      "stem_html": "<p>Jake buys a bag of popcorn at a movie theater. He eats half of the popcorn during the 15 minutes of previews. After eating half of the popcorn, he stops eating for the next 30 minutes. Then he gradually eats the popcorn until he accidentally spills all of the remaining popcorn. Which of the following graphs could represent the situation?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<svg viewBox=\"0 0 260 140\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><foreignObject x=\"0\" y=\"0\" width=\"260\" height=\"140\"><div xmlns=\"http://www.w3.org/1999/xhtml\" style=\"font-family:sans-serif;font-size:12px;padding:6px;border:1px solid #999;height:100%;box-sizing:border-box\">First segment: 0 min (full bag) sloping down to 20 min (half bag). Second: flat from 20 to 40 min (half bag). Third: sloping down from 40 to 75 min (to one tenth of the bag). Fourth: jumps vertically up at 75 min to three fourths of the bag.</div></foreignObject></svg>"
+        },
+        {
+          "label": "B",
+          "html": "<svg viewBox=\"0 0 260 140\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><foreignObject x=\"0\" y=\"0\" width=\"260\" height=\"140\"><div xmlns=\"http://www.w3.org/1999/xhtml\" style=\"font-family:sans-serif;font-size:12px;padding:6px;border:1px solid #999;height:100%;box-sizing:border-box\">First segment: 0 min (full bag) sloping down to 15 min (half bag). Second: flat from 15 to 45 min (half bag). Third: gradually sloping down from 45 to 90 min (to a quarter of the bag). Fourth: drops vertically at 90 min to the empty bag.</div></foreignObject></svg>"
+        },
+        {
+          "label": "C",
+          "html": "<svg viewBox=\"0 0 260 140\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><foreignObject x=\"0\" y=\"0\" width=\"260\" height=\"140\"><div xmlns=\"http://www.w3.org/1999/xhtml\" style=\"font-family:sans-serif;font-size:12px;padding:6px;border:1px solid #999;height:100%;box-sizing:border-box\">First segment: 0 min (full bag) sloping down to 10 min (half bag). Second: flat from 10 to 45 min (half bag). Third: sloping UP from 45 to 90 min (to three fourths of the bag). Fourth: drops vertically at 90 min to the empty bag.</div></foreignObject></svg>"
+        },
+        {
+          "label": "D",
+          "html": "<svg viewBox=\"0 0 260 140\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><foreignObject x=\"0\" y=\"0\" width=\"260\" height=\"140\"><div xmlns=\"http://www.w3.org/1999/xhtml\" style=\"font-family:sans-serif;font-size:12px;padding:6px;border:1px solid #999;height:100%;box-sizing:border-box\">First segment: 0 min (one tenth of the bag) sloping up to 15 min (half bag). Second: flat from 15 to 40 min (half bag). Third: sloping up from 40 to 90 min (to a full bag). Fourth: drops vertically at 90 min to one third of the bag.</div></foreignObject></svg>"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. During the first 15 minutes Jake is in the theater, or from 0 to 15 minutes, Jake's popcorn amount decreases by half. This is represented graphically by a linear decrease. From 15 to 45 minutes, Jake stops eating popcorn. This is represented graphically by a constant <i>y</i>-value. From 45 to 90 minutes, Jake eats more popcorn. This is represented graphically by another linear decrease as the amount of popcorn in the bag gradually goes down. At 90 minutes, Jake spills all of his remaining popcorn. This is represented graphically by a vertical drop in the <i>y</i>-value to 0. Choice B matches these representations.</p><p>Choices A, C, and D are incorrect. At no point during this period of time did Jake buy more popcorn. All of these graphs represent an increase in the amount of popcorn in Jake's bag at some point during this period of time.</p>"
+    },
+    {
+      "position": 24,
+      "stem_html": "<p>If <math><mrow><mn>20</mn><mo>−</mo><mi>x</mi><mo>=</mo><mn>15</mn></mrow></math>, what is the value of 3<i>x</i>?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "5"
+        },
+        {
+          "label": "B",
+          "html": "10"
+        },
+        {
+          "label": "C",
+          "html": "15"
+        },
+        {
+          "label": "D",
+          "html": "35"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. Subtracting 20 from both sides of the given equation yields −<i>x</i> = −5. Dividing both sides of the equation −<i>x</i> = −5 by −1 yields <i>x</i> = 5. Lastly, substituting 5 for <i>x</i> in 3<i>x</i> yields the value of 3<i>x</i>, or 3(5) = 15.</p><p>Choice A is incorrect. This is the value of <i>x</i>, not the value of 3<i>x</i>. Choices B and D are incorrect. If 3<i>x</i> = 10 or 3<i>x</i> = 35, then it follows that <i>x</i> = 10/3 or <i>x</i> = 35/3, respectively. Substituting 10/3 and 35/3 for <i>x</i> in the given equation yields 50/3 = 15 and 25/3 = 15, respectively, both of which are false statements. Since 3<i>x</i> = 10 and 3<i>x</i> = 35 both lead to false statements, then 3<i>x</i> can't be equivalent to either 10 or 35.</p>"
+    },
+    {
+      "position": 25,
+      "stem_html": "<p>For the function <i>f</i> defined by <math><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mi>x</mi><mo>+</mo><mn>3</mn></mrow><mn>2</mn></mfrac></mrow></math>, what is the value of <i>f</i>(−1)?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "−2"
+        },
+        {
+          "label": "B",
+          "html": "−1"
+        },
+        {
+          "label": "C",
+          "html": "1"
+        },
+        {
+          "label": "D",
+          "html": "2"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. The value of <i>f</i>(−1) can be found by substituting −1 for <i>x</i> in the given function <i>f</i>(<i>x</i>) = (<i>x</i> + 3)/2, which yields <i>f</i>(−1) = (−1 + 3)/2. Rewriting the numerator by adding −1 and 3 yields 2/2, which equals 1. Therefore, <i>f</i>(−1) = 1.</p><p>Choice A is incorrect and may result from miscalculating the value of (−1 + 3)/2 as −4/2, or −2. Choice B is incorrect and may result from misinterpreting the value of <i>x</i> as the value of <i>f</i>(−1). Choice D is incorrect and may result from adding the expression −1 + 3 in the numerator incorrectly.</p>"
+    },
+    {
+      "position": 26,
+      "stem_html": "<p>Which of the following is equivalent to <math><mrow><mn>2</mn><mi>x</mi><mo>(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>−</mo><mn>3</mn><mi>x</mi><mo>)</mo></mrow></math>?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mo>−</mo><mn>4</mn><msup><mi>x</mi><mn>2</mn></msup></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mn>3</mn><msup><mi>x</mi><mn>3</mn></msup><mo>−</mo><msup><mi>x</mi><mn>2</mn></msup></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mn>2</mn><msup><mi>x</mi><mn>3</mn></msup><mo>−</mo><mn>3</mn><mi>x</mi></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mn>2</mn><msup><mi>x</mi><mn>3</mn></msup><mo>−</mo><mn>6</mn><msup><mi>x</mi><mn>2</mn></msup></mrow></math>"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. To determine which option is equivalent to the given expression, the expression can be rewritten using the distributive property by multiplying each term of the binomial (<i>x</i>² − 3<i>x</i>) by 2<i>x</i>, which gives 2<i>x</i>³ − 6<i>x</i>².</p><p>Choices A, B, and C are incorrect and may result from incorrectly applying the laws of exponents or from various computation errors when rewriting the expression.</p>"
+    },
+    {
+      "position": 27,
+      "stem_html": "<p>A retail company has 50 large stores located in different areas throughout a state. A researcher for the company believes that employee job satisfaction varies greatly from store to store. Which of the following sampling methods is most appropriate to estimate the proportion of all employees of the company who are satisfied with their job?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Selecting one of the 50 stores at random and then surveying each employee at that store"
+        },
+        {
+          "label": "B",
+          "html": "Selecting 10 employees from each store at random and then surveying each employee selected"
+        },
+        {
+          "label": "C",
+          "html": "Surveying the 25 highest-paid employees and the 25 lowest-paid employees"
+        },
+        {
+          "label": "D",
+          "html": "Creating a website on which employees can express their opinions and then using the first 50 responses"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. Selecting employees from each store at random is most appropriate because it's most likely to ensure that the group surveyed will accurately represent each store location and all employees.</p><p>Choice A is incorrect. Surveying employees at a single store location will only provide an accurate representation of employees at that location, not at all 50 store locations. Choice C is incorrect. Surveying the highest- and lowest-paid employees will not give an accurate representation of employees across all pay grades at the company. Choice D is incorrect. Collecting only the first 50 responses mimics the results of a self-selected survey. For example, the first 50 employees to respond to the survey could be motivated by an overwhelming positive or negative experience and thus will not accurately represent all employees.</p>"
+    },
+    {
+      "position": 28,
+      "stem_html": "<svg viewBox=\"0 0 260 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:280px\"><line x1=\"60\" y1=\"10\" x2=\"60\" y2=\"180\" stroke=\"black\"/><line x1=\"60\" y1=\"180\" x2=\"240\" y2=\"180\" stroke=\"black\"/><text x=\"4\" y=\"100\" font-size=\"9\" transform=\"rotate(-90 14 100)\">Total amount deposited ($)</text><text x=\"130\" y=\"196\" font-size=\"9\">Number of weeks</text><line x1=\"60\" y1=\"150\" x2=\"230\" y2=\"30\" stroke=\"black\" stroke-width=\"1.5\" stroke-dasharray=\"4,3\"/><text x=\"215\" y=\"26\" font-size=\"10\">Ian</text><line x1=\"60\" y1=\"122\" x2=\"230\" y2=\"50\" stroke=\"black\" stroke-width=\"1.5\"/><text x=\"215\" y=\"60\" font-size=\"10\">Jeremy</text><text x=\"30\" y=\"34\" font-size=\"9\">900</text><text x=\"30\" y=\"64\" font-size=\"9\">700</text><text x=\"30\" y=\"94\" font-size=\"9\">500</text><text x=\"30\" y=\"124\" font-size=\"9\">300</text><text x=\"30\" y=\"154\" font-size=\"9\">100</text></svg><p>The two graphs above show the total amounts of money that Ian and Jeremy each have deposited into their savings accounts for the first seven weeks after opening their accounts. After they made their initial deposits, how much more did Ian deposit each week than Jeremy?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "$200"
+        },
+        {
+          "label": "B",
+          "html": "$100"
+        },
+        {
+          "label": "C",
+          "html": "$50"
+        },
+        {
+          "label": "D",
+          "html": "$25"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. The graph for Ian shows that the initial deposit was $100 and that each week the total amount deposited increased by $100. Therefore, Ian deposited $100 each week. The graph for Jeremy shows that the initial deposit was $300 and that each week the total amount deposited increased by $50. Therefore, Jeremy deposited $50 each week. Thus, Ian deposited $50 more than Jeremy did each week.</p><p>Choice A is incorrect. This is the difference between the initial deposits in the savings accounts. Choice B is incorrect. This is the amount Ian deposited each week. Choice D is incorrect. This is half the amount that Jeremy deposited each week.</p>"
+    },
+    {
+      "position": 29,
+      "stem_html": "<p><math><mrow><mi>h</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msup><mn>2</mn><mi>x</mi></msup></mrow></math></p><p>The function <i>h</i> is defined above. What is <i>h</i>(5) − <i>h</i>(3)?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "2"
+        },
+        {
+          "label": "B",
+          "html": "4"
+        },
+        {
+          "label": "C",
+          "html": "24"
+        },
+        {
+          "label": "D",
+          "html": "28"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. The value of the expression <i>h</i>(5) − <i>h</i>(3) can be found by substituting 5 and 3 for <i>x</i> in the given function. Substituting 5 for <i>x</i> in the function yields <i>h</i>(5) = 2⁵, which can be rewritten as <i>h</i>(5) = 32. Substituting 3 for <i>x</i> in the function yields <i>h</i>(3) = 2³, which can be rewritten as <i>h</i>(3) = 8. Substituting these values into the expression <i>h</i>(5) − <i>h</i>(3) produces 32 − 8 = 24.</p><p>Choice A is incorrect. This is the value of 5 − 3, not of <i>h</i>(5) − <i>h</i>(3). Choice B is incorrect. This is the value of <i>h</i>(5 − 3), or <i>h</i>(2), not of <i>h</i>(5) − <i>h</i>(3). Choice D is incorrect and may result from calculation errors.</p>"
+    },
+    {
+      "position": 30,
+      "stem_html": "<p>A researcher surveyed a random sample of students from a large university about how often they see movies. Using the sample data, the researcher estimated that 23 percent of the students in the population saw a movie at least once per month. The margin of error for this estimation is 4 percent. Which of the following is the most appropriate conclusion about all students at the university, based on the given estimate and margin of error?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "It is unlikely that less than 23 percent of the students see a movie at least once per month."
+        },
+        {
+          "label": "B",
+          "html": "At least 23 percent, but no more than 25 percent, of the students see a movie at least once per month."
+        },
+        {
+          "label": "C",
+          "html": "The researcher is between 19 percent and 27 percent sure that most students see a movie at least once per month."
+        },
+        {
+          "label": "D",
+          "html": "It is plausible that the percentage of students who see a movie at least once per month is between 19 percent and 27 percent."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. The margin of error is applied to the sample statistic to create an interval in which the population statistic most likely falls. An estimate of 23% with a margin of error of 4% creates an interval of 23% ± 4%, or between 19% and 27%. Thus, it's plausible that the percentage of students in the population who see a movie at least once a month is between 19% and 27%.</p><p>Choice A is incorrect and may result from interpreting the estimate of 23% as the minimum number of students in the population who see a movie at least once per month. Choice B is incorrect and may result from interpreting the estimate of 23% as the minimum number of students in the population who see a movie at least once per month and adding half of the margin of error to conclude that it isn't possible that more than 25% of students in the population see a movie at least once per month. Choice C is incorrect and may result from interpreting the sample statistic as the researcher's level of confidence in the survey results and applying the margin of error to the level of confidence.</p>"
+    },
+    {
+      "position": 31,
+      "stem_html": "<table><thead><tr><th>List A</th><th>List B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr><tr><td>2</td><td>3</td></tr><tr><td>3</td><td>3</td></tr><tr><td>4</td><td>4</td></tr><tr><td>5</td><td>4</td></tr><tr><td>6</td><td>5</td></tr></tbody></table><p>The table above shows two lists of numbers. Which of the following is a true statement comparing list A and list B?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "The means are the same, and the standard deviations are different."
+        },
+        {
+          "label": "B",
+          "html": "The means are the same, and the standard deviations are the same."
+        },
+        {
+          "label": "C",
+          "html": "The means are different, and the standard deviations are different."
+        },
+        {
+          "label": "D",
+          "html": "The means are different, and the standard deviations are the same."
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. The mean number of each list is found by dividing the sum of all the numbers in each list by the count of the numbers in each list. The mean of list A is (1 + 2 + 3 + 4 + 5 + 6)/6 = 3.5, and the mean of list B is (2 + 3 + 3 + 4 + 4 + 5)/6 = 3.5. Thus, the means are the same. The standard deviations can be compared by inspecting the distances of the numbers in each list from the mean. List A contains two numbers that are 0.5 from the mean, two numbers that are 1.5 from the mean, and two numbers that are 2.5 from the mean. List B contains four numbers that are 0.5 from the mean and two numbers that are 1.5 from the mean. Overall, list B contains numbers that are closer to the mean than are the numbers in list A, so the standard deviations of the lists are different.</p><p>Choice B is incorrect and may result from assuming that two data sets with the same mean must also have the same standard deviation. Choices C and D are incorrect and may result from an error in calculating the means.</p>"
+    },
+    {
+      "position": 32,
+      "stem_html": "<p>A book was on sale for 40 percent off its original price. If the sale price of the book was $18.00, what was the original price of the book? (Assume there is no sales tax.)</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "$7.20"
+        },
+        {
+          "label": "B",
+          "html": "$10.80"
+        },
+        {
+          "label": "C",
+          "html": "$30.00"
+        },
+        {
+          "label": "D",
+          "html": "$45.00"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. Let <i>x</i> represent the original price of the book. Then, 40% off of <i>x</i> is (1 − 0.40)<i>x</i>, or 0.60<i>x</i>. Since the sale price is $18.00, then 0.60<i>x</i> = 18. Dividing both sides of this equation by 0.60 yields <i>x</i> = 30. Therefore, the original price of the book was $30.</p><p>Choice A is incorrect and may result from computing 40% of the sale price. Choice B is incorrect and may result from computing 40% off the sale price instead of the original price. Choice D is incorrect and may result from computing the original price of a book whose sale price is $18 when the sale is for 60% off the original price.</p>"
+    },
+    {
+      "position": 33,
+      "stem_html": "<p><b>Questions 13 and 14 refer to the following information.</b></p><p><b>Insect Count for Three Pesticide Treatments</b></p><svg viewBox=\"0 0 300 220\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:320px\"><line x1=\"50\" y1=\"10\" x2=\"50\" y2=\"180\" stroke=\"black\"/><line x1=\"50\" y1=\"180\" x2=\"280\" y2=\"180\" stroke=\"black\"/><text x=\"4\" y=\"100\" font-size=\"9\" transform=\"rotate(-90 14 100)\">Number of insects</text><text x=\"130\" y=\"198\" font-size=\"9\">Weeks after initial treatment</text><text x=\"20\" y=\"184.0\" font-size=\"8\">0</text><text x=\"20\" y=\"162.8\" font-size=\"8\">20</text><text x=\"20\" y=\"141.6\" font-size=\"8\">40</text><text x=\"20\" y=\"120.4\" font-size=\"8\">60</text><text x=\"20\" y=\"99.19999999999999\" font-size=\"8\">80</text><text x=\"20\" y=\"78.0\" font-size=\"8\">100</text><text x=\"20\" y=\"56.8\" font-size=\"8\">120</text><text x=\"20\" y=\"35.599999999999994\" font-size=\"8\">140</text><text x=\"20\" y=\"14.399999999999977\" font-size=\"8\">160</text><rect x=\"60\" y=\"95.19999999999999\" width=\"10\" height=\"84.80000000000001\" fill=\"#ccc\" stroke=\"black\"/><rect x=\"60\" y=\"95.19999999999999\" width=\"10\" height=\"84.80000000000001\" fill=\"#ccc\" stroke=\"black\"/><rect x=\"104\" y=\"127.0\" width=\"10\" height=\"53.0\" fill=\"#ccc\" stroke=\"black\"/><rect x=\"148\" y=\"146.07999999999998\" width=\"10\" height=\"33.92\" fill=\"#ccc\" stroke=\"black\"/><rect x=\"192\" y=\"153.5\" width=\"10\" height=\"26.5\" fill=\"#ccc\" stroke=\"black\"/><rect x=\"236\" y=\"160.92\" width=\"10\" height=\"19.080000000000002\" fill=\"#ccc\" stroke=\"black\"/><rect x=\"72\" y=\"111.1\" width=\"10\" height=\"68.9\" fill=\"white\" stroke=\"black\"/><rect x=\"116\" y=\"116.4\" width=\"10\" height=\"63.6\" fill=\"white\" stroke=\"black\"/><rect x=\"160\" y=\"139.72\" width=\"10\" height=\"40.28\" fill=\"white\" stroke=\"black\"/><rect x=\"204\" y=\"140.78\" width=\"10\" height=\"39.22\" fill=\"white\" stroke=\"black\"/><rect x=\"248\" y=\"169.4\" width=\"10\" height=\"10.600000000000001\" fill=\"white\" stroke=\"black\"/><rect x=\"84\" y=\"118.52\" width=\"10\" height=\"61.480000000000004\" fill=\"#555\" stroke=\"black\"/><rect x=\"128\" y=\"31.599999999999994\" width=\"10\" height=\"148.4\" fill=\"#555\" stroke=\"black\"/><rect x=\"172\" y=\"62.33999999999999\" width=\"10\" height=\"117.66000000000001\" fill=\"#555\" stroke=\"black\"/><rect x=\"216\" y=\"95.19999999999999\" width=\"10\" height=\"84.80000000000001\" fill=\"#555\" stroke=\"black\"/><rect x=\"260\" y=\"127.0\" width=\"10\" height=\"53.0\" fill=\"#555\" stroke=\"black\"/><text x=\"70\" y=\"196\" font-size=\"9\">0</text><text x=\"114\" y=\"196\" font-size=\"9\">2</text><text x=\"158\" y=\"196\" font-size=\"9\">4</text><text x=\"202\" y=\"196\" font-size=\"9\">6</text><text x=\"246\" y=\"196\" font-size=\"9\">8</text><text x=\"220\" y=\"30\" font-size=\"9\">Colony A (light), Colony B (white), Colony C (dark)</text></svg><p>Three colonies of insects were each treated with a different pesticide over an 8-week period to test the effectiveness of the three pesticides. Colonies A, B, and C were treated with Pesticides A, B, and C, respectively. Each pesticide was applied every 2 weeks to one of the three colonies over the 8-week period. The bar graph above shows the insect counts for each of the three colonies 0, 2, 4, 6, and 8 weeks after the initial treatment.</p><p>Which of the following colonies showed a decrease in size every two weeks after the initial treatment with pesticide?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Colony A only"
+        },
+        {
+          "label": "B",
+          "html": "Colony C only"
+        },
+        {
+          "label": "C",
+          "html": "Colony A and Colony B only"
+        },
+        {
+          "label": "D",
+          "html": "Colony A, Colony B, and Colony C"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. According to the bar graph, the number of insects in colony A at week 0 was approximately 80, and this number decreased over each respective two-week period to approximately 50, 32, 25, and 18. Similarly, the graph shows that the number of insects in colony B at week 0 was approximately 64, and this number also decreased over each respective two-week period to approximately 60, 40, 38, and 10. Finally, the graph shows that the number of insects in colony C at week 0 was approximately 58; however, the number of insects increased in week 2, to approximately 140. Therefore, only colony A and colony B showed a decrease in size every two weeks after the initial treatment.</p><p>Choice A is incorrect. Colony B also showed a decrease in size every two weeks. Choices B and D are incorrect. Colony C showed an increase in size between weeks 0 and 2.</p>"
+    },
+    {
+      "position": 34,
+      "stem_html": "<p>Of the following, which is closest to the ratio of the total number of insects in all three colonies in week 8 to the total number of insects at the time of initial treatment? <i>(See the graph accompanying the previous question.)</i></p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "2 to 5"
+        },
+        {
+          "label": "B",
+          "html": "1 to 4"
+        },
+        {
+          "label": "C",
+          "html": "3 to 5"
+        },
+        {
+          "label": "D",
+          "html": "1 to 2"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. According to the bar graph, the total number of insects in all three colonies in week 8 was approximately 20 + 10 + 50 = 80, and the total number of insects at the time of initial treatment (week 0) was approximately 80 + 65 + 55 = 200. The ratio of these approximations is 80 to 200, which is equivalent to 2 to 5. Therefore, the ratio 2 to 5 is closest to the ratio of the total number of insects in all three colonies in week 8 to the total number of insects at the time of initial treatment.</p><p>Choices B, C, and D are incorrect and may result from setting up ratios using weeks other than week 8 and week 0 or from calculation errors.</p>"
+    },
+    {
+      "position": 35,
+      "stem_html": "<p>A right circular cone has a volume of 24π cubic inches. If the height of the cone is 2 inches, what is the radius, in inches, of the base of the cone?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mn>2</mn><msqrt><mn>3</mn></msqrt></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mn>6</mn></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mn>12</mn></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mn>36</mn></math>"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. The formula for the volume <i>V</i> of a right circular cone is <i>V</i> = (1/3)π<i>r</i>²<i>h</i>, where <i>r</i> is the radius of the base and <i>h</i> is the height of the cone. It's given that the cone's volume is 24π cubic inches and its height is 2 inches. Substituting 24π for <i>V</i> and 2 for <i>h</i> yields 24π = (1/3)π<i>r</i>²(2). Rewriting the right-hand side of this equation is equivalent to 36 = <i>r</i>². Taking the square root of both sides of this equation gives <i>r</i> = ±6. Since the radius is a measure of length, it can't be negative. Therefore, the radius of the base of the cone is 6 inches.</p><p>Choice A is incorrect and may result from using the formula for the volume of a right circular cylinder instead of a right circular cone. Choice C is incorrect. This is the diameter of the cone. Choice D is incorrect and may result from not taking the square root when solving for the radius.</p>"
+    },
+    {
+      "position": 36,
+      "stem_html": "<p>In 2015 the populations of City X and City Y were equal. From 2010 to 2015, the population of City X increased by 20 percent and the population of City Y decreased by 10 percent. If the population of City X was 120,000 in 2010, what was the population of City Y in 2010?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "60,000"
+        },
+        {
+          "label": "B",
+          "html": "90,000"
+        },
+        {
+          "label": "C",
+          "html": "160,000"
+        },
+        {
+          "label": "D",
+          "html": "240,000"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. It's given that the population of City X was 120,000 in 2010, and that it increased by 20% from 2010 to 2015. Therefore, the population of City X in 2015 was 120,000(1 + 0.20) = 144,000. It's also given that the population of City Y decreased by 10% from 2010 to 2015. If <i>y</i> represents the population of City Y in 2010, then <i>y</i>(1 − 0.10) = 144,000. Solving this equation for <i>y</i> yields <i>y</i> = 144,000/0.90. Simplifying the denominator yields <i>y</i> = 160,000.</p><p>Choice A is incorrect. If the population of City Y in 2010 was 60,000, then the population of City Y in 2015 would have been 60,000(0.90) = 54,000, which is not equal to the City X population in 2015 of 144,000. Choice B is incorrect because 90,000(0.90) = 81,000, which is not equal to the City X population in 2015 of 144,000. Choice D is incorrect because 240,000(0.90) = 216,000, which is not equal to the City X population in 2015 of 144,000.</p>"
+    },
+    {
+      "position": 37,
+      "stem_html": "<p>The volume of a sphere is given by the formula <math><mrow><mi>V</mi><mo>=</mo><mfrac><mn>4</mn><mn>3</mn></mfrac><mi>π</mi><msup><mi>r</mi><mn>3</mn></msup></mrow></math>, where <i>r</i> is the radius of the sphere. Which of the following gives the radius of the sphere in terms of the volume of the sphere?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mfrac><mrow><mn>4</mn><mi>π</mi></mrow><mrow><mn>3</mn><mi>V</mi></mrow></mfrac></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mfrac><mrow><mn>3</mn><mi>V</mi></mrow><mrow><mn>4</mn><mi>π</mi></mrow></mfrac></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mroot><mfrac><mrow><mn>4</mn><mi>π</mi></mrow><mrow><mn>3</mn><mi>V</mi></mrow></mfrac><mn>3</mn></mroot></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mroot><mfrac><mrow><mn>3</mn><mi>V</mi></mrow><mrow><mn>4</mn><mi>π</mi></mrow></mfrac><mn>3</mn></mroot></math>"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. Dividing both sides of the equation <i>V</i> = (4/3)π<i>r</i>³ by 4π/3 results in 3<i>V</i>/4π = <i>r</i>³. Taking the cube root of both sides produces the cube root of (3<i>V</i>/4π) = <i>r</i>. Therefore, the cube root of (3<i>V</i>/4π) gives the radius of the sphere in terms of the volume of the sphere.</p><p>Choice A is incorrect. This expression is equivalent to the reciprocal of <i>r</i>³. Choice B is incorrect. This expression is equivalent to <i>r</i>³. Choice C is incorrect. This expression is equivalent to the reciprocal of <i>r</i>.</p>"
+    },
+    {
+      "position": 38,
+      "stem_html": "<p><b>Survey Results</b></p><table><thead><tr><th>Answer</th><th>Percent</th></tr></thead><tbody><tr><td>Never</td><td>31.3%</td></tr><tr><td>Rarely</td><td>24.3%</td></tr><tr><td>Often</td><td>13.5%</td></tr><tr><td>Always</td><td>30.9%</td></tr></tbody></table><p>The table above shows the results of a survey in which tablet users were asked how often they would watch video advertisements in order to access streaming content for free. Based on the table, which of the following is closest to the probability that a tablet user answered “Always,” given that the tablet user did not answer “Never”?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "0.31"
+        },
+        {
+          "label": "B",
+          "html": "0.38"
+        },
+        {
+          "label": "C",
+          "html": "0.45"
+        },
+        {
+          "label": "D",
+          "html": "0.69"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. It's given that the tablet user did not answer \"Never,\" so the tablet user could have answered only \"Rarely,\" \"Often,\" or \"Always.\" These answers make up 24.3% + 13.5% + 30.9% = 68.7% of the answers the tablet users gave in the survey. The answer \"Always\" makes up 30.9% of the answers tablet users gave in the survey. Thus, the probability is 30.9%/68.7%, or 0.309/0.687 = 0.44978, which rounds up to 0.45.</p><p>Choice A is incorrect. This reflects the tablet users in the survey who answered \"Always.\" Choice B is incorrect. This reflects all tablet users who did not answer \"Never\" or \"Always.\" Choice D is incorrect. This reflects all tablet users in the survey who did not answer \"Never.\"</p>"
+    },
+    {
+      "position": 39,
+      "stem_html": "<p><math><mrow><mi>y</mi><mo>=</mo><mo>−</mo><mo>(</mo><mi>x</mi><mo>−</mo><mn>3</mn><msup><mo>)</mo><mn>2</mn></msup><mo>+</mo><mi>a</mi></mrow></math></p><p>In the equation above, <i>a</i> is a constant. The graph of the equation in the <i>xy</i>-plane is a parabola. Which of the following is true about the parabola?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Its minimum occurs at the point with coordinates (−3, <i>a</i>)."
+        },
+        {
+          "label": "B",
+          "html": "Its minimum occurs at the point with coordinates (3, <i>a</i>)."
+        },
+        {
+          "label": "C",
+          "html": "Its maximum occurs at the point with coordinates (−3, <i>a</i>)."
+        },
+        {
+          "label": "D",
+          "html": "Its maximum occurs at the point with coordinates (3, <i>a</i>)."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. The vertex form of a quadratic equation is <i>y</i> = <i>n</i>(<i>x</i> − <i>h</i>)² + <i>k</i>, where (<i>h</i>, <i>k</i>) gives the coordinates of the vertex of the parabola in the <i>xy</i>-plane and the sign of the constant <i>n</i> determines whether the parabola opens upward or downward. If <i>n</i> is negative, the parabola opens downward and the vertex is the maximum. The given equation has the values <i>h</i> = 3, <i>k</i> = <i>a</i>, and <i>n</i> = −1. Therefore, the vertex of the parabola is (3, <i>a</i>) and the parabola opens downward. Thus, the parabola's maximum occurs at (3, <i>a</i>).</p><p>Choice A is incorrect and may result from interpreting the given equation as representing a parabola in which the vertex is a minimum, not a maximum, and from misidentifying the value of <i>h</i> in the given equation as −3, not 3. Choice B is incorrect and may result from interpreting the given equation as representing a parabola in which the vertex is a minimum, not a maximum. Choice C is incorrect and may result from misidentifying the value of <i>h</i> in the given equation as −3, not 3.</p>"
+    },
+    {
+      "position": 40,
+      "stem_html": "<p>The maximum value of a data set consisting of 25 positive integers is 84. A new data set consisting of 26 positive integers is created by including 96 in the original data set. Which of the following measures must be 12 greater for the new data set than for the original data set?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "The mean"
+        },
+        {
+          "label": "B",
+          "html": "The median"
+        },
+        {
+          "label": "C",
+          "html": "The range"
+        },
+        {
+          "label": "D",
+          "html": "The standard deviation"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Choice C is correct. Let <i>m</i> be the minimum value of the original data set. The range of a data set is the difference between the maximum value and the minimum value. The range of the original data set is therefore 84 − <i>m</i>. The new data set consists of the original set and the positive integer 96. Thus, the new data set has the same minimum <i>m</i> and a maximum of 96. Therefore, the range of the new data set is 96 − <i>m</i>. The difference in the two ranges can be found by subtracting the ranges: (96 − <i>m</i>) − (84 − <i>m</i>). Using the distributive property, this can be rewritten as 96 − <i>m</i> − 84 + <i>m</i>, which is equal to 12. Therefore, the range of the new data set must be 12 greater than the range of the original data set.</p><p>Choices A, B, and D are incorrect. Only the maximum value of the original data set is known, so the amount that the mean, median, and standard deviation of the new data set differ from those of the original data set can't be determined.</p>"
+    },
+    {
+      "position": 41,
+      "stem_html": "<math display=\"block\"><mrow><mn>0.10</mn><mi>x</mi><mo>+</mo><mn>0.20</mn><mi>y</mi><mo>=</mo><mn>0.18</mn><mo>(</mo><mi>x</mi><mo>+</mo><mi>y</mi><mo>)</mo></mrow></math><p>Clayton will mix <i>x</i> milliliters of a 10 percent by mass saline solution with <i>y</i> milliliters of a 20 percent by mass saline solution in order to create an 18 percent by mass saline solution. The equation above represents this situation. If Clayton uses 100 milliliters of the 20 percent by mass saline solution, how many milliliters of the 10 percent by mass saline solution must he use?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "5"
+        },
+        {
+          "label": "B",
+          "html": "25"
+        },
+        {
+          "label": "C",
+          "html": "50"
+        },
+        {
+          "label": "D",
+          "html": "100"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. It's given that Clayton uses 100 milliliters of the 20% by mass solution, so <i>y</i> = 100. Substituting 100 for <i>y</i> in the given equation yields 0.10<i>x</i> + 0.20(100) = 0.18(<i>x</i> + 100), which can be rewritten as 0.10<i>x</i> + 20 = 0.18<i>x</i> + 18. Subtracting 0.10<i>x</i> and 18 from both sides of the equation gives 2 = 0.08<i>x</i>. Dividing both sides of this equation by 0.08 gives <i>x</i> = 25. Thus, Clayton uses 25 milliliters of the 10% by mass saline solution.</p><p>Choices A, C, and D are incorrect and may result from calculation errors.</p>"
+    },
+    {
+      "position": 42,
+      "stem_html": "<p>The first year Eleanor organized a fund-raising event, she invited 30 people. For each of the next 5 years, she invited double the number of people she had invited the previous year. If <i>f</i>(<i>n</i>) is the number of people invited to the fund-raiser <i>n</i> years after Eleanor began organizing the event, which of the following statements best describes the function <i>f</i>?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "The function <i>f</i> is a decreasing linear function."
+        },
+        {
+          "label": "B",
+          "html": "The function <i>f</i> is an increasing linear function."
+        },
+        {
+          "label": "C",
+          "html": "The function <i>f</i> is a decreasing exponential function."
+        },
+        {
+          "label": "D",
+          "html": "The function <i>f</i> is an increasing exponential function."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. It's given that the number of people Eleanor invited the first year was 30 and that the number of people invited doubles each of the following years, which is the same as increasing by a constant factor of 2. Therefore, the function <i>f</i> can be defined by <i>f</i>(<i>n</i>) = 30(2)ⁿ, where <i>n</i> is the number of years after Eleanor began organizing the event. This is an increasing exponential function.</p><p>Choices A and B are incorrect. Linear functions increase or decrease by a constant number over equal intervals, and exponential functions increase or decrease by a constant factor over equal intervals. Since the number of people invited increases by a constant factor each year, the function <i>f</i> is exponential rather than linear. Choice C is incorrect. The value of <i>f</i>(<i>n</i>) increases as <i>n</i> increases, so the function <i>f</i> is increasing rather than decreasing.</p>"
+    },
+    {
+      "position": 43,
+      "stem_html": "<table><thead><tr><th><i>x</i></th><th><i>a</i></th><th>3<i>a</i></th><th>5<i>a</i></th></tr></thead><tbody><tr><td><i>y</i></td><td>0</td><td>−<i>a</i></td><td>−2<i>a</i></td></tr></tbody></table><p>Some values of <i>x</i> and their corresponding values of <i>y</i> are shown in the table above, where <i>a</i> is a constant. If there is a linear relationship between <i>x</i> and <i>y</i>, which of the following equations represents the relationship?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mi>x</mi><mo>+</mo><mn>2</mn><mi>y</mi><mo>=</mo><mi>a</mi></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mi>x</mi><mo>+</mo><mn>2</mn><mi>y</mi><mo>=</mo><mn>5</mn><mi>a</mi></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mn>2</mn><mi>x</mi><mo>−</mo><mi>y</mi><mo>=</mo><mo>−</mo><mn>5</mn><mi>a</mi></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mn>2</mn><mi>x</mi><mo>−</mo><mi>y</mi><mo>=</mo><mn>7</mn><mi>a</mi></mrow></math>"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. The slope-intercept form of a linear equation in the <i>xy</i>-plane is <i>y</i> = <i>mx</i> + <i>b</i>, where <i>m</i> is the slope of the graph of the equation and <i>b</i> is the <i>y</i>-coordinate of the <i>y</i>-intercept. Any two ordered pairs (<i>x</i>₁, <i>y</i>₁) and (<i>x</i>₂, <i>y</i>₂) that satisfy a linear equation can be used to compute the slope of the graph of the equation using the formula <i>m</i> = (<i>y</i>₂ − <i>y</i>₁)/(<i>x</i>₂ − <i>x</i>₁). Substituting the two pairs (<i>a</i>, 0) and (3<i>a</i>, −<i>a</i>) from the table into the formula gives <i>m</i> = (−<i>a</i> − 0)/(3<i>a</i> − <i>a</i>), which can be rewritten as −<i>a</i>/2<i>a</i>, or −1/2. Substituting this value for <i>m</i> in the slope-intercept form of the equation produces <i>y</i> = −(1/2)<i>x</i> + <i>b</i>. Substituting values from the ordered pair (<i>a</i>, 0) in the table into this equation produces 0 = −(1/2)(<i>a</i>) + <i>b</i>, which simplifies to <i>b</i> = <i>a</i>/2. Substituting this value for <i>b</i> in the slope-intercept form of the equation produces <i>y</i> = −(1/2)<i>x</i> + <i>a</i>/2. Rewriting this equation in standard form by adding (1/2)<i>x</i> to both sides and then multiplying both sides by 2 gives the equation <i>x</i> + 2<i>y</i> = <i>a</i>.</p><p>Choice B is incorrect and may result from a calculation error when determining the <i>y</i>-intercept of the graph of the equation. Choices C and D are incorrect and may result from an error in calculation when determining the slope of the graph of the equation.</p>"
+    },
+    {
+      "position": 44,
+      "stem_html": "<svg viewBox=\"0 0 280 200\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:300px\"><line x1=\"60\" y1=\"10\" x2=\"60\" y2=\"170\" stroke=\"black\"/><line x1=\"60\" y1=\"170\" x2=\"260\" y2=\"170\" stroke=\"black\"/><text x=\"4\" y=\"100\" font-size=\"9\" transform=\"rotate(-90 14 100)\">Number who voted</text><text x=\"120\" y=\"188\" font-size=\"9\">Number of registered voters</text><line x1=\"70\" y1=\"160\" x2=\"245\" y2=\"20\" stroke=\"black\" stroke-width=\"1.5\"/><circle cx=\"80\" cy=\"150\" r=\"3\"/><circle cx=\"110\" cy=\"115\" r=\"3\"/><circle cx=\"130\" cy=\"128\" r=\"3\"/><circle cx=\"150\" cy=\"98\" r=\"3\"/><circle cx=\"185\" cy=\"72\" r=\"3\"/><circle cx=\"220\" cy=\"42\" r=\"3\"/><circle cx=\"240\" cy=\"32\" r=\"3\"/></svg><p>The scatterplot above shows the number of registered voters, <i>x</i>, and the number of people who voted in the last election, <i>y</i>, for seven districts in a town. A line of best fit for the data is also shown. Which of the following could be the equation of the line of best fit?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mi>y</mi><mo>=</mo><mo>−</mo><mn>0.5</mn><mi>x</mi></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mi>y</mi><mo>=</mo><mn>0.5</mn><mi>x</mi></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mi>y</mi><mo>=</mo><mo>−</mo><mn>2</mn><mi>x</mi></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mi>y</mi><mo>=</mo><mn>2</mn><mi>x</mi></mrow></math>"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Choice B is correct. The slope-intercept form of a linear equation is <i>y</i> = <i>mx</i> + <i>b</i>, where <i>m</i> is the slope of the graph of the equation and <i>b</i> is the <i>y</i>-coordinate of the <i>y</i>-intercept of the graph. Any two ordered pairs (<i>x</i>₁, <i>y</i>₁) and (<i>x</i>₂, <i>y</i>₂) that satisfy a linear equation can be used to compute the slope of the graph of the equation using the formula <i>m</i> = (<i>y</i>₂ − <i>y</i>₁)/(<i>x</i>₂ − <i>x</i>₁). Substituting the coordinates of (120, 60) and (160, 80), which lie on the line of best fit, into this formula gives <i>m</i> = (80 − 60)/(160 − 120), which simplifies to 20/40, or 0.5. Substituting this value for <i>m</i> in the slope-intercept form of the equation produces <i>y</i> = 0.5<i>x</i> + <i>b</i>. Substituting values from the ordered pair (120, 60) into this equation produces 60 = 0.5(120) + <i>b</i>, so <i>b</i> = 0. Substituting this value for <i>b</i> in the slope-intercept form of the equation produces <i>y</i> = 0.5<i>x</i> + 0, or <i>y</i> = 0.5<i>x</i>.</p><p>Choices A, C, and D are incorrect and may result from an error in calculation when determining the slope of the line of best fit.</p>"
+    },
+    {
+      "position": 45,
+      "stem_html": "<math display=\"block\"><mrow><mn>2.4</mn><mi>x</mi><mo>−</mo><mn>1.5</mn><mi>y</mi><mo>=</mo><mn>0.3</mn></mrow></math><math display=\"block\"><mrow><mn>1.6</mn><mi>x</mi><mo>+</mo><mn>0.5</mn><mi>y</mi><mo>=</mo><mo>−</mo><mn>1.3</mn></mrow></math><p>The system of equations above is graphed in the <i>xy</i>-plane. What is the <i>x</i>-coordinate of the intersection point (<i>x</i>, <i>y</i>) of the system?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "−0.5"
+        },
+        {
+          "label": "B",
+          "html": "−0.25"
+        },
+        {
+          "label": "C",
+          "html": "0.8"
+        },
+        {
+          "label": "D",
+          "html": "1.75"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. The intersection point (<i>x</i>, <i>y</i>) of the two graphs can be found by multiplying the second equation in the system 1.6<i>x</i> + 0.5<i>y</i> = −1.3 by 3, which gives 4.8<i>x</i> + 1.5<i>y</i> = −3.9. The <i>y</i>-terms in the equation 4.8<i>x</i> + 1.5<i>y</i> = −3.9 and the first equation in the system 2.4<i>x</i> − 1.5<i>y</i> = 0.3 have coefficients that are opposites. Adding the left- and right-hand sides of the equations 4.8<i>x</i> + 1.5<i>y</i> = −3.9 and 2.4<i>x</i> − 1.5<i>y</i> = 0.3 produces 7.2<i>x</i> + 0.0<i>y</i> = −3.6, which is equivalent to 7.2<i>x</i> = −3.6. Dividing both sides of the equation by 7.2 gives <i>x</i> = −0.5. Therefore, the <i>x</i>-coordinate of the intersection point (<i>x</i>, <i>y</i>) of the system is −0.5.</p><p>Choice B is incorrect. An <i>x</i>-value of −0.25 produces <i>y</i>-values of −0.6 and −1.8 for each equation in the system, respectively. Since the same ordered pair doesn't satisfy both equations, neither point can be the intersection point. Choice C is incorrect. An <i>x</i>-value of 0.8 produces <i>y</i>-values of 1.08 and −5.16 for each equation in the system, respectively. Since the same ordered pair doesn't satisfy both equations, neither point can be the intersection point. Choice D is incorrect. An <i>x</i>-value of 1.75 produces <i>y</i>-values of 2.6 and −8.2 for each equation in the system, respectively. Since the same ordered pair doesn't satisfy both equations, neither point can be the intersection point.</p>"
+    },
+    {
+      "position": 46,
+      "stem_html": "<p>Keith modeled the growth over several hundred years of a tree population by estimating the number of the trees' pollen grains per square centimeter that were deposited each year within layers of a lake's sediment. He estimated there were 310 pollen grains per square centimeter the first year the grains were deposited, with a one percent annual increase in the number of grains per square centimeter thereafter. Which of the following functions models <i>P</i>(<i>t</i>), the number of pollen grains per square centimeter <i>t</i> years after the first year the grains were deposited?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><msup><mn>310</mn><mi>t</mi></msup></mrow></math>"
+        },
+        {
+          "label": "B",
+          "html": "<math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><msup><mn>310</mn><mrow><mn>1.01</mn><mi>t</mi></mrow></msup></mrow></math>"
+        },
+        {
+          "label": "C",
+          "html": "<math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>310</mn><msup><mrow><mo>(</mo><mn>0.99</mn><mo>)</mo></mrow><mi>t</mi></msup></mrow></math>"
+        },
+        {
+          "label": "D",
+          "html": "<math><mrow><mi>P</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>310</mn><msup><mrow><mo>(</mo><mn>1.01</mn><mo>)</mo></mrow><mi>t</mi></msup></mrow></math>"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. A model for a quantity that increases by <i>r</i>% per time period is an exponential function of the form <i>P</i>(<i>t</i>) = <i>I</i>(1 + <i>r</i>/100)ᵗ, where <i>I</i> is the initial value at time <i>t</i> = 0 and each increase of <i>t</i> by 1 represents 1 time period. It's given that <i>P</i>(<i>t</i>) is the number of pollen grains per square centimeter and <i>t</i> is the number of years after the first year the grains were deposited. There were 310 pollen grains at time <i>t</i> = 0, so <i>I</i> = 310. This number increased 1% per year after year <i>t</i> = 0, so <i>r</i> = 1. Substituting these values into the form of the exponential function gives <i>P</i>(<i>t</i>) = 310(1 + 1/100)ᵗ, which can be rewritten as <i>P</i>(<i>t</i>) = 310(1.01)ᵗ.</p><p>Choices A, B, and C are incorrect and may result from errors made when setting up an exponential function.</p>"
+    },
+    {
+      "position": 47,
+      "stem_html": "<p><math><mrow><mfrac><mn>2</mn><mn>3</mn></mfrac><mo>(</mo><mn>9</mn><mi>x</mi><mo>−</mo><mn>6</mn><mo>)</mo><mo>−</mo><mn>4</mn><mo>=</mo><mn>9</mn><mi>x</mi><mo>−</mo><mn>6</mn></mrow></math></p><p>Based on the equation above, what is the value of 3<i>x</i> − 2?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "−4"
+        },
+        {
+          "label": "B",
+          "html": "−4/5"
+        },
+        {
+          "label": "C",
+          "html": "−2/3"
+        },
+        {
+          "label": "D",
+          "html": "4"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. Subtracting (2/3)(9<i>x</i> − 6), which can be rewritten as 6<i>x</i> − 4, from both sides of the given equation yields −4 = 3<i>x</i> − 2.</p><p>Choices B and D are incorrect and may result from errors made when manipulating the equation. Choice C is incorrect. This is the value of <i>x</i>.</p>"
+    },
+    {
+      "position": 48,
+      "stem_html": "<p><math><mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mo>(</mo><mi>x</mi><mo>+</mo><mn>3</mn><mo>)</mo><mo>(</mo><mi>x</mi><mo>−</mo><mi>k</mi><mo>)</mo></mrow></math></p><p>The function <i>f</i> is defined above. If <i>k</i> is a positive integer, which of the following could represent the graph of <math><mrow><mi>y</mi><mo>=</mo><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow></math> in the <i>xy</i>-plane?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "<svg viewBox=\"0 0 180 170\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:180px\"><line x1=\"90\" y1=\"10\" x2=\"90\" y2=\"150\" stroke=\"black\"/><line x1=\"20\" y1=\"90\" x2=\"170\" y2=\"90\" stroke=\"black\"/><path d=\"M 40 130 Q 90 20 140 130\" stroke=\"black\" stroke-width=\"1.5\" fill=\"none\"/></svg>"
+        },
+        {
+          "label": "B",
+          "html": "<svg viewBox=\"0 0 180 170\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:180px\"><line x1=\"90\" y1=\"10\" x2=\"90\" y2=\"150\" stroke=\"black\"/><line x1=\"20\" y1=\"90\" x2=\"170\" y2=\"90\" stroke=\"black\"/><path d=\"M 50 130 Q 100 20 150 110\" stroke=\"black\" stroke-width=\"1.5\" fill=\"none\"/></svg>"
+        },
+        {
+          "label": "C",
+          "html": "<svg viewBox=\"0 0 180 170\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:180px\"><line x1=\"90\" y1=\"10\" x2=\"90\" y2=\"150\" stroke=\"black\"/><line x1=\"20\" y1=\"90\" x2=\"170\" y2=\"90\" stroke=\"black\"/><path d=\"M 65 60 Q 90 150 120 60\" stroke=\"black\" stroke-width=\"1.5\" fill=\"none\"/></svg>"
+        },
+        {
+          "label": "D",
+          "html": "<svg viewBox=\"0 0 180 170\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:180px\"><line x1=\"90\" y1=\"10\" x2=\"90\" y2=\"150\" stroke=\"black\"/><line x1=\"20\" y1=\"90\" x2=\"170\" y2=\"90\" stroke=\"black\"/><path d=\"M 55 60 Q 90 150 130 60\" stroke=\"black\" stroke-width=\"1.5\" fill=\"none\"/></svg>"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. The graph of a quadratic function in the form <i>f</i>(<i>x</i>) = <i>a</i>(<i>x</i> − <i>b</i>)(<i>x</i> − <i>c</i>) intersects the <i>x</i>-axis at (<i>b</i>, 0) and (<i>c</i>, 0). The graph will be a parabola that opens upward if <i>a</i> is positive and downward if <i>a</i> is negative. For the function <i>f</i>, <i>a</i> = 1, <i>b</i> = −3, and <i>c</i> = <i>k</i>. Therefore, the graph of the function <i>f</i> opens upward and intersects the <i>x</i>-axis at (−3, 0) and (<i>k</i>, 0). Since <i>k</i> is a positive integer, the intersection point (<i>k</i>, 0) will have an <i>x</i>-coordinate that is a positive integer. The only graph that opens upward, passes through the point (−3, 0), and has another <i>x</i>-intercept with a positive integer as the <i>x</i>-coordinate is choice D.</p><p>Choices A and B are incorrect. Both graphs open downward rather than upward. Choice C is incorrect. The graph doesn't pass through the point (−3, 0).</p>"
+    },
+    {
+      "position": 49,
+      "stem_html": "<p><math><mrow><mi>H</mi><mo>=</mo><mn>1.88</mn><mi>L</mi><mo>+</mo><mn>32.01</mn></mrow></math></p><p>The formula above can be used to approximate the height <i>H</i>, in inches, of an adult male based on the length <i>L</i>, in inches, of his femur. What is the meaning of 1.88 in this context?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "The approximate femur length, in inches, for a man with a height of 32.01 inches"
+        },
+        {
+          "label": "B",
+          "html": "The approximate increase in a man's femur length, in inches, for each increase of 32.01 inches in his height"
+        },
+        {
+          "label": "C",
+          "html": "The approximate increase in a man's femur length, in inches, for each one-inch increase in his height"
+        },
+        {
+          "label": "D",
+          "html": "The approximate increase in a man's height, in inches, for each one-inch increase in his femur length"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Choice D is correct. It's given that <i>L</i> is the femur length, in inches, and <i>H</i> is the height, in inches, of an adult male. Because <i>L</i> is multiplied by 1.88 in the equation, for every increase in <i>L</i> by 1, the value of <i>H</i> increases by 1.88. Therefore, the meaning of 1.88 in this context is that a man's height increases by approximately 1.88 inches for each one-inch increase in his femur length.</p><p>Choices A, B, and C are incorrect and may result from misinterpreting the context and the values the variables are representing.</p>"
+    },
+    {
+      "position": 50,
+      "stem_html": "<svg viewBox=\"0 0 240 160\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:260px\"><polyline points=\"40,120 110,40 190,40 190,120 40,120\" stroke=\"black\" fill=\"none\"/><rect x=\"178\" y=\"40\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"black\"/><text x=\"18\" y=\"130\" font-size=\"12\">A</text><text x=\"104\" y=\"30\" font-size=\"12\">B</text><text x=\"196\" y=\"30\" font-size=\"12\">C</text><text x=\"196\" y=\"130\" font-size=\"12\">D</text></svg><p>In quadrilateral <i>ABCD</i> above, <i>AD</i> is parallel to <i>BC</i> and <math><mrow><mi>C</mi><mi>D</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>A</mi><mi>B</mi></mrow></math>. What is the measure of angle <i>B</i>?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "150°"
+        },
+        {
+          "label": "B",
+          "html": "135°"
+        },
+        {
+          "label": "C",
+          "html": "120°"
+        },
+        {
+          "label": "D",
+          "html": "90°"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Choice A is correct. A segment can be drawn inside of quadrilateral <i>ABCD</i> from point <i>B</i> to point <i>F</i> (not shown) on segment <i>AD</i> such that segment <i>BF</i> is perpendicular to segment <i>AD</i>. This will create rectangle <i>FBCD</i> such that <i>FB</i> = <i>CD</i>. This will also create right triangle <i>ABF</i> such that <i>FB</i> = (1/2)<i>AB</i>. An acute angle in a right triangle has measure 30° if and only if the side opposite this angle is half the length of the hypotenuse. (Such a triangle is called a 30°-60°-90° triangle.) Since <i>AB</i> is the hypotenuse of right triangle <i>ABF</i> and <i>FB</i> = (1/2)<i>AB</i>, triangle <i>ABF</i> must be a 30°-60°-90° triangle and angle <i>ABF</i> must measure 60°. The measure of angle <i>ABC</i> equals the sum of the measures of angles <i>ABF</i> and <i>FBC</i>. Because angle <i>FBC</i> is in rectangle <i>FBCD</i>, it has a measure of 90°. Therefore, the measure of angle <i>ABC</i>, or angle <i>B</i> shown in the original figure, is 60° + 90° = 150°.</p><p>Choice B is incorrect and may result from identifying triangle <i>ABF</i> as a 45°-45°-90° triangle and the measure of angle <i>ABF</i> as 45°. Choice C is incorrect and may result from adding the measures of angles <i>BAF</i> and <i>FBC</i> rather than angles <i>ABF</i> and <i>FBC</i>. Choice D is incorrect and may result from finding the measure of angle <i>D</i> rather than angle <i>B</i>.</p>"
+    },
+    {
+      "position": 51,
+      "stem_html": "<p>Lynne has $8.00 to spend on apples and oranges. Apples cost $0.65 each, and oranges cost $0.75 each. If there is no tax on this purchase and she buys 5 apples, what is the maximum number of whole oranges she can buy?</p>",
+      "choices": null,
+      "correct_answer": "6",
+      "rationale_html": "<p>The correct answer is 6. It's given that apples cost $0.65 each and oranges cost $0.75 each. If <i>x</i> is the number of apples, the cost for buying <i>x</i> apples is 0.65<i>x</i> dollars. If <i>y</i> is the number of oranges, the cost for buying <i>y</i> oranges is 0.75<i>y</i> dollars. Lynne has $8.00 to spend; therefore, the inequality for the number of apples and oranges Lynne can buy is 0.65<i>x</i> + 0.75<i>y</i> ≤ 8.00. Since Lynne bought 5 apples, <i>x</i> = 5. Substituting 5 for <i>x</i> yields 0.65(5) + 0.75<i>y</i> ≤ 8.00, which can be rewritten as 3.25 + 0.75<i>y</i> ≤ 8.00. Subtracting 3.25 from both sides of the inequality yields 0.75<i>y</i> ≤ 4.75. Dividing both sides of this inequality by 0.75 yields <i>y</i> ≤ 6.33. Therefore, the maximum number of whole oranges Lynne can buy is 6.</p>"
+    },
+    {
+      "position": 52,
+      "stem_html": "<svg viewBox=\"0 0 220 160\" xmlns=\"http://www.w3.org/2000/svg\" style=\"max-width:220px\"><polyline points=\"110,20 40,140 190,140 110,20\" stroke=\"black\" fill=\"none\"/><text x=\"98\" y=\"14\" font-size=\"12\">b°</text><text x=\"42\" y=\"130\" font-size=\"12\">a°</text><text x=\"150\" y=\"130\" font-size=\"12\">c°</text></svg><p>Note: Figure not drawn to scale.</p><p>In the triangle above, <i>a</i> = 34. What is the value of <i>b</i> + <i>c</i>?</p>",
+      "choices": null,
+      "correct_answer": "146",
+      "rationale_html": "<p>The correct answer is 146. According to the triangle sum theorem, the sum of the measures of the three angles of a triangle is 180°. This triangle is made up of angles with measures of <i>a</i>°, <i>b</i>°, and <i>c</i>°. Therefore, <i>a</i> + <i>b</i> + <i>c</i> = 180. Substituting 34 for <i>a</i> yields 34 + <i>b</i> + <i>c</i> = 180. Subtracting 34 from each side of the equation yields <i>b</i> + <i>c</i> = 146.</p>"
+    },
+    {
+      "position": 53,
+      "stem_html": "<p>700, 1200, 1600, 2000, <i>x</i></p><p>If the mean of the five numbers above is 1600, what is the value of <i>x</i>?</p>",
+      "choices": null,
+      "correct_answer": "2500",
+      "rationale_html": "<p>The correct answer is 2500. The mean number of the list is found by dividing the sum of all the numbers in the list by the count of numbers in the list. It's given that the mean of the five numbers in this list is 1600; therefore, (700 + 1200 + 1600 + 2000 + <i>x</i>)/5 = 1600. Multiplying both sides of this equation by 5 gives 700 + 1200 + 1600 + 2000 + <i>x</i> = 8000. The left-hand side of this equation can be rewritten as 5500 + <i>x</i> = 8000. Subtracting 5500 from both sides of this equation gives <i>x</i> = 2500.</p>"
+    },
+    {
+      "position": 54,
+      "stem_html": "<p>The relationship between <i>x</i> and <i>y</i> can be written as <math><mrow><mi>y</mi><mo>=</mo><mi>m</mi><mi>x</mi></mrow></math>, where <i>m</i> is a constant. If <i>y</i> = 17 when <i>x</i> = <i>a</i>, what is the value of <i>y</i> when <math><mrow><mi>x</mi><mo>=</mo><mn>2</mn><mi>a</mi></mrow></math>?</p>",
+      "choices": null,
+      "correct_answer": "34",
+      "rationale_html": "<p>The correct answer is 34. Substituting the values <i>y</i> = 17 and <i>x</i> = <i>a</i> into the equation <i>y</i> = <i>mx</i> yields 17 = <i>ma</i>. Solving for <i>a</i> gives <i>a</i> = 17/<i>m</i>. This can be substituted for <i>a</i> in <i>x</i> = 2<i>a</i>, which yields <i>x</i> = 2(17/<i>m</i>), or <i>x</i> = 34/<i>m</i>. Substituting <i>x</i> = 34/<i>m</i> into the equation <i>y</i> = <i>mx</i> yields <i>y</i> = <i>m</i>(34/<i>m</i>). This equation can be rewritten as <i>y</i> = 34.</p>"
+    },
+    {
+      "position": 55,
+      "stem_html": "<p><math><mrow><mi>a</mi><mo>(</mo><mi>x</mi><mo>+</mo><mi>b</mi><mo>)</mo><mo>=</mo><mn>4</mn><mi>x</mi><mo>+</mo><mn>10</mn></mrow></math></p><p>In the equation above, <i>a</i> and <i>b</i> are constants. If the equation has infinitely many solutions for <i>x</i>, what is the value of <i>b</i>?</p>",
+      "choices": null,
+      "correct_answer": "2.5",
+      "rationale_html": "<p>The correct answer is 5/2 (2.5). Applying the distributive property of multiplication on the left-hand side of <i>a</i>(<i>x</i> + <i>b</i>) = 4<i>x</i> + 10 yields <i>ax</i> + <i>ab</i> = 4<i>x</i> + 10. If <i>a</i>(<i>x</i> + <i>b</i>) = 4<i>x</i> + 10 has infinitely many solutions, then <i>ax</i> + <i>ab</i> = 4<i>x</i> + 10 must be true for all values of <i>x</i>. It follows that <i>ax</i> = 4<i>x</i> and <i>ab</i> = 10. Since <i>ax</i> = 4<i>x</i>, it follows that <i>a</i> = 4. Substituting 4 for <i>a</i> in <i>ab</i> = 10 yields 4<i>b</i> = 10. Dividing both sides of 4<i>b</i> = 10 by 4 yields <i>b</i> = 10/4, which simplifies to 5/2. Either 5/2 or 2.5 may be entered as the correct answer.</p>"
+    },
+    {
+      "position": 56,
+      "stem_html": "<p>In the <i>xy</i>-plane, a line that has the equation <i>y</i> = <i>c</i> for some constant <i>c</i> intersects a parabola at exactly one point. If the parabola has the equation <math><mrow><mi>y</mi><mo>=</mo><mo>−</mo><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>5</mn><mi>x</mi></mrow></math>, what is the value of <i>c</i>?</p>",
+      "choices": null,
+      "correct_answer": "6.25",
+      "rationale_html": "<p>The correct answer is 25/4 (6.25). If a line intersects a parabola at a point, the coordinates of the intersection point must satisfy the equation of the line and the equation of the parabola. Since the equation of the line is <i>y</i> = <i>c</i>, where <i>c</i> is a constant, the <i>y</i>-coordinate of the intersection point must be <i>c</i>. It follows then that substituting <i>c</i> for <i>y</i> in the equation for the parabola will result in another true equation: <i>c</i> = −<i>x</i>² + 5<i>x</i>. Subtracting <i>c</i> from both sides of <i>c</i> = −<i>x</i>² + 5<i>x</i> and then dividing both sides by −1 yields 0 = <i>x</i>² − 5<i>x</i> + <i>c</i>. The solution to this quadratic equation would give the <i>x</i>-coordinate(s) of the point(s) of intersection. Since it's given that the line and parabola intersect at exactly one point, the equation 0 = <i>x</i>² − 5<i>x</i> + <i>c</i> has exactly one solution. A quadratic equation in the form 0 = <i>ax</i>² + <i>bx</i> + <i>c</i> has exactly one solution when its discriminant <i>b</i>² − 4<i>ac</i> is equal to 0. In the equation 0 = <i>x</i>² − 5<i>x</i> + <i>c</i>, <i>a</i> = 1, <i>b</i> = −5, and <i>c</i> = <i>c</i>. Therefore, (−5)² − 4(1)(<i>c</i>) = 0, or 25 − 4<i>c</i> = 0. Subtracting 25 from both sides of 25 − 4<i>c</i> = 0 and then dividing both sides by −4 yields <i>c</i> = 25/4. Therefore, if the line <i>y</i> = <i>c</i> intersects the parabola defined by <i>y</i> = −<i>x</i>² + 5<i>x</i> at exactly one point, then <i>c</i> = 25/4. Either 25/4 or 6.25 may be entered as the correct answer.</p>"
+    },
+    {
+      "position": 57,
+      "stem_html": "<p><b>Questions 37 and 38 refer to the following information.</b></p><p>The peregrine falcon can reach speeds of up to 200 miles per hour while diving to catch prey, making it the fastest animal on the planet when in a dive.</p><p>What is a peregrine falcon’s maximum speed while diving to catch prey, in feet per second? (Round your answer to the nearest whole number. 1 mile = 5280 feet)</p>",
+      "choices": null,
+      "correct_answer": "293",
+      "rationale_html": "<p>The correct answer is 293. It's given that a peregrine falcon's maximum speed while diving is 200 miles per hour and that 1 mile = 5280 feet. Therefore, a peregrine falcon's maximum speed while diving is (200 miles/1 hour)(5280 feet/1 mile) = 1,056,000 feet per hour. There are 60 minutes in 1 hour and 60 seconds in each minute, so there are (60)(60) = 3600 seconds in 1 hour. A peregrine falcon's maximum speed while diving is therefore (1,056,000 feet/1 hour)(1 hour/3600 seconds), which is approximately 293.33 feet per second. To the nearest whole number, this is 293 feet per second.</p>"
+    },
+    {
+      "position": 58,
+      "stem_html": "<p><b>Questions 37 and 38 refer to the following information.</b></p><p>The peregrine falcon can reach speeds of up to 200 miles per hour while diving to catch prey, making it the fastest animal on the planet when in a dive.</p><p>If a peregrine falcon dove at its maximum speed for half a mile to catch prey, how many seconds would the dive take? (Round your answer to the nearest second.)</p>",
+      "choices": null,
+      "correct_answer": "9",
+      "rationale_html": "<p>The correct answer is 9. If <i>x</i> is the number of hours it will take the falcon to dive 0.5 mile, then the speed of 200 miles per hour can be used to create the proportion (200 miles/1 hour) = (0.5 mile/<i>x</i> hours). This proportion can be rewritten as <i>x</i> hours = (0.5 mile)(1 hour/200 miles), which gives <i>x</i> = 0.0025. There are 60 minutes in 1 hour and 60 seconds in each minute, so there are (60)(60) = 3600 seconds in one hour. Therefore, 0.0025 hour is equivalent to (0.0025 hour)(3600 seconds/1 hour) = 9 seconds.</p>"
+    }
+  ]
+}
