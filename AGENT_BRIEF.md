@@ -91,8 +91,20 @@ and build the admin screens that edit them.
   `src/components/admin/AccountRow.tsx`, and server actions in `src/lib/admin.ts` that
   **re-check the admin role inside every action** — do the same. A server action is a
   public endpoint; the layout guard is not sufficient on its own.
-- Editing must cover: teacher profiles (name, role, photo, blurb), testimonials
-  (name, score, quote), and course information including pricing.
+- Editing must cover: teacher profiles (name, role, photo, blurb) and testimonials
+  (name, score, quote).
+
+**Scope change - courses are NOT yours.** An earlier version of this brief included
+course pricing here. It has been removed: the `courses` table (title, subject,
+teacher_name, price, currency, video_id, start_time_sec) and its `course_chapters` are
+owned by the main session, which is building the admin CRUD for them at
+`/app/admin/courses`. Two editors over one table is how contradictory migrations and
+merge conflicts happen.
+
+You may **read** from `courses` via the existing `getCourses()` in `src/lib/courses.ts`
+if the landing page needs to display an "Available courses" section - that is expected
+and fine. Do not write to it, do not add an editor for it, and do not add migrations
+that alter it.
 
 ## Traps that have already bitten this codebase
 
