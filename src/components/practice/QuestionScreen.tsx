@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   getQuestionWithAttempt,
@@ -21,6 +21,21 @@ import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
 import { QuestionChips } from "@/components/practice/QuestionChips";
+import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
+import { AnnotatableHtml, type PendingSelection } from "@/components/practice/AnnotatableHtml";
+import {
+  getAnnotations,
+  addHighlight,
+  setAnnotationNote,
+  removeAnnotation,
+  type Annotation,
+  type AnnotationTarget,
+} from "@/lib/annotations";
+
+// One shared frozen empty array, so "this question has no highlights yet" is
+// the same identity on every render. A fresh [] would be a new identity each
+// time and would repaint AnnotatableHtml's DOM on every timer tick.
+const NO_ANNOTATIONS: Annotation[] = [];
 
 function formatTime(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
@@ -53,9 +68,36 @@ export function QuestionScreen({
   const [finished, setFinished] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [communityStats, setCommunityStats] = useState<CommunityChoiceStat[] | null>(null);
+  // Highlights are stored WITH the question they were loaded for, rather than
+  // in a bare array that an effect clears on every question change. Two
+  // reasons: clearing synchronously inside an effect is the cascading render
+  // react-hooks/set-state-in-effect rejects, and tagging them makes it
+  // structurally impossible to paint one question's highlights onto another's
+  // passage during the moment between switching questions and the new read
+  // arriving.
+  const [loadedAnnotations, setLoadedAnnotations] = useState<{
+    questionId: string;
+    rows: Annotation[];
+  }>({ questionId: "", rows: [] });
   const containerRef = useRef<HTMLDivElement>(null);
 
   const currentId = questionIds[index];
+  const annotations = useMemo(
+    () => (loadedAnnotations.questionId === currentId ? loadedAnnotations.rows : NO_ANNOTATIONS),
+    [loadedAnnotations, currentId]
+  );
+
+  // Split once here rather than inside the render callback: a fresh
+  // .filter() every render would be a new array identity every render, and
+  // AnnotatableHtml repaints its DOM whenever that changes - which would wipe
+  // the student's in-progress text selection on any unrelated state change,
+  // including the once-a-second timer tick.
+  const stimulusAnnotations = useMemo(
+    () => annotations.filter((a) => a.target === "stimulus"),
+    [annotations]
+  );
+  const stemAnnotations = useMemo(() => annotations.filter((a) => a.target === "stem"), [annotations]);
+
   const isLast = index === questionIds.length - 1;
 
   useEffect(() => {
@@ -83,11 +125,74 @@ export function QuestionScreen({
     };
   }, [currentId]);
 
+  // Phase 10. Loaded separately from the question so a slow annotation read
+  // never delays the question itself appearing - a student with no highlights
+  // should not wait on an empty list.
+  useEffect(() => {
+    if (!currentId) return;
+    let cancelled = false;
+    getAnnotations(currentId)
+      .then((rows) => {
+        if (!cancelled) setLoadedAnnotations({ questionId: currentId, rows });
+      })
+      .catch(() => {
+        // Highlights are an aid, not the question. Failing to load them leaves
+        // the passage perfectly usable, so this stays silent rather than
+        // throwing an error screen over a readable question.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentId]);
+
   useEffect(() => {
     if (finished) return;
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, [finished]);
+
+  async function handleCreateHighlight(target: AnnotationTarget, selection: PendingSelection) {
+    if (!question) return;
+    // Captured before the await: the student can move to another question
+    // while the insert is in flight, and the row must be filed under the
+    // question it was actually drawn on.
+    const questionId = question.id;
+    // The server returns the row it actually stored, including its id, so the
+    // mark that appears is the mark that persisted. An optimistic insert would
+    // have to invent an id and could show a highlight that never saved.
+    const created = await addHighlight({
+      questionId: question.id,
+      target,
+      startOffset: selection.startOffset,
+      endOffset: selection.endOffset,
+      quotedText: selection.quotedText,
+    });
+    if (!created) return;
+    // Re-tagged with the question id on every write, so a highlight made
+    // before the initial read landed is still kept rather than dropped for
+    // belonging to the placeholder "" question.
+    setLoadedAnnotations((prev) => ({
+      questionId: questionId,
+      rows: prev.questionId === questionId ? [...prev.rows, created] : [created],
+    }));
+  }
+
+  async function handleSaveNote(annotationId: string, note: string) {
+    const trimmed = note.trim();
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a)),
+    }));
+    await setAnnotationNote(annotationId, trimmed);
+  }
+
+  async function handleRemoveAnnotation(annotationId: string) {
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.filter((a) => a.id !== annotationId),
+    }));
+    await removeAnnotation(annotationId);
+  }
 
   // One row per question. Re-answering after "Try again" replaces the earlier
   // row so the summary reflects where the student actually ended up.
@@ -351,6 +456,21 @@ export function QuestionScreen({
         onSprChange={setSprValue}
         onToggleEliminate={toggleEliminate}
         communityStats={communityStats}
+        // Phase 10, practice only. ExamScreen passes neither of these two, so
+        // the exam keeps the plain renderer and the fixed 50/50 split.
+        splitResizable
+        renderHtml={({ html, block, className }) => (
+          <AnnotatableHtml
+            // New question, new offset space - remount rather than repaint.
+            key={`${question.id}-${block}`}
+            html={html}
+            className={className}
+            annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+            onCreate={(selection) => void handleCreateHighlight(block, selection)}
+            onSaveNote={(id, note) => void handleSaveNote(id, note)}
+            onRemove={(id) => void handleRemoveAnnotation(id)}
+          />
+        )}
         beforeStem={
           // Identity of the question sits in its own panel above the stem
           // rather than trailing under the answer as a stray line of text.
@@ -403,6 +523,11 @@ export function QuestionScreen({
             <div className="prose-question" dangerouslySetInnerHTML={{ __html: question.rationaleHtml }} />
           </div>
         )}
+
+        {/* Phase 9. Sits under the official explanation, never in place of it,
+            and only once the answer has been checked - same rule the official
+            explanation follows. Not present in the mock exam. */}
+        {checked && <AiExplainPanel key={question.id} questionId={question.id} />}
 
         <p className="mt-6 text-[11px] text-text-3">Question ID {question.id.slice(0, 8)}</p>
       </QuestionBody>

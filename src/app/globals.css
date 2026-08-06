@@ -144,3 +144,50 @@ body {
 .prose-question math {
   font-size: 1em;
 }
+
+/* Phase 10: the draggable passage/question divider.
+   Only above md, because below that the two panes are stacked in a column and
+   a horizontal split has nothing to mean. --split-left is set as an inline
+   style by QuestionBody while dragging; the fallback keeps the pane sane if it
+   is ever missing. Written here rather than as a Tailwind arbitrary value
+   because a media query around a CSS variable is the one thing utility
+   classes cannot express. */
+@media (min-width: 48rem) {
+  .split-pane-left {
+    flex: 0 0 var(--split-left, 50%);
+    border-right: 1px solid var(--color-divider);
+  }
+  .split-pane-right {
+    flex: 1 1 0%;
+  }
+}
+
+/* Phase 10: highlights.
+   Yellow because the highlighter metaphor is universal and the real Bluebook
+   uses exactly one yellow. This is a deliberate, noted exception to CLAUDE.md's
+   "yellow appears at most twice per screen": that rule governs UI chrome
+   competing for attention, and these marks are the student's own writing on
+   their own passage, not another thing the interface is shouting.
+
+   A mark can be a <mark> element (ordinary prose) or a <math> element that was
+   tinted whole, because an HTML <mark> cannot legally be injected between
+   MathML children - see AnnotatableHtml.tsx. Both look the same to a student.
+
+   `color: inherit` matters: the browser default for <mark> is black text on
+   yellow, which on the dark canvas would flip the passage to black text
+   mid-sentence. */
+.annotation-highlight {
+  background: color-mix(in srgb, var(--color-yellow) 26%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0;
+  cursor: pointer;
+}
+:root[data-theme="light"] .annotation-highlight {
+  background: color-mix(in srgb, var(--color-yellow) 22%, transparent);
+}
+/* A highlight carrying a note is underlined, so a student scanning a passage
+   can see which marks they wrote something against without opening each one. */
+.annotation-highlight[data-has-note] {
+  border-bottom: 2px solid var(--color-yellow);
+}
