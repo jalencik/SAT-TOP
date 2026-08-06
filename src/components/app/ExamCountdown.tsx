@@ -84,7 +84,7 @@ export function ExamCountdown({
             <button
               type="submit"
               disabled={!choice || saving}
-              className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-text disabled:opacity-60"
+              className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
             >
               {saving ? "Saving…" : "Set date"}
             </button>

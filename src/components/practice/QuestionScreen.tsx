@@ -202,6 +202,10 @@ export function QuestionScreen({
   // with a mouse, and the real Bluebook app supports the same muscle memory.
   useEffect(() => {
     if (finished) return;
+    // While any overlay is open its keystrokes belong to it. Without this,
+    // pressing Enter in the bug-report textarea silently advanced the question
+    // behind the dialog, and a/b/c/d answered it.
+    if (bugOpen || vocabOpen || navOpen) return;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -454,7 +458,7 @@ export function QuestionScreen({
           )}
           <button
             onClick={checked ? handleAdvance : handleCheck}
-            className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text"
+            className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
           >
             {checked ? (isLast ? "Finish" : "Next") : "Check"}
           </button>

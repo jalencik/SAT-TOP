@@ -78,7 +78,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
             <button
               type="submit"
               disabled={pending}
-              className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-text disabled:opacity-60"
+              className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
             >
               {pending ? "Saving…" : "Save"}
             </button>

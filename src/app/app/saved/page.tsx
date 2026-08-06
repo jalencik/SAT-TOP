@@ -16,7 +16,7 @@ export default async function SavedPage() {
         {items.length > 0 && (
           <Link
             href="/app/practice?source=saved&start=0"
-            className="flex min-h-11 shrink-0 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-text"
+            className="flex min-h-11 shrink-0 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
           >
             Practice them all ({items.length})
           </Link>

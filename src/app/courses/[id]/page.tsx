@@ -79,7 +79,7 @@ export default async function CourseDetailPage({
           href={buildEnrollUrl(course)}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-text"
+          className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
         >
           Enroll
         </a>

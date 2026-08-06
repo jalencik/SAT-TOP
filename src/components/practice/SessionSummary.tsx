@@ -145,7 +145,7 @@ export function SessionSummary({
           <button
             type="button"
             onClick={onPracticeAgain}
-            className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text"
+            className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
           >
             Practice this set again
           </button>

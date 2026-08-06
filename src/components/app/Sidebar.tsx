@@ -142,7 +142,7 @@ export function Sidebar({
             pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
           }`}
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-button text-sm font-medium text-text">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-button text-sm font-medium text-on-accent">
             {profileName.charAt(0).toUpperCase() || "?"}
           </span>
           <span className="truncate text-sm">{profileName}</span>

@@ -51,7 +51,7 @@ export function Teachers() {
                   href={buildTelegramLink(teacherBookingMessage(teacher.name))}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-5 flex min-h-[44px] w-full items-center justify-center rounded-[2px] bg-blue-button px-6 text-base font-medium text-text hover:brightness-110"
+                  className="mt-5 flex min-h-[44px] w-full items-center justify-center rounded-[2px] bg-blue-button px-6 text-base font-medium text-on-accent hover:brightness-110"
                 >
                   Book a lesson
                 </a>

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import { submitBugReport } from "@/lib/bug-reports";
+import { useDialog } from "@/components/app/useDialog";
 
 const URGENCY_OPTIONS = [
   { value: "urgent", label: "Urgent" },
@@ -15,6 +16,11 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
   const [state, setState] = useState<"idle" | "submitting" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { ref: dialogRef, dialogProps } = useDialog({
+    open,
+    onClose,
+    labelledBy: "bug-report-title",
+  });
 
   if (!open) return null;
 
@@ -38,10 +44,17 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-      <div className="w-full max-w-md rounded-[2px] border border-divider bg-surface p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" onClick={onClose}>
+      <div
+        ref={dialogRef}
+        {...dialogProps}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-[2px] border border-divider bg-surface p-6"
+      >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-heading text-lg text-text">Report a problem</h2>
+          <h2 id="bug-report-title" className="font-heading text-lg text-text">
+            Report a problem
+          </h2>
           <button onClick={onClose} className="min-h-11 min-w-11 text-text-2 hover:text-text" aria-label="Close">
             ✕
           </button>
@@ -52,7 +65,7 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
             <p className="text-text">Thanks — we got it.</p>
             <button
               onClick={onClose}
-              className="mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-text"
+              className="mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent"
             >
               Close
             </button>
@@ -108,7 +121,7 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
             <button
               type="submit"
               disabled={state === "submitting"}
-              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-text disabled:opacity-60"
+              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
             >
               {state === "submitting" ? "Sending…" : "Submit"}
             </button>

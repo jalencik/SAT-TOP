@@ -50,7 +50,7 @@ export default function PracticeSession({
         <p className="text-text">Session complete.</p>
         <Link
           href="/vocabulary"
-          className="mt-3 inline-flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-text"
+          className="mt-3 inline-flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
         >
           Back to Library
         </Link>
@@ -227,7 +227,7 @@ function CardFace({
             const score = similarityScore(writingInput, card.definition);
             setWritingChecked({ score, band: similarityBand(score) });
           }}
-          className="mt-3 min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-text disabled:opacity-40"
+          className="mt-3 min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
         >
           Check
         </button>

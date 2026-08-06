@@ -40,7 +40,7 @@ export default async function VocabularyPage({
           />
           <button
             type="submit"
-            className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-text"
+            className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
           >
             Add word
           </button>
@@ -52,7 +52,7 @@ export default async function VocabularyPage({
           <h2 className="font-heading text-lg text-text">Library</h2>
           <Link
             href="/vocabulary/practice"
-            className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-text"
+            className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
           >
             Start Practice
           </Link>

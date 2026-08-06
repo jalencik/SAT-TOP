@@ -2,10 +2,16 @@
 
 import { useState } from "react";
 import { quickAddWord } from "@/lib/vocabulary";
+import { useDialog } from "@/components/app/useDialog";
 
 export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [word, setWord] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "done">("idle");
+  const { ref: dialogRef, dialogProps } = useDialog({
+    open,
+    onClose,
+    labelledBy: "add-word-title",
+  });
 
   if (!open) return null;
 
@@ -23,10 +29,17 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-      <div className="w-full max-w-sm rounded-[2px] border border-divider bg-surface p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" onClick={onClose}>
+      <div
+        ref={dialogRef}
+        {...dialogProps}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-[2px] border border-divider bg-surface p-6"
+      >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-heading text-lg text-text">Add a word</h2>
+          <h2 id="add-word-title" className="font-heading text-lg text-text">
+            Add a word
+          </h2>
           <button onClick={onClose} className="min-h-11 min-w-11 text-text-2 hover:text-text" aria-label="Close">
             ✕
           </button>
@@ -45,7 +58,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
             <button
               type="submit"
               disabled={state === "saving" || !word.trim()}
-              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-text disabled:opacity-60"
+              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
             >
               {state === "saving" ? "Adding…" : "Add"}
             </button>

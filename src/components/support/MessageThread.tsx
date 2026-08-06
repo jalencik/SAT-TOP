@@ -78,7 +78,7 @@ export function MessageThread({
         <button
           type="submit"
           disabled={sending || !body.trim()}
-          className="flex min-h-11 items-center justify-center self-end rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text disabled:opacity-60"
+          className="flex min-h-11 items-center justify-center self-end rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-60"
         >
           {sending ? "Sending…" : "Send"}
         </button>

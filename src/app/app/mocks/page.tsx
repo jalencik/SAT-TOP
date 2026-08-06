@@ -58,7 +58,7 @@ export default async function MocksPage() {
                     className={`flex min-h-11 w-full items-center justify-center rounded-[2px] px-6 text-sm font-medium sm:w-auto ${
                       done
                         ? "border border-divider text-text-2"
-                        : "bg-blue-button text-text"
+                        : "bg-blue-button text-on-accent"
                     }`}
                   >
                     {mock.sessionStatus === "in_progress"

@@ -176,7 +176,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
           type="button"
           onClick={handleStart}
           disabled={totalSelected === 0}
-          className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text disabled:opacity-50"
+          className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
         >
           Start ({totalSelected})
         </button>

@@ -45,7 +45,7 @@ export function Hero() {
             href={communityMessage}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[44px] items-center justify-center rounded-[2px] bg-blue-button px-6 py-3 text-base font-medium text-text hover:brightness-110"
+            className="flex min-h-[44px] items-center justify-center rounded-[2px] bg-blue-button px-6 py-3 text-base font-medium text-on-accent hover:brightness-110"
           >
             Join the community
           </a>

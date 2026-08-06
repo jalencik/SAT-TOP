@@ -235,7 +235,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
 
           <Link
             href="/app/mocks"
-            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text"
+            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
           >
             Back to mocks
           </Link>
@@ -273,7 +273,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               }
             }}
             disabled={busy}
-            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-8 text-sm font-medium text-text disabled:opacity-50"
+            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-8 text-sm font-medium text-on-accent disabled:opacity-50"
           >
             {busy ? "Starting…" : "Start module"}
           </button>
@@ -402,14 +402,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             {index === questions.length - 1 ? (
               <button
                 onClick={() => setView("review")}
-                className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text"
+                className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
               >
                 Review
               </button>
             ) : (
               <button
                 onClick={() => goTo(index + 1)}
-                className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text"
+                className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
               >
                 Next
               </button>
@@ -535,7 +535,9 @@ function SaveIndicator({
 }
 
 function statusClasses(answered: AnswerState | undefined, active: boolean): string {
-  if (active) return "border-blue bg-blue text-text";
+  // text-on-blue, not text-text: near-white on this lighter blue is 3.9:1,
+  // under the AA minimum. The dark canvas colour reaches 5.3:1.
+  if (active) return "border-blue bg-blue text-on-blue";
   if (answered?.marked) return "border-yellow text-yellow";
   if (answered?.choice) return "border-blue/60 bg-blue/10 text-text";
   return "border-divider text-text-3";
@@ -655,7 +657,7 @@ function ReviewScreen({
         <button
           onClick={onSubmit}
           disabled={busy}
-          className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text disabled:opacity-50"
+          className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
         >
           {busy ? "Submitting…" : "Submit module"}
         </button>

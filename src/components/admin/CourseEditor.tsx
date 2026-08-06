@@ -154,7 +154,7 @@ function CourseForm({
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-[2px] bg-blue-button px-5 text-sm font-medium text-text disabled:opacity-60"
+          className="min-h-11 rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
         >
           {pending ? "Saving…" : course ? "Save changes" : "Add course"}
         </button>
@@ -286,7 +286,7 @@ export function CourseEditor({
             <button
               type="button"
               onClick={() => setAddingNew(true)}
-              className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-text"
+              className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
             >
               New course
             </button>

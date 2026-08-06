@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { startThread } from "@/lib/support";
 import { SUPPORT_TOPICS } from "@/lib/support-topics";
+import { useDialog } from "@/components/app/useDialog";
 
 // The conversation now lives on the site rather than handing off to Telegram,
 // so the history stays attached to the student's account and an admin can
@@ -14,6 +15,11 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
   const [body, setBody] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const { ref: dialogRef, dialogProps } = useDialog({
+    open,
+    onClose,
+    labelledBy: "contact-support-title",
+  });
 
   if (!open) return null;
 
@@ -36,11 +42,15 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={onClose}>
       <div
+        ref={dialogRef}
+        {...dialogProps}
         onClick={(e) => e.stopPropagation()}
         className="flex h-full w-full max-w-md flex-col border-l border-divider bg-surface"
       >
         <div className="flex items-center justify-between border-b border-divider px-5 py-4">
-          <h2 className="font-heading text-lg text-text">Contact support</h2>
+          <h2 id="contact-support-title" className="font-heading text-lg text-text">
+            Contact support
+          </h2>
           <button onClick={onClose} className="min-h-11 min-w-11 text-text-2 hover:text-text" aria-label="Close">
             ✕
           </button>
@@ -90,7 +100,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
           <button
             type="submit"
             disabled={state === "sending" || !body.trim()}
-            className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-text disabled:opacity-60"
+            className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
           >
             {state === "sending" ? "Sending…" : "Send message"}
           </button>

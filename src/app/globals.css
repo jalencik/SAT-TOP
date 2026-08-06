@@ -24,6 +24,16 @@
      pattern as the others (7.2:1 on canvas, same family as --color-red). */
   --color-orange: #ff9142;
 
+  /* Text drawn on a filled accent surface. Primary buttons used --color-text,
+     which is near-white in dark mode (6.25:1 on the button blue) but near-BLACK
+     in light mode - 2.59:1, well under the 4.5:1 AA minimum, on every primary
+     button in the app. This token is white in both themes: 7.0:1 on
+     --color-blue-button either way.
+     --color-on-blue is for the lighter --color-blue fill, where white would
+     only reach 3.9:1 but the dark canvas colour reaches 5.3:1. */
+  --color-on-accent: #ffffff;
+  --color-on-blue: #0a0c10;
+
   --radius-control: 2px;
 }
 

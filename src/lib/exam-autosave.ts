@@ -48,6 +48,9 @@ function queueKey(write: PendingWrite): string {
 export function useExamAutosave(sessionId: string) {
   const queueRef = useRef<Map<string, PendingWrite>>(new Map());
   const flushingRef = useRef(false);
+  // The promise of the flush currently draining the queue, so a concurrent
+  // caller can await the real work instead of getting an instant resolve.
+  const activeFlushRef = useRef<Promise<void> | null>(null);
   const [status, setStatus] = useState<AutosaveStatus>({
     pendingCount: 0,
     online: true,
@@ -65,10 +68,25 @@ export function useExamAutosave(sessionId: string) {
     }
   }, [sessionId]);
 
-  const flush = useCallback(async () => {
-    if (flushingRef.current) return;
+  // Returning early when a flush was already running resolved the caller
+  // immediately, which quietly broke the one place that depends on this:
+  // ExamScreen awaits flush() before submitting a module so an answer given in
+  // the last seconds still counts. On a slow link that await did nothing, the
+  // module was scored without the in-flight write, and the student saw "time
+  // ran out before your last answer reached us" after pressing Submit. A
+  // second caller now awaits the run that is already draining the queue.
+  const flush = useCallback(async (): Promise<void> => {
+    if (flushingRef.current) {
+      // The running flush drains with `while (queue.size > 0)`, so a write
+      // queued while it is mid-request is picked up by that same loop. The one
+      // narrow gap - queued in the instant the loop is exiting - is covered by
+      // the retry interval below.
+      await activeFlushRef.current;
+      return;
+    }
     flushingRef.current = true;
-    try {
+    const run = (async () => {
+      try {
       while (queueRef.current.size > 0) {
         const next = queueRef.current.entries().next();
         if (next.done) break;
@@ -116,10 +134,13 @@ export function useExamAutosave(sessionId: string) {
         }
         setStatus((s) => ({ ...s, lastError: null, pendingCount: queueRef.current.size }));
       }
-    } finally {
-      flushingRef.current = false;
-      setStatus((s) => ({ ...s, pendingCount: queueRef.current.size }));
-    }
+      } finally {
+        flushingRef.current = false;
+        setStatus((s) => ({ ...s, pendingCount: queueRef.current.size }));
+      }
+    })();
+    activeFlushRef.current = run;
+    return run;
   }, [sessionId, persist]);
 
   const enqueue = useCallback(

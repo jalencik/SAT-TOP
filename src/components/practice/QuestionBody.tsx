@@ -131,7 +131,7 @@ export function QuestionBody({
                       onClick={() => onToggleEliminate(choice.label)}
                       aria-label={isElim ? `Restore choice ${choice.label}` : `Cross out choice ${choice.label}`}
                       className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border text-xs ${
-                        isElim ? "border-blue bg-blue text-text" : "border-divider text-text-3"
+                        isElim ? "border-blue bg-blue text-on-blue" : "border-divider text-text-3"
                       }`}
                     >
                       {isElim ? "Undo" : `${choice.label}̶`}
