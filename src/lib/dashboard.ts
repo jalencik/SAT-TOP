@@ -23,6 +23,11 @@ export type DashboardStats = {
   practicedToday: boolean;
   answeredLast7Days: number;
   last7Days: { day: string; practiced: boolean }[]; // oldest first
+  // The section of the most recently answered question, so the dashboard can
+  // offer one tap back into practice instead of making a returning student
+  // walk the section screen and the filter screen again. null before the
+  // student has answered anything.
+  resumeSection: Section | null;
 };
 
 // Students are in Uzbekistan, so "today" means today in Tashkent (UTC+5),
@@ -90,6 +95,11 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   let savedCount = 0;
   let mistakeCount = 0;
   let answeredLast7Days = 0;
+  // Derived in this existing pass rather than with its own query: the rows are
+  // already here, so "where was I?" costs one comparison per attempt and no
+  // extra round-trip - which matters on the mobile connections our students use.
+  let lastAnsweredAt: string | null = null;
+  let resumeSection: Section | null = null;
   for (const a of attempts) {
     if (a.saved) savedCount++;
     if (!a.answered_at) continue;
@@ -97,7 +107,14 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     if (a.is_correct) totalCorrect++;
     else mistakeCount++;
     const section = sectionById.get(a.question_id);
-    if (section) totals.get(section)!.solved++;
+    if (section) {
+      totals.get(section)!.solved++;
+      // ISO-8601 timestamps compare correctly as strings.
+      if (lastAnsweredAt === null || a.answered_at > lastAnsweredAt) {
+        lastAnsweredAt = a.answered_at;
+        resumeSection = section;
+      }
+    }
     const day = tashkentDayKey(a.answered_at);
     practiceDays.add(day);
     if (day >= sevenDaysAgo) answeredLast7Days++;
@@ -127,5 +144,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       const day = addDays(today, i - 6);
       return { day, practiced: practiceDays.has(day) };
     }),
+    resumeSection,
   };
 }

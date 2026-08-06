@@ -34,7 +34,23 @@ export type FilterParams = {
   status?: string[]; // 'unanswered' | 'correct' | 'incorrect' | 'marked'
 };
 
-export async function getFilteredQuestionIds(section: Section, filters: FilterParams): Promise<string[]> {
+export type PoolOptions = {
+  // Drops every question this student has already answered, so a second
+  // practice session does not hand back questions from the first.
+  //
+  // The caller decides when this is safe, and it is NOT always safe: the
+  // `status` filter below offers correct / incorrect / marked, and every
+  // question in those sets is by definition already answered. Switching this
+  // on alongside them would return an empty list and quietly break mistake
+  // review. See the guard in the practice route.
+  excludeAnswered?: boolean;
+};
+
+export async function getFilteredQuestionIds(
+  section: Section,
+  filters: FilterParams,
+  options: PoolOptions = {}
+): Promise<string[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
@@ -44,6 +60,23 @@ export async function getFilteredQuestionIds(section: Section, filters: FilterPa
     if (filters.difficulty?.length) query = query.in("difficulty", filters.difficulty);
     return query.range(from, to);
   }).then((rows) => rows.map((q) => q.id));
+
+  if (options.excludeAnswered) {
+    // Paged, like every other read of this table: a student well into the
+    // 3,287-question bank has more than 1,000 attempts, and an unbounded
+    // select would silently return only the first 1,000 - which here would
+    // mean handing back questions they had already answered.
+    const answered = await fetchAllRows<{ question_id: string }>((from, to) =>
+      supabase
+        .from("question_attempts")
+        .select("question_id")
+        .eq("user_id", userId)
+        .not("selected_choice", "is", null)
+        .range(from, to)
+    );
+    const answeredIds = new Set(answered.map((a) => a.question_id));
+    ids = ids.filter((id) => !answeredIds.has(id));
+  }
 
   if (filters.status?.length) {
     const attempts = await fetchAllRows<{
