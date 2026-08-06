@@ -36,8 +36,8 @@ export function Hero() {
         </h1>
 
         <p className="mt-6 max-w-xl text-lg leading-8 text-text-2">
-          Real-exam-style mocks, a built-in calculator, and an SAT community —
-          built for the way you actually study.
+          Real-exam-style mocks, the official explanation for every question, and
+          an SAT community — built for the way you actually study.
         </p>
 
         <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">

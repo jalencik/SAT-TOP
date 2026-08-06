@@ -1,40 +1,186 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HomeIcon, BookIcon, TimerIcon, SavedIcon, ProfileIcon } from "@/components/app/icons";
+import {
+  HomeIcon,
+  BookIcon,
+  TimerIcon,
+  SavedIcon,
+  MistakesIcon,
+  VocabIcon,
+  CoursesIcon,
+  MessageIcon,
+  SettingsIcon,
+  ProfileIcon,
+  BugIcon,
+  ShieldIcon,
+  ListIcon,
+} from "@/components/app/icons";
+import { ThemeToggle } from "@/components/app/ThemeToggle";
 
 // Five tabs at 375px is 75px each - comfortably past the 44px minimum
-// (CLAUDE.md non-negotiable #6), and mocks are too central to bury in a menu
-// most students on phones will never open.
+// (CLAUDE.md non-negotiable #6), and mocks are too central to bury in a menu.
 const ITEMS = [
   { label: "Practice", href: "/app/question-bank", icon: BookIcon },
   { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
   { label: "Home", href: "/app", icon: HomeIcon },
   { label: "Saved", href: "/app/saved", icon: SavedIcon },
-  { label: "Profile", href: "/app/profile", icon: ProfileIcon },
 ];
 
-export function MobileBottomBar() {
+// Everything the desktop sidebar has that the four tabs above don't. Without
+// this sheet, Vocabulary, Mistakes, Messages, Courses, Settings, bug reports
+// and support had no entry point at all below the `md` breakpoint - finished
+// features a phone-only student could never open, on a product whose audience
+// is "mostly on phones".
+const MORE_LINKS = [
+  { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
+  { label: "Vocabulary", href: "/vocabulary", icon: VocabIcon },
+  { label: "Available courses", href: "/courses", icon: CoursesIcon },
+  { label: "Messages", href: "/app/messages", icon: MessageIcon },
+  { label: "Profile", href: "/app/profile", icon: ProfileIcon },
+  { label: "Settings", href: "/app/settings", icon: SettingsIcon },
+];
+
+export function MobileBottomBar({
+  isAdmin = false,
+  onBugReport,
+  onContactSupport,
+}: {
+  isAdmin?: boolean;
+  onBugReport?: () => void;
+  onContactSupport?: () => void;
+}) {
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-divider bg-surface md:hidden">
-      {ITEMS.map((item) => {
-        const active = pathname === item.href;
-        const Icon = item.icon;
-        return (
-          <Link
-            key={item.label}
-            href={item.href}
-            className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
-              active ? "text-blue" : "text-text-3"
-            }`}
+    <>
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-divider bg-surface md:hidden">
+        {ITEMS.map((item) => {
+          const active = pathname === item.href;
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
+                active ? "text-blue" : "text-text-3"
+              }`}
+            >
+              <Icon />
+              {item.label}
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMoreOpen(true)}
+          aria-expanded={moreOpen}
+          aria-haspopup="dialog"
+          className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-text-3"
+        >
+          <ListIcon />
+          More
+        </button>
+      </nav>
+
+      {moreOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/60 md:hidden"
+          onClick={() => setMoreOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="More options"
+            className="max-h-[80vh] w-full overflow-y-auto rounded-t-[2px] border-t border-divider bg-surface pb-6"
           >
-            <Icon />
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
+            <div className="flex items-center justify-between border-b border-divider px-5 py-4">
+              <p className="font-heading text-lg text-text">More</p>
+              <button
+                onClick={() => setMoreOpen(false)}
+                aria-label="Close"
+                className="min-h-11 min-w-11 text-text-2 hover:text-text"
+              >
+                ✕
+              </button>
+            </div>
+
+            <ul className="flex flex-col p-2">
+              {MORE_LINKS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.label}>
+                    <Link
+                      href={item.href}
+                      onClick={() => setMoreOpen(false)}
+                      className="flex min-h-12 items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text"
+                    >
+                      <Icon className="text-text-3" />
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+
+              {isAdmin && (
+                <li>
+                  <Link
+                    href="/app/admin"
+                    onClick={() => setMoreOpen(false)}
+                    className="flex min-h-12 items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text"
+                  >
+                    <ShieldIcon className="text-text-3" />
+                    Admin
+                  </Link>
+                </li>
+              )}
+
+              {onContactSupport && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onContactSupport();
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-[2px] px-3 text-left text-sm text-text-2 hover:bg-canvas hover:text-text"
+                  >
+                    <MessageIcon className="text-text-3" />
+                    Contact support
+                  </button>
+                </li>
+              )}
+              {onBugReport && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onBugReport();
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-[2px] px-3 text-left text-sm text-text-2 hover:bg-canvas hover:text-text"
+                  >
+                    <BugIcon className="text-text-3" />
+                    Report a problem
+                  </button>
+                </li>
+              )}
+
+              <li className="mt-1 border-t border-divider px-3 pt-3">
+                {/* The light theme exists because official exam figures are
+                    black line art. Its only toggles were Settings and the
+                    practice overflow menu, so a phone student could only find
+                    it mid-question. */}
+                <ThemeToggle withLabel className="text-text-2 hover:text-text" />
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

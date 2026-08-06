@@ -31,7 +31,11 @@ export function AppShellClient({
       <div className="flex min-h-0 flex-1 flex-col pb-14 md:pb-0">
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
       </div>
-      <MobileBottomBar />
+      <MobileBottomBar
+        isAdmin={isAdmin}
+        onBugReport={() => setBugOpen(true)}
+        onContactSupport={() => setContactOpen(true)}
+      />
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
       <ContactSupportPanel open={contactOpen} onClose={() => setContactOpen(false)} />
     </div>

@@ -74,11 +74,55 @@ export async function getFilteredQuestionIds(section: Section, filters: FilterPa
   return ids;
 }
 
+// The mock exam deliberately never sends correct_answer or rationale_html to
+// the browser - that would be an answer key. But practice mode reads the same
+// questions table and does send them, so without this guard a student could
+// sit an exam, copy a question id out of the page, and look the answer up
+// through practice mode in a second tab. The exam's careful exclusion is only
+// worth anything if this door is closed too.
+async function assertNotInLiveExam(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string,
+  questionId: string
+): Promise<void> {
+  const { data: sessions, error } = await supabase
+    .from("mock_sessions")
+    .select("mock_id")
+    .eq("user_id", userId)
+    .eq("status", "in_progress");
+  if (error) throw error;
+  // Fast path: no exam underway, which is the normal case.
+  if (!sessions || sessions.length === 0) return;
+
+  const mockIds = sessions.map((s) => s.mock_id as string);
+  const { data: modules, error: moduleError } = await supabase
+    .from("mock_modules")
+    .select("id")
+    .in("mock_id", mockIds);
+  if (moduleError) throw moduleError;
+  if (!modules || modules.length === 0) return;
+
+  const { data: match, error: matchError } = await supabase
+    .from("mock_questions")
+    .select("question_id")
+    .eq("question_id", questionId)
+    .in(
+      "mock_module_id",
+      modules.map((m) => m.id as string)
+    )
+    .limit(1);
+  if (matchError) throw matchError;
+  if (match && match.length > 0) {
+    throw new Error("This question is part of a mock exam you have in progress.");
+  }
+}
+
 export async function getQuestionWithAttempt(
   id: string
 ): Promise<{ question: QuestionData; attempt: AttemptState }> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
+  await assertNotInLiveExam(supabase, userId, id);
 
   const [{ data: q, error: qErr }, { data: a, error: aErr }] = await Promise.all([
     supabase
@@ -124,15 +168,25 @@ export async function getQuestionWithAttempt(
 // Writes the instant an answer is picked - never held in memory until submit
 // (CLAUDE.md non-negotiable #5, and the exact mechanism Phase 5's mock
 // session runtime will reuse).
+// The correct answer is read from the database here, never accepted from the
+// caller. This is a public endpoint: when it took the answer key as an
+// argument, a student could call it with their own key and record a perfect
+// score, which then fed the dashboard, the Mistakes list and the accuracy an
+// admin sees on the accounts screen.
 export async function submitAnswer(
   questionId: string,
-  questionType: "mcq" | "spr",
-  choice: string,
-  correctAnswer: string
+  choice: string
 ): Promise<{ isCorrect: boolean }> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  const isCorrect = isAnswerCorrect(questionType, choice, correctAnswer);
+
+  const { data: key, error: keyError } = await supabase
+    .from("questions")
+    .select("question_type, correct_answer")
+    .eq("id", questionId)
+    .single();
+  if (keyError) throw keyError;
+  const isCorrect = isAnswerCorrect(key.question_type, choice, key.correct_answer);
 
   // "How many times I have mistaken" is a running total across attempts, so it
   // has to be read before the upsert overwrites the row. A student can only
@@ -229,24 +283,43 @@ async function getQuestionsByAttemptFlag(
   value: boolean
 ): Promise<QuestionListItem[]> {
   const supabase = createServerSupabaseClient();
-  const { data: attempts, error: aErr } = await supabase
-    .from("question_attempts")
-    .select("question_id, updated_at, wrong_count")
-    .eq("user_id", userId)
-    .eq(column, value)
-    .order("updated_at", { ascending: false });
-  if (aErr) throw aErr;
-  const ids = (attempts ?? []).map((a) => a.question_id as string);
+  // Paged: a student working through a 3,287-question bank at 60% accuracy has
+  // well over 1,000 incorrect attempts, and an unbounded select would silently
+  // return only the first 1,000 - the Mistakes list would quietly stop showing
+  // the rest with no error anywhere. This is the same truncation that already
+  // shipped once on the dashboard.
+  const attempts = await fetchAllRows<{
+    question_id: string;
+    updated_at: string;
+    wrong_count: number;
+  }>((from, to) =>
+    supabase
+      .from("question_attempts")
+      .select("question_id, updated_at, wrong_count")
+      .eq("user_id", userId)
+      .eq(column, value)
+      .order("updated_at", { ascending: false })
+      .range(from, to)
+  );
+  const ids = attempts.map((a) => a.question_id);
   if (ids.length === 0) return [];
-  const wrongById = new Map((attempts ?? []).map((a) => [a.question_id as string, a.wrong_count as number]));
+  const wrongById = new Map(attempts.map((a) => [a.question_id, a.wrong_count]));
 
-  const { data: questions, error: qErr } = await supabase
-    .from("questions")
-    .select("id, section, domain, skill, difficulty, stem_html")
-    .in("id", ids);
-  if (qErr) throw qErr;
+  // .in() with several thousand ids also overflows the request URL, so the
+  // lookup is chunked rather than sent as one enormous filter.
+  const CHUNK = 400;
+  const questions: { id: string; section: Section; domain: string; skill: string; difficulty: "E" | "M" | "H"; stem_html: string }[] = [];
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const slice = ids.slice(i, i + CHUNK);
+    const { data, error: qErr } = await supabase
+      .from("questions")
+      .select("id, section, domain, skill, difficulty, stem_html")
+      .in("id", slice);
+    if (qErr) throw qErr;
+    questions.push(...((data ?? []) as typeof questions));
+  }
 
-  const byId = new Map((questions ?? []).map((q) => [q.id as string, q]));
+  const byId = new Map(questions.map((q) => [q.id, q]));
   return ids
     .map((id) => byId.get(id))
     .filter((q): q is NonNullable<typeof q> => q != null)
@@ -274,7 +347,12 @@ export async function getMistakeQuestions(): Promise<QuestionListItem[]> {
 // Community stat: % of students who currently have each choice selected.
 // Only meaningful once a question has real volume - Phase 3 decides the
 // display threshold; this just returns the raw counts.
-export async function getChoiceStats(questionId: string): Promise<{ choice: string; count: number }[]> {
+// Not exported: it reads question_attempts with no user filter (by design -
+// it is an aggregate across everyone) and it does not enforce the 30-response
+// threshold. Exporting it from a "use server" file would publish both of those
+// as an endpoint, letting a caller harvest the modal answer for every question
+// in the bank. Only the threshold-enforcing getCommunityStats below is public.
+async function getChoiceStats(questionId: string): Promise<{ choice: string; count: number }[]> {
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("question_attempts")
@@ -301,6 +379,7 @@ const COMMUNITY_STAT_THRESHOLD = 30;
 export type CommunityChoiceStat = { choice: string; percent: number };
 
 export async function getCommunityStats(questionId: string): Promise<CommunityChoiceStat[] | null> {
+  await getCurrentUserId();
   const rows = await getChoiceStats(questionId);
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   if (total < COMMUNITY_STAT_THRESHOLD) return null;

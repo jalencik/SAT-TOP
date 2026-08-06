@@ -117,10 +117,14 @@ const FEATURES = [
       "Full-length, timed mocks that mirror the actual Digital SAT — same structure, same pacing.",
   },
   {
+    // Was "Built-in calculator" - there is no calculator anywhere in the
+    // codebase. Claiming a feature the product does not have is the one
+    // marketing mistake that costs trust on the first mock. Replaced with
+    // something that is actually true of every question in the bank.
     icon: CalculatorIcon,
-    title: "Built-in calculator",
+    title: "Every question explained",
     description:
-      "The same calculator you'll use on test day, built into every practice session. No extra app.",
+      "Every question comes with the official written explanation — so you learn why an answer is right, not just which one it was.",
   },
   {
     icon: CommunityIcon,

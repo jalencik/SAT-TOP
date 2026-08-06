@@ -1,0 +1,175 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getCurrentUserId } from "@/lib/current-user";
+
+// Admin write path for video courses. Kept out of courses.ts because that file
+// is imported by public pages: everything here must be admin-only, and mixing
+// the two makes it easy to import a write action somewhere it doesn't belong.
+//
+// Every action re-checks the role itself. A server action is a public endpoint
+// once a client component imports it - the /app/admin layout guard does not
+// protect it.
+async function requireAdmin(): Promise<string> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  if (data?.role !== "admin") throw new Error("Admin access required");
+  return userId;
+}
+
+// YouTube ids are 11 characters. Admins paste full watch/share URLs far more
+// often than bare ids, so accept either and extract rather than silently
+// storing a URL in a column the embed builder expects to be an id.
+export async function extractYouTubeId(input: string): Promise<string | null> {
+  const value = input.trim();
+  if (!value) return null;
+  if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
+  const patterns = [
+    /(?:youtube\.com\/watch\?(?:.*&)?v=)([A-Za-z0-9_-]{11})/,
+    /(?:youtu\.be\/)([A-Za-z0-9_-]{11})/,
+    /(?:youtube(?:-nocookie)?\.com\/embed\/)([A-Za-z0-9_-]{11})/,
+  ];
+  for (const pattern of patterns) {
+    const match = value.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+// Accepts "90", "1:30" or "1:02:03" - an admin reading a timestamp off a
+// YouTube player should not have to convert it to seconds by hand.
+export async function parseTimestamp(input: string): Promise<number> {
+  const value = input.trim();
+  if (!value) return 0;
+  if (/^\d+$/.test(value)) return Number(value);
+  const parts = value.split(":").map((p) => Number(p));
+  if (parts.some((p) => Number.isNaN(p))) return 0;
+  return parts.reduce((total, part) => total * 60 + part, 0);
+}
+
+export type CourseInput = {
+  title: string;
+  subject: "math" | "english";
+  teacherName: string;
+  price: number;
+  currency: string;
+  videoUrlOrId: string;
+  startTime: string;
+};
+
+function readCourseForm(formData: FormData): CourseInput {
+  return {
+    title: String(formData.get("title") ?? "").trim(),
+    subject: (String(formData.get("subject") ?? "math") === "english" ? "english" : "math"),
+    teacherName: String(formData.get("teacherName") ?? "").trim(),
+    price: Number(String(formData.get("price") ?? "0").replace(/[^\d]/g, "")) || 0,
+    currency: String(formData.get("currency") ?? "UZS").trim() || "UZS",
+    videoUrlOrId: String(formData.get("videoUrlOrId") ?? "").trim(),
+    startTime: String(formData.get("startTime") ?? "0").trim(),
+  };
+}
+
+export async function createCourse(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const input = readCourseForm(formData);
+  if (!input.title || !input.teacherName) throw new Error("Title and teacher are required.");
+
+  const videoId = await extractYouTubeId(input.videoUrlOrId);
+  if (!videoId) throw new Error("Enter a valid YouTube link or 11-character video id.");
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("courses").insert({
+    title: input.title,
+    subject: input.subject,
+    teacher_name: input.teacherName,
+    price: input.price,
+    currency: input.currency,
+    video_id: videoId,
+    start_time_sec: await parseTimestamp(input.startTime),
+  });
+  if (error) throw error;
+
+  revalidatePath("/courses");
+  revalidatePath("/app/admin/courses");
+}
+
+export async function updateCourse(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!id) throw new Error("Missing course id.");
+  const input = readCourseForm(formData);
+  if (!input.title || !input.teacherName) throw new Error("Title and teacher are required.");
+
+  const videoId = await extractYouTubeId(input.videoUrlOrId);
+  if (!videoId) throw new Error("Enter a valid YouTube link or 11-character video id.");
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("courses")
+    .update({
+      title: input.title,
+      subject: input.subject,
+      teacher_name: input.teacherName,
+      price: input.price,
+      currency: input.currency,
+      video_id: videoId,
+      start_time_sec: await parseTimestamp(input.startTime),
+    })
+    .eq("id", id);
+  if (error) throw error;
+
+  revalidatePath("/courses");
+  revalidatePath(`/courses/${id}`);
+  revalidatePath("/app/admin/courses");
+}
+
+export async function deleteCourse(id: string): Promise<void> {
+  await requireAdmin();
+  const supabase = createServerSupabaseClient();
+  // Chapters first: course_chapters.course_id has no ON DELETE CASCADE, so
+  // deleting the course alone would either fail the constraint or orphan them.
+  const { error: chapterError } = await supabase.from("course_chapters").delete().eq("course_id", id);
+  if (chapterError) throw chapterError;
+  const { error } = await supabase.from("courses").delete().eq("id", id);
+  if (error) throw error;
+
+  revalidatePath("/courses");
+  revalidatePath("/app/admin/courses");
+}
+
+export async function addChapter(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const courseId = String(formData.get("courseId") ?? "");
+  const label = String(formData.get("label") ?? "").trim();
+  const startTime = String(formData.get("startTime") ?? "0").trim();
+  if (!courseId || !label) throw new Error("Chapter needs a course and a label.");
+
+  const supabase = createServerSupabaseClient();
+  const startTimeSec = await parseTimestamp(startTime);
+
+  // sort_order follows the timestamp so chapters list in the order they occur
+  // in the video, whatever order the admin happens to enter them in.
+  const { error } = await supabase.from("course_chapters").insert({
+    course_id: courseId,
+    label,
+    start_time_sec: startTimeSec,
+    sort_order: startTimeSec,
+  });
+  if (error) throw error;
+
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath("/app/admin/courses");
+}
+
+export async function deleteChapter(id: string, courseId: string): Promise<void> {
+  await requireAdmin();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("course_chapters").delete().eq("id", id);
+  if (error) throw error;
+
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath("/app/admin/courses");
+}

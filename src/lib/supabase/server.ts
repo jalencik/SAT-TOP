@@ -1,3 +1,7 @@
+// Holds the service-role key, which bypasses every RLS policy. This import
+// makes a client-component import of this file a build error rather than a
+// silent leak of that key into the browser bundle.
+import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
 // Server-only Supabase client. Import this only from Server Components,

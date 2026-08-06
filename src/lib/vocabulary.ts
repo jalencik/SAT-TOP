@@ -37,19 +37,37 @@ function mapWordRow(row: WordRow): VocabularyWord {
   };
 }
 
-// The question screen's collect-word control (Phase 2) calls this instead of
-// addWord - just the word, no definition yet. The student fills that in
-// later from the vocabulary page, same row, via updateDefinition below.
+// The vocabulary_progress row that puts a word into the practice queue is
+// created by the `vocabulary_words_after_insert` trigger
+// (supabase/migrations/20260805150000_create_vocabulary_tables.sql), not here.
+// Do not add a second insert for it: vocabulary_progress.word_id is a primary
+// key, so writing it from the app as well fails with a duplicate key and takes
+// the whole add down with it.
+async function insertWord(
+  userId: string,
+  fields: { word: string; definition: string; example?: string | null }
+): Promise<void> {
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("vocabulary_words").insert({
+    user_id: userId,
+    word: fields.word,
+    definition: fields.definition,
+    example: fields.example ?? null,
+  });
+  if (error) throw error;
+
+  revalidatePath("/vocabulary");
+  revalidatePath("/vocabulary/practice");
+}
+
+// The question screen's collect-word control calls this instead of addWord -
+// just the word, no definition yet. The student fills that in later from the
+// vocabulary page via updateWord.
 export async function quickAddWord(word: string): Promise<void> {
   const trimmed = word.trim();
   if (!trimmed) return;
   const userId = await getCurrentUserId();
-  const supabase = createServerSupabaseClient();
-  const { error } = await supabase
-    .from("vocabulary_words")
-    .insert({ user_id: userId, word: trimmed, definition: "" });
-  if (error) throw error;
-  revalidatePath("/vocabulary");
+  await insertWord(userId,{ word: trimmed, definition: "" });
 }
 
 export async function addWord(formData: FormData): Promise<void> {
@@ -60,16 +78,31 @@ export async function addWord(formData: FormData): Promise<void> {
 
   if (!word || !definition) return;
 
+  await insertWord(userId,{ word, definition, example: example || null });
+}
+
+// The other half of quickAddWord: a word collected mid-practice arrives with a
+// blank definition, and without this there was no way to ever fill it in.
+export async function updateWord(formData: FormData): Promise<void> {
+  const userId = await getCurrentUserId();
+  const id = String(formData.get("id") ?? "");
+  const word = String(formData.get("word") ?? "").trim();
+  const definition = String(formData.get("definition") ?? "").trim();
+  const example = String(formData.get("example") ?? "").trim();
+  if (!id || !word) return;
+
   const supabase = createServerSupabaseClient();
-  const { error } = await supabase.from("vocabulary_words").insert({
-    user_id: userId,
-    word,
-    definition,
-    example: example || null,
-  });
+  // Scoped to the signed-in student: an id from someone else's library
+  // matches no row rather than editing their word.
+  const { error } = await supabase
+    .from("vocabulary_words")
+    .update({ word, definition, example: example || null })
+    .eq("id", id)
+    .eq("user_id", userId);
   if (error) throw error;
 
   revalidatePath("/vocabulary");
+  revalidatePath("/vocabulary/practice");
 }
 
 export async function listWords(

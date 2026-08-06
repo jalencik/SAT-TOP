@@ -17,7 +17,7 @@ const onest = Onest({
 export const metadata: Metadata = {
   title: "SAT TOP — Reach your Summit",
   description:
-    "Real-exam-style Digital SAT mocks, a built-in calculator, and an SAT community for Uzbek students. 15 students, average +111 points.",
+    "Real-exam-style Digital SAT mocks with the official explanation for every question, for Uzbek students. 15 students, average +111 points.",
 };
 
 const clerkAppearance = {

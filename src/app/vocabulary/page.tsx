@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { addWord, countWords, listWords } from "@/lib/vocabulary";
+import { WordCard } from "@/components/vocabulary/WordCard";
 
 export default async function VocabularyPage({
   searchParams,
@@ -19,8 +20,6 @@ export default async function VocabularyPage({
           Add a word you ran into while practising.
         </p>
 
-        {/* TODO(phase2): also expose this from the question screen once it
-            merges - this form is the standalone stand-in until then. */}
         <form action={addWord} className="mt-3 flex flex-col gap-3">
           <input
             name="word"
@@ -74,17 +73,19 @@ export default async function VocabularyPage({
 
         <ul className="mt-3 flex flex-col gap-2">
           {words.map((word) => (
-            <li
-              key={word.id}
-              className="rounded-control border border-divider bg-surface p-3"
-            >
-              <p className="font-heading text-text">{word.word}</p>
-              <p className="mt-1 text-sm text-text-2">{word.definition}</p>
-            </li>
+            <WordCard key={word.id} word={word} />
           ))}
           {words.length === 0 && (
-            <li className="rounded-control border border-divider bg-surface p-3 text-sm text-text-2">
-              {q ? `No saved words match "${q}".` : "No words saved yet."}
+            <li className="rounded-control border border-divider bg-surface p-4 text-sm text-text-2">
+              {q ? (
+                `No saved words match "${q}".`
+              ) : (
+                <>
+                  No words saved yet. Add one above, or tap the vocabulary button while
+                  practising a Reading &amp; Writing question to collect a word you didn&apos;t
+                  know.
+                </>
+              )}
             </li>
           )}
         </ul>

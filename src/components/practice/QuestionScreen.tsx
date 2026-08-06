@@ -117,7 +117,7 @@ export function QuestionScreen({
   async function handlePick(choiceLabel: string) {
     if (!question || checked) return;
     setPendingChoice(choiceLabel);
-    const { isCorrect } = await submitAnswer(question.id, "mcq", choiceLabel, question.correctAnswer);
+    const { isCorrect } = await submitAnswer(question.id, choiceLabel);
     setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
   }
 
@@ -125,7 +125,7 @@ export function QuestionScreen({
     if (!question || checked) return;
     if (question.questionType === "spr") {
       if (!sprValue.trim()) return;
-      const { isCorrect } = await submitAnswer(question.id, "spr", sprValue, question.correctAnswer);
+      const { isCorrect } = await submitAnswer(question.id, sprValue);
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
       recordResult(question, isCorrect);
     } else {

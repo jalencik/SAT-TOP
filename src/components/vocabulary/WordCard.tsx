@@ -1,0 +1,164 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { updateWord, deleteWordForever, type VocabularyWord } from "@/lib/vocabulary";
+
+// A word collected from the question screen arrives with no definition. Until
+// this existed there was no way to fill one in, and no way to delete a typo -
+// deleteWordForever was implemented but had no control anywhere in the UI.
+export function WordCard({ word }: { word: VocabularyWord }) {
+  const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const needsDefinition = word.definition.trim() === "";
+
+  function handleDelete() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await deleteWordForever(word.id);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not delete this word.");
+        setConfirmingDelete(false);
+      }
+    });
+  }
+
+  if (editing) {
+    return (
+      <li className="rounded-control border border-blue bg-surface p-3">
+        <form
+          action={(formData) =>
+            startTransition(async () => {
+              try {
+                await updateWord(formData);
+                setEditing(false);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Could not save this word.");
+              }
+            })
+          }
+          className="flex flex-col gap-2"
+        >
+          <input type="hidden" name="id" value={word.id} />
+          <label className="text-xs text-text-3" htmlFor={`word-${word.id}`}>
+            Word
+          </label>
+          <input
+            id={`word-${word.id}`}
+            name="word"
+            required
+            defaultValue={word.word}
+            className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text"
+          />
+          <label className="text-xs text-text-3" htmlFor={`definition-${word.id}`}>
+            What it means
+          </label>
+          <input
+            id={`definition-${word.id}`}
+            name="definition"
+            autoFocus={needsDefinition}
+            defaultValue={word.definition}
+            placeholder="Write it in your own words"
+            className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
+          />
+          <label className="text-xs text-text-3" htmlFor={`example-${word.id}`}>
+            Example sentence (optional)
+          </label>
+          <input
+            id={`example-${word.id}`}
+            name="example"
+            defaultValue={word.example ?? ""}
+            className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text"
+          />
+          {error && <p className="text-sm text-red">{error}</p>}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={pending}
+              className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-text disabled:opacity-60"
+            >
+              {pending ? "Saving…" : "Save"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(false);
+                setError(null);
+              }}
+              className="min-h-11 rounded-control px-3 text-sm text-text-2 hover:text-text"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <li className="rounded-control border border-divider bg-surface p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-heading text-text">{word.word}</p>
+          {needsDefinition ? (
+            <p className="mt-1 text-sm text-text-3 italic">
+              No meaning yet — add one so you can practise it.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-text-2">{word.definition}</p>
+          )}
+          {word.example && (
+            <p className="mt-1 text-sm text-text-3 italic">&ldquo;{word.example}&rdquo;</p>
+          )}
+        </div>
+        <div className="flex shrink-0 gap-1">
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            aria-label={`Delete ${word.word}`}
+            className="min-h-11 min-w-11 rounded-control border border-divider text-xs text-text-3 hover:border-red hover:text-red"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+
+      {confirmingDelete && (
+        // Deleting is permanent and takes the practice history with it, so it
+        // asks first rather than vanishing the word on a mis-tap.
+        <div className="mt-3 rounded-control border border-red/40 bg-red/10 p-3">
+          <p className="text-sm text-text">Delete &ldquo;{word.word}&rdquo; for good?</p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={pending}
+              className="min-h-11 rounded-control bg-red px-4 text-sm font-medium text-canvas disabled:opacity-60"
+            >
+              {pending ? "Deleting…" : "Delete"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(false)}
+              className="min-h-11 rounded-control px-3 text-sm text-text-2 hover:text-text"
+            >
+              Keep it
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && !confirmingDelete && <p className="mt-2 text-sm text-red">{error}</p>}
+    </li>
+  );
+}

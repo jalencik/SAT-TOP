@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { DomainGroup, Section } from "@/lib/practice";
-import { percentColor } from "@/lib/practice";
 
 const DIFFICULTIES = [
   { value: "E", label: "Easy" },
@@ -117,8 +116,11 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                           <span className="text-xs text-text-3">
                             {skill.solved} of {skill.total}
                           </span>
+                          {/* Coverage, not accuracy - see the note on the
+                              dashboard. percentColor would paint a beginner's
+                              every skill row red for not having got to them. */}
                           {skill.solvedPercent !== null && (
-                            <span className={`w-10 text-right text-xs font-medium ${percentColor(skill.solvedPercent)}`}>
+                            <span className="w-10 text-right text-xs font-medium text-text-2">
                               {skill.solvedPercent}%
                             </span>
                           )}

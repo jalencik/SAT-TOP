@@ -104,8 +104,13 @@ export default async function AppHomePage() {
             >
               <div className="flex items-center justify-between">
                 <span className="font-medium text-text">{SECTION_LABEL[s.section]}</span>
+                {/* Deliberately NOT percentColor: that scale is for accuracy,
+                    where red means "getting these wrong". This number is
+                    coverage of a 3,000-question bank, so a student who has
+                    answered 90 questions perfectly would be shown a red 3%
+                    for doing everything right. */}
                 {s.solvedPercent !== null && (
-                  <span className={`text-sm font-medium ${percentColor(s.solvedPercent)}`}>{s.solvedPercent}%</span>
+                  <span className="text-sm font-medium text-text-2">{s.solvedPercent}%</span>
                 )}
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
@@ -113,7 +118,7 @@ export default async function AppHomePage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-text-3">
-                  {s.solved.toLocaleString("en-US")} of {s.total.toLocaleString("en-US")} solved
+                  {s.solved.toLocaleString("en-US")} of {s.total.toLocaleString("en-US")} questions done
                 </span>
                 <span className="text-xs text-text-3 group-hover:text-blue">Start →</span>
               </div>

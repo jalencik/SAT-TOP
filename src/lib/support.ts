@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { SUPPORT_TOPICS } from "@/lib/support-topics";
 
 export type SupportMessage = {
   id: string;
@@ -32,6 +33,11 @@ export async function startThread(topic: string, body: string): Promise<{ thread
   const userId = await getCurrentUserId();
   const trimmed = body.trim();
   if (!trimmed) throw new Error("Write a message first.");
+  // topic comes from the client, so it is checked against the real list rather
+  // than written straight into the admin inbox.
+  if (!(SUPPORT_TOPICS as readonly string[]).includes(topic)) {
+    throw new Error("Pick one of the listed topics.");
+  }
   const supabase = createServerSupabaseClient();
 
   const { data: thread, error: tErr } = await supabase
