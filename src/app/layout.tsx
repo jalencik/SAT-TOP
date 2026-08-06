@@ -60,6 +60,17 @@ const clerkAppearance = {
   elements: {
     card: "shadow-none border border-divider",
     footer: "hidden",
+    // Google is the primary way in (CLAUDE.md: Google OAuth primary), but
+    // Clerk styles social buttons with the muted foreground, leaving the most
+    // important control on the page dimmer than the heading above it.
+    socialButtonsBlockButton: "border-divider hover:bg-canvas",
+    socialButtonsBlockButtonText: "text-text font-medium",
+    dividerLine: "bg-divider",
+    dividerText: "text-text-3",
+    formFieldLabel: "text-text",
+    formFieldInput: "border-input-border",
+    footerActionText: "text-text-2",
+    footerActionLink: "text-blue hover:text-blue",
   },
 } as const;
 

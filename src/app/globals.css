@@ -94,6 +94,17 @@ body {
   color: var(--color-text);
 }
 
+/* "Continue with Google" is the primary way into the app, but Clerk renders it
+   through an internal class that sets 62% opacity - about 3.5:1 at 13px, under
+   the 4.5:1 AA minimum. The appearance `elements` classes in layout.tsx do land
+   on the element; they just lose the cascade to that internal rule, so this
+   overrides it by Clerk's own stable class name. Verified in the browser: the
+   computed colour was rgb(102,110,123) before this rule. */
+.cl-socialButtonsBlockButtonText {
+  color: var(--color-text) !important;
+  opacity: 1 !important;
+}
+
 /* Anchored sections must clear the sticky landing nav when jumped to. */
 [id] {
   scroll-margin-top: 5rem;

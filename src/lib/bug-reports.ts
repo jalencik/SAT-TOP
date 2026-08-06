@@ -6,6 +6,8 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { sendEmail } from "@/lib/email";
 
 const BUCKET = "bug-report-attachments";
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const BUG_REPORT_INBOX = process.env.BUG_REPORT_EMAIL ?? "jaloliddin2009applicant@gmail.com";
 
 export async function submitBugReport(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -23,13 +25,33 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
 
   let attachmentUrl: string | null = null;
   if (file instanceof File && file.size > 0) {
-    const path = `${userId}/${Date.now()}-${file.name}`;
+    // Both file.name and file.type are supplied by the browser and cannot be
+    // trusted. The bucket was public with no size or type limit, so a student
+    // could upload an .html file with contentType text/html and get a
+    // permanent public URL on the project's own Supabase domain - a ready-made
+    // host for a fake sign-in page. The bucket is now private and restricted;
+    // this is the matching app-side check so a bucket misconfiguration alone
+    // cannot re-open it.
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      return { ok: false, error: "That image is larger than 5 MB. Please attach a smaller screenshot." };
+    }
+    const contentType = ALLOWED_IMAGE_TYPES.includes(file.type) ? file.type : null;
+    if (!contentType) {
+      return { ok: false, error: "Attachments must be a PNG, JPEG, WebP or GIF image." };
+    }
+
+    // A generated name, not the student's: the original could be anything,
+    // and the old path also published the reporter's Clerk user id in a URL.
+    const extension = contentType.split("/")[1].replace("jpeg", "jpg");
+    const path = `${userId}/${crypto.randomUUID()}.${extension}`;
     const buffer = Buffer.from(await file.arrayBuffer());
     const { error: uploadError } = await supabase.storage
       .from(BUCKET)
-      .upload(path, buffer, { contentType: file.type || "application/octet-stream" });
+      .upload(path, buffer, { contentType });
     if (uploadError) return { ok: false, error: `Attachment upload failed: ${uploadError.message}` };
-    attachmentUrl = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    // The object key, not a URL. The bucket is private, so admins get a
+    // short-lived signed link generated at read time instead.
+    attachmentUrl = path;
   }
 
   const { error } = await supabase.from("bug_reports").insert({

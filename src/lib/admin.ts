@@ -137,15 +137,34 @@ export async function listBugReports(): Promise<AdminBugReport[]> {
   if (pErr) throw pErr;
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
 
+  // Attachments live in a private bucket, so what is stored is an object key,
+  // not a URL. Admins get a link that expires; a screenshot of a student's
+  // screen should not sit on a permanent public address. Rows created before
+  // the bucket was locked down still hold a full URL - those are passed
+  // through unchanged so old reports keep working.
+  const signedByPath = new Map<string, string>();
+  const keys = (reports ?? [])
+    .map((r) => r.attachment_url as string | null)
+    .filter((v): v is string => !!v && !v.startsWith("http"));
+  if (keys.length > 0) {
+    const { data: signed } = await supabase.storage
+      .from("bug-report-attachments")
+      .createSignedUrls(keys, 60 * 60);
+    for (const item of signed ?? []) {
+      if (item.path && item.signedUrl) signedByPath.set(item.path, item.signedUrl);
+    }
+  }
+
   return (reports ?? []).map((r) => {
     const reporter = byId.get(r.user_id as string);
+    const stored = r.attachment_url as string | null;
     return {
       id: r.id,
       reporterEmail: reporter?.email ?? "unknown",
       reporterName: reporter?.name ?? null,
       description: r.description,
       urgency: r.urgency,
-      attachmentUrl: r.attachment_url,
+      attachmentUrl: stored ? (signedByPath.get(stored) ?? stored) : null,
       status: r.status,
       createdAt: r.created_at,
     };
