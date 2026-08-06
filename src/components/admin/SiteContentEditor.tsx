@@ -1,0 +1,639 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  saveTeachersSection,
+  saveResultsSection,
+  saveCoursesSection,
+  saveFeaturesSection,
+} from "@/lib/site-content-admin";
+import {
+  formatUzs,
+  type Course,
+  type CoursesSection,
+  type Feature,
+  type FeaturesSection,
+  type ResultsSection,
+  type SiteContent,
+  type StudentResult,
+  type Teacher,
+  type TeachersSection,
+} from "@/lib/site-content";
+import {
+  EntryCard,
+  Field,
+  LineListInput,
+  NumberInput,
+  SectionShell,
+  SelectInput,
+  TextAreaInput,
+  TextInput,
+} from "@/components/admin/ContentFields";
+
+// One screen for everything on the landing page that is not code. Each
+// section saves on its own, so a half-finished edit to the courses cannot
+// take the teachers down with it.
+
+/** Shared save plumbing: pending state, and a message that says which it was. */
+function useSectionSave(save: (data: unknown) => Promise<void>) {
+  const [status, setStatus] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function run(data: unknown) {
+    setStatus(null);
+    startTransition(async () => {
+      try {
+        await save(data);
+        setStatus("Saved — live on the site");
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "Could not save");
+      }
+    });
+  }
+
+  return { status, pending, run };
+}
+
+function move<T>(items: T[], index: number, direction: -1 | 1): T[] {
+  const target = index + direction;
+  if (target < 0 || target >= items.length) return items;
+  const next = [...items];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
+function replaceAt<T>(items: T[], index: number, patch: Partial<T>): T[] {
+  return items.map((item, i) => (i === index ? { ...item, ...patch } : item));
+}
+
+export function SiteContentEditor({ content }: { content: SiteContent }) {
+  return (
+    <div className="grid gap-5">
+      <TeachersEditor initial={content.teachers} />
+      <ResultsEditor initial={content.results} />
+      <CoursesEditor initial={content.courses} />
+      <FeaturesEditor initial={content.features} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function TeachersEditor({ initial }: { initial: TeachersSection }) {
+  const [section, setSection] = useState(initial);
+  const { status, pending, run } = useSectionSave(saveTeachersSection);
+  const items = section.items;
+
+  function setItems(next: Teacher[]) {
+    setSection({ ...section, items: next });
+  }
+
+  return (
+    <SectionShell
+      title="Teachers"
+      description="The Meet our teachers cards. Photos live at /teachers/… in the site files, or paste a full image link."
+      status={status}
+      pending={pending}
+      onSave={() => run(section)}
+      addLabel="Add a teacher"
+      onAdd={() =>
+        setItems([
+          ...items,
+          {
+            id: `teacher-${Date.now()}`,
+            name: "",
+            role: "",
+            scoreLabel: "",
+            photoUrl: "",
+            blurb: "",
+            highlight: "",
+          },
+        ])
+      }
+    >
+      <Field label="Small heading above the title">
+        <TextInput
+          value={section.eyebrow}
+          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
+        />
+      </Field>
+      <Field label="Section title">
+        <TextInput
+          value={section.heading}
+          onChange={(heading) => setSection({ ...section, heading })}
+        />
+      </Field>
+
+      {items.map((teacher, i) => (
+        <EntryCard
+          key={teacher.id}
+          title={teacher.name}
+          index={i}
+          total={items.length}
+          onMove={(d) => setItems(move(items, i, d))}
+          onRemove={() => setItems(items.filter((_, j) => j !== i))}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Name">
+              <TextInput
+                value={teacher.name}
+                onChange={(name) => setItems(replaceAt(items, i, { name }))}
+              />
+            </Field>
+            <Field label="Role" hint="Shown under the name, e.g. Math teacher">
+              <TextInput
+                value={teacher.role}
+                onChange={(role) => setItems(replaceAt(items, i, { role }))}
+              />
+            </Field>
+            <Field label="Score" hint="Exactly as it should read, e.g. SAT 1560">
+              <TextInput
+                value={teacher.scoreLabel}
+                onChange={(scoreLabel) =>
+                  setItems(replaceAt(items, i, { scoreLabel }))
+                }
+              />
+            </Field>
+            <Field label="Photo">
+              <TextInput
+                value={teacher.photoUrl}
+                onChange={(photoUrl) => setItems(replaceAt(items, i, { photoUrl }))}
+                placeholder="/teachers/name.png"
+              />
+            </Field>
+          </div>
+          <Field label="About" hint="Two or three sentences. Only what you can prove.">
+            <TextAreaInput
+              value={teacher.blurb}
+              onChange={(blurb) => setItems(replaceAt(items, i, { blurb }))}
+            />
+          </Field>
+          <Field label="Result line" hint="The italic line at the bottom of the card">
+            <TextInput
+              value={teacher.highlight}
+              onChange={(highlight) => setItems(replaceAt(items, i, { highlight }))}
+            />
+          </Field>
+        </EntryCard>
+      ))}
+    </SectionShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function ResultsEditor({ initial }: { initial: ResultsSection }) {
+  const [section, setSection] = useState(initial);
+  const { status, pending, run } = useSectionSave(saveResultsSection);
+  const students = section.students;
+
+  function setStudents(next: StudentResult[]) {
+    setSection({ ...section, students: next });
+  }
+
+  function setStat<K extends keyof ResultsSection["stats"]>(
+    key: K,
+    value: ResultsSection["stats"][K],
+  ) {
+    setSection({ ...section, stats: { ...section.stats, [key]: value } });
+  }
+
+  // A visible cross-check rather than a silent one: the headline average is
+  // what the page prints, and it is easy to add students and forget to move
+  // it. This says so instead of letting the two quietly disagree.
+  const listedAverage =
+    students.length === 0
+      ? null
+      : Math.round(
+          students.reduce((sum, s) => sum + s.total, 0) / students.length,
+        );
+  const drifted =
+    listedAverage !== null && listedAverage !== section.stats.averageScore;
+
+  return (
+    <SectionShell
+      title="Results"
+      description="The headline numbers, and the individual score reports students agree to publish."
+      status={status}
+      pending={pending}
+      onSave={() => run(section)}
+      addLabel="Add a student result"
+      onAdd={() =>
+        setStudents([
+          ...students,
+          {
+            id: `student-${Date.now()}`,
+            name: "",
+            total: 0,
+            ebrw: 0,
+            math: 0,
+            story: "",
+          },
+        ])
+      }
+    >
+      <Field label="Small heading above the title">
+        <TextInput
+          value={section.eyebrow}
+          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
+        />
+      </Field>
+      <Field label="Section title">
+        <TextInput
+          value={section.heading}
+          onChange={(heading) => setSection({ ...section, heading })}
+        />
+      </Field>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Students who sat the exam">
+          <NumberInput
+            value={section.stats.studentCount}
+            onChange={(v) => setStat("studentCount", v)}
+          />
+        </Field>
+        <Field label="Average score">
+          <NumberInput
+            value={section.stats.averageScore}
+            onChange={(v) => setStat("averageScore", v)}
+          />
+        </Field>
+        <Field label="Average points gained">
+          <NumberInput
+            value={section.stats.averageImprovement}
+            onChange={(v) => setStat("averageImprovement", v)}
+          />
+        </Field>
+        <Field label="Smallest gain">
+          <NumberInput
+            value={section.stats.minImprovement}
+            onChange={(v) => setStat("minImprovement", v)}
+          />
+        </Field>
+        <Field label="Largest gain">
+          <NumberInput
+            value={section.stats.maxImprovement}
+            onChange={(v) => setStat("maxImprovement", v)}
+          />
+        </Field>
+        <Field label="Comparison score">
+          <NumberInput
+            value={section.stats.benchmarkScore}
+            onChange={(v) => setStat("benchmarkScore", v)}
+          />
+        </Field>
+      </div>
+
+      {drifted && (
+        <p className="rounded-[2px] border border-orange/50 bg-orange/10 px-3 py-2 text-xs text-orange">
+          The {students.length} results listed below average {listedAverage}, but
+          the headline average says {section.stats.averageScore}. The page
+          prints the headline number — check which one is right.
+        </p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="What the comparison score is called">
+          <TextInput
+            value={section.stats.benchmarkLabel}
+            onChange={(v) => setStat("benchmarkLabel", v)}
+          />
+        </Field>
+        <Field
+          label="Where the comparison score comes from"
+          hint="Printed under the chart. If you cannot name a source, do not print a number."
+        >
+          <TextInput
+            value={section.stats.benchmarkSource}
+            onChange={(v) => setStat("benchmarkSource", v)}
+          />
+        </Field>
+      </div>
+
+      {students.length === 0 && (
+        <p className="text-xs text-text-3">
+          No individual results published yet. The section shows the headline
+          numbers on their own until you add some.
+        </p>
+      )}
+
+      {students.map((student, i) => (
+        <EntryCard
+          key={student.id}
+          title={student.name}
+          index={i}
+          total={students.length}
+          onMove={(d) => setStudents(move(students, i, d))}
+          onRemove={() => setStudents(students.filter((_, j) => j !== i))}
+        >
+          <div className="grid gap-4 sm:grid-cols-4">
+            <Field label="Name">
+              <TextInput
+                value={student.name}
+                onChange={(name) => setStudents(replaceAt(students, i, { name }))}
+              />
+            </Field>
+            <Field label="Total">
+              <NumberInput
+                value={student.total}
+                onChange={(total) => setStudents(replaceAt(students, i, { total }))}
+              />
+            </Field>
+            <Field label="Reading & Writing">
+              <NumberInput
+                value={student.ebrw}
+                onChange={(ebrw) => setStudents(replaceAt(students, i, { ebrw }))}
+              />
+            </Field>
+            <Field label="Math">
+              <NumberInput
+                value={student.math}
+                onChange={(math) => setStudents(replaceAt(students, i, { math }))}
+              />
+            </Field>
+          </div>
+          <Field
+            label="Their story"
+            hint="In their own words, with their permission. Leave empty to show the score only."
+          >
+            <TextAreaInput
+              value={student.story}
+              rows={4}
+              onChange={(story) => setStudents(replaceAt(students, i, { story }))}
+            />
+          </Field>
+        </EntryCard>
+      ))}
+    </SectionShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function CoursesEditor({ initial }: { initial: CoursesSection }) {
+  const [section, setSection] = useState(initial);
+  const { status, pending, run } = useSectionSave(saveCoursesSection);
+  const items = section.items;
+
+  function setItems(next: Course[]) {
+    setSection({ ...section, items: next });
+  }
+
+  return (
+    <SectionShell
+      title="Courses and prices"
+      description="Prices are in so'm, digits only — 1400000 prints as 1 400 000 so'm."
+      status={status}
+      pending={pending}
+      onSave={() => run(section)}
+      addLabel="Add a course"
+      onAdd={() =>
+        setItems([
+          ...items,
+          {
+            id: `course-${Date.now()}`,
+            title: "",
+            subtitle: "",
+            summary: "",
+            badge: "",
+            highlights: [],
+            bestForLabel: "Best for students who",
+            bestFor: [],
+            goal: "",
+            prices: [{ amount: 0, note: "" }],
+          },
+        ])
+      }
+    >
+      <Field label="Small heading above the title">
+        <TextInput
+          value={section.eyebrow}
+          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
+        />
+      </Field>
+      <Field label="Section title">
+        <TextInput
+          value={section.heading}
+          onChange={(heading) => setSection({ ...section, heading })}
+        />
+      </Field>
+
+      {items.map((course, i) => (
+        <EntryCard
+          key={course.id}
+          title={course.title}
+          index={i}
+          total={items.length}
+          onMove={(d) => setItems(move(items, i, d))}
+          onRemove={() => setItems(items.filter((_, j) => j !== i))}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Course name">
+              <TextInput
+                value={course.title}
+                onChange={(title) => setItems(replaceAt(items, i, { title }))}
+              />
+            </Field>
+            <Field label="Strapline">
+              <TextInput
+                value={course.subtitle}
+                onChange={(subtitle) => setItems(replaceAt(items, i, { subtitle }))}
+              />
+            </Field>
+          </div>
+          <Field label="Summary">
+            <TextAreaInput
+              value={course.summary}
+              rows={2}
+              onChange={(summary) => setItems(replaceAt(items, i, { summary }))}
+            />
+          </Field>
+          <Field label="What is included" hint="One per line">
+            <LineListInput
+              values={course.highlights}
+              rows={8}
+              onChange={(highlights) => setItems(replaceAt(items, i, { highlights }))}
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Heading for the second list">
+              <TextInput
+                value={course.bestForLabel}
+                onChange={(bestForLabel) =>
+                  setItems(replaceAt(items, i, { bestForLabel }))
+                }
+              />
+            </Field>
+            <Field label="Ribbon" hint="e.g. Most popular. Leave empty for none.">
+              <TextInput
+                value={course.badge}
+                onChange={(badge) => setItems(replaceAt(items, i, { badge }))}
+              />
+            </Field>
+          </div>
+          <Field label="Second list" hint="One per line">
+            <LineListInput
+              values={course.bestFor}
+              onChange={(bestFor) => setItems(replaceAt(items, i, { bestFor }))}
+            />
+          </Field>
+          <Field label="Goal line" hint="Leave empty to hide it">
+            <TextInput
+              value={course.goal}
+              onChange={(goal) => setItems(replaceAt(items, i, { goal }))}
+            />
+          </Field>
+
+          <div className="rounded-[2px] border border-divider p-3">
+            <p className="text-xs font-medium text-text-2">Prices</p>
+            <div className="mt-3 grid gap-3">
+              {course.prices.map((price, p) => (
+                <div key={p} className="grid gap-3 sm:grid-cols-[10rem_1fr_auto]">
+                  <Field label="Amount in so'm">
+                    <NumberInput
+                      value={price.amount}
+                      onChange={(amount) =>
+                        setItems(
+                          replaceAt(items, i, {
+                            prices: replaceAt(course.prices, p, { amount }),
+                          }),
+                        )
+                      }
+                    />
+                  </Field>
+                  <Field label="What it covers">
+                    <TextInput
+                      value={price.note}
+                      onChange={(note) =>
+                        setItems(
+                          replaceAt(items, i, {
+                            prices: replaceAt(course.prices, p, { note }),
+                          }),
+                        )
+                      }
+                      placeholder="Math + English / 3 months"
+                    />
+                  </Field>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setItems(
+                          replaceAt(items, i, {
+                            prices: course.prices.filter((_, j) => j !== p),
+                          }),
+                        )
+                      }
+                      className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-text-3">
+              {course.prices.length === 0
+                ? "No price shown on this card."
+                : `Prints as ${course.prices
+                    .map((p) => formatUzs(p.amount))
+                    .join(", ")}`}
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                setItems(
+                  replaceAt(items, i, {
+                    prices: [...course.prices, { amount: 0, note: "" }],
+                  }),
+                )
+              }
+              className="mt-3 min-h-11 w-full rounded-[2px] border border-dashed border-input-border text-xs text-text-2 hover:border-blue hover:text-text"
+            >
+              Add a price
+            </button>
+          </div>
+        </EntryCard>
+      ))}
+    </SectionShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function FeaturesEditor({ initial }: { initial: FeaturesSection }) {
+  const [section, setSection] = useState(initial);
+  const { status, pending, run } = useSectionSave(saveFeaturesSection);
+  const items = section.items;
+
+  function setItems(next: Feature[]) {
+    setSection({ ...section, items: next });
+  }
+
+  return (
+    <SectionShell
+      title="Features"
+      description="Switch a feature from Coming soon to Built the day it actually ships — that pill is the only thing stopping the page promising something the app cannot do yet."
+      status={status}
+      pending={pending}
+      onSave={() => run(section)}
+      addLabel="Add a feature"
+      onAdd={() =>
+        setItems([
+          ...items,
+          { id: `feature-${Date.now()}`, title: "", body: "", status: "soon" },
+        ])
+      }
+    >
+      <Field label="Small heading above the title">
+        <TextInput
+          value={section.eyebrow}
+          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
+        />
+      </Field>
+      <Field label="Section title">
+        <TextInput
+          value={section.heading}
+          onChange={(heading) => setSection({ ...section, heading })}
+        />
+      </Field>
+
+      {items.map((feature, i) => (
+        <EntryCard
+          key={feature.id}
+          title={feature.title}
+          index={i}
+          total={items.length}
+          onMove={(d) => setItems(move(items, i, d))}
+          onRemove={() => setItems(items.filter((_, j) => j !== i))}
+        >
+          <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
+            <Field label="Feature name">
+              <TextInput
+                value={feature.title}
+                onChange={(title) => setItems(replaceAt(items, i, { title }))}
+              />
+            </Field>
+            <Field label="Is it built?">
+              <SelectInput
+                value={feature.status}
+                onChange={(status) => setItems(replaceAt(items, i, { status }))}
+                options={[
+                  { value: "live", label: "Built — no pill" },
+                  { value: "soon", label: "Coming soon" },
+                ]}
+              />
+            </Field>
+          </div>
+          <Field label="Description">
+            <TextAreaInput
+              value={feature.body}
+              rows={2}
+              onChange={(body) => setItems(replaceAt(items, i, { body }))}
+            />
+          </Field>
+        </EntryCard>
+      ))}
+    </SectionShell>
+  );
+}

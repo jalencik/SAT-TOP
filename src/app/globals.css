@@ -54,9 +54,47 @@
   --color-orange: #c2570c;
 }
 
+/* The landing hero is a photograph of a night sky over a summit, and the
+   sticky nav sits on top of it. Dark ink on that photo is unreadable, so
+   those two elements opt out of the light theme rather than trying to be two
+   things at once. Re-declaring the dark palette on the bare attribute (not
+   :root) lets any element carry `data-theme="dark"` and re-theme its whole
+   subtree. `:root[data-theme="light"]` above is more specific, so the <html>
+   element itself is unaffected and the page still flips normally. */
+[data-theme="dark"] {
+  --color-canvas: #0a0c10;
+  --color-surface: #141820;
+  --color-divider: #242a35;
+  --color-input-border: #5c6880;
+
+  --color-text: #f2f4f7;
+  --color-text-2: #98a2b3;
+  --color-text-3: #8792a6;
+
+  --color-blue: #3d7bff;
+  --color-blue-button: #2450c7;
+  --color-yellow: #ffc53d;
+  --color-green: #3dd68c;
+  --color-red: #ff6b6b;
+  --color-orange: #ff9142;
+}
+
 body {
   background: var(--color-canvas);
   color: var(--color-text);
+}
+
+/* Anchored sections must clear the sticky landing nav when jumped to. */
+[id] {
+  scroll-margin-top: 5rem;
+}
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 /* Motion is used only to draw the eye to a result the student just earned

@@ -1,48 +1,123 @@
 import Link from "next/link";
+import { MountainMark } from "@/components/landing/MountainMark";
 import { TELEGRAM_ADMIN_USERNAME, INSTAGRAM_URL } from "@/lib/landing-data";
+
+// The founder was explicit that every link here has to do its job rather than
+// sit there. "Acceptable use" points at the clause in the Terms that covers
+// it, because a separate page saying the same thing would be one more
+// document to keep in sync.
+const COLUMNS: { title: string; links: { label: string; href: string; external?: boolean }[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "Features", href: "/#features" },
+      { label: "Mocks", href: "/#mocks" },
+      { label: "Pricing", href: "/#courses" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "Results", href: "/#results" },
+      { label: "Mentors", href: "/#teachers" },
+      {
+        label: "Contact",
+        href: `https://t.me/${TELEGRAM_ADMIN_USERNAME}`,
+        external: true,
+      },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { label: "Privacy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+      { label: "Acceptable use", href: "/terms#acceptable-use" },
+    ],
+  },
+];
+
+const SOCIALS = [
+  { label: "Instagram", href: INSTAGRAM_URL },
+  { label: "Telegram", href: `https://t.me/${TELEGRAM_ADMIN_USERNAME}` },
+];
 
 export function Footer() {
   return (
-    <footer className="border-t border-divider bg-canvas px-6 py-10 sm:px-10 lg:px-16">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-x-4 text-sm text-text-2">
-            <Link
-              href="/privacy"
-              className="flex min-h-[44px] items-center hover:text-text"
-            >
-              Privacy policy
+    <footer className="border-t border-divider bg-surface px-4 pt-12 pb-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <Link href="/" className="flex items-center gap-2.5" aria-label="SAT TOP home">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-divider">
+                <MountainMark className="h-4 w-4 text-text" />
+              </span>
+              <span className="font-heading text-sm font-semibold text-text">
+                SAT <span className="text-yellow">TOP</span>
+              </span>
             </Link>
-            <Link
-              href="/terms"
-              className="flex min-h-[44px] items-center hover:text-text"
-            >
-              Terms
-            </Link>
+            <p className="mt-4 max-w-56 text-sm leading-6 text-text-2">
+              The Digital SAT prep platform built by 1500+ scorers.
+            </p>
           </div>
-          <p className="max-w-md text-xs leading-5 text-text-3">
-            SAT TOP is not affiliated with or endorsed by the College Board,
-            which does not review or endorse this product.
-          </p>
+
+          {COLUMNS.map((column) => (
+            <nav key={column.title} aria-label={column.title}>
+              <h2 className="font-heading text-xs font-semibold tracking-[0.14em] text-text-3 uppercase">
+                {column.title}
+              </h2>
+              <ul className="mt-2">
+                {column.links.map((link) => (
+                  <li key={link.label}>
+                    {link.external ? (
+                      <a
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-h-11 items-center text-sm text-text-2 transition-colors hover:text-text"
+                      >
+                        {link.label}
+                      </a>
+                    ) : (
+                      <Link
+                        href={link.href}
+                        className="flex min-h-11 items-center text-sm text-text-2 transition-colors hover:text-text"
+                      >
+                        {link.label}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
 
-        <div className="flex gap-5 text-sm text-text-2">
-          <a
-            href={INSTAGRAM_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-[44px] items-center hover:text-text"
-          >
-            Instagram
-          </a>
-          <a
-            href={`https://t.me/${TELEGRAM_ADMIN_USERNAME}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-[44px] items-center hover:text-text"
-          >
-            Telegram
-          </a>
+        <div className="mt-10 flex flex-col gap-4 border-t border-divider pt-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="max-w-xl">
+            <p className="text-xs text-text-3">
+              &copy; {new Date().getFullYear()} SAT TOP. All rights reserved.
+            </p>
+            <p className="mt-2 text-xs leading-5 text-text-3">
+              SAT TOP is not affiliated with or endorsed by the College Board,
+              which does not review or endorse this product. SAT is a
+              trademark of the College Board.
+            </p>
+          </div>
+
+          <div className="flex gap-4">
+            {SOCIALS.map((social) => (
+              <a
+                key={social.label}
+                href={social.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-11 items-center text-sm text-text-2 transition-colors hover:text-text"
+              >
+                {social.label}
+              </a>
+            ))}
+          </div>
         </div>
       </div>
     </footer>

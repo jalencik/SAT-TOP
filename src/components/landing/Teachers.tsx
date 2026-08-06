@@ -1,64 +1,96 @@
 import Image from "next/image";
-import { TEACHERS, buildTelegramLink, teacherBookingMessage } from "@/lib/landing-data";
+import { buildTelegramLink, teacherBookingMessage } from "@/lib/landing-data";
+import type { TeachersSection } from "@/lib/site-content";
 
-export function Teachers() {
+export function Teachers({ content }: { content: TeachersSection }) {
+  if (content.items.length === 0) return null;
+
   return (
-    <section className="bg-canvas px-6 py-20 sm:px-10 sm:py-28 lg:px-16">
-      <div className="mx-auto max-w-5xl">
-        <p className="font-heading text-sm font-semibold uppercase tracking-wide text-text-3">
-          Teachers
+    <section
+      id="teachers"
+      className="border-t border-divider bg-canvas px-4 py-16 sm:px-6 sm:py-24 lg:px-8"
+    >
+      <div className="mx-auto max-w-6xl">
+        <p className="font-heading text-xs font-semibold tracking-[0.18em] text-text-3 uppercase">
+          {content.eyebrow}
         </p>
-        <h2 className="mt-4 max-w-2xl font-heading text-3xl font-semibold leading-tight text-text sm:text-4xl">
-          Who you&apos;ll actually learn from.
+        <h2 className="mt-3 font-heading text-2xl leading-tight font-semibold tracking-tight text-text sm:text-4xl">
+          {content.heading}
         </h2>
 
-        {TEACHERS.length === 0 ? (
-          <div className="mt-12 border border-dashed border-input-border px-6 py-10 text-text-2">
-            <p className="font-medium text-text">Teacher profiles are on the way.</p>
-            <p className="mt-2 max-w-md text-sm">
-              This section will show each teacher&apos;s photo, real SAT
-              score, students taught, and verified results.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2">
-            {TEACHERS.map((teacher) => (
-              <div key={teacher.name} className="border border-divider bg-surface p-6">
-                <Image
-                  src={teacher.photoUrl}
-                  alt={teacher.name}
-                  width={96}
-                  height={96}
-                  className="h-24 w-24 rounded-[2px] object-cover"
-                />
-                <h3 className="mt-4 font-heading text-xl font-semibold text-text">
-                  {teacher.name}
-                </h3>
-                <dl className="mt-3 space-y-1 text-sm text-text-2">
-                  <div className="flex justify-between">
-                    <dt>SAT score</dt>
-                    <dd className="text-text">{teacher.satScore}</dd>
+        {/* The spec's reference uses a carousel because that school has a lot
+            of teachers. Three fit on one screen, and a carousel on a phone
+            hides two thirds of your proof behind a swipe nobody makes. */}
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {content.items.map((teacher) => (
+            <article
+              key={teacher.id}
+              // Pinned dark, like the hero: these are photographs, and a
+              // translucent light panel over a dark portrait leaves dark text
+              // sitting on a near-black plate. The spec's own reference does
+              // the same thing - cream page, dark photo cards.
+              data-theme="dark"
+              className="relative isolate overflow-hidden border border-divider bg-canvas"
+            >
+              <div className="relative aspect-3/4">
+                {teacher.photoUrl !== "" && (
+                  <Image
+                    src={teacher.photoUrl}
+                    alt={teacher.name}
+                    fill
+                    sizes="(min-width: 1024px) 360px, (min-width: 640px) 45vw, 100vw"
+                    className="object-cover object-top"
+                  />
+                )}
+
+                {/* Covers the lower body without hiding it - the founder was
+                    specific that the shape should still read through. */}
+                <div className="absolute inset-x-0 bottom-0 bg-canvas/85 px-4 pt-4 pb-4">
+                  {/* Name on its own line, score paired with the role beneath.
+                      Sharing one row truncated "Omadbek Abdumannobov" at three
+                      columns - a teacher's name is the last thing on this page
+                      that should be cut off to fit. */}
+                  <h3 className="font-heading text-base leading-tight font-semibold text-balance text-text">
+                    {teacher.name}
+                  </h3>
+                  <div className="mt-1 flex items-baseline justify-between gap-3">
+                    {teacher.role !== "" ? (
+                      <p className="min-w-0 truncate text-xs text-blue">
+                        {teacher.role}
+                      </p>
+                    ) : (
+                      <span />
+                    )}
+                    <span className="shrink-0 font-heading text-sm font-semibold whitespace-nowrap text-text">
+                      {teacher.scoreLabel}
+                    </span>
                   </div>
-                  <div className="flex justify-between">
-                    <dt>Students taught</dt>
-                    <dd className="text-text">{teacher.studentsTaught}</dd>
-                  </div>
-                </dl>
-                <p className="mt-3 text-sm leading-6 text-text-2">
-                  {teacher.verifiedResult}
-                </p>
-                <a
-                  href={buildTelegramLink(teacherBookingMessage(teacher.name))}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-5 flex min-h-[44px] w-full items-center justify-center rounded-[2px] bg-blue-button px-6 text-base font-medium text-text hover:brightness-110"
-                >
-                  Book a lesson
-                </a>
+
+                  {teacher.blurb !== "" && (
+                    <p className="mt-2.5 text-xs leading-5 text-text-2">
+                      {teacher.blurb}
+                    </p>
+                  )}
+
+                  {teacher.highlight !== "" && (
+                    <p className="mt-3 border-l-2 border-blue pl-2.5 text-xs leading-5 text-text-2 italic">
+                      {teacher.highlight}
+                    </p>
+                  )}
+
+                  <a
+                    href={buildTelegramLink(teacherBookingMessage(teacher.name))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3.5 flex min-h-11 items-center justify-center rounded-[2px] border border-input-border text-sm font-medium text-text transition-colors hover:border-text-3"
+                  >
+                    Book a lesson
+                  </a>
+                </div>
               </div>
-            ))}
-          </div>
-        )}
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );

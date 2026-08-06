@@ -1,62 +1,122 @@
-import { buildTelegramLink } from "@/lib/landing-data";
+import Image from "next/image";
+import Link from "next/link";
+import { MountainMark } from "@/components/landing/MountainMark";
+import { getQuestionCount, type ResultsStats } from "@/lib/site-content";
 
-export function MountainMark({ className }: { className?: string }) {
+export async function Hero({ stats }: { stats: ResultsStats }) {
+  // Counted from the bank on every render rather than typed in here. If the
+  // count cannot be read, the sentence simply does without it.
+  const questionCount = await getQuestionCount();
+
   return (
-    <svg
-      viewBox="0 0 120 100"
-      className={className}
-      role="img"
-      aria-label="SAT TOP mountain mark"
+    // data-theme="dark" pins this one panel to the dark palette. The founder's
+    // background is a photograph of a night sky over a summit; there is no
+    // opacity at which dark text on it is readable, so the hero stays dark in
+    // both themes and the page flips from the section below down.
+    // -mt-16/pt-16 slides the panel up under the sticky nav so the bar floats
+    // on the photograph rather than on a 64px strip of empty canvas.
+    <section
+      data-theme="dark"
+      className="relative isolate -mt-16 overflow-hidden bg-canvas pt-16"
     >
-      <path
-        d="M2 92 L38 30 L54 56 L66 38 L118 92 Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-        strokeLinejoin="round"
-        strokeLinecap="round"
+      <Image
+        src="/hero-summit.webp"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        // Anchored high so the lit peak sits below the headline rather than
+        // behind it. Dimmed because the photograph is atmosphere, not subject.
+        className="object-cover object-[50%_30%] opacity-60"
       />
-      <circle cx="66" cy="24" r="5" className="fill-yellow" />
-    </svg>
+      {/* Flat wash for legibility, then a single vertical fade so the
+          photograph dissolves into the canvas instead of ending on a seam.
+          The only gradient on the page, and it is doing mechanical work. */}
+      <div aria-hidden className="absolute inset-0 bg-canvas/55" />
+      <div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-64 bg-[linear-gradient(to_top,var(--color-canvas),transparent)]"
+      />
+
+      <div className="relative mx-auto flex max-w-3xl flex-col items-center px-4 pt-12 pb-14 text-center sm:px-6 sm:pt-16 sm:pb-20">
+        <span className="flex h-20 w-20 items-center justify-center rounded-full border border-divider bg-surface/70 sm:h-24 sm:w-24">
+          <MountainMark
+            className="h-11 w-11 text-text sm:h-[3.25rem] sm:w-[3.25rem]"
+            title="SAT TOP"
+          />
+        </span>
+
+        <p className="mt-7 inline-flex min-h-8 items-center gap-2 rounded-full border border-divider bg-surface/70 px-4 py-1.5 text-xs text-text-2 sm:text-sm">
+          <MountainMark className="h-3.5 w-3.5 text-text-3" />
+          Founded by mentors who scored 1500+
+        </p>
+
+        <h1 className="mt-6 font-heading text-[2rem] leading-[1.12] font-semibold tracking-tight text-text sm:text-5xl lg:text-6xl">
+          Reach your Summit
+          <MountainMark className="ml-2 inline-block h-[0.62em] w-[0.62em] align-[0.02em] text-yellow" />
+          <br className="hidden sm:block" /> with <span className="text-blue">SAT</span>{" "}
+          <span className="text-yellow">TOP</span> Community.
+        </h1>
+
+        <p className="mt-6 max-w-xl text-base leading-7 text-text-2 sm:text-lg sm:leading-8">
+          {questionCount === null
+            ? "Real Digital SAT questions"
+            : `${questionCount.toLocaleString("en-US")} real Digital SAT questions`}
+          , every one with the official written explanation. Live courses from
+          mentors who scored 1500+, and a community sitting the same exam as
+          you.
+        </p>
+
+        <div className="mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <Link
+            href="/sign-in"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-[2px] bg-yellow px-6 text-base font-semibold text-canvas transition-[filter] hover:brightness-105"
+          >
+            Start practicing free
+            <span aria-hidden>&rarr;</span>
+          </Link>
+          {/* The spec's second button is "See a sample mock". There is no mock
+              exam UI yet, so it points at the strongest thing that is real. */}
+          <a
+            href="#results"
+            className="flex min-h-12 items-center justify-center rounded-[2px] border border-input-border px-6 text-base font-medium text-text transition-colors hover:border-text-3"
+          >
+            See our results
+          </a>
+        </div>
+
+        {/* Concrete local proof, above the fold, before any claim about the
+            product. Every figure here is the same one the Results section
+            reads out of the database. */}
+        <dl className="mt-12 grid w-full max-w-lg grid-cols-3 border-t border-divider pt-6 text-left">
+          <ProofFigure
+            value={stats.studentCount.toLocaleString("en-US")}
+            label="students"
+          />
+          <ProofFigure
+            value={stats.averageScore.toLocaleString("en-US")}
+            label="average score"
+          />
+          <ProofFigure
+            value={`+${stats.averageImprovement}`}
+            label="points gained"
+          />
+        </dl>
+      </div>
+    </section>
   );
 }
 
-export function Hero() {
-  const communityMessage = buildTelegramLink(
-    "Salom! SAT TOP jamoasiga qo'shilmoqchiman.",
-  );
-
+function ProofFigure({ value, label }: { value: string; label: string }) {
   return (
-    <section className="bg-canvas px-6 pt-16 pb-20 sm:px-10 sm:pt-24 sm:pb-28 lg:px-16">
-      <div className="mx-auto max-w-5xl">
-        <MountainMark className="h-14 w-auto text-text sm:h-20" />
-
-        <h1 className="mt-8 max-w-3xl font-heading text-4xl font-semibold leading-[1.1] text-text sm:text-5xl lg:text-6xl">
-          Reach your Summit with SAT TOP Community.
-        </h1>
-
-        <p className="mt-6 max-w-xl text-lg leading-8 text-text-2">
-          Real-exam-style mocks, a built-in calculator, and an SAT community —
-          built for the way you actually study.
-        </p>
-
-        <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">
-          <a
-            href={communityMessage}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-[44px] items-center justify-center rounded-[2px] bg-blue-button px-6 py-3 text-base font-medium text-text hover:brightness-110"
-          >
-            Join the community
-          </a>
-          <a
-            href="#results"
-            className="flex min-h-[44px] items-center justify-center rounded-[2px] border border-divider px-6 py-3 text-base font-medium text-text hover:border-input-border"
-          >
-            See real results
-          </a>
-        </div>
-      </div>
-    </section>
+    <div>
+      <dt className="sr-only">{label}</dt>
+      <dd>
+        <span className="block font-heading text-2xl font-semibold text-text sm:text-3xl">
+          {value}
+        </span>
+        <span className="mt-1 block text-xs text-text-3 sm:text-sm">{label}</span>
+      </dd>
+    </div>
   );
 }

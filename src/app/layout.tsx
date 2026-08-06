@@ -14,10 +14,17 @@ const onest = Onest({
   subsets: ["latin"],
 });
 
+// Site-wide fallback only. The landing page generates its own description
+// from the database - CLAUDE.md forbids hardcoding student statistics in the
+// UI, and a share preview is UI. The previous text here also advertised mocks
+// and a calculator, neither of which exists in the app yet.
 export const metadata: Metadata = {
-  title: "SAT TOP — Reach your Summit",
+  title: {
+    default: "SAT TOP — Reach your Summit",
+    template: "%s · SAT TOP",
+  },
   description:
-    "Real-exam-style Digital SAT mocks, a built-in calculator, and an SAT community for Uzbek students. 15 students, average +111 points.",
+    "Digital SAT practice for Uzbek students: real questions with the official written explanation, live courses, and mentors who scored 1500+.",
 };
 
 const clerkAppearance = {

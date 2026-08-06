@@ -1,178 +1,146 @@
-type IconProps = { className?: string };
+import type { SVGProps } from "react";
+import type { FeaturesSection } from "@/lib/site-content";
 
-function ClockIcon({ className }: IconProps) {
+// Hand-drawn rather than an icon package (CLAUDE.md: no new npm packages) and
+// deliberately specific: a timed test screen, a calendar with a stepped path,
+// a graphing screen with axes and a curve. Generic glyphs on a feature grid
+// are the single clearest tell of a template page.
+const base = {
+  width: 24,
+  height: 24,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.6,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+};
+
+function MockIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className}>
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" />
-      <path
-        d="M12 7v5l3.5 2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg {...base} {...props}>
+      <rect x="3" y="4.5" width="18" height="15" rx="1" />
+      <path d="M3 8.5h18" />
+      <circle cx="17.8" cy="6.5" r="1.1" />
+      <path d="M6.5 12.5h7M6.5 15.5h4" />
     </svg>
   );
 }
 
-function CalculatorIcon({ className }: IconProps) {
+function PlanIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className}>
-      <rect
-        x="4"
-        y="3"
-        width="16"
-        height="18"
-        rx="1"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <path d="M7 7h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <path
-        d="M7 12h.01M11 12h.01M15 12h.01M7 16h.01M11 16h.01M15 16h.01"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
+    <svg {...base} {...props}>
+      <rect x="3.5" y="5" width="17" height="15" rx="1" />
+      <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+      <path d="M7 13h3l2 3.5h5" />
     </svg>
   );
 }
 
-function CommunityIcon({ className }: IconProps) {
+function CourseIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className}>
-      <circle cx="8" cy="9" r="3" stroke="currentColor" strokeWidth="1.6" />
-      <circle cx="16" cy="9" r="3" stroke="currentColor" strokeWidth="1.6" />
-      <path
-        d="M3 20c.5-3.5 2.8-5.5 5-5.5s4.5 2 5 5.5M11 20c.5-3.5 2.8-5.5 5-5.5s4.5 2 5 5.5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
+    <svg {...base} {...props}>
+      <path d="M12 4.5 21 8.5l-9 4-9-4 9-4Z" />
+      <path d="M6.5 10.8V15c0 1.5 2.5 2.8 5.5 2.8s5.5-1.3 5.5-2.8v-4.2" />
+      <path d="M21 8.5v5" />
     </svg>
   );
 }
 
-function RationaleIcon({ className }: IconProps) {
+function GraphingIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className}>
-      <rect
-        x="5"
-        y="3"
-        width="14"
-        height="18"
-        rx="1"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <path
-        d="M8.5 12.5l2 2 4.5-5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg {...base} {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="1" />
+      <path d="M7 16.8V7.8M7 16.8h9.8" />
+      <path d="M8.4 14.6c2 0 2.3-4.6 4.1-4.6s2 2.6 3.5 2.6" />
     </svg>
   );
 }
 
-function SortedTrayIcon({ className }: IconProps) {
+function VocabIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className}>
-      <path
-        d="M4 6h7M4 12h10M4 18h4"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M17 6l3 3-3 3"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg {...base} {...props}>
+      <rect x="2.8" y="5.5" width="10" height="10" rx="1" />
+      <rect x="11.2" y="8.5" width="10" height="10" rx="1" />
+      <path d="M17.4 3.4v2.4M16.2 4.6h2.4" />
     </svg>
   );
 }
 
-function SignalIcon({ className }: IconProps) {
+function MentorIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className}>
-      <path
-        d="M5 18v-3M10 18v-6M15 18v-9M20 18v-12"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
+    <svg {...base} {...props}>
+      <rect x="3" y="4" width="18" height="13" rx="1" />
+      <path d="M8.5 20.5h7" />
+      <circle cx="12" cy="9.2" r="2" />
+      <path d="M8.6 14.2c.5-1.7 1.8-2.7 3.4-2.7s2.9 1 3.4 2.7" />
     </svg>
   );
 }
 
-const FEATURES = [
-  {
-    icon: ClockIcon,
-    title: "Real-exam-style mocks",
-    description:
-      "Full-length, timed mocks that mirror the actual Digital SAT — same structure, same pacing.",
-  },
-  {
-    icon: CalculatorIcon,
-    title: "Built-in calculator",
-    description:
-      "The same calculator you'll use on test day, built into every practice session. No extra app.",
-  },
-  {
-    icon: CommunityIcon,
-    title: "An SAT community",
-    description:
-      "Practice alongside other Uzbek students preparing for the same exam, not alone.",
-  },
-  {
-    icon: RationaleIcon,
-    title: "Official rationales",
-    description:
-      "Every question shows the official written explanation for the correct answer — never an AI guess.",
-  },
-  {
-    icon: SortedTrayIcon,
-    title: "Your mistakes, organized",
-    description:
-      "Every question you miss is grouped by skill, so you know exactly what to drill next.",
-  },
-  {
-    icon: SignalIcon,
-    title: "Built for slow connections",
-    description:
-      "Loads fast on any phone, so a weak connection never costs you practice time.",
-  },
+// Ordered along the spectrum, as the spec asks. Six slots, five palette
+// accents plus the deeper blue-button as the indigo end - every one a design
+// token, no raw hex (CLAUDE.md).
+const ICONS: Record<string, { Icon: (p: SVGProps<SVGSVGElement>) => React.JSX.Element; tone: string }> = {
+  mocks: { Icon: MockIcon, tone: "text-red" },
+  "study-plan": { Icon: PlanIcon, tone: "text-orange" },
+  courses: { Icon: CourseIcon, tone: "text-yellow" },
+  calculator: { Icon: GraphingIcon, tone: "text-green" },
+  vocabulary: { Icon: VocabIcon, tone: "text-blue" },
+  "live-lessons": { Icon: MentorIcon, tone: "text-blue-button" },
+};
+
+const TONE_ORDER = [
+  "text-red",
+  "text-orange",
+  "text-yellow",
+  "text-green",
+  "text-blue",
+  "text-blue-button",
 ];
 
-export function Features() {
+export function Features({ content }: { content: FeaturesSection }) {
   return (
-    <section className="bg-canvas px-6 py-20 sm:px-10 sm:py-28 lg:px-16">
-      <div className="mx-auto max-w-5xl">
-        <p className="font-heading text-sm font-semibold uppercase tracking-wide text-text-3">
-          Features
+    <section id="features" className="bg-canvas px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+      <div className="mx-auto max-w-6xl">
+        <p className="font-heading text-xs font-semibold tracking-[0.18em] text-text-3 uppercase">
+          {content.eyebrow}
         </p>
-        <h2 className="mt-4 max-w-2xl font-heading text-3xl font-semibold leading-tight text-text sm:text-4xl">
-          What you actually get.
+        <h2 className="mt-3 max-w-2xl font-heading text-2xl leading-tight font-semibold tracking-tight text-text sm:text-4xl">
+          {content.heading}
         </h2>
 
-        <div className="mt-12 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2">
-          {FEATURES.map(({ icon: Icon, title, description }) => (
-            <div key={title} className="flex gap-4">
-              <Icon className="h-7 w-7 shrink-0 text-blue" />
-              <div>
-                <h3 className="font-heading text-lg font-semibold text-text">
-                  {title}
-                </h3>
-                <p className="mt-2 text-base leading-7 text-text-2">
-                  {description}
-                </p>
+        {/* A ruled grid, not floating cards. CLAUDE.md puts radius 0 on
+            tables; hairlines read as a specification sheet rather than the
+            usual three-shadowed-boxes feature strip. */}
+        <div className="mt-10 grid border-t border-l border-divider sm:grid-cols-2 lg:grid-cols-3">
+          {content.items.map((feature, i) => {
+            // Admin-added features fall back to a neutral glyph and keep the
+            // spectrum going by position, so the grid never breaks.
+            const { Icon, tone } = ICONS[feature.id] ?? {
+              Icon: MockIcon,
+              tone: TONE_ORDER[i % TONE_ORDER.length],
+            };
+            return (
+              <div
+                key={feature.id}
+                className="border-r border-b border-divider p-5 sm:p-6"
+              >
+                <Icon className={`h-6 w-6 ${tone}`} aria-hidden />
+                <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h3 className="font-heading text-base font-semibold text-text">
+                    {feature.title}
+                  </h3>
+                  {feature.status === "soon" && (
+                    <span className="rounded-[2px] border border-divider px-1.5 py-0.5 text-[0.6875rem] text-text-3">
+                      Coming soon
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-sm leading-6 text-text-2">{feature.body}</p>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

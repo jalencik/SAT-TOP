@@ -19,7 +19,10 @@ export default function TermsPage() {
         <p className="mt-2 text-sm text-text-3">Last updated: August 5, 2026</p>
 
         <div className="mt-10 space-y-10 text-base leading-7 text-text-2">
-          <section>
+          {/* Anchor target for the footer's "Acceptable use" link - this is
+              the clause that covers it, so it lives here rather than in a
+              fourth legal page saying the same thing. */}
+          <section id="acceptable-use">
             <h2 className="font-heading text-xl font-semibold text-text">
               1. Using SAT TOP
             </h2>

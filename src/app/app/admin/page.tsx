@@ -17,7 +17,25 @@ export default async function AdminOverviewPage() {
       <h1 className="font-heading text-2xl text-text">Admin</h1>
       <p className="mt-1 text-text-2">Manage students, answer questions, and keep an eye on reported issues.</p>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <Link
+        href="/app/admin/content"
+        className="mt-6 flex items-center justify-between gap-4 rounded-[2px] border border-divider bg-surface p-5 hover:border-blue"
+      >
+        <span>
+          <span className="block text-sm text-text-2">Landing page</span>
+          <span className="mt-0.5 block font-heading text-lg text-text">
+            Teachers, results, courses and prices
+          </span>
+          <span className="mt-0.5 block text-xs text-text-3">
+            Edit what visitors read before they sign up
+          </span>
+        </span>
+        <span aria-hidden className="shrink-0 text-text-3">
+          &rarr;
+        </span>
+      </Link>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <Card
           href="/app/admin/accounts"
           title="Accounts"
