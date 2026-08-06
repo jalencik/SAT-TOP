@@ -69,6 +69,48 @@ export default async function AppHomePage() {
           : `${stats.totalAnswered.toLocaleString("en-US")} question${stats.totalAnswered === 1 ? "" : "s"} answered so far. Keep going.`}
       </p>
 
+      {/* One tap from opening the app to a question. Before this, a returning
+          student walked three screens - dashboard, section, filter tree - and
+          two of those were decisions they may not be equipped to make. The
+          section is the one they last answered in, so the app remembers where
+          they were rather than asking again.
+
+          Falls back to Reading & Writing for a student with no history: that is
+          the order the Digital SAT itself is sat in, which makes it a real
+          default rather than an arbitrary pick between the two.
+
+          `status=unanswered` is dropped once a section is finished, otherwise
+          the practice screen would greet them with "No questions match this
+          filter" - a dead end reached by pressing the app's primary button. */}
+      {(() => {
+        const section = stats.resumeSection ?? "rw";
+        const progress = stats.sections.find((s) => s.section === section);
+        const hasUnanswered = !progress || progress.solved < progress.total;
+        const href = `/app/question-bank/${section}/practice${hasUnanswered ? "?status=unanswered" : ""}`;
+        return (
+          <Link
+            href={href}
+            className="mt-6 flex min-h-11 items-center justify-between gap-3 rounded-[2px] bg-blue-button px-5 py-3.5 text-on-accent hover:brightness-110"
+          >
+            <span className="flex flex-col">
+              <span className="font-medium">
+                {stats.resumeSection ? `Continue ${SECTION_LABEL[section]}` : "Start practising"}
+              </span>
+              <span className="text-xs opacity-80">
+                {stats.resumeSection
+                  ? hasUnanswered
+                    ? "Next question you have not answered"
+                    : "Every question answered — go again"
+                  : `${SECTION_LABEL[section]} first, the way the exam is sat`}
+              </span>
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-lg">
+              →
+            </span>
+          </Link>
+        );
+      })()}
+
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <StreakCard
           streakDays={stats.streakDays}
