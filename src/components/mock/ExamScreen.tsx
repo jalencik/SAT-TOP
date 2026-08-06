@@ -12,6 +12,7 @@ import {
 import { useExamAutosave } from "@/lib/exam-autosave";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { TimerIcon } from "@/components/app/icons";
+import { ExamResults } from "@/components/mock/ExamResults";
 
 // The mock exam runtime.
 //
@@ -216,19 +217,25 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   if (state.phase === "complete") {
     return (
       <Shell>
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-10">
           <p className="font-heading text-2xl text-text">Exam complete</p>
-          <p className="text-sm text-text-2">
+          <p className="mt-1 text-sm text-text-2">
             You finished {state.mockTitle}.
             {state.status === "expired" && " Time ran out on the final module."}
           </p>
-          <p className="max-w-sm text-sm text-text-3">
-            Your score breakdown and the official explanation for every question are coming in the
-            next step.
+
+          <div className="mt-6">
+            <ExamResults finished={state.finished} />
+          </div>
+
+          <p className="mt-6 max-w-sm text-center text-xs text-text-3">
+            A domain/skill breakdown and the official explanation for every question are coming in a
+            later step.
           </p>
+
           <Link
             href="/app/mocks"
-            className="mt-2 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text"
+            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-text"
           >
             Back to mocks
           </Link>
