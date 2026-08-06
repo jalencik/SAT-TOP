@@ -2,20 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { requireAdmin } from "@/lib/require-admin";
 
 // Every action here is reachable directly as a server-action endpoint, not
-// just through the /app/admin layout's page guard - so each one re-checks
-// the role itself instead of trusting the caller came through admin UI.
-async function requireAdmin(): Promise<string> {
-  const userId = await getCurrentUserId();
-  const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
-  if (error) throw error;
-  if (data?.role !== "admin") throw new Error("Admin access required");
-  return userId;
-}
+// just through the /app/admin layout's page guard - so each one re-checks the
+// role itself instead of trusting the caller came through admin UI. The check
+// lives in @/lib/require-admin because it cannot be exported from a
+// "use server" file without becoming an endpoint of its own.
 
 export type AdminAccount = {
   id: string;

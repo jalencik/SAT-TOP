@@ -1,0 +1,121 @@
+"use client";
+
+import { useState } from "react";
+import type { StudentResult } from "@/lib/site-content";
+
+const SAT_TOTAL_MAX = 1600;
+// Each SAT section is scored 200-800, so a bar drawn from zero would make a
+// 200 (the floor) look like a quarter of a perfect score. Bars run across the
+// range a student can actually move within.
+const SECTION_MIN = 200;
+const SECTION_MAX = 800;
+
+function sectionPercent(score: number): number {
+  const clamped = Math.min(Math.max(score, SECTION_MIN), SECTION_MAX);
+  return ((clamped - SECTION_MIN) / (SECTION_MAX - SECTION_MIN)) * 100;
+}
+
+/**
+ * The spec's results panel: a grid of every published score, and a report for
+ * whichever one the student taps. Rendered only when there are real students
+ * to show - the empty case is handled by the section around it.
+ */
+export function ScoreExplorer({ students }: { students: StudentResult[] }) {
+  const [selectedId, setSelectedId] = useState(students[0].id);
+  const selected = students.find((s) => s.id === selectedId) ?? students[0];
+
+  return (
+    <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10">
+      <div>
+        <div
+          role="group"
+          aria-label="Published student scores"
+          className="grid grid-cols-2 border-t border-l border-divider sm:grid-cols-3"
+        >
+          {students.map((student) => {
+            const active = student.id === selected.id;
+            return (
+              <button
+                key={student.id}
+                type="button"
+                onClick={() => setSelectedId(student.id)}
+                aria-pressed={active}
+                className={`min-h-16 border-r border-b border-divider px-3 py-3 text-left transition-colors ${
+                  active ? "bg-surface" : "hover:bg-surface/60"
+                }`}
+              >
+                <span
+                  className={`block font-heading text-lg font-semibold ${
+                    active ? "text-blue" : "text-text"
+                  }`}
+                >
+                  {student.total.toLocaleString("en-US")}
+                </span>
+                <span className="mt-0.5 block truncate text-xs text-text-2">
+                  {student.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        {selected.story !== "" && (
+          <figure className="border-l-2 border-blue bg-surface px-5 py-4">
+            <blockquote className="text-sm leading-6 text-text-2">
+              {selected.story}
+            </blockquote>
+            <figcaption className="mt-3 text-xs text-text-3">
+              {selected.name}
+            </figcaption>
+          </figure>
+        )}
+
+        {/* Deliberately not a facsimile of the College Board report in the
+            spec's reference screenshot - same information, our own styling.
+            Reproducing their marks is a trademark exposure the founder
+            specifically asked us to think about. */}
+        <div className="border border-divider bg-surface p-5 sm:p-6">
+          <div className="flex items-baseline justify-between gap-3 border-b border-divider pb-3">
+            <span className="font-heading text-xs font-semibold tracking-[0.18em] text-text-3 uppercase">
+              Score report
+            </span>
+            <span className="truncate text-sm text-text-2">{selected.name}</span>
+          </div>
+
+          <p className="mt-5 flex items-baseline gap-2">
+            <span className="font-heading text-4xl font-semibold text-text sm:text-5xl">
+              {selected.total.toLocaleString("en-US")}
+            </span>
+            <span className="text-sm text-text-3">/ {SAT_TOTAL_MAX}</span>
+          </p>
+
+          <dl className="mt-6 space-y-5">
+            <SectionBar label="Reading &amp; Writing" score={selected.ebrw} />
+            <SectionBar label="Math" score={selected.math} />
+          </dl>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SectionBar({ label, score }: { label: string; score: number }) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <dt className="text-sm text-text-2">{label}</dt>
+        <dd className="font-heading text-lg font-semibold text-text">
+          {score.toLocaleString("en-US")}
+        </dd>
+      </div>
+      <div className="mt-2 h-1.5 w-full bg-canvas">
+        <div className="h-1.5 bg-blue" style={{ width: `${sectionPercent(score)}%` }} />
+      </div>
+      <p className="mt-1 text-[0.6875rem] text-text-3">
+        {SECTION_MIN}&ndash;{SECTION_MAX} scale
+      </p>
+    </div>
+  );
+}
