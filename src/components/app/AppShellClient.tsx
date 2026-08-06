@@ -21,7 +21,14 @@ export function AppShellClient({
   return (
     // The shell owns the viewport height and only the main column scrolls, so
     // the sidebar can never drift down the page behind a long math question.
-    <div className="flex h-screen overflow-hidden">
+    //
+    // h-dvh, not h-screen: h-screen is 100vh, which on Android Chrome is the
+    // height the page WOULD have with the URL bar hidden. The URL bar is drawn
+    // on top of that, so the last ~56px of the shell sits underneath it - and
+    // because this same element is overflow-hidden there is nothing to scroll
+    // to reach it. That put the pinned mobile bottom bar out of reach. 100dvh
+    // tracks the viewport that is actually visible right now.
+    <div className="flex h-dvh overflow-hidden">
       <Sidebar
         isAdmin={isAdmin}
         profileName={profileName}

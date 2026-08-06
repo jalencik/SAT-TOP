@@ -20,24 +20,43 @@ export default async function VocabularyPage({
           Add a word you ran into while practising.
         </p>
 
+        {/* Every field carries a real <label>, not just a placeholder. A
+            placeholder disappears the moment you type, so a student writing in
+            their second language loses the only clue about what the box was
+            for - worst on the definition field, where they are mid-sentence. */}
         <form action={addWord} className="mt-3 flex flex-col gap-3">
-          <input
-            name="word"
-            required
-            placeholder="Word"
-            className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
-          />
-          <input
-            name="definition"
-            required
-            placeholder="Definition"
-            className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
-          />
-          <input
-            name="example"
-            placeholder="Example sentence (optional)"
-            className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
-          />
+          <div className="flex flex-col gap-1">
+            <label htmlFor="vocab-word" className="text-sm text-text-2">
+              Word
+            </label>
+            <input
+              id="vocab-word"
+              name="word"
+              required
+              className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="vocab-definition" className="text-sm text-text-2">
+              Definition
+            </label>
+            <input
+              id="vocab-definition"
+              name="definition"
+              required
+              className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="vocab-example" className="text-sm text-text-2">
+              Example sentence <span className="text-text-3">(optional)</span>
+            </label>
+            <input
+              id="vocab-example"
+              name="example"
+              className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
+            />
+          </div>
           <button
             type="submit"
             className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
@@ -61,12 +80,16 @@ export default async function VocabularyPage({
           {totalCount} word{totalCount === 1 ? "" : "s"} saved
         </p>
 
-        <form className="mt-3">
+        <form className="mt-3 flex flex-col gap-1">
+          <label htmlFor="vocab-search" className="text-sm text-text-2">
+            Search your words
+          </label>
           <input
+            id="vocab-search"
             type="search"
             name="q"
             defaultValue={q ?? ""}
-            placeholder="Search your words"
+            placeholder="Type part of a word"
             className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
           />
         </form>

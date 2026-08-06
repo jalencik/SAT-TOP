@@ -384,7 +384,11 @@ export function QuestionScreen({
         <div className="flex items-center gap-3">
           <Link
             href={returnHref}
-            className="flex min-h-11 items-center gap-1.5 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
+            aria-label="Back to the question list"
+            // min-w-11: below sm the label is hidden and only the 16px arrow
+            // remains, which left the escape hatch out of a practice session
+            // at 41.6px wide - under the 44px floor.
+            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
           >
             <ArrowLeftIcon className="h-4 w-4" />
             <span className="hidden sm:inline">Back</span>
@@ -536,24 +540,32 @@ export function QuestionScreen({
         <p className="mt-6 text-[11px] text-text-3">Question ID {question.id.slice(0, 8)}</p>
       </QuestionBody>
 
-      {/* bottom bar */}
-      <div className="relative flex min-h-14 shrink-0 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
+      {/* bottom bar - the full desktop row needs ~408px of content and a 375px
+          phone only offers 343px, so it used to overflow into a sideways
+          scroll and Check, the most-pressed control in the app, was the thing
+          that got clipped. On phones Previous collapses to its arrow, the
+          navigator drops its icon, paddings tighten, and every control on the
+          right is shrink-0 so Check can never be the one that gives way.
+          Everything stays >=44x44. */}
+      <div className="relative flex min-h-14 shrink-0 items-center justify-between gap-1.5 border-t border-divider bg-canvas px-2 sm:gap-2 sm:px-4">
         <button
           onClick={() => goTo(index - 1)}
           disabled={index === 0}
-          className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 disabled:opacity-40"
+          aria-label="Previous question"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 disabled:opacity-40 sm:px-4"
         >
-          Previous
+          <ArrowLeftIcon className="h-4 w-4 sm:hidden" />
+          <span className="hidden sm:inline">Previous</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           {/* Position in the set, and the way into the full question list. */}
           <button
             onClick={() => setNavOpen(true)}
-            className="flex min-h-11 items-center gap-2 rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue"
+            className="flex min-h-11 items-center gap-2 rounded-[2px] border border-divider px-2 text-sm text-text hover:border-blue sm:px-4"
           >
-            <ListIcon className="h-4 w-4 text-text-3" />
-            <span className="font-medium">
+            <ListIcon className="hidden h-4 w-4 text-text-3 sm:block" />
+            <span className="whitespace-nowrap font-medium">
               {index + 1} <span className="text-text-3">of</span> {questionIds.length}
             </span>
           </button>
@@ -565,25 +577,25 @@ export function QuestionScreen({
               onClick={() => setVocabOpen(true)}
               aria-label="Add a word to your vocabulary"
               title="Add a word to your vocabulary"
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider text-text-3 hover:text-text"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider text-text-3 hover:text-text"
             >
               <VocabIcon />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {!checked && (
             <button
               onClick={handleAdvance}
-              className="min-h-11 rounded-[2px] px-3 text-sm text-text-3 hover:text-text"
+              className="min-h-11 min-w-11 shrink-0 rounded-[2px] px-2 text-sm text-text-3 hover:text-text sm:px-3"
             >
               {isLast ? "Finish" : "Skip"}
             </button>
           )}
           <button
             onClick={checked ? handleAdvance : handleCheck}
-            className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+            className="min-h-11 shrink-0 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent sm:px-6"
           >
             {checked ? (isLast ? "Finish" : "Next") : "Check"}
           </button>

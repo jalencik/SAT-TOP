@@ -47,6 +47,7 @@ export function AccountRow({ account }: { account: AdminAccount }) {
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
+              aria-label="Student name"
               placeholder="Student name"
               className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text"
             />
@@ -103,7 +104,11 @@ export function AccountRow({ account }: { account: AdminAccount }) {
               type="date"
               value={examDate}
               onChange={(e) => setExamDate(e.target.value)}
-              className="min-h-9 rounded-[2px] border border-input-border bg-canvas px-2 text-xs text-text"
+              // The Field wrapper in this file is a <div><p>, not the <label>
+              // that the identically named component in ContentFields renders,
+              // so this input has no implicit label to inherit.
+              aria-label="Exam date"
+              className="min-h-11 rounded-[2px] border border-input-border bg-canvas px-2 text-xs text-text"
             />
           ) : (
             shortDate(account.examDate)

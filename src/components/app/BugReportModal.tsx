@@ -24,7 +24,10 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
 
   if (!open) return null;
 
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
+  // Typed to HTMLElement rather than a specific tag: the dropzone is a <label>
+  // so that the file input keeps a real accessible name and stays reachable by
+  // keyboard, and the handler should not care which element it is attached to.
+  function handleDrop(e: DragEvent<HTMLElement>) {
     e.preventDefault();
     const dropped = e.dataTransfer.files?.[0];
     if (dropped) setFile(dropped);
@@ -72,13 +75,19 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
           </div>
         ) : (
           <form action={handleSubmit} className="flex flex-col gap-4">
-            <textarea
-              name="description"
-              required
-              placeholder="What went wrong?"
-              rows={4}
-              className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
-            />
+            <div className="flex flex-col gap-1">
+              <label htmlFor="bug-report-description" className="text-sm text-text-2">
+                What went wrong?
+              </label>
+              <textarea
+                id="bug-report-description"
+                name="description"
+                required
+                placeholder="The answer choices overlapped the Check button…"
+                rows={4}
+                className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
+              />
+            </div>
 
             <div>
               <p className="mb-2 text-sm text-text-2">How urgent is this?</p>
@@ -100,21 +109,28 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
               </div>
             </div>
 
-            <div
+            {/* A <label>, not a click-handling <div>. The dropzone used to be a
+                bare div with onClick while the input was display:none, so the
+                whole screenshot attachment was absent from the accessibility
+                tree and unreachable by keyboard - there was no way to attach a
+                file without a mouse. A label activates its input natively, and
+                sr-only hides the input visually while keeping it focusable. */}
+            <label
+              htmlFor="bug-report-file"
               onDrop={handleDrop}
               onDragOver={(e) => e.preventDefault()}
-              onClick={() => fileInputRef.current?.click()}
-              className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-[2px] border border-dashed border-input-border p-4 text-center text-sm text-text-2"
+              className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-[2px] border border-dashed border-input-border p-4 text-center text-sm text-text-2 focus-within:border-blue"
             >
               {file ? file.name : "Drag a screenshot here, or click to choose a file"}
               <input
+                id="bug-report-file"
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
-            </div>
+            </label>
 
             {state === "error" && <p className="text-sm text-red">{errorMsg}</p>}
 

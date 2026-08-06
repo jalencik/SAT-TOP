@@ -238,9 +238,16 @@ export function QuestionBody({
                 revealAnswer !== null ? communityStats?.find((s) => s.choice === choice.label) : undefined;
               return (
                 <li key={choice.label} className="flex items-center gap-2">
+                  {/* Selection used to be carried by border colour alone, so a
+                      screen reader announced the answer the student picked
+                      exactly like the three they rejected. Deliberately
+                      aria-pressed rather than role="radio": radios claim the
+                      arrow keys, and this screen already uses ArrowLeft/Right
+                      to move between questions. */}
                   <button
                     disabled={locked || isElim}
                     onClick={() => onPick(choice.label)}
+                    aria-pressed={isSelected}
                     className={`flex min-h-11 flex-1 items-start gap-3 rounded-[2px] border px-3 py-2 text-left text-sm transition-colors ${
                       isCorrectChoice
                         ? "border-green bg-green/10 text-text"
@@ -280,13 +287,18 @@ export function QuestionBody({
         )}
 
         {question.questionType === "spr" && (
-          <div className="mt-5">
+          <div className="mt-5 flex flex-col gap-1">
+            <label htmlFor="spr-answer" className="text-sm text-text-2">
+              Your answer
+            </label>
             <input
+              id="spr-answer"
               type="text"
+              inputMode="text"
+              autoComplete="off"
               value={sprValue}
               disabled={locked}
               onChange={(e) => onSprChange(e.target.value)}
-              placeholder="Enter your answer"
               className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-surface px-3 text-text placeholder:text-text-3"
             />
           </div>

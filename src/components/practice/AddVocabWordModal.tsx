@@ -48,11 +48,14 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
           <p className="py-4 text-center text-text">Added to your vocabulary.</p>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <label htmlFor="add-vocab-word" className="text-sm text-text-2">
+              The word you didn&apos;t understand
+            </label>
             <input
+              id="add-vocab-word"
               autoFocus
               value={word}
               onChange={(e) => setWord(e.target.value)}
-              placeholder="Type the word you didn't understand"
               className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
             />
             <button

@@ -67,7 +67,11 @@ export function MessageThread({
       </ul>
 
       <form onSubmit={handleSend} className="mt-6 flex flex-col gap-2">
+        <label htmlFor="thread-reply" className="text-sm text-text-2">
+          {viewerIsAdmin ? "Your reply" : "Your message"}
+        </label>
         <textarea
+          id="thread-reply"
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
