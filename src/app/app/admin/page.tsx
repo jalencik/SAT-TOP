@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { listAccounts, listBugReports } from "@/lib/admin";
 import { listAllThreads } from "@/lib/support";
+import { getCourses } from "@/lib/courses";
 
 export default async function AdminOverviewPage() {
-  const [accounts, reports, threads] = await Promise.all([
+  const [accounts, reports, threads, courses] = await Promise.all([
     listAccounts(),
     listBugReports(),
     listAllThreads(),
+    getCourses(),
   ]);
   const openReports = reports.filter((r) => r.status === "open").length;
   const openThreads = threads.filter((t) => t.status === "open").length;
@@ -17,7 +19,7 @@ export default async function AdminOverviewPage() {
       <h1 className="font-heading text-2xl text-text">Admin</h1>
       <p className="mt-1 text-text-2">Manage students, answer questions, and keep an eye on reported issues.</p>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card
           href="/app/admin/accounts"
           title="Accounts"
@@ -37,6 +39,12 @@ export default async function AdminOverviewPage() {
           value={openReports}
           note={`open of ${reports.length}`}
           highlight={openReports > 0}
+        />
+        <Card
+          href="/app/admin/courses"
+          title="Video courses"
+          value={courses.length}
+          note={courses.length === 0 ? "none published yet" : "on the Courses page"}
         />
       </div>
     </div>
