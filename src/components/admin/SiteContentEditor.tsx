@@ -7,17 +7,17 @@ import {
   saveCoursesSection,
   saveFeaturesSection,
 } from "@/lib/site-content-admin";
-import {
-  formatUzs,
-  type Course,
-  type CoursesSection,
-  type Feature,
-  type FeaturesSection,
-  type ResultsSection,
-  type SiteContent,
-  type StudentResult,
-  type Teacher,
-  type TeachersSection,
+import { formatUzs } from "@/lib/site-content-format";
+import type {
+  Course,
+  CoursesSection,
+  Feature,
+  FeaturesSection,
+  ResultsSection,
+  SiteContent,
+  StudentResult,
+  Teacher,
+  TeachersSection,
 } from "@/lib/site-content";
 import {
   EntryCard,

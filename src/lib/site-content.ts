@@ -569,17 +569,8 @@ export function normalizeSection<K extends SectionKey>(
 // Formatting shared by the public page and the admin screens
 // ---------------------------------------------------------------------------
 
-/**
- * 1400000 -> "1 400 000 so'm". Uzbek convention groups with spaces and shows
- * no decimals. ru-RU already groups with a non-breaking space, which is what
- * we want - it stops a price wrapping mid-number on a narrow phone.
- */
-export function formatUzs(amount: number): string {
-  return `${amount.toLocaleString("ru-RU")} so'm`;
-}
-
-/** How far above the benchmark our average sits, e.g. 36 for "+36%". */
-export function percentAboveBenchmark(average: number, benchmark: number): number {
-  if (benchmark <= 0) return 0;
-  return Math.round(((average - benchmark) / benchmark) * 100);
-}
+// formatUzs and percentAboveBenchmark moved to site-content-format.ts: they
+// are pure, and the admin editor is a client component, so importing them from
+// this module dragged the service-role Supabase client into the browser
+// bundle. Re-exported here so existing server-side importers keep working.
+export { formatUzs, percentAboveBenchmark } from "@/lib/site-content-format";
