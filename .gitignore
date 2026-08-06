@@ -45,3 +45,6 @@ next-env.d.ts
 # Supabase, never committed here.
 *.pdf
 /questions/
+
+# Landing page spec PDF is a large local reference, not source code
+LANDING-PAGE-SPEC.pdf
