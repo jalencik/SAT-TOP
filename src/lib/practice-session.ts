@@ -3,6 +3,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { isAnswerCorrect } from "@/lib/answer-check";
 import type { Section } from "@/lib/practice";
 
 export type Choice = { label: string; html: string };
@@ -118,12 +119,6 @@ export async function getQuestionWithAttempt(
       saved: a?.saved ?? false,
     },
   };
-}
-
-function isAnswerCorrect(questionType: "mcq" | "spr", given: string, correctAnswer: string): boolean {
-  if (questionType === "mcq") return given.trim().toUpperCase() === correctAnswer.trim().toUpperCase();
-  const accepted = correctAnswer.split(" or ").map((s) => s.trim().toLowerCase());
-  return accepted.includes(given.trim().toLowerCase());
 }
 
 // Writes the instant an answer is picked - never held in memory until submit

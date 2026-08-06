@@ -10,15 +10,15 @@ import {
   type QuestionData,
   type AttemptState,
 } from "@/lib/practice-session";
+import { isAnswerCorrect } from "@/lib/answer-check";
 import { MountainIcon, TimerIcon, SavedIcon, VocabIcon, ListIcon, ArrowLeftIcon } from "@/components/app/icons";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
+import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
 import { QuestionChips } from "@/components/practice/QuestionChips";
-
-const CHOICE_KEYS = ["a", "b", "c", "d", "e"];
 
 function formatTime(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
@@ -118,8 +118,7 @@ export function QuestionScreen({
       recordResult(question, isCorrect);
     } else {
       if (!pendingChoice) return;
-      const isCorrect = pendingChoice.trim().toUpperCase() === question.correctAnswer.trim().toUpperCase();
-      recordResult(question, isCorrect);
+      recordResult(question, isAnswerCorrect("mcq", pendingChoice, question.correctAnswer));
     }
     setChecked(true);
   }
@@ -248,7 +247,6 @@ export function QuestionScreen({
     );
   }
 
-  const isRw = question.section === "rw" && question.stimulusHtml;
   const answeredCorrectly = checked && attempt.isCorrect;
   const progressPercent = Math.round(((index + 1) / questionIds.length) * 100);
 
@@ -326,16 +324,20 @@ export function QuestionScreen({
         />
       </div>
 
-      {/* body */}
-      <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${isRw ? "md:flex-row md:divide-x md:divide-divider" : ""}`}>
-        {isRw && (
-          <div className="flex-1 px-6 py-6 md:w-1/2">
-            <div className="prose-question" dangerouslySetInnerHTML={{ __html: question.stimulusHtml! }} />
-          </div>
-        )}
-        <div className={`flex-1 px-6 py-6 pb-24 ${isRw ? "md:w-1/2" : "mx-auto w-full max-w-2xl"}`}>
-          {/* Identity of the question sits in its own panel above the question
-              rather than trailing under the answer as a stray line of text. */}
+      {/* body - the shared renderer, the same one the mock exam draws through */}
+      <QuestionBody
+        question={question}
+        selectedChoice={pendingChoice}
+        sprValue={sprValue}
+        eliminated={eliminated}
+        locked={checked}
+        revealAnswer={checked ? question.correctAnswer : null}
+        onPick={handlePick}
+        onSprChange={setSprValue}
+        onToggleEliminate={toggleEliminate}
+        beforeStem={
+          // Identity of the question sits in its own panel above the stem
+          // rather than trailing under the answer as a stray line of text.
           <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
             <QuestionChips
               section={question.section}
@@ -344,111 +346,50 @@ export function QuestionScreen({
               difficulty={question.difficulty}
             />
           </div>
-          <div className="flex items-start justify-between gap-3">
-            <div className="prose-question flex-1" dangerouslySetInnerHTML={{ __html: question.stemHtml }} />
+        }
+        stemAside={
+          <button
+            onClick={toggleSave}
+            className="min-h-11 min-w-11 shrink-0 text-text-3 hover:text-yellow"
+            aria-label={attempt.saved ? "Remove from saved" : "Save question"}
+            aria-pressed={attempt.saved}
+          >
+            <SavedIcon className={attempt.saved ? "text-yellow" : ""} />
+          </button>
+        }
+      >
+        {checked && (
+          <div
+            className={`animate-rise mt-5 flex items-center gap-2 rounded-[2px] border px-4 py-3 ${
+              answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
+            }`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
+              {answeredCorrectly ? "Correct" : "Not quite"}
+            </span>
+            {!answeredCorrectly && (
+              <span className="text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
+            )}
             <button
-              onClick={toggleSave}
-              className="min-h-11 min-w-11 shrink-0 text-text-3 hover:text-yellow"
-              aria-label={attempt.saved ? "Remove from saved" : "Save question"}
-              aria-pressed={attempt.saved}
+              onClick={handleTryAgain}
+              className="ml-auto min-h-11 shrink-0 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
             >
-              <SavedIcon className={attempt.saved ? "text-yellow" : ""} />
+              Try again
             </button>
           </div>
+        )}
 
-          {question.questionType === "mcq" && question.choices && (
-            <ul className="mt-5 flex flex-col gap-2">
-              {question.choices.map((choice, i) => {
-                const isSelected = pendingChoice === choice.label;
-                const isElim = eliminated.has(choice.label);
-                const isCorrectChoice = checked && choice.label === question.correctAnswer;
-                const isWrongPick = checked && isSelected && choice.label !== question.correctAnswer;
-                return (
-                  <li key={choice.label} className="flex items-center gap-2">
-                    <button
-                      disabled={checked || isElim}
-                      onClick={() => handlePick(choice.label)}
-                      className={`flex min-h-11 flex-1 items-start gap-3 rounded-[2px] border px-3 py-2 text-left text-sm transition-colors ${
-                        isCorrectChoice
-                          ? "border-green bg-green/10 text-text"
-                          : isWrongPick
-                            ? "border-red bg-red/10 text-text"
-                            : isSelected
-                              ? "border-blue bg-blue/5 text-text"
-                              : "border-divider text-text-2 hover:border-input-border"
-                      } ${isElim ? "opacity-40" : ""}`}
-                    >
-                      <span className="font-medium">{choice.label}</span>
-                      <span className="prose-question" dangerouslySetInnerHTML={{ __html: choice.html }} />
-                      <span className="ml-auto hidden shrink-0 self-center text-[10px] text-text-3 sm:inline">
-                        {CHOICE_KEYS[i]?.toUpperCase()}
-                      </span>
-                    </button>
-                    {!checked && (
-                      <button
-                        onClick={() => toggleEliminate(choice.label)}
-                        aria-label={
-                          isElim ? `Restore choice ${choice.label}` : `Cross out choice ${choice.label}`
-                        }
-                        className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border text-xs ${
-                          isElim ? "border-blue bg-blue text-text" : "border-divider text-text-3"
-                        }`}
-                      >
-                        {isElim ? "Undo" : `${choice.label}̶`}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+        {checked && (
+          <div className="animate-rise mt-4 rounded-[2px] border border-divider bg-surface p-4">
+            <p className="mb-2 text-sm font-medium text-text-2">Explanation</p>
+            <div className="prose-question" dangerouslySetInnerHTML={{ __html: question.rationaleHtml }} />
+          </div>
+        )}
 
-          {question.questionType === "spr" && (
-            <div className="mt-5">
-              <input
-                type="text"
-                value={sprValue}
-                disabled={checked}
-                onChange={(e) => setSprValue(e.target.value)}
-                placeholder="Enter your answer"
-                className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-surface px-3 text-text placeholder:text-text-3"
-              />
-            </div>
-          )}
-
-          {checked && (
-            <div
-              className={`animate-rise mt-5 flex items-center gap-2 rounded-[2px] border px-4 py-3 ${
-                answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
-              }`}
-              role="status"
-              aria-live="polite"
-            >
-              <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-                {answeredCorrectly ? "Correct" : "Not quite"}
-              </span>
-              {!answeredCorrectly && (
-                <span className="text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
-              )}
-              <button
-                onClick={handleTryAgain}
-                className="ml-auto min-h-11 shrink-0 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
-              >
-                Try again
-              </button>
-            </div>
-          )}
-
-          {checked && (
-            <div className="animate-rise mt-4 rounded-[2px] border border-divider bg-surface p-4">
-              <p className="mb-2 text-sm font-medium text-text-2">Explanation</p>
-              <div className="prose-question" dangerouslySetInnerHTML={{ __html: question.rationaleHtml }} />
-            </div>
-          )}
-
-          <p className="mt-6 text-[11px] text-text-3">Question ID {question.id.slice(0, 8)}</p>
-        </div>
-      </div>
+        <p className="mt-6 text-[11px] text-text-3">Question ID {question.id.slice(0, 8)}</p>
+      </QuestionBody>
 
       {/* bottom bar */}
       <div className="relative flex min-h-14 shrink-0 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
