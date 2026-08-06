@@ -1,0 +1,30 @@
+# Netlify build configuration.
+#
+# The Next.js plugin is what turns the App Router build into Netlify functions;
+# without it the server-rendered routes (every /app page, every server action)
+# 404 in production.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+[build.environment]
+  # Next 16 requires Node 20+. Netlify's default image can lag behind, and a
+  # mismatch here fails the build with an unhelpful syntax error.
+  NODE_VERSION = "20"
+  # next.config.ts caps pre-render workers at 2 because this project's dev
+  # machine has ~1 GB free RAM and the build died with heap-out-of-memory.
+  # Netlify's build container has far more, so let it use more workers.
+  SAT_BUILD_WORKERS = "4"
+
+# Security headers. The app has no third-party embeds beyond Clerk, Supabase,
+# Groq (server-side only) and YouTube course videos, so these are safe defaults.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
