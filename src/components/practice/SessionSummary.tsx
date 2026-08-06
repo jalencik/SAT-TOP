@@ -44,11 +44,23 @@ export function SessionSummary({
   totalQuestions,
   returnHref,
   onPracticeAgain,
+  sessionNumber,
+  continueHref = null,
+  reusingAnswered = false,
+  remainingUnseen = 0,
 }: {
   results: SessionResult[];
   totalQuestions: number;
   returnHref: string;
   onPracticeAgain: () => void;
+  // Absent when this screen is reached from Saved or Mistakes, where there is
+  // no "next session" to continue into - those fall back to replaying the set.
+  sessionNumber?: number;
+  continueHref?: string | null;
+  reusingAnswered?: boolean;
+  // Size of the unseen pool when this session was drawn, so Continue can say
+  // how much is genuinely left rather than just "next set".
+  remainingUnseen?: number;
 }) {
   const answered = results.length;
   const correct = results.filter((r) => r.correct).length;
@@ -68,6 +80,20 @@ export function SessionSummary({
     .filter(([, s]) => s.wrong > 0)
     .sort((a, b) => b[1].wrong - a[1].wrong)
     .slice(0, 4);
+
+  // Strongest is "no mistakes at all", not "a high percentage". With 25
+  // questions spread over many skills each one has only a handful of
+  // attempts, and a percentage rule would let the same skill appear as both a
+  // strength and a weakness in the same list - which reads as nonsense to a
+  // student. Clean sweeps cannot overlap with weakSkills by construction.
+  const strongSkills = [...bySkill.entries()]
+    .filter(([, s]) => s.wrong === 0)
+    .sort((a, b) => b[1].total - a[1].total)
+    .slice(0, 4);
+
+  // remainingUnseen was measured when this session was drawn, before these
+  // questions were answered, so the ones just done have to come off it.
+  const unseenLeft = Math.max(0, remainingUnseen - answered);
 
   const offset = CIRCUMFERENCE * (1 - accuracy / 100);
 
@@ -99,7 +125,18 @@ export function SessionSummary({
             </div>
           </div>
 
-          <h1 className="animate-rise mt-5 font-heading text-2xl text-text" style={{ animationDelay: "120ms" }}>
+          {sessionNumber !== undefined && (
+            <p
+              className="animate-rise mt-5 text-xs uppercase tracking-widest text-text-3"
+              style={{ animationDelay: "100ms" }}
+            >
+              Session {sessionNumber} complete
+            </p>
+          )}
+          <h1
+            className={`animate-rise font-heading text-2xl text-text ${sessionNumber === undefined ? "mt-5" : "mt-1"}`}
+            style={{ animationDelay: "120ms" }}
+          >
             {title}
           </h1>
           <p
@@ -122,8 +159,27 @@ export function SessionSummary({
           </p>
         )}
 
+        {strongSkills.length > 0 && (
+          <div className="animate-rise mt-8" style={{ animationDelay: "340ms" }}>
+            <p className="mb-2 text-sm font-medium text-text-2">What you had clean</p>
+            <ul className="flex flex-col gap-2">
+              {strongSkills.map(([skill, stat]) => (
+                <li
+                  key={skill}
+                  className="flex items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface px-4 py-3"
+                >
+                  <span className="text-sm text-text">{skill}</span>
+                  <span className="shrink-0 text-xs text-green">
+                    {stat.total} of {stat.total}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {weakSkills.length > 0 && (
-          <div className="animate-rise mt-8" style={{ animationDelay: "360ms" }}>
+          <div className="animate-rise mt-8" style={{ animationDelay: "380ms" }}>
             <p className="mb-2 text-sm font-medium text-text-2">Where your next points are</p>
             <ul className="flex flex-col gap-2">
               {weakSkills.map(([skill, stat]) => (
@@ -141,28 +197,50 @@ export function SessionSummary({
           </div>
         )}
 
-        <div className="animate-rise mt-8 flex flex-col gap-2" style={{ animationDelay: "440ms" }}>
-          <button
-            type="button"
-            onClick={onPracticeAgain}
-            className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+        {/* Two large choices, deliberately equal in size and neither of them a
+            dead end: keep going, or stop on purpose. Stopping is a legitimate
+            outcome of a finished session, not a failure to continue, so
+            "Finish for today" is a real button rather than a faint link. */}
+        <div className="animate-rise mt-8 flex flex-col gap-3" style={{ animationDelay: "460ms" }}>
+          {continueHref ? (
+            <Link
+              href={continueHref}
+              className="flex min-h-14 flex-col items-center justify-center rounded-[2px] bg-blue-button px-6 py-3 text-on-accent hover:brightness-110"
+            >
+              <span className="text-base font-medium">Continue practice</span>
+              <span className="text-xs opacity-80">
+                {reusingAnswered
+                  ? "Going again over questions you have seen"
+                  : unseenLeft > 0
+                    ? `${unseenLeft.toLocaleString("en-US")} you have not seen left`
+                    : "That was the last unseen question in this filter"}
+              </span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={onPracticeAgain}
+              className="flex min-h-14 items-center justify-center rounded-[2px] bg-blue-button px-6 text-base font-medium text-on-accent hover:brightness-110"
+            >
+              Practice this set again
+            </button>
+          )}
+
+          <Link
+            href={returnHref}
+            className="flex min-h-14 items-center justify-center rounded-[2px] border border-divider px-6 text-base text-text hover:border-input-border"
           >
-            Practice this set again
-          </button>
+            Finish for today
+          </Link>
+
           {correct < answered && (
             <Link
               href="/app/mistakes"
-              className="flex min-h-11 items-center justify-center rounded-[2px] border border-divider px-6 text-sm text-text-2 hover:text-text"
+              className="flex min-h-11 items-center justify-center rounded-[2px] px-6 text-sm text-text-3 hover:text-text"
             >
               Review all your mistakes
             </Link>
           )}
-          <Link
-            href={returnHref}
-            className="flex min-h-11 items-center justify-center rounded-[2px] px-6 text-sm text-text-3 hover:text-text"
-          >
-            Done for now
-          </Link>
         </div>
       </div>
     </div>

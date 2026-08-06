@@ -79,14 +79,14 @@ export default async function AppHomePage() {
           the order the Digital SAT itself is sat in, which makes it a real
           default rather than an arbitrary pick between the two.
 
-          `status=unanswered` is dropped once a section is finished, otherwise
-          the practice screen would greet them with "No questions match this
-          filter" - a dead end reached by pressing the app's primary button. */}
+          The practice route now skips questions the student has already
+          answered on its own, and falls back to seen ones only when the filter
+          is exhausted, so this link no longer has to work that out. It carries
+          the default session length explicitly to keep the URL self-describing
+          when a student bookmarks or shares it. */}
       {(() => {
         const section = stats.resumeSection ?? "rw";
-        const progress = stats.sections.find((s) => s.section === section);
-        const hasUnanswered = !progress || progress.solved < progress.total;
-        const href = `/app/question-bank/${section}/practice${hasUnanswered ? "?status=unanswered" : ""}`;
+        const href = `/app/question-bank/${section}/practice?len=25`;
         return (
           <Link
             href={href}
@@ -98,9 +98,7 @@ export default async function AppHomePage() {
               </span>
               <span className="text-xs opacity-80">
                 {stats.resumeSection
-                  ? hasUnanswered
-                    ? "Next question you have not answered"
-                    : "Every question answered — go again"
+                  ? "Next 25 questions you have not answered"
                   : `${SECTION_LABEL[section]} first, the way the exam is sat`}
               </span>
             </span>

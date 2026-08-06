@@ -17,12 +17,25 @@ const STATUSES = [
   { value: "marked", label: "Marked for review" },
 ] as const;
 
+// How many questions before the summary appears - a checkpoint, not a cap.
+// Whichever is chosen, finishing one offers Continue, so this sets how often a
+// student gets feedback rather than how much they are allowed to practise.
+const SESSION_LENGTHS = [
+  { value: "10", title: "Quick", detail: "10 questions" },
+  { value: "25", title: "Standard", detail: "25 questions" },
+  { value: "50", title: "Deep", detail: "50 questions" },
+  { value: "endless", title: "Endless", detail: "No summary" },
+] as const;
+
+const DEFAULT_SESSION_LENGTH = "25";
+
 export function FilterTree({ section, domains }: { section: Section; domains: DomainGroup[] }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedSkills, setSelectedSkills] = useState<Set<string>>(new Set());
   const [difficulties, setDifficulties] = useState<Set<string>>(new Set());
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
+  const [sessionLength, setSessionLength] = useState<string>(DEFAULT_SESSION_LENGTH);
 
   const totalSelected = useMemo(() => {
     if (selectedSkills.size === 0) return domains.reduce((sum, d) => sum + d.skills.reduce((s, sk) => s + sk.total, 0), 0);
@@ -69,6 +82,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
     setSelectedSkills(new Set());
     setDifficulties(new Set());
     setStatuses(new Set());
+    setSessionLength(DEFAULT_SESSION_LENGTH);
   }
 
   function handleStart() {
@@ -76,6 +90,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
     if (selectedSkills.size > 0) params.set("skills", [...selectedSkills].join(","));
     if (difficulties.size > 0) params.set("difficulty", [...difficulties].join(","));
     if (statuses.size > 0) params.set("status", [...statuses].join(","));
+    params.set("len", sessionLength);
     router.push(`/app/question-bank/${section}/practice?${params.toString()}`);
   }
 
@@ -161,6 +176,37 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               />
             ))}
           </div>
+        </div>
+
+        <div>
+          <p className="mb-2 text-sm text-text-2">Session length</p>
+          <div className="grid grid-cols-2 gap-2">
+            {SESSION_LENGTHS.map((option) => {
+              const active = sessionLength === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setSessionLength(option.value)}
+                  aria-pressed={active}
+                  className={`flex min-h-11 flex-col justify-center rounded-[2px] border px-3 py-2 text-left ${
+                    active ? "border-blue bg-blue/10" : "border-divider"
+                  }`}
+                >
+                  <span className={`text-sm ${active ? "text-text" : "text-text-2"}`}>
+                    {option.title}
+                    {option.value === DEFAULT_SESSION_LENGTH && (
+                      <span className="ml-1.5 text-[10px] uppercase tracking-wide text-yellow">Best</span>
+                    )}
+                  </span>
+                  <span className="text-xs text-text-3">{option.detail}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-text-3">
+            A checkpoint, not a limit — you can carry straight on afterwards.
+          </p>
         </div>
       </div>
 
