@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   getQuestionWithAttempt,
   submitAnswer,
@@ -43,15 +44,29 @@ function formatTime(totalSeconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+// Describes the student's place in a run of practice sessions. Optional: the
+// Saved and Mistakes lists render this same screen over a fixed set of
+// questions, where "the next session" means nothing, and they simply omit it.
+export type PracticeSessionMeta = {
+  number: number;
+  continueHref: string | null;
+  autoContinue: boolean;
+  reusingAnswered: boolean;
+  remainingUnseen: number;
+};
+
 export function QuestionScreen({
   questionIds,
   initialIndex = 0,
   returnHref = "/app/question-bank",
+  session,
 }: {
   questionIds: string[];
   initialIndex?: number;
   returnHref?: string;
+  session?: PracticeSessionMeta;
 }) {
+  const router = useRouter();
   const [index, setIndex] = useState(initialIndex);
   const [question, setQuestion] = useState<QuestionData | null>(null);
   const [attempt, setAttempt] = useState<AttemptState | null>(null);
@@ -252,6 +267,13 @@ export function QuestionScreen({
 
   function handleAdvance() {
     if (isLast) {
+      // Endless practice never stops at a summary: finishing a batch rolls
+      // straight into the next one. Leaving is done with the exit control in
+      // the header, which is always on screen.
+      if (session?.autoContinue && session.continueHref) {
+        router.push(session.continueHref);
+        return;
+      }
       setFinished(true);
       return;
     }
@@ -359,6 +381,10 @@ export function QuestionScreen({
         totalQuestions={questionIds.length}
         returnHref={returnHref}
         onPracticeAgain={handleRestart}
+        sessionNumber={session?.number}
+        continueHref={session?.continueHref ?? null}
+        reusingAnswered={session?.reusingAnswered ?? false}
+        remainingUnseen={session?.remainingUnseen ?? 0}
       />
     );
   }

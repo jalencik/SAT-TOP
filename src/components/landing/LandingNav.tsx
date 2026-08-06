@@ -105,13 +105,17 @@ export function LandingNav() {
             <span aria-hidden>&rarr;</span>
           </Link>
 
+          {/* shrink-0 is load-bearing, not decoration. h-11 w-11 asks for
+              44x44, but this button is a flex child in a row that runs out of
+              room at 375px, so flex was compressing it to 41px wide - under the
+              44x44 minimum, on the only navigation control a phone gets. */}
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-controls="landing-menu"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="flex h-11 w-11 items-center justify-center rounded-[2px] text-text-2 hover:text-text md:hidden"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-text-2 hover:text-text md:hidden"
           >
             <svg
               width="20"

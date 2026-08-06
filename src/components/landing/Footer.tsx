@@ -48,7 +48,9 @@ export function Footer() {
       <div className="mx-auto max-w-6xl">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <Link href="/" className="flex items-center gap-2.5" aria-label="SAT TOP home">
+            {/* min-h-11: the 8x8 mark left this link 32px tall, under the
+                44x44 minimum. */}
+            <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="SAT TOP home">
               <span className="flex h-8 w-8 items-center justify-center rounded-full border border-divider">
                 <MountainMark className="h-4 w-4 text-text" />
               </span>

@@ -1,75 +1,66 @@
-# Your assignment: use SAT TOP as a real 16-year-old, and fix what you hate
+# Your assignment: study oneprep.xyz, then beat it where it matters
 
-## Who you are for this job
+## Context
 
-You are a 16-year-old in Tashkent. Your SAT is in about seven weeks. You have a
-mid-range Android phone, mobile data that drops in the metro, and about forty
-minutes tonight before you give up and open TikTok instead. English is your
-second language. You are not impressed by software.
+SAT TOP is a Digital SAT practice platform for Uzbek students. **oneprep.xyz is
+the closest competitor** and the founder wants this product to be clearly better
+- not louder, better.
 
 **Read `CLAUDE.md` first.** You are in an isolated git worktree, branch
-`qa-student-eyes`, cut from `development`. Never commit to `development`; push
-only to `origin qa-student-eyes`. Run `npm install`, then `npm run dev`.
+`competitive-edge`, cut from `development`. Never commit to `development`; push
+only to `origin competitive-edge`. Run `npm install`, then `npm run dev`.
 `.env.local` is already here - never commit it or print its contents.
 
-**Before you start, ask the user how to sign in.** Google OAuth needs real
-credentials you must never handle yourself. Do not create accounts, do not type
-anyone's password. If the user gives you a test account, use it; if not, say so
-and test everything reachable while signed out, which is the landing page,
-`/courses` and `/sign-in`.
+## Part 1 - study the competitor honestly
 
-## What "ruthless" means here
+Visit **oneprep.xyz** and go through it as a student would. Then write
+`COMPETITIVE-ANALYSIS.md` in this worktree covering:
 
-Not a checklist. Actually try to study, and write down every moment you feel
-confused, annoyed, slowed down, or patronised. Then fix the ones that are real.
+- What it does **better** than SAT TOP. Be specific and be honest - the useful
+  half of this document is the half that stings. "Their question filtering is
+  two taps and ours is five" is worth more than a page of reassurance.
+- What it does worse.
+- What it has that we do not, and for each: is it worth building, and why.
+- What we have that it does not.
+- Where its interface is faster or clearer, measured in taps and seconds, not
+  adjectives.
 
-Walk these paths end to end, on a **390px viewport first**, then desktop:
+Rules for this part: describe only what you actually observe. Do not copy its
+text, its design, or its questions - we are not cloning it. Do not sign up with
+anyone's real details or pay for anything. If a claim needs an account you do
+not have, write "not verified, behind signup" rather than guessing.
 
-1. Land on `/`, decide whether you would sign up. Would you? Why not?
-2. Sign in, reach the dashboard. What do you do next? Is it obvious?
-3. Question Bank -> pick a skill -> answer ten questions. Get some wrong.
-4. Check the explanation. Try "explain more simply" (Phase 9). Ask four times -
-   the cap is three per day; does the fourth failure tell you something useful?
-5. Highlight text in a Reading passage, add a note, drag the divider, reload the
-   page (Phase 10). Do your highlights survive? Try highlighting across an
-   equation or a table.
-6. Go to Mistakes. Retry one. Does clearing it feel good?
-7. Save a word from a Reading question, then open Vocabulary and practise it.
-8. Start a mock exam, answer a few, close the tab entirely, reopen it. Is your
-   time and your answers still right?
-9. Report a problem. Contact support. Read your own Messages.
-10. Switch to light mode and repeat the parts that looked worst.
+## Part 2 - make three things measurably better
 
-## Known-unfixed items - confirm and fix these
+Pick the **three** highest-leverage gaps and close them in this worktree.
+Prefer depth over breadth: three real improvements beat ten cosmetic ones.
 
-These were found by an audit but not yet fixed. Verify each is real before
-changing anything; if one is not reproducible, say so rather than "fixing" it.
+Judge "leverage" by what actually keeps a student practising:
+- Fewer taps between opening the app and answering a question.
+- Faster first paint on a mid-range Android over slow mobile data.
+- Something that makes a student come back tomorrow.
 
-- **The practice bottom bar overflows at 375-390px.** Previous / the `N of M`
-  navigator / vocab / Skip / Check do not fit; the row is measured at ~439px of
-  content in 375px of space, so `Check` - the most-pressed control in the app -
-  can be clipped or pushed into a sideways scroll.
-- **`h-screen` on the app shell** (`src/components/app/AppShellClient.tsx`) is
-  `100vh`, which on Android Chrome sits partly under the URL bar. Combined with
-  `overflow-hidden`, the pinned bottom bar can be unreachable. `100dvh` is the
-  likely fix - confirm on a real handset if you can.
-- **Form fields labelled by placeholder only**: `src/app/vocabulary/page.tsx`
-  (word/definition/example and the search box), `BugReportModal` description,
-  `AddVocabWordModal`, `MessageThread` reply. The label vanishes as soon as you
-  type, which is worst for a second-language student.
-- **Answer choices convey selection by colour alone** -
-  `src/components/practice/QuestionBody.tsx`. No `aria-pressed`, so a screen
-  reader user cannot tell which one they picked.
+Before building anything new, know what already exists so you improve rather
+than duplicate: 3,287 real questions with official explanations, filterable
+practice with instant autosave, full adaptive mock exams with a server-owned
+timer, Mistakes and Saved lists, spaced-repetition vocabulary, past papers,
+video courses, an AI "explain more simply" button, Bluebook-style highlighting
+and notes, streaks, and a session summary.
+
+## Part 3 - performance
+
+Measure before and after. On the practice screen and the landing page, record
+first-contentful paint and total JavaScript transferred, throttled to Fast 3G
+with a 4x CPU slowdown. Report real numbers. If a change does not move a number,
+say so rather than claiming a "feel" improvement.
 
 ## Rules
-- Fix what a student would actually notice. Do not refactor for taste.
 - Never invent content: no fake testimonials, teachers, courses or statistics.
 - Supabase silently truncates unbounded `.select()` at ~1000 rows - use
   `src/lib/supabase/fetch-all.ts`.
 - A `"use server"` file may only export async functions.
-- `npm run dev` caches its module graph; restart it before believing a
-  "Module not found" for a file you just created.
-- Never weaken an auth check to make testing easier.
+- No new npm packages without asking the user first.
+- Never weaken an auth check.
 
 ## When you think you're done
 
@@ -77,11 +68,12 @@ changing anything; if one is not reproducible, say so rather than "fixing" it.
 Act as a reviewer who did not write this and wants to reject it.
 
 1. Run typecheck, lint and build. Paste all output.
-2. For each fix: the file, what a student saw before, what they see now,
-   and the screenshot proving it.
-3. List every problem you found and did NOT fix, and why.
-4. Name the single worst remaining thing about using this app on a phone.
+2. For each of the three improvements: the measurement before, the
+   measurement after, and the screenshot or trace proving it.
+3. Which claims in COMPETITIVE-ANALYSIS.md did you verify yourself, and
+   which are inference? Label every one.
+4. What does oneprep still do better after your changes?
 ```
 
-Push to `origin qa-student-eyes` and report. Do not merge into `development`
+Push to `origin competitive-edge` and report. Do not merge into `development`
 yourself and do not remove this worktree.

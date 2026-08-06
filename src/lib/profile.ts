@@ -1,6 +1,6 @@
 "use server";
 
-import { currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
@@ -19,8 +19,47 @@ export type Profile = {
 // separated) promotes matching emails to admin the first time they sync;
 // after that, role changes only happen through the admin accounts table.
 export async function syncCurrentProfile(): Promise<Profile> {
-  const user = await currentUser();
-  if (!user) throw new Error("syncCurrentProfile called with no signed-in user");
+  // auth() verifies the session token locally - no network. currentUser()
+  // fetches the profile from Clerk's API, which is a round trip on EVERY /app
+  // page load. Found by hammering the app: when those calls fail, the entire
+  // dashboard, profile, settings, vocabulary and messages pages returned 500,
+  // because a fetch failure here throws through the whole render.
+  //
+  // Identity still comes from auth(); only the display fields (name, email,
+  // avatar) need Clerk. Those are already mirrored into public.profiles, so a
+  // Clerk blip now falls back to the stored row instead of white-screening a
+  // student mid-session on bad mobile data. Nothing here weakens the gate:
+  // no userId still means no profile.
+  const { userId } = await auth();
+  if (!userId) throw new Error("syncCurrentProfile called with no signed-in user");
+
+  let user: Awaited<ReturnType<typeof currentUser>> = null;
+  try {
+    user = await currentUser();
+  } catch (error) {
+    console.warn("[profile] Clerk currentUser() failed; falling back to the stored row:", error);
+  }
+
+  if (!user) {
+    const supabase = createServerSupabaseClient();
+    const { data: stored } = await supabase
+      .from("profiles")
+      .select("id, email, name, avatar_url, role, exam_date")
+      .eq("id", userId)
+      .maybeSingle();
+    if (stored) {
+      return {
+        id: stored.id,
+        email: stored.email,
+        name: stored.name,
+        avatarUrl: stored.avatar_url,
+        role: stored.role,
+        examDate: stored.exam_date,
+      };
+    }
+    // A first-ever sign-in during a Clerk outage has nothing to fall back to.
+    throw new Error("Could not load your profile. Please try again in a moment.");
+  }
 
   const email = user.primaryEmailAddress?.emailAddress ?? "";
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || null;
