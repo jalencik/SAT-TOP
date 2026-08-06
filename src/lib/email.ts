@@ -14,6 +14,11 @@ export async function sendEmail({
   subject,
   text,
 }: {
+  // Comma-separated is accepted so more recipients can be added by config.
+  // Note: with the shared onboarding@resend.dev sender, Resend only delivers
+  // to the account owner's own address - additional recipients are rejected
+  // with a 403 until a domain is verified at resend.com/domains and
+  // EMAIL_FROM is switched to an address on that domain.
   to: string;
   subject: string;
   text: string;
@@ -35,7 +40,12 @@ export async function sendEmail({
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ from, to: [to], subject, text }),
+      body: JSON.stringify({
+        from,
+        to: to.split(",").map((address) => address.trim()).filter(Boolean),
+        subject,
+        text,
+      }),
     });
     if (!response.ok) {
       const detail = await response.text();
