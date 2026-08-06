@@ -40,12 +40,20 @@ export const clerkAppearance = {
     // Google is the primary way in (CLAUDE.md: Google OAuth primary), but
     // Clerk styles social buttons with the muted foreground, leaving the most
     // important control on the page dimmer than the heading above it.
-    socialButtonsBlockButton: "border-divider hover:bg-canvas",
+    // Clerk renders this form's DOM, and its defaults are 32px tall - measured
+    // at 375px, the email field, the password field and Continue all came in
+    // under the 44x44 minimum (CLAUDE.md non-negotiable #6) on the very first
+    // screen a student touches. We cannot change Clerk's markup, but every
+    // element below takes our classes, so the height is set here.
+    socialButtonsBlockButton: "border-divider hover:bg-canvas min-h-11",
     socialButtonsBlockButtonText: "text-text font-medium",
     dividerLine: "bg-divider",
     dividerText: "text-text-3",
     formFieldLabel: "text-text",
-    formFieldInput: "border-input-border",
+    formFieldInput: "border-input-border min-h-11",
+    formButtonPrimary: "min-h-11",
+    formFieldInputShowPasswordButton: "min-h-11 min-w-11",
+    otpCodeFieldInput: "min-h-11",
     footerActionText: "text-text-2",
     footerActionLink: "text-blue hover:text-blue",
   },

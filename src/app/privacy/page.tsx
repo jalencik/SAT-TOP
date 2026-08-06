@@ -2,14 +2,21 @@ import Link from "next/link";
 import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
 
 export const metadata = {
-  title: "Privacy Policy — SAT TOP",
+  // Just "Privacy Policy": the root layout's template appends " · SAT TOP",
+  // so naming the brand here produced "Privacy Policy — SAT TOP · SAT TOP".
+  title: "Privacy Policy",
 };
 
 export default function PrivacyPolicyPage() {
   return (
     <div className="flex flex-1 flex-col bg-canvas px-6 py-16 sm:px-10 lg:px-16">
       <div className="mx-auto w-full max-w-2xl">
-        <Link href="/" className="text-sm text-text-2 hover:text-text">
+        {/* inline-flex + min-h-11: this was an 18px-tall tap target, and it is
+            the only way back out of this page on a phone. */}
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center text-sm text-text-2 hover:text-text"
+        >
           ← Back to SAT TOP
         </Link>
 

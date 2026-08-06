@@ -17,7 +17,7 @@ export default function SignInPage() {
             heading reads like a developer placeholder, and this is the first
             screen a student sees. Links home so an accidental arrival is not a
             dead end. */}
-        <Link href="/" className="flex items-center gap-2.5" aria-label="SAT TOP home">
+        <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="SAT TOP home">
           <MountainIcon className="h-8 w-8 text-yellow" />
           <span className="font-heading text-2xl tracking-wide text-text">SAT TOP</span>
         </Link>

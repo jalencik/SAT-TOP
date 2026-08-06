@@ -6,6 +6,11 @@ import {
   type CourseSubject,
 } from "@/lib/courses";
 
+// Without this the page inherited the site-wide default, so every browser tab
+// and every shared link to /courses read "SAT TOP — Reach your Summit" with no
+// clue it was the courses page.
+export const metadata = { title: "Courses" };
+
 const TABS: { subject: CourseSubject; label: string }[] = [
   { subject: "math", label: "Math" },
   { subject: "english", label: "English" },
