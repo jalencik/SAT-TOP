@@ -48,7 +48,22 @@ function formatClock(ms: number): string {
 export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [state, setState] = useState<ExamState>(initialState);
   const [answers, setAnswers] = useState<Map<string, AnswerState>>(() => toAnswerMap(initialState.answers));
-  const [index, setIndex] = useState(0);
+  // Resuming a module used to land on question 1 even though every answer was
+  // still there, so a student who closed the tab had to tap Next past all the
+  // work they had already done - on a clock that never stopped for them. Start
+  // on the first question they have not answered instead. A fresh module has no
+  // answers, so this is question 1 for them anyway.
+  const [index, setIndex] = useState(() => {
+    const qs = initialState.module?.questions ?? [];
+    if (qs.length === 0) return 0;
+    const answered = new Set(
+      initialState.answers.filter((a) => a.choice !== null).map((a) => a.questionId)
+    );
+    const firstUnanswered = qs.findIndex((q) => !answered.has(q.id));
+    // Everything answered: they are almost certainly heading for review, and
+    // question 1 is the honest place to put them rather than the last one.
+    return firstUnanswered === -1 ? 0 : firstUnanswered;
+  });
   const [eliminated, setEliminated] = useState<Map<string, Set<string>>>(new Map());
   const [view, setView] = useState<"question" | "review">("question");
   const [navOpen, setNavOpen] = useState(false);
@@ -567,19 +582,29 @@ function Navigator({
         </button>
       </div>
       <div className="grid grid-cols-6 gap-2 sm:grid-cols-9">
-        {questions.map((q, i) => (
-          <button
-            key={q.id}
-            onClick={() => onGoTo(i)}
-            aria-current={i === activeIndex}
-            className={`flex h-11 w-11 items-center justify-center rounded-[2px] border text-sm tabular-nums ${statusClasses(
-              answers.get(q.id),
-              i === activeIndex
-            )}`}
-          >
-            {i + 1}
-          </button>
-        ))}
+        {questions.map((q, i) => {
+          // Answered and marked-for-review were carried by the tint alone, so
+          // every one of these read as a bare number - a screen reader user
+          // could not tell what was still unanswered, which is the one thing
+          // this grid exists to show. The state goes into the name.
+          const a = answers.get(q.id);
+          const parts = [`Question ${i + 1}`, a?.choice ? "answered" : "not answered"];
+          if (a?.marked) parts.push("marked for review");
+          return (
+            <button
+              key={q.id}
+              onClick={() => onGoTo(i)}
+              aria-current={i === activeIndex}
+              aria-label={parts.join(", ")}
+              className={`flex h-11 w-11 items-center justify-center rounded-[2px] border text-sm tabular-nums ${statusClasses(
+                a,
+                i === activeIndex
+              )}`}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
       </div>
       <button
         onClick={onReview}

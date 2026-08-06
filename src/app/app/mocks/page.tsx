@@ -55,6 +55,17 @@ export default async function MocksPage() {
                   <input type="hidden" name="mockId" value={mock.id} />
                   <button
                     type="submit"
+                    // Every one of these buttons said only "Start exam", so a
+                    // screen reader listing the controls read the same label
+                    // five times with no way to tell which 2h14m exam it was
+                    // about to open. The title goes into the name.
+                    aria-label={`${
+                      mock.sessionStatus === "in_progress"
+                        ? "Resume"
+                        : done
+                          ? "Take again"
+                          : "Start"
+                    } ${mock.title}`}
                     className={`flex min-h-11 w-full items-center justify-center rounded-[2px] px-6 text-sm font-medium sm:w-auto ${
                       done
                         ? "border border-divider text-text-2"

@@ -15,7 +15,13 @@ export default async function MessagesPage() {
           <MessageIcon className="text-text-3" />
           <p className="text-text">No conversations yet.</p>
           <p className="text-sm text-text-2">
-            Use Contact support in the sidebar to ask your teacher something.
+            {/* There is no sidebar on a phone - below md it is the More tab in
+                the bottom bar - and most students are on a phone, so naming
+                only the desktop location sent them looking for something that
+                was not on their screen. */}
+            Use Contact support to ask your teacher something. It&apos;s under{" "}
+            <span className="text-text">More</span> at the bottom on a phone, and in the sidebar on a
+            computer.
           </p>
         </div>
       ) : (

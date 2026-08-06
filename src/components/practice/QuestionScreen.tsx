@@ -400,7 +400,12 @@ export function QuestionScreen({
             <button
               onClick={() => setTimerVisible(false)}
               title="Hide timer"
-              className="flex min-h-11 items-center gap-1 text-sm text-text-2"
+              // Without this the name is just the clock reading - "1:12 button"
+              // tells a screen reader nothing about what pressing it does. The
+              // width floor matters too: a short time like "0:05" rendered the
+              // control at 41.6px.
+              aria-label={`Hide timer, ${formatTime(seconds)} elapsed`}
+              className="flex min-h-11 min-w-11 items-center justify-center gap-1 text-sm text-text-2"
             >
               <TimerIcon className="h-4 w-4" /> {formatTime(seconds)}
             </button>
