@@ -37,6 +37,7 @@ export function QuestionBody({
   onToggleEliminate,
   beforeStem,
   stemAside,
+  communityStats,
   children,
 }: {
   question: RenderableQuestion;
@@ -52,6 +53,10 @@ export function QuestionBody({
   onPick: (label: string) => void;
   onSprChange: (value: string) => void;
   onToggleEliminate: (label: string) => void;
+  // Percent of students who picked each choice, only once ~30 responses exist
+  // - see getCommunityStats. Undefined/null renders nothing; the exam never
+  // passes this, an unrevealed practice question never has one yet either.
+  communityStats?: { choice: string; percent: number }[] | null;
   // Practice's domain/skill/difficulty identity panel. The exam's
   // RenderableQuestion carries none of that data, so the exam never passes
   // this - there is nothing for it to show.
@@ -91,6 +96,10 @@ export function QuestionBody({
               const isElim = eliminated.has(choice.label);
               const isCorrectChoice = revealAnswer !== null && choice.label === revealAnswer;
               const isWrongPick = revealAnswer !== null && isSelected && choice.label !== revealAnswer;
+              // Only meaningful once the answer is revealed - showing "62% chose
+              // this" before a student has committed would just anchor guessing.
+              const stat =
+                revealAnswer !== null ? communityStats?.find((s) => s.choice === choice.label) : undefined;
               return (
                 <li key={choice.label} className="flex items-center gap-2">
                   <button
@@ -107,8 +116,13 @@ export function QuestionBody({
                     } ${isElim ? "opacity-40" : ""}`}
                   >
                     <span className="font-medium">{choice.label}</span>
-                    <span className="prose-question" dangerouslySetInnerHTML={{ __html: choice.html }} />
-                    <span className="ml-auto hidden shrink-0 self-center text-[10px] text-text-3 sm:inline">
+                    <span className="prose-question flex-1" dangerouslySetInnerHTML={{ __html: choice.html }} />
+                    {stat !== undefined && (
+                      <span className="shrink-0 self-center text-xs text-text-3" title="Percent of students who chose this">
+                        {stat.percent}%
+                      </span>
+                    )}
+                    <span className="hidden shrink-0 self-center text-[10px] text-text-3 sm:inline">
                       {CHOICE_KEYS[i]?.toUpperCase()}
                     </span>
                   </button>

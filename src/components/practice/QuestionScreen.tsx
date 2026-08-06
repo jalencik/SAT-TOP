@@ -7,8 +7,10 @@ import {
   submitAnswer,
   setMarkedForReview,
   setSaved,
+  getCommunityStats,
   type QuestionData,
   type AttemptState,
+  type CommunityChoiceStat,
 } from "@/lib/practice-session";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { MountainIcon, TimerIcon, SavedIcon, VocabIcon, ListIcon, ArrowLeftIcon } from "@/components/app/icons";
@@ -50,6 +52,7 @@ export function QuestionScreen({
   const [results, setResults] = useState<SessionResult[]>([]);
   const [finished, setFinished] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [communityStats, setCommunityStats] = useState<CommunityChoiceStat[] | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const currentId = questionIds[index];
@@ -66,6 +69,14 @@ export function QuestionScreen({
       setSprValue(question.questionType === "spr" ? (attempt.selectedChoice ?? "") : "");
       setChecked(attempt.selectedChoice !== null);
       setEliminated(new Set());
+      setCommunityStats(null);
+      // Reopening an already-answered question (from Mistakes, or coming back
+      // to it) should show the same community read a fresh check would.
+      if (attempt.selectedChoice !== null && question.questionType === "mcq") {
+        getCommunityStats(question.id).then((stats) => {
+          if (!cancelled) setCommunityStats(stats);
+        });
+      }
     });
     return () => {
       cancelled = true;
@@ -100,6 +111,7 @@ export function QuestionScreen({
     setSprValue("");
     setEliminated(new Set());
     setSeconds(0);
+    setCommunityStats(null);
   }
 
   async function handlePick(choiceLabel: string) {
@@ -119,6 +131,9 @@ export function QuestionScreen({
     } else {
       if (!pendingChoice) return;
       recordResult(question, isAnswerCorrect("mcq", pendingChoice, question.correctAnswer));
+      // Fire and forget: below the 30-response threshold this is just null and
+      // nothing renders, so there is nothing to wait on before revealing.
+      void getCommunityStats(question.id).then(setCommunityStats);
     }
     setChecked(true);
   }
@@ -335,6 +350,7 @@ export function QuestionScreen({
         onPick={handlePick}
         onSprChange={setSprValue}
         onToggleEliminate={toggleEliminate}
+        communityStats={communityStats}
         beforeStem={
           // Identity of the question sits in its own panel above the stem
           // rather than trailing under the answer as a stray line of text.

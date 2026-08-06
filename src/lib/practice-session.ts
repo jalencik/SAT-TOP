@@ -289,3 +289,22 @@ export async function getChoiceStats(questionId: string): Promise<{ choice: stri
   }
   return [...counts.entries()].map(([choice, count]) => ({ choice, count }));
 }
+
+// Phase 3, build spec: "the data is worthless until roughly 30 responses
+// exist per question. Collect from the first student; show the percentages
+// only once a question crosses the threshold. Nothing is more obviously fake
+// than '100% of users chose B' on a sample of one." Returns null below the
+// threshold - the caller must not render anything in that case, not a
+// skeleton or a zeroed bar.
+const COMMUNITY_STAT_THRESHOLD = 30;
+
+export type CommunityChoiceStat = { choice: string; percent: number };
+
+export async function getCommunityStats(questionId: string): Promise<CommunityChoiceStat[] | null> {
+  const rows = await getChoiceStats(questionId);
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
+  if (total < COMMUNITY_STAT_THRESHOLD) return null;
+  return rows
+    .map((r) => ({ choice: r.choice, percent: Math.round((r.count / total) * 100) }))
+    .sort((a, b) => a.choice.localeCompare(b.choice));
+}
