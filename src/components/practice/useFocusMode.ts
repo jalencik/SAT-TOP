@@ -1,0 +1,155 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+
+// Focus mode (spec item 16).
+//
+// READ THIS BEFORE CHANGING IT. The spec asks that a student in focus mode
+// "should not be able to move to any other external window or take any other
+// action". That is not buildable in a browser and no amount of JavaScript will
+// make it buildable. Bluebook is a native desktop application with OS-level
+// kiosk lockdown; a web page cannot block Alt+Tab, cannot stop another window
+// opening, cannot prevent a screenshot, and cannot see what else is running.
+// Anything claiming otherwise is lying to the owner.
+//
+// What IS buildable is what every browser proctoring product actually ships,
+// and it is most of the value:
+//
+//   1. Fullscreen, so the question fills the screen and browser chrome goes.
+//   2. Nothing else in the app is on screen - the surface is the only thing
+//      rendered, so the sidebar, the nav and the rest of the page are gone.
+//   3. Leaving is DETECTED and COUNTED, and the student is told, calmly, that
+//      it was noticed. Detection is not prevention, but it is honest, and it
+//      is what changes behaviour.
+//   4. Right-click and copy are suppressed inside the question.
+//   5. Esc exits cleanly and puts the normal layout back.
+
+// How long the "you left" banner stays before it gets out of the way.
+const BANNER_MS = 6000;
+
+export type FocusMode = {
+  active: boolean;
+  // Whether the browser actually granted fullscreen. False on iOS Safari,
+  // which has no Element.requestFullscreen at all - focus mode still works
+  // there, it just cannot hide the browser's own chrome.
+  fullscreen: boolean;
+  interruptions: number;
+  bannerVisible: boolean;
+  enter: () => void;
+  exit: () => void;
+  dismissBanner: () => void;
+};
+
+export function useFocusMode(surfaceRef: RefObject<HTMLElement | null>): FocusMode {
+  const [active, setActive] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [interruptions, setInterruptions] = useState(0);
+  const [bannerVisible, setBannerVisible] = useState(false);
+  // A single departure fires both `blur` and `visibilitychange` on most
+  // browsers. Without this flag switching tabs once would count as two.
+  const awayRef = useRef(false);
+
+  const enter = useCallback(() => {
+    const el = surfaceRef.current;
+    setActive(true);
+    if (!el?.requestFullscreen) return;
+    el.requestFullscreen()
+      .then(() => setFullscreen(true))
+      // A rejected request (no user gesture, or a browser policy) is not a
+      // reason to refuse focus mode - the surface still takes over the page.
+      .catch(() => setFullscreen(false));
+  }, [surfaceRef]);
+
+  const exit = useCallback(() => {
+    setActive(false);
+    setBannerVisible(false);
+    awayRef.current = false;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
+
+  // Esc leaves fullscreen by itself; this is what makes that also leave focus
+  // mode, so the two can never disagree about which one the student is in.
+  useEffect(() => {
+    function onChange() {
+      if (!document.fullscreenElement) {
+        setFullscreen(false);
+        setActive(false);
+        setBannerVisible(false);
+        awayRef.current = false;
+      }
+    }
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  // The path for browsers that never granted fullscreen: Esc still has to be
+  // the way out, or focus mode would be a room with no door.
+  useEffect(() => {
+    if (!active || fullscreen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") exit();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, fullscreen, exit]);
+
+  // Detection, not prevention. Counted on the way out, announced on the way
+  // back - a banner while the student is away would be a banner nobody reads.
+  useEffect(() => {
+    if (!active) return;
+    function leave() {
+      if (awayRef.current) return;
+      awayRef.current = true;
+      setInterruptions((n) => n + 1);
+    }
+    function returned() {
+      if (!awayRef.current) return;
+      awayRef.current = false;
+      setBannerVisible(true);
+    }
+    function onVisibility() {
+      if (document.hidden) leave();
+      else returned();
+    }
+    window.addEventListener("blur", leave);
+    window.addEventListener("focus", returned);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("blur", leave);
+      window.removeEventListener("focus", returned);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [active]);
+
+  useEffect(() => {
+    if (!bannerVisible) return;
+    const timer = setTimeout(() => setBannerVisible(false), BANNER_MS);
+    return () => clearTimeout(timer);
+  }, [bannerVisible]);
+
+  // Scoped to the exam surface, and the floating panels are exempt: a student
+  // must still be able to copy a number out of the calculator, and taking the
+  // right mouse button away from Desmos breaks its own menus.
+  useEffect(() => {
+    if (!active) return;
+    const el = surfaceRef.current;
+    if (!el) return;
+    function suppress(event: Event) {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[data-exam-panel]")) return;
+      event.preventDefault();
+    }
+    el.addEventListener("contextmenu", suppress);
+    el.addEventListener("copy", suppress);
+    return () => {
+      el.removeEventListener("contextmenu", suppress);
+      el.removeEventListener("copy", suppress);
+    };
+  }, [active, surfaceRef]);
+
+  const dismissBanner = useCallback(() => setBannerVisible(false), []);
+
+  return { active, fullscreen, interruptions, bannerVisible, enter, exit, dismissBanner };
+}

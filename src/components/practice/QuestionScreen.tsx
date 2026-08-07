@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   getQuestionWithAttempt,
@@ -14,8 +13,11 @@ import {
   type CommunityChoiceStat,
 } from "@/lib/practice-session";
 import { isAnswerCorrect } from "@/lib/answer-check";
-import { MountainIcon, TimerIcon, SavedIcon, VocabIcon, ListIcon, ArrowLeftIcon } from "@/components/app/icons";
-import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { SavedIcon, VocabIcon, ListIcon, ArrowLeftIcon } from "@/components/app/icons";
+import { ExamTopBar } from "@/components/practice/ExamTopBar";
+import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
+import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
+import { useFocusMode } from "@/components/practice/useFocusMode";
 import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
@@ -38,12 +40,6 @@ import {
 // time and would repaint AnnotatableHtml's DOM on every timer tick.
 const NO_ANNOTATIONS: Annotation[] = [];
 
-function formatTime(totalSeconds: number): string {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
 // Describes the student's place in a run of practice sessions. Optional: the
 // Saved and Mistakes lists render this same screen over a fixed set of
 // questions, where "the next session" means nothing, and they simply omit it.
@@ -59,11 +55,18 @@ export function QuestionScreen({
   questionIds,
   initialIndex = 0,
   returnHref = "/app/question-bank",
+  // Where the exam surface's "Go back" control leads (spec item 8): the screen
+  // the student chose Math or Reading & Writing on, which is
+  // /app/question-bank. Separate from returnHref, which is "the list this
+  // session came from" and is also what the end-of-session summary uses -
+  // Saved and Mistakes need those to stay different things.
+  backHref,
   session,
 }: {
   questionIds: string[];
   initialIndex?: number;
   returnHref?: string;
+  backHref?: string;
   session?: PracticeSessionMeta;
 }) {
   const router = useRouter();
@@ -75,8 +78,10 @@ export function QuestionScreen({
   const [checked, setChecked] = useState(false);
   const [eliminated, setEliminated] = useState<Set<string>>(new Set());
   const [seconds, setSeconds] = useState(0);
-  const [timerVisible, setTimerVisible] = useState(true);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [timerHidden, setTimerHidden] = useState(false);
+  const [timerPaused, setTimerPaused] = useState(false);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [referenceOpen, setReferenceOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
   const [results, setResults] = useState<SessionResult[]>([]);
@@ -95,6 +100,13 @@ export function QuestionScreen({
     rows: Annotation[];
   }>({ questionId: "", rows: [] });
   const containerRef = useRef<HTMLDivElement>(null);
+  // Fullscreen is requested on the exam surface itself, not on <html>. Both
+  // hide the browser's chrome, but only this one also takes the sidebar, the
+  // mobile nav and the rest of the app off the screen - which is the part of
+  // focus mode the owner actually cares about. It is also why the floating
+  // panels are rendered inside this container: an element outside the
+  // fullscreen element is not painted at all.
+  const focus = useFocusMode(containerRef);
 
   const currentId = questionIds[index];
   const annotations = useMemo(
@@ -160,11 +172,17 @@ export function QuestionScreen({
     };
   }, [currentId]);
 
+  // The clock lives here, not inside ExamTimer, so that pausing is honest: one
+  // interval, one number, and every other part of the screen can see it.
+  // TODO(Agent 5 - practice-session): when the exam clock becomes
+  // server-authoritative, replace this interval with the remaining time read
+  // from the server and pass it to ExamTimer's `seconds` prop. ExamTimer owns
+  // no interval of its own, so nothing in that component has to change.
   useEffect(() => {
-    if (finished) return;
+    if (finished || timerPaused) return;
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
-  }, [finished]);
+  }, [finished, timerPaused]);
 
   async function handleCreateHighlight(target: AnnotationTarget, selection: PendingSelection) {
     if (!question) return;
@@ -262,7 +280,6 @@ export function QuestionScreen({
     if (newIndex < 0 || newIndex >= questionIds.length) return;
     setIndex(newIndex);
     setSeconds(0);
-    setMoreOpen(false);
   }
 
   function handleAdvance() {
@@ -313,18 +330,6 @@ export function QuestionScreen({
     });
   }
 
-  // Fullscreen on the whole document, not just the question pane - anything
-  // narrower leaves browser chrome and the rest of the app on screen, which
-  // is the opposite of what focus mode is for.
-  function toggleFocusMode() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-    setMoreOpen(false);
-  }
-
   // Students drilling a 100-question set work far faster on the keyboard than
   // with a mouse, and the real Bluebook app supports the same muscle memory.
   useEffect(() => {
@@ -335,6 +340,11 @@ export function QuestionScreen({
     if (bugOpen || vocabOpen || navOpen) return;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
+      // A keystroke typed into the calculator or the reference sheet belongs
+      // to that panel. Desmos types into a hidden <textarea>, and without this
+      // guard pressing Enter to evaluate an expression advanced the question
+      // behind the panel instead. [Agent 1 - exam chrome]
+      if (target?.closest("[data-exam-panel]")) return;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) {
         if (event.key === "Enter" && checked) handleAdvance();
@@ -399,81 +409,61 @@ export function QuestionScreen({
 
   const answeredCorrectly = checked && attempt.isCorrect;
   const progressPercent = Math.round(((index + 1) / questionIds.length) * 100);
+  const sectionName = question.section === "math" ? "Math" : "Reading & Writing";
+  // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
+  // Writing") without claiming to be a module a practice session is not in.
+  // ExamScreen can pass the literal exam wording through the same prop.
+  const moduleLabel = session
+    ? `Practice, session ${session.number} — ${sectionName}`
+    : `Practice — ${sectionName}`;
+  // The calculator and the reference sheet belong to the Math modules, exactly
+  // as they do in Bluebook. On a 375px Reading & Writing screen the passage
+  // and the question need every pixel the strip is not already using.
+  const mathTools = question.section === "math";
 
   return (
     // Bounded to the viewport so the answer controls stay pinned at the bottom
     // and only the question body scrolls - a long math question must never
     // push Check/Next off the screen.
-    <div ref={containerRef} className="flex h-full min-h-0 flex-1 flex-col bg-canvas">
-      {/* top bar */}
-      <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-divider px-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={returnHref}
-            aria-label="Back to the question list"
-            // min-w-11: below sm the label is hidden and only the 16px arrow
-            // remains, which left the escape hatch out of a practice session
-            // at 41.6px wide - under the 44px floor.
-            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
-          >
-            <ArrowLeftIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Back</span>
-          </Link>
-          <MountainIcon className="hidden text-yellow sm:block" />
-        </div>
-        <div className="flex items-center gap-3">
-          {timerVisible ? (
-            <button
-              onClick={() => setTimerVisible(false)}
-              title="Hide timer"
-              // Without this the name is just the clock reading - "1:12 button"
-              // tells a screen reader nothing about what pressing it does. The
-              // width floor matters too: a short time like "0:05" rendered the
-              // control at 41.6px.
-              aria-label={`Hide timer, ${formatTime(seconds)} elapsed`}
-              className="flex min-h-11 min-w-11 items-center justify-center gap-1 text-sm text-text-2"
-            >
-              <TimerIcon className="h-4 w-4" /> {formatTime(seconds)}
-            </button>
-          ) : (
-            <button onClick={() => setTimerVisible(true)} className="min-h-11 text-sm text-text-2">
-              Show timer
-            </button>
-          )}
-          <button
-            onClick={toggleMark}
-            className={`min-h-11 rounded-[2px] border px-3 text-sm ${
-              attempt.markedForReview ? "border-yellow text-yellow" : "border-divider text-text-2"
-            }`}
-          >
-            {attempt.markedForReview ? "Marked" : "Mark for review"}
-          </button>
-          <div className="relative">
-            <button
-              onClick={() => setMoreOpen((v) => !v)}
-              aria-label="More options"
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider text-text-2"
-            >
-              ⋯
-            </button>
-            {moreOpen && (
-              <div className="absolute right-0 z-20 mt-1 w-52 rounded-[2px] border border-divider bg-surface py-1 shadow-lg">
-                <MenuItem label="Focus mode" onClick={toggleFocusMode} />
-                <div className="px-3 py-1">
-                  <ThemeToggle withLabel className="text-text hover:text-blue" />
-                </div>
-                <MenuItem
-                  label="Report a bug"
-                  onClick={() => {
-                    setBugOpen(true);
-                    setMoreOpen(false);
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+    //
+    // relative: the floating panels are absolutely positioned against this
+    // element, which is also the element that goes fullscreen in focus mode.
+    // fixed inset-0 while focused covers the app shell even on browsers that
+    // refused the fullscreen request (iOS Safari), so "only the question is on
+    // screen" holds either way.
+    <div
+      ref={containerRef}
+      className={`flex h-full min-h-0 flex-1 flex-col bg-canvas ${
+        focus.active ? "fixed inset-0 z-50" : "relative"
+      }`}
+    >
+      <ExamTopBar
+        backHref={backHref ?? returnHref}
+        moduleLabel={moduleLabel}
+        seconds={seconds}
+        timerPaused={timerPaused}
+        onToggleTimerPause={() => setTimerPaused((v) => !v)}
+        timerHidden={timerHidden}
+        onToggleTimerHidden={() => setTimerHidden((v) => !v)}
+        marked={attempt.markedForReview}
+        onToggleMark={toggleMark}
+        tools={
+          mathTools
+            ? {
+                calculatorOpen,
+                onToggleCalculator: () => setCalculatorOpen((v) => !v),
+                referenceOpen,
+                onToggleReference: () => setReferenceOpen((v) => !v),
+              }
+            : null
+        }
+        focusActive={focus.active}
+        onToggleFocusMode={() => (focus.active ? focus.exit() : focus.enter())}
+        onBugReport={() => setBugOpen(true)}
+        interruptions={focus.interruptions}
+        bannerVisible={focus.bannerVisible}
+        onDismissBanner={focus.dismissBanner}
+      />
 
       {/* progress through the set - a visible finish line keeps students going */}
       <div className="h-0.5 w-full bg-divider" role="presentation">
@@ -645,17 +635,19 @@ export function QuestionScreen({
         />
       )}
 
+      {/* Rendered inside the surface, never through a portal to <body>: in
+          focus mode the surface is the fullscreen element, and anything
+          outside it would simply not be painted. */}
+      {mathTools && calculatorOpen && (
+        <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
+      )}
+      {mathTools && referenceOpen && (
+        <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />
+      )}
+
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
       <AddVocabWordModal open={vocabOpen} onClose={() => setVocabOpen(false)} />
     </div>
-  );
-}
-
-function MenuItem({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="flex min-h-11 w-full items-center px-3 text-left text-sm text-text hover:bg-canvas">
-      {label}
-    </button>
   );
 }
 

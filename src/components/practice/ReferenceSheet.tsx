@@ -1,0 +1,278 @@
+"use client";
+
+import type { ReactNode, RefObject } from "react";
+import { FloatingPanel } from "@/components/practice/FloatingPanel";
+
+// The reference sheet the Digital SAT gives every student in the Math modules
+// (spec items 1-3). Same content and same order as the real one.
+//
+// Formulas are native MathML, per CLAUDE.md ("Math renders as native MathML.
+// No MathJax, no KaTeX"). They are written as MathML source strings and set as
+// HTML rather than as JSX elements because @types/react ships no typings for
+// <mfrac>/<msup>/<msqrt>, so <mfrac> in TSX fails typecheck. The HTML parser
+// puts <math> into the MathML namespace natively, which is the same path every
+// question in the bank already renders through. Every string here is written
+// by hand in this file - none of it comes from a database or a student.
+function Formula({ mathml }: { mathml: string }) {
+  return <span className="block text-text" dangerouslySetInnerHTML={{ __html: mathml }} />;
+}
+
+// Figures are drawn, not described - the owner asked for labelled diagrams,
+// not a list of equations. currentColor throughout so they re-theme with the
+// rest of the app instead of being black line art on a dark canvas.
+const figureProps = {
+  width: 92,
+  height: 72,
+  viewBox: "0 0 92 72",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.5,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  className: "shrink-0 text-text-2",
+  "aria-hidden": true,
+};
+
+const labelProps = { fill: "currentColor", stroke: "none", fontSize: 10 };
+
+function Row({ figure, children }: { figure: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-divider py-3 last:border-b-0">
+      {figure}
+      <div className="flex min-w-0 flex-col gap-1 text-sm">{children}</div>
+    </div>
+  );
+}
+
+export function ReferenceSheet({
+  onClose,
+  boundsRef,
+}: {
+  onClose: () => void;
+  boundsRef: RefObject<HTMLElement | null>;
+}) {
+  return (
+    <FloatingPanel
+      title="Reference"
+      onClose={onClose}
+      boundsRef={boundsRef}
+      // Opens away from the calculator's left dock so the two do not land on
+      // top of each other when a student opens both.
+      initialPositionClass="top-2 right-2"
+      width="min(340px, calc(100% - 1rem))"
+    >
+      <div className="px-3" style={{ height: "min(58vh, 520px)", overflowY: "auto" }}>
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <circle cx="36" cy="36" r="24" />
+              <path d="M36 36h24" />
+              <text x="46" y="33" {...labelProps}>
+                r
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><mi>A</mi><mo>=</mo><mi>&#960;</mi><msup><mi>r</mi><mn>2</mn></msup></math>" />
+          <Formula mathml="<math><mi>C</mi><mo>=</mo><mn>2</mn><mi>&#960;</mi><mi>r</mi></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <rect x="12" y="20" width="56" height="32" />
+              <text x="37" y="17" {...labelProps}>
+                &#8467;
+              </text>
+              <text x="72" y="39" {...labelProps}>
+                w
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><mi>A</mi><mo>=</mo><mi>&#8467;</mi><mi>w</mi></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <path d="M10 56h60L44 14 10 56Z" />
+              <path d="M44 14v42" strokeDasharray="3 3" />
+              <path d="M44 50h6v6" />
+              <text x="47" y="36" {...labelProps}>
+                h
+              </text>
+              <text x="24" y="67" {...labelProps}>
+                b
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><mi>A</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>b</mi><mi>h</mi></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <path d="M14 56h52L14 16v40Z" />
+              <path d="M14 48h8v8" />
+              <text x="4" y="38" {...labelProps}>
+                a
+              </text>
+              <text x="38" y="67" {...labelProps}>
+                b
+              </text>
+              <text x="44" y="32" {...labelProps}>
+                c
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><msup><mi>c</mi><mn>2</mn></msup><mo>=</mo><msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <path d="M16 56h50L16 27v29Z" />
+              <path d="M16 48h8v8" />
+              <path d="M56 56a10 10 0 0 0-4-8" />
+              <text x="46" y="52" {...labelProps}>
+                30&#176;
+              </text>
+              <text x="20" y="24" {...labelProps}>
+                60&#176;
+              </text>
+            </svg>
+          }
+        >
+          <p className="text-text-2">Special right triangle</p>
+          <Formula mathml="<math><mi>x</mi><mo>,</mo><mspace width='4px'/><mi>x</mi><msqrt><mn>3</mn></msqrt><mo>,</mo><mspace width='4px'/><mn>2</mn><mi>x</mi></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <path d="M18 56h44L18 12v44Z" />
+              <path d="M18 48h8v8" />
+              <path d="M50 56a14 14 0 0 0-5-11" />
+              <text x="38" y="52" {...labelProps}>
+                45&#176;
+              </text>
+              <text x="22" y="24" {...labelProps}>
+                45&#176;
+              </text>
+            </svg>
+          }
+        >
+          <p className="text-text-2">Special right triangle</p>
+          <Formula mathml="<math><mi>s</mi><mo>,</mo><mspace width='4px'/><mi>s</mi><mo>,</mo><mspace width='4px'/><mi>s</mi><msqrt><mn>2</mn></msqrt></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <path d="M12 26h44v30H12z" />
+              <path d="M12 26l14-12h44v30l-14 12" />
+              <path d="M56 26l14-12" />
+              <text x="30" y="66" {...labelProps}>
+                &#8467;
+              </text>
+              <text x="60" y="46" {...labelProps}>
+                w
+              </text>
+              <text x="4" y="44" {...labelProps}>
+                h
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><mi>V</mi><mo>=</mo><mi>&#8467;</mi><mi>w</mi><mi>h</mi></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <ellipse cx="40" cy="18" rx="20" ry="7" />
+              <path d="M20 18v34M60 18v34" />
+              <path d="M20 52a20 7 0 0 0 40 0" />
+              <path d="M40 18h20" strokeDasharray="3 3" />
+              <text x="47" y="15" {...labelProps}>
+                r
+              </text>
+              <text x="64" y="38" {...labelProps}>
+                h
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><mi>V</mi><mo>=</mo><mi>&#960;</mi><msup><mi>r</mi><mn>2</mn></msup><mi>h</mi></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <circle cx="40" cy="36" r="24" />
+              <ellipse cx="40" cy="36" rx="24" ry="8" strokeDasharray="3 3" />
+              <path d="M40 36h24" />
+              <text x="50" y="33" {...labelProps}>
+                r
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><mi>V</mi><mo>=</mo><mfrac><mn>4</mn><mn>3</mn></mfrac><mi>&#960;</mi><msup><mi>r</mi><mn>3</mn></msup></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <path d="M40 10 18 54M40 10l22 44" />
+              <ellipse cx="40" cy="54" rx="22" ry="7" />
+              <path d="M40 54h22" strokeDasharray="3 3" />
+              <path d="M40 10v44" strokeDasharray="3 3" />
+              <text x="49" y="51" {...labelProps}>
+                r
+              </text>
+              <text x="31" y="38" {...labelProps}>
+                h
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><mi>V</mi><mo>=</mo><mfrac><mn>1</mn><mn>3</mn></mfrac><mi>&#960;</mi><msup><mi>r</mi><mn>2</mn></msup><mi>h</mi></math>" />
+        </Row>
+
+        <Row
+          figure={
+            <svg {...figureProps}>
+              <path d="M40 10 14 50l26 12 38-16-38-36Z" />
+              <path d="M14 50l38 6 26-22" strokeDasharray="3 3" />
+              <path d="M40 10v46" strokeDasharray="3 3" />
+              <text x="24" y="62" {...labelProps}>
+                &#8467;
+              </text>
+              <text x="62" y="54" {...labelProps}>
+                w
+              </text>
+              <text x="43" y="36" {...labelProps}>
+                h
+              </text>
+            </svg>
+          }
+        >
+          <Formula mathml="<math><mi>V</mi><mo>=</mo><mfrac><mn>1</mn><mn>3</mn></mfrac><mi>&#8467;</mi><mi>w</mi><mi>h</mi></math>" />
+        </Row>
+
+        <ul className="flex flex-col gap-2 py-3 text-sm text-text-2">
+          <li>The number of degrees of arc in a circle is 360.</li>
+          <li>
+            The number of radians of arc in a circle is{" "}
+            <span dangerouslySetInnerHTML={{ __html: "<math><mn>2</mn><mi>&#960;</mi></math>" }} />.
+          </li>
+          <li>The sum of the measures in degrees of the angles of a triangle is 180.</li>
+        </ul>
+      </div>
+    </FloatingPanel>
+  );
+}

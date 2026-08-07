@@ -123,6 +123,13 @@ export default async function PracticePage({
       key={`session-${sessionNumber}`}
       questionIds={sampleSession(pool, size)}
       returnHref={`/app/question-bank/${section}`}
+      // Spec item 8: "Go back" leaves for the screen the student chose Math or
+      // Reading & Writing on. Verified: that is /app/question-bank, the two
+      // section cards in src/app/app/question-bank/page.tsx.
+      // returnHref stays the topic filter for this section, because that is
+      // what the end-of-session summary offers, and those are two different
+      // destinations.
+      backHref="/app/question-bank"
       session={{
         number: sessionNumber,
         continueHref: `/app/question-bank/${section}/practice?${nextParams.toString()}`,

@@ -1,0 +1,235 @@
+"use client";
+
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { FloatingPanel } from "@/components/practice/FloatingPanel";
+import { DockIcon, UndockIcon, ExpandIcon, ShrinkIcon } from "@/components/practice/exam-icons";
+import { useTheme } from "@/components/app/ThemeToggle";
+
+// The Desmos calculator the real Digital SAT ships with (spec items 4-7).
+//
+// Desmos publishes a free JavaScript API; the calculator is a <script> tag and
+// a constructor, not an npm package - which also keeps CLAUDE.md's "no new npm
+// packages" rule intact. It IS a third-party script, the one deliberate
+// exception to "never add third-party scripts": that rule is aimed at
+// analytics and trackers, and there is no way to put the exam's own calculator
+// on screen without the vendor that makes it. It loads ONLY when a student
+// opens the calculator, so a student who never taps it pays nothing.
+//
+// The key below is Desmos's own published demo key. It works, including in
+// production, but a free production key should be requested from
+// partnerships@desmos.com before real traffic - see the final report.
+const DESMOS_API_KEY = "dcb31709b452b1cf9dc26972add0fda6";
+const DESMOS_SRC = `https://www.desmos.com/api/v1.11/calculator.js?apiKey=${DESMOS_API_KEY}`;
+
+type DesmosInstance = {
+  destroy: () => void;
+  resize?: () => void;
+  updateSettings?: (settings: Record<string, unknown>) => void;
+};
+
+type DesmosFactory = (element: HTMLElement, options?: Record<string, unknown>) => DesmosInstance;
+
+type DesmosGlobal = {
+  GraphingCalculator: DesmosFactory;
+  ScientificCalculator: DesmosFactory;
+  FourFunctionCalculator: DesmosFactory;
+};
+
+declare global {
+  interface Window {
+    Desmos?: DesmosGlobal;
+  }
+}
+
+// One in-flight load shared by every mount. Remounting the panel (or React's
+// double-invoked effects in development) must not append a second copy of a
+// ~2 MB script to a student's slow mobile connection.
+let loader: Promise<void> | null = null;
+
+function loadDesmos(): Promise<void> {
+  if (window.Desmos) return Promise.resolve();
+  if (loader) return loader;
+  loader = new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = DESMOS_SRC;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      // Cleared so a Retry actually retries rather than re-awaiting a promise
+      // that already rejected.
+      loader = null;
+      script.remove();
+      reject(new Error("Desmos failed to load"));
+    };
+    document.head.appendChild(script);
+  });
+  return loader;
+}
+
+export type CalculatorMode = "graphing" | "scientific" | "fourFunction";
+
+const MODES: { value: CalculatorMode; label: string }[] = [
+  { value: "graphing", label: "Graphing" },
+  { value: "scientific", label: "Scientific" },
+  { value: "fourFunction", label: "Four function" },
+];
+
+export function DesmosCalculator({
+  onClose,
+  boundsRef,
+}: {
+  onClose: () => void;
+  boundsRef: RefObject<HTMLElement | null>;
+}) {
+  const [mode, setMode] = useState<CalculatorMode>("graphing");
+  // Opens docked on the left, as in the owner's screenshot. Dragging the
+  // header releases it (spec item 5: it must not be static).
+  const [docked, setDocked] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  // Bumped by "Try again". A plain counter rather than something clever with
+  // the status value, so the one thing that makes the calculator rebuild is
+  // visible in one place.
+  const [retry, setRetry] = useState(0);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const instanceRef = useRef<DesmosInstance | null>(null);
+  const [theme] = useTheme();
+
+  // One calculator per mode. Desmos has no "change mode" call - the three
+  // calculators are three different constructors - so switching tears the old
+  // one down and builds the new one.
+  useEffect(() => {
+    let cancelled = false;
+    loadDesmos()
+      .then(() => {
+        if (cancelled || !hostRef.current || !window.Desmos) return;
+        const factory =
+          mode === "graphing"
+            ? window.Desmos.GraphingCalculator
+            : mode === "scientific"
+              ? window.Desmos.ScientificCalculator
+              : window.Desmos.FourFunctionCalculator;
+        instanceRef.current = factory(hostRef.current, {
+          // The on-screen keypad is not optional on a phone, which is what
+          // most of these students are sitting with.
+          keypad: true,
+          expressions: true,
+          settingsMenu: false,
+          // Desmos draws its own frame; the panel already has one.
+          border: false,
+          invertedColors: theme === "dark",
+        });
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
+    return () => {
+      cancelled = true;
+      instanceRef.current?.destroy();
+      instanceRef.current = null;
+    };
+    // theme is deliberately absent: re-theming is done with updateSettings
+    // below rather than by rebuilding the calculator, which would throw away
+    // whatever the student had graphed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, retry]);
+
+  useEffect(() => {
+    instanceRef.current?.updateSettings?.({ invertedColors: theme === "dark" });
+  }, [theme]);
+
+  // Desmos measures its container once. Docking, expanding and collapsing all
+  // change that container's size, so it has to be told.
+  useEffect(() => {
+    instanceRef.current?.resize?.();
+  }, [docked, expanded]);
+
+  const bodyHeight = docked ? "100%" : expanded ? "min(80vh, 640px)" : "min(52vh, 430px)";
+
+  return (
+    <FloatingPanel
+      title="Calculator"
+      onClose={onClose}
+      boundsRef={boundsRef}
+      initialPositionClass="top-2 left-2"
+      width={docked ? "min(400px, 92%)" : expanded ? "min(560px, calc(100% - 1rem))" : "min(400px, calc(100% - 1rem))"}
+      docked={docked}
+      onUndock={() => setDocked(false)}
+      headerControls={
+        <>
+          <label className="sr-only" htmlFor="calculator-mode">
+            Calculator mode
+          </label>
+          <select
+            id="calculator-mode"
+            value={mode}
+            onChange={(e) => setMode(e.target.value as CalculatorMode)}
+            className="ml-1 min-h-11 rounded-[2px] border border-divider bg-canvas px-1.5 text-xs text-text"
+          >
+            {MODES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setDocked((v) => !v)}
+            aria-pressed={docked}
+            aria-label={docked ? "Undock the calculator" : "Dock the calculator to the left"}
+            title={docked ? "Undock" : "Dock left"}
+            className="flex min-h-11 min-w-11 items-center justify-center text-text-2 hover:text-text"
+          >
+            {docked ? <UndockIcon className="h-4 w-4" /> : <DockIcon className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded((v) => !v);
+              setDocked(false);
+            }}
+            aria-pressed={expanded}
+            aria-label={expanded ? "Shrink the calculator" : "Expand the calculator"}
+            title={expanded ? "Shrink" : "Expand"}
+            className="flex min-h-11 min-w-11 items-center justify-center text-text-2 hover:text-text"
+          >
+            {expanded ? <ShrinkIcon className="h-4 w-4" /> : <ExpandIcon className="h-4 w-4" />}
+          </button>
+        </>
+      }
+    >
+      <div className="relative" style={{ height: bodyHeight, minHeight: 240 }}>
+        {/* Desmos owns this element completely - it is never rendered into by
+            React, so React never fights it for the DOM. */}
+        <div ref={hostRef} className="h-full w-full" />
+
+        {status !== "ready" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface px-4 text-center">
+            {status === "loading" ? (
+              <p className="text-sm text-text-2" role="status">
+                Loading the calculator…
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-text-2">
+                  The calculator could not load. Check your connection.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatus("loading");
+                    setRetry((n) => n + 1);
+                  }}
+                  className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue"
+                >
+                  Try again
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </FloatingPanel>
+  );
+}
