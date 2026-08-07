@@ -247,7 +247,11 @@ export function QuestionScreen({
   }
 
   async function handlePick(choiceLabel: string) {
-    if (!question || checked) return;
+    // Mouse/touch already can't reach a struck-out option - the button is
+    // disabled (see AnswerChoice). The letter-key shortcut below calls this
+    // directly and has no such guard of its own, so it belongs here instead:
+    // one place enforces "a struck option cannot be picked" for every caller.
+    if (!question || checked || eliminated.has(choiceLabel)) return;
     setPendingChoice(choiceLabel);
     const { isCorrect } = await submitAnswer(question.id, choiceLabel);
     setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
@@ -261,7 +265,12 @@ export function QuestionScreen({
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
       recordResult(question, isCorrect);
     } else {
-      if (!pendingChoice) return;
+      // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
+      // requires !isElim) - a student who crossed out their own pending pick
+      // never sees a Check button for it by mouse, but the Enter shortcut
+      // below has no such condition of its own and would otherwise submit it
+      // anyway.
+      if (!pendingChoice || eliminated.has(pendingChoice)) return;
       recordResult(question, isAnswerCorrect("mcq", pendingChoice, question.correctAnswer));
       // Fire and forget: below the 30-response threshold this is just null and
       // nothing renders, so there is nothing to wait on before revealing.
@@ -418,7 +427,18 @@ export function QuestionScreen({
     );
   }
 
-  const answeredCorrectly = checked && attempt.isCorrect;
+  // Computed locally, the same way the per-choice Correct/Incorrect badge
+  // already is, rather than trusted from attempt.isCorrect: that field is set
+  // by whichever submitAnswer() response resolves last, and on a slow
+  // connection a rapid re-pick before Check can resolve out of order. Reading
+  // it here could show "Not quite" over a choice the badge marks Correct.
+  const answeredCorrectly =
+    checked &&
+    isAnswerCorrect(
+      question.questionType,
+      question.questionType === "spr" ? sprValue : (pendingChoice ?? ""),
+      question.correctAnswer
+    );
   const progressPercent = Math.round(((index + 1) / questionIds.length) * 100);
 
   return (
