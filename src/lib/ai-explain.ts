@@ -3,45 +3,62 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { groqChat } from "@/lib/groq";
-import { DAILY_LIMIT } from "@/lib/ai-explain-limits";
+import { consumeAiBudget, logAiRefusal } from "@/lib/ai-budget";
 
-// Phase 9: "Explain more simply".
+// The two AI features on the exam surface: "explain this more simply" and
+// "ask a follow-up about this question".
 //
-// What this is NOT: asking an AI to solve an SAT question. 100% of the bank
+// What these are NOT: asking an AI to solve an SAT question. 100% of the bank
 // already has an official, correct rationale_html written by the people who
-// wrote the question. This feature takes THAT text and rewrites it in simpler
-// English for a student who read it and still didn't follow. Every request is
-// grounded in the real rationale, which is what makes it both affordable and
+// wrote the question, and src/lib/rationale-parse.ts already turns that text
+// into the per-choice cards and numbered steps the student reads. Everything
+// here is grounded in THAT text, which is what makes it both affordable and
 // safe to show - the model is never the source of truth, only the translator.
+// If every AI call in this file were switched off, the exam surface would lose
+// nothing a student needs in order to learn.
 //
-// Three defences stack, in this order:
+// Four defences stack, in this order:
 //   1. the cache   - keyed by question, so a question is generated once ever
-//   2. the cap     - 3 generations per student per day, counted in the DB
-//   3. graceful failure - every Groq outcome maps to something a student can
-//                    read; the official explanation is still on screen either
-//                    way, so nothing here is ever load-bearing.
-
-// Uzbekistan is UTC+5 year-round (no DST since 1996). Counting the cap over
-// UTC days would roll the allowance over at 5am local - confusing for anyone
-// who noticed, and pointless when every student is in one timezone. "Today"
-// means today in Tashkent.
-const TASHKENT_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
+//   2. the budget  - src/lib/ai-budget.ts: per-minute, per-day and platform-wide
+//   3. one attempt - never a retry. A retry loop is how a limit becomes a bill.
+//   4. graceful failure - every outcome maps to something a student can read,
+//                    with the official explanation still on screen either way.
 
 // Sent to the model as context, not as the thing being rewritten. Generous
-// enough to identify the question, small enough not to eat the 6,000
-// tokens/minute account budget.
+// enough to identify the question, small enough not to eat the free tier's
+// per-minute token budget.
 const MAX_PASSAGE_CHARS = 1200;
 const MAX_STEM_CHARS = 800;
 const MAX_RATIONALE_CHARS = 4000;
 
+// A student's own typed question. Long enough for a real sentence, short enough
+// that nobody can smuggle a novel through this endpoint and burn the platform's
+// token budget on one call.
+const MAX_QUESTION_CHARS = 300;
+
+// Why a call could not happen. The UI says something different for each,
+// because "wait ten seconds", "come back tomorrow" and "this is switched off
+// for everyone today" ask completely different things of a student.
+export type AiBlockedKind =
+  | "too_fast"
+  | "daily_cap"
+  | "platform_cap"
+  | "no_rationale"
+  | "provider";
+
+// remainingToday is null for a cache hit: nothing was spent, so there is no
+// number to report and the panel must not print one.
 export type ExplainResult =
-  | { status: "ok"; text: string; source: "cache" | "generated"; remainingToday: number }
-  | { status: "capped" }
-  | { status: "unavailable"; message: string };
+  | { status: "ok"; text: string; source: "cache" | "generated"; remainingToday: number | null }
+  | { status: "blocked"; kind: AiBlockedKind; message: string };
+
+export type AskResult =
+  | { status: "ok"; text: string; remainingToday: number }
+  | { status: "blocked"; kind: AiBlockedKind; message: string };
 
 // ---------------------------------------------------------------- prompting
 
-const SYSTEM_PROMPT = [
+const SIMPLIFY_SYSTEM_PROMPT = [
   "You rewrite official SAT answer explanations in simpler English.",
   "Your reader is a 13-18 year old student in Uzbekistan. English is not their first language.",
   "They have already read the official explanation and did not understand it.",
@@ -56,22 +73,20 @@ const SYSTEM_PROMPT = [
   "- Plain text only. No markdown, no headings, no bullet characters, no HTML.",
 ].join("\n");
 
-function buildUserPrompt({
-  passageText,
-  stemText,
-  rationaleText,
-}: {
-  passageText: string | null;
-  stemText: string;
-  rationaleText: string;
-}): string {
-  const parts: string[] = [];
-  if (passageText) parts.push(`PASSAGE (context only):\n${passageText}`);
-  parts.push(`QUESTION (context only):\n${stemText}`);
-  parts.push(`OFFICIAL EXPLANATION (this is the text to rewrite):\n${rationaleText}`);
-  parts.push("Rewrite the official explanation in simpler English, following every rule above.");
-  return parts.join("\n\n");
-}
+const ASK_SYSTEM_PROMPT = [
+  "You answer a student's follow-up question about ONE specific SAT question they have just attempted.",
+  "Your reader is a 13-18 year old student in Uzbekistan. English is not their first language.",
+  "You are given the question and its OFFICIAL explanation, which is correct and complete.",
+  "",
+  "Rules you must follow:",
+  "- Answer only from the official explanation and the question itself. It is the source of truth.",
+  "- If the official explanation does not cover what they asked, say so plainly in one sentence. Do not invent an answer.",
+  "- Never contradict the official explanation, and never solve the question a different way.",
+  "- Refuse anything that is not about this question. Reply exactly: I can only help with this question.",
+  "- Use short sentences and everyday words.",
+  "- Under 100 words.",
+  "- Plain text only. No markdown, no headings, no bullet characters, no HTML.",
+].join("\n");
 
 // ------------------------------------------------------- html -> model input
 
@@ -112,12 +127,10 @@ const MATH_SLOT_SUFFIX = "@@";
 // wrong explanations on precisely the questions that need this feature most:
 // <mfrac><mn>3</mn><mn>2</mn></mfrac> flattens to "3 2", so the model
 // simplifies a rationale about three-halves as though it said thirty-two.
-// (practice-session.ts hit the same wall building question previews and chose
-// to drop math entirely - fine for a 140-character preview, useless here.)
 //
 // MathML is verbose but unambiguous, and a language model reads it correctly.
-// Paying those tokens on the questions that contain math is a far better
-// trade than silently corrupting the input.
+// Paying those tokens on the questions that contain math is a far better trade
+// than silently corrupting the input.
 function htmlToModelText(html: string, maxChars: number): string {
   const mathBlocks: string[] = [];
   const withPlaceholders = html.replace(/<math[\s\S]*?<\/math>/gi, (block) => {
@@ -130,7 +143,7 @@ function htmlToModelText(html: string, maxChars: number): string {
     .replace(/\n\s*\n\s*\n+/g, "\n\n")
     .trim();
 
-  // Restore before truncating, so the cap counts the real tokens being sent
+  // Restored before truncating, so the cap counts the real tokens being sent
   // rather than the length of the placeholders.
   const restored = text.replace(
     new RegExp(`${MATH_SLOT_PREFIX}(\\d+)${MATH_SLOT_SUFFIX}`, "g"),
@@ -139,108 +152,66 @@ function htmlToModelText(html: string, maxChars: number): string {
   return restored.length > maxChars ? `${restored.slice(0, maxChars).trimEnd()}...` : restored;
 }
 
-// ------------------------------------------------------------------ the cap
+// ------------------------------------------------------------ shared wiring
 
-// Midnight in Tashkent, as an instant, so it can be compared against the
-// timestamptz column directly.
-function startOfTodayIso(): string {
-  const shifted = new Date(Date.now() + TASHKENT_UTC_OFFSET_MS);
-  const startUtcMs =
-    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) -
-    TASHKENT_UTC_OFFSET_MS;
-  return new Date(startUtcMs).toISOString();
+// One place that turns a refused budget into words a 15-year-old can act on.
+// The wording never blames the student for the platform-wide case, and it never
+// implies anything is broken - the official explanation is right there.
+function blockedByBudget(reason: "user_minute" | "user_day" | "global_day"): {
+  status: "blocked";
+  kind: AiBlockedKind;
+  message: string;
+} {
+  if (reason === "user_minute") {
+    return {
+      status: "blocked",
+      kind: "too_fast",
+      message: "That was quick. Wait a moment and ask again.",
+    };
+  }
+  if (reason === "user_day") {
+    return {
+      status: "blocked",
+      kind: "daily_cap",
+      message: "You have used today's AI help. It comes back tomorrow.",
+    };
+  }
+  return {
+    status: "blocked",
+    kind: "platform_cap",
+    message: "AI help is resting for today. The written explanation below is the full one.",
+  };
 }
 
-async function countTodaysGenerations(userId: string): Promise<number> {
+type QuestionContext = {
+  stimulus_html: string | null;
+  stem_html: string | null;
+  rationale_html: string | null;
+};
+
+async function loadQuestionContext(questionId: string): Promise<QuestionContext | null> {
   const supabase = createServerSupabaseClient();
-  // head:true asks Postgres for the count without shipping the rows back, and
-  // the filter is on user_id - a student can never see or be affected by
-  // another student's usage (CLAUDE.md non-negotiable #3).
-  const { count, error } = await supabase
-    .from("ai_explain_requests")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("requested_at", startOfTodayIso());
+  const { data, error } = await supabase
+    .from("questions")
+    .select("stimulus_html, stem_html, rationale_html")
+    .eq("id", questionId)
+    .maybeSingle();
   if (error) throw error;
-  return count ?? 0;
+  return (data as QuestionContext | null) ?? null;
 }
 
-// The cap is RESERVE-then-confirm, not count-then-act.
-//
-// Counting first and inserting afterwards is a read-then-write, and two taps
-// landing in the same second both read "2 used", both decide they are allowed,
-// and the student gets 4 generations out of a cap of 3. Double-tapping a
-// button on a laggy phone is the ordinary way to hit that, not an exotic one.
-//
-// So the row is written FIRST. An INSERT is atomic, so two racing requests
-// produce two distinct rows rather than one shared stale read. Each request
-// then asks a question only it can answer - "how many of today's rows were
-// filed at or before MY row?" - and the one that comes back 4th stands down
-// and removes itself. No transaction, no lock, no migration: just the
-// atomicity Postgres already provides.
-//
-// Returns the reservation's 1-based position in today's queue for this student.
-async function reserveSlot(
-  userId: string,
-  questionId: string
-): Promise<{ id: string; position: number }> {
-  const supabase = createServerSupabaseClient();
-  const { data: slot, error } = await supabase
-    .from("ai_explain_requests")
-    .insert({ user_id: userId, question_id: questionId })
-    .select("id, requested_at")
-    .single();
-  if (error) throw error;
-
-  const { count, error: countErr } = await supabase
-    .from("ai_explain_requests")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("requested_at", startOfTodayIso())
-    // Ties are real, not theoretical: firing 10 of these at once in testing
-    // produced several rows sharing one requested_at. Every row in a tie gets
-    // the SAME position - the cumulative count through that instant - so a
-    // tied group is allowed or refused as a whole.
-    //
-    // That can never let more than DAILY_LIMIT through. A group's position
-    // already counts every row at or before it, so if a group's position is
-    // <= DAILY_LIMIT then everything up to and including that group is too,
-    // and the total granted is exactly that position. The only cost is the
-    // opposite error: a tie straddling the boundary refuses rows that could
-    // have been allowed. Those students lost nothing - the losing rows are
-    // released below - and tapping again works.
-    .lte("requested_at", slot.requested_at);
-  if (countErr) throw countErr;
-
-  return { id: slot.id, position: count ?? 0 };
-}
-
-// Hands the allowance back. Called whenever the student ends up with nothing:
-// they lost the race, the question had no rationale, or Groq failed. Nobody
-// should pay one of their 3 for an outcome they cannot read.
-async function releaseSlot(slotId: string, userId: string): Promise<void> {
-  const supabase = createServerSupabaseClient();
-  const { error } = await supabase
-    .from("ai_explain_requests")
-    .delete()
-    .eq("id", slotId)
-    // Scoped to the owner for the same reason every other write here is.
-    .eq("user_id", userId);
-  if (error) console.error("[ai-explain] could not release the reserved slot:", error);
-}
-
-// -------------------------------------------------------------- the action
+// -------------------------------------------------------- explain, simply
 
 // Every server action reachable from a client component is a public endpoint,
-// so identity is re-established HERE via getCurrentUserId() rather than
-// trusted from any page-level guard or accepted as an argument.
+// so identity is re-established HERE via getCurrentUserId() rather than trusted
+// from any page-level guard or accepted as an argument.
 export async function getSimplerExplanation(questionId: string): Promise<ExplainResult> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
-  // 1. Cache first, before anything is reserved. A cached row costs Groq
-  //    nothing, so charging a student one of their 3 for it would be punishing
-  //    them for arriving second.
+  // 1. Cache first, before anything is spent. A cached row costs the provider
+  //    nothing, so charging a student for it would be punishing them for
+  //    arriving second.
   const { data: cached, error: cacheErr } = await supabase
     .from("ai_explanations")
     .select("simplified_text")
@@ -249,82 +220,61 @@ export async function getSimplerExplanation(questionId: string): Promise<Explain
   if (cacheErr) throw cacheErr;
 
   if (cached?.simplified_text) {
-    console.log(`[ai-explain] cache HIT for question ${questionId} - no Groq call`);
-    return {
-      status: "ok",
-      text: cached.simplified_text,
-      source: "cache",
-      remainingToday: Math.max(0, DAILY_LIMIT - (await countTodaysGenerations(userId))),
-    };
+    console.log(`[ai-explain] cache HIT for question ${questionId} - no provider call`);
+    return { status: "ok", text: cached.simplified_text, source: "cache", remainingToday: null };
   }
-  console.log(`[ai-explain] cache MISS for question ${questionId} - asking Groq`);
+  console.log(`[ai-explain] cache MISS for question ${questionId} - checking the budget`);
 
-  // 2. The cap. Enforced here, on the server, inside the action itself - the
+  // 2. The budget. Enforced here, on the server, inside the action itself - the
   //    button in the UI also disables itself, but a disabled button is a
-  //    courtesy, not a limit. The slot is taken BEFORE any work happens, so
-  //    two taps in the same second cannot both be told they are allowed.
-  const slot = await reserveSlot(userId, questionId);
-  if (slot.position > DAILY_LIMIT) {
-    console.log(
-      `[ai-explain] reservation came back at position ${slot.position}, past the cap of ${DAILY_LIMIT} - refused`
-    );
-    await releaseSlot(slot.id, userId);
-    return { status: "capped" };
-  }
+  //    courtesy, not a limit.
+  const grant = await consumeAiBudget({ userId, feature: "explain", questionId });
+  if (!grant.allowed) return blockedByBudget(grant.reason);
 
   // 3. Load the official rationale this rewrite must be grounded in.
-  const { data: question, error: qErr } = await supabase
-    .from("questions")
-    .select("stimulus_html, stem_html, rationale_html")
-    .eq("id", questionId)
-    .single();
-  if (qErr) {
-    await releaseSlot(slot.id, userId);
-    throw qErr;
-  }
+  const question = await loadQuestionContext(questionId).catch(async (error) => {
+    await grant.release();
+    throw error;
+  });
 
-  const rationaleText = htmlToModelText(question.rationale_html ?? "", MAX_RATIONALE_CHARS);
+  const rationaleText = htmlToModelText(question?.rationale_html ?? "", MAX_RATIONALE_CHARS);
   // No rationale means there is nothing to simplify, and asking the model to
-  // fill that gap is exactly the "let Groq answer from scratch" version this
+  // fill that gap is exactly the "let the AI answer from scratch" version this
   // feature must never become.
   if (!rationaleText) {
-    await releaseSlot(slot.id, userId);
+    await grant.release();
     return {
-      status: "unavailable",
+      status: "blocked",
+      kind: "no_rationale",
       message: "This question has no official explanation to simplify yet.",
     };
   }
 
+  // 4. ONE attempt. No retry, ever - see the header of ai-budget.ts.
   const result = await groqChat({
-    system: SYSTEM_PROMPT,
-    user: buildUserPrompt({
-      passageText: question.stimulus_html
-        ? htmlToModelText(question.stimulus_html, MAX_PASSAGE_CHARS)
+    system: SIMPLIFY_SYSTEM_PROMPT,
+    user: [
+      question?.stimulus_html
+        ? `PASSAGE (context only):\n${htmlToModelText(question.stimulus_html, MAX_PASSAGE_CHARS)}`
         : null,
-      stemText: htmlToModelText(question.stem_html ?? "", MAX_STEM_CHARS),
-      rationaleText,
-    }),
+      `QUESTION (context only):\n${htmlToModelText(question?.stem_html ?? "", MAX_STEM_CHARS)}`,
+      `OFFICIAL EXPLANATION (this is the text to rewrite):\n${rationaleText}`,
+      "Rewrite the official explanation in simpler English, following every rule above.",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
   });
 
   if (!result.ok) {
     // The student got nothing, so they keep their allowance.
-    await releaseSlot(slot.id, userId);
-    // Each reason gets its own sentence, because "try again in a moment" and
-    // "this is switched off" ask completely different things of the student.
-    const MESSAGES: Record<typeof result.reason, string> = {
-      not_configured:
-        "Simpler explanations are not switched on yet. The official explanation above is complete.",
-      rate_limited: "Too many students are asking right now. Try again in a moment.",
-      upstream: "The explanation service had a problem. Try again in a moment.",
-      network: "Could not reach the explanation service. Check your connection and try again.",
-      empty: "Nothing came back that time. Try again in a moment.",
-    };
-    return { status: "unavailable", message: MESSAGES[result.reason] };
+    await grant.release();
+    await logAiRefusal({ userId, feature: "explain", questionId, reason: result.reason });
+    return { status: "blocked", kind: "provider", message: providerMessage(result.reason) };
   }
 
-  // 4. Cache it for everyone. The slot reserved in step 2 is what this student
-  //    paid, and it is the only thing that was ever charged - there is no
-  //    second write here to fall out of step with it.
+  // 5. Cache it for everyone. A failed cache write must not cost the student
+  //    the answer they just waited for: it is logged and swallowed, and the
+  //    only cost is that the next student on this question pays again.
   const { error: writeErr } = await supabase.from("ai_explanations").upsert(
     {
       question_id: questionId,
@@ -334,15 +284,82 @@ export async function getSimplerExplanation(questionId: string): Promise<Explain
     },
     { onConflict: "question_id" }
   );
-  // A failed cache write must not cost the student the answer they just
-  // waited for. It is logged and swallowed; the only cost is that the next
-  // student on this question pays for a second generation.
   if (writeErr) console.error("[ai-explain] could not cache the explanation:", writeErr);
 
   return {
     status: "ok",
     text: result.text,
     source: "generated",
-    remainingToday: Math.max(0, DAILY_LIMIT - slot.position),
+    remainingToday: grant.remainingToday,
   };
+}
+
+// ------------------------------------------------------------- ask a follow-up
+
+export async function askAboutQuestion(questionId: string, asked: string): Promise<AskResult> {
+  const userId = await getCurrentUserId();
+
+  // Trimmed and hard-capped BEFORE the budget is touched, so a 2MB paste is
+  // rejected without costing anybody anything.
+  const studentQuestion = asked.trim().slice(0, MAX_QUESTION_CHARS);
+  if (!studentQuestion) {
+    return { status: "blocked", kind: "no_rationale", message: "Type a question first." };
+  }
+
+  // Deliberately NOT cached. Two students asking "why is it 5 and not 6" mean
+  // different things by it, and serving one the other's answer would be worse
+  // than serving nothing. That is also why Ask AI is the more expensive of the
+  // two features and why it shares the same budget rather than getting its own.
+  const grant = await consumeAiBudget({ userId, feature: "ask", questionId });
+  if (!grant.allowed) return blockedByBudget(grant.reason);
+
+  const question = await loadQuestionContext(questionId).catch(async (error) => {
+    await grant.release();
+    throw error;
+  });
+
+  const rationaleText = htmlToModelText(question?.rationale_html ?? "", MAX_RATIONALE_CHARS);
+  if (!rationaleText) {
+    await grant.release();
+    return {
+      status: "blocked",
+      kind: "no_rationale",
+      message: "This question has no official explanation to answer from yet.",
+    };
+  }
+
+  const result = await groqChat({
+    system: ASK_SYSTEM_PROMPT,
+    user: [
+      question?.stimulus_html
+        ? `PASSAGE:\n${htmlToModelText(question.stimulus_html, MAX_PASSAGE_CHARS)}`
+        : null,
+      `QUESTION:\n${htmlToModelText(question?.stem_html ?? "", MAX_STEM_CHARS)}`,
+      `OFFICIAL EXPLANATION (your only source of truth):\n${rationaleText}`,
+      `THE STUDENT ASKS:\n${studentQuestion}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  });
+
+  if (!result.ok) {
+    await grant.release();
+    await logAiRefusal({ userId, feature: "ask", questionId, reason: result.reason });
+    return { status: "blocked", kind: "provider", message: providerMessage(result.reason) };
+  }
+
+  return { status: "ok", text: result.text, remainingToday: grant.remainingToday };
+}
+
+// Each provider outcome gets its own sentence, because "try again in a moment"
+// and "this is switched off" ask completely different things of the student.
+function providerMessage(reason: "not_configured" | "rate_limited" | "upstream" | "network" | "empty"): string {
+  const MESSAGES: Record<typeof reason, string> = {
+    not_configured: "AI help is not switched on yet. The written explanation below is complete.",
+    rate_limited: "Too many students are asking right now. Try again in a moment.",
+    upstream: "The AI service had a problem. The written explanation below is complete.",
+    network: "Could not reach the AI service. Check your connection and try again.",
+    empty: "Nothing came back that time. Try again in a moment.",
+  };
+  return MESSAGES[reason];
 }

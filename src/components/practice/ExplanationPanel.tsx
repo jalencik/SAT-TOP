@@ -1,0 +1,331 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { parseRationale } from "@/lib/rationale-parse";
+import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
+import { DifficultyChip } from "@/components/practice/QuestionChips";
+import { useDialog } from "@/components/app/useDialog";
+import type { QuestionData } from "@/lib/practice-session";
+
+// The explanation surface, docked to the right of the question on desktop and
+// opening as a full sheet on a phone.
+//
+// EVERYTHING ON THE "EXPLANATION" TAB IS THE OFFICIAL RATIONALE. Not a summary
+// of it, not a rewrite of it - literal slices of the same rationale_html the
+// question has always carried, cut up by src/lib/rationale-parse.ts and given
+// headings. No network call, no API key, no rate limit can touch it, which is
+// why it keeps working perfectly on the day the AI budget is spent.
+//
+// The AI lives on its own tab, clearly labelled, and it is additive. CLAUDE.md:
+// "Official rationales already exist for 100% of questions. Show them. AI never
+// replaces them."
+
+type Tab = "explanation" | "ask" | "info";
+
+export function ExplanationPanel({
+  question,
+  selectedChoice,
+  expanded,
+  onClose,
+  onReport,
+}: {
+  question: QuestionData;
+  selectedChoice: string | null;
+  // false = docked on desktop and out of the way on a phone; true = the student
+  // asked for it, so it takes over the screen on a phone too. Chosen with CSS
+  // rather than a matchMedia read, so there is no first render at the wrong
+  // size and no effect to keep in sync.
+  expanded: boolean;
+  onClose: () => void;
+  onReport: () => void;
+}) {
+  const [tab, setTab] = useState<Tab>("explanation");
+  // Opens on the choice the student actually picked - the one they want
+  // explained - and on the correct answer when they got it right or skipped.
+  const [option, setOption] = useState<string>(selectedChoice ?? question.correctAnswer);
+
+  const parsed = useMemo(
+    () =>
+      parseRationale({
+        rationaleHtml: question.rationaleHtml,
+        correctAnswer: question.correctAnswer,
+        choiceLabels: question.choices?.map((c) => c.label) ?? [],
+        stemHtml: question.stemHtml,
+      }),
+    [question]
+  );
+
+  const active = parsed.choices.find((c) => c.label === option);
+  const activeChoiceHtml = question.choices?.find((c) => c.label === option)?.html ?? null;
+
+  // On a phone this panel becomes a full-screen sheet, so it needs the same
+  // focus trap, Escape-to-close and body-scroll lock as every other overlay
+  // in the app (src/components/app/useDialog.ts). Docked on desktop it is a
+  // plain, always-visible sidebar next to the question, not a modal - dialog
+  // semantics only apply while `expanded` is actually acting as an overlay.
+  const { ref: dialogRef, dialogProps } = useDialog({
+    open: expanded,
+    onClose,
+    labelledBy: "explanation-panel-title",
+  });
+
+  return (
+    <div
+      ref={dialogRef}
+      {...(expanded
+        ? dialogProps
+        : { role: "complementary" as const, "aria-label": "Explanation" })}
+      className={`${
+        expanded ? "fixed inset-0 z-40 flex" : "hidden"
+      } min-h-0 shrink-0 flex-col border-divider bg-surface lg:static lg:z-auto lg:flex lg:w-[26rem] lg:border-l`}
+    >
+      {/* header - title, Report, Unpin */}
+      <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-divider px-3">
+        <p id="explanation-panel-title" className="font-heading text-sm text-text">
+          Explanation
+        </p>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={onReport}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text"
+          >
+            Report
+          </button>
+          <button
+            onClick={onClose}
+            aria-label="Unpin the explanation"
+            title="Unpin"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider text-xs text-text-2 hover:text-text"
+          >
+            Unpin
+          </button>
+        </div>
+      </div>
+
+      {/* the three things this panel can show */}
+      <div role="tablist" aria-label="Explanation views" className="flex shrink-0 border-b border-divider">
+        <PanelTab id="explanation" current={tab} onSelect={setTab} label="Explanation" />
+        <PanelTab id="ask" current={tab} onSelect={setTab} label="Ask AI" />
+        <PanelTab id="info" current={tab} onSelect={setTab} label="Question Info" />
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+        {tab === "explanation" && (
+          <div role="tabpanel" aria-labelledby="tab-explanation">
+            {/* Option A / B / C / D. Absent on student-response questions,
+                which have no choices to be right or wrong about. */}
+            {parsed.parsed && question.choices && question.choices.length > 0 && (
+              <div
+                role="tablist"
+                aria-label="Answer choices"
+                className="mb-4 flex flex-wrap gap-1 border-b border-divider pb-3"
+              >
+                {question.choices.map((choice) => {
+                  const isOn = choice.label === option;
+                  const isRight = choice.label === question.correctAnswer;
+                  return (
+                    <button
+                      key={choice.label}
+                      role="tab"
+                      aria-selected={isOn}
+                      onClick={() => setOption(choice.label)}
+                      className={`flex min-h-11 items-center rounded-[2px] border px-3 text-xs ${
+                        isOn
+                          ? isRight
+                            ? "border-green bg-green/10 text-green"
+                            : "border-red bg-red/10 text-red"
+                          : "border-divider text-text-2 hover:border-input-border hover:text-text"
+                      }`}
+                    >
+                      Option {choice.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* the card for whichever option is open */}
+            {parsed.parsed && active && (
+              <div
+                className={`mb-5 rounded-[2px] border p-3 ${
+                  active.isCorrect ? "border-green/50 bg-green/10" : "border-red/50 bg-red/10"
+                }`}
+              >
+                <p
+                  className={`mb-2 text-xs font-medium tracking-wide uppercase ${
+                    active.isCorrect ? "text-green" : "text-red"
+                  }`}
+                >
+                  {active.isCorrect ? "Correct Answer" : "Why this answer is wrong"}
+                </p>
+                {activeChoiceHtml && (
+                  <div className="flex items-start gap-2">
+                    <span className={`font-medium ${active.isCorrect ? "text-green" : "text-red"}`}>
+                      {active.label}
+                    </span>
+                    <div
+                      // Struck through only when it is wrong. Crossing out the
+                      // correct answer would be exactly the wrong signal.
+                      className={`prose-question flex-1 text-sm ${
+                        active.isCorrect ? "text-text" : "text-text-2 line-through decoration-red/70"
+                      }`}
+                      dangerouslySetInnerHTML={{ __html: activeChoiceHtml }}
+                    />
+                  </div>
+                )}
+                {active.reasonHtml ? (
+                  <div
+                    className="prose-question mt-3 border-t border-divider/60 pt-3 text-sm text-text-2"
+                    dangerouslySetInnerHTML={{ __html: active.reasonHtml }}
+                  />
+                ) : (
+                  !active.isCorrect && (
+                    <p className="mt-3 border-t border-divider/60 pt-3 text-sm text-text-3">
+                      The official explanation does not give a separate reason for this choice. The
+                      steps below show why {question.correctAnswer} is right.
+                    </p>
+                  )
+                )}
+              </div>
+            )}
+
+            {/* the working, as numbered steps */}
+            {parsed.steps.length > 0 ? (
+              <ol className="flex flex-col gap-4">
+                {parsed.steps.map((step) => (
+                  <li key={step.number} className="flex gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-heading text-sm text-text">
+                        Step {step.number}: {step.title}
+                      </p>
+                      {step.quote && (
+                        <p className="mt-1.5 border-l-2 border-divider pl-2 text-xs text-text-3">
+                          {step.quote.before}
+                          {/* The key phrase, in the question's own words. Capped
+                              at two per panel by rationale-parse.ts - CLAUDE.md
+                              allows yellow at most twice per screen. */}
+                          <mark className="rounded-[2px] bg-yellow/25 px-0.5 text-text">
+                            {step.quote.match}
+                          </mark>
+                          {step.quote.after}
+                        </p>
+                      )}
+                      <div
+                        className="prose-question mt-1.5 text-sm text-text-2"
+                        dangerouslySetInnerHTML={{ __html: step.bodyHtml }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              // Either the rationale had a shape this parser does not know, or
+              // it is a single paragraph with nothing to number. Both get the
+              // official text whole, which is what it always was.
+              <div>
+                <p className="mb-2 text-xs font-medium tracking-wide text-text-3 uppercase">
+                  Official explanation
+                </p>
+                <div
+                  className="prose-question text-sm text-text-2"
+                  dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "ask" && (
+          <div role="tabpanel" aria-labelledby="tab-ask">
+            <AiExplainPanel key={question.id} questionId={question.id} />
+          </div>
+        )}
+
+        {tab === "info" && (
+          <div role="tabpanel" aria-labelledby="tab-info">
+            <div className="rounded-[2px] border border-divider bg-canvas p-4">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h2 className="font-heading text-sm text-text">Question Info</h2>
+                <button
+                  onClick={() => setTab("explanation")}
+                  className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text"
+                >
+                  Back to Question
+                </button>
+              </div>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <InfoCell label="Question ID">
+                  {/* Every question has one and it is shown in full - a
+                      truncated id is useless in a bug report. */}
+                  <span className="font-mono text-xs break-all text-text">{question.id}</span>
+                </InfoCell>
+                <InfoCell label="Domain">
+                  <span className="text-sm text-text">{question.domain}</span>
+                </InfoCell>
+                <InfoCell label="Skill">
+                  <span className="text-sm text-text">{question.skill}</span>
+                </InfoCell>
+                <InfoCell label="Difficulty">
+                  <DifficultyChip difficulty={question.difficulty} />
+                </InfoCell>
+              </dl>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* On a phone the panel covers the question, so it needs its own way
+          back. On desktop it is docked beside the question and this is noise. */}
+      {expanded && (
+        <div className="shrink-0 border-t border-divider p-2 lg:hidden">
+          <button
+            onClick={onClose}
+            className="flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider text-sm text-text-2"
+          >
+            Back to the question
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PanelTab({
+  id,
+  current,
+  onSelect,
+  label,
+}: {
+  id: Tab;
+  current: Tab;
+  onSelect: (tab: Tab) => void;
+  label: string;
+}) {
+  const isOn = current === id;
+  return (
+    <button
+      id={`tab-${id}`}
+      role="tab"
+      aria-selected={isOn}
+      onClick={() => onSelect(id)}
+      className={`min-h-11 flex-1 border-b-2 px-2 text-xs ${
+        isOn ? "border-blue text-text" : "border-transparent text-text-2 hover:text-text"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
+function InfoCell({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="mb-1 text-[10px] font-medium tracking-wider text-text-3 uppercase">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}

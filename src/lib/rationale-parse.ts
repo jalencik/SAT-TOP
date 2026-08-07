@@ -1,0 +1,434 @@
+// Turns the ONE official rationale each question already carries into the
+// pieces the explanation panel draws: a card per answer choice, and numbered
+// steps for the correct one.
+//
+// CLAUDE.md is absolute about this: "Official rationales already exist for 100%
+// of questions. Show them. AI never replaces them." So every string this file
+// produces is a SLICE of the official rationale HTML - never a paraphrase,
+// never generated, never reordered in a way that changes meaning. If the shape
+// of a rationale is not recognised, `parsed` comes back false and the caller
+// shows the whole official text exactly as it always did. Failing to segment
+// costs a nicer layout; it never costs the student the explanation.
+//
+// This runs in the browser, on data the question screen already has. It makes
+// no network call, needs no API key and cannot be rate limited - which is why
+// the panel keeps working perfectly when the AI ceiling is spent.
+//
+// WHY REGEX AND NOT A MODEL
+//
+// Measured against all 2,880 multiple-choice questions in the live bank:
+//   99.8% of Math rationales open with "Choice <X> is correct."
+//   99.9% of R&W rationales open with "Choice <X> is the best answer"
+//   95.6% carry at least one "Choice <X> is incorrect" segment
+//   92.5% carry one for every distractor
+// That is a machine-written corpus with a fixed grammar, not prose. A parser
+// is exact, free and instant on it; a model would be approximate, costly and
+// slow, and would occasionally invent a reason the College Board never gave.
+
+export type ChoiceExplanation = {
+  label: string;
+  isCorrect: boolean;
+  // The official rationale's own sentence about this choice, minus the
+  // "Choice A is incorrect" preamble the card's heading already says. Null when
+  // the rationale never singled this choice out - the card then says so rather
+  // than inventing a reason.
+  reasonHtml: string | null;
+};
+
+// A highlighted quotation from the question stem: the sentence the step is
+// working on, split so the caller can mark the middle part.
+export type StepQuote = { before: string; match: string; after: string };
+
+export type ExplanationStep = {
+  number: number;
+  title: string;
+  bodyHtml: string;
+  quote: StepQuote | null;
+};
+
+export type ParsedRationale = {
+  choices: ChoiceExplanation[];
+  steps: ExplanationStep[];
+  // True when the "Choice X is correct" grammar was found. False means the
+  // caller must fall back to rendering the whole rationale untouched.
+  parsed: boolean;
+};
+
+// CLAUDE.md: "Yellow appears at most twice per screen." The owner asked for the
+// key phrase of each step's quotation highlighted in yellow, and a six-step
+// explanation would put six on screen. Two it is - and the first steps are
+// where the quotation earns its place anyway, because that is where a student
+// is still working out which part of the question matters.
+const MAX_HIGHLIGHTED_STEPS = 2;
+
+// Fewer steps than this and numbering them adds nothing over the paragraph the
+// rationale already is.
+const MIN_STEPS = 2;
+
+// More than this and the panel stops being a set of steps and becomes a wall
+// with numbers down the side. The longest rationale in the live bank splits
+// into 24 sentences; past the ceiling, adjacent sentences are grouped under one
+// number. Nothing is dropped or rewritten - the same official text is shown,
+// with fewer headings over it.
+const MAX_STEPS = 8;
+
+// A "quoted sentence of the question" has to be readable at a glance. Figure
+// questions carry a paragraph-long alt description as one sentence, and
+// highlighting a phrase in the middle of 400 characters helps nobody.
+const MAX_QUOTE_CHARS = 260;
+
+const CHOICE_MARKER =
+  /Choices?\s+([A-D])(?:\s*,\s*([A-D]))?(?:\s*,?\s*and\s+([A-D]))?\s+(?:is|are)\s+(the best answer|correct|incorrect)/gi;
+
+// ------------------------------------------------------------ html plumbing
+
+// Void elements never need closing, so they must not go on the open-tag stack.
+const VOID_TAGS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input",
+  "link", "meta", "param", "source", "track", "wbr",
+]);
+
+// Slicing an HTML string at a sentence boundary lands in the middle of a
+// paragraph as often as not, which leaves a fragment opening with a stray
+// </p> and closing with an unclosed <em>. Browsers paper over some of that and
+// mangle the rest, so every fragment is repaired before it is rendered:
+// unmatched closing tags at the front are dropped, and anything still open at
+// the end is closed in order.
+function balanceHtml(fragment: string): string {
+  const open: string[] = [];
+  let out = "";
+  let cursor = 0;
+  const tagPattern = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(fragment)) !== null) {
+    const [full, closing, rawName, , selfClose] = match;
+    const name = rawName.toLowerCase();
+    out += fragment.slice(cursor, match.index);
+    cursor = match.index + full.length;
+
+    if (closing) {
+      const at = open.lastIndexOf(name);
+      // A closing tag whose opener was sliced away belongs to the previous
+      // fragment. Dropping it is the only repair that cannot corrupt what
+      // follows.
+      if (at === -1) continue;
+      // Close anything left dangling inside it, innermost first.
+      while (open.length > at) out += `</${open.pop()}>`;
+      continue;
+    }
+
+    out += full;
+    if (!selfClose && !VOID_TAGS.has(name)) open.push(name);
+  }
+  out += fragment.slice(cursor);
+  while (open.length > 0) out += `</${open.pop()}>`;
+  return out.trim();
+}
+
+// Plain text for matching and scoring only - never for display. <math> is
+// replaced by its alttext, which is the human-readable form College Board
+// already ships ("StartFraction 4 Over 5 EndFraction"), so a step about
+// four-fifths does not degrade to the string "4 5".
+export function htmlToPlainText(html: string): string {
+  return html
+    // <style> and <script> hold code, not prose, and stripping only their tags
+    // leaves the code behind as text. Found by running this parser over the
+    // whole live bank: figure questions ship an inline stylesheet, and the
+    // quotation under Step 1 was reading
+    // "*{stroke-linecap:butt;stroke-linejoin:round;} For the first line...".
+    .replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<math[^>]*alttext="([^"]*)"[\s\S]*?<\/math>/gi, " $1 ")
+    .replace(/<math[\s\S]*?<\/math>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&rsquo;|&lsquo;/g, "'")
+    // Anything left is a named or numeric entity this matcher has no use for
+    // (&mdash;, &hellip;, &#8203;). Left in place they become content words -
+    // "rsquo" scored as a shared keyword between a step and the stem, which is
+    // how a quotation gets highlighted for the wrong reason.
+    .replace(/&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Sentence boundaries in HTML, found without a DOM. A full stop only counts
+// when it is outside every tag, outside every <math> block (where "3.5" and
+// "x sub 1." are everywhere), and followed by whitespace and something that
+// starts a sentence.
+function splitHtmlSentences(html: string): string[] {
+  const cuts: number[] = [];
+  let inTag = false;
+  let mathDepth = 0;
+  for (let i = 0; i < html.length; i++) {
+    const ch = html[i];
+    if (ch === "<") {
+      inTag = true;
+      if (/^<math[\s>]/i.test(html.slice(i, i + 6))) mathDepth++;
+      else if (/^<\/math>/i.test(html.slice(i, i + 7))) mathDepth = Math.max(0, mathDepth - 1);
+      continue;
+    }
+    if (ch === ">") {
+      inTag = false;
+      continue;
+    }
+    if (inTag || mathDepth > 0 || ch !== ".") continue;
+
+    // Skip the whitespace and any tags sitting between this stop and the next
+    // real character, then insist that character opens a sentence.
+    let j = i + 1;
+    if (j >= html.length) break;
+    if (!/[\s]/.test(html[j])) continue;
+    while (j < html.length && (/\s/.test(html[j]) || html[j] === "<")) {
+      if (html[j] === "<") {
+        const close = html.indexOf(">", j);
+        if (close === -1) break;
+        j = close + 1;
+      } else j++;
+    }
+    if (j >= html.length) break;
+    if (!/[A-Z]/.test(html[j])) continue;
+    cuts.push(i + 1);
+  }
+
+  const out: string[] = [];
+  let start = 0;
+  for (const cut of cuts) {
+    out.push(html.slice(start, cut));
+    start = cut;
+  }
+  out.push(html.slice(start));
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+// ------------------------------------------------------------- step titles
+
+// A step is LABELLED from the verb the rationale already used, never described
+// in words the College Board did not write. "Substituting 8 for x..." becomes
+// "Substitute", which is a heading for their sentence, not a replacement of it.
+const VERB_LABELS: [RegExp, string][] = [
+  [/^substitut/i, "Substitute the values"],
+  [/^add/i, "Add to both sides"],
+  [/^subtract/i, "Subtract from both sides"],
+  [/^multiply|^multiplying/i, "Multiply both sides"],
+  [/^divid/i, "Divide both sides"],
+  [/^solv/i, "Solve for the variable"],
+  [/^simplif/i, "Simplify"],
+  [/^factor/i, "Factor the expression"],
+  [/^expand/i, "Expand the expression"],
+  [/^combin/i, "Combine like terms"],
+  [/^squar/i, "Square both sides"],
+  [/^appl/i, "Apply the rule"],
+  [/^tak/i, "Take the value"],
+  [/^let\b/i, "Set it up"],
+  [/^(therefore|thus|so\b|it follows|hence)/i, "Reach the answer"],
+  [/^(since|because)\b/i, "Use what is given"],
+  [/^(note|notice|observe)/i, "Notice this"],
+  [/^it(?:'|&#39;|&apos;)?s given/i, "Use what is given"],
+  [/^(one of )?the (line|graph|figure|table|point|curve)/i, "Read the figure"],
+  [/^(when|if)\b/i, "Consider the case"],
+];
+
+// The first step is nearly always the rationale stating the rule or formula it
+// is about to use, which is exactly the owner's "Step 1: Identify the equation".
+const SETUP_HINT = /\b(equation|formula|form|defined by|represents|where|expression|function)\b/i;
+
+function titleForStep(plain: string, index: number): string {
+  for (const [pattern, label] of VERB_LABELS) {
+    if (pattern.test(plain)) return label;
+  }
+  if (index === 0 && SETUP_HINT.test(plain)) return "Identify the equation";
+  if (index === 0) return "Start from the question";
+  return "Work it through";
+}
+
+// ------------------------------------------------------------ the quotation
+
+// Words too common to prove two sentences are about the same thing.
+const STOPWORDS = new Set([
+  "the", "and", "that", "this", "with", "from", "have", "has", "was", "were",
+  "for", "are", "which", "what", "when", "where", "then", "than", "into",
+  "each", "such", "used", "using", "given", "gives", "shown", "there", "their",
+  "value", "values", "following", "above", "below", "both", "also", "will",
+  "would", "could", "does", "been", "being", "them", "they", "some", "more",
+  "most", "must", "only", "other", "over", "same", "these", "those", "very",
+  "equation", "equations", "expression", "number", "numbers",
+]);
+
+function contentWords(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z][a-z-]{3,}/g) ?? []).filter((w) => !STOPWORDS.has(w));
+}
+
+// Finds the sentence of the question the step is working on, and the longest
+// run of words inside it that the step also uses. Both come straight out of the
+// question - nothing here is written, only located.
+function quoteFor(stepPlain: string, stemSentences: string[]): StepQuote | null {
+  const stepWords = new Set(contentWords(stepPlain));
+  if (stepWords.size === 0) return null;
+
+  let best: { sentence: string; score: number } | null = null;
+  for (const sentence of stemSentences) {
+    if (sentence.length > MAX_QUOTE_CHARS) continue;
+    const words = contentWords(sentence);
+    if (words.length === 0) continue;
+    const score = words.filter((w) => stepWords.has(w)).length;
+    if (!best || score > best.score) best = { sentence, score };
+  }
+  // Two shared content words is the floor. One is a coincidence, and a
+  // coincidence highlighted in yellow reads as the app misunderstanding the
+  // question - worse than showing no quotation at all.
+  if (!best || best.score < 2) return null;
+
+  // The key phrase is the longest unbroken run of shared words in that
+  // sentence, located by walking its tokens with their offsets.
+  const tokens = [...best.sentence.matchAll(/[A-Za-z][A-Za-z-]*/g)];
+  let runStart = -1;
+  let runEnd = -1;
+  let bestStart = -1;
+  let bestEnd = -1;
+  for (const token of tokens) {
+    const word = token[0].toLowerCase();
+    const shared = stepWords.has(word) && !STOPWORDS.has(word) && word.length > 3;
+    if (shared) {
+      if (runStart === -1) runStart = token.index!;
+      runEnd = token.index! + token[0].length;
+      if (bestStart === -1 || runEnd - runStart > bestEnd - bestStart) {
+        bestStart = runStart;
+        bestEnd = runEnd;
+      }
+    } else if (runEnd !== -1 && token.index! - runEnd > 24) {
+      // A long gap ends the run; a short one (a couple of connecting words) is
+      // allowed to sit inside the highlight so it reads as a phrase.
+      runStart = -1;
+      runEnd = -1;
+    }
+  }
+  if (bestStart === -1) return null;
+
+  return {
+    before: best.sentence.slice(0, bestStart),
+    match: best.sentence.slice(bestStart, bestEnd),
+    after: best.sentence.slice(bestEnd),
+  };
+}
+
+// --------------------------------------------------------------- the parser
+
+// Keeps every sentence and every word, just under fewer numbers. Evenly sized
+// groups rather than "first 8 then a lump", because the last third of a
+// rationale is where the actual answer lands and burying it under one heading
+// would be the worst possible place to compress.
+function groupSentences(sentences: string[], maxGroups: number): string[] {
+  if (sentences.length <= maxGroups) return sentences;
+  const perGroup = Math.ceil(sentences.length / maxGroups);
+  const out: string[] = [];
+  for (let i = 0; i < sentences.length; i += perGroup) {
+    out.push(sentences.slice(i, i + perGroup).join(" "));
+  }
+  return out;
+}
+
+type Marker = { index: number; length: number; letters: string[]; correct: boolean };
+
+function findMarkers(html: string): Marker[] {
+  const markers: Marker[] = [];
+  CHOICE_MARKER.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = CHOICE_MARKER.exec(html)) !== null) {
+    const letters = [match[1], match[2], match[3]].filter(Boolean).map((l) => l.toUpperCase());
+    markers.push({
+      index: match.index,
+      length: match[0].length,
+      letters,
+      correct: match[4].toLowerCase() !== "incorrect",
+    });
+  }
+  return markers;
+}
+
+// Trims the connective the marker left behind, so the card reads as a reason
+// rather than a fragment: "and may result from a calculation error." becomes
+// "May result from a calculation error."
+function tidyReason(fragment: string): string {
+  const trimmed = fragment
+    .replace(/^\s*(?:<[^>]+>\s*)*(?:and|but|because|since|as)\b\s*/i, (m) =>
+      m.replace(/(?:and|but|because|since|as)\b\s*$/i, "")
+    )
+    .replace(/^[\s.,;:]+/, "");
+  return balanceHtml(trimmed);
+}
+
+export function parseRationale(args: {
+  rationaleHtml: string;
+  correctAnswer: string;
+  choiceLabels: string[];
+  stemHtml: string;
+}): ParsedRationale {
+  const { rationaleHtml, correctAnswer, choiceLabels, stemHtml } = args;
+  const markers = findMarkers(rationaleHtml);
+  const correctMarker = markers.find((m) => m.correct && m.letters.includes(correctAnswer));
+
+  // No recognisable grammar, or a rationale that names a different letter as
+  // correct than the answer key does. Either way this parser has misread it,
+  // and a misread explanation is worse than an unsegmented one.
+  if (!correctMarker) {
+    return { choices: [], steps: [], parsed: false };
+  }
+
+  const reasons = new Map<string, string>();
+  for (let i = 0; i < markers.length; i++) {
+    const marker = markers[i];
+    const from = marker.index + marker.length;
+    const to = i + 1 < markers.length ? markers[i + 1].index : rationaleHtml.length;
+    const segment = tidyReason(rationaleHtml.slice(from, to));
+    if (!segment) continue;
+    for (const letter of marker.letters) {
+      // Several markers can name the same letter ("Choices A and B are
+      // incorrect" plus a later note). The first one is the rationale's own
+      // primary statement about it.
+      if (!reasons.has(letter)) reasons.set(letter, segment);
+    }
+  }
+
+  const choices: ChoiceExplanation[] = choiceLabels.map((label) => ({
+    label,
+    isCorrect: label === correctAnswer,
+    reasonHtml: reasons.get(label) ?? null,
+  }));
+
+  // The correct answer's working is everything between its marker and the next
+  // one - which, in this corpus, is the whole derivation before the distractors
+  // are dealt with at the end.
+  const afterCorrect = markers.find((m) => m.index > correctMarker.index);
+  const workingHtml = rationaleHtml.slice(
+    correctMarker.index + correctMarker.length,
+    afterCorrect ? afterCorrect.index : rationaleHtml.length
+  );
+
+  const stemSentences = splitHtmlSentences(stemHtml)
+    .map((s) => htmlToPlainText(s))
+    .filter((s) => s.length > 12);
+
+  const sentences = splitHtmlSentences(workingHtml)
+    .map((s) => tidyReason(s))
+    .filter(Boolean);
+
+  let highlighted = 0;
+  const steps: ExplanationStep[] = groupSentences(sentences, MAX_STEPS).map((bodyHtml, i) => {
+    const plain = htmlToPlainText(bodyHtml);
+    const quote = highlighted < MAX_HIGHLIGHTED_STEPS ? quoteFor(plain, stemSentences) : null;
+    if (quote) highlighted++;
+    return { number: i + 1, title: titleForStep(plain, i), bodyHtml, quote };
+  });
+
+  return {
+    choices,
+    // One sentence is a paragraph, not a set of steps. Below the floor the
+    // caller shows the correct answer's text whole, which is what it is.
+    steps: steps.length >= MIN_STEPS ? steps : [],
+    parsed: true,
+  };
+}

@@ -22,7 +22,7 @@ import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
 import { QuestionChips } from "@/components/practice/QuestionChips";
-import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
+import { ExplanationPanel } from "@/components/practice/ExplanationPanel";
 import { AnnotatableHtml, type PendingSelection } from "@/components/practice/AnnotatableHtml";
 import {
   getAnnotations,
@@ -82,6 +82,10 @@ export function QuestionScreen({
   const [results, setResults] = useState<SessionResult[]>([]);
   const [finished, setFinished] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  // Explanation is docked beside the question on desktop the moment it is
+  // checked. On a phone it starts collapsed - "View explanation" opens it as
+  // a full sheet - and this is what that sheet's open/closed state is.
+  const [explanationExpanded, setExplanationExpanded] = useState(false);
   const [communityStats, setCommunityStats] = useState<CommunityChoiceStat[] | null>(null);
   // Highlights are stored WITH the question they were loaded for, rather than
   // in a bare array that an effect clears on every question change. Two
@@ -232,6 +236,7 @@ export function QuestionScreen({
     setEliminated(new Set());
     setSeconds(0);
     setCommunityStats(null);
+    setExplanationExpanded(false);
   }
 
   async function handlePick(choiceLabel: string) {
@@ -263,6 +268,9 @@ export function QuestionScreen({
     setIndex(newIndex);
     setSeconds(0);
     setMoreOpen(false);
+    // A new question's explanation must open collapsed on a phone, never
+    // inherit the last question's sheet sitting open over the new stem.
+    setExplanationExpanded(false);
   }
 
   function handleAdvance() {
@@ -331,8 +339,11 @@ export function QuestionScreen({
     if (finished) return;
     // While any overlay is open its keystrokes belong to it. Without this,
     // pressing Enter in the bug-report textarea silently advanced the question
-    // behind the dialog, and a/b/c/d answered it.
-    if (bugOpen || vocabOpen || navOpen) return;
+    // behind the dialog, and a/b/c/d answered it. The explanation sheet only
+    // covers the screen below lg - see ExplanationPanel - but explanationExpanded
+    // only ever becomes true from the phone-only "View explanation" button, so
+    // this never blocks arrow-key navigation on desktop.
+    if (bugOpen || vocabOpen || navOpen || explanationExpanded) return;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -483,93 +494,115 @@ export function QuestionScreen({
         />
       </div>
 
-      {/* body - the shared renderer, the same one the mock exam draws through */}
-      <QuestionBody
-        question={question}
-        selectedChoice={pendingChoice}
-        sprValue={sprValue}
-        eliminated={eliminated}
-        locked={checked}
-        revealAnswer={checked ? question.correctAnswer : null}
-        onPick={handlePick}
-        onSprChange={setSprValue}
-        onToggleEliminate={toggleEliminate}
-        communityStats={communityStats}
-        // Phase 10, practice only. ExamScreen passes neither of these two, so
-        // the exam keeps the plain renderer and the fixed 50/50 split.
-        splitResizable
-        renderHtml={({ html, block, className }) => (
-          <AnnotatableHtml
-            // New question, new offset space - remount rather than repaint.
-            key={`${question.id}-${block}`}
-            html={html}
-            className={className}
-            annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
-            onCreate={(selection) => void handleCreateHighlight(block, selection)}
-            onSaveNote={(id, note) => void handleSaveNote(id, note)}
-            onRemove={(id) => void handleRemoveAnnotation(id)}
+      {/* body row - the question on the left, the explanation docked to its
+          right on desktop (ExplanationPanel is `hidden` below lg unless the
+          student opened it, and always visible at lg+ once checked). */}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <QuestionBody
+            question={question}
+            selectedChoice={pendingChoice}
+            sprValue={sprValue}
+            eliminated={eliminated}
+            locked={checked}
+            revealAnswer={checked ? question.correctAnswer : null}
+            onPick={handlePick}
+            onSprChange={setSprValue}
+            onToggleEliminate={toggleEliminate}
+            communityStats={communityStats}
+            // Phase 10, practice only. ExamScreen passes neither of these two, so
+            // the exam keeps the plain renderer and the fixed 50/50 split.
+            splitResizable
+            renderHtml={({ html, block, className }) => (
+              <AnnotatableHtml
+                // New question, new offset space - remount rather than repaint.
+                key={`${question.id}-${block}`}
+                html={html}
+                className={className}
+                annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+                onCreate={(selection) => void handleCreateHighlight(block, selection)}
+                onSaveNote={(id, note) => void handleSaveNote(id, note)}
+                onRemove={(id) => void handleRemoveAnnotation(id)}
+              />
+            )}
+            beforeStem={
+              // Identity of the question sits in its own panel above the stem
+              // rather than trailing under the answer as a stray line of text.
+              <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
+                <QuestionChips
+                  section={question.section}
+                  domain={question.domain}
+                  skill={question.skill}
+                  difficulty={question.difficulty}
+                />
+              </div>
+            }
+            stemAside={
+              <button
+                onClick={toggleSave}
+                className="min-h-11 min-w-11 shrink-0 text-text-3 hover:text-yellow"
+                aria-label={attempt.saved ? "Remove from saved" : "Save question"}
+                aria-pressed={attempt.saved}
+              >
+                <SavedIcon className={attempt.saved ? "text-yellow" : ""} />
+              </button>
+            }
+          >
+            {checked && (
+              <div
+                className={`animate-rise mt-5 flex items-center gap-2 rounded-[2px] border px-4 py-3 ${
+                  answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
+                }`}
+                role="status"
+                aria-live="polite"
+              >
+                <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
+                  {answeredCorrectly ? "Correct" : "Not quite"}
+                </span>
+                {!answeredCorrectly && (
+                  <span className="text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
+                )}
+                <button
+                  onClick={handleTryAgain}
+                  className="ml-auto min-h-11 shrink-0 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+
+            {/* Below lg, ExplanationPanel is a sheet the student opens, not a
+                dock they can already see - see its header comment - so a phone
+                needs its own way in. At lg+ the panel sits in the row to the
+                right the moment the question is checked, and this button would
+                be redundant, hence lg:hidden. */}
+            {checked && (
+              <button
+                onClick={() => setExplanationExpanded(true)}
+                className="animate-rise mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 hover:text-text lg:hidden"
+              >
+                View explanation
+              </button>
+            )}
+          </QuestionBody>
+        </div>
+
+        {/* Explanation, Ask AI and Question Info - see ExplanationPanel's
+            header comment. Keyed by question id: its own "which choice is
+            open" state has to reset on a new question exactly like
+            AnnotatableHtml's offset space does above, and a key is the only
+            way to force that since the panel has no effect watching question.id. */}
+        {checked && (
+          <ExplanationPanel
+            key={question.id}
+            question={question}
+            selectedChoice={pendingChoice}
+            expanded={explanationExpanded}
+            onClose={() => setExplanationExpanded(false)}
+            onReport={() => setBugOpen(true)}
           />
         )}
-        beforeStem={
-          // Identity of the question sits in its own panel above the stem
-          // rather than trailing under the answer as a stray line of text.
-          <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
-            <QuestionChips
-              section={question.section}
-              domain={question.domain}
-              skill={question.skill}
-              difficulty={question.difficulty}
-            />
-          </div>
-        }
-        stemAside={
-          <button
-            onClick={toggleSave}
-            className="min-h-11 min-w-11 shrink-0 text-text-3 hover:text-yellow"
-            aria-label={attempt.saved ? "Remove from saved" : "Save question"}
-            aria-pressed={attempt.saved}
-          >
-            <SavedIcon className={attempt.saved ? "text-yellow" : ""} />
-          </button>
-        }
-      >
-        {checked && (
-          <div
-            className={`animate-rise mt-5 flex items-center gap-2 rounded-[2px] border px-4 py-3 ${
-              answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
-            }`}
-            role="status"
-            aria-live="polite"
-          >
-            <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-              {answeredCorrectly ? "Correct" : "Not quite"}
-            </span>
-            {!answeredCorrectly && (
-              <span className="text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
-            )}
-            <button
-              onClick={handleTryAgain}
-              className="ml-auto min-h-11 shrink-0 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {checked && (
-          <div className="animate-rise mt-4 rounded-[2px] border border-divider bg-surface p-4">
-            <p className="mb-2 text-sm font-medium text-text-2">Explanation</p>
-            <div className="prose-question" dangerouslySetInnerHTML={{ __html: question.rationaleHtml }} />
-          </div>
-        )}
-
-        {/* Phase 9. Sits under the official explanation, never in place of it,
-            and only once the answer has been checked - same rule the official
-            explanation follows. Not present in the mock exam. */}
-        {checked && <AiExplainPanel key={question.id} questionId={question.id} />}
-
-        <p className="mt-6 text-[11px] text-text-3">Question ID {question.id.slice(0, 8)}</p>
-      </QuestionBody>
+      </div>
 
       {/* bottom bar - the full desktop row needs ~408px of content and a 375px
           phone only offers 343px, so it used to overflow into a sideways
