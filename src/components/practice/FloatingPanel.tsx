@@ -177,6 +177,10 @@ export function FloatingPanel({
 
   // Dragging is a mouse and a finger. Keyboard-only students get the arrows.
   function nudge(event: ReactKeyboardEvent<HTMLDivElement>) {
+    // Same guard as beginDrag: the header carries real controls (the
+    // calculator's mode <select>, dock, expand), and their own arrow-key
+    // behaviour must win over the panel nudge, not lose to it.
+    if ((event.target as HTMLElement).closest("button, select, input, a")) return;
     const deltas: Record<string, Position> = {
       ArrowLeft: { x: -NUDGE, y: 0 },
       ArrowRight: { x: NUDGE, y: 0 },
