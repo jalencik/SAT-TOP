@@ -32,6 +32,7 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
     links: [
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
+      { label: "Copyright", href: "/dmca" },
       { label: "Acceptable use", href: "/terms#acceptable-use" },
     ],
   },
