@@ -58,7 +58,12 @@ export async function getFilteredQuestionIds(
     let query = supabase.from("questions").select("id").eq("section", section);
     if (filters.skills?.length) query = query.in("skill", filters.skills);
     if (filters.difficulty?.length) query = query.in("difficulty", filters.difficulty);
-    return query.range(from, to);
+    // .order("id") is not decoration. fetchAllRows pages with .range(), which is
+    // OFFSET/LIMIT, and OFFSET without an ORDER BY has no defined row order in
+    // Postgres - the same row can come back on two pages while another never
+    // appears at all. Math is 1,697 rows against a 1,000-row page, so this
+    // query has always been in the range where that bites.
+    return query.order("id").range(from, to);
   }).then((rows) => rows.map((q) => q.id));
 
   if (options.excludeAnswered) {
@@ -89,6 +94,7 @@ export async function getFilteredQuestionIds(
         .from("question_attempts")
         .select("question_id, selected_choice, is_correct, marked_for_review")
         .eq("user_id", userId)
+        .order("question_id")
         .range(from, to)
     );
     const byId = new Map(attempts.map((a) => [a.question_id, a]));
@@ -105,6 +111,53 @@ export async function getFilteredQuestionIds(
   }
 
   return ids;
+}
+
+// ONE rule for "what does this filter actually give the student", in one place.
+//
+// Before this, the rule lived inline in the practice page and nothing else
+// could see it - which is why the Start button's number was computed from a
+// completely different sum and disagreed with the session it started.
+// The page and the filter screen's live count both go through here now, so the
+// number on the button and the questions behind it cannot drift apart.
+//
+// The status choice is authoritative. It already states which answered or
+// unanswered set the student wants, so excludeAnswered must NOT also be applied
+// on top of it: "Correct" plus "drop everything you have answered" is a
+// guaranteed empty list, and "Unanswered" plus the same thing is a filter that
+// silently does nothing because the default pool was already unanswered-only.
+export type ResolvedPool = { ids: string[]; reusingAnswered: boolean };
+
+export async function resolveFilteredPool(
+  section: Section,
+  filters: FilterParams
+): Promise<ResolvedPool> {
+  const hasStatus = (filters.status?.length ?? 0) > 0;
+
+  let ids = await getFilteredQuestionIds(section, filters, { excludeAnswered: !hasStatus });
+
+  // "Do not repeat completed questions unless necessary." Necessary means the
+  // student has answered everything matching this filter - going over seen
+  // questions beats a dead end, and the summary tells them that is what is
+  // happening. Only applies when no status was chosen; a status filter that
+  // matches nothing genuinely matches nothing.
+  if (ids.length === 0 && !hasStatus) {
+    ids = await getFilteredQuestionIds(section, filters, { excludeAnswered: false });
+    return { ids, reusingAnswered: ids.length > 0 };
+  }
+  return { ids, reusingAnswered: false };
+}
+
+// How many questions the current filter matches, for the filter screen's live
+// count. Returns a number and nothing else - the ids are not needed in the
+// browser here, and 1,697 UUIDs is ~65 KB this student's phone should not pay
+// for just to see a total.
+export async function countFilteredQuestions(
+  section: Section,
+  filters: FilterParams
+): Promise<number> {
+  const { ids } = await resolveFilteredPool(section, filters);
+  return ids.length;
 }
 
 // The mock exam deliberately never sends correct_answer or rationale_html to

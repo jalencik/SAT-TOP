@@ -1,12 +1,35 @@
 import { notFound } from "next/navigation";
-import { getFilteredQuestionIds } from "@/lib/practice-session";
+import { resolveFilteredPool } from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 
+// For difficulty and status only. Their values are fixed tokens the app owns -
+// "E"/"M"/"H" and unanswered/correct/incorrect/marked - so a comma can never
+// appear inside one and splitting on commas is safe.
 function parseList(value: string | string[] | undefined): string[] | undefined {
   if (!value) return undefined;
   const str = Array.isArray(value) ? value[0] : value;
-  return str.split(",").filter(Boolean);
+  const list = str.split(",").filter(Boolean);
+  return list.length ? list : undefined;
+}
+
+// Skills are different, and this is the bug that made Start look dead.
+//
+// Skill names come from College Board and three of them contain a comma:
+// "Lines, angles, and triangles", "Ratios, rates, proportional relationships,
+// and units" and "Form, Structure, and Sense". They were written to the URL
+// comma-joined and read back with split(","), which shredded those three into
+// fragments matching no row in the table - so .in("skill", ...) returned
+// nothing and the student got "No questions match this filter" instead of a
+// session.
+//
+// They now travel as one `skills=` parameter each. Next hands back a string for
+// a single value and an array for several, so both shapes are accepted, and no
+// separator means nothing to collide with.
+function parseMulti(value: string | string[] | undefined): string[] | undefined {
+  if (!value) return undefined;
+  const list = (Array.isArray(value) ? value : [value]).filter(Boolean);
+  return list.length ? list : undefined;
 }
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -66,34 +89,19 @@ export default async function PracticePage({
   if (section !== "math" && section !== "rw") notFound();
   const sp = await searchParams;
 
-  const skills = parseList(sp.skills);
+  const skills = parseMulti(sp.skills);
   const difficulty = parseList(sp.difficulty);
   const status = parseList(sp.status);
   const { size, endless } = parseSession(first(sp.len));
   const sessionNumber = Math.max(1, Math.floor(Number(first(sp.s)) || 1));
 
-  // The guard that keeps mistake review working. correct / incorrect / marked
-  // all describe questions the student has ALREADY answered, so dropping
-  // answered questions on top of those filters would return nothing at all.
-  // Only skip-what-you-have-seen when the student has not asked for one of
-  // them.
-  const wantsAnsweredStatus = status?.some((s) => s === "correct" || s === "incorrect" || s === "marked") ?? false;
-
+  // Both the "how many match" number on the filter screen and the pool this
+  // session is drawn from now come out of resolveFilteredPool, so the count on
+  // the Start button and the session behind it cannot disagree. The
+  // status-versus-excludeAnswered rule that used to live here moved in there
+  // with it - one rule, one place.
   const filters = { skills, difficulty, status };
-  let pool = await getFilteredQuestionIds(section as Section, filters, {
-    excludeAnswered: !wantsAnsweredStatus,
-  });
-
-  // "Do not repeat completed questions unless necessary." Necessary means the
-  // student has answered every question matching this filter - at which point
-  // going again over seen questions beats a dead end, but they are told that
-  // is what is happening rather than left to wonder why questions look
-  // familiar.
-  let reusingAnswered = false;
-  if (pool.length === 0 && !wantsAnsweredStatus) {
-    pool = await getFilteredQuestionIds(section as Section, filters, { excludeAnswered: false });
-    reusingAnswered = pool.length > 0;
-  }
+  const { ids: pool, reusingAnswered } = await resolveFilteredPool(section as Section, filters);
 
   if (pool.length === 0) {
     return (
@@ -109,7 +117,9 @@ export default async function PracticePage({
   // is the same address with the counter advanced. Nothing to store, and a
   // refresh or a shared link lands in the same place.
   const nextParams = new URLSearchParams();
-  if (skills?.length) nextParams.set("skills", skills.join(","));
+  // One parameter per skill, matching the way the filter screen writes them -
+  // joining on "," here would put the comma bug straight back for session 2.
+  if (skills?.length) for (const skill of skills) nextParams.append("skills", skill);
   if (difficulty?.length) nextParams.set("difficulty", difficulty.join(","));
   if (status?.length) nextParams.set("status", status.join(","));
   nextParams.set("len", endless ? "endless" : String(size));
