@@ -42,7 +42,11 @@ export function AnswerChoiceList({
   communityStats?: { choice: string; percent: number }[] | null;
 }) {
   return (
-    <ul className="mt-5 flex flex-col gap-2">
+    // exam-choice-region: everything inside gets the hand cursor (Bluebook
+    // item 28, globals.css). Kept on this exact element on purpose - see
+    // QuestionBody's comment above the call site - so the annotation layer's
+    // cursor rules survive this list being rebuilt again later.
+    <ul className="exam-choice-region mt-5 flex flex-col gap-2">
       {choices.map((choice) => {
         const isSelected = selectedChoice === choice.label;
         const isElim = eliminated.has(choice.label);

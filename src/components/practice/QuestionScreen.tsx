@@ -26,14 +26,18 @@ import { ExamActionBar } from "@/components/practice/ExamActionBar";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
 import { QuestionChips } from "@/components/practice/QuestionChips";
 import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
-import { AnnotatableHtml, type PendingSelection } from "@/components/practice/AnnotatableHtml";
+import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
+import { NotesPanel } from "@/components/practice/NotesPanel";
 import {
   getAnnotations,
-  addHighlight,
+  saveHighlight,
+  setAnnotationStyle,
   setAnnotationNote,
   removeAnnotation,
   type Annotation,
   type AnnotationTarget,
+  type AnnotationColour,
+  type AnnotationUnderline,
 } from "@/lib/annotations";
 
 // One shared frozen empty array, so "this question has no highlights yet" is
@@ -108,6 +112,16 @@ export function QuestionScreen({
     questionId: string;
     rows: Annotation[];
   }>({ questionId: "", rows: [] });
+  // Which note card the caret should jump to. Carries a counter as well as an
+  // id, so pressing the note button twice on the SAME highlight focuses it
+  // twice - with the id alone the second press would not change the prop and
+  // the panel would have nothing to react to.
+  const [noteFocus, setNoteFocus] = useState<{ id: string; nonce: number } | null>(null);
+  // A plain incrementing counter rather than Date.now(): react-hooks/purity
+  // flags Date.now() as an impure call reachable from render, and a counter
+  // does the actual job - "a value that changes on every press" - without
+  // pulling in the wall clock at all.
+  const noteFocusNonceRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
   // Fullscreen is requested on the exam surface itself, not on <html>. Both
   // hide the browser's chrome, but only this one also takes the sidebar, the
@@ -116,6 +130,11 @@ export function QuestionScreen({
   // panels are rendered inside this container: an element outside the
   // fullscreen element is not painted at all.
   const focus = useFocusMode(containerRef);
+
+  function focusNote(id: string) {
+    noteFocusNonceRef.current += 1;
+    setNoteFocus({ id, nonce: noteFocusNonceRef.current });
+  }
 
   const currentId = questionIds[index];
   const annotations = useMemo(
@@ -149,6 +168,10 @@ export function QuestionScreen({
       setEliminated(new Set());
       setExplanationOpen(false);
       setCommunityStats(null);
+      // Wave 1. Without this, a note card the student opened but never wrote
+      // in stays "focused" - see NotesPanel's visibility rule - on a question
+      // they have since left, so coming back to it resurrects an empty card.
+      setNoteFocus(null);
       // Reopening an already-answered question (from Mistakes, or coming back
       // to it) should show the same community read a fresh check would.
       if (attempt.selectedChoice !== null && question.questionType === "mcq") {
@@ -194,7 +217,11 @@ export function QuestionScreen({
     return () => clearInterval(timer);
   }, [finished, timerPaused]);
 
-  async function handleCreateHighlight(target: AnnotationTarget, selection: PendingSelection) {
+  async function handleSaveHighlight(
+    target: AnnotationTarget,
+    request: HighlightRequest,
+    openNote: boolean
+  ) {
     if (!question) return;
     // Captured before the await: the student can move to another question
     // while the insert is in flight, and the row must be filed under the
@@ -203,21 +230,52 @@ export function QuestionScreen({
     // The server returns the row it actually stored, including its id, so the
     // mark that appears is the mark that persisted. An optimistic insert would
     // have to invent an id and could show a highlight that never saved.
-    const created = await addHighlight({
-      questionId: question.id,
+    const created = await saveHighlight({
+      questionId,
       target,
-      startOffset: selection.startOffset,
-      endOffset: selection.endOffset,
-      quotedText: selection.quotedText,
+      startOffset: request.startOffset,
+      endOffset: request.endOffset,
+      quotedText: request.quotedText,
+      colour: request.colour,
+      underline: request.underline,
+      note: request.note,
+      replaceIds: request.replaceIds,
     });
     if (!created) return;
     // Re-tagged with the question id on every write, so a highlight made
     // before the initial read landed is still kept rather than dropped for
-    // belonging to the placeholder "" question.
+    // belonging to the placeholder "" question. The filter is the local half
+    // of the merge: the rows this highlight swallowed have just been deleted
+    // on the server and must not be drawn under it in the meantime.
+    //
+    // Guarded against a slower race: on a slow connection the student can
+    // reach the next question before this insert resolves. If a DIFFERENT
+    // question's rows have already loaded by then, applying this write would
+    // stamp loadedAnnotations back to the question that just saved and bury
+    // the next question's already-visible highlights under it - dropping the
+    // stale write is correct, since the row is safely on the server already
+    // and will load normally next time this question is opened.
+    setLoadedAnnotations((prev) => {
+      if (prev.questionId !== questionId && prev.questionId !== "") return prev;
+      const kept = prev.rows.filter((a) => !request.replaceIds.includes(a.id));
+      return { questionId, rows: [...kept, created] };
+    });
+    if (openNote) focusNote(created.id);
+  }
+
+  async function handleRestyleAnnotation(
+    annotationId: string,
+    colour: AnnotationColour,
+    underline: AnnotationUnderline
+  ) {
+    // Recolouring is the one annotation change with no server round trip worth
+    // waiting for - the mark repaints from local state immediately and the
+    // write catches up.
     setLoadedAnnotations((prev) => ({
-      questionId: questionId,
-      rows: prev.questionId === questionId ? [...prev.rows, created] : [created],
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a)),
     }));
+    await setAnnotationStyle(annotationId, colour, underline);
   }
 
   async function handleSaveNote(annotationId: string, note: string) {
@@ -376,7 +434,10 @@ export function QuestionScreen({
       if (target?.closest("[data-exam-panel]")) return;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) {
-        if (event.key === "Enter" && checked) handleAdvance();
+        // INPUT only: a textarea's Enter means "new line", never "advance" -
+        // the Wave 1 notes field is the one place this fires now, and it is
+        // multi-line by design (NotesPanel's rows={2}).
+        if (tag === "INPUT" && event.key === "Enter" && checked) handleAdvance();
         return;
       }
       // A focused button or link owns its own Enter/Space - swallowing those
@@ -471,9 +532,14 @@ export function QuestionScreen({
     // fixed inset-0 while focused covers the app shell even on browsers that
     // refused the fullscreen request (iOS Safari), so "only the question is on
     // screen" holds either way.
+    //
+    // exam-surface sets the default cursor for the whole practice screen to
+    // the arrow (item 28) - it has to be here rather than on QuestionBody
+    // alone, or the top bar's timer and clock keep the browser's default
+    // I-beam and the I-beam stops meaning "this text is selectable".
     <div
       ref={containerRef}
-      className={`flex h-full min-h-0 flex-1 flex-col bg-canvas ${
+      className={`exam-surface flex h-full min-h-0 flex-1 flex-col bg-canvas ${
         focus.active ? "fixed inset-0 z-50" : "relative"
       }`}
     >
@@ -571,11 +637,30 @@ export function QuestionScreen({
             html={html}
             className={className}
             annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
-            onCreate={(selection) => void handleCreateHighlight(block, selection)}
-            onSaveNote={(id, note) => void handleSaveNote(id, note)}
+            onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
+            onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
             onRemove={(id) => void handleRemoveAnnotation(id)}
+            onOpenNote={(id) => focusNote(id)}
           />
         )}
+        // One panel for the whole question, holding notes from the passage and
+        // from the stem together - a student looking for what they wrote does
+        // not care which half of the screen it came from.
+        notesPanel={
+          <NotesPanel
+            annotations={annotations}
+            focusId={noteFocus?.id ?? null}
+            focusKey={noteFocus?.nonce ?? 0}
+            onChangeNote={(id, note) => void handleSaveNote(id, note)}
+            onRemoveNote={(id) => {
+              void handleSaveNote(id, "");
+              // Deleting the note this card is focused on has to release that
+              // focus too, or the empty card it leaves behind keeps matching
+              // NotesPanel's "id === focusId" test and never clears.
+              setNoteFocus((prev) => (prev?.id === id ? null : prev));
+            }}
+          />
+        }
         beforeStem={
           // Identity of the question sits in its own panel above the stem
           // rather than trailing under the answer as a stray line of text.

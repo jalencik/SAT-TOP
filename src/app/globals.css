@@ -269,3 +269,188 @@ html {
 .annotation-highlight[data-has-note] {
   border-bottom: 2px solid var(--color-yellow);
 }
+
+/* === wave1-annotation-layer === */
+
+/* Two tokens the original palette does not have, added the same way
+   --color-orange was: the design calls for a colour CLAUDE.md's list does not
+   name, so it is named here once rather than pasted as a hex into a
+   component.
+
+   --color-pink      the third highlighter. The Bluebook selection toolbar
+                     offers exactly three pens - yellow, blue, pink - and the
+                     palette had no pink. Deliberately magenta rather than
+                     rose, so a 26% pink wash is not mistaken for the 26% red
+                     wash a wrong answer already uses.
+   --color-on-yellow ink to draw ON a yellow fill. Needed because yellow is
+                     the one token that inverts between themes: #ffc53d on the
+                     dark canvas, #a16207 on the light one. A single fixed
+                     foreground would be unreadable on one of them. Same idea,
+                     same reason, as --color-on-accent. */
+@theme {
+  --color-pink: #ff7ac6;
+  --color-on-yellow: #0a0c10;
+}
+:root[data-theme="light"] {
+  --color-pink: #b83280;
+  --color-on-yellow: #ffffff;
+}
+[data-theme="dark"] {
+  --color-pink: #ff7ac6;
+  --color-on-yellow: #0a0c10;
+}
+
+/* Bluebook item 28: three cursors, and which one you see tells you what the
+   thing under the pointer is for.
+
+     passage and question stem   the text I-beam - this text can be selected,
+                                 and selecting it is how you highlight
+     answer choices              the hand - these are things you press
+     everything else             the ordinary arrow
+
+   The arrow is the one that needs stating. A browser's default is `auto`,
+   which quietly turns into an I-beam over ANY text - including the timer, the
+   question counter and the labels in the top bar - so without this the
+   I-beam stops meaning "selectable" and starts meaning "text exists here".
+
+   Applied by region rather than by component so the rules survive the
+   components being rebuilt: .exam-choice-region is a wrapper QuestionBody
+   owns, and everything inside it gets the hand whatever markup it contains. */
+.exam-surface {
+  cursor: default;
+}
+.exam-surface button,
+.exam-surface a,
+.exam-surface summary,
+.exam-surface label[for],
+.exam-surface [role="button"] {
+  cursor: pointer;
+}
+.exam-surface button:disabled {
+  cursor: not-allowed;
+}
+.exam-surface input,
+.exam-surface textarea {
+  cursor: text;
+}
+.exam-surface [role="separator"] {
+  cursor: col-resize;
+}
+.exam-selectable-text,
+.exam-selectable-text * {
+  cursor: text;
+}
+/* A College Board figure is a picture, not prose. An I-beam over a bar chart
+   promises a selection that would come back empty. */
+.exam-selectable-text svg,
+.exam-selectable-text img {
+  cursor: default;
+}
+.exam-choice-region,
+.exam-choice-region * {
+  cursor: pointer;
+}
+
+/* While the divider is being dragged the whole surface is a resize handle and
+   nothing on it is selectable. This is the declarative half of the guard in
+   QuestionBody (the other half sets document.body.style.userSelect): without
+   it, sweeping the divider across the passage selects every word it crosses
+   and pops the highlight toolbar open on mouse-up. Two class names, so it
+   outranks both .exam-selectable-text * and .exam-surface button. */
+:root[data-split-dragging] .exam-surface,
+:root[data-split-dragging] .exam-surface * {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Item 28: the three highlighter colours and the three underline styles.
+   One custom property, --annotation-ink, carries the chosen colour so the
+   wash, the underline and the has-a-note dot all agree without three
+   parallel sets of rules. Overrides the Phase 10 yellow-only rule above,
+   which stays as the fallback for a mark drawn before a colour was known. */
+.annotation-highlight {
+  --annotation-ink: var(--color-yellow);
+  background: color-mix(in srgb, var(--annotation-ink) 26%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0;
+  /* Overrides the Phase 10 `cursor: pointer`. A highlight is still passage
+     text: the student can select through it, over it and past it, and the
+     I-beam has to keep saying so. */
+  cursor: text;
+}
+:root[data-theme="light"] .annotation-highlight {
+  background: color-mix(in srgb, var(--annotation-ink) 22%, transparent);
+}
+.annotation-highlight[data-colour="yellow"] {
+  --annotation-ink: var(--color-yellow);
+}
+.annotation-highlight[data-colour="blue"] {
+  --annotation-ink: var(--color-blue);
+}
+.annotation-highlight[data-colour="pink"] {
+  --annotation-ink: var(--color-pink);
+}
+
+/* text-decoration rather than border-bottom, which is what Phase 10 used for
+   the has-a-note marker. A border is drawn under the whole line box, so on a
+   highlight that wraps it sits a few pixels too low and collides with the
+   next line's ascenders; an underline follows the text and skips descenders.
+   It also survives the <mark> being split into several marks across
+   paragraphs, which a border does not - the border would close off each
+   fragment separately. */
+.annotation-highlight[data-underline="solid"],
+.annotation-highlight[data-underline="dashed"],
+.annotation-highlight[data-underline="dotted"] {
+  text-decoration-line: underline;
+  text-decoration-color: var(--annotation-ink);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.annotation-highlight[data-underline="solid"] {
+  text-decoration-style: solid;
+}
+.annotation-highlight[data-underline="dashed"] {
+  text-decoration-style: dashed;
+}
+.annotation-highlight[data-underline="dotted"] {
+  text-decoration-style: dotted;
+}
+
+/* A highlight that carries a note gets one small dot after its LAST fragment.
+   Phase 10 underlined the whole thing instead, which now cannot work: the
+   student chooses the underline, and "None" has to mean none. The dot is
+   drawn once per highlight, not once per <mark>, so a note on a highlight
+   spanning three paragraphs is one dot rather than three.
+
+   The `[data-has-note]` rule further up this file is what Phase 10 used. The
+   renderer no longer sets that attribute, so the rule never matches; it is
+   neutralised here as well rather than deleted, because this file is shared
+   with four other branches this week and a deletion in the middle of it is a
+   merge conflict for all of them. */
+.annotation-highlight[data-has-note] {
+  border-bottom: 0;
+}
+.annotation-highlight[data-note-marker]::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-radius: 50%;
+  vertical-align: super;
+  background: var(--annotation-ink);
+}
+
+/* The three swatches on the selection toolbar. Classes rather than inline
+   styles so no component has to name a colour. */
+.swatch-yellow {
+  background: var(--color-yellow);
+}
+.swatch-blue {
+  background: var(--color-blue);
+}
+.swatch-pink {
+  background: var(--color-pink);
+}

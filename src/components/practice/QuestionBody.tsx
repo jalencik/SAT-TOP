@@ -66,6 +66,7 @@ export function QuestionBody({
   communityStats,
   renderHtml,
   splitResizable = false,
+  notesPanel,
   children,
 }: {
   question: RenderableQuestion;
@@ -107,6 +108,11 @@ export function QuestionBody({
   beforeStem?: ReactNode;
   // Practice puts the save-question button here; the exam puts nothing.
   stemAside?: ReactNode;
+  // Wave 1. The notes panel, drawn at the TOP of the right-hand pane - which
+  // on a desktop split is to the right of the passage, and on a phone, where
+  // the panes stack, is directly under it. Practice passes it; the exam has no
+  // notes to show and passes nothing, so nothing renders.
+  notesPanel?: ReactNode;
   // Phase 10. Given, it draws the passage and the stem instead of the plain
   // dangerouslySetInnerHTML below - practice hands in the highlightable
   // renderer here. Omitted (the exam), the markup is identical to what this
@@ -118,9 +124,29 @@ export function QuestionBody({
   // Rendered under the choices: practice's feedback, explanation and metadata.
   children?: ReactNode;
 }) {
-  // Reading & Writing questions carry a passage, and only then does the screen
-  // split into two panes on desktop. Math and standalone R&W stay single-column.
-  const isSplit = question.section === "rw" && question.stimulusHtml;
+  // Two panes exist when, and only when, there are two things to put in them:
+  // a stimulus on the left, the question on the right. That is the rule now,
+  // for both sections - it used to be `section === "rw" && stimulusHtml`.
+  //
+  // This is how the owner's items 32 and 40 fit together, because read
+  // literally they disagree. Item 40 says a MATH question is a single column,
+  // question above and choices below, with no divider. Item 32 says the
+  // divider has to work on math too. Both are true of a real exam, about
+  // different questions:
+  //
+  //   math, no stimulus (most of them)  one column, no divider - item 40. A
+  //                                     question with nothing to put on the
+  //                                     left has no left pane to drag.
+  //   math WITH a stimulus (a figure,   two panes and a draggable divider -
+  //   a table, a scenario)              item 32, and the same behaviour as
+  //                                     English so a student learns one thing
+  //                                     rather than two.
+  //   English with a passage            two panes and the divider - item 42.
+  //   English standalone                one column.
+  //
+  // 206 of the math questions in the bank carry a stimulus, so this is a real
+  // case rather than a defensive branch.
+  const isSplit = Boolean(question.stimulusHtml);
   const resizable = isSplit && splitResizable;
 
   const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT);
@@ -159,11 +185,22 @@ export function QuestionBody({
         window.removeEventListener("pointerup", end);
         window.removeEventListener("pointercancel", end);
         document.body.style.userSelect = "";
+        delete document.documentElement.dataset.splitDragging;
+        // A drag that began on the divider can still leave a stray selection
+        // behind it on some engines. Clearing it here means the toolbar has
+        // nothing to open over even if one slipped through both guards.
+        window.getSelection()?.removeAllRanges();
       };
-      // Without this, sweeping the divider across the passage selects the text
-      // it passes over - which in practice mode pops the Highlight button open
-      // every time the student resizes.
+      // Without these, sweeping the divider across the passage selects the
+      // text it passes over - which in practice mode pops the highlight
+      // toolbar open every time the student resizes. This is the single most
+      // fragile interaction on the screen, so it is guarded three ways: the
+      // inline userSelect below, the `[data-split-dragging]` CSS rule in
+      // globals.css that also covers anything setting its own user-select,
+      // and AnnotatableHtml refusing to read a selection while the attribute
+      // is present.
       document.body.style.userSelect = "none";
+      document.documentElement.dataset.splitDragging = "1";
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", end);
       window.addEventListener("pointercancel", end);
@@ -172,28 +209,41 @@ export function QuestionBody({
   );
 
   const nudge = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home") return;
+    event.preventDefault();
+    // QuestionScreen has its own window-level ArrowLeft/ArrowRight listener
+    // for moving between questions, keyed off tag name - and this handle is a
+    // <div role="separator">, not a <button>, so it slips past that check.
+    // Without this, resizing the divider from the keyboard also flips to the
+    // next or previous question on every press.
+    event.stopPropagation();
     if (event.key === "ArrowLeft") {
-      event.preventDefault();
       setSplitPercent((p) => Math.max(MIN_SPLIT, p - KEYBOARD_STEP));
     } else if (event.key === "ArrowRight") {
-      event.preventDefault();
       setSplitPercent((p) => Math.min(MAX_SPLIT, p + KEYBOARD_STEP));
-    } else if (event.key === "Home") {
-      event.preventDefault();
+    } else {
       setSplitPercent(DEFAULT_SPLIT);
     }
   }, []);
 
   // One helper so the plain path and the annotated path can never drift apart.
+  // `exam-selectable-text` is what gives the passage and the stem the text
+  // I-beam (item 28); it is added here rather than by the caller so the exam
+  // and practice cannot end up with different cursors over the same words.
   function block(html: string, which: HtmlBlock, className: string): ReactNode {
-    if (renderHtml) return renderHtml({ html, block: which, className });
-    return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+    const withCursor = `${className} exam-selectable-text`;
+    if (renderHtml) return renderHtml({ html, block: which, className: withCursor });
+    return <div className={withCursor} dangerouslySetInnerHTML={{ __html: html }} />;
   }
 
   return (
+    // `exam-surface` is the third of the three cursors: everything on this
+    // surface is an arrow unless a rule in globals.css says otherwise. Without
+    // it the browser's default turns every label and timer reading into an
+    // I-beam, and the I-beam stops meaning "you can select this".
     <div
       ref={splitRef}
-      className={`flex flex-1 flex-col overflow-y-auto ${
+      className={`exam-surface flex flex-1 flex-col overflow-y-auto ${
         isSplit ? (resizable ? "md:flex-row" : "md:flex-row md:divide-x md:divide-divider") : ""
       }`}
       // Read by .split-pane-left in globals.css, which only applies at md and
@@ -217,7 +267,9 @@ export function QuestionBody({
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize the passage and question panes"
+          // Not "the passage and question panes": on a math question the left
+          // pane holds a figure or a table, not a passage.
+          aria-label="Resize the two panes"
           aria-valuenow={Math.round(splitPercent)}
           aria-valuemin={MIN_SPLIT}
           aria-valuemax={MAX_SPLIT}
@@ -246,12 +298,19 @@ export function QuestionBody({
       >
         {headerBar}
         <div className={`min-w-0 flex-1 px-6 py-6 ${actionBar ? "" : "pb-24"}`}>
+        {notesPanel}
         {beforeStem}
         <div className="flex items-start justify-between gap-3">
           {block(question.stemHtml, "stem", "prose-question flex-1")}
           {stemAside}
         </div>
 
+        {/* THE CONTRACT WITH THE ANSWER-CHOICE ROWS.
+            Everything inside this wrapper gets the hand cursor (item 28),
+            whatever markup it is made of - that rule lives in globals.css
+            keyed on this class, not on the <button> below, so the rows can be
+            rebuilt without the cursor following them out of the door. Keep the
+            wrapper; replace freely inside it. */}
         {question.questionType === "mcq" && question.choices && (
           <AnswerChoiceList
             choices={question.choices}
