@@ -8,10 +8,14 @@ import {
   setMarkedForReview,
   setSaved,
   getCommunityStats,
+  advanceSessionIndex,
+  toggleSessionEliminated,
+  finishSession,
   type QuestionData,
   type AttemptState,
   type CommunityChoiceStat,
 } from "@/lib/practice-session";
+import type { Section } from "@/lib/practice";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { ExamTopBar } from "@/components/practice/ExamTopBar";
 import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
@@ -49,16 +53,30 @@ const NO_ANNOTATIONS: Annotation[] = [];
 // Saved and Mistakes lists render this same screen over a fixed set of
 // questions, where "the next session" means nothing, and they simply omit it.
 export type PracticeSessionMeta = {
+  // Identifies the practice_sessions row this run is backed by, so position,
+  // cross-outs and the clock get written back to the same place they were
+  // read from. Only meaningful together with `section` below - both are
+  // absent exactly when the rest of this type is, for the same reason.
+  id: string;
+  section: Section;
   number: number;
   continueHref: string | null;
   autoContinue: boolean;
   reusingAnswered: boolean;
   remainingUnseen: number;
+  // Whole-run elapsed time in seconds, computed server-side from the row's
+  // started_at at the moment this page was rendered - the seed for the
+  // header clock below, so a refresh continues counting rather than
+  // restarting at zero.
+  elapsedSeconds: number;
+  // This run's cross-outs, keyed by question id, as read from the row.
+  eliminatedMap: Record<string, string[]>;
 };
 
 export function QuestionScreen({
   questionIds,
   initialIndex = 0,
+  initialResults = [],
   returnHref = "/app/question-bank",
   // Where the exam surface's "Go back" control leads (spec item 8): the screen
   // the student chose Math or Reading & Writing on, which is
@@ -70,6 +88,11 @@ export function QuestionScreen({
 }: {
   questionIds: string[];
   initialIndex?: number;
+  // Seeds the summary for a session resumed mid-run: without this, refreshing
+  // on question 15 of 25 would reach the summary scored on only the answers
+  // given after the refresh. Empty for a fresh start and for Saved/Mistakes,
+  // which have no "resume into" case.
+  initialResults?: SessionResult[];
   returnHref?: string;
   backHref?: string;
   session?: PracticeSessionMeta;
@@ -81,20 +104,30 @@ export function QuestionScreen({
   const [pendingChoice, setPendingChoice] = useState<string | null>(null);
   const [sprValue, setSprValue] = useState("");
   const [checked, setChecked] = useState(false);
-  const [eliminated, setEliminated] = useState<Set<string>>(new Set());
+  // Cross-outs for the WHOLE run, keyed by question id - not just the
+  // current question - so scrolling back to a question already marked up
+  // (or refreshing on it) shows the same marks instead of a blank slate.
+  // Seeded from the session row; see the comment on PracticeSessionMeta.
+  const [eliminatedMap, setEliminatedMap] = useState<Record<string, string[]>>(session?.eliminatedMap ?? {});
   // The ABC toggle in the question header. On by default, exactly as Bluebook
   // opens. Deliberately NOT reset per question - a student who turned the
   // cross-out circles off wants them off for the whole sitting, not until the
   // next question reinstates them.
   const [eliminateVisible, setEliminateVisible] = useState(true);
   const [seconds, setSeconds] = useState(0);
+  // Whole-run clock, seeded from the server rather than 0 - a refresh must
+  // not hand the student a fresh stopwatch. `seconds` above is unrelated: it
+  // is time spent on THIS question, reset every goTo(), and feeds
+  // SessionSummary's per-question stats below. This is the session total, and
+  // it is what ExamTopBar's clock actually displays - see its own comment.
+  const [totalSeconds, setTotalSeconds] = useState(session?.elapsedSeconds ?? 0);
   const [timerHidden, setTimerHidden] = useState(false);
   const [timerPaused, setTimerPaused] = useState(false);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
-  const [results, setResults] = useState<SessionResult[]>([]);
+  const [results, setResults] = useState<SessionResult[]>(initialResults);
   const [finished, setFinished] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   // Explanation is docked beside the question on desktop the moment it is
@@ -138,6 +171,7 @@ export function QuestionScreen({
   }
 
   const currentId = questionIds[index];
+  const eliminated = useMemo(() => new Set(eliminatedMap[currentId] ?? []), [eliminatedMap, currentId]);
   const annotations = useMemo(
     () => (loadedAnnotations.questionId === currentId ? loadedAnnotations.rows : NO_ANNOTATIONS),
     [loadedAnnotations, currentId]
@@ -166,7 +200,9 @@ export function QuestionScreen({
       setPendingChoice(attempt.selectedChoice);
       setSprValue(question.questionType === "spr" ? (attempt.selectedChoice ?? "") : "");
       setChecked(attempt.selectedChoice !== null);
-      setEliminated(new Set());
+      // No setEliminated here: eliminated is now derived from eliminatedMap
+      // keyed by currentId (see its own useMemo below), so it already reads
+      // correctly for whichever question this effect just loaded.
       setExplanationExpanded(false);
       setCommunityStats(null);
       // Wave 1. Without this, a note card the student opened but never wrote
@@ -206,15 +242,23 @@ export function QuestionScreen({
     };
   }, [currentId]);
 
-  // The clock lives here, not inside ExamTimer, so that pausing is honest: one
-  // interval, one number, and every other part of the screen can see it.
-  // TODO(Agent 5 - practice-session): when the exam clock becomes
-  // server-authoritative, replace this interval with the remaining time read
-  // from the server and pass it to ExamTimer's `seconds` prop. ExamTimer owns
-  // no interval of its own, so nothing in that component has to change.
+  // Two clocks tick together while the run is neither finished nor paused.
+  // `seconds` is per-question and feeds SessionSummary's per-question stats;
+  // `totalSeconds` is the whole run and is what ExamTopBar actually displays.
+  // It is SEEDED from the server's started_at on every page load (see
+  // PracticeSessionMeta.elapsedSeconds above), which is what makes a refresh
+  // correct rather than a fresh stopwatch - but between loads it is this
+  // plain client interval, same as `seconds`. Nothing here is a scored
+  // countdown the way the mock exam's timer is; practice has no time limit to
+  // enforce, so there is nothing to gain by making the ticking itself
+  // server-authoritative - only the resume value needs to be honest, and it
+  // is. ExamTimer itself owns no interval of its own.
   useEffect(() => {
     if (finished || timerPaused) return;
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    const timer = setInterval(() => {
+      setSeconds((s) => s + 1);
+      setTotalSeconds((s) => s + 1);
+    }, 1000);
     return () => clearInterval(timer);
   }, [finished, timerPaused]);
 
@@ -316,7 +360,8 @@ export function QuestionScreen({
     setChecked(false);
     setPendingChoice(null);
     setSprValue("");
-    setEliminated(new Set());
+    setEliminatedMap((prev) => ({ ...prev, [currentId]: [] }));
+    if (session?.id) void toggleSessionEliminated(session.id, session.section, currentId, []);
     setSeconds(0);
     setCommunityStats(null);
     setExplanationExpanded(false);
@@ -362,10 +407,18 @@ export function QuestionScreen({
     // A new question's explanation must open collapsed on a phone, never
     // inherit the last question's sheet sitting open over the new stem.
     setExplanationExpanded(false);
+    // Best-effort position sync - see advanceSessionIndex's own comment for
+    // why this does not block navigation on the round trip.
+    if (session?.id) void advanceSessionIndex(session.id, session.section, newIndex);
   }
 
   function handleAdvance() {
     if (isLast) {
+      // Closes the row out so the next Start or Continue does not have to
+      // wait for it to be retired, and so revisiting this run's own URL
+      // later (e.g. the browser's Back button) lands on the summary instead
+      // of the last question again.
+      if (session?.id) void finishSession(session.id, session.section);
       // Endless practice never stops at a summary: finishing a batch rolls
       // straight into the next one. Leaving is done with the exit control in
       // the header, which is always on screen.
@@ -410,15 +463,20 @@ export function QuestionScreen({
   }
 
   function toggleEliminate(label: string) {
-    setEliminated((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) {
-        next.delete(label);
-      } else {
-        next.add(label);
-      }
-      return next;
-    });
+    // Computed here, outside the updater below, rather than inside it: state
+    // updater functions must stay pure (React can invoke one more than once,
+    // e.g. Strict Mode's double-invoke in development), and a network call is
+    // not something to risk firing twice from that.
+    const current = new Set(eliminatedMap[currentId] ?? []);
+    if (current.has(label)) {
+      current.delete(label);
+    } else {
+      current.add(label);
+    }
+    const forQuestion = [...current];
+    setEliminatedMap((prev) => ({ ...prev, [currentId]: forQuestion }));
+    // Best-effort sync - see toggleSessionEliminated's own comment.
+    if (session?.id) void toggleSessionEliminated(session.id, session.section, currentId, forQuestion);
   }
 
   // Students drilling a 100-question set work far faster on the keyboard than
@@ -553,7 +611,10 @@ export function QuestionScreen({
       <ExamTopBar
         backHref={backHref ?? returnHref}
         moduleLabel={moduleLabel}
-        seconds={seconds}
+        // The whole-run clock, not the per-question one - see totalSeconds's
+        // own comment above. This is the wiring the ExamTimer/interval
+        // comments upstream were left waiting for.
+        seconds={totalSeconds}
         timerPaused={timerPaused}
         onToggleTimerPause={() => setTimerPaused((v) => !v)}
         timerHidden={timerHidden}

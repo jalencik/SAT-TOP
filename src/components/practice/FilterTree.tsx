@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { DomainGroup, Section } from "@/lib/practice";
+import { countFilteredQuestions } from "@/lib/practice-session";
 
 const DIFFICULTIES = [
   { value: "E", label: "Easy" },
@@ -29,6 +30,19 @@ const SESSION_LENGTHS = [
 
 const DEFAULT_SESSION_LENGTH = "25";
 
+// Endless fetches the same batch as a normal session and rolls into the next
+// one without stopping - it is not an endless download. Kept in step with
+// ENDLESS_BATCH in the practice route.
+const ENDLESS_BATCH = 25;
+
+function sessionSizeOf(length: string): number {
+  return length === "endless" ? ENDLESS_BATCH : Number(length);
+}
+
+// Long enough that tapping through four chips is one query rather than four,
+// short enough that the number feels like it answers the tap.
+const COUNT_DEBOUNCE_MS = 250;
+
 export function FilterTree({ section, domains }: { section: Section; domains: DomainGroup[] }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -37,12 +51,73 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
   const [sessionLength, setSessionLength] = useState<string>(DEFAULT_SESSION_LENGTH);
 
-  const totalSelected = useMemo(() => {
-    if (selectedSkills.size === 0) return domains.reduce((sum, d) => sum + d.skills.reduce((s, sk) => s + sk.total, 0), 0);
-    let sum = 0;
-    for (const d of domains) for (const sk of d.skills) if (selectedSkills.has(sk.skill)) sum += sk.total;
-    return sum;
-  }, [domains, selectedSkills]);
+  // How many questions the CURRENT filter matches, counted by the server.
+  //
+  // This used to be a sum of the selected skills' totals, computed here in the
+  // browser. That number ignored the difficulty and status chips completely, so
+  // pressing Easy or Incorrect left it sitting at 1,697 and the filters looked
+  // dead - and it ignored session length too, so the button promised 1,697
+  // questions and then started a session of 25. It is now the same count, from
+  // the same code path, as the pool the session is actually drawn from.
+  //
+  // Tagged with the filterKey it was counted FOR, rather than paired with a
+  // separate `counting` boolean set synchronously in the effect below -
+  // react-hooks/set-state-in-effect rejects a bare setState in an effect body
+  // for the same cascading-render reason QuestionScreen tags loadedAnnotations
+  // with the question id instead of clearing it in an effect. "Counting" is
+  // just "the tag does not match the current filter" - nothing to synchronize.
+  const [matching, setMatching] = useState<{ key: string; total: number | null } | null>(null);
+
+  // Sets are new objects on every toggle, so they cannot be effect dependencies
+  // directly without re-running on every unrelated render. A sorted string of
+  // the selection is stable and compares by value.
+  const filterKey = useMemo(
+    () =>
+      JSON.stringify({
+        skills: [...selectedSkills].sort(),
+        difficulty: [...difficulties].sort(),
+        status: [...statuses].sort(),
+      }),
+    [selectedSkills, difficulties, statuses]
+  );
+
+  const counting = matching?.key !== filterKey;
+
+  useEffect(() => {
+    const parsed = JSON.parse(filterKey) as {
+      skills: string[];
+      difficulty: string[];
+      status: string[];
+    };
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      countFilteredQuestions(section, {
+        skills: parsed.skills.length ? parsed.skills : undefined,
+        difficulty: parsed.difficulty.length ? parsed.difficulty : undefined,
+        status: parsed.status.length ? parsed.status : undefined,
+      })
+        .then((total) => {
+          if (cancelled) return;
+          setMatching({ key: filterKey, total });
+        })
+        .catch(() => {
+          // A failed count must not block practice. The button stays usable and
+          // the session page does its own authoritative read anyway.
+          if (cancelled) return;
+          setMatching({ key: filterKey, total: null });
+        });
+    }, COUNT_DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [filterKey, section]);
+
+  // What the button promises, and what the session will hold. Stale (a count
+  // still tagged with the previous filterKey) reads the same as "no count
+  // yet" here - the render below is what actually says "Counting…".
+  const currentTotal = counting ? null : (matching?.total ?? null);
+  const startCount = currentTotal === null ? null : Math.min(currentTotal, sessionSizeOf(sessionLength));
 
   function toggleDomain(domain: string) {
     setExpanded((prev) => {
@@ -87,7 +162,16 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
 
   function handleStart() {
     const params = new URLSearchParams();
-    if (selectedSkills.size > 0) params.set("skills", [...selectedSkills].join(","));
+    // One `skills=` parameter PER skill, not one comma-joined parameter.
+    //
+    // Three skills in the bank have a comma in their own name - "Lines, angles,
+    // and triangles", "Ratios, rates, proportional relationships, and units"
+    // and "Form, Structure, and Sense". Joining on "," and splitting on "," at
+    // the other end tore those three into fragments ("Lines", " angles",
+    // " and triangles") that match no skill in the table, so the pool came back
+    // empty and Start landed on "No questions match this filter". Repeated
+    // parameters have no separator to collide with.
+    for (const skill of selectedSkills) params.append("skills", skill);
     if (difficulties.size > 0) params.set("difficulty", [...difficulties].join(","));
     if (statuses.size > 0) params.set("status", [...statuses].join(","));
     params.set("len", sessionLength);
@@ -218,14 +302,32 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
         >
           Clear all
         </button>
-        <button
-          type="button"
-          onClick={handleStart}
-          disabled={totalSelected === 0}
-          className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
-        >
-          Start ({totalSelected})
-        </button>
+        {/* The count sits next to the button rather than under it: at 375px the
+            bar is 343px wide and "Clear all" + a short count + "Start (25)"
+            fits on one line, where a second line would push the bar over the
+            mobile tab bar. */}
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="truncate text-xs text-text-3" role="status" aria-live="polite">
+            {counting
+              ? "Counting…"
+              : currentTotal === null
+                ? ""
+                : currentTotal === 0
+                  ? "Nothing matches"
+                  : `${currentTotal.toLocaleString("en-US")} match`}
+          </span>
+          <button
+            type="button"
+            onClick={handleStart}
+            // Disabled only when the filter genuinely matches nothing. The old
+            // condition could never fire: it tested a sum of skill totals, which
+            // is non-zero whenever the section has any questions at all.
+            disabled={currentTotal === 0}
+            className="flex min-h-11 shrink-0 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
+          >
+            {startCount === null ? "Start" : `Start (${startCount})`}
+          </button>
+        </div>
       </div>
     </div>
   );

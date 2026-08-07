@@ -454,3 +454,59 @@ html {
 .swatch-pink {
   background: var(--color-pink);
 }
+
+/* === wave1-session-filters === */
+
+/* The sidebar's scrollbar rendered as a bright white track against the dark
+   canvas. The real cause was not the scrollbar rules - there were none - it was
+   that the document never declared what kind of surface it is. Without
+   `color-scheme`, the browser assumes a light page and paints the OS light
+   scrollbar (and light form controls, and a white flash before first paint) no
+   matter how dark the CSS underneath it is.
+   Declaring it fixes the whole class of problem in one line per theme, and the
+   explicit colours below stop it depending on the OS default. */
+:root {
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+/* Subtree opt-outs (the landing hero and its nav) get the dark treatment too,
+   so a scroller inside them cannot come back white. */
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* scrollbar-color is an INHERITED property, so setting it at the root reaches
+   every scroller in the app - the sidebar, the More sheet, the question pane -
+   without each one having to opt in. Firefox and Chromium 121+ use this. */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-input-border) transparent;
+}
+
+/* Older Chromium and every WebKit build use the pseudo-elements instead. These
+   are not inherited, hence the universal selector. Both themes are covered
+   because the values are tokens, not hex. */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-input-border);
+  /* 2px to match the radius on controls. The transparent border plus
+     padding-box clip insets the thumb so it reads as a floating bar rather than
+     a block filling the gutter edge to edge. */
+  border-radius: 2px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-text-3);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

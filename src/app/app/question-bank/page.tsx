@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { MathArt, ReadingArt } from "@/components/practice/SectionArt";
+import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 
 async function getSectionCounts() {
   const supabase = createServerSupabaseClient();
@@ -37,6 +38,11 @@ export default async function QuestionBankPage() {
           art={<ReadingArt className="h-full w-full text-yellow" />}
         />
       </div>
+
+      {/* Directly beneath the two section cards. One notice under the pair
+          rather than one under each: at 375px the cards stack, so a per-card
+          copy would print the same paragraph twice down a phone screen. */}
+      <TrademarkNotice className="mt-4" />
     </div>
   );
 }
