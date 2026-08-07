@@ -13,7 +13,6 @@ import {
   type CommunityChoiceStat,
 } from "@/lib/practice-session";
 import { isAnswerCorrect } from "@/lib/answer-check";
-import { SavedIcon, VocabIcon, ListIcon, ArrowLeftIcon } from "@/components/app/icons";
 import { ExamTopBar } from "@/components/practice/ExamTopBar";
 import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
 import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
@@ -22,6 +21,8 @@ import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
+import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
+import { ExamActionBar } from "@/components/practice/ExamActionBar";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
 import { QuestionChips } from "@/components/practice/QuestionChips";
 import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
@@ -77,6 +78,14 @@ export function QuestionScreen({
   const [sprValue, setSprValue] = useState("");
   const [checked, setChecked] = useState(false);
   const [eliminated, setEliminated] = useState<Set<string>>(new Set());
+  // The ABC toggle in the question header. On by default, exactly as Bluebook
+  // opens. Deliberately NOT reset per question - a student who turned the
+  // cross-out circles off wants them off for the whole sitting, not until the
+  // next question reinstates them.
+  const [eliminateVisible, setEliminateVisible] = useState(true);
+  // The Explanation button owns this. The panel's CONTENTS are somebody else's
+  // component; all that lives here is whether it is open.
+  const [explanationOpen, setExplanationOpen] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [timerHidden, setTimerHidden] = useState(false);
   const [timerPaused, setTimerPaused] = useState(false);
@@ -138,6 +147,7 @@ export function QuestionScreen({
       setSprValue(question.questionType === "spr" ? (attempt.selectedChoice ?? "") : "");
       setChecked(attempt.selectedChoice !== null);
       setEliminated(new Set());
+      setExplanationOpen(false);
       setCommunityStats(null);
       // Reopening an already-answered question (from Mistakes, or coming back
       // to it) should show the same community read a fresh check would.
@@ -248,12 +258,17 @@ export function QuestionScreen({
     setPendingChoice(null);
     setSprValue("");
     setEliminated(new Set());
+    setExplanationOpen(false);
     setSeconds(0);
     setCommunityStats(null);
   }
 
   async function handlePick(choiceLabel: string) {
-    if (!question || checked) return;
+    // Mouse/touch already can't reach a struck-out option - the button is
+    // disabled (see AnswerChoice). The letter-key shortcut below calls this
+    // directly and has no such guard of its own, so it belongs here instead:
+    // one place enforces "a struck option cannot be picked" for every caller.
+    if (!question || checked || eliminated.has(choiceLabel)) return;
     setPendingChoice(choiceLabel);
     const { isCorrect } = await submitAnswer(question.id, choiceLabel);
     setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
@@ -267,7 +282,12 @@ export function QuestionScreen({
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
       recordResult(question, isCorrect);
     } else {
-      if (!pendingChoice) return;
+      // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
+      // requires !isElim) - a student who crossed out their own pending pick
+      // never sees a Check button for it by mouse, but the Enter shortcut
+      // below has no such condition of its own and would otherwise submit it
+      // anyway.
+      if (!pendingChoice || eliminated.has(pendingChoice)) return;
       recordResult(question, isAnswerCorrect("mcq", pendingChoice, question.correctAnswer));
       // Fire and forget: below the 30-response threshold this is just null and
       // nothing renders, so there is nothing to wait on before revealing.
@@ -304,18 +324,27 @@ export function QuestionScreen({
     setSeconds(0);
   }
 
-  async function toggleMark() {
-    if (!question || !attempt) return;
-    const next = !attempt.markedForReview;
-    setAttempt({ ...attempt, markedForReview: next });
-    await setMarkedForReview(question.id, next);
-  }
+  // ONE bookmark, not two.
+  //
+  // The question surface used to carry two of them: "Mark for review" in the
+  // top bar, writing marked_for_review, and a second bookmark icon beside the
+  // stem, writing saved. Same gesture, same meaning to a student, two controls
+  // and two lists that could disagree - which is the duplicate the owner
+  // reported.
+  //
+  // Both flags are kept because both feed real screens: marked_for_review backs
+  // the question bank's "Marked for review" filter, saved backs /app/saved, the
+  // sidebar entry and the home card. Collapsing the UI without collapsing the
+  // data would have silently emptied whichever list lost its writer, so the one
+  // remaining control writes both and they can no longer drift apart.
+  const bookmarked = attempt !== null && (attempt.markedForReview || attempt.saved);
 
-  async function toggleSave() {
+  async function toggleBookmark() {
     if (!question || !attempt) return;
-    const next = !attempt.saved;
-    setAttempt({ ...attempt, saved: next });
-    await setSaved(question.id, next);
+    const next = !bookmarked;
+    setAttempt({ ...attempt, markedForReview: next, saved: next });
+    // Saved the moment it is given, never on unmount (CLAUDE.md #5).
+    await Promise.all([setMarkedForReview(question.id, next), setSaved(question.id, next)]);
   }
 
   function toggleEliminate(label: string) {
@@ -407,7 +436,18 @@ export function QuestionScreen({
     );
   }
 
-  const answeredCorrectly = checked && attempt.isCorrect;
+  // Computed locally, the same way the per-choice Correct/Incorrect badge
+  // already is, rather than trusted from attempt.isCorrect: that field is set
+  // by whichever submitAnswer() response resolves last, and on a slow
+  // connection a rapid re-pick before Check can resolve out of order. Reading
+  // it here could show "Not quite" over a choice the badge marks Correct.
+  const answeredCorrectly =
+    checked &&
+    isAnswerCorrect(
+      question.questionType,
+      question.questionType === "spr" ? sprValue : (pendingChoice ?? ""),
+      question.correctAnswer
+    );
   const progressPercent = Math.round(((index + 1) / questionIds.length) * 100);
   const sectionName = question.section === "math" ? "Math" : "Reading & Writing";
   // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
@@ -445,8 +485,11 @@ export function QuestionScreen({
         onToggleTimerPause={() => setTimerPaused((v) => !v)}
         timerHidden={timerHidden}
         onToggleTimerHidden={() => setTimerHidden((v) => !v)}
-        marked={attempt.markedForReview}
-        onToggleMark={toggleMark}
+        // No mark prop here on purpose. Wave 1 moved the single Mark for
+        // Review control into QuestionHeaderBar, directly above the question -
+        // see toggleBookmark's own comment for why there is only one now. This
+        // strip stays the timer/tools/focus row and ExamTopBar renders nothing
+        // for Mark when the prop is absent.
         tools={
           mathTools
             ? {
@@ -484,7 +527,40 @@ export function QuestionScreen({
         onPick={handlePick}
         onSprChange={setSprValue}
         onToggleEliminate={toggleEliminate}
+        eliminateVisible={eliminateVisible}
+        onCheck={handleCheck}
         communityStats={communityStats}
+        headerBar={
+          <QuestionHeaderBar
+            questionNumber={index + 1}
+            marked={bookmarked}
+            onToggleMark={() => void toggleBookmark()}
+            eliminateVisible={eliminateVisible}
+            onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+            onReport={() => setBugOpen(true)}
+            // onOpenNotes is deliberately not passed yet: the notes surface
+            // belongs to the annotation work, and a button that opens nothing
+            // is worse than no button. Pass a handler here to light it up.
+          />
+        }
+        actionBar={
+          <ExamActionBar
+            onPrevious={() => goTo(index - 1)}
+            previousDisabled={index === 0}
+            onNext={handleAdvance}
+            nextLabel={isLast ? "Finish" : "Next"}
+            positionLabel={
+              <>
+                {index + 1} <span className="text-text-3">of</span> {questionIds.length}
+              </>
+            }
+            onOpenNavigator={() => setNavOpen(true)}
+            onAddVocab={question.section === "rw" ? () => setVocabOpen(true) : undefined}
+            explanationOpen={explanationOpen}
+            onToggleExplanation={() => setExplanationOpen((v) => !v)}
+            explanationDisabled={!checked}
+          />
+        }
         // Phase 10, practice only. ExamScreen passes neither of these two, so
         // the exam keeps the plain renderer and the fixed 50/50 split.
         splitResizable
@@ -512,16 +588,9 @@ export function QuestionScreen({
             />
           </div>
         }
-        stemAside={
-          <button
-            onClick={toggleSave}
-            className="min-h-11 min-w-11 shrink-0 text-text-3 hover:text-yellow"
-            aria-label={attempt.saved ? "Remove from saved" : "Save question"}
-            aria-pressed={attempt.saved}
-          >
-            <SavedIcon className={attempt.saved ? "text-yellow" : ""} />
-          </button>
-        }
+        // stemAside used to hold a second bookmark button here, beside the
+        // stem. That was the duplicate: the only bookmark on the question is
+        // now the one in the header row above.
       >
         {checked && (
           <div
@@ -546,7 +615,12 @@ export function QuestionScreen({
           </div>
         )}
 
-        {checked && (
+        {/* The explanation panel. It opens from the Explanation control in the
+            action bar below, and only once the answer has been checked. What
+            is INSIDE it is not this file's business - the official rationale
+            and the AI panel are owned elsewhere; all that happens here is the
+            open/closed gate. */}
+        {checked && explanationOpen && (
           <div className="animate-rise mt-4 rounded-[2px] border border-divider bg-surface p-4">
             <p className="mb-2 text-sm font-medium text-text-2">Explanation</p>
             <div className="prose-question" dangerouslySetInnerHTML={{ __html: question.rationaleHtml }} />
@@ -556,72 +630,17 @@ export function QuestionScreen({
         {/* Phase 9. Sits under the official explanation, never in place of it,
             and only once the answer has been checked - same rule the official
             explanation follows. Not present in the mock exam. */}
-        {checked && <AiExplainPanel key={question.id} questionId={question.id} />}
+        {checked && explanationOpen && <AiExplainPanel key={question.id} questionId={question.id} />}
 
         <p className="mt-6 text-[11px] text-text-3">Question ID {question.id.slice(0, 8)}</p>
       </QuestionBody>
 
-      {/* bottom bar - the full desktop row needs ~408px of content and a 375px
-          phone only offers 343px, so it used to overflow into a sideways
-          scroll and Check, the most-pressed control in the app, was the thing
-          that got clipped. On phones Previous collapses to its arrow, the
-          navigator drops its icon, paddings tighten, and every control on the
-          right is shrink-0 so Check can never be the one that gives way.
-          Everything stays >=44x44. */}
-      <div className="relative flex min-h-14 shrink-0 items-center justify-between gap-1.5 border-t border-divider bg-canvas px-2 sm:gap-2 sm:px-4">
-        <button
-          onClick={() => goTo(index - 1)}
-          disabled={index === 0}
-          aria-label="Previous question"
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 disabled:opacity-40 sm:px-4"
-        >
-          <ArrowLeftIcon className="h-4 w-4 sm:hidden" />
-          <span className="hidden sm:inline">Previous</span>
-        </button>
-
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          {/* Position in the set, and the way into the full question list. */}
-          <button
-            onClick={() => setNavOpen(true)}
-            className="flex min-h-11 items-center gap-2 rounded-[2px] border border-divider px-2 text-sm text-text hover:border-blue sm:px-4"
-          >
-            <ListIcon className="hidden h-4 w-4 text-text-3 sm:block" />
-            <span className="whitespace-nowrap font-medium">
-              {index + 1} <span className="text-text-3">of</span> {questionIds.length}
-            </span>
-          </button>
-
-          {/* Collecting unknown words is a Reading & Writing habit; on Math it
-              was just an extra control in the way. */}
-          {question.section === "rw" && (
-            <button
-              onClick={() => setVocabOpen(true)}
-              aria-label="Add a word to your vocabulary"
-              title="Add a word to your vocabulary"
-              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider text-text-3 hover:text-text"
-            >
-              <VocabIcon />
-            </button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {!checked && (
-            <button
-              onClick={handleAdvance}
-              className="min-h-11 min-w-11 shrink-0 rounded-[2px] px-2 text-sm text-text-3 hover:text-text sm:px-3"
-            >
-              {isLast ? "Finish" : "Skip"}
-            </button>
-          )}
-          <button
-            onClick={checked ? handleAdvance : handleCheck}
-            className="min-h-11 shrink-0 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent sm:px-6"
-          >
-            {checked ? (isLast ? "Finish" : "Next") : "Check"}
-          </button>
-        </div>
-      </div>
+      {/* The bottom bar that used to live here has moved INSIDE the answer
+          pane - see ExamActionBar, passed to QuestionBody as actionBar. On a
+          split Reading & Writing screen that puts Previous / Next on the side
+          the student is answering on rather than under the passage, and Check
+          is no longer here at all: it is inline at the end of the option the
+          student selected. */}
 
       {navOpen && (
         <QuestionNavigator

@@ -34,6 +34,12 @@ export function ExamTopBar({
   onToggleTimerPause,
   timerHidden,
   onToggleTimerHidden,
+  // Optional on purpose. Wave 1 moved the single Mark for Review control into
+  // QuestionHeaderBar, directly above the question - see
+  // QuestionScreen.toggleBookmark for why there is only one bookmark now. A
+  // caller that still wants Mark up here (the mock exam, say, which has no
+  // QuestionHeaderBar of its own) can pass both; QuestionScreen's practice
+  // surface passes neither, and this strip simply renders no Mark button.
   marked,
   onToggleMark,
   // Null on Reading & Writing. The real exam gives a student the calculator
@@ -55,8 +61,8 @@ export function ExamTopBar({
   onToggleTimerPause: () => void;
   timerHidden: boolean;
   onToggleTimerHidden: () => void;
-  marked: boolean;
-  onToggleMark: () => void;
+  marked?: boolean;
+  onToggleMark?: () => void;
   tools: ExamToolsState | null;
   focusActive: boolean;
   onToggleFocusMode: () => void;
@@ -110,19 +116,21 @@ export function ExamTopBar({
             </>
           )}
 
-          <button
-            type="button"
-            onClick={onToggleMark}
-            aria-pressed={marked}
-            aria-label={marked ? "Remove the review mark" : "Mark this question for review"}
-            title={marked ? "Marked for review" : "Mark for review"}
-            className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border text-sm sm:px-3 ${
-              marked ? "border-yellow text-yellow" : "border-divider text-text-2 hover:text-text"
-            }`}
-          >
-            <SavedIcon className="h-4 w-4" />
-            <span className="hidden lg:inline">{marked ? "Marked" : "Mark for review"}</span>
-          </button>
+          {onToggleMark && (
+            <button
+              type="button"
+              onClick={onToggleMark}
+              aria-pressed={marked}
+              aria-label={marked ? "Remove the review mark" : "Mark this question for review"}
+              title={marked ? "Marked for review" : "Mark for review"}
+              className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border text-sm sm:px-3 ${
+                marked ? "border-yellow text-yellow" : "border-divider text-text-2 hover:text-text"
+              }`}
+            >
+              <SavedIcon className="h-4 w-4" />
+              <span className="hidden lg:inline">{marked ? "Marked" : "Mark for review"}</span>
+            </button>
+          )}
 
           {/* Battery sits directly above the More button, and only in focus
               mode (spec item 23). It renders nothing at all on browsers

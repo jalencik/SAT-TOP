@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
 
 // The one place a question is drawn on screen. Practice and the mock exam both
 // render through this - they differ in the chrome around it (practice has
@@ -56,6 +57,10 @@ export function QuestionBody({
   onPick,
   onSprChange,
   onToggleEliminate,
+  eliminateVisible = true,
+  onCheck,
+  headerBar,
+  actionBar,
   beforeStem,
   stemAside,
   communityStats,
@@ -76,6 +81,22 @@ export function QuestionBody({
   onPick: (label: string) => void;
   onSprChange: (value: string) => void;
   onToggleEliminate: (label: string) => void;
+  // The ABC toggle in the question header row. False hides every cross-out
+  // circle and lets the option boxes reclaim that horizontal space. Defaults to
+  // visible, which is exactly what this file did before the toggle existed, so
+  // the mock exam is unchanged by it.
+  eliminateVisible?: boolean;
+  // Check is drawn INSIDE the selected option, not in a footer. Omitted by the
+  // exam, which has no Check at all.
+  onCheck?: () => void;
+  // The grey bar above the question: number badge, Mark for Review, notes,
+  // Report, ABC. Rendered at the top of the ANSWER pane, so on a split Reading
+  // & Writing screen it sits over the question, never over the passage.
+  headerBar?: ReactNode;
+  // Previous / position / Explanation / Next. Rendered at the foot of the
+  // ANSWER pane for the same reason - those controls belong on the side the
+  // student is answering on.
+  actionBar?: ReactNode;
   // Percent of students who picked each choice, only once ~30 responses exist
   // - see getCommunityStats. Undefined/null renders nothing; the exam never
   // passes this, an unrevealed practice question never has one yet either.
@@ -210,8 +231,12 @@ export function QuestionBody({
         </div>
       )}
 
+      {/* The ANSWER pane. headerBar and actionBar are rendered here, inside it,
+          which is what keeps Mark for Review / ABC / Previous / Next / Check on
+          the answering side of a split Reading & Writing screen rather than
+          floating under the passage. */}
       <div
-        className={`min-w-0 px-6 py-6 pb-24 ${
+        className={`flex min-w-0 flex-col ${
           isSplit
             ? resizable
               ? "split-pane-right"
@@ -219,6 +244,8 @@ export function QuestionBody({
             : "mx-auto w-full max-w-2xl flex-1"
         }`}
       >
+        {headerBar}
+        <div className={`min-w-0 flex-1 px-6 py-6 ${actionBar ? "" : "pb-24"}`}>
         {beforeStem}
         <div className="flex items-start justify-between gap-3">
           {block(question.stemHtml, "stem", "prose-question flex-1")}
@@ -226,64 +253,18 @@ export function QuestionBody({
         </div>
 
         {question.questionType === "mcq" && question.choices && (
-          <ul className="mt-5 flex flex-col gap-2">
-            {question.choices.map((choice, i) => {
-              const isSelected = selectedChoice === choice.label;
-              const isElim = eliminated.has(choice.label);
-              const isCorrectChoice = revealAnswer !== null && choice.label === revealAnswer;
-              const isWrongPick = revealAnswer !== null && isSelected && choice.label !== revealAnswer;
-              // Only meaningful once the answer is revealed - showing "62% chose
-              // this" before a student has committed would just anchor guessing.
-              const stat =
-                revealAnswer !== null ? communityStats?.find((s) => s.choice === choice.label) : undefined;
-              return (
-                <li key={choice.label} className="flex items-center gap-2">
-                  {/* Selection used to be carried by border colour alone, so a
-                      screen reader announced the answer the student picked
-                      exactly like the three they rejected. Deliberately
-                      aria-pressed rather than role="radio": radios claim the
-                      arrow keys, and this screen already uses ArrowLeft/Right
-                      to move between questions. */}
-                  <button
-                    disabled={locked || isElim}
-                    onClick={() => onPick(choice.label)}
-                    aria-pressed={isSelected}
-                    className={`flex min-h-11 flex-1 items-start gap-3 rounded-[2px] border px-3 py-2 text-left text-sm transition-colors ${
-                      isCorrectChoice
-                        ? "border-green bg-green/10 text-text"
-                        : isWrongPick
-                          ? "border-red bg-red/10 text-text"
-                          : isSelected
-                            ? "border-blue bg-blue/5 text-text"
-                            : "border-divider text-text-2 hover:border-input-border"
-                    } ${isElim ? "opacity-40" : ""}`}
-                  >
-                    <span className="font-medium">{choice.label}</span>
-                    <span className="prose-question flex-1" dangerouslySetInnerHTML={{ __html: choice.html }} />
-                    {stat !== undefined && (
-                      <span className="shrink-0 self-center text-xs text-text-3" title="Percent of students who chose this">
-                        {stat.percent}%
-                      </span>
-                    )}
-                    <span className="hidden shrink-0 self-center text-[10px] text-text-3 sm:inline">
-                      {CHOICE_KEYS[i]?.toUpperCase()}
-                    </span>
-                  </button>
-                  {!locked && (
-                    <button
-                      onClick={() => onToggleEliminate(choice.label)}
-                      aria-label={isElim ? `Restore choice ${choice.label}` : `Cross out choice ${choice.label}`}
-                      className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border text-xs ${
-                        isElim ? "border-blue bg-blue text-on-blue" : "border-divider text-text-3"
-                      }`}
-                    >
-                      {isElim ? "Undo" : `${choice.label}̶`}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <AnswerChoiceList
+            choices={question.choices}
+            selectedChoice={selectedChoice}
+            eliminated={eliminated}
+            locked={locked}
+            revealAnswer={revealAnswer}
+            eliminateVisible={eliminateVisible}
+            onPick={onPick}
+            onToggleEliminate={onToggleEliminate}
+            onCheck={onCheck}
+            communityStats={communityStats}
+          />
         )}
 
         {question.questionType === "spr" && (
@@ -291,20 +272,40 @@ export function QuestionBody({
             <label htmlFor="spr-answer" className="text-sm text-text-2">
               Your answer
             </label>
-            <input
-              id="spr-answer"
-              type="text"
-              inputMode="text"
-              autoComplete="off"
-              value={sprValue}
-              disabled={locked}
-              onChange={(e) => onSprChange(e.target.value)}
-              className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-surface px-3 text-text placeholder:text-text-3"
-            />
+            {/* A student-produced response has no option to hang Check off, so
+                it sits directly beside the box it belongs to - the same rule
+                the multiple-choice Check follows, never a distant footer. */}
+            <div className="flex items-center gap-2">
+              <input
+                id="spr-answer"
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                value={sprValue}
+                disabled={locked}
+                onChange={(e) => onSprChange(e.target.value)}
+                className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-surface px-3 text-text placeholder:text-text-3"
+              />
+              {onCheck && !locked && (
+                <button
+                  type="button"
+                  onClick={onCheck}
+                  disabled={sprValue.trim() === ""}
+                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
+                >
+                  Check
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         {children}
+        </div>
+        {/* Outside the padded block and after a flex-1 sibling, so on a short
+            question it settles at the foot of the pane instead of floating
+            halfway up the screen. */}
+        {actionBar}
       </div>
     </div>
   );
