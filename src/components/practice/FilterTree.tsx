@@ -59,8 +59,14 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
   // dead - and it ignored session length too, so the button promised 1,697
   // questions and then started a session of 25. It is now the same count, from
   // the same code path, as the pool the session is actually drawn from.
-  const [matching, setMatching] = useState<number | null>(null);
-  const [counting, setCounting] = useState(true);
+  //
+  // Tagged with the filterKey it was counted FOR, rather than paired with a
+  // separate `counting` boolean set synchronously in the effect below -
+  // react-hooks/set-state-in-effect rejects a bare setState in an effect body
+  // for the same cascading-render reason QuestionScreen tags loadedAnnotations
+  // with the question id instead of clearing it in an effect. "Counting" is
+  // just "the tag does not match the current filter" - nothing to synchronize.
+  const [matching, setMatching] = useState<{ key: string; total: number | null } | null>(null);
 
   // Sets are new objects on every toggle, so they cannot be effect dependencies
   // directly without re-running on every unrelated render. A sorted string of
@@ -75,6 +81,8 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
     [selectedSkills, difficulties, statuses]
   );
 
+  const counting = matching?.key !== filterKey;
+
   useEffect(() => {
     const parsed = JSON.parse(filterKey) as {
       skills: string[];
@@ -82,7 +90,6 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
       status: string[];
     };
     let cancelled = false;
-    setCounting(true);
     const timer = setTimeout(() => {
       countFilteredQuestions(section, {
         skills: parsed.skills.length ? parsed.skills : undefined,
@@ -91,15 +98,13 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
       })
         .then((total) => {
           if (cancelled) return;
-          setMatching(total);
-          setCounting(false);
+          setMatching({ key: filterKey, total });
         })
         .catch(() => {
           // A failed count must not block practice. The button stays usable and
           // the session page does its own authoritative read anyway.
           if (cancelled) return;
-          setMatching(null);
-          setCounting(false);
+          setMatching({ key: filterKey, total: null });
         });
     }, COUNT_DEBOUNCE_MS);
     return () => {
@@ -108,8 +113,11 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
     };
   }, [filterKey, section]);
 
-  // What the button promises, and what the session will hold.
-  const startCount = matching === null ? null : Math.min(matching, sessionSizeOf(sessionLength));
+  // What the button promises, and what the session will hold. Stale (a count
+  // still tagged with the previous filterKey) reads the same as "no count
+  // yet" here - the render below is what actually says "Counting…".
+  const currentTotal = counting ? null : (matching?.total ?? null);
+  const startCount = currentTotal === null ? null : Math.min(currentTotal, sessionSizeOf(sessionLength));
 
   function toggleDomain(domain: string) {
     setExpanded((prev) => {
@@ -300,13 +308,13 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
             mobile tab bar. */}
         <div className="flex min-w-0 items-center gap-3">
           <span className="truncate text-xs text-text-3" role="status" aria-live="polite">
-            {counting && matching === null
+            {counting
               ? "Counting…"
-              : matching === null
+              : currentTotal === null
                 ? ""
-                : matching === 0
+                : currentTotal === 0
                   ? "Nothing matches"
-                  : `${matching.toLocaleString("en-US")} match`}
+                  : `${currentTotal.toLocaleString("en-US")} match`}
           </span>
           <button
             type="button"
@@ -314,7 +322,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
             // Disabled only when the filter genuinely matches nothing. The old
             // condition could never fire: it tested a sum of skill totals, which
             // is non-zero whenever the section has any questions at all.
-            disabled={matching === 0}
+            disabled={currentTotal === 0}
             className="flex min-h-11 shrink-0 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
           >
             {startCount === null ? "Start" : `Start (${startCount})`}

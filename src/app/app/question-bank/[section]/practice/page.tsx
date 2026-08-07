@@ -1,5 +1,11 @@
-import { notFound } from "next/navigation";
-import { resolveFilteredPool } from "@/lib/practice-session";
+import { notFound, redirect } from "next/navigation";
+import {
+  resolveFilteredPool,
+  createPracticeSession,
+  getResumableSession,
+  getSessionAnsweredResults,
+  type ActiveSession,
+} from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 
@@ -87,6 +93,7 @@ export default async function PracticePage({
 }) {
   const { section } = await params;
   if (section !== "math" && section !== "rw") notFound();
+  const sec = section as Section;
   const sp = await searchParams;
 
   const skills = parseMulti(sp.skills);
@@ -94,51 +101,89 @@ export default async function PracticePage({
   const status = parseList(sp.status);
   const { size, endless } = parseSession(first(sp.len));
   const sessionNumber = Math.max(1, Math.floor(Number(first(sp.s)) || 1));
+  const sid = first(sp.sid);
 
-  // Both the "how many match" number on the filter screen and the pool this
-  // session is drawn from now come out of resolveFilteredPool, so the count on
-  // the Start button and the session behind it cannot disagree. The
-  // status-versus-excludeAnswered rule that used to live here moved in there
-  // with it - one rule, one place.
-  const filters = { skills, difficulty, status };
-  const { ids: pool, reusingAnswered } = await resolveFilteredPool(section as Section, filters);
+  // A session id in the URL is the resume path: the exact draw, position,
+  // cross-outs and clock this student left, read back from practice_sessions
+  // instead of re-derived from the filter params. Re-deriving is what made a
+  // plain refresh re-sample a different 25 questions and reset the clock to
+  // zero - see that table's own comment. An invalid, finished, or someone
+  // else's id falls straight through to starting fresh below rather than
+  // erroring the page.
+  const resumed = sid ? await getResumableSession(sid, sec) : null;
 
-  if (pool.length === 0) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-        <p className="text-text">No questions match this filter.</p>
-        <p className="text-sm text-text-2">Go back and choose a broader set of topics.</p>
-      </div>
-    );
+  const session: ActiveSession | null = resumed;
+  if (!session) {
+    // No id, or the id did not resolve: this is a fresh start - Start on the
+    // filter screen, Continue off a summary, or a stale/missing link. Both
+    // draw a new sample and open a new row; retiring whatever else was
+    // active in this section is createPracticeSession's job, not this route's.
+    const filters = { skills, difficulty, status };
+    const { ids: pool } = await resolveFilteredPool(sec, filters);
+    if (pool.length === 0) {
+      return (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="text-text">No questions match this filter.</p>
+          <p className="text-sm text-text-2">Go back and choose a broader set of topics.</p>
+        </div>
+      );
+    }
+    const drawn = sampleSession(pool, size);
+    const created = await createPracticeSession(sec, filters, endless ? "endless" : String(size), drawn);
+
+    // Redirect rather than render directly: the URL must carry the session
+    // id before anything reaches the browser, or a refresh of THIS response
+    // would hit the same no-sid branch again and open a second run.
+    const redirectParams = new URLSearchParams();
+    redirectParams.set("sid", created.id);
+    redirectParams.set("s", String(sessionNumber));
+    redirect(`/app/question-bank/${section}/practice?${redirectParams.toString()}`);
   }
 
-  // Filters, session size and session number all live in the URL, so
-  // "preserve the student's practice context" costs nothing: the next session
-  // is the same address with the counter advanced. Nothing to store, and a
-  // refresh or a shared link lands in the same place.
+  // Every render from here on holds a real, owned, in-progress row - either
+  // just resumed, or the one just created above (redirect() never returns,
+  // so the fresh-start branch never reaches this line).
+  const { endless: effectiveEndless } = parseSession(session.sessionLength);
+  const { ids: pool, reusingAnswered } = await resolveFilteredPool(sec, session.filters);
+
+  // Filters and session length now live on the row, not the URL - carried
+  // forward here only to build Continue's link to the NEXT run.
   const nextParams = new URLSearchParams();
-  // One parameter per skill, matching the way the filter screen writes them -
-  // joining on "," here would put the comma bug straight back for session 2.
-  if (skills?.length) for (const skill of skills) nextParams.append("skills", skill);
-  if (difficulty?.length) nextParams.set("difficulty", difficulty.join(","));
-  if (status?.length) nextParams.set("status", status.join(","));
-  nextParams.set("len", endless ? "endless" : String(size));
+  if (session.filters.skills?.length) {
+    for (const skill of session.filters.skills) nextParams.append("skills", skill);
+  }
+  if (session.filters.difficulty?.length) nextParams.set("difficulty", session.filters.difficulty.join(","));
+  if (session.filters.status?.length) nextParams.set("status", session.filters.status.join(","));
+  nextParams.set("len", session.sessionLength);
   nextParams.set("s", String(sessionNumber + 1));
+
+  // A resume that lands mid-run (current_index > 0) needs the summary to
+  // already know about the questions answered before this load - otherwise
+  // refreshing on question 15 of 25 would score the summary on 10 questions,
+  // not 25, even though the student answered all of them honestly.
+  const initialResults =
+    session.currentIndex > 0 ? await getSessionAnsweredResults(session.questionIds.slice(0, session.currentIndex)) : [];
 
   return (
     <QuestionScreen
-      // Only the query string changes between sessions, so React would keep
-      // the same client instance and carry session 1's answers and score into
-      // session 2. Keying on the session number forces a clean remount.
-      key={`session-${sessionNumber}`}
-      questionIds={sampleSession(pool, size)}
+      // Keyed on the session's own id, not a counter derived from the URL -
+      // every distinct run gets a clean remount, and the same run (a resume)
+      // never spuriously remounts just because the URL's other params moved.
+      key={`session-${session.id}`}
+      questionIds={session.questionIds}
+      initialIndex={session.currentIndex}
+      initialResults={initialResults}
       returnHref={`/app/question-bank/${section}`}
       session={{
+        id: session.id,
+        section: sec,
         number: sessionNumber,
         continueHref: `/app/question-bank/${section}/practice?${nextParams.toString()}`,
-        autoContinue: endless,
+        autoContinue: effectiveEndless,
         reusingAnswered,
         remainingUnseen: reusingAnswered ? 0 : pool.length,
+        elapsedSeconds: session.elapsedSeconds,
+        eliminatedMap: session.eliminated,
       }}
     />
   );
