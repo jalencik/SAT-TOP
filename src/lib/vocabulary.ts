@@ -5,6 +5,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { lookupWord, type DictionaryEntry } from "@/lib/dictionary";
 import { suggestSpelling } from "@/lib/datamuse";
+import { groqChat } from "@/lib/groq";
+import { consumeAiBudget, logAiRefusal } from "@/lib/ai-budget";
 
 const VOCAB_PATHS = [
   "/app/vocabulary",
@@ -310,4 +312,198 @@ export async function deleteWordForever(wordId: string): Promise<void> {
   if (error) throw error;
 
   revalidateVocabPaths();
+}
+
+// ------------------------------------------------- Activate: AI match check
+//
+// Grades how closely a student's own typed definition matches a word's real
+// one. The same defensive pattern as src/lib/ai-explain.ts, in the same
+// order:
+//   1. cache    - de-dupes an identical resubmission (see recentMatchCache)
+//   2. budget   - src/lib/ai-budget.ts, the same shared ceiling every other
+//                 AI feature in this app goes through
+//   3. one attempt - never a retry, same reason as everywhere else in this
+//                 app: a retry loop is how a rate limit becomes a bill
+//   4. graceful failure - card.word/definition/example are already on the
+//                 client from the initial page load (getPracticeQueue), so a
+//                 failed or refused grade never blocks the student from
+//                 seeing them or rating the word. Only the percentage is
+//                 ever missing.
+//
+// What this is NOT: a second source of truth for the word's definition. The
+// definition graded against is read fresh from the DB, scoped to this
+// student, rather than trusted from the client - the client only sends the
+// word id and the guess.
+
+const MAX_GUESS_CHARS = 400;
+const MAX_DEFINITION_CHARS = 500;
+
+export type MatchBand = "red" | "yellow" | "green";
+
+export type MatchResult =
+  | { status: "ok"; percent: number; band: MatchBand; source: "cache" | "generated" }
+  | { status: "unavailable"; message: string };
+
+function bandForPercent(percent: number): MatchBand {
+  if (percent >= 70) return "green";
+  if (percent >= 40) return "yellow";
+  return "red";
+}
+
+const ACTIVATE_SYSTEM_PROMPT = [
+  "You grade how well a student's own definition matches the correct definition of one SAT vocabulary word.",
+  "Your reader is a 13-18 year old student in Uzbekistan learning English as a second language.",
+  "",
+  "Rules you must follow:",
+  "- Judge MEANING, not wording. A correct paraphrase in completely different words is a full match - do not reward copying the official definition's exact phrasing over a correct paraphrase in the student's own words.",
+  "- Give partial credit for a definition that captures only part of the meaning, names the wrong part of speech, or is too vague to be sure.",
+  "- Give a low score for a definition that is unrelated, opposite in meaning, or clearly describes a different word.",
+  "- Respond with ONLY an integer from 0 to 100. No words, no percent sign, no punctuation, no explanation - just the number.",
+].join("\n");
+
+function buildActivateUserPrompt(word: string, definition: string, guess: string): string {
+  return [
+    `WORD: ${word}`,
+    `OFFICIAL DEFINITION: ${definition}`,
+    `STUDENT'S DEFINITION: ${guess}`,
+    "Score how closely the student's definition matches the official definition's meaning, from 0 to 100. Respond with only the integer.",
+  ].join("\n");
+}
+
+// Groq is asked to reply with only an integer, but a model is never trusted
+// to follow a format perfectly - this pulls the first integer out of
+// whatever came back and clamps it, rather than assuming response.text IS
+// the number. Returns null (never NaN, never a guess) when nothing usable
+// is in there at all, which the caller treats as a failure - showing a wrong
+// number would be worse than showing none.
+function clampPercent(raw: string): number | null {
+  const match = raw.match(/-?\d+/);
+  if (!match) return null;
+  const value = Number(match[0]);
+  if (!Number.isFinite(value)) return null;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+// In-memory only, on purpose. It exists to stop one student's own double-tap
+// or resubmission from spending a second slot of the shared AI budget on the
+// exact same guess - not to survive a deploy or serve a second student, the
+// way ai_explanations (a real DB table) serves every student a question's
+// simplified rationale forever. A student's own guess at a private word is
+// never useful to anyone else, so there is nothing worth a migration for
+// here; this resets on every deploy/cold start, which is fine.
+const recentMatchCache = new Map<string, number>();
+const MATCH_CACHE_MAX_ENTRIES = 500;
+
+function normalizeGuess(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function matchCacheKey(userId: string, wordId: string, guess: string): string {
+  return `${userId}:${wordId}:${normalizeGuess(guess)}`;
+}
+
+function rememberMatch(key: string, percent: number): void {
+  // Cheapest possible bound on an unbounded process-lifetime Map: once full,
+  // drop whatever was inserted first. This is a de-dupe cache, not a graded
+  // record, so evicting the oldest entry costs nothing but a rare re-spend.
+  if (recentMatchCache.size >= MATCH_CACHE_MAX_ENTRIES) {
+    const oldestKey = recentMatchCache.keys().next().value;
+    if (oldestKey !== undefined) recentMatchCache.delete(oldestKey);
+  }
+  recentMatchCache.set(key, percent);
+}
+
+type MatchProviderReason = "not_configured" | "rate_limited" | "upstream" | "network" | "empty" | "unparseable";
+
+// Each reason gets its own sentence for the same reason ai-explain.ts's
+// providerMessage does: "not switched on" and "try again in a moment" ask
+// completely different things of a student.
+function matchProviderMessage(reason: MatchProviderReason): string {
+  const MESSAGES: Record<MatchProviderReason, string> = {
+    not_configured: "Match scoring isn't switched on yet.",
+    rate_limited: "Too many students are checking right now. Try again in a moment.",
+    upstream: "Match scoring had a problem just now.",
+    network: "Could not reach the match scoring service. Check your connection.",
+    empty: "Nothing came back that time.",
+    unparseable: "Couldn't read a score that time.",
+  };
+  return MESSAGES[reason];
+}
+
+// Every server action reachable from a client component is a public
+// endpoint, so identity is re-established HERE via getCurrentUserId() rather
+// than trusted from any page-level guard or accepted as an argument.
+export async function checkDefinitionMatch(wordId: string, guess: string): Promise<MatchResult> {
+  const userId = await getCurrentUserId();
+  const trimmedGuess = guess.trim().slice(0, MAX_GUESS_CHARS);
+  if (!trimmedGuess) {
+    return { status: "unavailable", message: "Type a definition first." };
+  }
+
+  const supabase = createServerSupabaseClient();
+  // Scoped to the signed-in student (CLAUDE.md non-negotiable #3) - an id
+  // from someone else's library, or a word that no longer exists, matches no
+  // row rather than grading against nothing.
+  const { data: wordRow, error: wordErr } = await supabase
+    .from("vocabulary_words")
+    .select("word, definition")
+    .eq("id", wordId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (wordErr) throw wordErr;
+  if (!wordRow || !wordRow.definition) {
+    return { status: "unavailable", message: "This word has no definition to check against yet." };
+  }
+
+  // 1. Cache first, before anything is spent - see recentMatchCache above.
+  const cacheKey = matchCacheKey(userId, wordId, trimmedGuess);
+  const cached = recentMatchCache.get(cacheKey);
+  if (cached !== undefined) {
+    console.log(`[vocabulary] activate match cache HIT for word ${wordId} - no Groq call`);
+    return { status: "ok", percent: cached, band: bandForPercent(cached), source: "cache" };
+  }
+
+  // 2. The budget. Enforced here, on the server, inside the action itself -
+  //    the button in the UI also disables itself while a check is in
+  //    flight, but a disabled button is a courtesy, not a limit.
+  const grant = await consumeAiBudget({ userId, feature: "activate", questionId: null });
+  if (!grant.allowed) {
+    const MESSAGES: Record<typeof grant.reason, string> = {
+      user_minute: "That was quick. Wait a moment and check again.",
+      user_day: "You have used today's AI matching. It comes back tomorrow.",
+      global_day: "Match scoring is resting for today.",
+    };
+    return { status: "unavailable", message: MESSAGES[grant.reason] };
+  }
+
+  // 3. ONE attempt. No retry, ever - see the header of ai-budget.ts.
+  const result = await groqChat({
+    system: ACTIVATE_SYSTEM_PROMPT,
+    user: buildActivateUserPrompt(
+      wordRow.word,
+      wordRow.definition.slice(0, MAX_DEFINITION_CHARS),
+      trimmedGuess
+    ),
+  });
+
+  if (!result.ok) {
+    // The student got nothing, so they keep their allowance.
+    await grant.release();
+    await logAiRefusal({ userId, feature: "activate", questionId: null, reason: result.reason });
+    return { status: "unavailable", message: matchProviderMessage(result.reason) };
+  }
+
+  const percent = clampPercent(result.text);
+  if (percent === null) {
+    // Groq answered, but not in the format asked for. Showing a wrong number
+    // parsed from garbage would be worse than showing none, so this is
+    // treated as a failure and the student's allowance is handed back.
+    await grant.release();
+    await logAiRefusal({ userId, feature: "activate", questionId: null, reason: "unparseable" });
+    console.error(`[vocabulary] Groq returned an unparseable match score: ${result.text.slice(0, 100)}`);
+    return { status: "unavailable", message: matchProviderMessage("unparseable") };
+  }
+
+  rememberMatch(cacheKey, percent);
+  return { status: "ok", percent, band: bandForPercent(percent), source: "generated" };
 }

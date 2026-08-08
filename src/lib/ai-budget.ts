@@ -45,7 +45,7 @@ export type BudgetGrant =
     }
   | { allowed: false; reason: BudgetReason; usedToday: number; remainingToday: number };
 
-export type AiFeature = "explain" | "ask";
+export type AiFeature = "explain" | "ask" | "activate";
 
 // Uzbekistan is UTC+5 year-round (no DST since 1996). Counting a "day" in UTC
 // would roll every student's allowance over at 5am local - confusing for anyone
@@ -131,7 +131,12 @@ async function countSince(args: {
 export async function consumeAiBudget(args: {
   userId: string;
   feature: AiFeature;
-  questionId: string;
+  // null when the call is not about one specific question - e.g. Activate's
+  // word-definition grading. ai_explain_requests.question_id allows NULL for
+  // exactly this case (see the migration that dropped its NOT NULL
+  // constraint); a foreign key never rejects NULL, so this needs no other
+  // schema change and Explain/Ask, which always pass a real id, are unaffected.
+  questionId: string | null;
 }): Promise<BudgetGrant> {
   const supabase = createServerSupabaseClient();
   const now = Date.now();

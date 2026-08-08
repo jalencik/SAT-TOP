@@ -3,15 +3,17 @@
 import { useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import {
+  checkDefinitionMatch,
   deleteWordForever,
   rateWord,
+  type MatchBand,
+  type MatchResult,
   type PracticeCard,
   type Rating,
 } from "@/lib/vocabulary";
 import { isSpeechSupported, speak } from "@/lib/speech";
-import { similarityBand, similarityScore, type SimilarityBand } from "@/lib/similarity";
 
-const BAND_STYLES: Record<SimilarityBand, string> = {
+const BAND_STYLES: Record<MatchBand, string> = {
   red: "bg-red text-canvas",
   yellow: "bg-yellow text-canvas",
   green: "bg-green text-canvas",
@@ -102,7 +104,8 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
         </p>
       )}
 
-      <div className="mt-4 flex items-start gap-2">
+      <p className="mt-4 text-sm text-text-2">How do you rate this word?</p>
+      <div className="mt-2 flex items-start gap-2">
         <button
           type="button"
           aria-label="Previous"
@@ -170,10 +173,28 @@ function ActivateCard({
   speechSupported: boolean;
 }) {
   const [writingInput, setWritingInput] = useState("");
-  const [writingChecked, setWritingChecked] = useState<{
-    score: number;
-    band: SimilarityBand;
-  } | null>(null);
+  const [checkState, setCheckState] = useState<
+    { status: "idle" } | { status: "checking" } | { status: "done"; result: MatchResult }
+  >({ status: "idle" });
+
+  async function handleCheck() {
+    setCheckState({ status: "checking" });
+    try {
+      const result = await checkDefinitionMatch(card.id, writingInput);
+      setCheckState({ status: "done", result });
+    } catch {
+      // A dropped connection while the check was in flight - the real
+      // definition/example are already on the client (getPracticeQueue), so
+      // this still reveals them below. Only the percentage is missing.
+      setCheckState({
+        status: "done",
+        result: {
+          status: "unavailable",
+          message: "Couldn't check that. Check your connection and try again.",
+        },
+      });
+    }
+  }
 
   return (
     <div className="mt-4 rounded-control border border-divider bg-surface p-6">
@@ -203,23 +224,24 @@ function ActivateCard({
       />
       <button
         type="button"
-        disabled={!writingInput.trim()}
-        onClick={() => {
-          const score = similarityScore(writingInput, card.definition);
-          setWritingChecked({ score, band: similarityBand(score) });
-        }}
+        disabled={!writingInput.trim() || checkState.status === "checking"}
+        onClick={handleCheck}
         className="mt-3 min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
       >
-        Check
+        {checkState.status === "checking" ? "Checking..." : "Check"}
       </button>
 
-      {writingChecked && (
+      {checkState.status === "done" && (
         <div className="mt-4">
-          <span
-            className={`inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium ${BAND_STYLES[writingChecked.band]}`}
-          >
-            {writingChecked.score}% match
-          </span>
+          {checkState.result.status === "ok" ? (
+            <span
+              className={`inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium ${BAND_STYLES[checkState.result.band]}`}
+            >
+              {checkState.result.percent}% match
+            </span>
+          ) : (
+            <p className="text-sm text-text-3">{checkState.result.message}</p>
+          )}
           <p className="mt-3 text-sm text-text-2">Definition</p>
           <p className="text-text">{card.definition}</p>
           {card.example && (

@@ -1,0 +1,24 @@
+-- Wave 3: Vocabulary's Activate tab gets an AI-graded semantic match
+-- percentage (src/lib/vocabulary.ts's checkDefinitionMatch), gated through
+-- the SAME shared ceiling every other AI feature in this app goes through -
+-- src/lib/ai-budget.ts's consumeAiBudget, "the one gate every AI call in
+-- this app goes through". That is deliberate: the global daily cap only
+-- protects the owner's wallet if it truly counts every AI call, not just
+-- Explain and Ask.
+--
+-- consumeAiBudget writes one row per call to public.ai_explain_requests to
+-- count against the three ceilings, and that table's question_id column was
+-- `not null references public.questions(id)` - correct for the two features
+-- that existed when it was created, both of which are always about one
+-- specific SAT question. A vocabulary word is not a question and has no
+-- question_id to give it. Inventing one, or borrowing an unrelated question's
+-- id, would corrupt the audit trail: ai_explain_requests/ai_refusals would
+-- misattribute the spend or refusal to a question that had nothing to do
+-- with it.
+--
+-- Dropping NOT NULL is the minimal fix. A NULL question_id means "this AI
+-- call was not about one specific question" (today: only Activate's word
+-- checks). It satisfies the existing FK with no further change - a foreign
+-- key never rejects NULL. Explain and Ask are unaffected; they always pass a
+-- real question_id and always will, so their rows and behaviour are unchanged.
+alter table public.ai_explain_requests alter column question_id drop not null;
