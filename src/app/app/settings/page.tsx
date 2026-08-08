@@ -26,8 +26,12 @@ export default async function SettingsPage() {
       </section>
 
       <section className="mt-6">
-        <h2 className="mb-2 text-sm font-medium text-text-2">Your test date</h2>
-        <ExamCountdown examDate={profile.examDate} options={examDates} />
+        <h2 className="mb-2 text-sm font-medium text-text-2">Your test date and target score</h2>
+        <ExamCountdown
+          examDate={profile.examDate}
+          options={examDates}
+          targetScore={profile.targetScore}
+        />
       </section>
 
       <section className="mt-6">

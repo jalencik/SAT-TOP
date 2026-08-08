@@ -13,6 +13,7 @@ export type Profile = {
   avatarUrl: string | null;
   role: Role;
   examDate: string | null;
+  targetScore: number | null;
 };
 
 function parseEmailList(envVar: string | undefined): string[] {
@@ -67,7 +68,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
     const supabase = createServerSupabaseClient();
     const { data: stored } = await supabase
       .from("profiles")
-      .select("id, email, name, avatar_url, role, exam_date")
+      .select("id, email, name, avatar_url, role, exam_date, target_score")
       .eq("id", userId)
       .maybeSingle();
     if (stored) {
@@ -78,6 +79,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
         avatarUrl: stored.avatar_url,
         role: stored.role,
         examDate: stored.exam_date,
+        targetScore: stored.target_score,
       };
     }
     // A first-ever sign-in during a Clerk outage has nothing to fall back to.
@@ -108,7 +110,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
       { id: user.id, email, name, avatar_url: avatarUrl, role, updated_at: new Date().toISOString() },
       { onConflict: "id" }
     )
-    .select("id, email, name, avatar_url, role, exam_date")
+    .select("id, email, name, avatar_url, role, exam_date, target_score")
     .single();
   if (error) throw error;
 
@@ -119,6 +121,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
     avatarUrl: data.avatar_url,
     role: data.role,
     examDate: data.exam_date,
+    targetScore: data.target_score,
   };
 }
 
@@ -150,6 +153,26 @@ export async function setExamDate(examDate: string | null): Promise<void> {
   const { error } = await supabase
     .from("profiles")
     .update({ exam_date: examDate, updated_at: new Date().toISOString() })
+    .eq("id", userId);
+  if (error) throw error;
+  revalidatePath("/app");
+  revalidatePath("/app/profile");
+}
+
+// Student-set target SAT score, shown alongside the exam-date countdown on
+// the Dashboard. The 400-1600 range is also enforced by
+// profiles_target_score_range (20260808150000_add_target_score_to_profiles.sql)
+// - checked here too so a bad value never round-trips to the database only to
+// bounce back as an opaque Postgres error.
+export async function setTargetScore(targetScore: number | null): Promise<void> {
+  if (targetScore !== null && (targetScore < 400 || targetScore > 1600)) {
+    throw new Error("Target score must be between 400 and 1600.");
+  }
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ target_score: targetScore, updated_at: new Date().toISOString() })
     .eq("id", userId);
   if (error) throw error;
   revalidatePath("/app");

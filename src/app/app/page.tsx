@@ -116,7 +116,11 @@ export default async function AppHomePage() {
           last7Days={stats.last7Days}
           answeredLast7Days={stats.answeredLast7Days}
         />
-        <ExamCountdown examDate={profile.examDate} options={examDates} />
+        <ExamCountdown
+          examDate={profile.examDate}
+          options={examDates}
+          targetScore={profile.targetScore}
+        />
       </div>
 
       {stats.mistakeCount > 0 && (
