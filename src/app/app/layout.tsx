@@ -5,6 +5,7 @@ import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole, ROLE_LABELS } from "@/lib/roles";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { AppShellClient } from "@/components/app/AppShellClient";
+import { countUnreadForUser } from "@/lib/support";
 
 // Every route under /app is protected here, once, so future steps never
 // have to remember to add their own auth check (CLAUDE.md non-negotiable #3).
@@ -18,7 +19,7 @@ import { AppShellClient } from "@/components/app/AppShellClient";
 // <SignOutButton> on settings and profile) and /sign-in (for <SignIn>).
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await auth.protect();
-  const profile = await syncCurrentProfile();
+  const [profile, unreadMessages] = await Promise.all([syncCurrentProfile(), countUnreadForUser()]);
 
   return (
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
@@ -26,6 +27,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         isStaff={isStaffRole(profile.role)}
         profileName={profile.name ?? profile.email}
         roleLabel={ROLE_LABELS[profile.role]}
+        unreadMessages={unreadMessages}
       >
         {children}
       </AppShellClient>
