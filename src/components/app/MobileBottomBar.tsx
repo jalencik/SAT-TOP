@@ -12,6 +12,7 @@ import {
   VocabIcon,
   CoursesIcon,
   MessageIcon,
+  CommunityIcon,
   SettingsIcon,
   ProfileIcon,
   BugIcon,
@@ -39,6 +40,7 @@ const MORE_LINKS = [
   { label: "Vocabulary", href: "/app/vocabulary", icon: VocabIcon },
   { label: "Available courses", href: "/courses", icon: CoursesIcon },
   { label: "Messages", href: "/app/messages", icon: MessageIcon },
+  { label: "Community", href: "/app/community", icon: CommunityIcon },
   { label: "Profile", href: "/app/profile", icon: ProfileIcon },
   { label: "Settings", href: "/app/settings", icon: SettingsIcon },
 ];

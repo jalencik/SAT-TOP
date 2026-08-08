@@ -2,6 +2,7 @@ import Link from "next/link";
 import { listAccounts, listBugReports } from "@/lib/admin";
 import { listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
+import { getCommunityAdminSummary } from "@/lib/community";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isAdminLevel, mentorSubject } from "@/lib/roles";
 import { listPastPapersAdmin } from "@/lib/past-papers-admin";
@@ -14,13 +15,14 @@ export default async function AdminOverviewPage() {
     return <MentorOverview subject={mentorSubject(profile.role)} />;
   }
 
-  const [accounts, reports, threads, courses, pastPapers, mocks] = await Promise.all([
+  const [accounts, reports, threads, courses, pastPapers, mocks, community] = await Promise.all([
     listAccounts(),
     listBugReports(),
     listAllThreads(),
     getCourses(),
     listPastPapersAdmin(),
     listMocksAdmin(),
+    getCommunityAdminSummary(),
   ]);
   const pastPaperQuestionCount = pastPapers.reduce(
     (sum, p) => sum + p.sections.reduce((s, sec) => s + sec.questions.length, 0),
@@ -94,6 +96,12 @@ export default async function AdminOverviewPage() {
           note={`${publishedMocks} published`}
         />
         <Card
+          href="/app/admin/community"
+          title="Community"
+          value={community.totalMessages}
+          note={`${community.blockedCount} blocked`}
+        />
+        <Card
           href="/app/admin/vocabulary"
           title="Vocabulary"
           value="—"
@@ -111,7 +119,11 @@ export default async function AdminOverviewPage() {
 // this shows only the two surfaces a mentor actually has: their own
 // subject's courses, and the shared Messages inbox.
 async function MentorOverview({ subject }: { subject: "math" | "english" | null }) {
-  const [threads, courses] = await Promise.all([listAllThreads(), getCourses(subject ?? undefined)]);
+  const [threads, courses, community] = await Promise.all([
+    listAllThreads(),
+    getCourses(subject ?? undefined),
+    getCommunityAdminSummary(),
+  ]);
   const openThreads = threads.filter((t) => t.status === "open").length;
 
   return (
@@ -134,6 +146,12 @@ async function MentorOverview({ subject }: { subject: "math" | "english" | null 
           value={openThreads}
           note={`open of ${threads.length}`}
           highlight={openThreads > 0}
+        />
+        <Card
+          href="/app/admin/community"
+          title="Community"
+          value={community.totalMessages}
+          note={`${community.blockedCount} blocked`}
         />
       </div>
     </div>

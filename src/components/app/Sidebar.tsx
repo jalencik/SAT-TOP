@@ -14,6 +14,7 @@ import {
   MistakesIcon,
   BugIcon,
   MessageIcon,
+  CommunityIcon,
   ShieldIcon,
   MountainIcon,
   SettingsIcon,
@@ -60,6 +61,9 @@ function buildGroups(opts: {
       title: "Settings",
       items: [
         { label: "Messages", href: "/app/messages", icon: MessageIcon, badge: opts.unreadMessages || undefined },
+        // The one section every signed-in role - student or staff - shares
+        // the same room in, unlike Messages' 1:1 threads.
+        { label: "Community", href: "/app/community", icon: CommunityIcon },
         { label: "Bug report", icon: BugIcon, onClick: opts.onBugReport },
         { label: "Contact support", icon: MessageIcon, onClick: opts.onContactSupport },
       ],
