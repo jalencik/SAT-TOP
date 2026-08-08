@@ -1,0 +1,210 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { QuestionBody, type RenderableQuestion } from "@/components/practice/QuestionBody";
+import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
+import type { PastPaperQuestion, PastPaperSectionKind } from "@/lib/past-papers";
+
+// The Past Papers question runner - a deliberately smaller sibling of
+// QuestionScreen. No timer, no mark-for-review, no exam chrome: this is
+// untimed content practice in a labelled legacy format
+// (SAT-TOP-BUILD-SPEC-v2.md section D), not a mock. It reuses QuestionBody
+// (CLAUDE.md non-negotiable #8: fix the renderer, never build a second one)
+// for the exact same MathML/HTML rendering the digital bank gets.
+
+type PerQuestionState = {
+  selectedChoice: string | null;
+  isCorrect: boolean | null;
+  checked: boolean;
+};
+
+function toRenderable(
+  q: PastPaperQuestion,
+  section: PastPaperSectionKind
+): RenderableQuestion {
+  return {
+    id: q.id,
+    section: section === "math" ? "math" : "rw",
+    questionType: q.choices ? "mcq" : "spr",
+    stimulusHtml: null,
+    stemHtml: q.stemHtml,
+    choices: q.choices,
+  };
+}
+
+export function PastPaperRunner({
+  sectionKind,
+  questions,
+  initialAttempts,
+  initialIndex,
+  backHref,
+  backLabel,
+}: {
+  sectionKind: PastPaperSectionKind;
+  questions: PastPaperQuestion[];
+  initialAttempts: Record<string, { selectedChoice: string | null; isCorrect: boolean | null }>;
+  initialIndex: number;
+  backHref: string;
+  backLabel: string;
+}) {
+  const [index, setIndex] = useState(initialIndex);
+  const [sprDraft, setSprDraft] = useState("");
+  const [states, setStates] = useState<Record<string, PerQuestionState>>(() => {
+    const map: Record<string, PerQuestionState> = {};
+    for (const q of questions) {
+      const a = initialAttempts[q.id];
+      map[q.id] = {
+        selectedChoice: a?.selectedChoice ?? null,
+        isCorrect: a?.isCorrect ?? null,
+        // An answer already saved from a previous visit counts as checked -
+        // resuming should not un-reveal a question the student already saw.
+        checked: a != null && a.selectedChoice != null,
+      };
+    }
+    return map;
+  });
+
+  const question = questions[index];
+  const state = states[question.id];
+  const isLast = index === questions.length - 1;
+  const isFirst = index === 0;
+
+  function updateState(id: string, patch: Partial<PerQuestionState>) {
+    setStates((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  }
+
+  async function handlePick(label: string) {
+    if (state.checked) return;
+    updateState(question.id, { selectedChoice: label });
+    const { isCorrect } = await submitPastPaperAnswer(question.id, label);
+    updateState(question.id, { isCorrect });
+  }
+
+  async function handleCheck() {
+    if (state.checked) return;
+    if (question.choices) {
+      if (!state.selectedChoice) return;
+      updateState(question.id, { checked: true });
+    } else {
+      if (!sprDraft.trim()) return;
+      const { isCorrect } = await submitPastPaperAnswer(question.id, sprDraft);
+      updateState(question.id, { selectedChoice: sprDraft, isCorrect, checked: true });
+    }
+  }
+
+  function goTo(newIndex: number) {
+    if (newIndex < 0 || newIndex >= questions.length) return;
+    setIndex(newIndex);
+    setSprDraft("");
+  }
+
+  const answeredCount = questions.filter((q) => states[q.id]?.checked).length;
+
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-5">
+      <div className="flex items-center justify-between gap-3">
+        <Link href={backHref} className="text-sm text-text-2 hover:text-text">
+          ← {backLabel}
+        </Link>
+        <span className="text-xs text-text-3">
+          {answeredCount} / {questions.length} answered
+        </span>
+      </div>
+
+      {/* Position dots - tap any to jump straight there. Scrolls horizontally
+          on a phone rather than wrapping, so it never pushes the question
+          below the fold on a 375px screen. */}
+      <div className="mt-3 -mx-4 overflow-x-auto px-4">
+        <div className="flex gap-1.5 pb-1">
+          {questions.map((q, i) => {
+            const s = states[q.id];
+            const isCurrent = i === index;
+            let dotClass = "border-divider text-text-3";
+            if (s?.checked) {
+              dotClass =
+                s.isCorrect === true
+                  ? "border-green bg-green/15 text-green"
+                  : "border-red bg-red/15 text-red";
+            }
+            if (isCurrent) dotClass += " ring-2 ring-blue";
+            return (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => goTo(i)}
+                aria-label={`Question ${q.position}${isCurrent ? " (current)" : ""}`}
+                aria-current={isCurrent ? "true" : undefined}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border text-xs font-medium ${dotClass}`}
+              >
+                {q.position}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mt-4 flex-1 rounded-[2px] border border-divider bg-surface">
+        <QuestionBody
+          question={toRenderable(question, sectionKind)}
+          selectedChoice={state.selectedChoice}
+          sprValue={question.choices ? "" : (state.selectedChoice ?? sprDraft)}
+          eliminated={new Set()}
+          locked={state.checked}
+          revealAnswer={state.checked ? question.correctAnswer : null}
+          onPick={handlePick}
+          onSprChange={setSprDraft}
+          onToggleEliminate={() => {}}
+          eliminateVisible={false}
+          onCheck={handleCheck}
+          beforeStem={
+            <p className="mb-2 text-xs font-medium tracking-wide text-text-3 uppercase">
+              Question {question.position} of {questions.length}
+            </p>
+          }
+          actionBar={
+            <div className="flex items-center justify-between gap-3 border-t border-divider px-6 py-4">
+              <button
+                type="button"
+                onClick={() => goTo(index - 1)}
+                disabled={isFirst}
+                className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => goTo(index + 1)}
+                disabled={isLast}
+                className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          }
+        >
+          {state.checked && (
+            <div className="mt-6 border-t border-divider pt-4">
+              <p className="font-heading text-sm text-text">
+                {state.isCorrect ? "Correct" : "Incorrect"} — correct answer: {question.correctAnswer}
+              </p>
+              <div
+                className="prose-question mt-2 text-sm text-text-2"
+                dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
+              />
+            </div>
+          )}
+        </QuestionBody>
+      </div>
+
+      {isLast && answeredCount === questions.length && (
+        <div className="mt-4 rounded-[2px] border border-green/40 bg-green/10 p-4 text-sm text-text">
+          You&apos;ve answered every question in this section.{" "}
+          <Link href={backHref} className="font-medium text-blue hover:underline">
+            Back to {backLabel}
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}

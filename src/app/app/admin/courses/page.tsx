@@ -1,15 +1,26 @@
-import { getCourses, getChaptersForCourse, type CourseChapter } from "@/lib/courses";
+import {
+  getCourses,
+  getChaptersForCourse,
+  getResourcesForCourse,
+  type CourseChapter,
+  type CourseResource,
+} from "@/lib/courses";
 import { CourseEditor } from "@/components/admin/CourseEditor";
 
 export default async function AdminCoursesPage() {
   const courses = await getCourses();
 
-  // At most a handful of courses, so per-course chapter reads are fine here -
-  // this is an admin screen, not a hot path.
-  const chapterLists = await Promise.all(courses.map((course) => getChaptersForCourse(course.id)));
+  // At most a handful of courses, so per-course chapter/resource reads are
+  // fine here - this is an admin screen, not a hot path.
+  const [chapterLists, resourceLists] = await Promise.all([
+    Promise.all(courses.map((course) => getChaptersForCourse(course.id))),
+    Promise.all(courses.map((course) => getResourcesForCourse(course.id))),
+  ]);
   const chaptersByCourse: Record<string, CourseChapter[]> = {};
+  const resourcesByCourse: Record<string, CourseResource[]> = {};
   courses.forEach((course, i) => {
     chaptersByCourse[course.id] = chapterLists[i];
+    resourcesByCourse[course.id] = resourceLists[i];
   });
 
   return (
@@ -22,7 +33,11 @@ export default async function AdminCoursesPage() {
       </p>
 
       <div className="mt-6">
-        <CourseEditor courses={courses} chaptersByCourse={chaptersByCourse} />
+        <CourseEditor
+          courses={courses}
+          chaptersByCourse={chaptersByCourse}
+          resourcesByCourse={resourcesByCourse}
+        />
       </div>
     </div>
   );
