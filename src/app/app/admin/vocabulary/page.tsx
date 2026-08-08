@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { syncCurrentProfile } from "@/lib/profile";
-import { isAdminLevel } from "@/lib/roles";
+import { isStaffRole } from "@/lib/roles";
 
 // Placeholder only. There is no admin-facing "vocab bank" data model yet -
 // vocabulary_words is a per-student personal word list (see
@@ -9,10 +9,12 @@ import { isAdminLevel } from "@/lib/roles";
 // user's id), not a shared source bank an admin curates. Building real
 // vocab-source upload tooling (bulk word lists, definitions, images) is a
 // separate wave's scope - this page exists only so the dashboard tile has
-// somewhere real to link instead of a dead end.
+// somewhere real to link instead of a dead end. All four staff roles reach
+// it, same as every other admin sub-page that isn't role assignment, the
+// landing page, or course content.
 export default async function AdminVocabularyPage() {
   const profile = await syncCurrentProfile();
-  if (!isAdminLevel(profile.role)) notFound();
+  if (!isStaffRole(profile.role)) notFound();
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
