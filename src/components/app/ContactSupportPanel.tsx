@@ -79,6 +79,11 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
                 </button>
               ))}
             </div>
+            {topic === "Other" && (
+              <p className="mt-2 text-sm text-text-3">
+                Doesn&apos;t fit those? Tell us what&apos;s on your mind below - any question is welcome.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-1 flex-col">
@@ -90,7 +95,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={6}
-              placeholder="Write your question here…"
+              placeholder={topic === "Other" ? "Tell us what's going on…" : "Write your question here…"}
               className="min-h-32 w-full flex-1 rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
             />
           </div>
