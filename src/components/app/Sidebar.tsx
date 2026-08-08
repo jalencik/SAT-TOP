@@ -153,7 +153,7 @@ export function Sidebar({
                 type="button"
                 onClick={() => setSocialOpen(true)}
                 title="Follow us"
-                className={`flex min-h-11 w-full items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text ${
+                className={`flex min-h-11 w-full items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:bg-canvas hover:text-text ${
                   collapsed ? "justify-center" : ""
                 }`}
               >
@@ -178,7 +178,7 @@ export function Sidebar({
         <Link
           href="/app/profile"
           title={`${profileName} · ${roleLabel}`}
-          className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[2px] px-2 ${
+          className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[2px] px-2 transition-colors ${
             collapsed ? "justify-center" : ""
           } ${pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"}`}
         >
@@ -197,7 +197,7 @@ export function Sidebar({
             href="/app/settings"
             aria-label="Settings"
             title="Settings"
-            className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] ${
+            className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] transition-colors ${
               pathname === "/app/settings" ? "bg-canvas text-text" : "text-text-3 hover:bg-canvas hover:text-text"
             }`}
           >
@@ -209,7 +209,7 @@ export function Sidebar({
           onClick={toggleCollapsed}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 hover:bg-canvas hover:text-text"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 transition-colors hover:bg-canvas hover:text-text"
         >
           <ChevronsLeftIcon className={collapsed ? "rotate-180" : ""} />
         </button>
@@ -266,7 +266,7 @@ function SidebarLink({
       )}
     </>
   );
-  const className = `flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm ${collapsed ? "justify-center px-0" : ""} ${
+  const className = `flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm transition-colors ${collapsed ? "justify-center px-0" : ""} ${
     active ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
   }`;
 

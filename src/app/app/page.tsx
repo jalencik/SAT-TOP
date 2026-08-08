@@ -24,7 +24,10 @@ function StatLink({
   accent: string;
 }) {
   return (
-    <Link href={href} className="group rounded-[2px] border border-divider bg-surface p-5 hover:border-blue">
+    <Link
+      href={href}
+      className="group rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
+    >
       <div className="flex items-center justify-between">
         <p className="text-sm text-text-2">{label}</p>
         {icon}
@@ -112,23 +115,27 @@ export default async function AppHomePage() {
       })()}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <StreakCard
-          streakDays={stats.streakDays}
-          practicedToday={stats.practicedToday}
-          last7Days={stats.last7Days}
-          answeredLast7Days={stats.answeredLast7Days}
-        />
-        <ExamCountdown
-          examDate={profile.examDate}
-          options={examDates}
-          targetScore={profile.targetScore}
-        />
+        <div className="animate-rise">
+          <StreakCard
+            streakDays={stats.streakDays}
+            practicedToday={stats.practicedToday}
+            last7Days={stats.last7Days}
+            answeredLast7Days={stats.answeredLast7Days}
+          />
+        </div>
+        <div className="animate-rise" style={{ animationDelay: "60ms" }}>
+          <ExamCountdown
+            examDate={profile.examDate}
+            options={examDates}
+            targetScore={profile.targetScore}
+          />
+        </div>
       </div>
 
       {stats.mistakeCount > 0 && (
         <Link
           href="/app/mistakes"
-          className="mt-4 flex items-center gap-3 rounded-[2px] border border-orange/40 bg-orange/10 px-4 py-3 hover:border-orange"
+          className="mt-4 flex items-center gap-3 rounded-[2px] border border-orange/40 bg-orange/10 px-4 py-3 transition-colors hover:border-orange"
         >
           <TargetIcon className="shrink-0 text-orange" />
           <span className="flex-1 text-sm text-text">
@@ -140,13 +147,14 @@ export default async function AppHomePage() {
 
       <h2 className="mt-8 font-heading text-lg text-text">Practice</h2>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        {stats.sections.map((s) => {
+        {stats.sections.map((s, i) => {
           const percent = s.total === 0 ? 0 : Math.round((s.solved / s.total) * 100);
           return (
             <Link
               key={s.section}
               href={`/app/question-bank/${s.section}`}
-              className="group flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-5 hover:border-blue"
+              className="group animate-rise flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
+              style={{ animationDelay: `${120 + i * 40}ms` }}
             >
               <div className="flex items-center justify-between">
                 <span className="font-medium text-text">{SECTION_LABEL[s.section]}</span>
@@ -174,7 +182,7 @@ export default async function AppHomePage() {
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-[2px] border border-divider bg-surface p-5">
+        <div className="animate-rise rounded-[2px] border border-divider bg-surface p-5" style={{ animationDelay: "200ms" }}>
           <div className="flex items-center justify-between">
             <p className="text-sm text-text-2">Accuracy</p>
             <TargetIcon className="h-4 w-4 text-text-3" />
@@ -191,22 +199,26 @@ export default async function AppHomePage() {
           </p>
         </div>
 
-        <StatLink
-          href="/app/saved"
-          label="Saved"
-          value={stats.savedCount}
-          hint="Bookmarked to revisit"
-          icon={<SavedIcon className="h-4 w-4 text-yellow" />}
-          accent="text-yellow"
-        />
-        <StatLink
-          href="/app/mistakes"
-          label="Mistakes"
-          value={stats.mistakeCount}
-          hint={stats.mistakeCount === 0 ? "Nothing outstanding" : "Waiting to be cleared"}
-          icon={<MistakesIcon className="h-4 w-4 text-red" />}
-          accent="text-red"
-        />
+        <div className="animate-rise" style={{ animationDelay: "230ms" }}>
+          <StatLink
+            href="/app/saved"
+            label="Saved"
+            value={stats.savedCount}
+            hint="Bookmarked to revisit"
+            icon={<SavedIcon className="h-4 w-4 text-yellow" />}
+            accent="text-yellow"
+          />
+        </div>
+        <div className="animate-rise" style={{ animationDelay: "260ms" }}>
+          <StatLink
+            href="/app/mistakes"
+            label="Mistakes"
+            value={stats.mistakeCount}
+            hint={stats.mistakeCount === 0 ? "Nothing outstanding" : "Waiting to be cleared"}
+            icon={<MistakesIcon className="h-4 w-4 text-red" />}
+            accent="text-red"
+          />
+        </div>
       </div>
     </div>
   );

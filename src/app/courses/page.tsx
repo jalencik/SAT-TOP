@@ -50,7 +50,7 @@ export default async function CoursesPage({
               href={tab === "all" ? "/courses" : `/courses?subject=${tab}`}
               role="tab"
               aria-selected={isActive}
-              className={`flex min-h-11 items-center gap-1.5 border-b-2 px-4 text-sm font-medium ${
+              className={`flex min-h-11 items-center gap-1.5 border-b-2 px-4 text-sm font-medium transition-colors ${
                 isActive ? "border-blue text-text" : "border-transparent text-text-2 hover:text-text"
               }`}
             >
@@ -63,8 +63,8 @@ export default async function CoursesPage({
 
       {courses.length > 0 ? (
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {courses.map((course) => (
-            <CourseCard key={course.id} course={course} />
+          {courses.map((course, i) => (
+            <CourseCard key={course.id} course={course} index={i} />
           ))}
         </ul>
       ) : (
@@ -74,9 +74,12 @@ export default async function CoursesPage({
   );
 }
 
-function CourseCard({ course }: { course: Course }) {
+function CourseCard({ course, index = 0 }: { course: Course; index?: number }) {
   return (
-    <li className="flex flex-col overflow-hidden rounded-[2px] border border-divider bg-surface">
+    <li
+      className="animate-rise flex flex-col overflow-hidden rounded-[2px] border border-divider bg-surface transition-colors hover:border-input-border"
+      style={{ animationDelay: `${Math.min(index, 6) * 40}ms` }}
+    >
       <CourseCover subject={course.subject} />
       <div className="flex flex-1 flex-col p-4">
         <Link href={`/courses/${course.id}`} className="block text-base font-medium text-text">

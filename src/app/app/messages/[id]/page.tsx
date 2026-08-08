@@ -11,7 +11,7 @@ export default async function StudentThreadPage({ params }: { params: Promise<{ 
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
-      <Link href="/app/messages" className="text-sm text-text-2 hover:text-text">
+      <Link href="/app/messages" className="text-sm text-text-2 transition-colors hover:text-text">
         ← All messages
       </Link>
       <h1 className="mt-3 font-heading text-2xl text-text">{thread.topic}</h1>

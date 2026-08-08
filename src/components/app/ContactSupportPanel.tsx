@@ -40,18 +40,22 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={onClose}>
+    <div className="animate-fade-in fixed inset-0 z-50 flex justify-end bg-black/50" onClick={onClose}>
       <div
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-md flex-col border-l border-divider bg-surface"
+        className="animate-slide-in-right flex h-full w-full max-w-md flex-col border-l border-divider bg-surface"
       >
         <div className="flex items-center justify-between border-b border-divider px-5 py-4">
           <h2 id="contact-support-title" className="font-heading text-lg text-text">
             Contact support
           </h2>
-          <button onClick={onClose} className="min-h-11 min-w-11 text-text-2 hover:text-text" aria-label="Close">
+          <button
+            onClick={onClose}
+            className="min-h-11 min-w-11 text-text-2 transition-colors hover:text-text"
+            aria-label="Close"
+          >
             ✕
           </button>
         </div>
@@ -69,7 +73,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
                   key={t}
                   type="button"
                   onClick={() => setTopic(t)}
-                  className={`flex min-h-11 items-center rounded-[2px] border px-3 text-left text-sm ${
+                  className={`flex min-h-11 items-center rounded-[2px] border px-3 text-left text-sm transition-colors ${
                     topic === t
                       ? "border-blue bg-blue/10 text-text"
                       : "border-divider text-text-2 hover:text-text"

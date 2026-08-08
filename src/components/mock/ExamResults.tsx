@@ -26,7 +26,14 @@ export function ExamResults({ finished }: { finished: FinishedModule[] }) {
 
   return (
     <div className="w-full max-w-md">
-      <div className="rounded-[2px] border border-divider bg-surface p-5 text-center">
+      {/* Same reveal language as SessionSummary (practice's equivalent
+          end-of-run screen): the exam itself is over by the time this
+          renders - no timer, nothing left to answer - so the "calm exam
+          surface" rule that keeps ExamScreen.tsx motion-free does not apply
+          here. animate-pop for the headline number (the one moment on this
+          screen that is a reward), animate-rise staggered underneath for
+          everything that is just detail. */}
+      <div className="animate-pop rounded-[2px] border border-divider bg-surface p-5 text-center">
         <p className="text-xs text-text-3 uppercase tracking-wide">Raw score</p>
         <p className="font-heading text-3xl text-text">
           {totalCorrect} <span className="text-lg font-normal text-text-3">/ {totalCount}</span>
@@ -36,12 +43,12 @@ export function ExamResults({ finished }: { finished: FinishedModule[] }) {
         </p>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="animate-rise mt-4 grid grid-cols-2 gap-3" style={{ animationDelay: "100ms" }}>
         <SectionCard label={SECTION_LABEL.rw} correct={rw.correct} total={rw.total} />
         <SectionCard label={SECTION_LABEL.math} correct={math.correct} total={math.total} />
       </div>
 
-      <div className="mt-4 flex flex-col gap-2">
+      <div className="animate-rise mt-4 flex flex-col gap-2" style={{ animationDelay: "180ms" }}>
         {finished
           .slice()
           .sort((a, b) => a.seq - b.seq)

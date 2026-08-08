@@ -64,25 +64,32 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" onClick={onClose}>
+    <div
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4"
+      onClick={onClose}
+    >
       <div
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-[2px] border border-divider bg-surface p-6"
+        className="animate-scale-in w-full max-w-sm rounded-[2px] border border-divider bg-surface p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="add-word-title" className="font-heading text-lg text-text">
             Add a word
           </h2>
-          <button onClick={onClose} className="min-h-11 min-w-11 text-text-2 hover:text-text" aria-label="Close">
+          <button
+            onClick={onClose}
+            className="min-h-11 min-w-11 text-text-2 transition-colors hover:text-text"
+            aria-label="Close"
+          >
             ✕
           </button>
         </div>
         {state === "done" ? (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-[2px] border border-green/40 bg-green/10 p-3 text-green"
+            className="animate-rise flex items-start gap-2 rounded-[2px] border border-green/40 bg-green/10 p-3 text-green"
           >
             <span aria-hidden="true">✓</span>
             <p>
@@ -125,7 +132,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
                             setWord(s);
                             setInvalid(null);
                           }}
-                          className="min-h-11 rounded-[2px] border border-divider px-3 text-text hover:border-blue"
+                          className="min-h-11 rounded-[2px] border border-divider px-3 text-text transition-colors hover:border-blue"
                         >
                           {s}
                         </button>
@@ -136,7 +143,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
                 <button
                   type="button"
                   onClick={() => addAnyway(invalid.word)}
-                  className="mt-2 min-h-11 text-text-2 underline hover:text-text"
+                  className="mt-2 min-h-11 text-text-2 underline transition-colors hover:text-text"
                 >
                   It&apos;s a real word - add it anyway
                 </button>

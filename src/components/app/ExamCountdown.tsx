@@ -94,7 +94,7 @@ export function ExamCountdown({
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="flex min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
+                className="flex min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:text-text"
               >
                 Cancel
               </button>
@@ -117,7 +117,7 @@ export function ExamCountdown({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="flex min-h-11 shrink-0 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
+          className="flex min-h-11 shrink-0 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 transition-colors hover:text-text"
         >
           Change
         </button>
@@ -198,7 +198,7 @@ function TargetScoreRow({ targetScore }: { targetScore: number | null }) {
               setError(null);
               setEditing(false);
             }}
-            className="flex min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
+            className="flex min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:text-text"
           >
             Cancel
           </button>
@@ -217,7 +217,7 @@ function TargetScoreRow({ targetScore }: { targetScore: number | null }) {
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
+        className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 transition-colors hover:text-text"
       >
         Change
       </button>

@@ -91,7 +91,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
             type="button"
             onClick={() => (editing ? handleSave() : setEditing(true))}
             disabled={pending}
-            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text disabled:opacity-50"
+            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 transition-colors hover:text-text disabled:opacity-50"
           >
             {editing ? (pending ? "Saving…" : "Save") : "Edit"}
           </button>
@@ -103,7 +103,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
                 setName(account.name ?? "");
                 setExamDate(account.examDate ?? "");
               }}
-              className="min-h-11 rounded-[2px] px-2 text-xs text-text-3 hover:text-text"
+              className="min-h-11 rounded-[2px] px-2 text-xs text-text-3 transition-colors hover:text-text"
             >
               Cancel
             </button>

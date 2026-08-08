@@ -33,7 +33,10 @@ export default async function MistakesPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <Link href="/app" className="inline-flex min-h-11 items-center text-sm text-text-2 hover:text-text">
+      <Link
+        href="/app"
+        className="inline-flex min-h-11 items-center text-sm text-text-2 transition-colors hover:text-text"
+      >
         ← Back
       </Link>
 
@@ -57,7 +60,7 @@ export default async function MistakesPage() {
       </div>
 
       {items.length === 0 ? (
-        <div className="mt-10 flex flex-col items-center gap-3 rounded-[2px] border border-divider bg-surface px-6 py-10 text-center">
+        <div className="animate-rise mt-10 flex flex-col items-center gap-3 rounded-[2px] border border-divider bg-surface px-6 py-10 text-center">
           <MistakesIcon className="text-green" />
           <p className="text-text">Nothing to review right now</p>
           <p className="max-w-xs text-sm text-text-2">
@@ -66,7 +69,7 @@ export default async function MistakesPage() {
           </p>
           <Link
             href="/app/question-bank"
-            className="mt-2 flex min-h-11 items-center rounded-[2px] border border-divider px-5 text-sm text-text hover:border-blue"
+            className="mt-2 flex min-h-11 items-center rounded-[2px] border border-divider px-5 text-sm text-text transition-colors hover:border-blue"
           >
             Start practicing
           </Link>
@@ -74,7 +77,7 @@ export default async function MistakesPage() {
       ) : (
         <>
           {topGroup && groups.length > 1 && (
-            <div className="mt-4 flex items-center gap-3 rounded-[2px] border border-orange/40 bg-orange/10 px-4 py-3">
+            <div className="animate-rise mt-4 flex items-center gap-3 rounded-[2px] border border-orange/40 bg-orange/10 px-4 py-3">
               <TargetIcon className="shrink-0 text-orange" />
               <p className="flex-1 text-sm text-text">
                 Your biggest opportunity right now: <span className="font-medium">{topGroup.domain}</span> —{" "}
