@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getCurrentUserId } from "@/lib/current-user";
+import { requireAdmin } from "@/lib/require-admin";
 
 // Admin write path for video courses. Kept out of courses.ts because that file
 // is imported by public pages: everything here must be admin-only, and mixing
@@ -10,15 +10,8 @@ import { getCurrentUserId } from "@/lib/current-user";
 //
 // Every action re-checks the role itself. A server action is a public endpoint
 // once a client component imports it - the /app/admin layout guard does not
-// protect it.
-async function requireAdmin(): Promise<string> {
-  const userId = await getCurrentUserId();
-  const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
-  if (error) throw error;
-  if (data?.role !== "admin") throw new Error("Admin access required");
-  return userId;
-}
+// protect it. Owner/Admin only - Math Mentor and English Mentor get Messages,
+// not course management (see src/lib/roles.ts).
 
 // YouTube ids are 11 characters. Admins paste full watch/share URLs far more
 // often than bare ids, so accept either and extract rather than silently

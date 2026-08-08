@@ -1,7 +1,16 @@
+import { notFound } from "next/navigation";
 import { getCourses, getChaptersForCourse, type CourseChapter } from "@/lib/courses";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isAdminLevel } from "@/lib/roles";
 import { CourseEditor } from "@/components/admin/CourseEditor";
 
+// getCourses() is the same public read the /courses page uses - it has no
+// role check of its own, so this page needs one. Owner/Admin only; mentors
+// land in /app/admin/messages instead (see src/app/app/admin/layout.tsx).
 export default async function AdminCoursesPage() {
+  const profile = await syncCurrentProfile();
+  if (!isAdminLevel(profile.role)) notFound();
+
   const courses = await getCourses();
 
   // At most a handful of courses, so per-course chapter reads are fine here -

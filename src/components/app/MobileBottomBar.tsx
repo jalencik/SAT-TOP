@@ -44,11 +44,11 @@ const MORE_LINKS = [
 ];
 
 export function MobileBottomBar({
-  isAdmin = false,
+  isStaff = false,
   onBugReport,
   onContactSupport,
 }: {
-  isAdmin?: boolean;
+  isStaff?: boolean;
   onBugReport?: () => void;
   onContactSupport?: () => void;
 }) {
@@ -126,7 +126,7 @@ export function MobileBottomBar({
                 );
               })}
 
-              {isAdmin && (
+              {isStaff && (
                 <li>
                   <Link
                     href="/app/admin"

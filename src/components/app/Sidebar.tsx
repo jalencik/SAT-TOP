@@ -1,8 +1,8 @@
 "use client";
 
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
 import {
   HomeIcon,
   BookIcon,
@@ -17,14 +17,15 @@ import {
   ShieldIcon,
   MountainIcon,
   SettingsIcon,
+  ChevronsLeftIcon,
 } from "@/components/app/icons";
+import { SocialModal } from "@/components/app/SocialModal";
 
 type NavItem = {
   label: string;
   href?: string;
   icon: (props: { className?: string }) => ReactNode;
   comingSoon?: boolean;
-  external?: boolean;
   onClick?: () => void;
 };
 
@@ -61,140 +62,203 @@ function buildGroups(opts: { onBugReport: () => void; onContactSupport: () => vo
   ];
 }
 
-const SOCIAL_LINKS = [
-  { label: "Instagram", href: "https://www.instagram.com/ulugbek_nishonovv/" },
-  { label: "Telegram", href: "https://t.me/SAT_Top" },
-];
+// Persisted client-side only - a student's collapse preference is a device
+// preference, not account data, so it does not need a round trip to Supabase.
+const COLLAPSE_KEY = "sat-top-sidebar-collapsed";
 
 export function Sidebar({
-  isAdmin,
+  isStaff,
   profileName,
   onBugReport,
   onContactSupport,
 }: {
-  isAdmin: boolean;
+  isStaff: boolean;
   profileName: string;
   onBugReport: () => void;
   onContactSupport: () => void;
 }) {
   const pathname = usePathname();
   const groups = buildGroups({ onBugReport, onContactSupport });
+  const [collapsed, setCollapsed] = useState(false);
+  const [socialOpen, setSocialOpen] = useState(false);
+
+  // Read after mount, not in the initial useState, so the server-rendered
+  // and first client render agree (no hydration warning) - the tradeoff is
+  // one frame at the expanded width before a returning student's preference
+  // applies. The lint rule below assumes effect-driven setState can always be
+  // replaced by derived state; it can't be here; the value lives in
+  // localStorage, which is unreadable during SSR and the initial client render.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (window.localStorage.getItem(COLLAPSE_KEY) === "1") setCollapsed(true);
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      window.localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+      return next;
+    });
+  }
 
   return (
-    <nav className="hidden h-full w-64 shrink-0 flex-col border-r border-divider bg-surface md:flex">
-      <Link href="/app" className="flex shrink-0 items-center gap-3 px-5 py-6">
-        <MountainIcon className="h-8 w-8 text-yellow" />
-        <span className="font-heading text-lg tracking-wide text-text">SAT TOP</span>
+    <nav
+      className={`hidden h-full shrink-0 flex-col border-r border-divider bg-surface transition-[width] duration-200 md:flex ${
+        collapsed ? "w-20" : "w-64"
+      }`}
+    >
+      <Link
+        href="/app"
+        className="flex shrink-0 items-center gap-3 px-5 py-6"
+        aria-label="SAT TOP home"
+        title="SAT TOP"
+      >
+        <MountainIcon className="h-8 w-8 shrink-0 text-yellow" />
+        {!collapsed && <span className="font-heading text-lg tracking-wide text-text">SAT TOP</span>}
       </Link>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {groups.map((group) => (
           <div key={group.title} className="mb-6">
-            <p className="px-3 pb-2 text-xs font-medium tracking-wide text-text-3 uppercase">
-              {group.title}
-            </p>
+            {!collapsed && (
+              <p className="px-3 pb-2 text-xs font-medium tracking-wide text-text-3 uppercase">{group.title}</p>
+            )}
             <ul className="flex flex-col gap-1">
               {group.items.map((item) => (
                 <li key={item.label}>
-                  <SidebarLink item={item} active={item.href ? pathname === item.href : false} />
+                  <SidebarLink
+                    item={item}
+                    active={item.href ? pathname === item.href : false}
+                    collapsed={collapsed}
+                  />
                 </li>
               ))}
             </ul>
           </div>
         ))}
 
-        <div className="mb-6">
-          <p className="px-3 pb-2 text-xs font-medium tracking-wide text-text-3 uppercase">Social</p>
-          <ul className="flex flex-col gap-1">
-            {SOCIAL_LINKS.map((s) => (
-              <li key={s.label}>
-                <a
-                  href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text"
-                >
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {isAdmin && (
-          <div className="mb-4">
-            <ul>
+        <div className="mb-4">
+          <ul>
+            <li>
+              <button
+                type="button"
+                onClick={() => setSocialOpen(true)}
+                title="Follow us"
+                className={`flex min-h-11 w-full items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text ${
+                  collapsed ? "justify-center" : ""
+                }`}
+              >
+                <MessageIconStand />
+                {!collapsed && <span className="flex-1 text-left">Follow us</span>}
+              </button>
+            </li>
+            {isStaff && (
               <li>
                 <SidebarLink
                   item={{ label: "Admin", href: "/app/admin", icon: ShieldIcon }}
                   active={pathname.startsWith("/app/admin")}
+                  collapsed={collapsed}
                 />
               </li>
-            </ul>
-          </div>
-        )}
+            )}
+          </ul>
+        </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1 border-t border-divider px-3 py-2">
         <Link
           href="/app/profile"
-          className={`flex min-h-12 flex-1 items-center gap-3 rounded-[2px] px-2 ${
-            pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
-          }`}
+          title={profileName}
+          className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[2px] px-2 ${
+            collapsed ? "justify-center" : ""
+          } ${pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"}`}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-button text-sm font-medium text-on-accent">
             {profileName.charAt(0).toUpperCase() || "?"}
           </span>
-          <span className="truncate text-sm">{profileName}</span>
+          {!collapsed && <span className="truncate text-sm">{profileName}</span>}
         </Link>
-        <Link
-          href="/app/settings"
-          aria-label="Settings"
-          title="Settings"
-          className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] ${
-            pathname === "/app/settings" ? "bg-canvas text-text" : "text-text-3 hover:bg-canvas hover:text-text"
-          }`}
+        {!collapsed && (
+          <Link
+            href="/app/settings"
+            aria-label="Settings"
+            title="Settings"
+            className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] ${
+              pathname === "/app/settings" ? "bg-canvas text-text" : "text-text-3 hover:bg-canvas hover:text-text"
+            }`}
+          >
+            <SettingsIcon />
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 hover:bg-canvas hover:text-text"
         >
-          <SettingsIcon />
-        </Link>
+          <ChevronsLeftIcon className={collapsed ? "rotate-180" : ""} />
+        </button>
       </div>
+
+      <SocialModal open={socialOpen} onClose={() => setSocialOpen(false)} />
     </nav>
   );
 }
 
-function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
+// A plain outline "share" glyph reused from MessageIcon's silhouette would be
+// misleading (it already means Messages elsewhere in this sidebar) - this is
+// its own small mark so "Follow us" doesn't borrow another item's icon.
+function MessageIconStand() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="17" cy="6" r="2.5" />
+      <circle cx="17" cy="18" r="2.5" />
+      <path d="M8.2 10.8 14.8 7.2M8.2 13.2l6.6 3.6" />
+    </svg>
+  );
+}
+
+function SidebarLink({
+  item,
+  active,
+  collapsed,
+}: {
+  item: NavItem;
+  active: boolean;
+  collapsed: boolean;
+}) {
   const Icon = item.icon;
   const content = (
     <>
       <Icon className={active ? "text-blue" : "text-text-3"} />
-      <span className="flex-1">{item.label}</span>
-      {item.comingSoon && (
-        <span className="rounded-[2px] border border-divider px-1.5 py-0.5 text-[10px] text-text-3">
-          Soon
-        </span>
+      {!collapsed && <span className="flex-1">{item.label}</span>}
+      {!collapsed && item.comingSoon && (
+        <span className="rounded-[2px] border border-divider px-1.5 py-0.5 text-[10px] text-text-3">Soon</span>
       )}
     </>
   );
-  const className = `flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm ${
+  const className = `flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm ${collapsed ? "justify-center px-0" : ""} ${
     active ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
   }`;
 
   if (item.comingSoon) {
     return (
-      <span className={`${className} cursor-default opacity-50`} aria-disabled="true">
+      <span className={`${className} cursor-default opacity-50`} aria-disabled="true" title={item.label}>
         {content}
       </span>
     );
   }
   if (item.onClick) {
     return (
-      <button type="button" onClick={item.onClick} className={`${className} w-full text-left`}>
+      <button type="button" onClick={item.onClick} title={item.label} className={`${className} w-full text-left`}>
         {content}
       </button>
     );
   }
   return (
-    <Link href={item.href!} className={className}>
+    <Link href={item.href!} title={item.label} className={className}>
       {content}
     </Link>
   );

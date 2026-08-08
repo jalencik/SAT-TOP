@@ -1,11 +1,18 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { loadSiteContentForAdmin } from "@/lib/site-content-admin";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isAdminLevel } from "@/lib/roles";
 import { SiteContentEditor } from "@/components/admin/SiteContentEditor";
 
 // Reads through the admin-gated action rather than calling getSiteContent()
 // directly, so this page and the save endpoints agree on who is allowed. The
-// /app/admin layout also checks the role; both are deliberate.
+// /app/admin layout only screens out students now (mentors need Messages) -
+// this notFound() is what actually keeps mentors off the landing-page editor.
 export default async function AdminContentPage() {
+  const profile = await syncCurrentProfile();
+  if (!isAdminLevel(profile.role)) notFound();
+
   const content = await loadSiteContentForAdmin();
 
   return (

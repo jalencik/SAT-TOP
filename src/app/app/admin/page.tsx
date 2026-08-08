@@ -1,9 +1,19 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { listAccounts, listBugReports } from "@/lib/admin";
 import { listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isAdminLevel } from "@/lib/roles";
 
+// Math Mentor and English Mentor only have one admin-panel surface -
+// Messages - so this overview (accounts, bug reports, courses) would just
+// throw on listAccounts()/listBugReports() for them. Send them straight to
+// the one screen they can use instead of a dashboard with three dead cards.
 export default async function AdminOverviewPage() {
+  const profile = await syncCurrentProfile();
+  if (!isAdminLevel(profile.role)) redirect("/app/admin/messages");
+
   const [accounts, reports, threads, courses] = await Promise.all([
     listAccounts(),
     listBugReports(),
