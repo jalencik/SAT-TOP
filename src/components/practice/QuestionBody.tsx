@@ -12,14 +12,15 @@ import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
 // wrong, this is the file to fix, and fixing it fixes both screens at once
 // (CLAUDE.md non-negotiable #8: fix the renderer, never the question data).
 //
-// Phase 10 added two OPTIONAL props, renderHtml and splitResizable. Both
-// default to the exact behaviour that was here before, and ExamScreen passes
-// neither, so the exam gained nothing: no highlighting, no notes, no
-// draggable divider. That is deliberate - annotating inside a timed exam is a
-// separate, higher-stakes scope (it must never touch expiresAt or scoring),
-// and the exam's RenderableQuestion carries less data than practice's by
-// design. If you are here to add exam annotation, that is a new decision, not
-// a missing wire.
+// Phase 10 added two OPTIONAL props, renderHtml and splitResizable, both
+// defaulting to the exact behaviour that was here before. Wave 2 Agent 1 is
+// the "new decision" this comment used to warn about: ExamScreen now passes
+// renderHtml (AnnotatableHtml, backed by lib/mock-annotations.ts - NOT
+// practice's lib/annotations.ts, see that migration's comment for why) and
+// notesPanel, so highlighting and notes work inside a timed module too. What
+// stayed off: revealAnswer is still always null and onCheck is still never
+// passed to the exam's QuestionBody call, so none of this can touch scoring
+// or expiresAt - only the passage/stem markup gets touched.
 
 export const CHOICE_KEYS = ["a", "b", "c", "d", "e"];
 

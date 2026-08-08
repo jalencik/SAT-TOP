@@ -11,8 +11,30 @@ import {
 } from "@/lib/mock-session";
 import { useExamAutosave } from "@/lib/exam-autosave";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
-import { TimerIcon } from "@/components/app/icons";
+import { MountainIcon, TimerIcon } from "@/components/app/icons";
+import { CalculatorIcon, ReferenceIcon, CloseIcon } from "@/components/practice/exam-icons";
+import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
+import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
+import { useFocusMode } from "@/components/practice/useFocusMode";
+import { MoreMenu } from "@/components/practice/MoreMenu";
+import { BatteryIndicator } from "@/components/practice/BatteryIndicator";
+import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
+import { ExamActionBar } from "@/components/practice/ExamActionBar";
+import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
+import { NotesPanel } from "@/components/practice/NotesPanel";
+import { BugReportModal } from "@/components/app/BugReportModal";
 import { ExamResults } from "@/components/mock/ExamResults";
+import {
+  getMockAnnotations,
+  saveMockHighlight,
+  setMockAnnotationStyle,
+  setMockAnnotationNote,
+  removeMockAnnotation,
+  type Annotation,
+  type AnnotationTarget,
+  type AnnotationColour,
+  type AnnotationUnderline,
+} from "@/lib/mock-annotations";
 
 // The mock exam runtime.
 //
@@ -23,6 +45,15 @@ import { ExamResults } from "@/components/mock/ExamResults";
 // The screen owns no truth. Time, whether a module is open, and what happens
 // when it closes are all decided in mock-session.ts on the server; this file
 // renders what it is told and asks the server to act.
+//
+// Wave 2 Agent 1 brought the Bluebook chrome practice already had into this
+// screen: the Desmos calculator, the reference sheet, focus mode, highlighting
+// and notes (own storage - see lib/mock-annotations.ts), and the shared
+// QuestionHeaderBar/ExamActionBar. What did NOT come along, on purpose: Check,
+// the explanation panel, community stats, and anything that pauses the clock.
+// QuestionBody is always called with revealAnswer={null} and no onCheck, the
+// same guarantee that held before this pass - the browser is never told which
+// choice is correct until the module is scored on the server.
 
 const SECTION_LABEL: Record<"rw" | "math", { full: string; short: string }> = {
   rw: { full: "Reading and Writing", short: "R&W" },
@@ -45,6 +76,11 @@ function formatClock(ms: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+// One shared frozen empty array, same reasoning as QuestionScreen's own copy:
+// a fresh [] every render would be a new identity every render, and
+// AnnotatableHtml repaints its DOM whenever that changes.
+const NO_ANNOTATIONS: Annotation[] = [];
+
 export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [state, setState] = useState<ExamState>(initialState);
   const [answers, setAnswers] = useState<Map<string, AnswerState>>(() => toAnswerMap(initialState.answers));
@@ -65,10 +101,35 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return firstUnanswered === -1 ? 0 : firstUnanswered;
   });
   const [eliminated, setEliminated] = useState<Map<string, Set<string>>>(new Map());
+  // The ABC toggle in the question header. On by default, exactly as Bluebook
+  // opens, and not reset per question or per module - a student who turned the
+  // cross-out circles off wants them off for the rest of the sitting.
+  const [eliminateVisible, setEliminateVisible] = useState(true);
   const [view, setView] = useState<"question" | "review">("question");
   const [navOpen, setNavOpen] = useState(false);
   const [timerVisible, setTimerVisible] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState(false);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [referenceOpen, setReferenceOpen] = useState(false);
+  const [bugOpen, setBugOpen] = useState(false);
+  // Keyed by question id, same reasoning as QuestionScreen's copy: clearing it
+  // synchronously on every question change would be the cascading render
+  // react-hooks/set-state-in-effect rejects, and tagging rows with the question
+  // they were loaded for makes it structurally impossible to paint one
+  // question's highlights onto another's passage in the gap between switching
+  // questions and the new read arriving.
+  const [loadedAnnotations, setLoadedAnnotations] = useState<{
+    questionId: string;
+    rows: Annotation[];
+  }>({ questionId: "", rows: [] });
+  const [noteFocus, setNoteFocus] = useState<{ id: string; nonce: number } | null>(null);
+  const noteFocusNonceRef = useRef(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Fullscreen is requested on the exam surface itself. The panels (calculator,
+  // reference sheet) are rendered inside this same container, never through a
+  // portal, so they stay on screen once the browser grants fullscreen.
+  const focus = useFocusMode(containerRef);
 
   const { status, enqueue, flush } = useExamAutosave(state.sessionId);
 
@@ -76,6 +137,28 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const questions = useMemo(() => activeModule?.questions ?? [], [activeModule]);
   const current = questions[index];
   const moduleSeq = activeModule?.seq ?? null;
+  // getExamState hands back a fresh object graph on every resync (every 60s,
+  // every tab-focus, every online event), so `current` gets a new identity
+  // far more often than the question actually changes. Annotation loading
+  // below keys off this instead of `current`, or the exam would re-fetch the
+  // same question's highlights over the network on every idle resync - a real
+  // cost on the slow mobile connections this app targets.
+  const currentQuestionId = current?.id ?? null;
+
+  const annotations = useMemo(
+    () => (loadedAnnotations.questionId === currentQuestionId ? loadedAnnotations.rows : NO_ANNOTATIONS),
+    [loadedAnnotations, currentQuestionId]
+  );
+  const stimulusAnnotations = useMemo(
+    () => annotations.filter((a) => a.target === "stimulus"),
+    [annotations]
+  );
+  const stemAnnotations = useMemo(() => annotations.filter((a) => a.target === "stem"), [annotations]);
+
+  function focusNote(id: string) {
+    noteFocusNonceRef.current += 1;
+    setNoteFocus({ id, nonce: noteFocusNonceRef.current });
+  }
 
   // ---------------------------------------------------------------- the clock
 
@@ -119,6 +202,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const finishModule = useCallback(async () => {
     if (busy) return;
     setBusy(true);
+    setSubmitError(false);
     try {
       // Push every queued answer before closing, so an answer given in the last
       // seconds still counts. The server rejects anything that arrives late.
@@ -126,6 +210,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       setState(await submitCurrentModule(state.sessionId));
       setView("question");
       setNavOpen(false);
+    } catch {
+      // A dropped connection on submit used to leave the button looking
+      // pressable with nothing telling the student it had not gone through -
+      // on the slow mobile connections this app targets that is a real way to
+      // submit, see nothing happen, and give up. The clock is still running
+      // and every answer is already saved (flush() above), so the honest fix
+      // is to say so and let them press Submit again, not to fail silently.
+      setSubmitError(true);
     } finally {
       setBusy(false);
     }
@@ -140,7 +232,90 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     setEliminated(new Map());
     setIndex(0);
     setView("question");
+    // A leftover panel from the module just closed - almost always the Math
+    // calculator carried into a fresh Reading & Writing module - has nothing
+    // left to act on.
+    setCalculatorOpen(false);
+    setReferenceOpen(false);
   }, [moduleSeq, state.answers]);
+
+  // Phase 10 / Wave 1 style annotation load, ported for Wave 2: loaded
+  // separately from the question so a slow annotation read never delays the
+  // question itself appearing. Keyed on currentQuestionId (a string), not
+  // current (an object) - see that variable's comment for why the distinction
+  // matters here specifically.
+  useEffect(() => {
+    if (!currentQuestionId) return;
+    let cancelled = false;
+    getMockAnnotations(state.sessionId, currentQuestionId)
+      .then((rows) => {
+        if (!cancelled) setLoadedAnnotations({ questionId: currentQuestionId, rows });
+      })
+      .catch(() => {
+        // Highlights are an aid, not the question. Failing to load them leaves
+        // the passage perfectly usable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentQuestionId, state.sessionId]);
+
+  async function handleSaveHighlight(
+    target: AnnotationTarget,
+    request: HighlightRequest,
+    openNote: boolean
+  ) {
+    if (!current) return;
+    const questionId = current.id;
+    const created = await saveMockHighlight({
+      sessionId: state.sessionId,
+      questionId,
+      target,
+      startOffset: request.startOffset,
+      endOffset: request.endOffset,
+      quotedText: request.quotedText,
+      colour: request.colour,
+      underline: request.underline,
+      note: request.note,
+      replaceIds: request.replaceIds,
+    });
+    if (!created) return;
+    setLoadedAnnotations((prev) => {
+      if (prev.questionId !== questionId && prev.questionId !== "") return prev;
+      const kept = prev.rows.filter((a) => !request.replaceIds.includes(a.id));
+      return { questionId, rows: [...kept, created] };
+    });
+    if (openNote) focusNote(created.id);
+  }
+
+  async function handleRestyleAnnotation(
+    annotationId: string,
+    colour: AnnotationColour,
+    underline: AnnotationUnderline
+  ) {
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a)),
+    }));
+    await setMockAnnotationStyle(annotationId, colour, underline);
+  }
+
+  async function handleSaveNote(annotationId: string, note: string) {
+    const trimmed = note.trim();
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a)),
+    }));
+    await setMockAnnotationNote(annotationId, trimmed);
+  }
+
+  async function handleRemoveAnnotation(annotationId: string) {
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.filter((a) => a.id !== annotationId),
+    }));
+    await removeMockAnnotation(annotationId);
+  }
 
   // ------------------------------------------------------------- interaction
 
@@ -197,8 +372,17 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // Same muscle memory as practice and as Bluebook itself.
   useEffect(() => {
     if (state.phase !== "live" || view !== "question") return;
+    // While the bug report dialog or the question navigator is open, their
+    // keystrokes belong to them - without this, Escape or a letter key typed
+    // into the bug report textarea could also move the exam behind it.
+    if (bugOpen || navOpen) return;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
+      // A keystroke typed into the calculator or the reference sheet belongs to
+      // that panel - Desmos types into a hidden <textarea>, and without this
+      // guard pressing Enter to evaluate an expression moved to the next
+      // question instead.
+      if (target?.closest("[data-exam-panel]")) return;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) return;
       if (tag === "BUTTON" || tag === "A" || tag === "SELECT") return;
@@ -225,7 +409,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.phase, view, index, current, goTo, pick]);
+  }, [state.phase, view, index, current, goTo, pick, bugOpen, navOpen]);
 
   // ----------------------------------------------------------------- screens
 
@@ -313,20 +497,31 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const answered = answers.get(current.id);
   const answeredCount = questions.filter((q) => answers.get(q.id)?.choice).length;
   const section = SECTION_LABEL[activeModule.section];
+  const mathTools = activeModule.section === "math";
+  const isLast = index === questions.length - 1;
 
   return (
-    <Shell>
-      {/* top bar: which module, and how long is left */}
-      <div className="flex min-h-14 items-center justify-between gap-2 border-b border-divider px-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm text-text">
-            <span className="sm:hidden">{section.short}</span>
-            <span className="hidden sm:inline">{section.full}</span>
-            {" · Module "}
-            {activeModule.moduleNo}
-          </p>
-          <p className="text-xs text-text-3">Module {activeModule.seq} of 4</p>
+    // Bounded to the app shell (fixed inset-0, see the header comment) whether
+    // or not focus mode is active - unlike practice, the mock exam already
+    // hides the sidebar and the tab bar unconditionally. What focus mode adds
+    // here on top is the real Fullscreen API, interruption detection, and
+    // suppressing right-click/copy - see useFocusMode's own header comment.
+    <div ref={containerRef} className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas">
+      {/* top bar: which module, how long is left, and the Math tools */}
+      <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-divider px-2 sm:gap-2 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+          <MountainIcon className="h-5 w-5 shrink-0 text-yellow" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="truncate text-sm text-text">
+              <span className="sm:hidden">{section.short}</span>
+              <span className="hidden sm:inline">{section.full}</span>
+              {" · Module "}
+              {activeModule.moduleNo}
+            </p>
+            <p className="text-xs text-text-3">Module {activeModule.seq} of 4</p>
+          </div>
         </div>
+
         {timerVisible ? (
           // Remounted whenever the server hands back a new expiry, which is how
           // the countdown re-anchors after a refresh, a resync or a new module.
@@ -339,12 +534,60 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         ) : (
           <button
             onClick={() => setTimerVisible(true)}
-            className="min-h-11 shrink-0 text-sm text-text-3"
+            className="min-h-11 shrink-0 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
           >
             Show timer
           </button>
         )}
+
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+          {mathTools && (
+            <>
+              <ToolButton
+                active={calculatorOpen}
+                onClick={() => setCalculatorOpen((v) => !v)}
+                label="Calculator"
+                icon={<CalculatorIcon className="h-5 w-5" />}
+              />
+              <ToolButton
+                active={referenceOpen}
+                onClick={() => setReferenceOpen((v) => !v)}
+                label="Reference"
+                icon={<ReferenceIcon className="h-5 w-5" />}
+              />
+            </>
+          )}
+
+          <div className="flex shrink-0 flex-col items-center gap-0.5">
+            {focus.active && <BatteryIndicator />}
+            <MoreMenu
+              focusActive={focus.active}
+              onToggleFocusMode={() => (focus.active ? focus.exit() : focus.enter())}
+              onBugReport={() => setBugOpen(true)}
+            />
+          </div>
+        </div>
       </div>
+
+      {focus.bannerVisible && (
+        <div
+          role="status"
+          className="flex min-h-11 shrink-0 items-center gap-2 border-b border-divider bg-surface px-3 text-sm text-text-2 sm:px-4"
+        >
+          <span className="min-w-0">
+            You left the question. Focus mode: {focus.interruptions}{" "}
+            {focus.interruptions === 1 ? "interruption" : "interruptions"}.
+          </span>
+          <button
+            type="button"
+            onClick={focus.dismissBanner}
+            aria-label="Dismiss this notice"
+            className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-3 hover:text-text"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       <SaveIndicator
         pendingCount={status.pendingCount}
@@ -358,6 +601,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           answers={answers}
           answeredCount={answeredCount}
           busy={busy}
+          submitError={submitError}
           onGoTo={goTo}
           onBack={() => setView("question")}
           onSubmit={finishModule}
@@ -371,23 +615,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             />
           </div>
 
-          <div className="flex min-h-11 items-center justify-between gap-2 border-b border-divider px-4">
-            <span className="text-sm text-text-2">
-              Question {index + 1} of {questions.length}
-            </span>
-            <button
-              onClick={toggleMark}
-              aria-pressed={answered?.marked ?? false}
-              className={`min-h-11 rounded-[2px] border px-3 text-sm ${
-                answered?.marked ? "border-yellow text-yellow" : "border-divider text-text-2"
-              }`}
-            >
-              {answered?.marked ? "Marked" : "Mark for review"}
-            </button>
-          </div>
-
-          {/* The shared renderer. revealAnswer is null: in an exam the browser
-              is never told which choice is correct. */}
+          {/* The shared renderer. revealAnswer is null and onCheck is never
+              passed: in an exam the browser is never told which choice is
+              correct. renderHtml/notesPanel add highlighting and notes on top
+              of that without touching either guarantee. */}
           <QuestionBody
             question={current}
             selectedChoice={current.questionType === "mcq" ? (answered?.choice ?? null) : null}
@@ -397,62 +628,129 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             onPick={pick}
             onSprChange={pick}
             onToggleEliminate={toggleEliminate}
-          />
-
-          <div className="flex min-h-14 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
-            <button
-              onClick={() => goTo(index - 1)}
-              disabled={index === 0}
-              className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 disabled:opacity-40"
-            >
-              Back
-            </button>
-            <button
-              onClick={() => setNavOpen((v) => !v)}
-              aria-expanded={navOpen}
-              className="min-h-11 rounded-[2px] border border-divider px-3 text-sm text-text-2"
-            >
-              {answeredCount}/{questions.length} answered
-            </button>
-            {index === questions.length - 1 ? (
-              <button
-                onClick={() => setView("review")}
-                className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
-              >
-                Review
-              </button>
-            ) : (
-              <button
-                onClick={() => goTo(index + 1)}
-                className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
-              >
-                Next
-              </button>
+            eliminateVisible={eliminateVisible}
+            headerBar={
+              <QuestionHeaderBar
+                questionNumber={index + 1}
+                marked={answered?.marked ?? false}
+                onToggleMark={toggleMark}
+                eliminateVisible={eliminateVisible}
+                onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+                onReport={() => setBugOpen(true)}
+              />
+            }
+            actionBar={
+              <ExamActionBar
+                onPrevious={() => goTo(index - 1)}
+                previousDisabled={index === 0}
+                onNext={() => (isLast ? setView("review") : goTo(index + 1))}
+                nextLabel={isLast ? "Review" : "Next"}
+                positionLabel={
+                  <>
+                    {index + 1} <span className="text-text-3">of</span> {questions.length}
+                  </>
+                }
+                onOpenNavigator={() => setNavOpen(true)}
+                // explanationOpen is typed as required on ExamActionBar even
+                // though it only does anything inside the onToggleExplanation
+                // block below it - and onToggleExplanation is never passed
+                // here, so this value is never read. false, not undefined,
+                // because the prop itself is required.
+                explanationOpen={false}
+              />
+            }
+            splitResizable
+            renderHtml={({ html, block, className }) => (
+              <AnnotatableHtml
+                // New question, new offset space - remount rather than repaint.
+                key={`${current.id}-${block}`}
+                html={html}
+                className={className}
+                annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+                onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
+                onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
+                onRemove={(id) => void handleRemoveAnnotation(id)}
+                onOpenNote={(id) => focusNote(id)}
+              />
             )}
-          </div>
-
-          {navOpen && (
-            <Navigator
-              questions={questions}
-              answers={answers}
-              activeIndex={index}
-              onGoTo={goTo}
-              onClose={() => setNavOpen(false)}
-              onReview={() => {
-                setNavOpen(false);
-                setView("review");
-              }}
-            />
-          )}
+            notesPanel={
+              <NotesPanel
+                annotations={annotations}
+                focusId={noteFocus?.id ?? null}
+                focusKey={noteFocus?.nonce ?? 0}
+                onChangeNote={(id, note) => void handleSaveNote(id, note)}
+                onRemoveNote={(id) => {
+                  void handleSaveNote(id, "");
+                  setNoteFocus((prev) => (prev?.id === id ? null : prev));
+                }}
+              />
+            }
+          />
         </>
       )}
-    </Shell>
+
+      {navOpen && (
+        <Navigator
+          questions={questions}
+          answers={answers}
+          activeIndex={index}
+          onGoTo={goTo}
+          onClose={() => setNavOpen(false)}
+          onReview={() => {
+            setNavOpen(false);
+            setView("review");
+          }}
+        />
+      )}
+
+      {/* Rendered inside the surface, never through a portal to <body>: in
+          focus mode the surface is the fullscreen element, and anything
+          outside it would simply not be painted. */}
+      {mathTools && calculatorOpen && (
+        <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
+      )}
+      {mathTools && referenceOpen && (
+        <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />
+      )}
+
+      <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
+    </div>
   );
 }
 
-// Covers the app shell so nothing but the exam is on screen.
+// Covers the app shell so nothing but the exam is on screen. Used by the
+// complete/awaiting-start/loading branches above, which have no question to
+// focus on and no tools to show - the live-question branch renders its own
+// container instead, so it can carry the focus-mode ref.
 function Shell({ children }: { children: React.ReactNode }) {
   return <div className="fixed inset-0 z-50 flex flex-col bg-canvas">{children}</div>;
+}
+
+function ToolButton({
+  active,
+  onClick,
+  label,
+  icon,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={label}
+      title={label}
+      className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border ${
+        active ? "border-blue text-blue" : "border-divider text-text-2 hover:text-text"
+      }`}
+    >
+      {icon}
+    </button>
+  );
 }
 
 // The countdown, and the single reason a student cannot buy themselves time.
@@ -468,6 +766,11 @@ function Shell({ children }: { children: React.ReactNode }) {
 //
 // Reaching zero does not end the module - it asks the server to, and the server
 // re-reads expires_at and decides for itself.
+//
+// There is deliberately no pause control here, unlike practice's ExamTimer -
+// Hide/Show only. A real timed module's clock is never something the student
+// can stop; Bluebook itself offers the same trade (hide the number, not the
+// countdown).
 function Countdown({
   remainingAtLoadMs,
   onHide,
@@ -621,6 +924,7 @@ function ReviewScreen({
   answers,
   answeredCount,
   busy,
+  submitError,
   onGoTo,
   onBack,
   onSubmit,
@@ -629,6 +933,7 @@ function ReviewScreen({
   answers: Map<string, AnswerState>;
   answeredCount: number;
   busy: boolean;
+  submitError: boolean;
   onGoTo: (index: number) => void;
   onBack: () => void;
   onSubmit: () => void;
@@ -672,6 +977,12 @@ function ReviewScreen({
         </p>
       </div>
 
+      {submitError && (
+        <div className="border-t border-red/40 bg-red/10 px-4 py-2 text-xs text-red" role="alert">
+          Couldn&apos;t submit - check your connection and press Submit module again. Your answers are
+          already saved.
+        </div>
+      )}
       <div className="flex min-h-14 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
         <button
           onClick={onBack}

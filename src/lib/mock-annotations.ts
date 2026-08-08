@@ -1,0 +1,196 @@
+"use server";
+
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getCurrentUserId } from "@/lib/current-user";
+import type { AnnotationTarget, AnnotationColour, AnnotationUnderline, Annotation } from "@/lib/annotations";
+
+// Re-exported so ExamScreen.tsx can type against this module alone and never
+// needs an import line naming lib/annotations.ts itself - the type shape is
+// shared, the runtime and the storage are not.
+export type { AnnotationTarget, AnnotationColour, AnnotationUnderline, Annotation };
+
+// Wave 2 Agent 1: highlights, underlines and notes inside the timed mock
+// exam. Types only are shared with lib/annotations.ts (erased at compile
+// time - no runtime code from that file reaches this one). Storage is not:
+// see the migration comment on mock_annotations for why practice's table
+// must never be reused here.
+//
+// Every function re-establishes identity with getCurrentUserId() and filters
+// on it, same as practice's annotations.ts - a server action reachable from
+// a client component is a public endpoint.
+
+const MAX_NOTE_CHARS = 500;
+const MAX_QUOTE_CHARS = 5000;
+const MAX_REPLACED = 50;
+
+const COLUMNS = "id, target, start_offset, end_offset, quoted_text, note, colour, underline_style";
+
+type AnnotationRow = {
+  id: string;
+  target: string;
+  start_offset: number;
+  end_offset: number;
+  quoted_text: string;
+  note: string | null;
+  colour: string;
+  underline_style: string;
+};
+
+function toAnnotation(row: AnnotationRow): Annotation {
+  return {
+    id: row.id,
+    target: row.target as AnnotationTarget,
+    startOffset: row.start_offset,
+    endOffset: row.end_offset,
+    quotedText: row.quoted_text,
+    note: row.note,
+    colour: row.colour as AnnotationColour,
+    underline: row.underline_style as AnnotationUnderline,
+  };
+}
+
+function isColour(value: string): value is AnnotationColour {
+  return value === "yellow" || value === "blue" || value === "pink";
+}
+
+function isUnderline(value: string): value is AnnotationUnderline {
+  return value === "none" || value === "solid" || value === "dashed" || value === "dotted";
+}
+
+export async function getMockAnnotations(sessionId: string, questionId: string): Promise<Annotation[]> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("mock_annotations")
+    .select(COLUMNS)
+    .eq("user_id", userId)
+    .eq("session_id", sessionId)
+    .eq("question_id", questionId)
+    .order("start_offset", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((row) => toAnnotation(row as AnnotationRow));
+}
+
+export async function saveMockHighlight({
+  sessionId,
+  questionId,
+  target,
+  startOffset,
+  endOffset,
+  quotedText,
+  colour,
+  underline,
+  note,
+  replaceIds,
+}: {
+  sessionId: string;
+  questionId: string;
+  target: AnnotationTarget;
+  startOffset: number;
+  endOffset: number;
+  quotedText: string;
+  colour: AnnotationColour;
+  underline: AnnotationUnderline;
+  note?: string | null;
+  replaceIds?: string[];
+}): Promise<Annotation | null> {
+  const userId = await getCurrentUserId();
+  const doomed = (replaceIds ?? []).filter((id) => typeof id === "string" && id.length > 0);
+
+  // Same client-cannot-be-trusted validation as saveHighlight in
+  // annotations.ts - see that function's comment for why each check exists.
+  if (
+    !Number.isInteger(startOffset) ||
+    !Number.isInteger(endOffset) ||
+    startOffset < 0 ||
+    endOffset <= startOffset ||
+    !quotedText.trim() ||
+    quotedText.length > MAX_QUOTE_CHARS ||
+    endOffset - startOffset !== quotedText.length ||
+    (target !== "stimulus" && target !== "stem") ||
+    !isColour(colour) ||
+    !isUnderline(underline) ||
+    doomed.length > MAX_REPLACED
+  ) {
+    console.warn("[mock-annotations] refused a malformed highlight", {
+      startOffset,
+      endOffset,
+      target,
+      colour,
+      underline,
+      quotedLength: quotedText.length,
+    });
+    return null;
+  }
+
+  const supabase = createServerSupabaseClient();
+  const trimmedNote = (note ?? "").trim().slice(0, MAX_NOTE_CHARS);
+  const { data, error } = await supabase
+    .from("mock_annotations")
+    .insert({
+      user_id: userId,
+      session_id: sessionId,
+      question_id: questionId,
+      target,
+      start_offset: startOffset,
+      end_offset: endOffset,
+      quoted_text: quotedText,
+      colour,
+      underline_style: underline,
+      note: trimmedNote || null,
+    })
+    .select(COLUMNS)
+    .single();
+  if (error) throw error;
+
+  if (doomed.length > 0) {
+    const { error: deleteError } = await supabase
+      .from("mock_annotations")
+      .delete()
+      .in("id", doomed)
+      .eq("user_id", userId)
+      .eq("session_id", sessionId)
+      .eq("question_id", questionId);
+    if (deleteError) throw deleteError;
+  }
+
+  return toAnnotation(data as AnnotationRow);
+}
+
+export async function setMockAnnotationStyle(
+  annotationId: string,
+  colour: AnnotationColour,
+  underline: AnnotationUnderline
+): Promise<void> {
+  const userId = await getCurrentUserId();
+  if (!isColour(colour) || !isUnderline(underline)) {
+    console.warn("[mock-annotations] refused an unknown colour or underline", { colour, underline });
+    return;
+  }
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("mock_annotations")
+    .update({ colour, underline_style: underline, updated_at: new Date().toISOString() })
+    .eq("id", annotationId)
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+
+export async function setMockAnnotationNote(annotationId: string, note: string): Promise<void> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const trimmed = note.trim().slice(0, MAX_NOTE_CHARS);
+  const { error } = await supabase
+    .from("mock_annotations")
+    .update({ note: trimmed || null, updated_at: new Date().toISOString() })
+    .eq("id", annotationId)
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+
+export async function removeMockAnnotation(annotationId: string): Promise<void> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("mock_annotations").delete().eq("id", annotationId).eq("user_id", userId);
+  if (error) throw error;
+}
