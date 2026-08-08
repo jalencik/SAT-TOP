@@ -39,7 +39,7 @@ function buildGroups(opts: { onBugReport: () => void; onContactSupport: () => vo
         { label: "Home", href: "/app", icon: HomeIcon },
         { label: "Question Bank", href: "/app/question-bank", icon: BookIcon },
         { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
-        { label: "Past Papers", icon: PastPapersIcon, comingSoon: true },
+        { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
         { label: "Available Courses", href: "/courses", icon: CoursesIcon },
         { label: "Vocab", href: "/app/vocabulary", icon: VocabIcon },
       ],

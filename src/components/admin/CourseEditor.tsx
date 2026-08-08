@@ -1,8 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { createCourse, updateCourse, deleteCourse, addChapter, deleteChapter } from "@/lib/courses-admin";
-import type { Course, CourseChapter, CourseSubject } from "@/lib/courses";
+import {
+  createCourse,
+  updateCourse,
+  deleteCourse,
+  addChapter,
+  deleteChapter,
+  addResource,
+  deleteResource,
+} from "@/lib/courses-admin";
+import type { Course, CourseChapter, CourseResource, CourseSubject } from "@/lib/courses";
 
 function formatSeconds(total: number): string {
   const h = Math.floor(total / 3600);
@@ -32,18 +40,28 @@ function CourseForm({
 
   return (
     <form
-      action={(formData) =>
+      // onSubmit + a manually-built FormData, not <form action={fn}> - React
+      // resets an action-form's uncontrolled fields the moment the action
+      // returns, success OR throw. That wiped every field (not just the bad
+      // one) on a validation error, so a typo in "Price" cost the admin the
+      // title and teacher name too. reset() below now runs only when the
+      // save actually succeeds.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const formEl = e.currentTarget;
+        const formData = new FormData(formEl);
         startTransition(async () => {
           setError(null);
           try {
             if (course) await updateCourse(formData);
             else await createCourse(formData);
+            formEl.reset();
             onDone?.();
           } catch (e) {
             setError(e instanceof Error ? e.message : "Could not save this course.");
           }
-        })
-      }
+        });
+      }}
       className="flex flex-col gap-3"
     >
       {course && <input type="hidden" name="id" value={course.id} />}
@@ -72,6 +90,33 @@ function CourseForm({
             required
             defaultValue={course?.teacherName}
             placeholder="Ulugbek Nishonov"
+            className={FIELD}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className={LABEL} htmlFor={`teacher-title-${course?.id ?? "new"}`}>
+            Teacher title (optional)
+          </label>
+          <input
+            id={`teacher-title-${course?.id ?? "new"}`}
+            name="teacherTitle"
+            defaultValue={course?.teacherTitle}
+            placeholder="1550 SAT, 6 years teaching"
+            className={FIELD}
+          />
+        </div>
+        <div>
+          <label className={LABEL} htmlFor={`summary-${course?.id ?? "new"}`}>
+            Summary (optional)
+          </label>
+          <input
+            id={`summary-${course?.id ?? "new"}`}
+            name="summary"
+            defaultValue={course?.summary}
+            placeholder="One or two sentences a student reads before enrolling"
             className={FIELD}
           />
         </div>
@@ -233,16 +278,20 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
       )}
 
       <form
-        action={(formData) =>
+        onSubmit={(e) => {
+          e.preventDefault();
+          const formEl = e.currentTarget;
+          const formData = new FormData(formEl);
           startTransition(async () => {
             setError(null);
             try {
               await addChapter(formData);
+              formEl.reset();
             } catch (e) {
               setError(e instanceof Error ? e.message : "Could not add chapter.");
             }
-          })
-        }
+          });
+        }}
         className="mt-3 flex flex-wrap items-end gap-2"
       >
         <input type="hidden" name="courseId" value={course.id} />
@@ -278,13 +327,130 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
   );
 }
 
+// PDFs and links, e.g. a worksheet or reading list. Same URL-paste pattern as
+// the course video field - CLAUDE.md "Data rules": referenced by URL, never
+// uploaded/base64'd into the DB.
+function ResourceList({ course, resources }: { course: Course; resources: CourseResource[] }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <div className="mt-4 border-t border-divider pt-4">
+      <p className="text-sm font-medium text-text-2">Resources (PDFs &amp; links)</p>
+      {resources.length === 0 ? (
+        <p className="mt-1 text-xs text-text-3">
+          No resources yet. Attach a worksheet PDF or a reading list link.
+        </p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-1">
+          {resources.map((resource) => (
+            <li
+              key={resource.id}
+              className="flex items-center justify-between gap-3 rounded-[2px] border border-divider px-3 py-2"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="mr-2 rounded-[2px] border border-divider px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-text-3 uppercase">
+                  {resource.kind}
+                </span>
+                <span className="text-sm text-text">{resource.title}</span>
+                <span className="block truncate text-xs text-text-3">{resource.url}</span>
+              </span>
+              <button
+                type="button"
+                aria-label={`Delete resource ${resource.title}`}
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    try {
+                      await deleteResource(resource.id, course.id);
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : "Could not delete resource.");
+                    }
+                  })
+                }
+                className="min-h-11 min-w-11 shrink-0 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const formEl = e.currentTarget;
+          const formData = new FormData(formEl);
+          startTransition(async () => {
+            setError(null);
+            try {
+              await addResource(formData);
+              formEl.reset();
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "Could not add resource.");
+            }
+          });
+        }}
+        className="mt-3 flex flex-wrap items-end gap-2"
+      >
+        <input type="hidden" name="courseId" value={course.id} />
+        <div className="min-w-40 flex-1">
+          <label className={LABEL} htmlFor={`resource-title-${course.id}`}>
+            Title
+          </label>
+          <input
+            id={`resource-title-${course.id}`}
+            name="title"
+            required
+            placeholder="Practice worksheet"
+            className={FIELD}
+          />
+        </div>
+        <div className="min-w-48 flex-[2]">
+          <label className={LABEL} htmlFor={`resource-url-${course.id}`}>
+            URL
+          </label>
+          <input
+            id={`resource-url-${course.id}`}
+            name="url"
+            required
+            placeholder="https://..."
+            className={FIELD}
+          />
+        </div>
+        <div className="w-28">
+          <label className={LABEL} htmlFor={`resource-kind-${course.id}`}>
+            Kind
+          </label>
+          <select id={`resource-kind-${course.id}`} name="kind" defaultValue="pdf" className={FIELD}>
+            <option value="pdf">PDF</option>
+            <option value="link">Link</option>
+          </select>
+        </div>
+        <button
+          type="submit"
+          disabled={pending}
+          className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+        >
+          Add resource
+        </button>
+      </form>
+
+      {error && <p className="mt-2 text-sm text-red">{error}</p>}
+    </div>
+  );
+}
+
 export function CourseEditor({
   courses,
   chaptersByCourse,
+  resourcesByCourse,
   lockedSubject,
 }: {
   courses: Course[];
   chaptersByCourse: Record<string, CourseChapter[]>;
+  resourcesByCourse: Record<string, CourseResource[]>;
   lockedSubject?: CourseSubject | null;
 }) {
   const [addingNew, setAddingNew] = useState(courses.length === 0);
@@ -326,12 +492,18 @@ export function CourseEditor({
                   <div className="min-w-0">
                     <p className="font-medium text-text">{course.title}</p>
                     <p className="mt-0.5 text-sm text-text-2">
-                      {course.subject === "math" ? "Math" : "English"} · {course.teacherName} ·{" "}
-                      {course.price.toLocaleString("en-US")} {course.currency}
+                      {course.subject === "math" ? "Math" : "English"} · {course.teacherName}
+                      {course.teacherTitle && ` (${course.teacherTitle})`} ·{" "}
+                      {course.price === 0
+                        ? "Free"
+                        : `${course.price.toLocaleString("en-US")} ${course.currency}`}
                     </p>
                     <p className="mt-0.5 text-xs text-text-3">
                       Video {course.videoId} · starts {formatSeconds(course.startTimeSec)}
                     </p>
+                    {course.summary && (
+                      <p className="mt-1 text-xs text-text-3">{course.summary}</p>
+                    )}
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <button
@@ -388,6 +560,7 @@ export function CourseEditor({
                 )}
 
                 <ChapterList course={course} chapters={chaptersByCourse[course.id] ?? []} />
+                <ResourceList course={course} resources={resourcesByCourse[course.id] ?? []} />
               </>
             )}
           </div>

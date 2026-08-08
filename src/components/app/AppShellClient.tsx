@@ -38,7 +38,13 @@ export function AppShellClient({
         onBugReport={() => setBugOpen(true)}
         onContactSupport={() => setContactOpen(true)}
       />
-      <div className="flex min-h-0 flex-1 flex-col pb-14 md:pb-0">
+      {/* min-w-0: without it this flex item refuses to shrink below its
+          widest descendant's intrinsic width (Flexbox's default min-width:
+          auto). Past Papers' 58-wide question-jump strip and long native
+          MathML equations are wide enough to trip this - the excess was
+          silently clipped by this shell's own overflow-hidden rather than
+          scrolling, cutting question text off on any narrow viewport. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-14 md:pb-0">
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
       </div>
       <MobileBottomBar

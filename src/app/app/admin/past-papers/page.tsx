@@ -1,0 +1,30 @@
+import { listPastPapersAdmin } from "@/lib/past-papers-admin";
+import { PastPaperEditor } from "@/components/admin/PastPaperEditor";
+
+export default async function AdminPastPapersPage() {
+  const papers = await listPastPapersAdmin();
+  const totalQuestions = papers.reduce(
+    (sum, p) => sum + p.sections.reduce((s, sec) => s + sec.questions.length, 0),
+    0
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+      <h1 className="font-heading text-2xl text-text">Past papers</h1>
+      <p className="mt-1 text-text-2">
+        {papers.length === 0
+          ? "No sittings yet. Add one below and it appears on the student Past Papers page straight away."
+          : `${papers.length} sitting${papers.length === 1 ? "" : "s"}, ${totalQuestions} question${totalQuestions === 1 ? "" : "s"} total.`}
+      </p>
+      <p className="mt-1 text-xs text-text-3">
+        Reuses the same tables{" "}
+        <code className="rounded-[2px] bg-canvas px-1 py-0.5">scripts/import-past-papers.ts</code> writes
+        to - content added here or by that script both show up on the student page.
+      </p>
+
+      <div className="mt-6">
+        <PastPaperEditor papers={papers} />
+      </div>
+    </div>
+  );
+}

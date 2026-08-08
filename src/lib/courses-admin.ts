@@ -60,6 +60,8 @@ export type CourseInput = {
   title: string;
   subject: "math" | "english";
   teacherName: string;
+  teacherTitle: string;
+  summary: string;
   price: number;
   currency: string;
   videoUrlOrId: string;
@@ -71,6 +73,8 @@ function readCourseForm(formData: FormData): CourseInput {
     title: String(formData.get("title") ?? "").trim(),
     subject: (String(formData.get("subject") ?? "math") === "english" ? "english" : "math"),
     teacherName: String(formData.get("teacherName") ?? "").trim(),
+    teacherTitle: String(formData.get("teacherTitle") ?? "").trim(),
+    summary: String(formData.get("summary") ?? "").trim(),
     price: Number(String(formData.get("price") ?? "0").replace(/[^\d]/g, "")) || 0,
     currency: String(formData.get("currency") ?? "UZS").trim() || "UZS",
     videoUrlOrId: String(formData.get("videoUrlOrId") ?? "").trim(),
@@ -91,6 +95,8 @@ export async function createCourse(formData: FormData): Promise<void> {
     title: input.title,
     subject: input.subject,
     teacher_name: input.teacherName,
+    teacher_title: input.teacherTitle,
+    summary: input.summary,
     price: input.price,
     currency: input.currency,
     video_id: videoId,
@@ -126,6 +132,8 @@ export async function updateCourse(formData: FormData): Promise<void> {
       title: input.title,
       subject: input.subject,
       teacher_name: input.teacherName,
+      teacher_title: input.teacherTitle,
+      summary: input.summary,
       price: input.price,
       currency: input.currency,
       video_id: videoId,
@@ -190,6 +198,61 @@ export async function deleteChapter(id: string, courseId: string): Promise<void>
 
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("course_chapters").delete().eq("id", id);
+  if (error) throw error;
+
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath("/app/admin/courses");
+}
+
+// Only http(s) - a bare filename or a javascript: string is not a resource
+// link, and Next's own <a href> would otherwise happily render either.
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export async function addResource(formData: FormData): Promise<void> {
+  const courseId = String(formData.get("courseId") ?? "");
+  const title = String(formData.get("title") ?? "").trim();
+  const url = String(formData.get("url") ?? "").trim();
+  const kind = String(formData.get("kind") ?? "pdf") === "link" ? "link" : "pdf";
+  if (!courseId || !title || !url) throw new Error("A resource needs a course, a title and a URL.");
+  if (!isHttpUrl(url)) throw new Error("Enter a valid http(s) URL.");
+
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
+  const supabase = createServerSupabaseClient();
+  const { count } = await supabase
+    .from("course_resources")
+    .select("id", { count: "exact", head: true })
+    .eq("course_id", courseId);
+
+  const { error } = await supabase.from("course_resources").insert({
+    course_id: courseId,
+    title,
+    url,
+    kind,
+    sort_order: count ?? 0,
+  });
+  if (error) throw error;
+
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath("/app/admin/courses");
+}
+
+export async function deleteResource(id: string, courseId: string): Promise<void> {
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("course_resources").delete().eq("id", id);
   if (error) throw error;
 
   revalidatePath(`/courses/${courseId}`);

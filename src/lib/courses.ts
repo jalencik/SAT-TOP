@@ -7,6 +7,8 @@ export type Course = {
   title: string;
   subject: CourseSubject;
   teacherName: string;
+  teacherTitle: string;
+  summary: string;
   price: number;
   currency: string;
   videoId: string;
@@ -18,6 +20,8 @@ type CourseRow = {
   title: string;
   subject: CourseSubject;
   teacher_name: string;
+  teacher_title: string;
+  summary: string;
   price: number;
   currency: string;
   video_id: string;
@@ -30,6 +34,8 @@ function mapCourse(row: CourseRow): Course {
     title: row.title,
     subject: row.subject,
     teacherName: row.teacher_name,
+    teacherTitle: row.teacher_title,
+    summary: row.summary,
     price: row.price,
     currency: row.currency,
     videoId: row.video_id,
@@ -38,7 +44,7 @@ function mapCourse(row: CourseRow): Course {
 }
 
 const COURSE_COLUMNS =
-  "id, title, subject, teacher_name, price, currency, video_id, start_time_sec";
+  "id, title, subject, teacher_name, teacher_title, summary, price, currency, video_id, start_time_sec";
 
 export async function getCourses(subject?: CourseSubject): Promise<Course[]> {
   const supabase = createServerSupabaseClient();
@@ -113,5 +119,39 @@ export async function getChaptersForCourse(
     id: row.id,
     label: row.label,
     startTimeSec: row.start_time_sec,
+  }));
+}
+
+// Admin-managed PDFs/links attached to a course - CLAUDE.md "Data rules":
+// referenced by URL, never uploaded/base64'd into the DB.
+export type CourseResourceKind = "pdf" | "link";
+
+export type CourseResource = {
+  id: string;
+  title: string;
+  url: string;
+  kind: CourseResourceKind;
+};
+
+type CourseResourceRow = {
+  id: string;
+  title: string;
+  url: string;
+  kind: CourseResourceKind;
+};
+
+export async function getResourcesForCourse(courseId: string): Promise<CourseResource[]> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("course_resources")
+    .select("id, title, url, kind")
+    .eq("course_id", courseId)
+    .order("sort_order", { ascending: true });
+  if (error) throw error;
+  return (data as CourseResourceRow[]).map((row) => ({
+    id: row.id,
+    title: row.title,
+    url: row.url,
+    kind: row.kind,
   }));
 }
