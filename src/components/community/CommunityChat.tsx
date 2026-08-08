@@ -51,9 +51,15 @@ export function CommunityChat({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Flips true the instant a send comes back rejected as blocked, so the
   // composer swaps for the explanation without waiting on a fresh page
-  // load. Reset whenever a new `status` arrives from the server, so it
-  // never outlives an actual unblock.
-  const [reactiveBlock, setReactiveBlock] = useState(false);
+  // load. Tagged with the `status` object it was set for, rather than
+  // cleared by a separate synchronous effect - react-hooks/set-state-in-effect
+  // rejects a bare setState in an effect body for the same cascading-render
+  // reason FilterTree.tsx's `matching` is tagged with filterKey instead of
+  // cleared in an effect. A stale tag (anything other than the exact status
+  // reference just rendered) means a fresh status arrived from the server
+  // since this was set - i.e. exactly the "unblock" case this must not
+  // outlive - and isBlocked below stops honoring it.
+  const [reactiveBlockFor, setReactiveBlockFor] = useState<CommunityStatus | null>(null);
   const [liveReadCounts, setLiveReadCounts] = useState<Record<string, number>>({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [receiptDetail, setReceiptDetail] = useState<Record<string, ReadReceipt[]>>({});
@@ -62,20 +68,6 @@ export function CommunityChat({
   const markedRef = useRef<Set<string>>(new Set());
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listEndRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    setReactiveBlock(false);
-  }, [status]);
-
-  useEffect(() => {
-    setLiveReadCounts((prev) => {
-      const next = { ...prev };
-      for (const m of messages) {
-        if (m.isMine) next[m.id] = m.readCount;
-      }
-      return next;
-    });
-  }, [messages]);
 
   useEffect(() => {
     listEndRef.current?.scrollIntoView({ block: "end" });
@@ -152,7 +144,7 @@ export function CommunityChat({
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not send.";
       setErrorMsg(message);
-      if (message === COMMUNITY_BLOCKED_MESSAGE) setReactiveBlock(true);
+      if (message === COMMUNITY_BLOCKED_MESSAGE) setReactiveBlockFor(status);
     } finally {
       setSending(false);
     }
@@ -210,7 +202,7 @@ export function CommunityChat({
     }
   }
 
-  const isBlocked = status.blocked || reactiveBlock;
+  const isBlocked = status.blocked || reactiveBlockFor === status;
   const remaining = COMMUNITY_MAX_MESSAGE_LENGTH - body.length;
 
   return (
@@ -224,7 +216,11 @@ export function CommunityChat({
         ) : (
           <ul className="flex flex-col gap-3">
             {messages.map((m) => {
-              const readCount = liveReadCounts[m.id] ?? m.readCount;
+              // Max, not a synced cache: read counts only ever increase, so
+              // whichever source (the poll below, or a fresh router.refresh())
+              // last saw the higher number is correct - no effect needed to
+              // reconcile them.
+              const readCount = Math.max(liveReadCounts[m.id] ?? 0, m.readCount);
               return (
                 <li key={m.id} className={`flex ${m.isMine ? "justify-end" : "justify-start"}`}>
                   <div className="max-w-[85%]">
