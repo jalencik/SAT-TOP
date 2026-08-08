@@ -21,7 +21,7 @@ export default async function StudentThreadPage({ params }: { params: Promise<{ 
           : "This conversation is closed. Send a message to reopen it."}
       </p>
 
-      <MessageThread threadId={id} messages={messages} viewerIsAdmin={false} />
+      <MessageThread threadId={id} messages={messages} viewerIsStaff={false} />
     </div>
   );
 }

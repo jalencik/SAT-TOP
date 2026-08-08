@@ -7,12 +7,14 @@ import { BugReportModal } from "@/components/app/BugReportModal";
 import { ContactSupportPanel } from "@/components/app/ContactSupportPanel";
 
 export function AppShellClient({
-  isAdmin,
+  isStaff,
   profileName,
+  roleLabel,
   children,
 }: {
-  isAdmin: boolean;
+  isStaff: boolean;
   profileName: string;
+  roleLabel: string;
   children: ReactNode;
 }) {
   const [bugOpen, setBugOpen] = useState(false);
@@ -30,8 +32,9 @@ export function AppShellClient({
     // tracks the viewport that is actually visible right now.
     <div className="flex h-dvh overflow-hidden">
       <Sidebar
-        isAdmin={isAdmin}
+        isStaff={isStaff}
         profileName={profileName}
+        roleLabel={roleLabel}
         onBugReport={() => setBugOpen(true)}
         onContactSupport={() => setContactOpen(true)}
       />
@@ -39,7 +42,7 @@ export function AppShellClient({
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
       </div>
       <MobileBottomBar
-        isAdmin={isAdmin}
+        isStaff={isStaff}
         onBugReport={() => setBugOpen(true)}
         onContactSupport={() => setContactOpen(true)}
       />

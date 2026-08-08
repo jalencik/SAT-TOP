@@ -4,11 +4,23 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { SUPPORT_TOPICS } from "@/lib/support-topics";
+import { requireRole } from "@/lib/require-role";
+import { ROLE_LABELS, type Role } from "@/lib/roles";
+
+// Every staff role shares one inbox - the topics students pick from
+// (available courses, lesson quality, website feedback, free consultation)
+// don't split by subject, so there is nothing to route a Math Mentor's
+// thread away from an English Mentor's. All four can see and reply to any
+// thread; only Developer/Owner get the rest of the admin panel.
+const STAFF_ROLES: Role[] = ["developer", "owner", "math_mentor", "english_mentor"];
 
 export type SupportMessage = {
   id: string;
   body: string;
   fromAdmin: boolean;
+  // Who actually sent it, e.g. "Math Mentor" - null for the student's own
+  // messages, which the thread view labels "You" instead.
+  senderRoleLabel: string | null;
   createdAt: string;
 };
 
@@ -19,15 +31,6 @@ export type SupportThread = {
   lastMessageAt: string;
   createdAt: string;
 };
-
-async function requireAdmin(): Promise<string> {
-  const userId = await getCurrentUserId();
-  const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
-  if (error) throw error;
-  if (data?.role !== "admin") throw new Error("Admin access required");
-  return userId;
-}
 
 export async function startThread(topic: string, body: string): Promise<{ threadId: string }> {
   const userId = await getCurrentUserId();
@@ -63,9 +66,9 @@ export async function replyToThread(threadId: string, body: string): Promise<voi
   const supabase = createServerSupabaseClient();
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
-  const isAdmin = profile?.role === "admin";
+  const isStaff = STAFF_ROLES.includes(profile?.role as Role);
 
-  // A student may only post into their own thread; an admin may post anywhere.
+  // A student may only post into their own thread; staff may post anywhere.
   const { data: thread, error: tErr } = await supabase
     .from("support_threads")
     .select("id, user_id")
@@ -73,14 +76,17 @@ export async function replyToThread(threadId: string, body: string): Promise<voi
     .maybeSingle();
   if (tErr) throw tErr;
   if (!thread) throw new Error("Conversation not found");
-  if (!isAdmin && thread.user_id !== userId) throw new Error("Conversation not found");
+  if (!isStaff && thread.user_id !== userId) throw new Error("Conversation not found");
 
+  // from_admin predates the mentor roles and is now shorthand for "posted by
+  // staff, not the student" - renaming the column would touch every reader
+  // of support_messages for no behavioural change.
   const { error } = await supabase.from("support_messages").insert({
     thread_id: threadId,
     author_id: userId,
-    from_admin: isAdmin,
+    from_admin: isStaff,
     body: trimmed,
-    read_by_user: !isAdmin,
+    read_by_user: !isStaff,
   });
   if (error) throw error;
 
@@ -116,22 +122,23 @@ export async function getThreadMessages(threadId: string): Promise<SupportMessag
   const supabase = createServerSupabaseClient();
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+  const isStaff = STAFF_ROLES.includes(profile?.role as Role);
   const { data: thread } = await supabase
     .from("support_threads")
     .select("user_id")
     .eq("id", threadId)
     .maybeSingle();
   if (!thread) return [];
-  if (profile?.role !== "admin" && thread.user_id !== userId) return [];
+  if (!isStaff && thread.user_id !== userId) return [];
 
   const { data, error } = await supabase
     .from("support_messages")
-    .select("id, body, from_admin, created_at")
+    .select("id, body, from_admin, author_id, created_at")
     .eq("thread_id", threadId)
     .order("created_at", { ascending: true });
   if (error) throw error;
 
-  if (profile?.role !== "admin") {
+  if (!isStaff) {
     await supabase
       .from("support_messages")
       .update({ read_by_user: true })
@@ -139,10 +146,22 @@ export async function getThreadMessages(threadId: string): Promise<SupportMessag
       .eq("from_admin", true);
   }
 
+  // One extra query, not a join, so the read path stays a plain PostgREST
+  // select - resolving which staff role sent each message needs their
+  // current role, and there are at most a handful of distinct senders in a
+  // support thread.
+  const staffAuthorIds = [...new Set((data ?? []).filter((m) => m.from_admin).map((m) => m.author_id as string))];
+  const { data: staffProfiles } =
+    staffAuthorIds.length > 0
+      ? await supabase.from("profiles").select("id, role").in("id", staffAuthorIds)
+      : { data: [] as { id: string; role: Role }[] };
+  const roleById = new Map((staffProfiles ?? []).map((p) => [p.id, p.role as Role]));
+
   return (data ?? []).map((m) => ({
     id: m.id,
     body: m.body,
     fromAdmin: m.from_admin,
+    senderRoleLabel: m.from_admin ? ROLE_LABELS[roleById.get(m.author_id as string) ?? "owner"] : null,
     createdAt: m.created_at,
   }));
 }
@@ -170,7 +189,7 @@ export type AdminThread = SupportThread & {
 };
 
 export async function listAllThreads(): Promise<AdminThread[]> {
-  await requireAdmin();
+  await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
 
   const { data: threads, error } = await supabase
@@ -213,7 +232,7 @@ export async function listAllThreads(): Promise<AdminThread[]> {
 }
 
 export async function setThreadStatus(threadId: string, status: "open" | "closed"): Promise<void> {
-  await requireAdmin();
+  await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("support_threads").update({ status }).eq("id", threadId);
   if (error) throw error;

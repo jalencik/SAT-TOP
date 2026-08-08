@@ -1,8 +1,23 @@
+import { notFound } from "next/navigation";
 import { getCourses, getChaptersForCourse, type CourseChapter } from "@/lib/courses";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isStaffRole, mentorSubject } from "@/lib/roles";
 import { CourseEditor } from "@/components/admin/CourseEditor";
 
+// getCourses() is the same public read the /courses page uses - it has no
+// role check of its own, so this page needs one. Every staff role reaches
+// this page (unlike accounts/content/bug-reports, which stay Developer/Owner
+// only) - Math Mentor and English Mentor get it too, scoped to their own
+// subject: they see only their subject's courses, and the form locks the
+// subject field so they can't submit into the other one. Real enforcement
+// lives server-side in courses-admin.ts; this filtering is what makes the
+// screen match what they're actually allowed to do.
 export default async function AdminCoursesPage() {
-  const courses = await getCourses();
+  const profile = await syncCurrentProfile();
+  if (!isStaffRole(profile.role)) notFound();
+
+  const lockedSubject = mentorSubject(profile.role);
+  const courses = await getCourses(lockedSubject ?? undefined);
 
   // At most a handful of courses, so per-course chapter reads are fine here -
   // this is an admin screen, not a hot path.
@@ -22,7 +37,7 @@ export default async function AdminCoursesPage() {
       </p>
 
       <div className="mt-6">
-        <CourseEditor courses={courses} chaptersByCourse={chaptersByCourse} />
+        <CourseEditor courses={courses} chaptersByCourse={chaptersByCourse} lockedSubject={lockedSubject} />
       </div>
     </div>
   );

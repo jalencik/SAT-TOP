@@ -1,29 +1,10 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getCurrentUserId } from "@/lib/current-user";
+import { requireRole } from "@/lib/require-role";
 
-// Deliberately NOT a "use server" module. Every export of a "use server" file
-// becomes a callable endpoint, and the last thing that should be reachable
-// from the browser is the guard itself. Kept in its own plain module so
-// src/lib/admin.ts and src/lib/site-content-admin.ts share one definition of
-// "is an admin" rather than drifting apart with a copy each.
-
-/**
- * Re-checks the admin role from the database and returns the caller's id.
- * Throws otherwise.
- *
- * Server actions are reachable directly as endpoints, not only through the
- * /app/admin layout that renders their UI. The layout guard stops a non-admin
- * seeing the screen; this stops them invoking what the screen calls.
- */
+// Thin wrapper kept so existing "developer or owner" call sites
+// (site-content-admin.ts, admin.ts) don't all have to spell out the
+// allowed-roles array. The actual guard lives in @/lib/require-role - see
+// requireRole there for why this is not a "use server" module.
 export async function requireAdmin(): Promise<string> {
-  const userId = await getCurrentUserId();
-  const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", userId)
-    .maybeSingle();
-  if (error) throw error;
-  if (data?.role !== "admin") throw new Error("Admin access required");
+  const { userId } = await requireRole(["developer", "owner"]);
   return userId;
 }

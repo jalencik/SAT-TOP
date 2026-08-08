@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { createCourse, updateCourse, deleteCourse, addChapter, deleteChapter } from "@/lib/courses-admin";
-import type { Course, CourseChapter } from "@/lib/courses";
+import type { Course, CourseChapter, CourseSubject } from "@/lib/courses";
 
 function formatSeconds(total: number): string {
   const h = Math.floor(total / 3600);
@@ -20,9 +20,11 @@ const LABEL = "text-xs text-text-3";
 // them in one place stops the two drifting apart.
 function CourseForm({
   course,
+  lockedSubject,
   onDone,
 }: {
   course?: Course;
+  lockedSubject?: CourseSubject | null;
   onDone?: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -80,15 +82,27 @@ function CourseForm({
           <label className={LABEL} htmlFor={`subject-${course?.id ?? "new"}`}>
             Subject
           </label>
-          <select
-            id={`subject-${course?.id ?? "new"}`}
-            name="subject"
-            defaultValue={course?.subject ?? "math"}
-            className={FIELD}
-          >
-            <option value="math">Math</option>
-            <option value="english">English</option>
-          </select>
+          {lockedSubject ? (
+            <>
+              {/* A mentor's own subject, not editable - enforced again
+                  server-side in courses-admin.ts, this just keeps the form
+                  from offering a choice that would fail anyway. */}
+              <input type="hidden" name="subject" value={lockedSubject} />
+              <p id={`subject-${course?.id ?? "new"}`} className={`${FIELD} flex items-center text-text-2`}>
+                {lockedSubject === "math" ? "Math" : "English"}
+              </p>
+            </>
+          ) : (
+            <select
+              id={`subject-${course?.id ?? "new"}`}
+              name="subject"
+              defaultValue={course?.subject ?? "math"}
+              className={FIELD}
+            >
+              <option value="math">Math</option>
+              <option value="english">English</option>
+            </select>
+          )}
         </div>
         <div>
           <label className={LABEL} htmlFor={`price-${course?.id ?? "new"}`}>
@@ -267,9 +281,11 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
 export function CourseEditor({
   courses,
   chaptersByCourse,
+  lockedSubject,
 }: {
   courses: Course[];
   chaptersByCourse: Record<string, CourseChapter[]>;
+  lockedSubject?: CourseSubject | null;
 }) {
   const [addingNew, setAddingNew] = useState(courses.length === 0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -294,7 +310,7 @@ export function CourseEditor({
         </div>
         {addingNew && (
           <div className="mt-4">
-            <CourseForm onDone={() => setAddingNew(courses.length === 0)} />
+            <CourseForm lockedSubject={lockedSubject} onDone={() => setAddingNew(courses.length === 0)} />
           </div>
         )}
       </div>
@@ -303,7 +319,7 @@ export function CourseEditor({
         {courses.map((course) => (
           <div key={course.id} className="rounded-[2px] border border-divider bg-surface p-5">
             {editingId === course.id ? (
-              <CourseForm course={course} onDone={() => setEditingId(null)} />
+              <CourseForm course={course} lockedSubject={lockedSubject} onDone={() => setEditingId(null)} />
             ) : (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3">

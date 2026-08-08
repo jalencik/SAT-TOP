@@ -1,4 +1,7 @@
+import { notFound } from "next/navigation";
 import { listBugReports, type BugReportUrgency } from "@/lib/admin";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isAdminLevel } from "@/lib/roles";
 import { BugReportStatusSelect } from "@/components/admin/BugReportStatusSelect";
 
 const URGENCY_LABEL: Record<BugReportUrgency, string> = {
@@ -12,7 +15,13 @@ const URGENCY_COLOR: Record<BugReportUrgency, string> = {
   annoying: "text-text-3",
 };
 
+// listBugReports() already throws for non-admins (src/lib/admin.ts), but an
+// uncaught throw renders Next's generic error screen - not the clean
+// notFound() every other admin sub-page gives a wrong-role visitor.
 export default async function AdminBugReportsPage() {
+  const profile = await syncCurrentProfile();
+  if (!isAdminLevel(profile.role)) notFound();
+
   const reports = await listBugReports();
 
   return (

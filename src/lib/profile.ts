@@ -4,20 +4,43 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import type { Role } from "@/lib/roles";
 
 export type Profile = {
   id: string;
   email: string;
   name: string | null;
   avatarUrl: string | null;
-  role: "member" | "admin";
+  role: Role;
   examDate: string | null;
 };
 
+function parseEmailList(envVar: string | undefined): string[] {
+  return (envVar ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 // No Clerk webhook to configure: every /app request upserts the signed-in
-// user's profile row from their current Clerk data. ADMIN_EMAILS (comma
-// separated) promotes matching emails to admin the first time they sync;
-// after that, role changes only happen through the admin accounts table.
+// user's profile row from their current Clerk data.
+//
+// Two env vars bootstrap roles, checked in this order. Their NAMES predate
+// the Developer/Owner split and were deliberately left alone rather than
+// renamed - renaming would mean adding a new var to every worktree's
+// .env.local and to Netlify's production env before the next deploy, for a
+// purely cosmetic gain:
+//   OWNER_EMAILS  grants "developer" (not the "owner" role - see roles.ts).
+//                 Re-asserted on EVERY sync, not just the first. Developer
+//                 is the one role the site owner - who cannot read code or
+//                 debug - must never be able to lock themselves out of by a
+//                 mis-click in the admin panel. To actually change who owns
+//                 the app, edit this env var (locally and on Netlify); the
+//                 admin accounts table cannot override it.
+//   ADMIN_EMAILS  grants "owner" (the second tier: full panel minus
+//                 assigning roles) on the first sync only, same timing as
+//                 before. After that, role changes only happen through the
+//                 admin accounts table, gated to Developer only.
 export async function syncCurrentProfile(): Promise<Profile> {
   // auth() verifies the session token locally - no network. currentUser()
   // fetches the profile from Clerk's API, which is a round trip on EVERY /app
@@ -72,11 +95,12 @@ export async function syncCurrentProfile(): Promise<Profile> {
     .eq("id", user.id)
     .maybeSingle();
 
-  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  const role = existing?.role ?? (adminEmails.includes(email.toLowerCase()) ? "admin" : "member");
+  const ownerEmails = parseEmailList(process.env.OWNER_EMAILS);
+  const adminEmails = parseEmailList(process.env.ADMIN_EMAILS);
+  const lowerEmail = email.toLowerCase();
+  const role: Role = ownerEmails.includes(lowerEmail)
+    ? "developer"
+    : (existing?.role as Role | undefined) ?? (adminEmails.includes(lowerEmail) ? "owner" : "student");
 
   const { data, error } = await supabase
     .from("profiles")

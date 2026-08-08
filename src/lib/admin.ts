@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { requireAdmin } from "@/lib/require-admin";
+import { requireRole } from "@/lib/require-role";
+import type { Role } from "@/lib/roles";
 
 // Every action here is reachable directly as a server-action endpoint, not
 // just through the /app/admin layout's page guard - so each one re-checks the
@@ -15,7 +17,7 @@ export type AdminAccount = {
   id: string;
   email: string;
   name: string | null;
-  role: "member" | "admin";
+  role: Role;
   createdAt: string;
   examDate: string | null;
   answered: number;
@@ -92,10 +94,15 @@ export async function updateAccountDetails(
   revalidatePath("/app/admin/accounts");
 }
 
-export async function setAccountRole(userId: string, role: "member" | "admin"): Promise<void> {
-  const adminId = await requireAdmin();
-  if (userId === adminId && role === "member") {
-    throw new Error("You can't revoke your own admin access.");
+// Rank changes are Developer-only. Not Owner, not either mentor - the
+// person who owns the app decided that ("owner gets everything except
+// assigning roles"), so nobody the accounts table can promote to Owner can
+// ever grant itself or anyone else more access than the Developer gave it
+// in the first place.
+export async function setAccountRole(userId: string, role: Role): Promise<void> {
+  const { userId: developerId } = await requireRole(["developer"]);
+  if (userId === developerId && role !== "developer") {
+    throw new Error("You can't revoke your own developer access.");
   }
   const supabase = createServerSupabaseClient();
   const { error } = await supabase
