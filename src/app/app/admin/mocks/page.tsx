@@ -3,6 +3,7 @@ import { listMocksAdmin } from "@/lib/mocks-admin";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { MockEditor } from "@/components/admin/MockEditor";
+import { BackLink } from "@/components/app/BackLink";
 
 // All four staff roles reach this page - mocks aren't subject-scoped like
 // courses (a single exam covers both R&W and Math), so there's no natural
@@ -16,7 +17,8 @@ export default async function AdminMocksPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Mocks</h1>
+      <BackLink href="/app/admin" label="Admin" />
+      <h1 className="mt-3 font-heading text-2xl text-text">Mocks</h1>
       <p className="mt-1 text-text-2">
         {mocks.length === 0
           ? "No mocks yet."

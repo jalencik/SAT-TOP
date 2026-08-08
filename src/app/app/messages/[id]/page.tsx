@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getThreadMessages, listMyThreads } from "@/lib/support";
 import { MessageThread } from "@/components/support/MessageThread";
+import { BackLink } from "@/components/app/BackLink";
 
 export default async function StudentThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -11,9 +11,7 @@ export default async function StudentThreadPage({ params }: { params: Promise<{ 
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
-      <Link href="/app/messages" className="text-sm text-text-2 hover:text-text">
-        ← All messages
-      </Link>
+      <BackLink href="/app/messages" label="All messages" />
       <h1 className="mt-3 font-heading text-2xl text-text">{thread.topic}</h1>
       <p className="mt-1 mb-6 text-sm text-text-2">
         {thread.status === "open"

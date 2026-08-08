@@ -15,6 +15,7 @@ import {
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole, mentorSubject } from "@/lib/roles";
 import { CourseEditor } from "@/components/admin/CourseEditor";
+import { BackLink } from "@/components/app/BackLink";
 
 // getCourses() is the same public read the /courses page uses - it has no
 // role check of its own, so this page needs one. Every staff role reaches
@@ -57,7 +58,8 @@ export default async function AdminCoursesPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Video courses</h1>
+      <BackLink href="/app/admin" label="Admin" />
+      <h1 className="mt-3 font-heading text-2xl text-text">Video courses</h1>
       <p className="mt-1 text-text-2">
         {courses.length === 0
           ? "No courses yet. Add one, then Publish it when it's ready for the Courses page."

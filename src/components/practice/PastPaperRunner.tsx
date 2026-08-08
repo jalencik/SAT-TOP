@@ -5,6 +5,7 @@ import Link from "next/link";
 import { QuestionBody, type RenderableQuestion } from "@/components/practice/QuestionBody";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
 import type { PastPaperQuestion, PastPaperSectionKind } from "@/lib/past-papers";
+import { BackLink } from "@/components/app/BackLink";
 
 // The Past Papers question runner - a deliberately smaller sibling of
 // QuestionScreen. No timer, no mark-for-review, no exam chrome: this is
@@ -104,9 +105,7 @@ export function PastPaperRunner({
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-5">
       <div className="flex items-center justify-between gap-3">
-        <Link href={backHref} className="text-sm text-text-2 hover:text-text">
-          ← {backLabel}
-        </Link>
+        <BackLink href={backHref} label={backLabel} />
         <span className="text-xs text-text-3">
           {answeredCount} / {questions.length} answered
         </span>

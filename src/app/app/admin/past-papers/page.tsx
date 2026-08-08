@@ -1,5 +1,6 @@
 import { listPastPapersAdmin } from "@/lib/past-papers-admin";
 import { PastPaperEditor } from "@/components/admin/PastPaperEditor";
+import { BackLink } from "@/components/app/BackLink";
 
 export default async function AdminPastPapersPage() {
   const papers = await listPastPapersAdmin();
@@ -10,7 +11,8 @@ export default async function AdminPastPapersPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Past papers</h1>
+      <BackLink href="/app/admin" label="Admin" />
+      <h1 className="mt-3 font-heading text-2xl text-text">Past papers</h1>
       <p className="mt-1 text-text-2">
         {papers.length === 0
           ? "No sittings yet. Add one below and it appears on the student Past Papers page straight away."

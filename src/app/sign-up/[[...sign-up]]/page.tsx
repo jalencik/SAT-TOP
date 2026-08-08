@@ -16,7 +16,10 @@ export default function SignUpPage() {
           <span className="font-heading text-2xl tracking-wide text-text">SAT TOP</span>
         </Link>
 
-        <SignUp signInUrl="/sign-in" fallbackRedirectUrl="/app" />
+        {/* ?auth=signup fires the Changes.pdf item 13 welcome toast - see
+            src/components/app/AuthToast.tsx and the matching comment in
+            src/app/sign-in/[[...sign-in]]/page.tsx. */}
+        <SignUp signInUrl="/sign-in" fallbackRedirectUrl="/app?auth=signup" />
 
         <p className="max-w-xs text-center text-xs text-text-3">
           Your practice history is tied to this account, so use the same one each time.

@@ -10,6 +10,7 @@ import {
 import { getQuizForCourse, getQuizQuestions } from "@/lib/course-quiz";
 import { CourseCover } from "@/components/app/CourseCover";
 import { CourseQuiz } from "@/components/app/CourseQuiz";
+import { BackLink } from "@/components/app/BackLink";
 
 export default async function CourseDetailPage({
   params,
@@ -40,9 +41,7 @@ export default async function CourseDetailPage({
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
-      <Link href="/courses" className="text-sm text-text-2 hover:text-text">
-        ← Courses
-      </Link>
+      <BackLink href="/courses" label="Courses" />
 
       <div className="mt-4 overflow-hidden rounded-[2px] border border-divider bg-surface">
         <CourseCover subject={course.subject} className="h-16" />

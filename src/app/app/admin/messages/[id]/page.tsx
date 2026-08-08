@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getThreadMessages, listAllThreads } from "@/lib/support";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { MessageThread } from "@/components/support/MessageThread";
 import { ThreadStatusSelect } from "@/components/admin/ThreadStatusSelect";
+import { BackLink } from "@/components/app/BackLink";
 
 export default async function AdminThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const profile = await syncCurrentProfile();
@@ -17,9 +17,7 @@ export default async function AdminThreadPage({ params }: { params: Promise<{ id
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
-      <Link href="/app/admin/messages" className="text-sm text-text-2 hover:text-text">
-        ← All conversations
-      </Link>
+      <BackLink href="/app/admin/messages" label="All conversations" />
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div>

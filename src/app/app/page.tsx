@@ -7,6 +7,7 @@ import { StreakCard } from "@/components/app/StreakCard";
 import type { ReactNode } from "react";
 import { SavedIcon, MistakesIcon, TargetIcon } from "@/components/app/icons";
 import { DailySocialPrompt } from "@/components/app/DailySocialPrompt";
+import { AuthToast } from "@/components/app/AuthToast";
 
 function StatLink({
   href,
@@ -47,20 +48,32 @@ function greeting(hourInTashkent: number): string {
   return "Good evening";
 }
 
-export default async function AppHomePage() {
-  const [profile, stats, examDates] = await Promise.all([
+export default async function AppHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ auth?: string }>;
+}) {
+  const [profile, stats, examDates, { auth: authParam }] = await Promise.all([
     syncCurrentProfile(),
     getDashboardStats(),
     listExamDates(),
+    searchParams,
   ]);
   const firstName = profile.name?.split(" ")[0];
   const hour = Number(
     new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Tashkent" }).format(new Date())
   );
+  const authVariant = authParam === "login" || authParam === "signup" ? authParam : null;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <DailySocialPrompt />
+      {/* Never both at once: a student who just signed in gets exactly one
+          "welcome" moment, not a toast immediately followed by a follow-us
+          modal fighting for the same attention - the social prompt still
+          gets its turn on a later visit, same as it would for any other two
+          consecutive days (Changes.pdf item 14's "not both back to back",
+          extended to this new toast too). */}
+      {authVariant ? <AuthToast variant={authVariant} /> : <DailySocialPrompt />}
       <h1 className="font-heading text-2xl text-text">
         {greeting(hour)}
         {firstName ? `, ${firstName}` : ""}

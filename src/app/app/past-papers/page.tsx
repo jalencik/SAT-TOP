@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listPastPaperSections, type PastPaperSectionKind } from "@/lib/past-papers";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
+import { PastPapersList } from "@/components/practice/PastPapersList";
 
 export const metadata = { title: "Past Papers" };
 
@@ -9,22 +10,6 @@ type Tab = PastPaperSectionKind;
 const TABS: { tab: Tab; label: string }[] = [
   { tab: "math", label: "Math" },
   { tab: "rw", label: "Reading & Writing" },
-];
-
-const MONTHS = [
-  "",
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
 ];
 
 export default async function PastPapersPage({
@@ -67,42 +52,14 @@ export default async function PastPapersPage({
         })}
       </div>
 
-      {sections.length > 0 ? (
-        <ul className="mt-6 flex flex-col gap-3">
-          {sections.map((section) => (
-            <li key={section.id}>
-              <Link
-                href={`/app/past-papers/${section.id}`}
-                className="flex items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface p-4 hover:border-input-border"
-              >
-                <span>
-                  <span className="block text-base font-medium text-text">
-                    {MONTHS[section.paper.month]} {section.paper.year}
-                    {section.paper.region !== "USA" && (
-                      <span className="text-text-3"> · {section.paper.region}</span>
-                    )}
-                  </span>
-                  <span className="mt-0.5 block text-sm text-text-2">
-                    {section.section === "math" ? "Math" : "Reading & Writing"} ·{" "}
-                    {section.questionCount} question{section.questionCount === 1 ? "" : "s"}
-                  </span>
-                </span>
-                <span aria-hidden className="shrink-0 text-text-3">
-                  →
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="mt-6 rounded-[2px] border border-divider bg-surface p-8 text-center">
-          <p className="text-sm text-text-2">
-            {activeTab === "rw"
-              ? "No Reading & Writing past papers yet. Math sittings transfer 1:1 to the digital exam and were digitized first — Reading & Writing is next."
-              : "No Math past papers yet. Check back soon."}
-          </p>
-        </div>
-      )}
+      <PastPapersList
+        sections={sections}
+        emptyMessage={
+          activeTab === "rw"
+            ? "No Reading & Writing past papers yet. Math sittings transfer 1:1 to the digital exam and were digitized first — Reading & Writing is next."
+            : "No Math past papers yet. Check back soon."
+        }
+      />
 
       <TrademarkNotice className="mt-6" />
     </div>

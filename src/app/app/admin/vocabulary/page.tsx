@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
+import { BackLink } from "@/components/app/BackLink";
 
 // Placeholder only. There is no admin-facing "vocab bank" data model yet -
 // vocabulary_words is a per-student personal word list (see
@@ -18,9 +18,7 @@ export default async function AdminVocabularyPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <Link href="/app/admin" className="text-sm text-text-2 hover:text-text">
-        ← Admin
-      </Link>
+      <BackLink href="/app/admin" label="Admin" />
 
       <h1 className="mt-3 font-heading text-2xl text-text">Vocabulary</h1>
       <p className="mt-1 text-text-2">Vocab bank management.</p>
