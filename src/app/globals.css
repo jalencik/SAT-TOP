@@ -181,6 +181,29 @@ html {
   }
 }
 
+/* Loading screen: the mountain mark fills from its base toward the peak,
+   via a clip-path rect shrinking down to nothing - literal "fill toward the
+   peak", not a spinner. Runs on the clip wrapper, not the SVG itself, so it
+   composes with the mark's own currentColor/stroke and needs no duplicate
+   path. */
+@keyframes mountain-fill {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.animate-mountain-fill {
+  animation: mountain-fill 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-mountain-fill {
+    animation: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
 /* Question/passage text is not brand typography - build spec: 18px/1.65,
    max ~72 characters per line. Readability over personality inside the
    exam. Covers raw HTML from stem_html/stimulus_html/rationale_html

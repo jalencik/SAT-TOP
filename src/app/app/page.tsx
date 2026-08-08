@@ -6,6 +6,7 @@ import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { StreakCard } from "@/components/app/StreakCard";
 import type { ReactNode } from "react";
 import { SavedIcon, MistakesIcon, TargetIcon } from "@/components/app/icons";
+import { DailySocialPrompt } from "@/components/app/DailySocialPrompt";
 
 function StatLink({
   href,
@@ -59,6 +60,7 @@ export default async function AppHomePage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+      <DailySocialPrompt />
       <h1 className="font-heading text-2xl text-text">
         {greeting(hour)}
         {firstName ? `, ${firstName}` : ""}
