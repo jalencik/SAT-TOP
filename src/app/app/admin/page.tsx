@@ -2,6 +2,7 @@ import Link from "next/link";
 import { listAccounts, listBugReports } from "@/lib/admin";
 import { listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
+import { getCommunityAdminSummary } from "@/lib/community";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isAdminLevel, mentorSubject } from "@/lib/roles";
 import { listPastPapersAdmin } from "@/lib/past-papers-admin";
@@ -18,13 +19,14 @@ export default async function AdminOverviewPage() {
   const admin = isAdminLevel(profile.role);
   const subject = mentorSubject(profile.role);
 
-  const [accounts, reports, threads, courses, pastPapers, mocks] = await Promise.all([
+  const [accounts, reports, threads, courses, pastPapers, mocks, community] = await Promise.all([
     listAccounts(),
     listBugReports(),
     listAllThreads(),
     getCourses(subject ?? undefined),
     listPastPapersAdmin(),
     listMocksAdmin(),
+    getCommunityAdminSummary(),
   ]);
   const pastPaperQuestionCount = pastPapers.reduce(
     (sum, p) => sum + p.sections.reduce((s, sec) => s + sec.questions.length, 0),
@@ -98,6 +100,12 @@ export default async function AdminOverviewPage() {
           title="Mocks"
           value={mocks.length}
           note={`${publishedMocks} published`}
+        />
+        <Card
+          href="/app/admin/community"
+          title="Community"
+          value={community.totalMessages}
+          note={`${community.blockedCount} blocked`}
         />
         <Card
           href="/app/admin/vocabulary"

@@ -179,6 +179,20 @@ export function ProfileIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+// Two-person silhouette - distinct from the single-speech-bubble MessageIcon
+// (1:1 support threads) and single-person ProfileIcon, since Community is
+// the one nav item that means "everyone, in one room."
+export function CommunityIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="9" cy="9" r="3.2" />
+      <path d="M3.2 19.4c1.1-3.4 3.5-5 5.8-5s4.7 1.6 5.8 5" />
+      <path d="M14.8 5.3a3 3 0 0 1 0 5.9" />
+      <path d="M16.6 14.6c1.8.6 3 2.1 3.6 4.6" />
+    </svg>
+  );
+}
+
 export function ChevronsLeftIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>
