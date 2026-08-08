@@ -27,7 +27,12 @@ export default function SignInPage() {
             same form silently detects new vs. existing email instead. The
             owner explicitly asked for the classic switch link, which needs
             separate sign-in/sign-up routes pointing at each other instead. */}
-        <SignIn signUpUrl="/sign-up" fallbackRedirectUrl="/app" />
+        {/* ?auth=login only fires the Changes.pdf item 13 welcome toast on the
+            landing dashboard itself - see src/components/app/AuthToast.tsx.
+            fallbackRedirectUrl (not forceRedirectUrl) so a student who was
+            bounced here from a deep link, e.g. /sign-in?redirect_url=/app/mistakes,
+            still lands back on that page rather than always at /app. */}
+        <SignIn signUpUrl="/sign-up" fallbackRedirectUrl="/app?auth=login" />
 
         {/* Clerk's own footerAction switch link renders correctly on the
             SignUp side (confirmed live: "Already have an account? Sign in"

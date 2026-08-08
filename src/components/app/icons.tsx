@@ -205,6 +205,14 @@ export function TelegramIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function CheckIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 12.5 9.5 17 19 7" />
+    </svg>
+  );
+}
+
 export function MountainIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>

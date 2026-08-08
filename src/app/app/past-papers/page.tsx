@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listPastPaperSections, type PastPaperSectionKind } from "@/lib/past-papers";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
+import { PastPapersList } from "@/components/practice/PastPapersList";
 
 export const metadata = { title: "Past Papers" };
 
@@ -9,22 +10,6 @@ type Tab = PastPaperSectionKind;
 const TABS: { tab: Tab; label: string }[] = [
   { tab: "math", label: "Math" },
   { tab: "rw", label: "Reading & Writing" },
-];
-
-const MONTHS = [
-  "",
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
 ];
 
 export default async function PastPapersPage({

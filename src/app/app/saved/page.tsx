@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSavedQuestions, type QuestionListItem } from "@/lib/practice-session";
 import { QuestionListCard } from "@/components/practice/QuestionListCard";
 import { SavedIcon } from "@/components/app/icons";
+import { BackLink } from "@/components/app/BackLink";
 
 type DomainGroup = { domain: string; entries: { item: QuestionListItem; index: number }[] };
 
@@ -33,9 +34,7 @@ export default async function SavedPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <Link href="/app" className="inline-flex min-h-11 items-center text-sm text-text-2 hover:text-text">
-        ← Back
-      </Link>
+      <BackLink href="/app" />
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
