@@ -88,11 +88,6 @@ export function buildEmbedUrl(videoId: string, startTimeSec: number): string {
   return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
 }
 
-export function buildEnrollUrl(course: Pick<Course, "title">): string {
-  const message = `Salom! "${course.title}" kursiga yozilmoqchiman.`;
-  return `https://t.me/SAT_Top_admin?text=${encodeURIComponent(message)}`;
-}
-
 export type CourseChapter = {
   id: string;
   label: string;

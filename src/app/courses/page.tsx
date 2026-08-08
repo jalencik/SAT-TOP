@@ -1,11 +1,5 @@
 import Link from "next/link";
-import {
-  buildEnrollUrl,
-  formatPrice,
-  getCourses,
-  type Course,
-  type CourseSubject,
-} from "@/lib/courses";
+import { formatPrice, getCourses, type Course, type CourseSubject } from "@/lib/courses";
 import { CourseCover } from "@/components/app/CourseCover";
 
 // Without this the page inherited the site-wide default, so every browser tab
@@ -41,7 +35,7 @@ export default async function CoursesPage({
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
       <h1 className="font-heading text-2xl text-text">Courses</h1>
       <p className="mt-1 text-sm text-text-2">
-        Recorded lessons from real SAT TOP teachers. Enroll through Telegram — no card, no checkout.
+        Recorded lessons from real SAT TOP teachers. Watch right here on the site.
       </p>
 
       <div className="mt-6 flex gap-2 border-b border-divider" role="tablist">
@@ -99,14 +93,12 @@ function CourseCard({ course }: { course: Course }) {
             <span className="font-heading text-lg text-text">
               {course.price === 0 ? "Free" : formatPrice(course.price, course.currency)}
             </span>
-            <a
-              href={buildEnrollUrl(course)}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href={`/courses/${course.id}`}
               className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent transition-[filter] hover:brightness-110"
             >
-              Enroll
-            </a>
+              Watch
+            </Link>
           </div>
         </div>
       </div>

@@ -2,8 +2,6 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
   buildEmbedUrl,
-  buildEnrollUrl,
-  formatPrice,
   getChaptersForCourse,
   getCourseById,
   getResourcesForCourse,
@@ -109,20 +107,6 @@ export default async function CourseDetailPage({
           </ul>
         </div>
       )}
-
-      <div className="mt-6 flex items-center justify-between gap-3 border-t border-divider pt-4">
-        <span className="font-heading text-lg text-text">
-          {course.price === 0 ? "Free" : formatPrice(course.price, course.currency)}
-        </span>
-        <a
-          href={buildEnrollUrl(course)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent transition-[filter] hover:brightness-110"
-        >
-          Enroll
-        </a>
-      </div>
     </main>
   );
 }
