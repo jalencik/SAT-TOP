@@ -226,6 +226,8 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
             total: 0,
             ebrw: 0,
             math: 0,
+            fromScore: 0,
+            prepMonths: 0,
             story: "",
           },
         ])
@@ -348,6 +350,27 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
               <NumberInput
                 value={student.math}
                 onChange={(math) => setStudents(replaceAt(students, i, { math }))}
+              />
+            </Field>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Score before prep"
+              hint="Leave 0 to hide the improvement badge."
+            >
+              <NumberInput
+                value={student.fromScore}
+                onChange={(fromScore) =>
+                  setStudents(replaceAt(students, i, { fromScore }))
+                }
+              />
+            </Field>
+            <Field label="Months of prep" hint="Leave 0 to hide the prep badge.">
+              <NumberInput
+                value={student.prepMonths}
+                onChange={(prepMonths) =>
+                  setStudents(replaceAt(students, i, { prepMonths }))
+                }
               />
             </Field>
           </div>
