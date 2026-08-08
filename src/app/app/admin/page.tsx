@@ -1,18 +1,16 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { listAccounts, listBugReports } from "@/lib/admin";
 import { listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
 import { syncCurrentProfile } from "@/lib/profile";
-import { isAdminLevel } from "@/lib/roles";
+import { isAdminLevel, mentorSubject } from "@/lib/roles";
 
-// Math Mentor and English Mentor only have one admin-panel surface -
-// Messages - so this overview (accounts, bug reports, courses) would just
-// throw on listAccounts()/listBugReports() for them. Send them straight to
-// the one screen they can use instead of a dashboard with three dead cards.
 export default async function AdminOverviewPage() {
   const profile = await syncCurrentProfile();
-  if (!isAdminLevel(profile.role)) redirect("/app/admin/messages");
+
+  if (!isAdminLevel(profile.role)) {
+    return <MentorOverview subject={mentorSubject(profile.role)} />;
+  }
 
   const [accounts, reports, threads, courses] = await Promise.all([
     listAccounts(),
@@ -73,6 +71,42 @@ export default async function AdminOverviewPage() {
           title="Video courses"
           value={courses.length}
           note={courses.length === 0 ? "none published yet" : "on the Courses page"}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Math Mentor and English Mentor: a scoped dashboard, not the full one above.
+// listAccounts()/listBugReports() would throw for them (Developer/Owner
+// only), and the landing-page editor is off limits entirely ("they should
+// not be able to change landing page info" - the owner's own words) - so
+// this shows only the two surfaces a mentor actually has: their own
+// subject's courses, and the shared Messages inbox.
+async function MentorOverview({ subject }: { subject: "math" | "english" | null }) {
+  const [threads, courses] = await Promise.all([listAllThreads(), getCourses(subject ?? undefined)]);
+  const openThreads = threads.filter((t) => t.status === "open").length;
+
+  return (
+    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+      <h1 className="font-heading text-2xl text-text">Admin</h1>
+      <p className="mt-1 text-text-2">
+        Manage your {subject === "english" ? "English" : "Math"} courses and answer student messages.
+      </p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <Card
+          href="/app/admin/courses"
+          title={`${subject === "english" ? "English" : "Math"} courses`}
+          value={courses.length}
+          note={courses.length === 0 ? "none published yet" : "on the Courses page"}
+        />
+        <Card
+          href="/app/admin/messages"
+          title="Messages"
+          value={openThreads}
+          note={`open of ${threads.length}`}
+          highlight={openThreads > 0}
         />
       </div>
     </div>

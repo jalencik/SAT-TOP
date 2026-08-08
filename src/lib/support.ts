@@ -11,8 +11,8 @@ import { ROLE_LABELS, type Role } from "@/lib/roles";
 // (available courses, lesson quality, website feedback, free consultation)
 // don't split by subject, so there is nothing to route a Math Mentor's
 // thread away from an English Mentor's. All four can see and reply to any
-// thread; only Owner/Admin get the rest of the admin panel.
-const STAFF_ROLES: Role[] = ["owner", "admin", "math_mentor", "english_mentor"];
+// thread; only Developer/Owner get the rest of the admin panel.
+const STAFF_ROLES: Role[] = ["developer", "owner", "math_mentor", "english_mentor"];
 
 export type SupportMessage = {
   id: string;
@@ -161,7 +161,7 @@ export async function getThreadMessages(threadId: string): Promise<SupportMessag
     id: m.id,
     body: m.body,
     fromAdmin: m.from_admin,
-    senderRoleLabel: m.from_admin ? ROLE_LABELS[roleById.get(m.author_id as string) ?? "admin"] : null,
+    senderRoleLabel: m.from_admin ? ROLE_LABELS[roleById.get(m.author_id as string) ?? "owner"] : null,
     createdAt: m.created_at,
   }));
 }

@@ -12,7 +12,7 @@ function shortDate(iso: string | null): string {
 // canEditRole is passed down from the Accounts page rather than re-derived
 // here, because the real gate is setAccountRole re-checking the caller's
 // role server-side (src/lib/admin.ts) - this only decides whether to render
-// a control that would fail anyway for anyone who isn't the Owner.
+// a control that would fail anyway for anyone who isn't the Developer.
 export function AccountRow({ account, canEditRole }: { account: AdminAccount; canEditRole: boolean }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(account.name ?? "");
@@ -79,7 +79,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
           ) : (
             <span
               className={`rounded-[2px] border px-2 py-0.5 text-xs ${
-                account.role === "owner" || account.role === "admin"
+                account.role === "developer" || account.role === "owner"
                   ? "border-yellow text-yellow"
                   : "border-divider text-text-3"
               }`}

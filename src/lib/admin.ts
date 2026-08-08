@@ -94,14 +94,15 @@ export async function updateAccountDetails(
   revalidatePath("/app/admin/accounts");
 }
 
-// Rank changes are Owner-only. Not Admin, not either mentor - the person who
-// owns the app decided that, so an Admin (which the accounts table can hand
-// to anyone) can never grant itself or anyone else more access than the
-// Owner gave it in the first place.
+// Rank changes are Developer-only. Not Owner, not either mentor - the
+// person who owns the app decided that ("owner gets everything except
+// assigning roles"), so nobody the accounts table can promote to Owner can
+// ever grant itself or anyone else more access than the Developer gave it
+// in the first place.
 export async function setAccountRole(userId: string, role: Role): Promise<void> {
-  const { userId: ownerId } = await requireRole(["owner"]);
-  if (userId === ownerId && role !== "owner") {
-    throw new Error("You can't revoke your own owner access.");
+  const { userId: developerId } = await requireRole(["developer"]);
+  if (userId === developerId && role !== "developer") {
+    throw new Error("You can't revoke your own developer access.");
   }
   const supabase = createServerSupabaseClient();
   const { error } = await supabase

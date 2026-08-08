@@ -1,21 +1,24 @@
 import { notFound } from "next/navigation";
 import { listAccounts } from "@/lib/admin";
 import { syncCurrentProfile } from "@/lib/profile";
-import { isAdminLevel } from "@/lib/roles";
+import { isAdminLevel, isDeveloper, isStaffRole } from "@/lib/roles";
 import { AccountRow } from "@/components/admin/AccountRow";
 
-// Owner/Admin only - Math Mentor and English Mentor land in /app/admin/messages
-// instead (see src/app/app/admin/layout.tsx, which lets all staff roles into
-// /app/admin but leaves each sub-page to gate itself, same as every other
-// admin action in this codebase).
+// Developer/Owner only - Math Mentor and English Mentor land in
+// /app/admin/messages or /app/admin/courses instead (see
+// src/app/app/admin/layout.tsx, which lets all staff roles into /app/admin
+// but leaves each sub-page to gate itself, same as every other admin action
+// in this codebase). Account management touches every student's data and
+// every staff member's rank, so it stays out of a mentor's subject scope
+// entirely.
 export default async function AdminAccountsPage() {
   const profile = await syncCurrentProfile();
   if (!isAdminLevel(profile.role)) notFound();
 
   const accounts = await listAccounts();
-  const staff = accounts.filter((a) => isAdminLevel(a.role)).length;
+  const staff = accounts.filter((a) => isStaffRole(a.role)).length;
   const active = accounts.filter((a) => a.answered > 0).length;
-  const canEditRole = profile.role === "owner";
+  const canEditRole = isDeveloper(profile.role);
 
   return (
     <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
@@ -24,7 +27,7 @@ export default async function AdminAccountsPage() {
         {accounts.length} registered · {active} have started practicing · {staff} staff
       </p>
       {!canEditRole && (
-        <p className="mt-1 text-xs text-text-3">Only the Developer/Owner account can change a role.</p>
+        <p className="mt-1 text-xs text-text-3">Only the Developer account can change a role.</p>
       )}
 
       <div className="mt-6 flex flex-col gap-3">

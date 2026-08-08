@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireRole } from "@/lib/require-role";
+import { mentorSubject, ROLE_LABELS } from "@/lib/roles";
+import { getCourseById, type CourseSubject } from "@/lib/courses";
 
 // Admin write path for video courses. Kept out of courses.ts because that file
 // is imported by public pages: everything here must be admin-only, and mixing
@@ -10,8 +12,19 @@ import { requireAdmin } from "@/lib/require-admin";
 //
 // Every action re-checks the role itself. A server action is a public endpoint
 // once a client component imports it - the /app/admin layout guard does not
-// protect it. Owner/Admin only - Math Mentor and English Mentor get Messages,
-// not course management (see src/lib/roles.ts).
+// protect it. Developer/Owner may touch any subject; Math Mentor and English
+// Mentor may only touch courses in their own subject ("they should only be
+// able to touch only thier subject section on avaible courses admin panel
+// section" - the owner's own words). Site content (the landing page) stays
+// Developer/Owner only - see site-content-admin.ts, unchanged.
+async function requireCourseAccess(subject: CourseSubject): Promise<string> {
+  const { userId, role } = await requireRole(["developer", "owner", "math_mentor", "english_mentor"]);
+  const restrictedTo = mentorSubject(role);
+  if (restrictedTo && restrictedTo !== subject) {
+    throw new Error(`${ROLE_LABELS[role]} can only manage ${restrictedTo} courses.`);
+  }
+  return userId;
+}
 
 // YouTube ids are 11 characters. Admins paste full watch/share URLs far more
 // often than bare ids, so accept either and extract rather than silently
@@ -66,9 +79,9 @@ function readCourseForm(formData: FormData): CourseInput {
 }
 
 export async function createCourse(formData: FormData): Promise<void> {
-  await requireAdmin();
   const input = readCourseForm(formData);
   if (!input.title || !input.teacherName) throw new Error("Title and teacher are required.");
+  await requireCourseAccess(input.subject);
 
   const videoId = await extractYouTubeId(input.videoUrlOrId);
   if (!videoId) throw new Error("Enter a valid YouTube link or 11-character video id.");
@@ -90,11 +103,18 @@ export async function createCourse(formData: FormData): Promise<void> {
 }
 
 export async function updateCourse(formData: FormData): Promise<void> {
-  await requireAdmin();
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Missing course id.");
   const input = readCourseForm(formData);
   if (!input.title || !input.teacherName) throw new Error("Title and teacher are required.");
+
+  // Check both ends of the change: a mentor may not reach into the other
+  // subject to edit an existing course, and may not use this form to move a
+  // course they DO own into the subject they don't.
+  const existing = await getCourseById(id);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+  await requireCourseAccess(input.subject);
 
   const videoId = await extractYouTubeId(input.videoUrlOrId);
   if (!videoId) throw new Error("Enter a valid YouTube link or 11-character video id.");
@@ -120,7 +140,10 @@ export async function updateCourse(formData: FormData): Promise<void> {
 }
 
 export async function deleteCourse(id: string): Promise<void> {
-  await requireAdmin();
+  const existing = await getCourseById(id);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
   const supabase = createServerSupabaseClient();
   // Chapters first: course_chapters.course_id has no ON DELETE CASCADE, so
   // deleting the course alone would either fail the constraint or orphan them.
@@ -134,11 +157,14 @@ export async function deleteCourse(id: string): Promise<void> {
 }
 
 export async function addChapter(formData: FormData): Promise<void> {
-  await requireAdmin();
   const courseId = String(formData.get("courseId") ?? "");
   const label = String(formData.get("label") ?? "").trim();
   const startTime = String(formData.get("startTime") ?? "0").trim();
   if (!courseId || !label) throw new Error("Chapter needs a course and a label.");
+
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
 
   const supabase = createServerSupabaseClient();
   const startTimeSec = await parseTimestamp(startTime);
@@ -158,7 +184,10 @@ export async function addChapter(formData: FormData): Promise<void> {
 }
 
 export async function deleteChapter(id: string, courseId: string): Promise<void> {
-  await requireAdmin();
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("course_chapters").delete().eq("id", id);
   if (error) throw error;
