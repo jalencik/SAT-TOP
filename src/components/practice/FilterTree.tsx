@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+// Type-only: erased at compile time, so importing from practice.ts (a
+// server-only module - it talks to Supabase) here is safe.
 import type { DomainGroup, Section } from "@/lib/practice";
+// Value imports must come from the dependency-free practice-filters module,
+// not practice.ts - that one pulls in the server-only Supabase client, which
+// cannot be bundled into this client component. See practice-filters.ts.
+import { countMatching, sumMatrices, type SkillMatrix, type Difficulty } from "@/lib/practice-filters";
 import { countFilteredQuestions } from "@/lib/practice-session";
 
 const DIFFICULTIES = [
@@ -43,6 +49,70 @@ function sessionSizeOf(length: string): number {
 // short enough that the number feels like it answers the tap.
 const COUNT_DEBOUNCE_MS = 250;
 
+type SortMode = "az" | "hardest" | "recent" | "missed";
+
+const SORTS: { value: SortMode; label: string }[] = [
+  { value: "az", label: "A–Z" },
+  { value: "hardest", label: "Hardest first" },
+  { value: "recent", label: "Recently practiced" },
+  { value: "missed", label: "Most missed" },
+];
+
+const DIFFICULTY_WEIGHT: Record<Difficulty, number> = { E: 1, M: 2, H: 3 };
+
+// Average difficulty weight of the skill's own questions (E=1, M=2, H=3) -
+// used only to order "Hardest first", never displayed as a number.
+function hardnessScore(m: SkillMatrix): number {
+  let weighted = 0;
+  let total = 0;
+  (Object.keys(m) as Difficulty[]).forEach((d) => {
+    const row = m[d];
+    const count =
+      row.unanswered.marked +
+      row.unanswered.unmarked +
+      row.correct.marked +
+      row.correct.unmarked +
+      row.incorrect.marked +
+      row.incorrect.unmarked;
+    weighted += count * DIFFICULTY_WEIGHT[d];
+    total += count;
+  });
+  return total === 0 ? 0 : weighted / total;
+}
+
+function sortSkills(skills: DomainGroup["skills"], mode: SortMode): DomainGroup["skills"] {
+  const arr = [...skills];
+  switch (mode) {
+    case "hardest":
+      return arr.sort((a, b) => hardnessScore(b.matrix) - hardnessScore(a.matrix) || a.skill.localeCompare(b.skill));
+    case "recent":
+      return arr.sort((a, b) => {
+        if (!a.lastPracticedAt && !b.lastPracticedAt) return a.skill.localeCompare(b.skill);
+        if (!a.lastPracticedAt) return 1;
+        if (!b.lastPracticedAt) return -1;
+        return b.lastPracticedAt.localeCompare(a.lastPracticedAt);
+      });
+    case "missed":
+      return arr.sort((a, b) => b.incorrectCount - a.incorrectCount || a.skill.localeCompare(b.skill));
+    case "az":
+    default:
+      return arr.sort((a, b) => a.skill.localeCompare(b.skill));
+  }
+}
+
+function relativeTime(iso: string): string {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days}d ago`;
+  if (days < 35) return `${Math.floor(days / 7)}w ago`;
+  return `${Math.floor(days / 30)}mo ago`;
+}
+
+function countLabel(n: number, singular: string, plural: string): string {
+  return `${n.toLocaleString("en-US")} ${n === 1 ? singular : plural}`;
+}
+
 export function FilterTree({ section, domains }: { section: Section; domains: DomainGroup[] }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -50,15 +120,52 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
   const [difficulties, setDifficulties] = useState<Set<string>>(new Set());
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
   const [sessionLength, setSessionLength] = useState<string>(DEFAULT_SESSION_LENGTH);
+  const [sortMode, setSortMode] = useState<SortMode>("az");
 
-  // How many questions the CURRENT filter matches, counted by the server.
+  const difficultyArray = [...difficulties];
+  const hasAnsweredStatusSelected = statuses.has("correct") || statuses.has("incorrect") || statuses.has("marked");
+  // A plain Start with no status chip picked mirrors the practice route's own
+  // default (see the excludeAnswered guard in
+  // src/app/app/question-bank/[section]/practice/page.tsx): it serves fresh
+  // questions, not a replay of ones already answered. So an empty selection
+  // counts as "unanswered" here too, rather than "every status".
+  const effectiveStatuses = hasAnsweredStatusSelected ? [...statuses] : ["unanswered"];
+  const isDefaultView = difficulties.size === 0 && statuses.size === 0;
+
+  // Instant, client-computed counts (from the matrices getFilterTree already
+  // fetched) drive every number EXCEPT the Start button below - domain rows,
+  // skill rows, and the difficulty/status chip labels update the moment a
+  // chip is tapped, with no round trip. countMatching uses the identical
+  // OR-across-statuses logic the server uses, so these numbers and the
+  // server-verified Start count converge to the same value; they just don't
+  // both wait 250ms to get there.
+  const allSkills = domains.flatMap((d) => d.skills);
+  const skillsInPool = selectedSkills.size === 0 ? allSkills : allSkills.filter((sk) => selectedSkills.has(sk.skill));
+  const poolMatrix = sumMatrices(skillsInPool.map((sk) => sk.matrix));
+
+  const freshCount = countMatching(poolMatrix, difficultyArray, effectiveStatuses);
+  // The practice route falls back to reusing already-answered questions only
+  // when NO status filter was chosen at all and nothing fresh is left -
+  // matched here so the summary line's "ready to practice" framing agrees
+  // with what Start will actually do for a fully-mastered skill set.
+  const fallbackCount = statuses.size === 0 ? countMatching(poolMatrix, difficultyArray, []) : 0;
+  const willReuseAnswered = statuses.size === 0 && freshCount === 0 && fallbackCount > 0;
+  const summaryCount = willReuseAnswered ? fallbackCount : freshCount;
+
+  // The Start button's own count and disabled-state stay server-verified
+  // (debounced), not the client matrix above - this is the number that makes
+  // an explicit promise about what pressing the button does, and it used to
+  // drift from what the session actually drew (see the historical note
+  // below). The informational counts elsewhere are fine to be instant and
+  // approximate for 250ms; this one isn't.
   //
-  // This used to be a sum of the selected skills' totals, computed here in the
-  // browser. That number ignored the difficulty and status chips completely, so
-  // pressing Easy or Incorrect left it sitting at 1,697 and the filters looked
-  // dead - and it ignored session length too, so the button promised 1,697
-  // questions and then started a session of 25. It is now the same count, from
-  // the same code path, as the pool the session is actually drawn from.
+  // This used to be a sum of the selected skills' totals, computed here in
+  // the browser. That number ignored the difficulty and status chips
+  // completely, so pressing Easy or Incorrect left it sitting at 1,697 and
+  // the filters looked dead - and it ignored session length too, so the
+  // button promised 1,697 questions and then started a session of 25. It is
+  // now the same count, from the same code path, as the pool the session is
+  // actually drawn from.
   //
   // Tagged with the filterKey it was counted FOR, rather than paired with a
   // separate `counting` boolean set synchronously in the effect below -
@@ -180,29 +287,78 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
 
   return (
     <div>
-      <div className="mt-6 flex flex-col gap-2">
+      <div className="mt-6 flex flex-col gap-1">
+        <p className="text-sm text-text-2">
+          <span className="font-medium text-text">{summaryCount.toLocaleString("en-US")}</span>{" "}
+          {isDefaultView ? "unanswered question" : "question"}
+          {summaryCount === 1 ? "" : "s"} {isDefaultView ? "ready to practice" : "match your filters"}
+        </p>
+        {willReuseAnswered && (
+          <p className="text-xs text-text-3">You&apos;ve answered every question here - Start will let you try them again.</p>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {SORTS.map((s) => (
+          <button
+            key={s.value}
+            type="button"
+            onClick={() => setSortMode(s.value)}
+            aria-pressed={sortMode === s.value}
+            className={`flex min-h-11 items-center rounded-[2px] border px-3 text-xs ${
+              sortMode === s.value ? "border-blue bg-blue/10 text-text" : "border-divider text-text-2"
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-col gap-2">
         {domains.map((group) => {
           const isOpen = expanded.has(group.domain);
+          const domainMatrix = sumMatrices(group.skills.map((sk) => sk.matrix));
+          const domainCount = countMatching(domainMatrix, difficultyArray, effectiveStatuses);
+          const domainEmpty = !isDefaultView && domainCount === 0;
+          const sortedSkills = sortSkills(group.skills, sortMode);
+
           return (
-            <div key={group.domain} className="rounded-[2px] border border-divider bg-surface">
+            <div
+              key={group.domain}
+              className={`rounded-[2px] border border-divider bg-surface ${domainEmpty ? "opacity-50" : ""}`}
+            >
               <button
                 type="button"
                 onClick={() => toggleDomain(group.domain)}
-                className="flex min-h-11 w-full items-center justify-between px-4 text-left"
+                className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2 text-left"
               >
-                <span className="font-medium text-text">{group.domain}</span>
-                <span className={`text-text-3 transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="font-medium text-text">{group.domain}</span>
+                  <span className="whitespace-nowrap text-xs text-text-3">
+                    {countLabel(domainCount, isDefaultView ? "unanswered" : "match", isDefaultView ? "unanswered" : "matches")}
+                  </span>
+                </span>
+                <span className={`shrink-0 text-text-3 transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
               </button>
               {isOpen && (
                 <ul className="flex flex-col gap-1 border-t border-divider px-2 py-2">
-                  {group.skills.map((skill) => {
+                  {sortedSkills.map((skill) => {
                     const checked = selectedSkills.has(skill.skill);
+                    const skillCount = countMatching(skill.matrix, difficultyArray, effectiveStatuses);
+                    const skillEmpty = !isDefaultView && skillCount === 0;
+                    // At most one trailing badge plus the count, so a long
+                    // skill name never gets squeezed off a 375px row: the
+                    // active sort's own badge takes the coverage percent's
+                    // place rather than sitting alongside it.
+                    const showPercent = isDefaultView && (sortMode === "az" || sortMode === "hardest") && skill.solvedPercent !== null;
                     return (
                       <li key={skill.skill}>
                         <button
                           type="button"
                           onClick={() => toggleSkill(skill.skill)}
-                          className="flex min-h-11 w-full items-center gap-3 rounded-[2px] px-2 text-left hover:bg-canvas"
+                          className={`flex min-h-11 w-full items-center gap-2 rounded-[2px] px-2 text-left hover:bg-canvas ${
+                            skillEmpty ? "opacity-50" : ""
+                          }`}
                         >
                           <span
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border ${
@@ -211,15 +367,22 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                           >
                             {checked && <span className="text-xs text-text">✓</span>}
                           </span>
-                          <span className="flex-1 text-sm text-text">{skill.skill}</span>
-                          <span className="text-xs text-text-3">
-                            {skill.solved} of {skill.total}
+                          <span className="min-w-0 flex-1 text-sm text-text">{skill.skill}</span>
+                          {sortMode === "missed" && skill.incorrectCount > 0 && (
+                            <span className="shrink-0 rounded-[2px] border border-red/40 bg-red/10 px-1.5 py-0.5 text-[10px] whitespace-nowrap text-red">
+                              {skill.incorrectCount} incorrect
+                            </span>
+                          )}
+                          {sortMode === "recent" && (
+                            <span className="shrink-0 text-[10px] whitespace-nowrap text-text-3">
+                              {skill.lastPracticedAt ? relativeTime(skill.lastPracticedAt) : "Not started"}
+                            </span>
+                          )}
+                          <span className="shrink-0 text-right text-xs text-text-3">
+                            {countLabel(skillCount, isDefaultView ? "unanswered" : "match", isDefaultView ? "unanswered" : "matches")}
                           </span>
-                          {/* Coverage, not accuracy - see the note on the
-                              dashboard. percentColor would paint a beginner's
-                              every skill row red for not having got to them. */}
-                          {skill.solvedPercent !== null && (
-                            <span className="w-10 text-right text-xs font-medium text-text-2">
+                          {showPercent && (
+                            <span className="w-10 shrink-0 text-right text-xs font-medium text-text-2">
                               {skill.solvedPercent}%
                             </span>
                           )}
@@ -237,28 +400,34 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
       <div className="mt-6 flex flex-col gap-4 rounded-[2px] border border-divider bg-surface p-4">
         <div>
           <p className="mb-2 text-sm text-text-2">Difficulty</p>
-          <div className="flex gap-2">
-            {DIFFICULTIES.map((d) => (
-              <FilterChip
-                key={d.value}
-                label={d.label}
-                active={difficulties.has(d.value)}
-                onClick={() => toggleSet(difficulties, setDifficulties, d.value)}
-              />
-            ))}
+          <div className="flex flex-wrap gap-2">
+            {DIFFICULTIES.map((d) => {
+              const count = countMatching(poolMatrix, [d.value], effectiveStatuses);
+              return (
+                <FilterChip
+                  key={d.value}
+                  label={`${d.label} (${count.toLocaleString("en-US")})`}
+                  active={difficulties.has(d.value)}
+                  onClick={() => toggleSet(difficulties, setDifficulties, d.value)}
+                />
+              );
+            })}
           </div>
         </div>
         <div>
           <p className="mb-2 text-sm text-text-2">Status</p>
           <div className="flex flex-wrap gap-2">
-            {STATUSES.map((s) => (
-              <FilterChip
-                key={s.value}
-                label={s.label}
-                active={statuses.has(s.value)}
-                onClick={() => toggleSet(statuses, setStatuses, s.value)}
-              />
-            ))}
+            {STATUSES.map((s) => {
+              const count = countMatching(poolMatrix, difficultyArray, [s.value]);
+              return (
+                <FilterChip
+                  key={s.value}
+                  label={`${s.label} (${count.toLocaleString("en-US")})`}
+                  active={statuses.has(s.value)}
+                  onClick={() => toggleSet(statuses, setStatuses, s.value)}
+                />
+              );
+            })}
           </div>
         </div>
 
@@ -319,9 +488,9 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
           <button
             type="button"
             onClick={handleStart}
-            // Disabled only when the filter genuinely matches nothing. The old
-            // condition could never fire: it tested a sum of skill totals, which
-            // is non-zero whenever the section has any questions at all.
+            // Disabled only when the server has confirmed the filter matches
+            // nothing. Never disabled on the client's own instant count -
+            // that one is deliberately approximate for 250ms (see above).
             disabled={currentTotal === 0}
             className="flex min-h-11 shrink-0 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
           >
