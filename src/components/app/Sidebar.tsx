@@ -27,11 +27,16 @@ type NavItem = {
   icon: (props: { className?: string }) => ReactNode;
   comingSoon?: boolean;
   onClick?: () => void;
+  badge?: number;
 };
 
 type Group = { title: string; items: NavItem[] };
 
-function buildGroups(opts: { onBugReport: () => void; onContactSupport: () => void }): Group[] {
+function buildGroups(opts: {
+  onBugReport: () => void;
+  onContactSupport: () => void;
+  unreadMessages: number;
+}): Group[] {
   return [
     {
       title: "Practice",
@@ -54,7 +59,7 @@ function buildGroups(opts: { onBugReport: () => void; onContactSupport: () => vo
     {
       title: "Settings",
       items: [
-        { label: "Messages", href: "/app/messages", icon: MessageIcon },
+        { label: "Messages", href: "/app/messages", icon: MessageIcon, badge: opts.unreadMessages || undefined },
         { label: "Bug report", icon: BugIcon, onClick: opts.onBugReport },
         { label: "Contact support", icon: MessageIcon, onClick: opts.onContactSupport },
       ],
@@ -70,17 +75,19 @@ export function Sidebar({
   isStaff,
   profileName,
   roleLabel,
+  unreadMessages = 0,
   onBugReport,
   onContactSupport,
 }: {
   isStaff: boolean;
   profileName: string;
   roleLabel: string;
+  unreadMessages?: number;
   onBugReport: () => void;
   onContactSupport: () => void;
 }) {
   const pathname = usePathname();
-  const groups = buildGroups({ onBugReport, onContactSupport });
+  const groups = buildGroups({ onBugReport, onContactSupport, unreadMessages });
   const [collapsed, setCollapsed] = useState(false);
   const [socialOpen, setSocialOpen] = useState(false);
 
@@ -239,10 +246,23 @@ function SidebarLink({
   const Icon = item.icon;
   const content = (
     <>
-      <Icon className={active ? "text-blue" : "text-text-3"} />
+      <span className="relative">
+        <Icon className={active ? "text-blue" : "text-text-3"} />
+        {collapsed && !!item.badge && (
+          <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red" aria-hidden="true" />
+        )}
+      </span>
       {!collapsed && <span className="flex-1">{item.label}</span>}
       {!collapsed && item.comingSoon && (
         <span className="rounded-[2px] border border-divider px-1.5 py-0.5 text-[10px] text-text-3">Soon</span>
+      )}
+      {!collapsed && !!item.badge && (
+        <span
+          className="flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] font-medium text-canvas"
+          aria-label={`${item.badge} unread`}
+        >
+          {item.badge > 9 ? "9+" : item.badge}
+        </span>
       )}
     </>
   );

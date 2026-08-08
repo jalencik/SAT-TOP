@@ -14,7 +14,7 @@ const SECTION_LABEL: Record<"rw" | "math", string> = { rw: "R&W", math: "Math" }
 
 function ModuleTable({ modules }: { modules: AdminMock["modules"] }) {
   if (modules.length === 0) {
-    return <p className="mt-2 text-xs text-text-3">No modules yet - not playable until they're added.</p>;
+    return <p className="mt-2 text-xs text-text-3">No modules yet - not playable until they&rsquo;re added.</p>;
   }
   return (
     <div className="mt-2 overflow-x-auto">
