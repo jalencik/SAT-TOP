@@ -69,11 +69,13 @@ const COLLAPSE_KEY = "sat-top-sidebar-collapsed";
 export function Sidebar({
   isStaff,
   profileName,
+  roleLabel,
   onBugReport,
   onContactSupport,
 }: {
   isStaff: boolean;
   profileName: string;
+  roleLabel: string;
   onBugReport: () => void;
   onContactSupport: () => void;
 }) {
@@ -168,7 +170,7 @@ export function Sidebar({
       <div className="flex shrink-0 items-center gap-1 border-t border-divider px-3 py-2">
         <Link
           href="/app/profile"
-          title={profileName}
+          title={`${profileName} · ${roleLabel}`}
           className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[2px] px-2 ${
             collapsed ? "justify-center" : ""
           } ${pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"}`}
@@ -176,7 +178,12 @@ export function Sidebar({
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-button text-sm font-medium text-on-accent">
             {profileName.charAt(0).toUpperCase() || "?"}
           </span>
-          {!collapsed && <span className="truncate text-sm">{profileName}</span>}
+          {!collapsed && (
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-sm">{profileName}</span>
+              <span className="truncate text-xs text-text-3">{roleLabel}</span>
+            </span>
+          )}
         </Link>
         {!collapsed && (
           <Link

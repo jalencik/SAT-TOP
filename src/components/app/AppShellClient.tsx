@@ -9,10 +9,12 @@ import { ContactSupportPanel } from "@/components/app/ContactSupportPanel";
 export function AppShellClient({
   isStaff,
   profileName,
+  roleLabel,
   children,
 }: {
   isStaff: boolean;
   profileName: string;
+  roleLabel: string;
   children: ReactNode;
 }) {
   const [bugOpen, setBugOpen] = useState(false);
@@ -32,6 +34,7 @@ export function AppShellClient({
       <Sidebar
         isStaff={isStaff}
         profileName={profileName}
+        roleLabel={roleLabel}
         onBugReport={() => setBugOpen(true)}
         onContactSupport={() => setContactOpen(true)}
       />

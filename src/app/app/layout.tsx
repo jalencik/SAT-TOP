@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { ClerkProvider } from "@clerk/nextjs";
 import { syncCurrentProfile } from "@/lib/profile";
-import { isStaffRole } from "@/lib/roles";
+import { isStaffRole, ROLE_LABELS } from "@/lib/roles";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { AppShellClient } from "@/components/app/AppShellClient";
 
@@ -22,7 +22,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
-      <AppShellClient isStaff={isStaffRole(profile.role)} profileName={profile.name ?? profile.email}>
+      <AppShellClient
+        isStaff={isStaffRole(profile.role)}
+        profileName={profile.name ?? profile.email}
+        roleLabel={ROLE_LABELS[profile.role]}
+      >
         {children}
       </AppShellClient>
     </ClerkProvider>
