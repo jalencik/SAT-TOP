@@ -307,6 +307,18 @@ async function scoreModule(supabase: Supa, sessionId: string, questionIds: strin
 // a conditional update guarded on submitted_at still being null, so exactly one
 // caller wins and owns the routing decision. The loser re-reads and sees the
 // same outcome.
+//
+// Also safe to call again after THIS SAME call was interrupted midway - and on
+// a slow mobile connection, the two writes below (close the module, then
+// advance the session to the next one) are far apart enough in wall-clock time
+// that a dropped connection between them is a real scenario, not a
+// hypothetical one. If it happens, the module is closed but the session is
+// still pointing at it: closed.length === 0 on the retry looks identical to
+// "a concurrent tab already finished the whole job", but is not the same
+// thing, and treating it as the same thing left a session permanently stuck
+// on a closed module with no way to ever advance. Distinguish the two by
+// checking whether current_module_id has actually moved past this module
+// before accepting "someone else finished this" as the answer.
 async function finalizeCurrentModule(
   supabase: Supa,
   session: SessionRow,
@@ -327,11 +339,27 @@ async function finalizeCurrentModule(
     .is("submitted_at", null)
     .select("seq");
   if (closeErr) throw closeErr;
-  if (!closed || closed.length === 0) {
-    // Someone else already closed this module. Their decision stands.
-    return readSession(supabase, session.id, session.user_id);
+
+  let seq: number;
+  if (closed && closed.length > 0) {
+    seq = (closed[0] as { seq: number }).seq;
+  } else {
+    const fresh = await readSession(supabase, session.id, session.user_id);
+    // The session already moved on (or ended) - a concurrent caller really
+    // did finish the whole job, and their decision stands.
+    if (fresh.current_module_id !== moduleId) return fresh;
+    // Still pointing at the module we just found already closed: the earlier
+    // attempt that closed it never got to advance the session. Resume from
+    // its seq instead of leaving the exam stuck here.
+    const { data: existing, error: existingErr } = await supabase
+      .from("mock_session_modules")
+      .select("seq")
+      .eq("session_id", session.id)
+      .eq("mock_module_id", moduleId)
+      .single();
+    if (existingErr) throw existingErr;
+    seq = (existing as { seq: number }).seq;
   }
-  const seq = (closed[0] as { seq: number }).seq;
 
   // MODULE_ORDER is 0-based and seq is 1-based, so MODULE_ORDER[seq] is the
   // module AFTER the one just closed. Past the end means the exam is over.
