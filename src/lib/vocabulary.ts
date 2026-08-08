@@ -3,6 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { lookupWord, type DictionaryEntry } from "@/lib/dictionary";
+import { suggestSpelling } from "@/lib/datamuse";
+
+const VOCAB_PATHS = [
+  "/vocabulary",
+  "/vocabulary/bank",
+  "/vocabulary/flashcards",
+  "/vocabulary/activate",
+  "/vocabulary/my-words",
+] as const;
+
+function revalidateVocabPaths(): void {
+  for (const path of VOCAB_PATHS) revalidatePath(path);
+}
 
 export type VocabularyWord = {
   id: string;
@@ -37,6 +51,25 @@ function mapWordRow(row: WordRow): VocabularyWord {
   };
 }
 
+// A word is "the same" as one already saved if it matches case-insensitively -
+// a student adding "Ubiquitous" after already saving "ubiquitous" should get
+// their existing card back, not a second one that silently splits its
+// practice history in two.
+async function findActiveWordId(userId: string, word: string): Promise<string | null> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("vocabulary_words")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .ilike("word", word)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.id ?? null;
+}
+
+export type InsertOutcome = "added" | "duplicate";
+
 // The vocabulary_progress row that puts a word into the practice queue is
 // created by the `vocabulary_words_after_insert` trigger
 // (supabase/migrations/20260805150000_create_vocabulary_tables.sql), not here.
@@ -46,7 +79,10 @@ function mapWordRow(row: WordRow): VocabularyWord {
 async function insertWord(
   userId: string,
   fields: { word: string; definition: string; example?: string | null }
-): Promise<void> {
+): Promise<InsertOutcome> {
+  const existingId = await findActiveWordId(userId, fields.word);
+  if (existingId) return "duplicate";
+
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("vocabulary_words").insert({
     user_id: userId,
@@ -56,18 +92,18 @@ async function insertWord(
   });
   if (error) throw error;
 
-  revalidatePath("/vocabulary");
-  revalidatePath("/vocabulary/practice");
+  revalidateVocabPaths();
+  return "added";
 }
 
 // The question screen's collect-word control calls this instead of addWord -
-// just the word, no definition yet. The student fills that in later from the
-// vocabulary page via updateWord.
-export async function quickAddWord(word: string): Promise<void> {
+// just the word, no definition yet. The student fills that in later from
+// My Words via updateWord.
+export async function quickAddWord(word: string): Promise<InsertOutcome | "empty"> {
   const trimmed = word.trim();
-  if (!trimmed) return;
+  if (!trimmed) return "empty";
   const userId = await getCurrentUserId();
-  await insertWord(userId,{ word: trimmed, definition: "" });
+  return insertWord(userId, { word: trimmed, definition: "" });
 }
 
 export async function addWord(formData: FormData): Promise<void> {
@@ -78,7 +114,58 @@ export async function addWord(formData: FormData): Promise<void> {
 
   if (!word || !definition) return;
 
-  await insertWord(userId,{ word, definition, example: example || null });
+  await insertWord(userId, { word, definition, example: example || null });
+}
+
+export type AddFromBankResult = { outcome: InsertOutcome };
+
+// Bank's "Add to My Words" - the definition/example come from a Free
+// Dictionary entry the student picked, not free text, so they're trusted
+// as non-empty already.
+export async function addWordFromBank(fields: {
+  word: string;
+  definition: string;
+  example?: string | null;
+}): Promise<AddFromBankResult> {
+  const userId = await getCurrentUserId();
+  const word = fields.word.trim();
+  const definition = fields.definition.trim();
+  if (!word || !definition) {
+    throw new Error("A word and definition are required.");
+  }
+
+  const outcome = await insertWord(userId, {
+    word,
+    definition,
+    example: fields.example?.trim() || null,
+  });
+  return { outcome };
+}
+
+export type BankResult =
+  | { status: "empty" }
+  | { status: "found"; entry: DictionaryEntry; alreadySaved: boolean }
+  | { status: "not-found"; suggestions: string[] }
+  | { status: "error" };
+
+// Powers the Bank tab: look the word up in the Free Dictionary API, and if
+// it isn't a real headword, ask Datamuse for spelling-corrected candidates
+// instead of just saying "not found". Every branch is a value, never a
+// throw - an API outage degrades to the "error" state, not a crash.
+export async function searchDictionary(word: string): Promise<BankResult> {
+  const trimmed = word.trim();
+  if (!trimmed) return { status: "empty" };
+
+  const lookup = await lookupWord(trimmed);
+  if (lookup.status === "error") return { status: "error" };
+  if (lookup.status === "not-found") {
+    const suggestions = await suggestSpelling(trimmed);
+    return { status: "not-found", suggestions };
+  }
+
+  const userId = await getCurrentUserId();
+  const existingId = await findActiveWordId(userId, lookup.entry.word);
+  return { status: "found", entry: lookup.entry, alreadySaved: Boolean(existingId) };
 }
 
 // The other half of quickAddWord: a word collected mid-practice arrives with a
@@ -101,8 +188,7 @@ export async function updateWord(formData: FormData): Promise<void> {
     .eq("user_id", userId);
   if (error) throw error;
 
-  revalidatePath("/vocabulary");
-  revalidatePath("/vocabulary/practice");
+  revalidateVocabPaths();
 }
 
 export async function listWords(
@@ -176,7 +262,11 @@ export async function getPracticeQueue(limit = 20): Promise<PracticeCard[]> {
   return (progressRows as ProgressRow[])
     .map((row) => {
       const word = wordsById.get(row.word_id);
-      if (!word) return null;
+      // A word collected mid-question with no definition yet has nothing
+      // honest to grade a written answer against - Activate would score it
+      // near 0% no matter what the student typed. Skip it here; it still
+      // shows up in My Words and Flashcards once a definition exists.
+      if (!word || word.definition.trim() === "") return null;
       return { ...word, rating: row.rating, nextReviewAt: row.next_review_at };
     })
     .filter((card): card is PracticeCard => card !== null);
@@ -206,7 +296,7 @@ export async function rateWord(wordId: string, rating: Rating): Promise<void> {
     .eq("user_id", userId);
   if (error) throw error;
 
-  revalidatePath("/vocabulary/practice");
+  revalidatePath("/vocabulary/activate");
 }
 
 export async function deleteWordForever(wordId: string): Promise<void> {
@@ -219,6 +309,5 @@ export async function deleteWordForever(wordId: string): Promise<void> {
     .eq("user_id", userId);
   if (error) throw error;
 
-  revalidatePath("/vocabulary");
-  revalidatePath("/vocabulary/practice");
+  revalidateVocabPaths();
 }
