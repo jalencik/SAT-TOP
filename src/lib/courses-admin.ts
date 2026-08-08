@@ -91,6 +91,10 @@ export async function createCourse(formData: FormData): Promise<void> {
   if (!videoId) throw new Error("Enter a valid YouTube link or 11-character video id.");
 
   const supabase = createServerSupabaseClient();
+  // Starts as a draft - see 20260809100000_add_status_to_courses.sql. An
+  // admin builds out the title/teacher/video/chapters first and publishes
+  // explicitly with setCourseStatus below, rather than the course going live
+  // on /courses the instant this form is submitted.
   const { error } = await supabase.from("courses").insert({
     title: input.title,
     subject: input.subject,
@@ -101,10 +105,29 @@ export async function createCourse(formData: FormData): Promise<void> {
     currency: input.currency,
     video_id: videoId,
     start_time_sec: await parseTimestamp(input.startTime),
+    status: "draft",
   });
   if (error) throw error;
 
   revalidatePath("/courses");
+  revalidatePath("/app/admin/courses");
+}
+
+// Unlike mocks (setMockStatus in mocks-admin.ts), publishing a course needs
+// no completeness gate: title, teacher, and video are already required by
+// createCourse/updateCourse, so there is no way for a course to exist
+// half-filled the way a mock can exist with missing modules.
+export async function setCourseStatus(id: string, status: "draft" | "published"): Promise<void> {
+  const existing = await getCourseById(id);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("courses").update({ status }).eq("id", id);
+  if (error) throw error;
+
+  revalidatePath("/courses");
+  revalidatePath(`/courses/${id}`);
   revalidatePath("/app/admin/courses");
 }
 

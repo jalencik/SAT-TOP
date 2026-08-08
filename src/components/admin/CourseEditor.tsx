@@ -9,6 +9,7 @@ import {
   deleteChapter,
   addResource,
   deleteResource,
+  setCourseStatus,
 } from "@/lib/courses-admin";
 import type { Course, CourseChapter, CourseResource, CourseSubject } from "@/lib/courses";
 
@@ -490,7 +491,18 @@ export function CourseEditor({
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-medium text-text">{course.title}</p>
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-text">{course.title}</span>
+                      <span
+                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-medium tracking-wide uppercase ${
+                          course.status === "published"
+                            ? "border-green/40 text-green"
+                            : "border-text-3/40 text-text-3"
+                        }`}
+                      >
+                        {course.status}
+                      </span>
+                    </p>
                     <p className="mt-0.5 text-sm text-text-2">
                       {course.subject === "math" ? "Math" : "English"} · {course.teacherName}
                       {course.teacherTitle && ` (${course.teacherTitle})`} ·{" "}
@@ -505,7 +517,24 @@ export function CourseEditor({
                       <p className="mt-1 text-xs text-text-3">{course.summary}</p>
                     )}
                   </div>
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          setError(null);
+                          try {
+                            await setCourseStatus(course.id, course.status === "published" ? "draft" : "published");
+                          } catch (e) {
+                            setError(e instanceof Error ? e.message : "Could not change status.");
+                          }
+                        })
+                      }
+                      className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text disabled:opacity-50"
+                    >
+                      {course.status === "published" ? "Unpublish" : "Publish"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setEditingId(course.id)}

@@ -43,8 +43,10 @@ export default async function AdminCoursesPage() {
       <h1 className="font-heading text-2xl text-text">Video courses</h1>
       <p className="mt-1 text-text-2">
         {courses.length === 0
-          ? "No courses yet. Add one and it appears on the public Courses page straight away."
-          : `${courses.length} course${courses.length === 1 ? "" : "s"} live on the Courses page.`}
+          ? "No courses yet. Add one, then Publish it when it's ready for the Courses page."
+          : `${courses.length} course${courses.length === 1 ? "" : "s"}, ${
+              courses.filter((c) => c.status === "published").length
+            } published on the Courses page.`}
       </p>
 
       <div className="mt-6">

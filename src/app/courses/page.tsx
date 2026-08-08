@@ -27,7 +27,9 @@ export default async function CoursesPage({
   // One read, filtered in memory for the "All" tab - three tabs sharing one
   // query is simpler than branching the fetch, and the catalog is small
   // enough (a handful of courses) that this never matters for load time.
-  const allCourses = await getCourses();
+  // publishedOnly: a draft course (see src/lib/courses.ts CourseStatus) is
+  // only visible from the admin panel, not this public listing.
+  const allCourses = await getCourses(undefined, { publishedOnly: true });
   const courses =
     activeTab === "all" ? allCourses : allCourses.filter((c) => c.subject === activeTab);
 

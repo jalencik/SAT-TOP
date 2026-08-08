@@ -19,7 +19,10 @@ export default async function CourseDetailPage({
   const { t } = await searchParams;
 
   const course = await getCourseById(id);
-  if (!course) notFound();
+  // A draft is only reachable from the admin panel - a direct link to one
+  // (e.g. shared before it was ready) 404s the same as a course that never
+  // existed, rather than leaking unpublished content.
+  if (!course || course.status === "draft") notFound();
 
   const [chapters, resources] = await Promise.all([
     getChaptersForCourse(course.id),

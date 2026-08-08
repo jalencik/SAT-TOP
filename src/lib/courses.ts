@@ -2,6 +2,10 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type CourseSubject = "math" | "english";
 
+// Draft/published visibility. See getCourses()'s publishedOnly option below
+// for how the public pages vs. the admin screen each use this.
+export type CourseStatus = "draft" | "published";
+
 export type Course = {
   id: string;
   title: string;
@@ -13,6 +17,7 @@ export type Course = {
   currency: string;
   videoId: string;
   startTimeSec: number;
+  status: CourseStatus;
 };
 
 type CourseRow = {
@@ -26,6 +31,7 @@ type CourseRow = {
   currency: string;
   video_id: string;
   start_time_sec: number;
+  status: CourseStatus;
 };
 
 function mapCourse(row: CourseRow): Course {
@@ -40,19 +46,30 @@ function mapCourse(row: CourseRow): Course {
     currency: row.currency,
     videoId: row.video_id,
     startTimeSec: row.start_time_sec,
+    status: row.status,
   };
 }
 
 const COURSE_COLUMNS =
-  "id, title, subject, teacher_name, teacher_title, summary, price, currency, video_id, start_time_sec";
+  "id, title, subject, teacher_name, teacher_title, summary, price, currency, video_id, start_time_sec, status";
 
-export async function getCourses(subject?: CourseSubject): Promise<Course[]> {
+// publishedOnly defaults to false so the existing admin callers (admin/courses,
+// the admin dashboard card) keep seeing drafts alongside published courses
+// without any change on their end - they need to see and manage drafts. Only
+// the public /courses listing opts in with { publishedOnly: true }; the
+// /courses/[id] detail page enforces the same rule itself since it fetches by
+// id via getCourseById, not this function.
+export async function getCourses(
+  subject?: CourseSubject,
+  options?: { publishedOnly?: boolean }
+): Promise<Course[]> {
   const supabase = createServerSupabaseClient();
   let query = supabase
     .from("courses")
     .select(COURSE_COLUMNS)
     .order("created_at", { ascending: true });
   if (subject) query = query.eq("subject", subject);
+  if (options?.publishedOnly) query = query.eq("status", "published");
 
   const { data, error } = await query;
   if (error) throw error;
