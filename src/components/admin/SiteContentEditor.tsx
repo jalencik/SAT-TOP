@@ -5,14 +5,11 @@ import {
   saveTeachersSection,
   saveResultsSection,
   saveCoursesSection,
-  saveFeaturesSection,
 } from "@/lib/site-content-admin";
 import { formatUzs } from "@/lib/site-content-format";
 import type {
   Course,
   CoursesSection,
-  Feature,
-  FeaturesSection,
   ResultsSection,
   SiteContent,
   StudentResult,
@@ -25,7 +22,6 @@ import {
   LineListInput,
   NumberInput,
   SectionShell,
-  SelectInput,
   TextAreaInput,
   TextInput,
 } from "@/components/admin/ContentFields";
@@ -66,13 +62,16 @@ function replaceAt<T>(items: T[], index: number, patch: Partial<T>): T[] {
   return items.map((item, i) => (i === index ? { ...item, ...patch } : item));
 }
 
+// Features is deliberately not editable here - "admins should not touch
+// features section, features should stay inherent in the website" (the
+// owner's own words). It's hardcoded in components/landing/Features.tsx
+// instead of read from site_content.
 export function SiteContentEditor({ content }: { content: SiteContent }) {
   return (
     <div className="grid gap-5">
       <TeachersEditor initial={content.teachers} />
       <ResultsEditor initial={content.results} />
       <CoursesEditor initial={content.courses} />
-      <FeaturesEditor initial={content.features} />
     </div>
   );
 }
@@ -553,85 +552,6 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
               Add a price
             </button>
           </div>
-        </EntryCard>
-      ))}
-    </SectionShell>
-  );
-}
-
-// ---------------------------------------------------------------------------
-
-function FeaturesEditor({ initial }: { initial: FeaturesSection }) {
-  const [section, setSection] = useState(initial);
-  const { status, pending, run } = useSectionSave(saveFeaturesSection);
-  const items = section.items;
-
-  function setItems(next: Feature[]) {
-    setSection({ ...section, items: next });
-  }
-
-  return (
-    <SectionShell
-      title="Features"
-      description="Switch a feature from Coming soon to Built the day it actually ships — that pill is the only thing stopping the page promising something the app cannot do yet."
-      status={status}
-      pending={pending}
-      onSave={() => run(section)}
-      addLabel="Add a feature"
-      onAdd={() =>
-        setItems([
-          ...items,
-          { id: `feature-${Date.now()}`, title: "", body: "", status: "soon" },
-        ])
-      }
-    >
-      <Field label="Small heading above the title">
-        <TextInput
-          value={section.eyebrow}
-          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
-        />
-      </Field>
-      <Field label="Section title">
-        <TextInput
-          value={section.heading}
-          onChange={(heading) => setSection({ ...section, heading })}
-        />
-      </Field>
-
-      {items.map((feature, i) => (
-        <EntryCard
-          key={feature.id}
-          title={feature.title}
-          index={i}
-          total={items.length}
-          onMove={(d) => setItems(move(items, i, d))}
-          onRemove={() => setItems(items.filter((_, j) => j !== i))}
-        >
-          <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-            <Field label="Feature name">
-              <TextInput
-                value={feature.title}
-                onChange={(title) => setItems(replaceAt(items, i, { title }))}
-              />
-            </Field>
-            <Field label="Is it built?">
-              <SelectInput
-                value={feature.status}
-                onChange={(status) => setItems(replaceAt(items, i, { status }))}
-                options={[
-                  { value: "live", label: "Built — no pill" },
-                  { value: "soon", label: "Coming soon" },
-                ]}
-              />
-            </Field>
-          </div>
-          <Field label="Description">
-            <TextAreaInput
-              value={feature.body}
-              rows={2}
-              onChange={(body) => setItems(replaceAt(items, i, { body }))}
-            />
-          </Field>
         </EntryCard>
       ))}
     </SectionShell>
