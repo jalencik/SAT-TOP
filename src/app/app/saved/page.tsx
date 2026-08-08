@@ -8,7 +8,14 @@ export default async function SavedPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <Link
+        href="/app"
+        className="inline-flex min-h-11 items-center text-sm text-text-2 hover:text-text"
+      >
+        ← Back
+      </Link>
+
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl text-text">Saved</h1>
           <p className="mt-1 text-text-2">Questions you bookmarked while practicing.</p>
