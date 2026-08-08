@@ -5,10 +5,10 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 const TABS = [
-  { href: "/vocabulary/bank", label: "Bank" },
-  { href: "/vocabulary/flashcards", label: "Flashcards" },
-  { href: "/vocabulary/activate", label: "Activate" },
-  { href: "/vocabulary/my-words", label: "My Words" },
+  { href: "/app/vocabulary/bank", label: "Bank" },
+  { href: "/app/vocabulary/flashcards", label: "Flashcards" },
+  { href: "/app/vocabulary/activate", label: "Activate" },
+  { href: "/app/vocabulary/my-words", label: "My Words" },
 ] as const;
 
 // Bank / Flashcards / Activate / My Words share one shell so the section

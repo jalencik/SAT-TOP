@@ -29,7 +29,7 @@ export default async function VocabularyFlashcardsPage() {
               : "Add one in My Words, or look the word up in the Bank."}
           </p>
           <Link
-            href={words.length === 0 ? "/vocabulary/bank" : "/vocabulary/my-words"}
+            href={words.length === 0 ? "/app/vocabulary/bank" : "/app/vocabulary/my-words"}
             className="mt-3 inline-flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
           >
             {words.length === 0 ? "Go to Bank" : "Go to My Words"}

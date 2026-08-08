@@ -12,7 +12,6 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 // depth means the gate and the check, not the gate instead of the check.
 const isProtectedRoute = createRouteMatcher([
   "/app(.*)",
-  "/vocabulary(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, request) => {

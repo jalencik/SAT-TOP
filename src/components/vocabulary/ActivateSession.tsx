@@ -39,7 +39,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
       <div className="rounded-control border border-divider bg-surface p-6 text-center">
         <p className="text-text">Session complete.</p>
         <Link
-          href="/vocabulary/my-words"
+          href="/app/vocabulary/my-words"
           className="mt-3 inline-flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
         >
           Back to My Words

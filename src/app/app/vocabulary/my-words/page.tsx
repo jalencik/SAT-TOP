@@ -42,7 +42,7 @@ export default async function VocabularyMyWordsPage({
             ) : (
               <>
                 No words saved yet. Look one up in the{" "}
-                <Link href="/vocabulary/bank" className="text-blue underline">
+                <Link href="/app/vocabulary/bank" className="text-blue underline">
                   Bank
                 </Link>
                 , or tap the vocabulary button while practising a Reading &amp;

@@ -7,11 +7,11 @@ import { lookupWord, type DictionaryEntry } from "@/lib/dictionary";
 import { suggestSpelling } from "@/lib/datamuse";
 
 const VOCAB_PATHS = [
-  "/vocabulary",
-  "/vocabulary/bank",
-  "/vocabulary/flashcards",
-  "/vocabulary/activate",
-  "/vocabulary/my-words",
+  "/app/vocabulary",
+  "/app/vocabulary/bank",
+  "/app/vocabulary/flashcards",
+  "/app/vocabulary/activate",
+  "/app/vocabulary/my-words",
 ] as const;
 
 function revalidateVocabPaths(): void {
@@ -296,7 +296,7 @@ export async function rateWord(wordId: string, rating: Rating): Promise<void> {
     .eq("user_id", userId);
   if (error) throw error;
 
-  revalidatePath("/vocabulary/activate");
+  revalidatePath("/app/vocabulary/activate");
 }
 
 export async function deleteWordForever(wordId: string): Promise<void> {

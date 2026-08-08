@@ -36,7 +36,7 @@ const ITEMS = [
 // is "mostly on phones".
 const MORE_LINKS = [
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
-  { label: "Vocabulary", href: "/vocabulary", icon: VocabIcon },
+  { label: "Vocabulary", href: "/app/vocabulary", icon: VocabIcon },
   { label: "Available courses", href: "/courses", icon: CoursesIcon },
   { label: "Messages", href: "/app/messages", icon: MessageIcon },
   { label: "Profile", href: "/app/profile", icon: ProfileIcon },
