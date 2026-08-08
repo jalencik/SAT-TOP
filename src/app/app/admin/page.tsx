@@ -5,6 +5,7 @@ import { getCourses } from "@/lib/courses";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isAdminLevel, mentorSubject } from "@/lib/roles";
 import { listPastPapersAdmin } from "@/lib/past-papers-admin";
+import { listMocksAdmin } from "@/lib/mocks-admin";
 
 export default async function AdminOverviewPage() {
   const profile = await syncCurrentProfile();
@@ -13,12 +14,13 @@ export default async function AdminOverviewPage() {
     return <MentorOverview subject={mentorSubject(profile.role)} />;
   }
 
-  const [accounts, reports, threads, courses, pastPapers] = await Promise.all([
+  const [accounts, reports, threads, courses, pastPapers, mocks] = await Promise.all([
     listAccounts(),
     listBugReports(),
     listAllThreads(),
     getCourses(),
     listPastPapersAdmin(),
+    listMocksAdmin(),
   ]);
   const pastPaperQuestionCount = pastPapers.reduce(
     (sum, p) => sum + p.sections.reduce((s, sec) => s + sec.questions.length, 0),
@@ -27,6 +29,7 @@ export default async function AdminOverviewPage() {
   const openReports = reports.filter((r) => r.status === "open").length;
   const openThreads = threads.filter((t) => t.status === "open").length;
   const activeStudents = accounts.filter((a) => a.answered > 0).length;
+  const publishedMocks = mocks.filter((m) => m.status === "published").length;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -84,6 +87,18 @@ export default async function AdminOverviewPage() {
           value={pastPapers.length}
           note={`${pastPaperQuestionCount} question${pastPaperQuestionCount === 1 ? "" : "s"}`}
         />
+        <Card
+          href="/app/admin/mocks"
+          title="Mocks"
+          value={mocks.length}
+          note={`${publishedMocks} published`}
+        />
+        <Card
+          href="/app/admin/vocabulary"
+          title="Vocabulary"
+          value="—"
+          note="Vocab bank tools coming soon"
+        />
       </div>
     </div>
   );
@@ -134,7 +149,7 @@ function Card({
 }: {
   href: string;
   title: string;
-  value: number;
+  value: number | string;
   note: string;
   highlight?: boolean;
 }) {

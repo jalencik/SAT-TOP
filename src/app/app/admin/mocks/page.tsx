@@ -1,0 +1,32 @@
+import { notFound } from "next/navigation";
+import { listMocksAdmin } from "@/lib/mocks-admin";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isAdminLevel } from "@/lib/roles";
+import { MockEditor } from "@/components/admin/MockEditor";
+
+// Developer/Owner only - mocks aren't subject-scoped like courses (a single
+// exam covers both R&W and Math), so there's no natural mentor slice of this
+// screen the way there is for /app/admin/courses.
+export default async function AdminMocksPage() {
+  const profile = await syncCurrentProfile();
+  if (!isAdminLevel(profile.role)) notFound();
+
+  const mocks = await listMocksAdmin();
+
+  return (
+    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+      <h1 className="font-heading text-2xl text-text">Mocks</h1>
+      <p className="mt-1 text-text-2">
+        {mocks.length === 0
+          ? "No mocks yet."
+          : `${mocks.length} mock${mocks.length === 1 ? "" : "s"}, ${
+              mocks.filter((m) => m.status === "published").length
+            } published on the Mocks page.`}
+      </p>
+
+      <div className="mt-6">
+        <MockEditor mocks={mocks} />
+      </div>
+    </div>
+  );
+}

@@ -10,11 +10,13 @@ export function AppShellClient({
   isStaff,
   profileName,
   roleLabel,
+  unreadMessages = 0,
   children,
 }: {
   isStaff: boolean;
   profileName: string;
   roleLabel: string;
+  unreadMessages?: number;
   children: ReactNode;
 }) {
   const [bugOpen, setBugOpen] = useState(false);
@@ -35,6 +37,7 @@ export function AppShellClient({
         isStaff={isStaff}
         profileName={profileName}
         roleLabel={roleLabel}
+        unreadMessages={unreadMessages}
         onBugReport={() => setBugOpen(true)}
         onContactSupport={() => setContactOpen(true)}
       />
