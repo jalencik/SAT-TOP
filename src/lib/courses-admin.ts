@@ -281,3 +281,153 @@ export async function deleteResource(id: string, courseId: string): Promise<void
   revalidatePath(`/courses/${courseId}`);
   revalidatePath("/app/admin/courses");
 }
+
+// Course quizzes - admin CRUD. One quiz per course (unique(course_id) in the
+// migration), exactly 4 text choices per question, no images, no partial
+// credit. The student-facing read (which never exposes correct_choice_index
+// before grading) lives separately in src/lib/course-quiz.ts - everything
+// in THIS file freely returns the answer key because it is only ever wired
+// into the admin editor screen.
+export type CourseQuiz = {
+  id: string;
+  courseId: string;
+  title: string;
+};
+
+export type CourseQuizQuestion = {
+  id: string;
+  quizId: string;
+  prompt: string;
+  choices: string[];
+  correctChoiceIndex: number;
+  sortOrder: number;
+};
+
+type QuizRow = { id: string; course_id: string; title: string };
+type QuizQuestionRow = {
+  id: string;
+  quiz_id: string;
+  prompt: string;
+  choices: string[];
+  correct_choice_index: number;
+  sort_order: number;
+};
+
+export async function getQuizForCourseAdmin(courseId: string): Promise<CourseQuiz | null> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("course_quizzes")
+    .select("id, course_id, title")
+    .eq("course_id", courseId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const row = data as QuizRow;
+  return { id: row.id, courseId: row.course_id, title: row.title };
+}
+
+export async function getQuizQuestionsAdmin(quizId: string): Promise<CourseQuizQuestion[]> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("course_quiz_questions")
+    .select("id, quiz_id, prompt, choices, correct_choice_index, sort_order")
+    .eq("quiz_id", quizId)
+    .order("sort_order", { ascending: true });
+  if (error) throw error;
+  return (data as QuizQuestionRow[]).map((row) => ({
+    id: row.id,
+    quizId: row.quiz_id,
+    prompt: row.prompt,
+    choices: row.choices,
+    correctChoiceIndex: row.correct_choice_index,
+    sortOrder: row.sort_order,
+  }));
+}
+
+export async function createQuiz(formData: FormData): Promise<void> {
+  const courseId = String(formData.get("courseId") ?? "");
+  const title = String(formData.get("title") ?? "").trim() || "Quiz";
+  if (!courseId) throw new Error("A quiz needs a course.");
+
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("course_quizzes").insert({
+    course_id: courseId,
+    title,
+  });
+  if (error) throw error;
+
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath("/app/admin/courses");
+}
+
+export async function deleteQuiz(id: string, courseId: string): Promise<void> {
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
+  const supabase = createServerSupabaseClient();
+  // course_quiz_questions.quiz_id cascades on delete (see the migration),
+  // so deleting the quiz row alone is enough to drop its questions too.
+  const { error } = await supabase.from("course_quizzes").delete().eq("id", id);
+  if (error) throw error;
+
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath("/app/admin/courses");
+}
+
+// choices: exactly 4 non-empty strings, matching the jsonb_array_length(4)
+// check constraint on course_quiz_questions - validated here for a friendly
+// error message, but the constraint is what actually can't be bypassed by a
+// future caller of this action.
+export async function addQuizQuestion(formData: FormData): Promise<void> {
+  const quizId = String(formData.get("quizId") ?? "");
+  const courseId = String(formData.get("courseId") ?? "");
+  const prompt = String(formData.get("prompt") ?? "").trim();
+  const choices = [0, 1, 2, 3].map((i) => String(formData.get(`choice${i}`) ?? "").trim());
+  const correctChoiceIndex = Number(formData.get("correctChoiceIndex") ?? "-1");
+
+  if (!quizId || !courseId || !prompt) throw new Error("A question needs a quiz, course and prompt.");
+  if (choices.some((c) => !c)) throw new Error("All four choices are required.");
+  if (!Number.isInteger(correctChoiceIndex) || correctChoiceIndex < 0 || correctChoiceIndex > 3) {
+    throw new Error("Mark one choice as correct.");
+  }
+
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
+  const supabase = createServerSupabaseClient();
+  const { count } = await supabase
+    .from("course_quiz_questions")
+    .select("id", { count: "exact", head: true })
+    .eq("quiz_id", quizId);
+
+  const { error } = await supabase.from("course_quiz_questions").insert({
+    quiz_id: quizId,
+    prompt,
+    choices,
+    correct_choice_index: correctChoiceIndex,
+    sort_order: count ?? 0,
+  });
+  if (error) throw error;
+
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath("/app/admin/courses");
+}
+
+export async function deleteQuizQuestion(id: string, courseId: string): Promise<void> {
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("course_quiz_questions").delete().eq("id", id);
+  if (error) throw error;
+
+  revalidatePath(`/courses/${courseId}`);
+  revalidatePath("/app/admin/courses");
+}

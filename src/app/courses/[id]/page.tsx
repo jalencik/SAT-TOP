@@ -1,12 +1,15 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 import {
   buildEmbedUrl,
   getChaptersForCourse,
   getCourseById,
   getResourcesForCourse,
 } from "@/lib/courses";
+import { getQuizForCourse, getQuizQuestions } from "@/lib/course-quiz";
 import { CourseCover } from "@/components/app/CourseCover";
+import { CourseQuiz } from "@/components/app/CourseQuiz";
 
 export default async function CourseDetailPage({
   params,
@@ -24,10 +27,13 @@ export default async function CourseDetailPage({
   // existed, rather than leaking unpublished content.
   if (!course || course.status === "draft") notFound();
 
-  const [chapters, resources] = await Promise.all([
+  const { userId } = await auth();
+  const [chapters, resources, quiz] = await Promise.all([
     getChaptersForCourse(course.id),
     getResourcesForCourse(course.id),
+    getQuizForCourse(course.id),
   ]);
+  const quizQuestions = quiz ? await getQuizQuestions(quiz.id) : [];
   const parsedT = t !== undefined ? Number(t) : NaN;
   const startTimeSec =
     Number.isFinite(parsedT) && parsedT >= 0 ? parsedT : course.startTimeSec;
@@ -108,6 +114,24 @@ export default async function CourseDetailPage({
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {quiz && quizQuestions.length > 0 && (
+        <div className="mt-5">
+          {userId ? (
+            <CourseQuiz quizId={quiz.id} title={quiz.title} questions={quizQuestions} />
+          ) : (
+            <div className="rounded-[2px] border border-divider bg-surface p-4">
+              <h2 className="text-sm font-medium text-text-2">{quiz.title}</h2>
+              <p className="mt-2 text-sm text-text-2">
+                <Link href="/sign-in" className="text-blue hover:underline">
+                  Sign in
+                </Link>{" "}
+                to take this quiz.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </main>

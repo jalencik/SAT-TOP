@@ -10,6 +10,12 @@ import {
   addResource,
   deleteResource,
   setCourseStatus,
+  createQuiz,
+  deleteQuiz,
+  addQuizQuestion,
+  deleteQuizQuestion,
+  type CourseQuiz,
+  type CourseQuizQuestion,
 } from "@/lib/courses-admin";
 import type { Course, CourseChapter, CourseResource, CourseSubject } from "@/lib/courses";
 
@@ -443,15 +449,274 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
   );
 }
 
+// A quiz attached to a course - exactly one per course (the "Add quiz" form
+// simply doesn't render once one exists). Questions are multiple choice
+// only, exactly 4 text options, no images, no math. The list below shows the
+// marked-correct choice in green so an admin can spot a mis-marked question
+// at a glance without opening anything.
+function QuizEditor({
+  course,
+  quiz,
+  questions,
+}: {
+  course: Course;
+  quiz: CourseQuiz | null;
+  questions: CourseQuizQuestion[];
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [addingQuestion, setAddingQuestion] = useState(false);
+
+  if (!quiz) {
+    return (
+      <div className="mt-4 border-t border-divider pt-4">
+        <p className="text-sm font-medium text-text-2">Quiz</p>
+        <p className="mt-1 text-xs text-text-3">
+          No quiz yet. Add one so students can check what they learned.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const formEl = e.currentTarget;
+            const formData = new FormData(formEl);
+            startTransition(async () => {
+              setError(null);
+              try {
+                await createQuiz(formData);
+                formEl.reset();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not add quiz.");
+              }
+            });
+          }}
+          className="mt-3 flex flex-wrap items-end gap-2"
+        >
+          <input type="hidden" name="courseId" value={course.id} />
+          <div className="min-w-40 flex-1">
+            <label className={LABEL} htmlFor={`quiz-title-${course.id}`}>
+              Quiz title
+            </label>
+            <input
+              id={`quiz-title-${course.id}`}
+              name="title"
+              defaultValue="Quiz"
+              placeholder="Chapter 1 check"
+              className={FIELD}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={pending}
+            className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+          >
+            {pending ? "Adding…" : "Add quiz"}
+          </button>
+        </form>
+        {error && <p className="mt-2 text-sm text-red">{error}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 border-t border-divider pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-text-2">Quiz — {quiz.title}</p>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            startTransition(async () => {
+              setError(null);
+              try {
+                await deleteQuiz(quiz.id, course.id);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not delete quiz.");
+              }
+            })
+          }
+          className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+        >
+          Delete quiz
+        </button>
+      </div>
+
+      {questions.length === 0 ? (
+        <p className="mt-2 text-xs text-text-3">No questions yet.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-2">
+          {questions.map((question, qi) => (
+            <li key={question.id} className="rounded-[2px] border border-divider px-3 py-2">
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 flex-1 text-sm text-text">
+                  {qi + 1}. {question.prompt}
+                </p>
+                <button
+                  type="button"
+                  aria-label={`Delete question ${qi + 1}`}
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      setError(null);
+                      try {
+                        await deleteQuizQuestion(question.id, course.id);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not delete question.");
+                      }
+                    })
+                  }
+                  className="min-h-11 min-w-11 shrink-0 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
+                >
+                  ✕
+                </button>
+              </div>
+              <ul className="mt-1.5 flex flex-col gap-0.5">
+                {question.choices.map((choice, ci) => (
+                  <li
+                    key={ci}
+                    className={`text-xs ${
+                      ci === question.correctChoiceIndex ? "text-green" : "text-text-3"
+                    }`}
+                  >
+                    {ci === question.correctChoiceIndex ? "✓ " : "· "}
+                    {choice}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {addingQuestion ? (
+        <QuizQuestionForm quiz={quiz} course={course} onDone={() => setAddingQuestion(false)} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAddingQuestion(true)}
+          className="mt-3 min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
+        >
+          Add question
+        </button>
+      )}
+
+      {error && <p className="mt-2 text-sm text-red">{error}</p>}
+    </div>
+  );
+}
+
+function QuizQuestionForm({
+  quiz,
+  course,
+  onDone,
+}: {
+  quiz: CourseQuiz;
+  course: Course;
+  onDone: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const formEl = e.currentTarget;
+        const formData = new FormData(formEl);
+        startTransition(async () => {
+          setError(null);
+          try {
+            await addQuizQuestion(formData);
+            formEl.reset();
+            onDone();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not add question.");
+          }
+        });
+      }}
+      className="mt-3 flex flex-col gap-2 rounded-[2px] border border-divider p-3"
+    >
+      <input type="hidden" name="quizId" value={quiz.id} />
+      <input type="hidden" name="courseId" value={course.id} />
+      <div>
+        <label className={LABEL} htmlFor={`q-prompt-${quiz.id}`}>
+          Question
+        </label>
+        <input
+          id={`q-prompt-${quiz.id}`}
+          name="prompt"
+          required
+          placeholder="What is the slope of y = 2x + 3?"
+          className={FIELD}
+        />
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i}>
+            <label className={LABEL} htmlFor={`q-choice-${quiz.id}-${i}`}>
+              Choice {i + 1}
+            </label>
+            <input
+              id={`q-choice-${quiz.id}-${i}`}
+              name={`choice${i}`}
+              required
+              placeholder={`Choice ${i + 1}`}
+              className={FIELD}
+            />
+          </div>
+        ))}
+      </div>
+      <div>
+        <label className={LABEL} htmlFor={`q-correct-${quiz.id}`}>
+          Correct choice
+        </label>
+        <select
+          id={`q-correct-${quiz.id}`}
+          name="correctChoiceIndex"
+          defaultValue="0"
+          className={FIELD}
+        >
+          <option value="0">Choice 1</option>
+          <option value="1">Choice 2</option>
+          <option value="2">Choice 3</option>
+          <option value="3">Choice 4</option>
+        </select>
+      </div>
+
+      {error && <p className="text-sm text-red">{error}</p>}
+
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={pending}
+          className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+        >
+          {pending ? "Saving…" : "Add question"}
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className="min-h-11 rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function CourseEditor({
   courses,
   chaptersByCourse,
   resourcesByCourse,
+  quizByCourse,
+  questionsByQuiz,
   lockedSubject,
 }: {
   courses: Course[];
   chaptersByCourse: Record<string, CourseChapter[]>;
   resourcesByCourse: Record<string, CourseResource[]>;
+  quizByCourse: Record<string, CourseQuiz | null>;
+  questionsByQuiz: Record<string, CourseQuizQuestion[]>;
   lockedSubject?: CourseSubject | null;
 }) {
   const [addingNew, setAddingNew] = useState(courses.length === 0);
@@ -590,6 +855,11 @@ export function CourseEditor({
 
                 <ChapterList course={course} chapters={chaptersByCourse[course.id] ?? []} />
                 <ResourceList course={course} resources={resourcesByCourse[course.id] ?? []} />
+                <QuizEditor
+                  course={course}
+                  quiz={quizByCourse[course.id] ?? null}
+                  questions={questionsByQuiz[quizByCourse[course.id]?.id ?? ""] ?? []}
+                />
               </>
             )}
           </div>

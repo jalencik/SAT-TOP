@@ -6,6 +6,12 @@ import {
   type CourseChapter,
   type CourseResource,
 } from "@/lib/courses";
+import {
+  getQuizForCourseAdmin,
+  getQuizQuestionsAdmin,
+  type CourseQuiz,
+  type CourseQuizQuestion,
+} from "@/lib/courses-admin";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole, mentorSubject } from "@/lib/roles";
 import { CourseEditor } from "@/components/admin/CourseEditor";
@@ -25,17 +31,28 @@ export default async function AdminCoursesPage() {
   const lockedSubject = mentorSubject(profile.role);
   const courses = await getCourses(lockedSubject ?? undefined);
 
-  // At most a handful of courses, so per-course chapter/resource reads are
-  // fine here - this is an admin screen, not a hot path.
-  const [chapterLists, resourceLists] = await Promise.all([
+  // At most a handful of courses, so per-course chapter/resource/quiz reads
+  // are fine here - this is an admin screen, not a hot path.
+  const [chapterLists, resourceLists, quizList] = await Promise.all([
     Promise.all(courses.map((course) => getChaptersForCourse(course.id))),
     Promise.all(courses.map((course) => getResourcesForCourse(course.id))),
+    Promise.all(courses.map((course) => getQuizForCourseAdmin(course.id))),
   ]);
   const chaptersByCourse: Record<string, CourseChapter[]> = {};
   const resourcesByCourse: Record<string, CourseResource[]> = {};
+  const quizByCourse: Record<string, CourseQuiz | null> = {};
   courses.forEach((course, i) => {
     chaptersByCourse[course.id] = chapterLists[i];
     resourcesByCourse[course.id] = resourceLists[i];
+    quizByCourse[course.id] = quizList[i];
+  });
+
+  // A second pass, only for courses that actually have a quiz - most won't.
+  const quizzes = quizList.filter((q): q is CourseQuiz => q !== null);
+  const questionLists = await Promise.all(quizzes.map((quiz) => getQuizQuestionsAdmin(quiz.id)));
+  const questionsByQuiz: Record<string, CourseQuizQuestion[]> = {};
+  quizzes.forEach((quiz, i) => {
+    questionsByQuiz[quiz.id] = questionLists[i];
   });
 
   return (
@@ -54,6 +71,8 @@ export default async function AdminCoursesPage() {
           courses={courses}
           chaptersByCourse={chaptersByCourse}
           resourcesByCourse={resourcesByCourse}
+          quizByCourse={quizByCourse}
+          questionsByQuiz={questionsByQuiz}
           lockedSubject={lockedSubject}
         />
       </div>
