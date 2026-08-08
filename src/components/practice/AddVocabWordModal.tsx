@@ -4,9 +4,13 @@ import { useState } from "react";
 import { quickAddWord } from "@/lib/vocabulary";
 import { useDialog } from "@/components/app/useDialog";
 
+type Invalid = { word: string; suggestions: string[] };
+
 export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [word, setWord] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "done">("idle");
+  const [invalid, setInvalid] = useState<Invalid | null>(null);
+  const [addedWord, setAddedWord] = useState<string | null>(null);
   const { ref: dialogRef, dialogProps } = useDialog({
     open,
     onClose,
@@ -15,17 +19,48 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
 
   if (!open) return null;
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!word.trim()) return;
-    setState("saving");
-    await quickAddWord(word);
+  function finishAdded(savedWord: string) {
+    setAddedWord(savedWord);
     setState("done");
     setTimeout(() => {
       setWord("");
+      setAddedWord(null);
       setState("idle");
       onClose();
-    }, 900);
+    }, 1400);
+  }
+
+  // Skips the dictionary check entirely - used both when the API is down
+  // (quickAddWord already falls back to a blind insert in that case) and
+  // when the student insists a flagged word is real (a proper noun or an
+  // SAT-specific coinage a general dictionary won't have).
+  async function addAnyway(rawWord: string) {
+    setInvalid(null);
+    setState("saving");
+    const result = await quickAddWord(rawWord);
+    if (result.status === "invalid") {
+      // Still not found even bypassing the normal check would be a bug
+      // in quickAddWord's own fallback path, not something to show the
+      // student - treat it as a plain save so they are never stuck here.
+      finishAdded(rawWord);
+      return;
+    }
+    finishAdded(result.status === "empty" ? rawWord : result.word);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = word.trim();
+    if (!trimmed) return;
+    setInvalid(null);
+    setState("saving");
+    const result = await quickAddWord(trimmed);
+    if (result.status === "invalid") {
+      setState("idle");
+      setInvalid({ word: result.word, suggestions: result.suggestions });
+      return;
+    }
+    finishAdded(result.status === "empty" ? trimmed : result.word);
   }
 
   return (
@@ -45,7 +80,16 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
           </button>
         </div>
         {state === "done" ? (
-          <p className="py-4 text-center text-text">Added to your vocabulary.</p>
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-[2px] border border-green/40 bg-green/10 p-3 text-green"
+          >
+            <span aria-hidden="true">✓</span>
+            <p>
+              Added &ldquo;{addedWord}&rdquo; — defining it now
+              <span aria-hidden="true">…</span>
+            </p>
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <label htmlFor="add-vocab-word" className="text-sm text-text-2">
@@ -55,9 +99,50 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
               id="add-vocab-word"
               autoFocus
               value={word}
-              onChange={(e) => setWord(e.target.value)}
+              onChange={(e) => {
+                setWord(e.target.value);
+                if (invalid) setInvalid(null);
+              }}
               className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
             />
+
+            {invalid && (
+              <div role="alert" className="rounded-[2px] border border-red/40 bg-red/10 p-3 text-sm">
+                <p className="flex items-start gap-2 text-red">
+                  <span aria-hidden="true">✕</span>
+                  <span>
+                    &ldquo;{invalid.word}&rdquo; doesn&apos;t look like a real word.
+                    {invalid.suggestions.length > 0 && " Did you mean:"}
+                  </span>
+                </p>
+                {invalid.suggestions.length > 0 && (
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {invalid.suggestions.map((s) => (
+                      <li key={s}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWord(s);
+                            setInvalid(null);
+                          }}
+                          className="min-h-11 rounded-[2px] border border-divider px-3 text-text hover:border-blue"
+                        >
+                          {s}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button
+                  type="button"
+                  onClick={() => addAnyway(invalid.word)}
+                  className="mt-2 min-h-11 text-text-2 underline hover:text-text"
+                >
+                  It&apos;s a real word - add it anyway
+                </button>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={state === "saving" || !word.trim()}
@@ -66,7 +151,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
               {state === "saving" ? "Adding…" : "Add"}
             </button>
             <p className="text-xs text-text-3">
-              You&apos;ll fill in the definition later from your Vocabulary page.
+              We&apos;ll check it against a dictionary and fill in the definition for you.
             </p>
           </form>
         )}

@@ -98,14 +98,46 @@ async function insertWord(
   return "added";
 }
 
-// The question screen's collect-word control calls this instead of addWord -
-// just the word, no definition yet. The student fills that in later from
-// My Words via updateWord.
-export async function quickAddWord(word: string): Promise<InsertOutcome | "empty"> {
+// The question screen's collect-word control calls this instead of addWord.
+// It checks the word against the same Free Dictionary API the Bank tab uses
+// before saving, for the same reason Bank does: a student mid-passage is
+// often typing from memory and mistypes it (see BankSearch's "did you
+// mean" flow). A real hit also lets this fill in the definition and example
+// immediately, rather than leaving the word blank for the student to define
+// later from My Words - so "collected while practising" and "looked up in
+// Bank" end up in the same state instead of two different ones.
+export type QuickAddResult =
+  | { status: "added"; word: string }
+  | { status: "duplicate"; word: string }
+  | { status: "invalid"; word: string; suggestions: string[] }
+  | { status: "empty" };
+
+export async function quickAddWord(word: string): Promise<QuickAddResult> {
   const trimmed = word.trim();
-  if (!trimmed) return "empty";
+  if (!trimmed) return { status: "empty" };
   const userId = await getCurrentUserId();
-  return insertWord(userId, { word: trimmed, definition: "" });
+
+  const lookup = await lookupWord(trimmed);
+  if (lookup.status === "not-found") {
+    const suggestions = await suggestSpelling(trimmed);
+    return { status: "invalid", word: trimmed, suggestions };
+  }
+
+  // A dictionary outage ("error") is not evidence the word is misspelled -
+  // fall back to the old blind-insert rather than telling a student their
+  // real word is wrong because an API timed out.
+  if (lookup.status === "error") {
+    const outcome = await insertWord(userId, { word: trimmed, definition: "" });
+    return { status: outcome, word: trimmed };
+  }
+
+  const firstDef = lookup.entry.definitions[0];
+  const outcome = await insertWord(userId, {
+    word: lookup.entry.word,
+    definition: firstDef?.definition ?? "",
+    example: firstDef?.example ?? null,
+  });
+  return { status: outcome, word: lookup.entry.word };
 }
 
 export async function addWord(formData: FormData): Promise<void> {
@@ -193,9 +225,17 @@ export async function updateWord(formData: FormData): Promise<void> {
   revalidateVocabPaths();
 }
 
+// "unrated" covers a word that hasn't been through Flashcards or Activate
+// yet - vocabulary_progress.rating is null until a student rates it there,
+// so this is a fourth real state, not a gap to hide.
+export type DifficultyFilter = Rating | "unrated";
+
+export type WordWithRating = VocabularyWord & { rating: Rating | null };
+
 export async function listWords(
-  searchQuery?: string
-): Promise<VocabularyWord[]> {
+  searchQuery?: string,
+  difficultyFilter?: DifficultyFilter[]
+): Promise<WordWithRating[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
@@ -207,13 +247,50 @@ export async function listWords(
   if (error) throw error;
 
   const words = (data as WordRow[]).map(mapWordRow);
-  const needle = searchQuery?.trim().toLowerCase();
-  if (!needle) return words;
-  return words.filter(
-    (w) =>
-      w.word.toLowerCase().includes(needle) ||
-      w.definition.toLowerCase().includes(needle)
+  if (words.length === 0) return [];
+
+  // The student's own hard/medium/easy rating (set from Flashcards or
+  // Activate) is the only real per-word difficulty signal this app has -
+  // there is no editorial difficulty column on vocabulary_words. Read it
+  // here, scoped to the same signed-in student, rather than joining in SQL,
+  // to keep this a plain follow-up select like the rest of this file.
+  const { data: progressRows, error: progressError } = await supabase
+    .from("vocabulary_progress")
+    .select("word_id, rating")
+    .eq("user_id", userId)
+    .in(
+      "word_id",
+      words.map((w) => w.id)
+    );
+  if (progressError) throw progressError;
+
+  const ratingByWordId = new Map(
+    (progressRows as { word_id: string; rating: Rating | null }[]).map((row) => [
+      row.word_id,
+      row.rating,
+    ])
   );
+
+  let result: WordWithRating[] = words.map((w) => ({
+    ...w,
+    rating: ratingByWordId.get(w.id) ?? null,
+  }));
+
+  const needle = searchQuery?.trim().toLowerCase();
+  if (needle) {
+    result = result.filter(
+      (w) =>
+        w.word.toLowerCase().includes(needle) ||
+        w.definition.toLowerCase().includes(needle)
+    );
+  }
+
+  if (difficultyFilter && difficultyFilter.length > 0) {
+    const wanted = new Set(difficultyFilter);
+    result = result.filter((w) => wanted.has(w.rating ?? "unrated"));
+  }
+
+  return result;
 }
 
 export async function countWords(): Promise<number> {
