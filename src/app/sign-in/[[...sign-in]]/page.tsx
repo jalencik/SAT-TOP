@@ -22,10 +22,46 @@ export default function SignInPage() {
           <span className="font-heading text-2xl tracking-wide text-text">SAT TOP</span>
         </Link>
 
-        <SignIn withSignUp fallbackRedirectUrl="/app" />
+        {/* Not withSignUp: that prop is Clerk's unified sign-in-or-up flow,
+            which has no "Don't have an account? Sign up" switch at all - the
+            same form silently detects new vs. existing email instead. The
+            owner explicitly asked for the classic switch link, which needs
+            separate sign-in/sign-up routes pointing at each other instead. */}
+        <SignIn signUpUrl="/sign-up" fallbackRedirectUrl="/app" />
+
+        {/* Clerk's own footerAction switch link renders correctly on the
+            SignUp side (confirmed live: "Already have an account? Sign in"
+            shows up there) but never renders here even with signUpUrl set and
+            a clean signed-out session - confirmed by inspecting the DOM
+            directly, .cl-footer contains only the "Secured by Clerk" badge,
+            no .cl-footerAction element at all. That is instance-level Clerk
+            Dashboard behaviour we cannot see or change from this repo, so
+            this link is our own rather than something depending on it. */}
+        <p className="text-sm text-text-2">
+          Don&apos;t have an account?{" "}
+          <Link href="/sign-up" className="font-medium text-blue hover:text-blue">
+            Sign up
+          </Link>
+        </p>
 
         <p className="max-w-xs text-center text-xs text-text-3">
           Your practice history is tied to this account, so use the same one each time.
+        </p>
+
+        <p className="max-w-xs text-center text-xs text-text-3">
+          By continuing, you agree to our{" "}
+          <Link href="/terms" className="text-text-2 underline hover:text-text">
+            Terms
+          </Link>
+          ,{" "}
+          <Link href="/terms#acceptable-use" className="text-text-2 underline hover:text-text">
+            Acceptable Use
+          </Link>
+          , and{" "}
+          <Link href="/privacy" className="text-text-2 underline hover:text-text">
+            Privacy Policy
+          </Link>
+          .
         </p>
       </div>
     </ClerkProvider>

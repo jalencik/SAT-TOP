@@ -36,7 +36,16 @@ export const clerkAppearance = {
   },
   elements: {
     card: "shadow-none border border-divider",
-    footer: "hidden",
+    // NOT "footer: hidden" - that class was swallowing footerAction (the
+    // "Don't have an account? Sign up" / "Already have an account? Sign in"
+    // switch link) along with it, since both live inside Clerk's <footer>
+    // element. The "Secured by Clerk" badge it was presumably meant to hide
+    // is forced on dev-tier keys regardless of this override (verified live:
+    // it still renders with "footer: hidden" in place), so there was no
+    // upside to hiding the whole element - only the downside of losing the
+    // switch link every student needs to get from sign-in to sign-up.
+    footerActionText: "text-text-2",
+    footerActionLink: "text-blue hover:text-blue font-medium",
     // Google is the primary way in (CLAUDE.md: Google OAuth primary), but
     // Clerk styles social buttons with the muted foreground, leaving the most
     // important control on the page dimmer than the heading above it.
@@ -54,7 +63,5 @@ export const clerkAppearance = {
     formButtonPrimary: "min-h-11",
     formFieldInputShowPasswordButton: "min-h-11 min-w-11",
     otpCodeFieldInput: "min-h-11",
-    footerActionText: "text-text-2",
-    footerActionLink: "text-blue hover:text-blue",
   },
 } as const;
