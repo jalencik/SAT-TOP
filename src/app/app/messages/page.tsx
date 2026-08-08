@@ -11,7 +11,7 @@ export default async function MessagesPage() {
       <p className="mt-1 text-text-2">Your conversations with the SAT TOP team.</p>
 
       {threads.length === 0 ? (
-        <div className="mt-10 flex flex-col items-center gap-2 text-center">
+        <div className="animate-rise mt-10 flex flex-col items-center gap-2 text-center">
           <MessageIcon className="text-text-3" />
           <p className="text-text">No conversations yet.</p>
           <p className="text-sm text-text-2">
@@ -30,7 +30,7 @@ export default async function MessagesPage() {
             <li key={t.id}>
               <Link
                 href={`/app/messages/${t.id}`}
-                className="flex items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface p-4 hover:border-blue"
+                className="flex items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface p-4 transition-colors hover:border-blue"
               >
                 <div>
                   <p className="text-sm text-text">{t.topic}</p>

@@ -45,7 +45,7 @@ export default async function AdminOverviewPage() {
       {admin && (
         <Link
           href="/app/admin/content"
-          className="mt-6 flex items-center justify-between gap-4 rounded-[2px] border border-divider bg-surface p-5 hover:border-blue"
+          className="mt-6 flex items-center justify-between gap-4 rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
         >
           <span>
             <span className="block text-sm text-text-2">Landing page</span>
@@ -64,12 +64,14 @@ export default async function AdminOverviewPage() {
 
       <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${admin ? "mt-4" : "mt-6"}`}>
         <Card
+          index={0}
           href="/app/admin/accounts"
           title="Accounts"
           value={accounts.length}
           note={`${activeStudents} practicing`}
         />
         <Card
+          index={1}
           href="/app/admin/messages"
           title="Messages"
           value={openThreads}
@@ -77,6 +79,7 @@ export default async function AdminOverviewPage() {
           highlight={openThreads > 0}
         />
         <Card
+          index={2}
           href="/app/admin/bug-reports"
           title="Bug reports"
           value={openReports}
@@ -84,30 +87,35 @@ export default async function AdminOverviewPage() {
           highlight={openReports > 0}
         />
         <Card
+          index={3}
           href="/app/admin/courses"
           title="Video courses"
           value={courses.length}
           note={courses.length === 0 ? "none published yet" : "on the Courses page"}
         />
         <Card
+          index={4}
           href="/app/admin/past-papers"
           title="Past papers"
           value={pastPapers.length}
           note={`${pastPaperQuestionCount} question${pastPaperQuestionCount === 1 ? "" : "s"}`}
         />
         <Card
+          index={5}
           href="/app/admin/mocks"
           title="Mocks"
           value={mocks.length}
           note={`${publishedMocks} published`}
         />
         <Card
+          index={6}
           href="/app/admin/community"
           title="Community"
           value={community.totalMessages}
           note={`${community.blockedCount} blocked`}
         />
         <Card
+          index={7}
           href="/app/admin/vocabulary"
           title="Vocabulary"
           value="—"
@@ -124,19 +132,22 @@ function Card({
   value,
   note,
   highlight = false,
+  index = 0,
 }: {
   href: string;
   title: string;
   value: number | string;
   note: string;
   highlight?: boolean;
+  index?: number;
 }) {
   return (
     <Link
       href={href}
-      className={`rounded-[2px] border bg-surface p-5 hover:border-blue ${
+      className={`animate-rise rounded-[2px] border bg-surface p-5 transition-colors hover:border-blue ${
         highlight ? "border-orange/50" : "border-divider"
       }`}
+      style={{ animationDelay: `${index * 40}ms` }}
     >
       <p className="text-sm text-text-2">{title}</p>
       <p className={`font-heading text-2xl ${highlight ? "text-orange" : "text-text"}`}>{value}</p>

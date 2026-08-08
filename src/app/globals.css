@@ -204,6 +204,66 @@ html {
   }
 }
 
+/* wave3-animation: the app's four overlays (SocialModal, AddVocabWordModal,
+   ContactSupportPanel, the mobile "More" sheet) were an instant `if (!open)
+   return null` with no transition at all - a plain flash to the black backdrop
+   and the panel already fully drawn. These three keyframes give every one of
+   them the same easing language as ring-draw/rise/pop above, split by shape:
+
+     fade-in         the dimming backdrop behind any overlay. Deliberately
+                     shorter than the panel it sits behind so the scrim reads
+                     as "the page just dimmed", not as its own event.
+     scale-in         a modal centred on screen (SocialModal, AddVocabWordModal).
+                     Smaller travel and no overshoot compared with .animate-pop:
+                     pop is reserved for the once-per-session score reveal,
+                     where a bit of lingering theatre earns its keep. A modal a
+                     student can open many times a day needs to feel instant,
+                     not staged, so this is pop's quieter sibling - same curve,
+                     roughly a third of the distance, none of the bounce.
+     slide-in-right   a panel anchored to a screen edge (ContactSupportPanel,
+                     a drawer from the right; the mobile bottom sheet reuses
+                     the vertical .animate-rise above instead, since "up from
+                     the edge it is anchored to" is the same idea either way).
+
+   Exit is intentionally not animated, matching every other overlay in this
+   file (ring-draw/rise/pop/mountain-fill are all entrance-only): doing it
+   properly needs the panel to stay mounted during its own close, which is a
+   state change per dialog, not a className, and useDialog's focus-trap /
+   Escape handling was not written with that in mind. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.animate-fade-in {
+  animation: fade-in 0.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-scale-in {
+  animation: scale-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-slide-in-right {
+  animation: slide-in-right 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-scale-in,
+  .animate-slide-in-right {
+    animation: none;
+  }
+}
+
 /* Question/passage text is not brand typography - build spec: 18px/1.65,
    max ~72 characters per line. Readability over personality inside the
    exam. Covers raw HTML from stem_html/stimulus_html/rationale_html

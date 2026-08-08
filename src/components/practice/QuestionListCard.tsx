@@ -14,7 +14,7 @@ export function QuestionListCard({
   return (
     <Link
       href={href}
-      className="flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-4 hover:border-blue"
+      className="flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-4 transition-colors hover:border-blue"
     >
       <QuestionChips
         section={item.section}

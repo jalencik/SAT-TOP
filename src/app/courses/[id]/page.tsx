@@ -76,7 +76,7 @@ export default async function CourseDetailPage({
               <li key={chapter.id}>
                 <Link
                   href={`/courses/${course.id}?t=${chapter.startTimeSec}`}
-                  className={`flex min-h-11 items-center rounded-control border px-3 text-sm ${
+                  className={`flex min-h-11 items-center rounded-control border px-3 text-sm transition-colors ${
                     chapter.startTimeSec === startTimeSec
                       ? "border-blue text-text"
                       : "border-divider text-text-2 hover:border-input-border hover:text-text"
@@ -100,7 +100,7 @@ export default async function CourseDetailPage({
                   href={resource.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-11 items-center gap-3 rounded-[2px] border border-divider bg-surface px-3 text-sm text-text hover:border-input-border"
+                  className="flex min-h-11 items-center gap-3 rounded-[2px] border border-divider bg-surface px-3 text-sm text-text transition-colors hover:border-input-border"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-divider text-[10px] font-medium tracking-wide text-text-3 uppercase">
                     {resource.kind}
