@@ -7,18 +7,22 @@ import { isAdminLevel, mentorSubject } from "@/lib/roles";
 import { listPastPapersAdmin } from "@/lib/past-papers-admin";
 import { listMocksAdmin } from "@/lib/mocks-admin";
 
+// Every staff role lands here with the same dashboard - the /app/admin
+// layout already turned students away. The only two differences for Math
+// Mentor / English Mentor: no "Landing page" card (site content stays
+// Developer/Owner only, see site-content-admin.ts) and the Video courses
+// card is scoped to their own subject (mentorSubject), matching the same
+// scoping /app/admin/courses itself enforces server-side.
 export default async function AdminOverviewPage() {
   const profile = await syncCurrentProfile();
-
-  if (!isAdminLevel(profile.role)) {
-    return <MentorOverview subject={mentorSubject(profile.role)} />;
-  }
+  const admin = isAdminLevel(profile.role);
+  const subject = mentorSubject(profile.role);
 
   const [accounts, reports, threads, courses, pastPapers, mocks] = await Promise.all([
     listAccounts(),
     listBugReports(),
     listAllThreads(),
-    getCourses(),
+    getCourses(subject ?? undefined),
     listPastPapersAdmin(),
     listMocksAdmin(),
   ]);
@@ -36,25 +40,27 @@ export default async function AdminOverviewPage() {
       <h1 className="font-heading text-2xl text-text">Admin</h1>
       <p className="mt-1 text-text-2">Manage students, answer questions, and keep an eye on reported issues.</p>
 
-      <Link
-        href="/app/admin/content"
-        className="mt-6 flex items-center justify-between gap-4 rounded-[2px] border border-divider bg-surface p-5 hover:border-blue"
-      >
-        <span>
-          <span className="block text-sm text-text-2">Landing page</span>
-          <span className="mt-0.5 block font-heading text-lg text-text">
-            Teachers, results, courses and prices
+      {admin && (
+        <Link
+          href="/app/admin/content"
+          className="mt-6 flex items-center justify-between gap-4 rounded-[2px] border border-divider bg-surface p-5 hover:border-blue"
+        >
+          <span>
+            <span className="block text-sm text-text-2">Landing page</span>
+            <span className="mt-0.5 block font-heading text-lg text-text">
+              Teachers, results, courses and prices
+            </span>
+            <span className="mt-0.5 block text-xs text-text-3">
+              Edit what visitors read before they sign up
+            </span>
           </span>
-          <span className="mt-0.5 block text-xs text-text-3">
-            Edit what visitors read before they sign up
+          <span aria-hidden className="shrink-0 text-text-3">
+            &rarr;
           </span>
-        </span>
-        <span aria-hidden className="shrink-0 text-text-3">
-          &rarr;
-        </span>
-      </Link>
+        </Link>
+      )}
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${admin ? "mt-4" : "mt-6"}`}>
         <Card
           href="/app/admin/accounts"
           title="Accounts"
@@ -98,42 +104,6 @@ export default async function AdminOverviewPage() {
           title="Vocabulary"
           value="—"
           note="Vocab bank tools coming soon"
-        />
-      </div>
-    </div>
-  );
-}
-
-// Math Mentor and English Mentor: a scoped dashboard, not the full one above.
-// listAccounts()/listBugReports() would throw for them (Developer/Owner
-// only), and the landing-page editor is off limits entirely ("they should
-// not be able to change landing page info" - the owner's own words) - so
-// this shows only the two surfaces a mentor actually has: their own
-// subject's courses, and the shared Messages inbox.
-async function MentorOverview({ subject }: { subject: "math" | "english" | null }) {
-  const [threads, courses] = await Promise.all([listAllThreads(), getCourses(subject ?? undefined)]);
-  const openThreads = threads.filter((t) => t.status === "open").length;
-
-  return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Admin</h1>
-      <p className="mt-1 text-text-2">
-        Manage your {subject === "english" ? "English" : "Math"} courses and answer student messages.
-      </p>
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Card
-          href="/app/admin/courses"
-          title={`${subject === "english" ? "English" : "Math"} courses`}
-          value={courses.length}
-          note={courses.length === 0 ? "none published yet" : "on the Courses page"}
-        />
-        <Card
-          href="/app/admin/messages"
-          title="Messages"
-          value={openThreads}
-          note={`open of ${threads.length}`}
-          highlight={openThreads > 0}
         />
       </div>
     </div>

@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireStaffAdmin } from "@/lib/require-admin";
 
-// Admin CRUD shell for mocks - list what exists, publish/unpublish, delete,
-// and create a title-only stub. Deliberately does NOT build a question
+// Staff CRUD shell for mocks (Developer, Owner, Math Mentor, English Mentor -
+// mocks cover both R&W and Math in one exam, so there's no per-subject split
+// to restrict a mentor to, unlike courses). List what exists, publish/
+// unpublish, delete, and create a title-only stub. Deliberately does NOT build a question
 // picker or a "turn uploaded content into a Bluebook-format exam" generator:
 // that input format is an open question the owner has not specified, and is
 // out of scope for this change. Real mocks today come from
@@ -48,7 +50,7 @@ const REQUIRED_SLOTS: { section: "rw" | "math"; moduleNo: 1 | 2; variant: "base"
 ];
 
 export async function listMocksAdmin(): Promise<AdminMock[]> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
 
   const { data: mocks, error } = await supabase
@@ -93,7 +95,7 @@ export async function listMocksAdmin(): Promise<AdminMock[]> {
 
 // Title-only stub, kind 'manual'. Has no modules yet - see the file comment.
 export async function createMockStub(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const title = String(formData.get("title") ?? "").trim();
   if (!title) throw new Error("Give the mock a title.");
 
@@ -106,7 +108,7 @@ export async function createMockStub(formData: FormData): Promise<void> {
 }
 
 export async function renameMock(id: string, title: string): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const trimmed = title.trim();
   if (!trimmed) throw new Error("Title can't be empty.");
 
@@ -124,7 +126,7 @@ export async function renameMock(id: string, title: string): Promise<void> {
 // screen the moment a real student's routing decision needed the missing
 // one, so this refuses rather than trusting the caller.
 export async function setMockStatus(id: string, status: "draft" | "published"): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
 
   if (status === "published") {
@@ -155,7 +157,7 @@ export async function setMockStatus(id: string, status: "draft" | "published"): 
 }
 
 export async function deleteMock(id: string): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("mocks").delete().eq("id", id);
   if (error) {

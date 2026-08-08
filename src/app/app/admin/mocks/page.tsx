@@ -1,15 +1,16 @@
 import { notFound } from "next/navigation";
 import { listMocksAdmin } from "@/lib/mocks-admin";
 import { syncCurrentProfile } from "@/lib/profile";
-import { isAdminLevel } from "@/lib/roles";
+import { isStaffRole } from "@/lib/roles";
 import { MockEditor } from "@/components/admin/MockEditor";
 
-// Developer/Owner only - mocks aren't subject-scoped like courses (a single
-// exam covers both R&W and Math), so there's no natural mentor slice of this
-// screen the way there is for /app/admin/courses.
+// All four staff roles reach this page - mocks aren't subject-scoped like
+// courses (a single exam covers both R&W and Math), so there's no natural
+// mentor slice of this screen the way there is for /app/admin/courses; a
+// mentor gets the same full mock editor Developer/Owner do.
 export default async function AdminMocksPage() {
   const profile = await syncCurrentProfile();
-  if (!isAdminLevel(profile.role)) notFound();
+  if (!isStaffRole(profile.role)) notFound();
 
   const mocks = await listMocksAdmin();
 

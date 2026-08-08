@@ -1,19 +1,19 @@
 import { notFound } from "next/navigation";
 import { listAccounts } from "@/lib/admin";
 import { syncCurrentProfile } from "@/lib/profile";
-import { isAdminLevel, isDeveloper, isStaffRole } from "@/lib/roles";
+import { isDeveloper, isStaffRole } from "@/lib/roles";
 import { AccountRow } from "@/components/admin/AccountRow";
 
-// Developer/Owner only - Math Mentor and English Mentor land in
-// /app/admin/messages or /app/admin/courses instead (see
-// src/app/app/admin/layout.tsx, which lets all staff roles into /app/admin
-// but leaves each sub-page to gate itself, same as every other admin action
-// in this codebase). Account management touches every student's data and
-// every staff member's rank, so it stays out of a mentor's subject scope
-// entirely.
+// Every staff role reaches this page (see src/app/app/admin/layout.tsx,
+// which lets all staff roles into /app/admin and leaves each sub-page to
+// gate itself, same as every other admin action in this codebase) -
+// mentors can view the roster and correct a student's name/exam date, same
+// as Owner. Only the role dropdown stays out of reach: canEditRole below is
+// Developer-only, same restriction Owner itself is under, unrelated to
+// whether the page can be viewed at all.
 export default async function AdminAccountsPage() {
   const profile = await syncCurrentProfile();
-  if (!isAdminLevel(profile.role)) notFound();
+  if (!isStaffRole(profile.role)) notFound();
 
   const accounts = await listAccounts();
   const staff = accounts.filter((a) => isStaffRole(a.role)).length;

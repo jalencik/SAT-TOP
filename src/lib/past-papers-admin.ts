@@ -2,10 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireStaffAdmin } from "@/lib/require-admin";
 import type { PastPaperChoice } from "@/lib/past-papers";
 
-// Admin write path for past papers - reuses the exact Phase 7 schema
+// Staff write path for past papers (Developer, Owner, Math Mentor, English
+// Mentor - past papers mix both sections in one sitting, so there's no
+// per-subject split to restrict a mentor to, same reasoning as mocks).
+// Reuses the exact Phase 7 schema
 // (supabase/migrations/20260805210000_create_past_paper_tables.sql), the
 // same tables scripts/import-past-papers.ts writes to. No second content
 // model: this is the browser-facing door onto the same rows.
@@ -45,7 +48,7 @@ export type AdminPastPaper = {
 // admin screen, and it is the only place that needs every field on every
 // question at once (student pages read one section at a time).
 export async function listPastPapersAdmin(): Promise<AdminPastPaper[]> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
 
   const [{ data: papers, error: paperError }, { data: sections, error: sectionError }] =
@@ -117,7 +120,7 @@ function slugify(value: string): string {
 // -- Papers ------------------------------------------------------------
 
 export async function createPastPaper(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
   const region = String(formData.get("region") ?? "USA");
@@ -143,7 +146,7 @@ export async function createPastPaper(formData: FormData): Promise<void> {
 }
 
 export async function deletePastPaper(id: string): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   // Sections and their questions have no ON DELETE CASCADE onto past_papers,
   // so a paper with sections attached is refused rather than silently
@@ -166,7 +169,7 @@ export async function deletePastPaper(id: string): Promise<void> {
 // -- Sections ------------------------------------------------------------
 
 export async function createPastPaperSection(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const pastPaperId = String(formData.get("pastPaperId") ?? "");
   const section = String(formData.get("section") ?? "math") === "rw" ? "rw" : "math";
   const sourcePageStart = Number(formData.get("sourcePageStart"));
@@ -192,7 +195,7 @@ export async function createPastPaperSection(formData: FormData): Promise<void> 
 }
 
 export async function deletePastPaperSection(id: string): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { count } = await supabase
     .from("past_paper_questions")
@@ -225,7 +228,7 @@ function readChoicesFromForm(formData: FormData): PastPaperChoice[] | null {
 }
 
 export async function savePastPaperQuestion(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const sectionId = String(formData.get("sectionId") ?? "");
   const position = Number(formData.get("position"));
   const stemHtml = String(formData.get("stemHtml") ?? "").trim();
@@ -262,7 +265,7 @@ export async function savePastPaperQuestion(formData: FormData): Promise<void> {
 }
 
 export async function deletePastPaperQuestion(id: string, sectionId: string): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("past_paper_questions").delete().eq("id", id);
   if (error) throw error;
