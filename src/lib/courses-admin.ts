@@ -314,6 +314,10 @@ type QuizQuestionRow = {
 };
 
 export async function getQuizForCourseAdmin(courseId: string): Promise<CourseQuiz | null> {
+  const course = await getCourseById(courseId);
+  if (!course) return null;
+  await requireCourseAccess(course.subject);
+
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("course_quizzes")
@@ -328,6 +332,22 @@ export async function getQuizForCourseAdmin(courseId: string): Promise<CourseQui
 
 export async function getQuizQuestionsAdmin(quizId: string): Promise<CourseQuizQuestion[]> {
   const supabase = createServerSupabaseClient();
+
+  // Resolves the owning course purely to re-check role/subject access here
+  // too - this function returns correct_choice_index (the answer key), so
+  // it must never trust that only an already-authorized caller reaches it,
+  // the same reasoning every other export in this file follows.
+  const { data: quizRow, error: quizError } = await supabase
+    .from("course_quizzes")
+    .select("course_id")
+    .eq("id", quizId)
+    .maybeSingle();
+  if (quizError) throw quizError;
+  if (!quizRow) return [];
+  const course = await getCourseById((quizRow as { course_id: string }).course_id);
+  if (!course) return [];
+  await requireCourseAccess(course.subject);
+
   const { data, error } = await supabase
     .from("course_quiz_questions")
     .select("id, quiz_id, prompt, choices, correct_choice_index, sort_order")

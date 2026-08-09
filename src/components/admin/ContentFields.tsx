@@ -259,7 +259,7 @@ export function SectionShell({
             type="button"
             onClick={onSave}
             disabled={pending}
-            className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50"
+            className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-50"
           >
             {pending ? "Saving…" : "Save"}
           </button>

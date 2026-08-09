@@ -91,7 +91,11 @@ export default async function AdminOverviewPage() {
           href="/app/admin/courses"
           title="Video courses"
           value={courses.length}
-          note={courses.length === 0 ? "none published yet" : "on the Courses page"}
+          note={
+            courses.length === 0
+              ? "none published yet"
+              : `${courses.filter((c) => c.status === "published").length} published`
+          }
         />
         <Card
           index={4}
