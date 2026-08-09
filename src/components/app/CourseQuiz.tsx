@@ -69,11 +69,13 @@ export function CourseQuiz({
               <div className="mt-2 flex flex-col gap-2">
                 {question.choices.map((choice, ci) => {
                   const isSelected = answers[question.id] === ci;
+                  const isCorrectChoice = !!questionResult && ci === questionResult.correctChoiceIndex;
+                  const isWrongSelected = !!questionResult && !isCorrectChoice && isSelected;
                   let style = "border-divider text-text-2";
                   if (questionResult) {
-                    if (ci === questionResult.correctChoiceIndex) {
+                    if (isCorrectChoice) {
                       style = "border-green text-green";
-                    } else if (isSelected) {
+                    } else if (isWrongSelected) {
                       style = "border-red text-red";
                     }
                   } else if (isSelected) {
@@ -85,9 +87,24 @@ export function CourseQuiz({
                       type="button"
                       disabled={!!result || pending}
                       onClick={() => setAnswers((prev) => ({ ...prev, [question.id]: ci }))}
-                      className={`min-h-11 rounded-[2px] border px-3 text-left text-sm ${style}`}
+                      className={`flex min-h-11 items-center justify-between gap-2 rounded-[2px] border px-3 text-left text-sm ${style}`}
                     >
-                      {choice}
+                      <span className="min-w-0 flex-1 break-words">{choice}</span>
+                      {/* Colour is never the only signal here either - see the
+                          same rule and its glyphs in AnswerChoice.tsx (practice
+                          engine). This screen had the color-only version of
+                          that exact bug: right/wrong was told by border/text
+                          colour alone, invisible to a colourblind student. */}
+                      {isCorrectChoice && (
+                        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-green">
+                          <TickGlyph /> Correct
+                        </span>
+                      )}
+                      {isWrongSelected && (
+                        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-red">
+                          <CrossGlyph /> Incorrect
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -124,5 +141,43 @@ export function CourseQuiz({
         )}
       </div>
     </div>
+  );
+}
+
+// Duplicated from AnswerChoice.tsx rather than imported - that module isn't a
+// shared icon file, it's the practice engine's own component and its glyphs
+// aren't exported. Same two paths, same aria-hidden (the adjacent word is
+// what a screen reader announces).
+function TickGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+    >
+      <path d="m4 12.5 5.5 5.5L20 6" />
+    </svg>
+  );
+}
+
+function CrossGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
   );
 }
