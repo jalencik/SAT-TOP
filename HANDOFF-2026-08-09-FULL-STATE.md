@@ -102,7 +102,7 @@ repeatable:
 
 ### 4b. The document is fully mapped — do not redo this
 
-**`scripts/data/paper-sat-files-toc.json`** has the exact page range for
+**`scripts/paper-sat-files-toc.json`** has the exact page range for
 all **46 real sittings**, January 2017 through December 2020, each
 containing Reading Test + Writing and Language Test + Math Test + a real
 Answer Key & Explanation section covering all three (confirmed by direct

@@ -78,6 +78,15 @@ async function main() {
     const raw = readFileSync(path.join(DATA_DIR, file), "utf-8");
     const input: SittingFile = JSON.parse(raw);
 
+    // Every real sitting file has these three top-level keys - a reference/
+    // metadata JSON dropped in this directory by mistake (it happened once:
+    // paper-sat-files-toc.json) has neither, and used to crash the whole
+    // run for every other file behind it. Skip and warn instead.
+    if (!input.paper || !input.section || !Array.isArray(input.questions)) {
+      console.warn(`Skipping ${file}: does not look like a sitting file (missing paper/section/questions).`);
+      continue;
+    }
+
     const strayImages = findStrayBase64(input);
     if (strayImages.length > 0) {
       failures.push(...strayImages.map((p) => `${file}: ${p}`));

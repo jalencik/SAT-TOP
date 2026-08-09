@@ -113,7 +113,7 @@ This full 46-sitting table, plus the exact poppler commands above, plus
 everything confirmed by direct reading about the internal structure of each
 sitting, is saved permanently at:
 
-**`scripts/data/paper-sat-files-toc.json`** — read this file before doing
+**`scripts/paper-sat-files-toc.json`** — read this file before doing
 anything else. It has every sitting's `id`/`title`/`pageStart`/`pageEnd`,
 notes on 3 sittings with known TOC irregularities (an overlap between
 December 2019 USA/INT, an "(INCOMPLETE)" tag on August 2020 USA), and a
@@ -238,7 +238,7 @@ by diffing against current `development` before merging, never trusted
 blind — see §8).
 
 **Not started yet: 42 of 46 sittings.** Every id/title/page-range needed is
-already in `scripts/data/paper-sat-files-toc.json` — dispatching the
+already in `scripts/paper-sat-files-toc.json` — dispatching the
 remaining sittings is mechanical: copy one of the four agent prompts used
 this turn (they're near-identical templates, only the sitting id/title/
 year/month/region/page-range differ), substitute the next sitting's row
@@ -300,7 +300,7 @@ message.
 ## 8. How to continue, concretely
 
 1. Read `CLAUDE.md` fresh.
-2. Read `scripts/data/paper-sat-files-toc.json` in full.
+2. Read `scripts/paper-sat-files-toc.json` in full.
 3. Check on the 4 dispatched agents (§4) — their memory files, or resume
    them directly if still running, or check `development`'s git log if this
    is a much later session and they've long since finished.
