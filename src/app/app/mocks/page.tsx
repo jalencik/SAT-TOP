@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { listMocks, startOrResumeSession } from "@/lib/mock-session";
 import { TimerIcon } from "@/components/app/icons";
+import { StartMockButton } from "@/components/mock/StartMockButton";
 
 // The mock list. Starting a mock creates a session but does NOT start a clock -
 // the student presses Start on the first module screen, so opening this page
@@ -77,13 +78,21 @@ export default async function MocksPage() {
                 </div>
                 <form action={openMock}>
                   <input type="hidden" name="mockId" value={mock.id} />
-                  <button
-                    type="submit"
+                  {/* StartMockButton adds a real pending state - the plain
+                      <button> here had none, so a tap that triggers several
+                      sequential server reads/writes before the redirect
+                      target even starts loading gave zero feedback, reading
+                      as "starts to lag... feels like it is not working" on a
+                      slow connection. Also closes the double-submit gap an
+                      impatient second tap could open. */}
+                  <StartMockButton
+                    label={actionLabel}
+                    pendingLabel={mock.sessionStatus === "in_progress" ? "Resuming…" : "Starting…"}
                     // Every one of these buttons said only "Start exam", so a
                     // screen reader listing the controls read the same label
                     // five times with no way to tell which 2h14m exam it was
                     // about to open. The title goes into the name.
-                    aria-label={`${actionLabel} ${mock.title}`}
+                    ariaLabel={`${actionLabel} ${mock.title}`}
                     // Always the filled button, never the muted outline the
                     // "done" state used before - a completed mock's "Take
                     // again" control looked identical to the rest of the
@@ -95,9 +104,7 @@ export default async function MocksPage() {
                     // same solid, unmistakably-interactive style regardless
                     // of session state.
                     className="flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
-                  >
-                    {actionLabel}
-                  </button>
+                  />
                 </form>
               </li>
             );

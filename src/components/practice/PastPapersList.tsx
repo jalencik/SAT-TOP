@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { PastPaperRegion, PastPaperSectionWithPaper } from "@/lib/past-papers";
 
@@ -57,6 +57,113 @@ function sortSections(
   return copy;
 }
 
+// The "Sort by" control. Was a plain native <select> - the owner's live-
+// testing complaint was that it looked and behaved unlike anything else in
+// the app ("what the hell is wrong with sorting out section"). Replaced with
+// a button + menu built the same way MoreMenu.tsx (the exam surface's
+// overflow menu) already does it in this codebase: a pointerdown-outside +
+// Escape listener pair, bg-surface/border-divider/rounded-[2px] panel. Reused
+// rather than reinvented, so this doesn't become a second dropdown language.
+function SortMenu({
+  value,
+  onChange,
+  labelId,
+}: {
+  value: SortKey;
+  onChange: (key: SortKey) => void;
+  labelId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-labelledby={`${labelId} ${labelId}-value`}
+        className="flex min-h-11 items-center gap-2 rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-blue"
+      >
+        <span id={`${labelId}-value`}>{SORT_LABELS[value]}</span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className={`shrink-0 text-text-2 transition-transform ${open ? "rotate-180" : ""}`}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-labelledby={labelId}
+          className="absolute right-0 z-40 mt-1 w-44 rounded-[2px] border border-divider bg-surface py-1 shadow-lg"
+        >
+          {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="option"
+              aria-selected={key === value}
+              onClick={() => {
+                onChange(key);
+                setOpen(false);
+              }}
+              className={`flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm hover:bg-canvas ${
+                key === value ? "text-text" : "text-text-2"
+              }`}
+            >
+              {SORT_LABELS[key]}
+              {key === value && (
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="shrink-0 text-blue"
+                >
+                  <path d="M5 13l4 4L19 7" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PastPapersList({
   sections,
   emptyMessage,
@@ -78,21 +185,10 @@ export function PastPapersList({
   return (
     <>
       <div className="mt-6 flex items-center justify-end gap-2">
-        <label htmlFor="past-papers-sort" className="text-sm text-text-2">
+        <span id="past-papers-sort-label" className="text-sm text-text-2">
           Sort by
-        </label>
-        <select
-          id="past-papers-sort"
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as SortKey)}
-          className="min-h-11 rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text"
-        >
-          {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
-            <option key={key} value={key}>
-              {SORT_LABELS[key]}
-            </option>
-          ))}
-        </select>
+        </span>
+        <SortMenu value={sortBy} onChange={setSortBy} labelId="past-papers-sort-label" />
       </div>
 
       {/* Changes.pdf item 16: a box per sitting instead of a thin text row -
