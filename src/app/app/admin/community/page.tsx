@@ -3,6 +3,7 @@ import { listBlockedUsers } from "@/lib/community";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { CommunityUnblockButton } from "@/components/admin/CommunityUnblockButton";
+import { BackLink } from "@/components/app/BackLink";
 
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
@@ -25,7 +26,9 @@ export default async function AdminCommunityPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Community</h1>
+      <BackLink href="/app/admin" label="Admin" />
+
+      <h1 className="mt-3 font-heading text-2xl text-text">Community</h1>
       <p className="mt-1 text-text-2">Students paused from posting in the shared Community chat.</p>
 
       {blocked.length === 0 ? (
