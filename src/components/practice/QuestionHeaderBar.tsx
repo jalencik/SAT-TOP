@@ -5,12 +5,18 @@ import { SavedIcon } from "@/components/app/icons";
 // The grey bar that sits directly above the question, the way Bluebook lays it
 // out. Left to right:
 //
-//   [12] [🔖 Mark for Review] ................ [notes] [⚑ Report] [A̶B̶C̶]
+//   [12] 🔖 Mark for Review ................... [notes] [⚑ Report] [A̶B̶C̶]
 //
 // The bookmark here is the ONLY bookmark on the question surface. There used to
 // be two - a "Mark for review" button in the top bar and a second bookmark icon
 // next to the stem - which is the duplicate the owner reported. See
 // QuestionScreen.toggleBookmark for what one tap now writes.
+//
+// Round 2 (owner's Bluebook screenshots): the real control here is minimal -
+// a bookmark-outline glyph plus plain text, no filled button or box around
+// it. Notes and Report, a few pixels to the right, keep their bordered-box
+// treatment on purpose: the owner's spec only called this one control out as
+// too heavy, and those two were not mentioned.
 
 export function QuestionHeaderBar({
   questionNumber,
@@ -39,15 +45,19 @@ export function QuestionHeaderBar({
         {questionNumber}
       </span>
 
+      {/* No border, no fill - just the glyph and the words, the way the real
+          exam draws it. The glyph itself carries the "marked" state (filled
+          vs outline), same idea as a native bookmark toggle, so the colour
+          change on the text is not the only signal. */}
       <button
         type="button"
         onClick={onToggleMark}
         aria-pressed={marked}
-        className={`flex min-h-11 items-center gap-2 rounded-[2px] border px-3 text-sm ${
-          marked ? "border-yellow text-yellow" : "border-divider text-text-2 hover:text-text"
+        className={`flex min-h-11 items-center gap-1.5 text-sm ${
+          marked ? "text-yellow" : "text-text-2 hover:text-text"
         }`}
       >
-        <SavedIcon className="h-4 w-4" />
+        <SavedIcon className="h-4 w-4" fill={marked ? "currentColor" : "none"} />
         <span className="hidden sm:inline">{marked ? "Marked for Review" : "Mark for Review"}</span>
         <span className="sm:hidden">{marked ? "Marked" : "Mark"}</span>
       </button>

@@ -19,6 +19,7 @@ import type { Section } from "@/lib/practice";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { recordCheckpoint } from "@/lib/performance";
 import { ExamTopBar } from "@/components/practice/ExamTopBar";
+import { ExamProgressDashes } from "@/components/practice/ExamProgressDashes";
 import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
 import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
 import { useFocusMode } from "@/components/practice/useFocusMode";
@@ -687,7 +688,6 @@ export function QuestionScreen({
       question.questionType === "spr" ? sprValue : (pendingChoice ?? ""),
       question.correctAnswer
     );
-  const progressPercent = Math.round(((index + 1) / questionIds.length) * 100);
   const sectionName = question.section === "math" ? "Math" : "Reading & Writing";
   // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
   // Writing") without claiming to be a module a practice session is not in.
@@ -755,13 +755,10 @@ export function QuestionScreen({
         onDismissBanner={focus.dismissBanner}
       />
 
-      {/* progress through the set - a visible finish line keeps students going */}
-      <div className="h-0.5 w-full bg-divider" role="presentation">
-        <div
-          className="h-full bg-blue transition-[width] duration-300 ease-out"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
+      {/* Round 2: Bluebook's own segmented dash strip, not a plain fill bar -
+          see ExamProgressDashes' header comment for why it takes only a
+          count and not the current position. */}
+      <ExamProgressDashes total={questionIds.length} />
 
       {/* body row - the question on the left, the explanation docked to its
           right on desktop (ExplanationPanel is `hidden` below lg unless the
@@ -958,6 +955,10 @@ export function QuestionScreen({
           the student is answering on rather than under the passage, and Check
           is no longer here at all: it is inline at the end of the option the
           student selected. */}
+
+      {/* Round 2: the matching dash strip along the very bottom of the exam
+          screen - the same component as the top one, see its own comment. */}
+      <ExamProgressDashes total={questionIds.length} />
 
       {navOpen && (
         <QuestionNavigator

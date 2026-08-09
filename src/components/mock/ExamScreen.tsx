@@ -19,6 +19,7 @@ import { MoreMenu } from "@/components/practice/MoreMenu";
 import { BatteryIndicator } from "@/components/practice/BatteryIndicator";
 import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
 import { ExamActionBar } from "@/components/practice/ExamActionBar";
+import { ExamProgressDashes } from "@/components/practice/ExamProgressDashes";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { BugReportModal } from "@/components/app/BugReportModal";
@@ -804,12 +805,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         />
       ) : (
         <>
-          <div className="h-0.5 w-full bg-divider" role="presentation">
-            <div
-              className="h-full bg-blue transition-[width] duration-300 ease-out"
-              style={{ width: `${Math.round(((index + 1) / questions.length) * 100)}%` }}
-            />
-          </div>
+          {/* Round 2: Bluebook's own segmented dash strip, not a plain fill
+              bar - see ExamProgressDashes' header comment. */}
+          <ExamProgressDashes total={questions.length} />
 
           {/* The shared renderer. revealAnswer is null and onCheck is never
               passed: in an exam the browser is never told which choice is
@@ -882,6 +880,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               />
             }
           />
+
+          {/* Round 2: the matching dash strip along the very bottom of the
+              exam screen - the same component as the top one. */}
+          <ExamProgressDashes total={questions.length} />
         </>
       )}
 

@@ -19,6 +19,15 @@ import type { ReactNode } from "react";
 // the exam surface being copied uses and the owner's spec asks for "a small
 // circle containing that choice's letter with a line struck through it". The
 // option box itself keeps the 2px radius.
+//
+// Round 2 (owner's Bluebook screenshots): the real exam draws a NEUTRAL option
+// as a plain row - letter badge plus text, no visible box at all - and only
+// puts a border/fill on it once it means something (selected, correct,
+// incorrect). Neutral now uses `border-transparent` rather than dropping the
+// border utility outright, so the row's box-sizing and padding never shift
+// by a pixel the moment a state IS applied - only the colour appears. The
+// coloured states below (selected/correct/incorrect) are unchanged; that
+// feedback is the part that already worked.
 
 export type AnswerChoiceState = "neutral" | "correct" | "incorrect";
 
@@ -95,7 +104,7 @@ export function AnswerChoice({
               ? `${STATE_BOX[boxState]} text-text`
               : selected
                 ? "border-blue bg-blue/15 text-text"
-                : "border-divider text-text-2 enabled:hover:border-input-border enabled:hover:text-text"
+                : "border-transparent text-text-2 enabled:hover:text-text"
           } ${eliminated ? "text-text-3 line-through opacity-60" : ""}`}
         >
           <span
