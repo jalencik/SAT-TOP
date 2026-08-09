@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   getQuestionWithAttempt,
   submitAnswer,
@@ -18,6 +17,7 @@ import {
 } from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import { recordCheckpoint } from "@/lib/performance";
 import { ExamTopBar } from "@/components/practice/ExamTopBar";
 import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
 import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
@@ -62,7 +62,13 @@ export type PracticeSessionMeta = {
   section: Section;
   number: number;
   continueHref: string | null;
-  autoContinue: boolean;
+  // True for Endless sessions. Endless used to skip the summary screen
+  // entirely and roll straight into the next batch - the owner asked to
+  // reverse that: every batch of ENDLESS_BATCH questions now stops at the
+  // same SessionSummary a 10/25/50 session shows (see handleAdvance below),
+  // and, unlike those, also writes the batch to practice_checkpoints first
+  // so it is still there later on the Performance page.
+  isEndless: boolean;
   reusingAnswered: boolean;
   remainingUnseen: number;
   // Whole-run elapsed time in seconds, computed server-side from the row's
@@ -98,7 +104,6 @@ export function QuestionScreen({
   backHref?: string;
   session?: PracticeSessionMeta;
 }) {
-  const router = useRouter();
   const [index, setIndex] = useState(initialIndex);
   const [question, setQuestion] = useState<QuestionData | null>(null);
   const [attempt, setAttempt] = useState<AttemptState | null>(null);
@@ -120,6 +125,14 @@ export function QuestionScreen({
   // marked badge - opening the navigator mid-run used to show no sign of
   // which questions had already been marked, which is the owner's report.
   const [markedMap, setMarkedMap] = useState<Record<string, boolean>>({});
+  // Whether THIS batch's checkpoint write (Endless only) landed - read by
+  // SessionSummary below to offer a link to the Performance page. Reset per
+  // batch by handleAdvance itself (it only ever sets this, never clears it
+  // between questions, but a batch that never reaches the summary never
+  // reads a stale true from an earlier one either, since finished/results
+  // both reset on the next session's own remount - see the key on
+  // QuestionScreen in the practice route).
+  const [checkpointSaved, setCheckpointSaved] = useState(false);
   // The ABC toggle in the question header. On by default, exactly as Bluebook
   // opens. Deliberately NOT reset per question - a student who turned the
   // cross-out circles off wants them off for the whole sitting, not until the
@@ -485,19 +498,36 @@ export function QuestionScreen({
     if (session?.id) void advanceSessionIndex(session.id, session.section, newIndex);
   }
 
-  function handleAdvance() {
+  // Async now: an Endless batch waits on recordCheckpoint - a real server
+  // write, not the fire-and-forget sync calls elsewhere on this screen -
+  // before the summary appears, so by the time a student sees "Session N
+  // complete" the row is (or, on a failed write, honestly is not) already on
+  // the Performance page.
+  async function handleAdvance() {
     if (isLast) {
       // Closes the row out so the next Start or Continue does not have to
       // wait for it to be retired, and so revisiting this run's own URL
       // later (e.g. the browser's Back button) lands on the summary instead
       // of the last question again.
       if (session?.id) void finishSession(session.id, session.section);
-      // Endless practice never stops at a summary: finishing a batch rolls
-      // straight into the next one. Leaving is done with the exit control in
-      // the header, which is always on screen.
-      if (session?.autoContinue && session.continueHref) {
-        router.push(session.continueHref);
-        return;
+      // Endless used to skip the summary screen entirely and roll straight
+      // into the next batch - see isEndless's own comment on
+      // PracticeSessionMeta for why that is reversed now. A failed
+      // checkpoint write must never block the student from seeing their
+      // summary or continuing to practice, so it is caught here rather than
+      // thrown; checkpointSaved just tells SessionSummary whether to offer
+      // the Performance link.
+      if (session?.isEndless && session.id) {
+        try {
+          const saved = await recordCheckpoint(
+            session.section,
+            session.id,
+            results.map((r) => ({ questionId: r.questionId, correct: r.correct }))
+          );
+          setCheckpointSaved(saved);
+        } catch {
+          setCheckpointSaved(false);
+        }
       }
       setFinished(true);
       return;
@@ -624,6 +654,7 @@ export function QuestionScreen({
         continueHref={session?.continueHref ?? null}
         reusingAnswered={session?.reusingAnswered ?? false}
         remainingUnseen={session?.remainingUnseen ?? 0}
+        checkpointSaved={session?.isEndless ? checkpointSaved : undefined}
       />
     );
   }

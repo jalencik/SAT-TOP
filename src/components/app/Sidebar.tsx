@@ -12,6 +12,7 @@ import {
   VocabIcon,
   SavedIcon,
   MistakesIcon,
+  PerformanceIcon,
   BugIcon,
   MessageIcon,
   CommunityIcon,
@@ -55,6 +56,10 @@ function buildGroups(opts: {
       items: [
         { label: "Saved", href: "/app/saved", icon: SavedIcon },
         { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
+        // Endless question-bank sessions checkpoint every 25 questions and
+        // save each one here - see practice_checkpoints and
+        // src/app/app/performance/page.tsx.
+        { label: "Performance", href: "/app/performance", icon: PerformanceIcon },
       ],
     },
     {

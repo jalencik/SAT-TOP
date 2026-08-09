@@ -186,7 +186,7 @@ export default async function PracticePage({
         section: sec,
         number: sessionNumber,
         continueHref: `/app/question-bank/${section}/practice?${nextParams.toString()}`,
-        autoContinue: effectiveEndless,
+        isEndless: effectiveEndless,
         reusingAnswered,
         remainingUnseen: reusingAnswered ? 0 : pool.length,
         elapsedSeconds: session.elapsedSeconds,

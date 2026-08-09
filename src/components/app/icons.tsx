@@ -145,6 +145,15 @@ export function MistakesIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function PerformanceIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 21V13M11 21V8M18 21V4" />
+      <path d="M2.5 21h19" />
+    </svg>
+  );
+}
+
 export function BugIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>

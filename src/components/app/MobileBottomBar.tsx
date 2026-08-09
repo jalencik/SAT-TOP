@@ -9,6 +9,7 @@ import {
   TimerIcon,
   SavedIcon,
   MistakesIcon,
+  PerformanceIcon,
   VocabIcon,
   CoursesIcon,
   MessageIcon,
@@ -37,6 +38,7 @@ const ITEMS = [
 // is "mostly on phones".
 const MORE_LINKS = [
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
+  { label: "Performance", href: "/app/performance", icon: PerformanceIcon },
   { label: "Vocabulary", href: "/app/vocabulary", icon: VocabIcon },
   { label: "Available courses", href: "/courses", icon: CoursesIcon },
   { label: "Messages", href: "/app/messages", icon: MessageIcon },

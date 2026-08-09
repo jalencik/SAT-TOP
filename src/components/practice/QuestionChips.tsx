@@ -16,7 +16,13 @@ const DIFFICULTY_STYLE: Record<Difficulty, { label: string; className: string }>
   H: { label: "Hard", className: "border-red/50 bg-red/15 text-red" },
 };
 
-const BASE = "inline-flex items-center rounded-[2px] border px-2 py-0.5 text-xs whitespace-nowrap";
+// Badges are for the handful of facts a student reads in one glance: what
+// subject, how hard. font-medium plus a touch more padding than a bare text
+// tag - Bluebook-adjacent without becoming a sticker. Kept off text-xs+1
+// deliberately: these sit right above the question stem, and a badge taller
+// than the text beside it would be the next "child's play" complaint.
+const BASE =
+  "inline-flex items-center rounded-[2px] border px-2.5 py-1 text-xs font-medium whitespace-nowrap";
 
 export function SectionChip({ section }: { section: Section }) {
   const style = SECTION_STYLE[section];
@@ -26,10 +32,6 @@ export function SectionChip({ section }: { section: Section }) {
 export function DifficultyChip({ difficulty }: { difficulty: Difficulty }) {
   const style = DIFFICULTY_STYLE[difficulty];
   return <span className={`${BASE} ${style.className}`}>{style.label}</span>;
-}
-
-export function TopicChip({ label }: { label: string }) {
-  return <span className={`${BASE} border-divider bg-canvas text-text-2`}>{label}</span>;
 }
 
 export function MissedCountChip({ count }: { count: number }) {
@@ -54,13 +56,37 @@ export function QuestionChips({
   difficulty: Difficulty;
   missedCount?: number;
 }) {
+  // Domain and skill used to be badges too - the same pill as "Math" and
+  // "Hard", just longer, which is exactly why they read as clutter: a badge
+  // says "short, scannable fact", and a skill name like "One-variable data:
+  // Distributions and measures of center and spread" is not that. It is
+  // reference text, so it is styled like the Question ID line right below it
+  // (and like Domain/Skill in ExplanationPanel's own Question Info tab) -
+  // a quiet uppercase label plus plain text, not another sticker.
+  //
+  // min-w-0 on the value is load-bearing, not decoration: FilterTree hit this
+  // exact bug with skill names on a 375px row (see its "long skill name never
+  // gets squeezed off a row" comment) and fixed it by giving the long text
+  // flex-shrink room instead of forcing it to stay one nowrap-width chip. The
+  // same fix applies here - without it, a long skill name pushes outside the
+  // card on a narrow phone instead of wrapping to a second line.
+  const topicLabel = [domain, skill].filter(Boolean).join(" › ");
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <SectionChip section={section} />
-      {domain && <TopicChip label={domain} />}
-      {skill && <TopicChip label={skill} />}
-      <DifficultyChip difficulty={difficulty} />
-      {missedCount !== undefined && <MissedCountChip count={missedCount} />}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <SectionChip section={section} />
+        <DifficultyChip difficulty={difficulty} />
+        {missedCount !== undefined && <MissedCountChip count={missedCount} />}
+      </div>
+      {topicLabel && (
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs leading-snug text-text-2">
+          <span className="shrink-0 text-[10px] font-medium tracking-wider text-text-3 uppercase">
+            Topic
+          </span>
+          <span className="min-w-0 break-words">{topicLabel}</span>
+        </p>
+      )}
     </div>
   );
 }

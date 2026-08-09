@@ -95,6 +95,29 @@ export function DesmosCalculator({
   const instanceRef = useRef<DesmosInstance | null>(null);
   const [theme] = useTheme();
 
+  // The owner's report was "tapping Desmos throws me into a keyboard".
+  // Traced it: this panel and FloatingPanel have no hidden input and nothing
+  // here ever calls .focus() - grepped both files and the rest of
+  // src/components/practice for autoFocus/.focus()/tabIndex to be sure. What
+  // remains is real: Desmos's expression list is a genuine editable math
+  // field, and on a touch device Desmos forces its own on-screen keypad open
+  // the moment one is tapped (Desmos's docs: keypadActivated "is ignored if
+  // we detect that the user is on a touch device. In that case, the keypad
+  // is always activated") - there is no published option to keep the
+  // expression list editable while suppressing that, so it cannot be turned
+  // off from here without breaking typing formulas.
+  //
+  // What WAS ours to fix: a student who was still mid-answer in the SPR box,
+  // or mid-note in the highlight panel, has the phone's real keyboard open
+  // when they reach for the calculator. That keyboard doesn't close itself -
+  // nothing blurs the old field - so it fights the calculator panel that just
+  // opened on top of it, which is what turns "I tapped Desmos" into "a
+  // keyboard appeared", even on a tap that never touched an expression.
+  // Clearing focus the moment this panel mounts removes that collision.
+  useEffect(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  }, []);
+
   // One calculator per mode. Desmos has no "change mode" call - the three
   // calculators are three different constructors - so switching tears the old
   // one down and builds the new one.
