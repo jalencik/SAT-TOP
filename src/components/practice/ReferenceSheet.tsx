@@ -14,15 +14,23 @@ import { FloatingPanel } from "@/components/practice/FloatingPanel";
 // question in the bank already renders through. Every string here is written
 // by hand in this file - none of it comes from a database or a student.
 function Formula({ mathml }: { mathml: string }) {
-  return <span className="block text-text" dangerouslySetInnerHTML={{ __html: mathml }} />;
+  return <span className="block text-base text-text" dangerouslySetInnerHTML={{ __html: mathml }} />;
 }
 
 // Figures are drawn, not described - the owner asked for labelled diagrams,
 // not a list of equations. currentColor throughout so they re-theme with the
 // rest of the app instead of being black line art on a dark canvas.
+//
+// A live student complaint was "formulas are not visible" - the panel and its
+// content were both too small to read on a phone. width/height are scaled up
+// 1.3x from the original 92x72 while the viewBox keeps the original
+// coordinate system: every hand-placed path, circle and label in the Rows
+// below scales up uniformly with it (SVG's default preserveAspectRatio does
+// the scaling), so this one number enlarges every figure without re-tuning
+// any of their individual points.
 const figureProps = {
-  width: 92,
-  height: 72,
+  width: 120,
+  height: 94,
   viewBox: "0 0 92 72",
   fill: "none",
   stroke: "currentColor",
@@ -37,9 +45,9 @@ const labelProps = { fill: "currentColor", stroke: "none", fontSize: 10 };
 
 function Row({ figure, children }: { figure: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-b border-divider py-3 last:border-b-0">
+    <div className="flex items-center gap-4 border-b border-divider py-4 last:border-b-0">
       {figure}
-      <div className="flex min-w-0 flex-col gap-1 text-sm">{children}</div>
+      <div className="flex min-w-0 flex-col gap-1.5 text-base">{children}</div>
     </div>
   );
 }
@@ -59,9 +67,17 @@ export function ReferenceSheet({
       // Opens away from the calculator's left dock so the two do not land on
       // top of each other when a student opens both.
       initialPositionClass="top-2 right-2"
-      width="min(340px, calc(100% - 1rem))"
+      // Was min(340px, ...) - a live student complaint ("formulas are not
+      // visible") traced to this panel being too small on both counts: not
+      // just small content (fixed above) but a cap that was narrower than the
+      // room actually available even on a 375px phone. 460px roughly matches
+      // the calculator's own default width (400px) plus headroom for the
+      // wider figure+formula rows this panel draws; calc(100% - 1rem) still
+      // wins on any surface narrower than that, so a phone gets whatever the
+      // exam surface actually has instead of an arbitrary smaller number.
+      width="min(460px, calc(100% - 1rem))"
     >
-      <div className="px-3" style={{ height: "min(58vh, 520px)", overflowY: "auto" }}>
+      <div className="px-4" style={{ height: "min(64vh, 620px)", overflowY: "auto" }}>
         <Row
           figure={
             <svg {...figureProps}>
@@ -264,7 +280,7 @@ export function ReferenceSheet({
           <Formula mathml="<math><mi>V</mi><mo>=</mo><mfrac><mn>1</mn><mn>3</mn></mfrac><mi>&#8467;</mi><mi>w</mi><mi>h</mi></math>" />
         </Row>
 
-        <ul className="flex flex-col gap-2 py-3 text-sm text-text-2">
+        <ul className="flex flex-col gap-2 py-4 text-base text-text-2">
           <li>The number of degrees of arc in a circle is 360.</li>
           <li>
             The number of radians of arc in a circle is{" "}

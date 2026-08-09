@@ -315,6 +315,26 @@ html {
   border-radius: 2px;
   padding: 8px;
 }
+/* EXCEPTION to the plate above. Not every <img> here is a College Board
+   figure - "math as an image" (some questions carry a formula as
+   `<img class="math-img">` inside `<span class="math-container">` instead of
+   `<math>`, see the "question HTML shapes" note) is inline text standing in
+   for MathML, not a diagram. Live student testing flagged exactly this: "white
+   things in the black background, especially on the answer choices" - a small
+   formula image getting the same white-plated, padded, rounded-corner
+   treatment as a full figure reads as a stray white box sitting inside an
+   otherwise all-dark answer option, on every option that carries one.
+   A higher-specificity override (the extra .math-container class beats the
+   plate rule above without needing :not()) strips the plate and inverts the
+   image instead - transparent stays transparent and black ink turns light, so
+   it reads like the surrounding MathML instead of like a pasted-in photo. */
+:root[data-theme="dark"] .prose-question .math-container img,
+:root:not([data-theme="light"]) .prose-question .math-container img {
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  filter: invert(1);
+}
 .prose-question math {
   font-size: 1em;
 }

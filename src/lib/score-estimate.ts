@@ -92,9 +92,13 @@ import type { ExamSection, FinishedModule } from "@/lib/mock-session";
 //   the real Module 2 routing decision) exist. Do not call this for Question
 //   Bank or Past Papers sessions - they have no Module 2 variant to draw on,
 //   and estimateScore() returns null rather than guess for incomplete data.
-// - Always show the result as a labeled ESTIMATE with a range, never as a
-//   bare number - a believable-looking wrong number is worse than an honest
-//   raw count.
+// - Always label the result as an ESTIMATE, never as an official score. The
+//   headline number shown to a student is `mid` (see SectionScoreEstimate/
+//   ScoreEstimate below) - the owner was explicit that a student should see
+//   one confident number, not "somewhere between X and Y" as the primary
+//   read. low/high still exist and are still computed the same honest way;
+//   they are shown as a smaller, secondary detail rather than dropped, so
+//   the range is available without being the headline.
 
 type CurvePoint = { raw: number; lower: number; upper: number };
 
@@ -256,6 +260,12 @@ export type SectionScoreEstimate = {
   rawMax: number;
   low: number;
   high: number;
+  // The single headline number for this section: the midpoint of low/high,
+  // rounded to the nearest 10. The owner was explicit that a student should
+  // see one confident number, not "somewhere between X and Y" as the primary
+  // read - low/high still exist for anyone who wants the range, but they are
+  // secondary now. See ExamResults.tsx for how the two are laid out.
+  mid: number;
 };
 
 export type ScoreEstimate = {
@@ -263,6 +273,9 @@ export type ScoreEstimate = {
   math: SectionScoreEstimate;
   totalLow: number;
   totalHigh: number;
+  // rw.mid + math.mid. Both addends are already multiples of 10, so this is
+  // too - no re-rounding needed.
+  totalMid: number;
 };
 
 function estimateSection(
@@ -274,7 +287,7 @@ function estimateSection(
   const raw = m1.rawScore + m2.rawScore;
   const rawMax = m1.questionCount + m2.questionCount;
   const { lower, upper } = interpolate(curve, raw, rawMax);
-  const mid = lower + (upper - lower) / 2;
+  const midInterp = lower + (upper - lower) / 2;
 
   // m2.variant is "easy" or "hard" by construction - module 1 is always
   // "base" (see MODULE_ORDER / finalizeCurrentModule in mock-session.ts).
@@ -283,20 +296,53 @@ function estimateSection(
   let low = lower;
   let high = upper;
   if (m2.variant === "hard") {
-    low = mid;
+    low = midInterp;
     high = upper;
   } else if (m2.variant === "easy") {
     low = lower;
-    high = mid;
+    high = midInterp;
   }
+
+  const roundedLow = Math.max(200, roundTo10(low));
+  const roundedHigh = Math.min(800, roundTo10(high));
 
   return {
     section,
     raw,
     rawMax,
-    low: Math.max(200, roundTo10(low)),
-    high: Math.min(800, roundTo10(high)),
+    low: roundedLow,
+    high: roundedHigh,
+    mid: roundTo10((roundedLow + roundedHigh) / 2),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Score tier (colour band)
+// ---------------------------------------------------------------------------
+// The owner wants each score readable at a glance, not just as a number:
+// green for the best scores, yellow for good/normal, orange for below
+// average, red for scores that need work - paired with a text label, never
+// colour alone (this app's existing precedent: percentColor's accuracy bands
+// in practice.ts, and the published/draft course-status pill in
+// CourseEditor.tsx, both pair a colour with a word).
+//
+// Thresholds: an even quartile split of the 200-800 per-section scale (600
+// points / 4 = 150-point bands), doubled for the combined 400-1600 total so
+// the same relative position tiers the same way whether you're looking at a
+// section or the total:
+//   section   200-349 red · 350-499 orange · 500-649 yellow · 650-800 green
+//   total     400-698 red · 700-998 orange · 1000-1298 yellow · 1300-1600 green
+// This is a deliberately simple, explainable split against the raw scale -
+// not a claim about percentile distribution among real test-takers, which
+// this file has no data to model.
+export type ScoreTier = "red" | "orange" | "yellow" | "green";
+
+export function scoreTier(score: number, scale: "section" | "total" = "section"): { tier: ScoreTier; label: string } {
+  const factor = scale === "total" ? 2 : 1;
+  if (score < 350 * factor) return { tier: "red", label: "Needs work" };
+  if (score < 500 * factor) return { tier: "orange", label: "Below average" };
+  if (score < 650 * factor) return { tier: "yellow", label: "Good" };
+  return { tier: "green", label: "Strong" };
 }
 
 // Returns null unless all four modules of a completed mock attempt are
@@ -318,5 +364,6 @@ export function estimateScore(finished: FinishedModule[]): ScoreEstimate | null 
     math,
     totalLow: rw.low + math.low,
     totalHigh: rw.high + math.high,
+    totalMid: rw.mid + math.mid,
   };
 }
