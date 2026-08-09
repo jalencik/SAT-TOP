@@ -124,7 +124,7 @@ export function PastPapersList({
                   )}
                 </span>
                 <span className="mt-1 block text-sm text-text-2">
-                  {section.section === "math" ? "Math" : "Reading & Writing"} ·{" "}
+                  {section.section === "math" ? "Math" : "Reading"} ·{" "}
                   {section.questionCount} question{section.questionCount === 1 ? "" : "s"}
                 </span>
               </span>

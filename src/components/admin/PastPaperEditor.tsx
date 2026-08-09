@@ -261,7 +261,7 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
         className="flex w-full items-center justify-between gap-3 text-left"
       >
         <span className="text-sm text-text">
-          {section.section === "math" ? "Math" : "Reading & Writing"} · pages{" "}
+          {section.section === "math" ? "Math" : "Reading"} · pages{" "}
           {section.sourcePageStart}-{section.sourcePageEnd} · {section.questions.length} question
           {section.questions.length === 1 ? "" : "s"}
         </span>

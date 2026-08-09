@@ -28,7 +28,7 @@ function toRenderable(
     id: q.id,
     section: section === "math" ? "math" : "rw",
     questionType: q.choices ? "mcq" : "spr",
-    stimulusHtml: null,
+    stimulusHtml: q.stimulusHtml,
     stemHtml: q.stemHtml,
     choices: q.choices,
   };
@@ -170,6 +170,7 @@ export function PastPaperRunner({
       <div className="mt-4 flex-1 rounded-[2px] border border-divider bg-surface">
         <QuestionBody
           question={toRenderable(question, sectionKind)}
+          splitResizable
           selectedChoice={state.selectedChoice}
           sprValue={question.choices ? "" : (state.selectedChoice ?? sprDraft)}
           eliminated={new Set()}

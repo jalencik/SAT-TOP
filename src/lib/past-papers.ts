@@ -40,6 +40,11 @@ export type PastPaperQuestion = {
   id: string;
   sectionId: string;
   position: number;
+  // The shared Reading passage this question belongs to, repeated on every
+  // question that shares it - see the stimulus_html migration's own comment
+  // for why. Null for every Math question, and for a standalone English
+  // question with nothing to put in a left pane.
+  stimulusHtml: string | null;
   stemHtml: string;
   choices: PastPaperChoice[] | null;
   correctAnswer: string;
@@ -164,7 +169,7 @@ export async function getSectionQuestions(sectionId: string): Promise<PastPaperQ
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("past_paper_questions")
-    .select("id, section_id, position, stem_html, choices, correct_answer, rationale_html")
+    .select("id, section_id, position, stimulus_html, stem_html, choices, correct_answer, rationale_html")
     .eq("section_id", sectionId)
     .order("position", { ascending: true });
   if (error) throw error;
@@ -172,6 +177,7 @@ export async function getSectionQuestions(sectionId: string): Promise<PastPaperQ
     id: q.id,
     sectionId: q.section_id,
     position: q.position,
+    stimulusHtml: q.stimulus_html,
     stemHtml: q.stem_html,
     choices: q.choices,
     correctAnswer: q.correct_answer,
@@ -205,6 +211,7 @@ export async function getSectionAttempts(
 }
 
 export function formatSectionLabel(section: PastPaperSectionWithPaper): string {
-  const subject = section.section === "math" ? "Math" : "Reading & Writing";
+  // 'rw' is Reading only here - see TABS's comment in past-papers/page.tsx.
+  const subject = section.section === "math" ? "Math" : "Reading";
   return `${section.paper.title} — ${subject}`;
 }

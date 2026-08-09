@@ -7,9 +7,15 @@ export const metadata = { title: "Past Papers" };
 
 type Tab = PastPaperSectionKind;
 
+// The 'rw' section kind holds Reading-only content here, not Writing &
+// Language - the paper SAT splits those into two separate tests, and the
+// owner explicitly asked for Reading only ("noone needs old math [or old
+// grammar drills]"). Kept the DB value 'rw' rather than widening the enum -
+// see the stimulus_html migration's comment for why this is still the right
+// category - but the label a student sees says what is actually here.
 const TABS: { tab: Tab; label: string }[] = [
   { tab: "math", label: "Math" },
-  { tab: "rw", label: "Reading & Writing" },
+  { tab: "rw", label: "Reading" },
 ];
 
 export default async function PastPapersPage({
@@ -56,7 +62,7 @@ export default async function PastPapersPage({
         sections={sections}
         emptyMessage={
           activeTab === "rw"
-            ? "No Reading & Writing past papers yet. Math sittings transfer 1:1 to the digital exam and were digitized first — Reading & Writing is next."
+            ? "No Reading past papers yet. Math sittings transfer 1:1 to the digital exam and were digitized first — Reading is next."
             : "No Math past papers yet. Check back soon."
         }
       />

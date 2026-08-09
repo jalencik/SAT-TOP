@@ -285,6 +285,19 @@ html {
   border: 1px solid var(--color-divider);
   padding: 0.4em 0.75em;
 }
+/* Paper-SAT Reading passages print a margin line number every 5 lines (a
+   question can say "in line 23..."), transcribed inline at the matching spot
+   in the passage text rather than as a true floating gutter - reflowing HTML
+   has no fixed "line 5", so the source PDF's own number is the only one that
+   stays correct regardless of viewport width. Small and quiet: a passage is
+   read as prose first, an answer-lookup aid second. */
+.prose-question .line-num {
+  color: var(--color-text-3);
+  font-size: 0.7em;
+  vertical-align: super;
+  margin: 0 0.15em;
+  user-select: none;
+}
 /* College Board figures are black strokes on a transparent background. On the
    dark canvas that renders as black-on-black. Until the student switches to
    the light theme, figures get their own light plate so they read the way

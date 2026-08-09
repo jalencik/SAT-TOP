@@ -27,6 +27,11 @@ type Choice = { label: string; html: string };
 
 type QuestionInput = {
   position: number;
+  // Present only for Reading questions that share a passage - the SAME
+  // passage HTML repeated on every question drawn from it (see the
+  // stimulus_html migration's own comment). Absent/null for Math and for a
+  // standalone question with no passage.
+  stimulus_html?: string | null;
   stem_html: string;
   choices: Choice[] | null;
   correct_answer: string;
@@ -44,7 +49,12 @@ const DATA_URI_RE = /data:image\/[a-zA-Z0-9+.-]+;base64,/;
 function findStrayBase64(input: SittingFile): string[] {
   const problems: string[] = [];
   for (const q of input.questions) {
-    const fields = [q.stem_html, q.rationale_html, ...(q.choices?.map((c) => c.html) ?? [])];
+    const fields = [
+      q.stem_html,
+      q.rationale_html,
+      ...(q.stimulus_html ? [q.stimulus_html] : []),
+      ...(q.choices?.map((c) => c.html) ?? []),
+    ];
     for (const f of fields) {
       if (DATA_URI_RE.test(f)) {
         problems.push(`${input.section.id}-${String(q.position).padStart(3, "0")}: base64 image data found`);
@@ -89,6 +99,7 @@ async function main() {
       id: `${input.section.id}-${String(q.position).padStart(3, "0")}`,
       section_id: input.section.id,
       position: q.position,
+      stimulus_html: q.stimulus_html ?? null,
       stem_html: q.stem_html,
       choices: q.choices,
       correct_answer: q.correct_answer,
