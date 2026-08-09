@@ -6,12 +6,13 @@ import { BackLink } from "@/components/app/BackLink";
 import { PerformanceIcon } from "@/components/app/icons";
 
 // Reads back every practice_checkpoints row this student owns - written by
-// QuestionScreen's handleAdvance once per 25-question batch of an Endless
-// question-bank session (see that migration's own header comment for why
-// Endless is the one session length that persists its checkpoint). Nothing
-// else writes this table, so "beautiful and professional analytics" here is
-// entirely about presenting real checkpoint history well, not about
-// computing anything new from question_attempts.
+// QuestionScreen's handleAdvance whenever a question-bank practice session
+// (10/25/50 fixed-length or Endless) reaches its own last question. Every
+// session length contributes a checkpoint now, sized to however many
+// questions were actually answered in that batch - see that migration's own
+// header comment. Nothing else writes this table, so "beautiful and
+// professional analytics" here is entirely about presenting real checkpoint
+// history well, not about computing anything new from question_attempts.
 //
 // getUserCheckpoints already filters by the signed-in Clerk user's id
 // (CLAUDE.md non-negotiable #3) - there is no cross-student view of this
@@ -104,8 +105,8 @@ export default async function PerformancePage() {
         <h1 className="font-heading text-2xl text-text">Performance</h1>
         <p className="mt-1 text-text-2">
           {checkpoints.length === 0
-            ? "A checkpoint saves here every 25 questions you answer in an Endless question-bank session."
-            : "Every checkpoint from your Endless sessions, saved permanently so you can see how you're trending."}
+            ? "A checkpoint saves here every time you finish a Question Bank session - 10, 25, 50, or Endless."
+            : "Every session you finish, saved permanently so you can see how you're trending."}
         </p>
       </div>
 
@@ -114,8 +115,8 @@ export default async function PerformancePage() {
           <PerformanceIcon className="text-blue" />
           <p className="text-text">No checkpoints yet</p>
           <p className="max-w-sm text-sm text-text-2">
-            Choose <span className="text-text">Endless</span> as the session length in the Question Bank. Every 25
-            questions you answer, your score and topic breakdown are saved here automatically.
+            Finish any session in the Question Bank - Quick, Standard, Deep, or Endless. Your score and topic
+            breakdown are saved here automatically every time.
           </p>
           <Link
             href="/app/question-bank"
@@ -130,7 +131,7 @@ export default async function PerformancePage() {
             <StatCard
               label="Checkpoints"
               value={checkpoints.length.toLocaleString("en-US")}
-              hint="25-question batches"
+              hint="Completed sessions"
             />
             <StatCard
               label="Overall accuracy"

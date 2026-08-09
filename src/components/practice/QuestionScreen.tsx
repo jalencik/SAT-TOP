@@ -512,12 +512,20 @@ export function QuestionScreen({
       if (session?.id) void finishSession(session.id, session.section);
       // Endless used to skip the summary screen entirely and roll straight
       // into the next batch - see isEndless's own comment on
-      // PracticeSessionMeta for why that is reversed now. A failed
-      // checkpoint write must never block the student from seeing their
-      // summary or continuing to practice, so it is caught here rather than
-      // thrown; checkpointSaved just tells SessionSummary whether to offer
-      // the Performance link.
-      if (session?.isEndless && session.id) {
+      // PracticeSessionMeta for why that is reversed now. The owner then
+      // asked to widen checkpoint-saving itself past Endless: "why it has to
+      // be endless session, it does not have to be... student should be able
+      // to see his performance here" even off a 10-question set. So every
+      // real practice session (session?.id is only set for the question-bank
+      // route - Saved/Mistakes never pass `session` at all, so they still
+      // never write one) records a checkpoint when it reaches its own last
+      // question, fixed-length or Endless alike, sized to however many
+      // questions were actually answered in this batch. A failed checkpoint
+      // write must never block the student from seeing their summary or
+      // continuing to practice, so it is caught here rather than thrown;
+      // checkpointSaved just tells SessionSummary whether to offer the
+      // Performance link.
+      if (session?.id) {
         try {
           const saved = await recordCheckpoint(
             session.section,
@@ -654,7 +662,7 @@ export function QuestionScreen({
         continueHref={session?.continueHref ?? null}
         reusingAnswered={session?.reusingAnswered ?? false}
         remainingUnseen={session?.remainingUnseen ?? 0}
-        checkpointSaved={session?.isEndless ? checkpointSaved : undefined}
+        checkpointSaved={session?.id ? checkpointSaved : undefined}
       />
     );
   }
@@ -865,22 +873,44 @@ export function QuestionScreen({
             // is now the one in the header row above.
           >
             {checked && (
+              // flex-wrap, not a forced single row: on a narrow phone, status
+              // text + "Correct answer: <value>" + a button all on one line
+              // had nowhere for a longer SPR answer to go, so it crowded or
+              // rode over the button - a real overflow bug, not a z-index
+              // issue (this screen has no fixed/absolute overlay outside
+              // actual dialogs). The status text also gets its own min-w-0
+              // column so it wraps independently instead of squeezing the
+              // button. Shared by MCQ and SPR - answeredCorrectly already
+              // branches on question.questionType above, so this one card
+              // covers both.
               <div
-                className={`animate-rise mt-5 flex items-center gap-2 rounded-[2px] border px-4 py-3 ${
+                className={`animate-rise mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[2px] border px-4 py-3 ${
                   answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
                 }`}
                 role="status"
                 aria-live="polite"
               >
-                <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-                  {answeredCorrectly ? "Correct" : "Not quite"}
+                <span className="min-w-0 flex-1">
+                  <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
+                    {answeredCorrectly ? "Correct" : "Not quite — try once more"}
+                  </span>
+                  {!answeredCorrectly && (
+                    <span className="ml-2 text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
+                  )}
                 </span>
-                {!answeredCorrectly && (
-                  <span className="text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
-                )}
                 <button
                   onClick={handleTryAgain}
-                  className="ml-auto min-h-11 shrink-0 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
+                  // Filled on a wrong answer, same weight as Check/Next
+                  // elsewhere on this screen - a thin outline button here
+                  // read as a bare label, not a real call to action, per
+                  // live-testing feedback. A correct answer keeps the
+                  // quieter outline style: re-attempting is optional there,
+                  // not the encouraged next step the way it is after a miss.
+                  className={`flex min-h-11 shrink-0 items-center rounded-[2px] px-4 text-sm font-medium ${
+                    answeredCorrectly
+                      ? "border border-divider text-text-2 hover:text-text"
+                      : "bg-blue-button text-on-accent"
+                  }`}
                 >
                   Try again
                 </button>

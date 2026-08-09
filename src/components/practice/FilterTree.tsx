@@ -31,15 +31,18 @@ const SESSION_LENGTHS = [
   { value: "10", title: "Quick", detail: "10 questions" },
   { value: "25", title: "Standard", detail: "25 questions" },
   { value: "50", title: "Deep", detail: "50 questions" },
-  { value: "endless", title: "Endless", detail: "Saved every 25" },
+  { value: "endless", title: "Endless", detail: "No stopping point" },
 ] as const;
 
 const DEFAULT_SESSION_LENGTH = "25";
 
-// Endless fetches the same batch as a normal session, but unlike 10/25/50 it
-// also writes a practice_checkpoints row per batch (see QuestionScreen's
-// handleAdvance) - the one length whose summary offers a link to the new
-// Performance page. Kept in step with ENDLESS_BATCH in the practice route.
+// Endless fetches the same batch as a normal session, but rolls straight
+// into the next batch rather than stopping once a fixed length is reached.
+// Every length - this one included - writes a practice_checkpoints row when
+// its batch completes (see QuestionScreen's handleAdvance), which is what
+// backs the Performance page; Endless is not special there anymore, it is
+// just the one length with no upper bound. Kept in step with ENDLESS_BATCH
+// in the practice route.
 const ENDLESS_BATCH = 25;
 
 function sessionSizeOf(length: string): number {

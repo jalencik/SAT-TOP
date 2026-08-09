@@ -22,23 +22,22 @@ export function useDialog({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  // Kept current in a ref rather than depended on directly below. Every
-  // caller passes an inline `onClose={() => ...}`, which is a new function
-  // identity on every render of that caller - and a screen with a ticking
-  // clock (the practice timer, for one) re-renders once a second whether or
-  // not this dialog is even open. With `onClose` in the effect's dependency
-  // array, that one-a-second re-render tore this whole setup down and
-  // rebuilt it: focus was handed back to whatever had it before the dialog
-  // opened, then immediately stolen back to the panel's first control, and
-  // the scroll position went with it. On a phone, where `.focus()` scrolls
-  // the target into view, that reads as the sheet yanking itself back to the
-  // top every second - which is what "the explanation panel gets stuck"
-  // turned out to be: not a missing close button, but this effect never
-  // staying closed-and-settled long enough for a tap on one to register.
+  // Read through a ref rather than closed over directly. A caller whose own
+  // render is driven by something unrelated to the dialog - QuestionScreen's
+  // once-a-second elapsed-time tick, for one - hands in a brand new onClose
+  // function identity on every one of those renders (an inline
+  // `onClose={() => setOpen(false)}` is never the same function twice). If
+  // the effect below depended on that value directly, it would tear down and
+  // rebuild the whole trap - refocusing the first control, re-locking
+  // scroll - once a second, which is exactly what made a dialog opened from
+  // the practice screen feel stuck/impossible to leave. Keeping the effect's
+  // dependency to `open` alone, and always calling the LATEST onClose through
+  // this ref, makes every one of the four dialogs immune to how often its
+  // parent happens to re-render.
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
-  });
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -101,8 +100,6 @@ export function useDialog({
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus?.();
     };
-    // onClose is intentionally absent - see onCloseRef above. This effect
-    // must only run when the dialog actually opens or closes.
   }, [open]);
 
   return {
