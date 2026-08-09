@@ -151,12 +151,21 @@ export async function postMessage(body: string): Promise<void> {
 // convention this codebase otherwise doesn't have a precedent for yet (see
 // admin.ts for the general "every admin action re-checks the role itself"
 // shape this follows).
+//
+// body is cleared here, not just filtered out by listMessages() - the table
+// has an open `using (true)` read policy (needed for Realtime, see the
+// community migration), and RLS cannot hide one column while allowing the
+// rest of the row. Leaving the real text in place would mean it stayed
+// permanently fetchable straight off the anon key, defeating what a
+// moderator clicking Delete is actually trying to do. See
+// 20260809140000_null_community_message_body_on_delete.sql, which also
+// dropped body's NOT NULL constraint so this update can succeed.
 export async function deleteMessage(messageId: string): Promise<void> {
   const { userId } = await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
   const { error } = await supabase
     .from("community_messages")
-    .update({ deleted_at: new Date().toISOString(), deleted_by: userId })
+    .update({ deleted_at: new Date().toISOString(), deleted_by: userId, body: null })
     .eq("id", messageId);
   if (error) throw error;
   revalidatePath("/app/community");

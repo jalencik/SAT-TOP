@@ -6,8 +6,7 @@ import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { StreakCard } from "@/components/app/StreakCard";
 import type { ReactNode } from "react";
 import { SavedIcon, MistakesIcon, TargetIcon } from "@/components/app/icons";
-import { DailySocialPrompt } from "@/components/app/DailySocialPrompt";
-import { AuthToast } from "@/components/app/AuthToast";
+import { DashboardNotice } from "@/components/app/AuthToast";
 
 function StatLink({
   href,
@@ -75,8 +74,14 @@ export default async function AppHomePage({
           modal fighting for the same attention - the social prompt still
           gets its turn on a later visit, same as it would for any other two
           consecutive days (Changes.pdf item 14's "not both back to back",
-          extended to this new toast too). */}
-      {authVariant ? <AuthToast variant={authVariant} /> : <DailySocialPrompt />}
+          extended to this new toast too). DashboardNotice (not an inline
+          ternary here) is what keeps that choice stable once AuthToast's own
+          effect strips ?auth=... from the URL and this page re-renders with
+          authVariant back to null - see the comment on DashboardNotice
+          itself in AuthToast.tsx for why the ternary used to live here and
+          why that unmounted the toast almost immediately instead of after
+          its intended 4.5s. */}
+      <DashboardNotice authVariant={authVariant} />
       <h1 className="font-heading text-2xl text-text">
         {greeting(hour)}
         {firstName ? `, ${firstName}` : ""}

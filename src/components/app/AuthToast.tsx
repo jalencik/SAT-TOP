@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon } from "@/components/app/icons";
+import { DailySocialPrompt } from "@/components/app/DailySocialPrompt";
 
 // Changes.pdf item 13: a one-time confirmation banner right after a
 // successful sign-in or sign-up, green, top of screen, auto-dismissing.
@@ -79,4 +80,29 @@ export function AuthToast({ variant }: { variant: "login" | "signup" | null }) {
       </div>
     </div>
   );
+}
+
+// Wraps the AuthToast-vs-DailySocialPrompt choice src/app/app/page.tsx used
+// to make inline as `{authVariant ? <AuthToast ... /> : <DailySocialPrompt />}`.
+// That ternary was a real bug: AuthToast's own mount effect strips ?auth=...
+// from the URL via router.replace(), and AppHomePage reads searchParams
+// (making it a dynamic segment Next always re-fetches on navigation), so
+// that replace causes AppHomePage to re-render moments later with
+// authVariant back to null. With the ternary living in the server component,
+// that re-render swapped the JSX from <AuthToast> to <DailySocialPrompt> -
+// two different component types in the same slot - which unmounts AuthToast
+// immediately instead of letting its own 4.5s-visible/300ms-fade timers run.
+// The toast was disappearing in well under a second, with no fade, every
+// single time, instead of "auto-dismissing" the way Changes.pdf item 13
+// and the copy above describe.
+//
+// The fix has to live in a client component so it can remember the variant
+// this page loaded with independent of that later re-render: useState's
+// initializer runs once, on mount, and does not re-run just because the
+// `authVariant` prop changes on a subsequent render - so the toast/prompt
+// choice made here is made exactly once, for good, the instant this mounts.
+export function DashboardNotice({ authVariant }: { authVariant: "login" | "signup" | null }) {
+  const [initialVariant] = useState(authVariant);
+  if (initialVariant) return <AuthToast variant={initialVariant} />;
+  return <DailySocialPrompt />;
 }
