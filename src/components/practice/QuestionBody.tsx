@@ -244,8 +244,21 @@ export function QuestionBody({
     // I-beam, and the I-beam stops meaning "you can select this".
     <div
       ref={splitRef}
+      // Below md the two panes stack in one column and share the outer
+      // overflow-y-auto - one column, one scroll, correct. At md and up with
+      // two panes side by side, that same shared overflow-y-auto used to be
+      // the ONLY scroll region for the whole row: scrolling the passage
+      // dragged the question pane down with it, and vice versa, because both
+      // panes were just flex items inside one scrolling box with nothing of
+      // their own. md:overflow-hidden here (plus md:min-h-0, so this row
+      // itself is bounded rather than growing to fit its tallest child) hands
+      // scrolling to each pane individually below instead.
       className={`exam-surface flex flex-1 flex-col overflow-y-auto ${
-        isSplit ? (resizable ? "md:flex-row" : "md:flex-row md:divide-x md:divide-divider") : ""
+        isSplit
+          ? `md:min-h-0 md:flex-row md:overflow-hidden ${
+              resizable ? "" : "md:divide-x md:divide-divider"
+            }`
+          : ""
       }`}
       // Read by .split-pane-left in globals.css, which only applies at md and
       // up - below that the panes are stacked and a width would be meaningless.
@@ -253,7 +266,9 @@ export function QuestionBody({
     >
       {isSplit && (
         <div
-          className={`min-w-0 px-6 py-6 ${resizable ? "split-pane-left" : "flex-1 md:w-1/2"}`}
+          className={`min-w-0 px-6 py-6 md:min-h-0 md:overflow-y-auto ${
+            resizable ? "split-pane-left" : "flex-1 md:w-1/2"
+          }`}
         >
           {block(question.stimulusHtml!, "stimulus", "prose-question")}
         </div>
@@ -295,10 +310,18 @@ export function QuestionBody({
               ? "split-pane-right"
               : "flex-1 md:w-1/2"
             : "mx-auto w-full max-w-2xl flex-1"
-        }`}
+        } ${isSplit ? "md:min-h-0" : ""}`}
       >
         {headerBar}
-        <div className={`min-w-0 flex-1 px-6 py-6 ${actionBar ? "" : "pb-24"}`}>
+        {/* This inner block, not the pane wrapper above, is the answer
+            pane's own scroll region at md+ - headerBar and actionBar stay
+            put outside it, so only the stem/choices scroll, independently of
+            the passage pane on the left. */}
+        <div
+          className={`min-w-0 flex-1 px-6 py-6 ${actionBar ? "" : "pb-24"} ${
+            isSplit ? "md:min-h-0 md:overflow-y-auto" : ""
+          }`}
+        >
         {notesPanel}
         {beforeStem}
         <div className="flex items-start justify-between gap-3">

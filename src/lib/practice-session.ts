@@ -445,9 +445,20 @@ export async function getQuestionWithAttempt(
 ): Promise<{ question: QuestionData; attempt: AttemptState }> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  await assertNotInLiveExam(supabase, userId, id);
 
-  const [{ data: q, error: qErr }, { data: a, error: aErr }] = await Promise.all([
+  // assertNotInLiveExam used to be awaited on its own before the two reads
+  // below even started - a second full server round trip, back to back with
+  // theirs, on every single question a student opens. On the slow mobile
+  // connections this app is built for, that is real, felt latency: this
+  // function runs on every Next/Previous tap, and Next/Previous gave no
+  // visual feedback of its own while waiting, so the whole wait read as "the
+  // app is slow to turn pages." Running it alongside the two reads instead of
+  // before them does not weaken the guard - Promise.all rejects as soon as
+  // any one of the three does, so a live-exam question still never reaches
+  // the return below with its answer key attached; it only stops being paid
+  // for twice.
+  const [, { data: q, error: qErr }, { data: a, error: aErr }] = await Promise.all([
+    assertNotInLiveExam(supabase, userId, id),
     supabase
       .from("questions")
       .select(
@@ -557,6 +568,37 @@ export async function setSaved(questionId: string, saved: boolean): Promise<void
     { onConflict: "user_id,question_id" }
   );
   if (error) throw error;
+}
+
+// Bulk marked-for-review lookup for a whole run's question ids at once.
+// getQuestionWithAttempt above already returns this per question, but only
+// for the one question currently on screen - a resumed session that opens
+// straight into question 15 of 25 has never asked the server about 1-14 at
+// all, so QuestionNavigator (the "go to question" grid) had nothing to show
+// for them. This is what feeds that grid's marked badge; see its own
+// comment.
+export async function getMarkedQuestionIds(questionIds: string[]): Promise<string[]> {
+  if (questionIds.length === 0) return [];
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+
+  // Chunked like getQuestionsByAttemptFlag below: the Saved and Mistakes
+  // lists can carry well over 1,000 ids, and .in() with that many overflows
+  // the request URL.
+  const CHUNK = 400;
+  const marked: string[] = [];
+  for (let i = 0; i < questionIds.length; i += CHUNK) {
+    const slice = questionIds.slice(i, i + CHUNK);
+    const { data, error } = await supabase
+      .from("question_attempts")
+      .select("question_id")
+      .eq("user_id", userId)
+      .eq("marked_for_review", true)
+      .in("question_id", slice);
+    if (error) throw error;
+    marked.push(...(data ?? []).map((r) => r.question_id as string));
+  }
+  return marked;
 }
 
 export type QuestionListItem = {

@@ -368,6 +368,48 @@ export function parseRationale(args: {
   stemHtml: string;
 }): ParsedRationale {
   const { rationaleHtml, correctAnswer, choiceLabels, stemHtml } = args;
+
+  const stemSentencesForQuote = splitHtmlSentences(stemHtml)
+    .map((s) => htmlToPlainText(s))
+    .filter((s) => s.length > 12);
+
+  // Student-produced-response questions have no lettered choices, so the
+  // "Choice A is correct" grammar CHOICE_MARKER looks for never appears in
+  // their rationale - there is nothing to choose between, only a value to
+  // find. That used to mean findMarkers() always came back empty, correctMarker
+  // was always undefined, and every SPR question fell straight to the
+  // "parsed: false" branch below, which is why they only ever showed one flat
+  // paragraph while multiple-choice questions got numbered steps from the
+  // exact same kind of rationale text.
+  //
+  // The fix is not a new code path so much as skipping the one step that
+  // does not apply: there is no correct choice to slice the "working" out
+  // from between markers, so the whole rationale IS the working, and it gets
+  // the same sentence-split-and-group treatment the MCQ branch below applies
+  // to its slice.
+  if (choiceLabels.length === 0) {
+    const sentences = splitHtmlSentences(rationaleHtml)
+      .map((s) => tidyReason(s))
+      .filter(Boolean);
+
+    let highlightedSpr = 0;
+    const sprSteps: ExplanationStep[] = groupSentences(sentences, MAX_STEPS).map((bodyHtml, i) => {
+      const plain = htmlToPlainText(bodyHtml);
+      const quote = highlightedSpr < MAX_HIGHLIGHTED_STEPS ? quoteFor(plain, stemSentencesForQuote) : null;
+      if (quote) highlightedSpr++;
+      return { number: i + 1, title: titleForStep(plain, i), bodyHtml, quote };
+    });
+
+    return {
+      choices: [],
+      steps: sprSteps.length >= MIN_STEPS ? sprSteps : [],
+      // No "Choice X is correct" grammar applies to a typed answer, so there
+      // is no per-choice card to show - only the caller's plain fallback or
+      // the steps above ever render for this question.
+      parsed: false,
+    };
+  }
+
   const markers = findMarkers(rationaleHtml);
   const correctMarker = markers.find((m) => m.correct && m.letters.includes(correctAnswer));
 
@@ -408,10 +450,6 @@ export function parseRationale(args: {
     afterCorrect ? afterCorrect.index : rationaleHtml.length
   );
 
-  const stemSentences = splitHtmlSentences(stemHtml)
-    .map((s) => htmlToPlainText(s))
-    .filter((s) => s.length > 12);
-
   const sentences = splitHtmlSentences(workingHtml)
     .map((s) => tidyReason(s))
     .filter(Boolean);
@@ -419,7 +457,7 @@ export function parseRationale(args: {
   let highlighted = 0;
   const steps: ExplanationStep[] = groupSentences(sentences, MAX_STEPS).map((bodyHtml, i) => {
     const plain = htmlToPlainText(bodyHtml);
-    const quote = highlighted < MAX_HIGHLIGHTED_STEPS ? quoteFor(plain, stemSentences) : null;
+    const quote = highlighted < MAX_HIGHLIGHTED_STEPS ? quoteFor(plain, stemSentencesForQuote) : null;
     if (quote) highlighted++;
     return { number: i + 1, title: titleForStep(plain, i), bodyHtml, quote };
   });

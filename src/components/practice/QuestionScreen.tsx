@@ -11,6 +11,7 @@ import {
   advanceSessionIndex,
   toggleSessionEliminated,
   finishSession,
+  getMarkedQuestionIds,
   type QuestionData,
   type AttemptState,
   type CommunityChoiceStat,
@@ -109,6 +110,16 @@ export function QuestionScreen({
   // (or refreshing on it) shows the same marks instead of a blank slate.
   // Seeded from the session row; see the comment on PracticeSessionMeta.
   const [eliminatedMap, setEliminatedMap] = useState<Record<string, string[]>>(session?.eliminatedMap ?? {});
+  // Marked-for-review status for the WHOLE run, not just whichever question
+  // is on screen - keyed by question id so it survives Next/Previous/jump.
+  // Unlike eliminatedMap there is no server-seeded field to start it from
+  // yet, so it starts empty and is filled in two ways below: a bulk read on
+  // mount (every id this run/list touches, in one request) and a per-question
+  // sync inside the currentId-loading effect, which is the freshest read for
+  // whichever question is actually being looked at. Feeds QuestionNavigator's
+  // marked badge - opening the navigator mid-run used to show no sign of
+  // which questions had already been marked, which is the owner's report.
+  const [markedMap, setMarkedMap] = useState<Record<string, boolean>>({});
   // The ABC toggle in the question header. On by default, exactly as Bluebook
   // opens. Deliberately NOT reset per question - a student who turned the
   // cross-out circles off wants them off for the whole sitting, not until the
@@ -197,6 +208,15 @@ export function QuestionScreen({
 
   const currentId = questionIds[index];
   const eliminated = useMemo(() => new Set(eliminatedMap[currentId] ?? []), [eliminatedMap, currentId]);
+  // Positions, not ids: QuestionNavigator only knows the run by index, the
+  // same way it already knows currentIndex/total.
+  const markedIndexes = useMemo(() => {
+    const set = new Set<number>();
+    questionIds.forEach((id, i) => {
+      if (markedMap[id]) set.add(i);
+    });
+    return set;
+  }, [questionIds, markedMap]);
   const annotations = useMemo(
     () => (loadedAnnotations.questionId === currentId ? loadedAnnotations.rows : NO_ANNOTATIONS),
     [loadedAnnotations, currentId]
@@ -241,11 +261,39 @@ export function QuestionScreen({
           if (!cancelled) setCommunityStats(stats);
         });
       }
+      // The freshest possible read for whichever question this just loaded -
+      // keeps the navigator's marked badge correct even if the bulk read
+      // below has not resolved yet, or raced with a mark made elsewhere.
+      setMarkedMap((prev) =>
+        prev[question.id] === attempt.markedForReview
+          ? prev
+          : { ...prev, [question.id]: attempt.markedForReview }
+      );
     });
     return () => {
       cancelled = true;
     };
   }, [currentId]);
+
+  // One bulk read of every question in this run/list, so the navigator can
+  // show marks made before this page load - not only the ones the effect
+  // above happens to visit. Runs once: questionIds is this run's fixed set,
+  // not something that changes after mount.
+  useEffect(() => {
+    let cancelled = false;
+    getMarkedQuestionIds(questionIds).then((ids) => {
+      if (cancelled || ids.length === 0) return;
+      setMarkedMap((prev) => {
+        const next = { ...prev };
+        for (const id of ids) next[id] = true;
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Phase 10. Loaded separately from the question so a slow annotation read
   // never delays the question itself appearing - a student with no highlights
@@ -483,6 +531,7 @@ export function QuestionScreen({
     if (!question || !attempt) return;
     const next = !bookmarked;
     setAttempt({ ...attempt, markedForReview: next, saved: next });
+    setMarkedMap((prev) => ({ ...prev, [question.id]: next }));
     // Saved the moment it is given, never on unmount (CLAUDE.md #5).
     await Promise.all([setMarkedForReview(question.id, next), setSaved(question.id, next)]);
   }
@@ -853,6 +902,7 @@ export function QuestionScreen({
         <QuestionNavigator
           total={questionIds.length}
           currentIndex={index}
+          markedIndexes={markedIndexes}
           onPick={(i) => {
             goTo(i);
             setNavOpen(false);
