@@ -1,9 +1,20 @@
 import { redirect } from "next/navigation";
 import { listMocks, startOrResumeSession } from "@/lib/mock-session";
+import { TimerIcon } from "@/components/app/icons";
 
 // The mock list. Starting a mock creates a session but does NOT start a clock -
 // the student presses Start on the first module screen, so opening this page
 // out of curiosity can never cost them time.
+//
+// Changes.pdf item 19/20: the owner's own words, verbatim - "About mocks,
+// this does not look good at all man, We should add more things here, we
+// should make it more interactive" - followed by a competitor screenshot
+// (study.flashsat.net/exam-practice) of a grid of dated boxes, each with a
+// title, a couple of metadata lines and one full-width button. "We gotta do
+// them in this format as well, but this time with numbers and info about
+// mocks" - i.e. the same box shape, populated with our own mock numbers and
+// metadata rather than exam dates. Below is that box grid, one column on a
+// 375px phone widening to three on desktop.
 
 const STATUS_LABEL: Record<"in_progress" | "submitted" | "expired", string> = {
   in_progress: "In progress",
@@ -34,24 +45,37 @@ export default async function MocksPage() {
       </p>
 
       {mocks.length === 0 ? (
-        <p className="mt-8 text-sm text-text-2">No mocks have been published yet.</p>
+        <div className="mt-6 rounded-[2px] border border-divider bg-surface p-8 text-center">
+          <p className="text-sm text-text-2">No mocks have been published yet.</p>
+        </div>
       ) : (
-        <ul className="mt-6 flex flex-col gap-3">
+        <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {mocks.map((mock) => {
             const done = mock.sessionStatus === "submitted" || mock.sessionStatus === "expired";
+            const actionLabel = mock.sessionStatus === "in_progress" ? "Resume" : done ? "Take again" : "Start exam";
             return (
               <li
                 key={mock.id}
-                className="flex flex-col gap-3 rounded-[2px] border border-divider bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex h-full flex-col justify-between gap-4 rounded-[2px] border border-divider bg-surface p-4"
               >
                 <div className="min-w-0">
-                  <p className="font-heading text-base text-text">{mock.title}</p>
-                  <p className="mt-0.5 text-xs text-text-3">
-                    98 questions · 2h 14m
-                    {mock.sessionStatus && ` · ${STATUS_LABEL[mock.sessionStatus]}`}
-                  </p>
+                  <div className="flex items-center gap-1.5 text-text-3">
+                    <TimerIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-medium tracking-wide uppercase">Mock exam</span>
+                  </div>
+                  <p className="mt-2 font-heading text-base text-text">{mock.title}</p>
+                  <p className="mt-1 text-xs text-text-3">98 questions · 2h 14m</p>
+                  {mock.sessionStatus && (
+                    <p
+                      className={`mt-1 text-xs font-medium ${
+                        mock.sessionStatus === "in_progress" ? "text-blue" : "text-green"
+                      }`}
+                    >
+                      {STATUS_LABEL[mock.sessionStatus]}
+                    </p>
+                  )}
                 </div>
-                <form action={openMock} className="shrink-0">
+                <form action={openMock}>
                   <input type="hidden" name="mockId" value={mock.id} />
                   <button
                     type="submit"
@@ -59,24 +83,20 @@ export default async function MocksPage() {
                     // screen reader listing the controls read the same label
                     // five times with no way to tell which 2h14m exam it was
                     // about to open. The title goes into the name.
-                    aria-label={`${
-                      mock.sessionStatus === "in_progress"
-                        ? "Resume"
-                        : done
-                          ? "Take again"
-                          : "Start"
-                    } ${mock.title}`}
-                    className={`flex min-h-11 w-full items-center justify-center rounded-[2px] px-6 text-sm font-medium sm:w-auto ${
-                      done
-                        ? "border border-divider text-text-2"
-                        : "bg-blue-button text-on-accent"
-                    }`}
+                    aria-label={`${actionLabel} ${mock.title}`}
+                    // Always the filled button, never the muted outline the
+                    // "done" state used before - a completed mock's "Take
+                    // again" control looked identical to the rest of the
+                    // app's disabled/secondary controls (border-divider,
+                    // text-text-2, no fill), which is a plausible reading of
+                    // the owner's live-testing report that mock buttons
+                    // "are not being clicked": a control that looks inert
+                    // does not get pressed. Every card's button is now the
+                    // same solid, unmistakably-interactive style regardless
+                    // of session state.
+                    className="flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
                   >
-                    {mock.sessionStatus === "in_progress"
-                      ? "Resume"
-                      : done
-                        ? "Take again"
-                        : "Start exam"}
+                    {actionLabel}
                   </button>
                 </form>
               </li>

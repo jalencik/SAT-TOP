@@ -117,6 +117,14 @@ export function PastPaperRunner({
   }
 
   const answeredCount = questions.filter((q) => states[q.id]?.checked).length;
+  const allAnswered = answeredCount === questions.length;
+  // Raw count only, same reasoning as ExamResults for mocks: no scaled score,
+  // and no domain/skill breakdown - PastPaperQuestion carries neither field
+  // (see src/lib/past-papers.ts), because this data was hand-transcribed from
+  // a 2017-2020 paper PDF and CB's own answer-key source for it, not the
+  // digital bank's metadata-rich pipeline. Showing a breakdown here would mean
+  // inventing categories that do not exist in the source.
+  const rawScore = questions.filter((q) => states[q.id]?.isCorrect).length;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-5">
@@ -212,10 +220,50 @@ export function PastPaperRunner({
         </QuestionBody>
       </div>
 
-      {isLast && answeredCount === questions.length && (
-        <div className="mt-4 rounded-[2px] border border-green/40 bg-green/10 p-4 text-sm text-text">
-          You&apos;ve answered every question in this section.{" "}
-          <Link href={backHref} className="font-medium text-blue hover:underline">
+      {/* The finish screen. mock/ExamResults.tsx is the reference pattern
+          (CLAUDE.md non-negotiable #8's sibling idea: reuse the renderer,
+          don't build a second one from scratch) - same animate-pop headline
+          score, same animate-rise detail below it, same "raw count, not a
+          scaled score" honesty. What's deliberately absent: a section/domain
+          breakdown, because getSectionQuestions() never carries that for past
+          papers (see the rawScore comment above) - unlike the mock exam,
+          which always has a real rw/math split to show. */}
+      {isLast && allAnswered && (
+        <div className="animate-pop mt-4 rounded-[2px] border border-divider bg-surface p-5 text-center">
+          <p className="text-xs text-text-3 uppercase tracking-wide">Section complete - raw score</p>
+          <p className="font-heading text-3xl text-text">
+            {rawScore} <span className="text-lg font-normal text-text-3">/ {questions.length}</span>
+          </p>
+          <p className="mt-1 text-xs text-text-3">
+            A count of correct answers, not an estimated SAT score - this paper predates the digital
+            exam&apos;s scale and has no official curve to convert with.
+          </p>
+
+          <div
+            className="animate-rise mt-4 grid grid-cols-6 gap-1.5 sm:grid-cols-10"
+            style={{ animationDelay: "100ms" }}
+          >
+            {questions.map((q) => {
+              const correct = states[q.id]?.isCorrect === true;
+              return (
+                <span
+                  key={q.id}
+                  title={`Question ${q.position}: ${correct ? "correct" : "incorrect"}`}
+                  className={`flex h-9 items-center justify-center rounded-[2px] border text-xs font-medium ${
+                    correct ? "border-green bg-green/15 text-green" : "border-red bg-red/15 text-red"
+                  }`}
+                >
+                  {q.position}
+                </span>
+              );
+            })}
+          </div>
+
+          <Link
+            href={backHref}
+            className="animate-rise mt-5 inline-flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+            style={{ animationDelay: "180ms" }}
+          >
             Back to {backLabel}
           </Link>
         </div>
