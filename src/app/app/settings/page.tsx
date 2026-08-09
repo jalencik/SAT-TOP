@@ -2,6 +2,7 @@ import { SignOutButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { syncCurrentProfile, listExamDates } from "@/lib/profile";
 import { ExamCountdown } from "@/components/app/ExamCountdown";
+import { TargetScoreCard } from "@/components/app/TargetScoreCard";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
 
 export default async function SettingsPage() {
@@ -26,12 +27,15 @@ export default async function SettingsPage() {
       </section>
 
       <section className="mt-6">
-        <h2 className="mb-2 text-sm font-medium text-text-2">Your test date and target score</h2>
-        <ExamCountdown
-          examDate={profile.examDate}
-          options={examDates}
-          targetScore={profile.targetScore}
-        />
+        <h2 className="mb-2 text-sm font-medium text-text-2">Your test date</h2>
+        <ExamCountdown examDate={profile.examDate} options={examDates} />
+      </section>
+
+      {/* Its own section here too, matching the dashboard's split - target
+          score is no longer nested inside the exam-date card. */}
+      <section className="mt-6">
+        <h2 className="mb-2 text-sm font-medium text-text-2">Target score</h2>
+        <TargetScoreCard targetScore={profile.targetScore} />
       </section>
 
       <section className="mt-6">

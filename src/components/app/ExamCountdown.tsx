@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { setExamDate, setTargetScore, type ExamDateOption } from "@/lib/profile";
+import { setExamDate, type ExamDateOption } from "@/lib/profile";
 import { TargetIcon } from "@/components/app/icons";
 
 type Remaining = { days: number; hours: number; minutes: number; seconds: number; passed: boolean };
@@ -25,11 +25,9 @@ function remainingUntil(dateStr: string): Remaining {
 export function ExamCountdown({
   examDate,
   options,
-  targetScore,
 }: {
   examDate: string | null;
   options: ExamDateOption[];
-  targetScore: number | null;
 }) {
   const [editing, setEditing] = useState(false);
   const [choice, setChoice] = useState(examDate ?? options[0]?.examDate ?? "");
@@ -133,94 +131,6 @@ export function ExamCountdown({
           <Unit value={remaining?.seconds ?? 0} label="sec" />
         </div>
       )}
-
-      <TargetScoreRow targetScore={targetScore} />
-    </div>
-  );
-}
-
-// Lives inside the same card as the exam date rather than a third dashboard
-// tile of its own - both are "your goal", and a third card would unbalance
-// the existing two-column StreakCard/ExamCountdown grid at every breakpoint.
-function TargetScoreRow({ targetScore }: { targetScore: number | null }) {
-  const [editing, setEditing] = useState(targetScore === null);
-  const [value, setValue] = useState(targetScore?.toString() ?? "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    const parsed = Number(value);
-    if (!value || Number.isNaN(parsed) || parsed < 400 || parsed > 1600) {
-      setError("Enter a score between 400 and 1600.");
-      return;
-    }
-    setError(null);
-    setSaving(true);
-    await setTargetScore(parsed);
-    setSaving(false);
-    setEditing(false);
-  }
-
-  if (editing) {
-    return (
-      <form
-        onSubmit={handleSave}
-        className="mt-4 flex flex-wrap items-center gap-2 border-t border-divider pt-4"
-      >
-        <label htmlFor="target-score" className="text-sm text-text-2">
-          Target score
-        </label>
-        <input
-          id="target-score"
-          type="number"
-          inputMode="numeric"
-          min={400}
-          max={1600}
-          step={10}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="1500"
-          className="min-h-11 w-24 rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text"
-        />
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
-        >
-          {saving ? "Saving…" : "Save"}
-        </button>
-        {targetScore !== null && (
-          <button
-            type="button"
-            onClick={() => {
-              setValue(targetScore.toString());
-              setError(null);
-              setEditing(false);
-            }}
-            className="flex min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:text-text"
-          >
-            Cancel
-          </button>
-        )}
-        {error && <p className="w-full text-xs text-red">{error}</p>}
-      </form>
-    );
-  }
-
-  return (
-    <div className="mt-4 flex items-center justify-between border-t border-divider pt-4">
-      <div>
-        <p className="text-xs text-text-3">Target score</p>
-        <p className="text-sm font-medium text-text">{targetScore}</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 transition-colors hover:text-text"
-      >
-        Change
-      </button>
     </div>
   );
 }

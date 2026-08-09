@@ -4,6 +4,7 @@ import { getDashboardStats } from "@/lib/dashboard";
 import { percentColor } from "@/lib/practice";
 import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { StreakCard } from "@/components/app/StreakCard";
+import { TargetScoreCard } from "@/components/app/TargetScoreCard";
 import type { ReactNode } from "react";
 import { SavedIcon, MistakesIcon, TargetIcon } from "@/components/app/icons";
 import { DashboardNotice } from "@/components/app/AuthToast";
@@ -132,7 +133,7 @@ export default async function AppHomePage({
         );
       })()}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
         <div className="animate-rise">
           <StreakCard
             streakDays={stats.streakDays}
@@ -142,11 +143,13 @@ export default async function AppHomePage({
           />
         </div>
         <div className="animate-rise" style={{ animationDelay: "60ms" }}>
-          <ExamCountdown
-            examDate={profile.examDate}
-            options={examDates}
-            targetScore={profile.targetScore}
-          />
+          <ExamCountdown examDate={profile.examDate} options={examDates} />
+        </div>
+        {/* Its own section, not nested inside ExamCountdown - the owner asked
+            for target score to stand apart rather than live as a row under
+            the exam-date card. */}
+        <div className="animate-rise" style={{ animationDelay: "120ms" }}>
+          <TargetScoreCard targetScore={profile.targetScore} />
         </div>
       </div>
 
