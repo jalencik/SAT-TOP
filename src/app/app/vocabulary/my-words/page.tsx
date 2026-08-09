@@ -1,14 +1,30 @@
 import Link from "next/link";
-import { addWord, countWords, listWords } from "@/lib/vocabulary";
+import { addWord, countWords, listWords, type DifficultyFilter } from "@/lib/vocabulary";
 import { WordCard } from "@/components/vocabulary/WordCard";
+
+const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: string }[] = [
+  { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-green" },
+  { value: "medium", label: "Medium", className: "has-[:checked]:border-orange has-[:checked]:bg-orange/15 has-[:checked]:text-orange" },
+  { value: "hard", label: "Hard", className: "has-[:checked]:border-red has-[:checked]:bg-red/15 has-[:checked]:text-red" },
+  { value: "unrated", label: "Unrated", className: "has-[:checked]:border-blue has-[:checked]:bg-blue/15 has-[:checked]:text-blue" },
+];
 
 export default async function VocabularyMyWordsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; difficulty?: string | string[] }>;
 }) {
-  const { q } = await searchParams;
-  const [words, totalCount] = await Promise.all([listWords(q), countWords()]);
+  const { q, difficulty } = await searchParams;
+  // A single checked box arrives as a string, several as an array - normalise
+  // to the array listWords() already knows how to filter by (its own rating,
+  // set in Flashcards/Activate - there is no editorial difficulty here).
+  const selected = (Array.isArray(difficulty) ? difficulty : difficulty ? [difficulty] : []).filter(
+    (d): d is DifficultyFilter => DIFFICULTY_OPTIONS.some((opt) => opt.value === d)
+  );
+  const [words, totalCount] = await Promise.all([
+    listWords(q, selected.length > 0 ? selected : undefined),
+    countWords(),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
@@ -17,18 +33,48 @@ export default async function VocabularyMyWordsPage({
         {totalCount} word{totalCount === 1 ? "" : "s"} saved
       </p>
 
-      <form className="mt-4 flex flex-col gap-1">
-        <label htmlFor="vocab-search" className="text-sm text-text-2">
-          Search your words
-        </label>
-        <input
-          id="vocab-search"
-          type="search"
-          name="q"
-          defaultValue={q ?? ""}
-          placeholder="Type part of a word"
-          className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
-        />
+      <form className="mt-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="vocab-search" className="text-sm text-text-2">
+            Search your words
+          </label>
+          <input
+            id="vocab-search"
+            type="search"
+            name="q"
+            defaultValue={q ?? ""}
+            placeholder="Type part of a word"
+            className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-text-2">Filter by difficulty</span>
+          <div className="flex flex-wrap gap-2">
+            {DIFFICULTY_OPTIONS.map((opt) => (
+              <label
+                key={opt.value}
+                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[2px] border border-divider px-3 text-sm text-text-2 ${opt.className}`}
+              >
+                <input
+                  type="checkbox"
+                  name="difficulty"
+                  value={opt.value}
+                  defaultChecked={selected.includes(opt.value)}
+                  className="sr-only"
+                />
+                {opt.label}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          className="min-h-11 self-start rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue"
+        >
+          Apply filters
+        </button>
       </form>
 
       <ul className="mt-4 flex flex-col gap-2">

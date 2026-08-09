@@ -742,6 +742,9 @@ export function QuestionScreen({
             beforeStem={
               // Identity of the question sits in its own panel above the stem
               // rather than trailing under the answer as a stray line of text.
+              // Question ID lives here too (not gated behind Check, unlike
+              // ExplanationPanel's own "Question Info" tab) so a student can
+              // reference it - for a bug report, for instance - immediately.
               <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
                 <QuestionChips
                   section={question.section}
@@ -749,6 +752,7 @@ export function QuestionScreen({
                   skill={question.skill}
                   difficulty={question.difficulty}
                 />
+                <p className="mt-1.5 text-[11px] text-text-3">Question ID {question.id}</p>
               </div>
             }
             // stemAside used to hold a second bookmark button here, beside the
