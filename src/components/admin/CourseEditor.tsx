@@ -267,6 +267,7 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
                   disabled={pending}
                   onClick={() =>
                     startTransition(async () => {
+                      setError(null);
                       try {
                         await deleteChapter(chapter.id, course.id);
                       } catch (e) {
@@ -368,6 +369,7 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
                 disabled={pending}
                 onClick={() =>
                   startTransition(async () => {
+                    setError(null);
                     try {
                       await deleteResource(resource.id, course.id);
                     } catch (e) {
