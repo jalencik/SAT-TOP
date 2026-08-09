@@ -53,6 +53,11 @@ export function MessageThread({
           // "English Mentor", "Admin" or "Developer / Owner" - instead of a
           // generic team label, so a student can see who is answering.
           const label = mine ? "You" : m.fromAdmin ? m.senderRoleLabel ?? "SAT TOP team" : "Student";
+          // Read receipt for staff only, on staff's own messages only - a
+          // student never sees whether their own message was read, and
+          // read_by_user is only meaningful for staff messages in the first
+          // place (the student's own messages don't track it).
+          const showSeen = viewerIsStaff && mine && m.readByUser;
           return (
             <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
               <div
@@ -62,6 +67,7 @@ export function MessageThread({
               >
                 <p className="text-xs text-text-3">
                   {label} · {formatWhen(m.createdAt)}
+                  {showSeen && " · Seen"}
                 </p>
                 <p className="mt-1 text-sm whitespace-pre-wrap text-text">{m.body}</p>
               </div>

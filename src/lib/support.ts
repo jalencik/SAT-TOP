@@ -22,6 +22,10 @@ export type SupportMessage = {
   // messages, which the thread view labels "You" instead.
   senderRoleLabel: string | null;
   createdAt: string;
+  // Already written on every row (see replyToThread/getThreadMessages
+  // below) but never returned to a caller until now - lets a staff reply
+  // show a "Seen" mark once the student has actually opened the thread.
+  readByUser: boolean;
 };
 
 export type SupportThread = {
@@ -133,7 +137,7 @@ export async function getThreadMessages(threadId: string): Promise<SupportMessag
 
   const { data, error } = await supabase
     .from("support_messages")
-    .select("id, body, from_admin, author_id, created_at")
+    .select("id, body, from_admin, author_id, created_at, read_by_user")
     .eq("thread_id", threadId)
     .order("created_at", { ascending: true });
   if (error) throw error;
@@ -163,6 +167,7 @@ export async function getThreadMessages(threadId: string): Promise<SupportMessag
     fromAdmin: m.from_admin,
     senderRoleLabel: m.from_admin ? ROLE_LABELS[roleById.get(m.author_id as string) ?? "owner"] : null,
     createdAt: m.created_at,
+    readByUser: m.read_by_user,
   }));
 }
 
@@ -237,4 +242,33 @@ export async function setThreadStatus(threadId: string, status: "open" | "closed
   const { error } = await supabase.from("support_threads").update({ status }).eq("id", threadId);
   if (error) throw error;
   revalidatePath("/app/admin/messages");
+}
+
+// Called on every load of the admin thread-detail page, including the
+// router.refresh() a staff reply already triggers - so a thread staff just
+// personally answered is immediately marked read too, without replyToThread
+// itself needing to know about this column.
+export async function markThreadReadByStaff(threadId: string): Promise<void> {
+  await requireRole(STAFF_ROLES);
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("support_threads")
+    .update({ last_read_by_staff_at: new Date().toISOString() })
+    .eq("id", threadId);
+  if (error) throw error;
+}
+
+// Real unread count, not the open/closed proxy the admin dashboard used to
+// show: a thread counts as unread once its last message lands after the
+// last time any staff member opened it (or no staff member ever has).
+export async function countUnreadThreadsForStaff(): Promise<number> {
+  await requireRole(STAFF_ROLES);
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("support_threads")
+    .select("last_message_at, last_read_by_staff_at");
+  if (error) throw error;
+  return (data ?? []).filter(
+    (t) => !t.last_read_by_staff_at || new Date(t.last_message_at) > new Date(t.last_read_by_staff_at)
+  ).length;
 }

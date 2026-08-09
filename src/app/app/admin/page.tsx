@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listAccounts, listBugReports } from "@/lib/admin";
-import { listAllThreads } from "@/lib/support";
+import { countUnreadThreadsForStaff, listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
 import { getCommunityAdminSummary } from "@/lib/community";
 import { syncCurrentProfile } from "@/lib/profile";
@@ -19,10 +19,11 @@ export default async function AdminOverviewPage() {
   const admin = isAdminLevel(profile.role);
   const subject = mentorSubject(profile.role);
 
-  const [accounts, reports, threads, courses, pastPapers, mocks, community] = await Promise.all([
+  const [accounts, reports, threads, unreadThreads, courses, pastPapers, mocks, community] = await Promise.all([
     listAccounts(),
     listBugReports(),
     listAllThreads(),
+    countUnreadThreadsForStaff(),
     getCourses(subject ?? undefined),
     listPastPapersAdmin(),
     listMocksAdmin(),
@@ -33,7 +34,6 @@ export default async function AdminOverviewPage() {
     0
   );
   const openReports = reports.filter((r) => r.status === "open").length;
-  const openThreads = threads.filter((t) => t.status === "open").length;
   const activeStudents = accounts.filter((a) => a.answered > 0).length;
   const publishedMocks = mocks.filter((m) => m.status === "published").length;
 
@@ -74,9 +74,9 @@ export default async function AdminOverviewPage() {
           index={1}
           href="/app/admin/messages"
           title="Messages"
-          value={openThreads}
-          note={`open of ${threads.length}`}
-          highlight={openThreads > 0}
+          value={unreadThreads}
+          note={`unread of ${threads.length}`}
+          highlight={unreadThreads > 0}
         />
         <Card
           index={2}

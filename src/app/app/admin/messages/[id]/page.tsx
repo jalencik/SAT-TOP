@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getThreadMessages, listAllThreads } from "@/lib/support";
+import { getThreadMessages, listAllThreads, markThreadReadByStaff } from "@/lib/support";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { MessageThread } from "@/components/support/MessageThread";
@@ -11,7 +11,14 @@ export default async function AdminThreadPage({ params }: { params: Promise<{ id
   if (!isStaffRole(profile.role)) notFound();
 
   const { id } = await params;
-  const [threads, messages] = await Promise.all([listAllThreads(), getThreadMessages(id)]);
+  // Stamped on every load of this page, including the router.refresh() a
+  // staff reply already triggers - so a thread staff just personally
+  // answered is immediately marked read too (see countUnreadThreadsForStaff).
+  const [threads, messages] = await Promise.all([
+    listAllThreads(),
+    getThreadMessages(id),
+    markThreadReadByStaff(id),
+  ]);
   const thread = threads.find((t) => t.id === id);
   if (!thread) notFound();
 
