@@ -170,6 +170,31 @@ export function QuestionScreen({
     setNoteFocus({ id, nonce: noteFocusNonceRef.current });
   }
 
+  // Every submitAnswer call queues behind the one before it, rather than
+  // firing in parallel. Two concurrent calls (a rapid re-pick, or the same
+  // re-pick landing out of order on a slow connection - CLAUDE.md #5's exact
+  // "taps again before the first request resolves" case) each read
+  // wrong_count before either writes, so without this a re-pick could both
+  // lose a wrong_count increment AND leave the saved answer as whichever
+  // request's write happened to land last - not necessarily the choice the
+  // student picked last. Chaining means the next request is not even sent
+  // until the one before it has been written, so the database always ends up
+  // agreeing with click order. Mirrors the one-in-flight-at-a-time rule
+  // useExamAutosave already enforces for the mock exam - see that file's
+  // header comment.
+  const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
+  function submitSequenced(questionId: string, choice: string): Promise<{ isCorrect: boolean }> {
+    const run = submitQueueRef.current.then(() => submitAnswer(questionId, choice));
+    // Keep the chain alive even if this call rejects, so a failed request
+    // does not wedge every submission after it. The caller still sees the
+    // real rejection via the returned promise.
+    submitQueueRef.current = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
   const currentId = questionIds[index];
   const eliminated = useMemo(() => new Set(eliminatedMap[currentId] ?? []), [eliminatedMap, currentId]);
   const annotations = useMemo(
@@ -374,7 +399,7 @@ export function QuestionScreen({
     // one place enforces "a struck option cannot be picked" for every caller.
     if (!question || checked || eliminated.has(choiceLabel)) return;
     setPendingChoice(choiceLabel);
-    const { isCorrect } = await submitAnswer(question.id, choiceLabel);
+    const { isCorrect } = await submitSequenced(question.id, choiceLabel);
     setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
   }
 
@@ -382,7 +407,7 @@ export function QuestionScreen({
     if (!question || checked) return;
     if (question.questionType === "spr") {
       if (!sprValue.trim()) return;
-      const { isCorrect } = await submitAnswer(question.id, sprValue);
+      const { isCorrect } = await submitSequenced(question.id, sprValue);
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
       recordResult(question, isCorrect);
     } else {

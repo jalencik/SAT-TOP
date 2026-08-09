@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { QuestionBody, type RenderableQuestion } from "@/components/practice/QuestionBody";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
@@ -75,10 +75,26 @@ export function PastPaperRunner({
     setStates((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   }
 
+  // Queues submitPastPaperAnswer calls rather than firing them in parallel -
+  // mirrors the same fix in QuestionScreen.tsx's submitSequenced (see its
+  // comment). Without this, a rapid re-pick - or the same re-pick landing out
+  // of order on a slow connection - can leave the saved answer as whichever
+  // request's write happened to land last, not the choice actually picked
+  // last.
+  const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
+  function submitSequenced(questionId: string, choice: string): Promise<{ isCorrect: boolean }> {
+    const run = submitQueueRef.current.then(() => submitPastPaperAnswer(questionId, choice));
+    submitQueueRef.current = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
   async function handlePick(label: string) {
     if (state.checked) return;
     updateState(question.id, { selectedChoice: label });
-    const { isCorrect } = await submitPastPaperAnswer(question.id, label);
+    const { isCorrect } = await submitSequenced(question.id, label);
     updateState(question.id, { isCorrect });
   }
 
@@ -89,7 +105,7 @@ export function PastPaperRunner({
       updateState(question.id, { checked: true });
     } else {
       if (!sprDraft.trim()) return;
-      const { isCorrect } = await submitPastPaperAnswer(question.id, sprDraft);
+      const { isCorrect } = await submitSequenced(question.id, sprDraft);
       updateState(question.id, { selectedChoice: sprDraft, isCorrect, checked: true });
     }
   }
