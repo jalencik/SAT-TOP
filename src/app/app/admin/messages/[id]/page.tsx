@@ -11,14 +11,15 @@ export default async function AdminThreadPage({ params }: { params: Promise<{ id
   if (!isStaffRole(profile.role)) notFound();
 
   const { id } = await params;
+  const [threads, messages] = await Promise.all([listAllThreads(), getThreadMessages(id)]);
   // Stamped on every load of this page, including the router.refresh() a
   // staff reply already triggers - so a thread staff just personally
   // answered is immediately marked read too (see countUnreadThreadsForStaff).
-  const [threads, messages] = await Promise.all([
-    listAllThreads(),
-    getThreadMessages(id),
-    markThreadReadByStaff(id),
-  ]);
+  // Deliberately NOT in the Promise.all above: this is a best-effort read
+  // receipt, not page content - a transient DB error here (or the role
+  // re-check inside it racing a role change) must never take down the one
+  // page that shows staff the actual thread they came here to read.
+  await markThreadReadByStaff(id).catch(() => {});
   const thread = threads.find((t) => t.id === id);
   if (!thread) notFound();
 

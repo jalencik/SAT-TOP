@@ -13,6 +13,7 @@ import type { CourseSubject } from "@/lib/courses";
 export function CourseCover({
   subject,
   coverUrl,
+  heightClassName = "h-24",
   className = "",
 }: {
   subject: CourseSubject;
@@ -20,12 +21,17 @@ export function CourseCover({
   // shared subject illustration below when a course has not had one
   // uploaded yet, so older courses keep looking finished either way.
   coverUrl?: string | null;
+  // A separate prop, not just another class folded into `className` below -
+  // two conflicting Tailwind height utilities in one class list (h-24 next
+  // to a caller's h-16) do not reliably resolve by which one is written
+  // last; only one height class is ever in the DOM at a time this way.
+  heightClassName?: string;
   className?: string;
 }) {
   const Art = subject === "math" ? MathArt : ReadingArt;
   return (
     <div
-      className={`relative flex h-24 items-center justify-center overflow-hidden border-b border-divider bg-canvas ${className}`}
+      className={`relative flex ${heightClassName} items-center justify-center overflow-hidden border-b border-divider bg-canvas ${className}`}
     >
       {coverUrl ? (
         <Image

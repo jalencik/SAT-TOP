@@ -12,9 +12,15 @@ const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: s
 export default async function VocabularyMyWordsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; difficulty?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; difficulty?: string | string[] }>;
 }) {
-  const { q, difficulty } = await searchParams;
+  const { q: rawQ, difficulty } = await searchParams;
+  // A repeated query key (e.g. a duplicated share-link param) parses to a
+  // string[] here despite the narrower type above - listWords() calls
+  // .trim() on this, which throws on an array. Same hazard the difficulty
+  // guard right below already handles; q just needs the single-value half
+  // of that same normalisation.
+  const q = Array.isArray(rawQ) ? rawQ[0] : rawQ;
   // A single checked box arrives as a string, several as an array - normalise
   // to the array listWords() already knows how to filter by (its own rating,
   // set in Flashcards/Activate - there is no editorial difficulty here).
