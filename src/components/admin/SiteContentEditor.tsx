@@ -62,6 +62,23 @@ function replaceAt<T>(items: T[], index: number, patch: Partial<T>): T[] {
   return items.map((item, i) => (i === index ? { ...item, ...patch } : item));
 }
 
+// Mirrors next.config.ts's images.remotePatterns. The Photo field below is a
+// free-text URL with no other check on it, and next/image throws - taking
+// down the WHOLE landing page render, not just this card, since there is no
+// error boundary anywhere in src/app - the instant it is asked to render a
+// src on a host that is not in this list. A relative /teachers/... path is
+// always safe; a full link only survives if its host is one of these two.
+const ALLOWED_PHOTO_HOSTS = ["img.clerk.com", "oppisobicgggxeyhmfym.supabase.co"];
+
+function isSafePhotoUrl(url: string): boolean {
+  if (url === "" || url.startsWith("/")) return true;
+  try {
+    return ALLOWED_PHOTO_HOSTS.includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 // Features is deliberately not editable here - "admins should not touch
 // features section, features should stay inherent in the website" (the
 // owner's own words). It's hardcoded in components/landing/Features.tsx
@@ -153,12 +170,36 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
                 }
               />
             </Field>
-            <Field label="Photo">
+            <Field
+              label="Photo"
+              hint="A path like /teachers/name.png, or a full link — only one from img.clerk.com or the Supabase storage link works. Any other link breaks the live page."
+            >
               <TextInput
                 value={teacher.photoUrl}
                 onChange={(photoUrl) => setItems(replaceAt(items, i, { photoUrl }))}
                 placeholder="/teachers/name.png"
               />
+              {teacher.photoUrl !== "" && (
+                <div className="mt-2 flex items-start gap-2">
+                  {/* Plain img, not next/image: this preview's whole job is to
+                      show the admin what a URL from ANY host looks like,
+                      including the unsafe ones next/image would refuse to
+                      render at all - see isSafePhotoUrl's comment above. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={teacher.photoUrl}
+                    alt=""
+                    className="h-14 w-11 shrink-0 rounded-[2px] border border-divider bg-canvas object-cover"
+                  />
+                  {!isSafePhotoUrl(teacher.photoUrl) && (
+                    <p className="text-[11px] text-red">
+                      This link&apos;s host is not allowed for site images and will break the
+                      live page for every visitor. Use a path under /teachers/…, or ask the
+                      developer to add this host.
+                    </p>
+                  )}
+                </div>
+              )}
             </Field>
           </div>
           <Field label="About" hint="Two or three sentences. Only what you can prove.">

@@ -494,6 +494,23 @@ export function QuestionScreen({
     // A new question's explanation must open collapsed on a phone, never
     // inherit the last question's sheet sitting open over the new stem.
     setExplanationExpanded(false);
+    // The currentId-loading effect below is what actually fetches the new
+    // question, and on a slow connection that round trip is not instant. Left
+    // alone, `index` (and therefore the header number, the progress dashes and
+    // ExamActionBar's "N of total") jumps to the new question immediately
+    // while `question`/`attempt`/`checked`/`pendingChoice` keep pointing at
+    // the OLD one until the fetch resolves - the old stem, old picked choice
+    // and even a stale "Correct"/"Not quite" banner stay on screen under the
+    // new question number. Clearing them here, synchronously, drops back to
+    // the same Loading state the very first question uses instead of showing
+    // that mismatched frame. The effect below overwrites all of this the
+    // moment its fetch lands.
+    setQuestion(null);
+    setAttempt(null);
+    setPendingChoice(null);
+    setSprValue("");
+    setChecked(false);
+    setCommunityStats(null);
     // Best-effort position sync - see advanceSessionIndex's own comment for
     // why this does not block navigation on the round trip.
     if (session?.id) void advanceSessionIndex(session.id, session.section, newIndex);
