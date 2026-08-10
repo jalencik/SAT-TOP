@@ -252,7 +252,12 @@ function CoverImageUpload({ course }: { course: Course }) {
     <div className="mt-4 border-t border-divider pt-4">
       <p className="text-sm font-medium text-text-2">Cover image</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <CourseCover subject={course.subject} coverUrl={course.coverUrl} className="h-16 w-28 shrink-0" />
+        <CourseCover
+          subject={course.subject}
+          coverUrl={course.coverUrl}
+          heightClassName="h-16"
+          className="w-28 shrink-0"
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -586,7 +591,7 @@ function QuizEditor({
             startTransition(async () => {
               setError(null);
               try {
-                await deleteQuiz(quiz.id, course.id);
+                await deleteQuiz(quiz.id);
               } catch (err) {
                 setError(err instanceof Error ? err.message : "Could not delete quiz.");
               }
@@ -616,7 +621,7 @@ function QuizEditor({
                     startTransition(async () => {
                       setError(null);
                       try {
-                        await deleteQuizQuestion(question.id, course.id);
+                        await deleteQuizQuestion(question.id);
                       } catch (err) {
                         setError(err instanceof Error ? err.message : "Could not delete question.");
                       }

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/require-role";
 import { mentorSubject, ROLE_LABELS } from "@/lib/roles";
-import { getCourseById, type CourseSubject } from "@/lib/courses";
+import { getCourseById, type Course, type CourseSubject } from "@/lib/courses";
 
 // Admin write path for video courses. Kept out of courses.ts because that file
 // is imported by public pages: everything here must be admin-only, and mixing
@@ -433,18 +433,43 @@ export async function createQuiz(formData: FormData): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function deleteQuiz(id: string, courseId: string): Promise<void> {
-  const existing = await getCourseById(courseId);
-  if (!existing) throw new Error("Course not found.");
-  await requireCourseAccess(existing.subject);
+// Resolves a quiz to its REAL owning course and authorizes against that
+// course's actual subject - the only safe way to gate any quiz-question
+// write. A server action is a public endpoint any signed-in staff member
+// can call directly with any argument combination, not only the paired
+// quizId/courseId a form happens to submit together (same reasoning
+// getQuizQuestionsAdmin above already follows for reads). Authorizing on a
+// caller-supplied courseId while writing to a caller-supplied quizId let an
+// English Mentor pass their own course (passes the check) alongside a Math
+// quiz's id (leaked to any signed-in visitor via the public course page's
+// props) and insert or delete content in a quiz outside their subject.
+async function requireQuizCourseAccess(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  quizId: string
+): Promise<Course> {
+  const { data: quizRow, error } = await supabase
+    .from("course_quizzes")
+    .select("course_id")
+    .eq("id", quizId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!quizRow) throw new Error("Quiz not found.");
+  const course = await getCourseById((quizRow as { course_id: string }).course_id);
+  if (!course) throw new Error("Course not found.");
+  await requireCourseAccess(course.subject);
+  return course;
+}
 
+export async function deleteQuiz(id: string): Promise<void> {
   const supabase = createServerSupabaseClient();
+  const course = await requireQuizCourseAccess(supabase, id);
+
   // course_quiz_questions.quiz_id cascades on delete (see the migration),
   // so deleting the quiz row alone is enough to drop its questions too.
   const { error } = await supabase.from("course_quizzes").delete().eq("id", id);
   if (error) throw error;
 
-  revalidatePath(`/courses/${courseId}`);
+  revalidatePath(`/courses/${course.id}`);
   revalidatePath("/app/admin/courses");
 }
 
@@ -454,22 +479,19 @@ export async function deleteQuiz(id: string, courseId: string): Promise<void> {
 // future caller of this action.
 export async function addQuizQuestion(formData: FormData): Promise<void> {
   const quizId = String(formData.get("quizId") ?? "");
-  const courseId = String(formData.get("courseId") ?? "");
   const prompt = String(formData.get("prompt") ?? "").trim();
   const choices = [0, 1, 2, 3].map((i) => String(formData.get(`choice${i}`) ?? "").trim());
   const correctChoiceIndex = Number(formData.get("correctChoiceIndex") ?? "-1");
 
-  if (!quizId || !courseId || !prompt) throw new Error("A question needs a quiz, course and prompt.");
+  if (!quizId || !prompt) throw new Error("A question needs a quiz and prompt.");
   if (choices.some((c) => !c)) throw new Error("All four choices are required.");
   if (!Number.isInteger(correctChoiceIndex) || correctChoiceIndex < 0 || correctChoiceIndex > 3) {
     throw new Error("Mark one choice as correct.");
   }
 
-  const existing = await getCourseById(courseId);
-  if (!existing) throw new Error("Course not found.");
-  await requireCourseAccess(existing.subject);
-
   const supabase = createServerSupabaseClient();
+  const course = await requireQuizCourseAccess(supabase, quizId);
+
   const { count } = await supabase
     .from("course_quiz_questions")
     .select("id", { count: "exact", head: true })
@@ -484,19 +506,24 @@ export async function addQuizQuestion(formData: FormData): Promise<void> {
   });
   if (error) throw error;
 
-  revalidatePath(`/courses/${courseId}`);
+  revalidatePath(`/courses/${course.id}`);
   revalidatePath("/app/admin/courses");
 }
 
-export async function deleteQuizQuestion(id: string, courseId: string): Promise<void> {
-  const existing = await getCourseById(courseId);
-  if (!existing) throw new Error("Course not found.");
-  await requireCourseAccess(existing.subject);
-
+export async function deleteQuizQuestion(id: string): Promise<void> {
   const supabase = createServerSupabaseClient();
+  const { data: questionRow, error: questionError } = await supabase
+    .from("course_quiz_questions")
+    .select("quiz_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (questionError) throw questionError;
+  if (!questionRow) throw new Error("Question not found.");
+  const course = await requireQuizCourseAccess(supabase, (questionRow as { quiz_id: string }).quiz_id);
+
   const { error } = await supabase.from("course_quiz_questions").delete().eq("id", id);
   if (error) throw error;
 
-  revalidatePath(`/courses/${courseId}`);
+  revalidatePath(`/courses/${course.id}`);
   revalidatePath("/app/admin/courses");
 }
