@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { MathArt, ReadingArt } from "@/components/practice/SectionArt";
 import type { CourseSubject } from "@/lib/courses";
 
@@ -11,9 +12,14 @@ import type { CourseSubject } from "@/lib/courses";
 // decoration - the tabs and price are what should read as accented.
 export function CourseCover({
   subject,
+  coverUrl,
   className = "",
 }: {
   subject: CourseSubject;
+  // Real, admin-uploaded per-course image (Storage URL) - falls back to the
+  // shared subject illustration below when a course has not had one
+  // uploaded yet, so older courses keep looking finished either way.
+  coverUrl?: string | null;
   className?: string;
 }) {
   const Art = subject === "math" ? MathArt : ReadingArt;
@@ -21,7 +27,17 @@ export function CourseCover({
     <div
       className={`relative flex h-24 items-center justify-center overflow-hidden border-b border-divider bg-canvas ${className}`}
     >
-      <Art className="h-full w-full text-text-3" />
+      {coverUrl ? (
+        <Image
+          src={coverUrl}
+          alt=""
+          fill
+          sizes="(min-width: 1024px) 360px, (min-width: 640px) 45vw, 100vw"
+          className="object-cover"
+        />
+      ) : (
+        <Art className="h-full w-full text-text-3" />
+      )}
       {/* Small play mark - the one honest signal that this card leads to a
           video, drawn in the same stroke language as the backdrop rather
           than a stock "play button" icon. */}

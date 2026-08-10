@@ -18,6 +18,9 @@ export type Course = {
   videoId: string;
   startTimeSec: number;
   status: CourseStatus;
+  // Null until an admin uploads one - CourseCover.tsx falls back to the
+  // shared per-subject illustration in that case.
+  coverUrl: string | null;
 };
 
 type CourseRow = {
@@ -32,6 +35,7 @@ type CourseRow = {
   video_id: string;
   start_time_sec: number;
   status: CourseStatus;
+  cover_url: string | null;
 };
 
 function mapCourse(row: CourseRow): Course {
@@ -47,11 +51,12 @@ function mapCourse(row: CourseRow): Course {
     videoId: row.video_id,
     startTimeSec: row.start_time_sec,
     status: row.status,
+    coverUrl: row.cover_url,
   };
 }
 
 const COURSE_COLUMNS =
-  "id, title, subject, teacher_name, teacher_title, summary, price, currency, video_id, start_time_sec, status";
+  "id, title, subject, teacher_name, teacher_title, summary, price, currency, video_id, start_time_sec, status, cover_url";
 
 // publishedOnly defaults to false so the existing admin callers (admin/courses,
 // the admin dashboard card) keep seeing drafts alongside published courses

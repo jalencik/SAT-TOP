@@ -10,6 +10,7 @@ import {
   addResource,
   deleteResource,
   setCourseStatus,
+  uploadCourseCover,
   createQuiz,
   deleteQuiz,
   addQuizQuestion,
@@ -17,6 +18,7 @@ import {
   type CourseQuiz,
   type CourseQuizQuestion,
 } from "@/lib/courses-admin";
+import { CourseCover } from "@/components/app/CourseCover";
 import type { Course, CourseChapter, CourseResource, CourseSubject } from "@/lib/courses";
 
 function formatSeconds(total: number): string {
@@ -235,6 +237,60 @@ function CourseForm({
         )}
       </div>
     </form>
+  );
+}
+
+// Real per-course image, replacing the shared math/English illustration once
+// uploaded. One cover per course - re-uploading overwrites the same Storage
+// path (see uploadCourseCover), so this form always reads "Change cover",
+// never accumulates old files.
+function CoverImageUpload({ course }: { course: Course }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <div className="mt-4 border-t border-divider pt-4">
+      <p className="text-sm font-medium text-text-2">Cover image</p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <CourseCover subject={course.subject} coverUrl={course.coverUrl} className="h-16 w-28 shrink-0" />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const formEl = e.currentTarget;
+            const formData = new FormData(formEl);
+            startTransition(async () => {
+              setError(null);
+              try {
+                await uploadCourseCover(formData);
+                formEl.reset();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not upload that image.");
+              }
+            });
+          }}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <input type="hidden" name="courseId" value={course.id} />
+          <input
+            type="file"
+            name="cover"
+            accept="image/png,image/jpeg,image/webp"
+            required
+            aria-label="Cover image"
+            className="min-h-11 max-w-64 text-sm text-text-2 file:mr-3 file:min-h-11 file:rounded-[2px] file:border file:border-divider file:bg-canvas file:px-3 file:text-sm file:text-text"
+          />
+          <button
+            type="submit"
+            disabled={pending}
+            className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+          >
+            {pending ? "Uploading…" : course.coverUrl ? "Change cover" : "Upload cover"}
+          </button>
+        </form>
+      </div>
+      <p className="mt-1 text-[11px] text-text-3">PNG, JPEG or WebP, up to 5 MB.</p>
+      {error && <p className="mt-2 text-sm text-red">{error}</p>}
+    </div>
   );
 }
 
@@ -855,6 +911,7 @@ export function CourseEditor({
                   </div>
                 )}
 
+                <CoverImageUpload course={course} />
                 <ChapterList course={course} chapters={chaptersByCourse[course.id] ?? []} />
                 <ResourceList course={course} resources={resourcesByCourse[course.id] ?? []} />
                 <QuizEditor

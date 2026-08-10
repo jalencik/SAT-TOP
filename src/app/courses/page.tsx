@@ -80,7 +80,7 @@ function CourseCard({ course, index = 0 }: { course: Course; index?: number }) {
       className="animate-rise flex flex-col overflow-hidden rounded-[2px] border border-divider bg-surface transition-colors hover:border-input-border"
       style={{ animationDelay: `${Math.min(index, 6) * 40}ms` }}
     >
-      <CourseCover subject={course.subject} />
+      <CourseCover subject={course.subject} coverUrl={course.coverUrl} />
       <div className="flex flex-1 flex-col p-4">
         <Link href={`/courses/${course.id}`} className="block text-base font-medium text-text">
           {course.title}

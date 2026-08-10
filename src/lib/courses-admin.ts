@@ -131,6 +131,55 @@ export async function setCourseStatus(id: string, status: "draft" | "published")
   revalidatePath("/app/admin/courses");
 }
 
+const COVER_BUCKET = "course-covers";
+const MAX_COVER_BYTES = 5 * 1024 * 1024;
+const ALLOWED_COVER_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+// Public bucket (see the 20260810220000 migration) - course covers are shown
+// on /courses to signed-out visitors, unlike bug-reports.ts's private
+// attachments bucket. Same file-size/type validation shape as that file:
+// file.type and file.name come from the browser and cannot be trusted.
+export async function uploadCourseCover(formData: FormData): Promise<void> {
+  const id = String(formData.get("courseId") ?? "");
+  const file = formData.get("cover");
+  if (!id) throw new Error("Course not found.");
+  if (!(file instanceof File) || file.size === 0) throw new Error("Choose an image first.");
+
+  const existing = await getCourseById(id);
+  if (!existing) throw new Error("Course not found.");
+  await requireCourseAccess(existing.subject);
+
+  if (file.size > MAX_COVER_BYTES) throw new Error("That image is larger than 5 MB. Please use a smaller one.");
+  const contentType = ALLOWED_COVER_TYPES.includes(file.type) ? file.type : null;
+  if (!contentType) throw new Error("Covers must be a PNG, JPEG or WebP image.");
+
+  const supabase = createServerSupabaseClient();
+  // A generated name, not the admin's original filename - same reasoning as
+  // bug-reports.ts's attachments. One cover per course: re-uploading reuses
+  // the same path, so the old file is simply overwritten rather than
+  // accumulating orphaned objects in the bucket every time an admin swaps it.
+  const extension = contentType.split("/")[1].replace("jpeg", "jpg");
+  const path = `${id}.${extension}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const { error: uploadError } = await supabase.storage
+    .from(COVER_BUCKET)
+    .upload(path, buffer, { contentType, upsert: true });
+  if (uploadError) throw new Error(`Upload failed: ${uploadError.message}`);
+
+  const { data: publicUrlData } = supabase.storage.from(COVER_BUCKET).getPublicUrl(path);
+  // Cache-bust: the path is stable per course, so an unchanged URL string
+  // would keep serving a browser's already-cached old image after a
+  // re-upload.
+  const coverUrl = `${publicUrlData.publicUrl}?v=${Date.now()}`;
+
+  const { error } = await supabase.from("courses").update({ cover_url: coverUrl }).eq("id", id);
+  if (error) throw error;
+
+  revalidatePath("/courses");
+  revalidatePath(`/courses/${id}`);
+  revalidatePath("/app/admin/courses");
+}
+
 export async function updateCourse(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Missing course id.");

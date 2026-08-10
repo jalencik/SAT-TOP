@@ -44,7 +44,7 @@ export default async function CourseDetailPage({
       <BackLink href="/courses" label="Courses" />
 
       <div className="mt-4 overflow-hidden rounded-[2px] border border-divider bg-surface">
-        <CourseCover subject={course.subject} className="h-16" />
+        <CourseCover subject={course.subject} coverUrl={course.coverUrl} className="h-16" />
       </div>
 
       <h1 className="font-heading mt-4 text-2xl text-text">{course.title}</h1>
