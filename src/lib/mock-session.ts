@@ -62,7 +62,7 @@ export type FinishedModule = {
   variant: ExamVariant;
   rawScore: number;
   questionCount: number;
-  endedBy: "student" | "timeout" | null;
+  endedBy: "student" | "timeout" | "violation" | null;
 };
 
 export type ExamState = {
@@ -149,7 +149,7 @@ type SessionModuleRow = {
   mock_module_id: string;
   submitted_at: string | null;
   raw_score: number | null;
-  ended_by: "student" | "timeout" | null;
+  ended_by: "student" | "timeout" | "violation" | null;
 };
 
 const SESSION_COLUMNS = "id, user_id, mock_id, started_at, expires_at, current_module_id, status";
@@ -322,13 +322,17 @@ async function scoreModule(supabase: Supa, sessionId: string, questionIds: strin
 async function finalizeCurrentModule(
   supabase: Supa,
   session: SessionRow,
-  endedBy: "student" | "timeout"
+  endedBy: "student" | "timeout" | "violation"
 ): Promise<SessionRow> {
   const moduleId = session.current_module_id;
   if (!moduleId) return session;
 
   const questionIds = await moduleQuestionIds(supabase, moduleId);
-  const rawScore = await scoreModule(supabase, session.id, questionIds);
+  // "None of its progress was recorded" is what the academic-integrity
+  // screen tells the student (ExamScreen.tsx) - a violation-ended module
+  // scores 0 regardless of what was answered, rather than the real count
+  // scoreModule would compute for a normal submission or timeout.
+  const rawScore = endedBy === "violation" ? 0 : await scoreModule(supabase, session.id, questionIds);
   const closedAt = new Date().toISOString();
 
   const { data: closed, error: closeErr } = await supabase
@@ -705,6 +709,25 @@ export async function submitCurrentModule(sessionId: string): Promise<ExamState>
 
   if (session.status === "in_progress" && session.current_module_id && session.expires_at) {
     await finalizeCurrentModule(supabase, session, "student");
+  }
+  return getExamState(sessionId);
+}
+
+// The third focus-mode strike during a mock (ExamScreen.tsx's registerDeparture).
+// Identical shape to submitCurrentModule - reuses the same race-safe
+// finalize-and-route pipeline a timeout already goes through - so this is a
+// REAL server-side close, not just a local "terminated" flag: submitted_at
+// gets set, which is what stops a reload or "Resume" from handing the
+// module back as still "live" with time remaining. Before this function
+// existed, a strike-out only ever set component-local React state, so
+// reloading the page fully undid it while the timer kept running.
+export async function terminateModuleForViolations(sessionId: string): Promise<ExamState> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
+
+  if (session.status === "in_progress" && session.current_module_id && session.expires_at) {
+    await finalizeCurrentModule(supabase, session, "violation");
   }
   return getExamState(sessionId);
 }

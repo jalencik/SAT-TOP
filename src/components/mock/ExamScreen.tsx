@@ -6,6 +6,7 @@ import {
   getExamState,
   startCurrentModule,
   submitCurrentModule,
+  terminateModuleForViolations,
   type ExamState,
   type ExamAnswer,
 } from "@/lib/mock-session";
@@ -316,23 +317,38 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     });
   }, []);
 
-  // Counts one interruption and, on the third, ends the module. Never calls
-  // finishModule/submitCurrentModule - that is the whole point. This
-  // module's submitted_at stays null forever, so it is never scored and never
-  // counted as done; the session on the server is simply left exactly where
-  // it was, still "in_progress", still pointing at this module. Individual
-  // answers already saved to the server the instant they were picked
-  // (CLAUDE.md #5 - that already happened before any of this and this does
-  // not and should not try to undo it), but nothing about finishing this
-  // module does.
+  // Counts one interruption and, on the third, ends the module for real -
+  // terminateModuleForViolations sets submitted_at server-side (0 raw score,
+  // ended_by "violation"), through the exact same race-safe finalize-and-
+  // route pipeline a timeout already uses. This used to only flip local
+  // React state with no server write at all, which meant an F5 reload or
+  // the normal "Resume" flow undid the termination completely while the
+  // module's timer kept running - a real bypass, not a theoretical one.
+  // setTerminated(true) still fires immediately so the screen swaps without
+  // waiting on the network; the server call is fire-and-forget alongside it
+  // because the student must never be left staring at a spinner on the one
+  // screen this app cannot let them navigate away from. Individual answers
+  // were already saved to the server the instant they were picked (CLAUDE.md
+  // #5 - unrelated to this call, already done before any of this runs).
   const registerDeparture = useCallback(() => {
     if (awayRef.current) return;
     awayRef.current = true;
     strikeCountRef.current += 1;
     const count = strikeCountRef.current;
     setStrikeCount(count);
-    if (count >= 3) setTerminated(true);
-  }, []);
+    if (count >= 3) {
+      setTerminated(true);
+      void terminateModuleForViolations(state.sessionId).catch(() => {
+        // Best effort - if this specific call fails (a network blip at the
+        // exact terminating moment), the module stays "in_progress" on the
+        // server and could in principle still be resumed. There is no queue
+        // to retry into here (unlike exam-autosave.ts's answer writes) since
+        // there is nothing to retry FROM once the component believes it is
+        // terminated; accepted as a narrow residual risk rather than added
+        // complexity for an edge case this rare.
+      });
+    }
+  }, [state.sessionId]);
 
   // Reveals the warning overlay on the way back - a warning shown while the
   // student is away from the tab is a warning nobody reads, same reasoning as
@@ -590,10 +606,11 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
 
   // ----------------------------------------------------------------- screens
 
-  // The 3rd strike wins over every other phase. The server still thinks this
-  // module is "live" - nothing here ever told it otherwise, on purpose, see
-  // registerDeparture's own comment - but the student never gets the exam
-  // back regardless of what state.phase or the next resync says.
+  // The 3rd strike wins over every other phase, and stays won: this local
+  // flag is never reset once set, on top of registerDeparture's own
+  // fire-and-forget server call actually closing the module - so the
+  // student never gets this exam back regardless of what state.phase or the
+  // next resync says, or whether they reload.
   if (terminated) {
     return (
       <Shell>
