@@ -263,16 +263,27 @@ export async function addChapter(formData: FormData): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function deleteChapter(id: string, courseId: string): Promise<void> {
-  const existing = await getCourseById(courseId);
+export async function deleteChapter(id: string): Promise<void> {
+  const supabase = createServerSupabaseClient();
+  // Same class of fix as requireQuizCourseAccess above: authorize against
+  // the chapter's REAL owning course (resolved from the chapter id itself),
+  // never a caller-supplied courseId that a server action has no way to
+  // guarantee actually matches it.
+  const { data: chapterRow, error: chapterError } = await supabase
+    .from("course_chapters")
+    .select("course_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (chapterError) throw chapterError;
+  if (!chapterRow) throw new Error("Chapter not found.");
+  const existing = await getCourseById((chapterRow as { course_id: string }).course_id);
   if (!existing) throw new Error("Course not found.");
   await requireCourseAccess(existing.subject);
 
-  const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("course_chapters").delete().eq("id", id);
   if (error) throw error;
 
-  revalidatePath(`/courses/${courseId}`);
+  revalidatePath(`/courses/${existing.id}`);
   revalidatePath("/app/admin/courses");
 }
 
@@ -318,16 +329,23 @@ export async function addResource(formData: FormData): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function deleteResource(id: string, courseId: string): Promise<void> {
-  const existing = await getCourseById(courseId);
+export async function deleteResource(id: string): Promise<void> {
+  const supabase = createServerSupabaseClient();
+  const { data: resourceRow, error: resourceError } = await supabase
+    .from("course_resources")
+    .select("course_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (resourceError) throw resourceError;
+  if (!resourceRow) throw new Error("Resource not found.");
+  const existing = await getCourseById((resourceRow as { course_id: string }).course_id);
   if (!existing) throw new Error("Course not found.");
   await requireCourseAccess(existing.subject);
 
-  const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("course_resources").delete().eq("id", id);
   if (error) throw error;
 
-  revalidatePath(`/courses/${courseId}`);
+  revalidatePath(`/courses/${existing.id}`);
   revalidatePath("/app/admin/courses");
 }
 

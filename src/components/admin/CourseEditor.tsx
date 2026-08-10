@@ -330,7 +330,7 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
                     startTransition(async () => {
                       setError(null);
                       try {
-                        await deleteChapter(chapter.id, course.id);
+                        await deleteChapter(chapter.id);
                       } catch (e) {
                         setError(e instanceof Error ? e.message : "Could not delete chapter.");
                       }
@@ -432,7 +432,7 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
                   startTransition(async () => {
                     setError(null);
                     try {
-                      await deleteResource(resource.id, course.id);
+                      await deleteResource(resource.id);
                     } catch (e) {
                       setError(e instanceof Error ? e.message : "Could not delete resource.");
                     }
