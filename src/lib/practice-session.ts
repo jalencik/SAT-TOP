@@ -178,6 +178,12 @@ export type ActiveSession = {
   elapsedSeconds: number;
   filters: FilterParams;
   sessionLength: string;
+  // The unseen-pool snapshot taken when this run was drawn - migration
+  // 20260901120000 explains why it is stored rather than re-measured. Null
+  // only for runs that predate those columns; the practice route falls back
+  // to a live measurement for exactly those.
+  poolSize: number | null;
+  reusingAnswered: boolean | null;
 };
 
 function elapsedSecondsSince(startedAt: string, pausedMs: number): number {
@@ -202,7 +208,11 @@ export async function createPracticeSession(
   section: Section,
   filters: FilterParams,
   sessionLength: string,
-  questionIds: string[]
+  questionIds: string[],
+  // Taken from the same resolveFilteredPool() call that produced questionIds,
+  // so the number is true as of this draw and never has to be measured again
+  // while the run is in progress. See migration 20260901120000.
+  poolSnapshot: { poolSize: number; reusingAnswered: boolean }
 ): Promise<{ id: string }> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -224,6 +234,8 @@ export async function createPracticeSession(
       eliminated: {},
       filters,
       session_length: sessionLength,
+      pool_size: poolSnapshot.poolSize,
+      reusing_answered: poolSnapshot.reusingAnswered,
       status: "active",
     })
     .select("id")
@@ -252,15 +264,35 @@ export async function createPracticeSession(
 export async function getResumableSession(sessionId: string, section: Section): Promise<ActiveSession | null> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("practice_sessions")
-    .select("id, question_ids, current_index, eliminated, started_at, paused_ms, filters, session_length")
-    .eq("id", sessionId)
-    .eq("user_id", userId)
-    .eq("section", section)
-    .eq("status", "active")
-    .maybeSingle();
-  if (error || !data) return null;
+  // The pool snapshot columns arrive with migration 20260901120000, which is
+  // applied by hand and therefore does NOT land at the same instant as this
+  // code. Asking for a column the database does not have yet fails the whole
+  // select, and this function turns any failure into null - which the practice
+  // route reads as "not resumable" and answers by drawing a BRAND NEW session.
+  // A student mid-run would silently lose their place and get a different 25
+  // questions. Too severe a failure for a deploy-ordering accident, so the read
+  // degrades instead: ask for the snapshot, and if Postgres says that column
+  // does not exist (42703), ask again without it and carry on with nulls.
+  // Once the migration is applied the retry never fires again.
+  const BASE_COLUMNS = "id, question_ids, current_index, eliminated, started_at, paused_ms, filters, session_length";
+  const SNAPSHOT_COLUMNS = `${BASE_COLUMNS}, pool_size, reusing_answered`;
+
+  const readRow = (columns: string) =>
+    supabase
+      .from("practice_sessions")
+      .select(columns)
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .eq("section", section)
+      .eq("status", "active")
+      .maybeSingle();
+
+  let result = await readRow(SNAPSHOT_COLUMNS);
+  if (result.error?.code === "42703") {
+    result = await readRow(BASE_COLUMNS);
+  }
+  const data = result.data as Record<string, unknown> | null;
+  if (result.error || !data) return null;
 
   const questionIds = (data.question_ids as string[]) ?? [];
   const currentIndex = data.current_index as number;
@@ -278,6 +310,11 @@ export async function getResumableSession(sessionId: string, section: Section): 
     elapsedSeconds: elapsedSecondsSince(data.started_at as string, (data.paused_ms as number) ?? 0),
     filters: (data.filters as FilterParams) ?? {},
     sessionLength: (data.session_length as string) ?? "25",
+    // Deliberately passed through as null rather than defaulted to 0 - the
+    // route has to be able to tell "this run predates the snapshot, measure
+    // it live" apart from "the pool really is empty".
+    poolSize: (data.pool_size as number | null) ?? null,
+    reusingAnswered: (data.reusing_answered as boolean | null) ?? null,
   };
 }
 

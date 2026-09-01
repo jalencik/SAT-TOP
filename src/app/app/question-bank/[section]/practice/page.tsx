@@ -119,7 +119,7 @@ export default async function PracticePage({
     // draw a new sample and open a new row; retiring whatever else was
     // active in this section is createPracticeSession's job, not this route's.
     const filters = { skills, difficulty, status };
-    const { ids: pool } = await resolveFilteredPool(sec, filters);
+    const { ids: pool, reusingAnswered: drawReusedAnswered } = await resolveFilteredPool(sec, filters);
     if (pool.length === 0) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
@@ -129,7 +129,13 @@ export default async function PracticePage({
       );
     }
     const drawn = sampleSession(pool, size);
-    const created = await createPracticeSession(sec, filters, endless ? "endless" : String(size), drawn);
+    const created = await createPracticeSession(sec, filters, endless ? "endless" : String(size), drawn, {
+      // Measured here, once, from the draw that is happening right now - not
+      // re-measured on every later render. Migration 20260901120000 has the
+      // full reasoning.
+      poolSize: pool.length,
+      reusingAnswered: drawReusedAnswered,
+    });
 
     // Redirect rather than render directly: the URL must carry the session
     // id before anything reaches the browser, or a refresh of THIS response
@@ -144,7 +150,29 @@ export default async function PracticePage({
   // just resumed, or the one just created above (redirect() never returns,
   // so the fresh-start branch never reaches this line).
   const { endless: effectiveEndless } = parseSession(session.sessionLength);
-  const { ids: pool, reusingAnswered } = await resolveFilteredPool(sec, session.filters);
+  // How big the unseen pool was, and whether the draw had to reuse answered
+  // questions, are facts about the DRAW - not about this render. They are read
+  // off the row rather than recomputed, which is what stops resolveFilteredPool
+  // from running on every Next/Previous tap: it pages the whole questions table
+  // for the section plus the student's entire attempt history, and every server
+  // action revalidates this route. That was the multi-second wait between
+  // questions.
+  //
+  // It also fixes the number itself. SessionSummary subtracts the questions
+  // answered during the run from this value, because it assumes the value was
+  // measured at draw time. Measuring it live meant those answers were already
+  // excluded here and then subtracted a second time.
+  //
+  // Runs drawn before migration 20260901120000 have no snapshot; only those
+  // still pay for a live measurement, and they disappear as students finish
+  // whatever they had open.
+  const drawSnapshot =
+    session.poolSize !== null && session.reusingAnswered !== null
+      ? { poolSize: session.poolSize, reusingAnswered: session.reusingAnswered }
+      : await resolveFilteredPool(sec, session.filters).then((resolved) => ({
+          poolSize: resolved.ids.length,
+          reusingAnswered: resolved.reusingAnswered,
+        }));
 
   // Filters and session length now live on the row, not the URL - carried
   // forward here only to build Continue's link to the NEXT run.
@@ -187,8 +215,8 @@ export default async function PracticePage({
         number: sessionNumber,
         continueHref: `/app/question-bank/${section}/practice?${nextParams.toString()}`,
         isEndless: effectiveEndless,
-        reusingAnswered,
-        remainingUnseen: reusingAnswered ? 0 : pool.length,
+        reusingAnswered: drawSnapshot.reusingAnswered,
+        remainingUnseen: drawSnapshot.reusingAnswered ? 0 : drawSnapshot.poolSize,
         elapsedSeconds: session.elapsedSeconds,
         eliminatedMap: session.eliminated,
       }}
