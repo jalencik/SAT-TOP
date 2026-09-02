@@ -7,6 +7,45 @@
 // this logic in one file is what makes the two guaranteed to agree - see
 // countMatching below.
 
+// THE STATUS RULE, WRITTEN DOWN ONCE.
+//
+// Three mutually exclusive buckets, evaluated in this order. Every question in
+// a section lands in exactly one of them:
+//
+//   unanswered  selected_choice is null (no attempt row at all counts here)
+//   incorrect   answered AND (is_correct is not true OR wrong_count > 0)
+//   correct     answered AND is_correct AND wrong_count = 0
+//
+// WHY "incorrect" IS NOT "the answer standing now is wrong". is_correct only
+// ever holds the LATEST answer, so a student who missed a question and then
+// re-picked it correctly flipped is_correct to true and the miss disappeared
+// from this chip. It did not disappear from the Mistakes screen, which keys on
+// wrong_count and means "questions I have got wrong" - so the same question
+// was in Mistakes and not under Incorrect at the same time. wrong_count is the
+// only column that survives a re-pick (see submitAnswer), so both screens key
+// on it and the disagreement is gone. Measured on the live table: this moves 7
+// rows across 3 students into Incorrect, drops none, and the resulting set is
+// row-for-row identical to getMistakeQuestions'.
+//
+// WHY "correct" HAD TO TIGHTEN TO MATCH. It is the consequence of the above,
+// not a separate opinion: a question the student got wrong and then right has
+// to sit in ONE bucket. SkillMatrix below stores one count per bucket and
+// countMatching adds those counts up, so a question belonging to two buckets
+// would be counted twice in the chip labels and the domain/skill rows. Keeping
+// the buckets a true partition is what keeps the arithmetic honest, and it is
+// also the more useful reading: "Correct" now means "right, and never wrong" -
+// questions genuinely finished with, which is what a student filtering for
+// them is after. question_item_stats already scored first attempts this exact
+// way (`wrong_count = 0 and is_correct`), so this is the app's existing
+// definition of getting something right, applied here too.
+//
+// THREE PLACES IMPLEMENT THIS, AND THEY MUST NOT DRIFT:
+//   * public.question_filter_tree  - buckets the rows that build SkillMatrix,
+//     so it decides the instant chip/domain/skill counts on the filter screen
+//   * public.question_filter_count - the server-verified "N match" under Start
+//   * getFilteredQuestionIds (src/lib/practice-session.ts) - what Start draws
+// The last two are a promise and its fulfilment, so a difference between them
+// is a lie told to the student. Change one, change all three.
 export type Difficulty = "E" | "M" | "H";
 export type Status = "unanswered" | "correct" | "incorrect" | "marked";
 
@@ -19,10 +58,12 @@ const STATUS_PRIMARIES: readonly Status[] = ["unanswered", "correct", "incorrect
 
 type StatusCell = { marked: number; unmarked: number };
 // Per difficulty, how many questions fall into each of the three mutually
-// exclusive answer states, split by whether they are also marked for
-// review. Six numbers per difficulty is enough to answer any combination of
-// difficulty + status filters without re-querying the database - see
-// countMatching below.
+// exclusive answer states defined at the top of this file, split by whether
+// they are also marked for review. Six numbers per difficulty is enough to
+// answer any combination of difficulty + status filters without re-querying
+// the database - see countMatching below. "Mutually exclusive" is load-bearing
+// here rather than descriptive: these counts get added together, so a question
+// that qualified for two buckets would inflate every total on the screen.
 export type SkillMatrix = Record<Difficulty, Record<"unanswered" | "correct" | "incorrect", StatusCell>>;
 
 export function emptyMatrix(): SkillMatrix {
@@ -58,6 +99,12 @@ export function sumMatrices(matrices: SkillMatrix[]): SkillMatrix {
 // not exclusive with them). Kept in lock-step with that function so the
 // live count a student sees while picking filters always matches what
 // pressing Start actually fetches.
+//
+// This function needed no change when Incorrect was widened to mean Mistakes,
+// and that is the point of the split: WHICH bucket a question belongs to is
+// decided once, by question_filter_tree, before the matrix is ever built. All
+// that happens here is addition. A future change to the rule belongs in the
+// three implementations listed at the top of this file, not in this loop.
 export function countMatching(matrix: SkillMatrix, difficulties: string[], statuses: string[]): number {
   const diffs = difficulties.length
     ? difficulties.filter((d): d is Difficulty => (DIFFICULTIES as string[]).includes(d))

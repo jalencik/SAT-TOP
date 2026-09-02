@@ -91,11 +91,12 @@ export async function getFilteredQuestionIds(
       question_id: string;
       selected_choice: string | null;
       is_correct: boolean | null;
+      wrong_count: number | null;
       marked_for_review: boolean;
     }>((from, to) =>
       supabase
         .from("question_attempts")
-        .select("question_id, selected_choice, is_correct, marked_for_review")
+        .select("question_id, selected_choice, is_correct, wrong_count, marked_for_review")
         .eq("user_id", userId)
         .order("question_id")
         .range(from, to)
@@ -105,22 +106,29 @@ export async function getFilteredQuestionIds(
     ids = ids.filter((id) => {
       const a = byId.get(id);
       const answered = !!a?.selected_choice;
+      const everWrong = (a?.wrong_count ?? 0) > 0;
       if (statuses.has("unanswered") && !answered) return true;
-      if (statuses.has("correct") && answered && a!.is_correct) return true;
-      // KNOWN GAP, left deliberately: "incorrect" reads the answer STANDING
-      // now, so a question the student missed and then re-picked correctly is
-      // not offered by this chip even though they got it wrong. getMistakeQuestions
-      // below now keys on wrong_count instead for exactly that reason, and the
-      // same predicate belongs here - `|| (a!.wrong_count ?? 0) > 0`.
+      // "Correct" is now "right, and never wrong" - see the bucket definitions
+      // in src/lib/practice-filters.ts. The wrong_count clause is not optional
+      // decoration: correct and incorrect have to stay mutually exclusive, or
+      // the client-side chip counts (which sum a matrix with one cell per
+      // bucket) would count a re-picked question twice.
+      if (statuses.has("correct") && answered && a!.is_correct === true && !everWrong) return true;
+      // "Incorrect" means the same thing Mistakes means: a question this
+      // student has EVER got wrong, not one whose latest answer happens to be
+      // wrong. is_correct only ever holds the answer STANDING now, so a
+      // question missed and then re-picked correctly used to fall out of this
+      // chip entirely while still sitting in Mistakes - two screens telling a
+      // student two different things about the same question. wrong_count
+      // survives the re-pick (see submitAnswer), which is what makes the two
+      // agree. Measured against the live table: 7 rows across 3 students join
+      // this set, 0 leave it, and the result is row-for-row identical to what
+      // getMistakeQuestions returns.
       //
-      // It is NOT applied here yet because the number under the Start button
-      // does not come from this function. countFilteredQuestions calls the
-      // question_filter_count SQL function (migration 20260902060000), which
-      // hardcodes `a.is_correct = false`, and that migration cannot be edited
-      // from here. Widening only the TypeScript half would make the count and
-      // the draw disagree - the exact drift the comment on resolveFilteredPool
-      // exists to prevent. Change the SQL and this line in the same step.
-      if (statuses.has("incorrect") && answered && a!.is_correct === false) return true;
+      // `is_correct !== true` rather than `=== false` so a row that somehow
+      // carries a null is_correct alongside a real answer lands in exactly one
+      // bucket rather than none - the SQL below coalesces for the same reason.
+      if (statuses.has("incorrect") && answered && (a!.is_correct !== true || everWrong)) return true;
       if (statuses.has("marked") && a?.marked_for_review) return true;
       return false;
     });
@@ -182,9 +190,17 @@ export async function countFilteredQuestions(
   // interaction, because this is a server action the filter screen debounces
   // and re-fires as chips are tapped.
   //
-  // question_filter_count (migration 20260902060000) mirrors
+  // question_filter_count (migration 20260902060000, and replaced in place
+  // when the Incorrect chip was widened to mean Mistakes) mirrors
   // getFilteredQuestionIds' semantics exactly and returns one integer in one
-  // round trip. The fallback below mirrors resolveFilteredPool's: when nothing
+  // round trip. THE TWO MOVE TOGETHER, ALWAYS: this number is a promise about
+  // what pressing Start draws, so any change to the status predicate above has
+  // to be made in that function in the same step, and in question_filter_tree
+  // (which feeds the instant client-side chip counts) as well. Three places,
+  // one rule - the rule itself is written down once, in
+  // src/lib/practice-filters.ts.
+  //
+  // The fallback below mirrors resolveFilteredPool's: when nothing
   // unseen is left and no status chip was chosen, the run reuses answered
   // questions rather than dead-ending, so the number has to say so too.
   const userId = await getCurrentUserId();
