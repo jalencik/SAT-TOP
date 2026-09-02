@@ -14,11 +14,36 @@ const isProtectedRoute = createRouteMatcher([
   "/app(.*)",
 ]);
 
-export default clerkMiddleware(async (auth, request) => {
-  if (isProtectedRoute(request)) {
-    await auth.protect();
-  }
-});
+// PRODUCTION BUG, found on sattop.uz: every signed-out hit on /app returned
+// 404 instead of the sign-in page. The response headers said exactly why:
+//
+//   X-Clerk-Auth-Reason:  protect-rewrite, session-token-and-uat-missing
+//   X-Middleware-Rewrite: /clerk_1788354400606
+//
+// auth.protect() could not work out WHERE to send an unauthenticated user,
+// so it fell back to hiding the route - Clerk rewrites to a synthetic path
+// that does not exist, which renders as a 404. Clerk's own types spell this
+// out: "For non-document requests... auth.protect() returns a 404 error to
+// users who aren't authenticated."
+//
+// It worked locally only because .env.local supplies
+// NEXT_PUBLIC_CLERK_SIGN_IN_URL and the deployed environment did not. Route
+// protection is the last thing that should depend on an ambient variable
+// being remembered in every environment, so the destination is named here,
+// in code, where it is one place to look when it breaks.
+//
+// redirectToSignIn() rather than protect(): protect() is the "hide it"
+// primitive, and a student who is simply logged out should be shown the
+// door, not told the door does not exist. returnBackUrl brings them back to
+// the page they wanted once they are in.
+export default clerkMiddleware(
+  async (auth, request) => {
+    if (!isProtectedRoute(request)) return;
+    const { userId, redirectToSignIn } = await auth();
+    if (!userId) return redirectToSignIn({ returnBackUrl: request.url });
+  },
+  { signInUrl: "/sign-in" }
+);
 
 export const config = {
   matcher: [
