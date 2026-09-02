@@ -133,6 +133,17 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // takes over the whole screen - see the SubmittingScreen return below.
   const [submitting, setSubmitting] = useState(false);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
+  // Separate from `calculatorOpen` on purpose, and the whole point of the
+  // distinction: closing the calculator used to UNMOUNT it, and
+  // DesmosCalculator's cleanup calls Desmos's destroy(). So a student who
+  // opened the calculator, graphed something, closed the panel to read the
+  // question underneath it and reopened it got an empty calculator - their
+  // work gone, on a clock that does not stop. FloatingPanel already refuses to
+  // unmount its body when the panel is COLLAPSED, for exactly this reason
+  // ("Hidden, not removed"); closing had simply never been given the same
+  // treatment. Once built, the calculator stays in the tree until the module
+  // ends, and closing only hides it.
+  const [calculatorMounted, setCalculatorMounted] = useState(false);
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
   // Keyed by question id, same reasoning as QuestionScreen's copy: clearing it
@@ -352,6 +363,13 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // calculator carried into a fresh Reading & Writing module - has nothing
     // left to act on.
     setCalculatorOpen(false);
+    // Unmounted, not merely hidden. The calculator now survives a close so the
+    // student keeps their graph WITHIN a module; carrying that graph into the
+    // next module would be wrong (different questions, and the module they
+    // drew it for is over and cannot be returned to), and it would keep a
+    // multi-megabyte Desmos instance alive for a Reading & Writing module that
+    // has no calculator button at all.
+    setCalculatorMounted(false);
     setReferenceOpen(false);
   }, [moduleSeq, state.answers]);
 
@@ -965,7 +983,13 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             <>
               <ToolButton
                 active={calculatorOpen}
-                onClick={() => setCalculatorOpen((v) => !v)}
+                onClick={() => {
+                  setCalculatorOpen((v) => !v);
+                  // Unconditional, and safe to be: the only way to reach this
+                  // button with the calculator already mounted is to have
+                  // opened it, so setting it again is a no-op React drops.
+                  setCalculatorMounted(true);
+                }}
                 label="Calculator"
                 icon={<CalculatorIcon className="h-5 w-5" />}
               />
@@ -1112,8 +1136,29 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       {/* Rendered inside the surface, never through a portal to <body>: in
           focus mode the surface is the fullscreen element, and anything
           outside it would simply not be painted. */}
-      {mathTools && calculatorOpen && (
-        <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
+      {/* Hidden, not removed - the same trick FloatingPanel uses for collapse,
+          applied to close.
+          `contents` on the wrapper so it generates no box of its own:
+          DesmosCalculator's panel is absolutely positioned against this
+          container, and a wrapper with a box would become a stray zero-height
+          flex item in the column above it.
+          `invisible` (visibility:hidden), NOT `hidden` (display:none), and
+          that difference was measured rather than guessed. Under display:none
+          the panel's box collapses to 0x0, Desmos's own resize detector
+          notices and tears its drawing canvas down to 0 within about a second,
+          and reopening then shows an EMPTY calculator until Desmos rebuilds
+          the canvas - the graph is still in there, but the student is looking
+          at a blank one. Under visibility:hidden the box keeps its size, the
+          canvas measured a steady 429px across five seconds closed, and it
+          repaints the existing graph the instant it is shown. visibility:hidden
+          is still not painted, not hit-tested (elementFromPoint over the closed
+          panel returns the surface behind it) and not focusable (a button
+          inside it refuses focus), so a closed calculator is as inert as a
+          removed one. */}
+      {mathTools && calculatorMounted && (
+        <div className={calculatorOpen ? "contents" : "contents invisible"}>
+          <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
+        </div>
       )}
       {mathTools && referenceOpen && (
         <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />
@@ -1382,13 +1427,75 @@ function SaveIndicator({
   );
 }
 
-function statusClasses(answered: AnswerState | undefined, active: boolean): string {
+// One box in the two question grids below - the navigator and the review
+// screen - so the two can never drift apart from each other again.
+//
+// What was wrong: marked-for-review was drawn by SWAPPING the box's colours,
+// so a question that was both answered and marked read as marked only. The
+// student lost the answered signal on exactly the questions they had flagged
+// to come back to, which is the worst possible place to lose it. All three
+// states were also carried by colour alone, which the house rules forbid.
+//
+// Now the box's shape says answered (solid border, filled) or not answered
+// (dashed, the way Bluebook draws it), and marked is a bookmark glyph in the
+// corner that sits on top of either. The practice run's QuestionNavigator
+// draws the same three states the same way.
+function boxClasses(answered: AnswerState | undefined, active: boolean): string {
   // text-on-blue, not text-text: near-white on this lighter blue is 3.9:1,
   // under the AA minimum. The dark canvas colour reaches 5.3:1.
   if (active) return "border-blue bg-blue text-on-blue";
-  if (answered?.marked) return "border-yellow text-yellow";
   if (answered?.choice) return "border-blue/60 bg-blue/10 text-text";
-  return "border-divider text-text-3";
+  return "border-dashed border-input-border text-text-3";
+}
+
+function NavBox({
+  index,
+  answered,
+  active,
+  onGoTo,
+}: {
+  index: number;
+  answered: AnswerState | undefined;
+  active: boolean;
+  onGoTo: (index: number) => void;
+}) {
+  // The state words go into the accessible name. Without them every box in
+  // this grid reads as a bare number, so the one thing the grid exists to show
+  // is invisible to a screen reader - the review screen's grid had no labels
+  // at all before this.
+  const parts = [`Question ${index + 1}`, answered?.choice ? "answered" : "not answered"];
+  if (answered?.marked) parts.push("marked for review");
+  return (
+    <button
+      onClick={() => onGoTo(index)}
+      aria-current={active ? "true" : undefined}
+      aria-label={parts.join(", ")}
+      className={`relative flex h-11 w-11 items-center justify-center rounded-[2px] border text-sm tabular-nums ${boxClasses(
+        answered,
+        active
+      )}`}
+    >
+      {index + 1}
+      {/* The same bookmark glyph the Mark for Review button draws, so it reads
+          as "the control you just pressed" rather than as a new symbol to
+          learn. Yellow everywhere except on the current question, whose solid
+          blue fill it cannot survive: computed from the tokens, yellow on blue
+          is 2.4:1 in dark and 1.06:1 in light - the light pair is effectively
+          invisible, and both are under the 3:1 minimum for a graphic that is
+          carrying meaning. text-on-blue is the colour that fill is already
+          contrast-checked against, in both themes. */}
+      {answered?.marked && (
+        <svg
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+          className={`absolute top-0.5 right-0.5 h-3 w-3 ${active ? "text-on-blue" : "text-yellow"}`}
+        >
+          <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" />
+        </svg>
+      )}
+    </button>
+  );
 }
 
 function Navigator({
@@ -1415,29 +1522,23 @@ function Navigator({
         </button>
       </div>
       <div className="grid grid-cols-6 gap-2 sm:grid-cols-9">
-        {questions.map((q, i) => {
-          // Answered and marked-for-review were carried by the tint alone, so
-          // every one of these read as a bare number - a screen reader user
-          // could not tell what was still unanswered, which is the one thing
-          // this grid exists to show. The state goes into the name.
-          const a = answers.get(q.id);
-          const parts = [`Question ${i + 1}`, a?.choice ? "answered" : "not answered"];
-          if (a?.marked) parts.push("marked for review");
-          return (
-            <button
-              key={q.id}
-              onClick={() => onGoTo(i)}
-              aria-current={i === activeIndex}
-              aria-label={parts.join(", ")}
-              className={`flex h-11 w-11 items-center justify-center rounded-[2px] border text-sm tabular-nums ${statusClasses(
-                a,
-                i === activeIndex
-              )}`}
-            >
-              {i + 1}
-            </button>
-          );
-        })}
+        {questions.map((q, i) => (
+          <NavBox
+            key={q.id}
+            index={i}
+            answered={answers.get(q.id)}
+            active={i === activeIndex}
+            onGoTo={onGoTo}
+          />
+        ))}
+      </div>
+      {/* None of the three states is guessable until it is named once, and
+          this panel is where a student meets them first - the review screen
+          carries the same three phrases. */}
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
+        <span>Filled = answered</span>
+        <span>Dashed = not answered</span>
+        <span>Bookmark = marked for review</span>
       </div>
       <button
         onClick={onReview}
@@ -1483,23 +1584,18 @@ function ReviewScreen({
 
         <div className="mt-5 grid grid-cols-6 gap-2 sm:grid-cols-9">
           {questions.map((q, i) => (
-            <button
-              key={q.id}
-              onClick={() => onGoTo(i)}
-              className={`flex h-11 w-11 items-center justify-center rounded-[2px] border text-sm tabular-nums ${statusClasses(
-                answers.get(q.id),
-                false
-              )}`}
-            >
-              {i + 1}
-            </button>
+            // No active box here: the review screen is not "on" a question.
+            <NavBox key={q.id} index={i} answered={answers.get(q.id)} active={false} onGoTo={onGoTo} />
           ))}
         </div>
 
+        {/* "Yellow = marked for review" was the only description of that state
+            and it described a colour a colour-blind student cannot see. The
+            glyph is the thing to name. */}
         <div className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
           <span>Filled = answered</span>
-          <span className="text-yellow">Yellow = marked for review</span>
-          <span>Outline = not answered</span>
+          <span>Dashed = not answered</span>
+          <span>Bookmark = marked for review</span>
         </div>
 
         <p className="mt-6 text-sm text-text-3">

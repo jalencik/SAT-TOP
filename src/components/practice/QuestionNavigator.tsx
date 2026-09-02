@@ -2,19 +2,31 @@
 
 import { useDialog } from "@/components/app/useDialog";
 
-// Jump anywhere in the set, the way Bluebook's question list works. Kept to a
-// plain numbered grid: with sets of a thousand-plus questions, anything richer
-// (previews, per-question state) would be slower to scan, not clearer.
+// Jump anywhere in the set, the way Bluebook's question list works.
 //
-// The one exception is marked-for-review, added after the owner tested a
-// resumed run and had no way to tell, from this grid, which questions they
-// had already flagged - they had to open each one to check. A single dot
-// answers exactly that question at a glance without turning the grid into
-// something busier to read.
+// Marked-for-review came first, after the owner tested a resumed run and had
+// no way to tell from this grid which questions he had already flagged - he
+// had to open each one to check. That left the grid answering one of the two
+// questions a student opens it for; the other, "which ones have I still not
+// done?", was still a wall of identical boxes, and the only way to find an
+// unanswered question was to walk the whole run with Next.
+//
+// It now carries the same three states the real Digital SAT navigator does -
+// answered, not answered, marked for review - and the mock exam's own
+// navigator (ExamScreen's `NavBox`) draws them the same way, so a student who
+// learns one has learned the other.
+//
+// None of the three is signalled by colour alone, per the house rules:
+//   - not answered is a DASHED border (Bluebook draws it the same way),
+//   - answered is a solid border with a fill,
+//   - marked for review is a bookmark glyph in the corner.
+// Marked no longer replaces the answered look either - a question can be both,
+// and the student needs to see both.
 export function QuestionNavigator({
   total,
   currentIndex,
   markedIndexes,
+  answeredIndexes,
   onPick,
   onClose,
 }: {
@@ -24,6 +36,12 @@ export function QuestionNavigator({
   // nothing to report still gets the plain grid rather than a required prop
   // it has to invent an empty Set for.
   markedIndexes?: Set<number>;
+  // Zero-based positions the student has already answered. Optional for the
+  // same reason - and the distinction between "not in the set" and "the
+  // caller does not track this at all" is load bearing: a caller that passes
+  // nothing gets the old neutral boxes rather than every question labelled
+  // "not answered", which would be a lie told to a screen reader.
+  answeredIndexes?: Set<number>;
   onPick: (index: number) => void;
   onClose: () => void;
 }) {
@@ -32,6 +50,8 @@ export function QuestionNavigator({
     onClose,
     labelledBy: "question-navigator-title",
   });
+
+  const knowsAnswered = answeredIndexes !== undefined;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
@@ -54,16 +74,31 @@ export function QuestionNavigator({
           <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
             {Array.from({ length: total }, (_, i) => {
               const marked = markedIndexes?.has(i) ?? false;
+              const answered = knowsAnswered ? answeredIndexes.has(i) : null;
+              const current = i === currentIndex;
+              // Built as a list so the state words land in the accessible name
+              // in the same order they read on screen. A screen reader user got
+              // a bare "Question 4" before, which is exactly the grid this
+              // change exists to stop shipping.
+              const parts = [`Question ${i + 1}`];
+              if (answered !== null) parts.push(answered ? "answered" : "not answered");
+              if (marked) parts.push("marked for review");
               return (
                 <button
                   key={i}
                   onClick={() => onPick(i)}
-                  aria-current={i === currentIndex ? "true" : undefined}
-                  aria-label={`Question ${i + 1}${marked ? ", marked for review" : ""}`}
-                  className={`relative flex min-h-11 items-center justify-center rounded-[2px] border text-sm ${
-                    i === currentIndex
+                  aria-current={current ? "true" : undefined}
+                  aria-label={parts.join(", ")}
+                  className={`relative flex min-h-11 items-center justify-center rounded-[2px] border text-sm tabular-nums ${
+                    answered === false ? "border-dashed" : ""
+                  } ${
+                    current
                       ? "border-blue bg-blue/15 font-medium text-text"
-                      : "border-divider text-text-2 hover:border-input-border hover:text-text"
+                      : answered === true
+                        ? "border-blue/60 bg-blue/10 text-text hover:border-blue"
+                        : answered === false
+                          ? "border-input-border text-text-2 hover:border-blue hover:text-text"
+                          : "border-divider text-text-2 hover:border-input-border hover:text-text"
                   }`}
                 >
                   {i + 1}
@@ -88,6 +123,19 @@ export function QuestionNavigator({
               );
             })}
           </div>
+
+          {/* Nothing here is guessable on its own - a dashed box means nothing
+              until it is named once. Only shown when the caller actually tracks
+              answered state, so it can never describe a distinction the grid
+              above is not drawing. Same three phrases as the mock exam's review
+              screen, deliberately. */}
+          {knowsAnswered && (
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
+              <span>Filled = answered</span>
+              <span>Dashed = not answered</span>
+              <span>Bookmark = marked for review</span>
+            </div>
+          )}
         </div>
       </div>
     </div>
