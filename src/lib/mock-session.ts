@@ -482,16 +482,45 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
   const supabase = createServerSupabaseClient();
   const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
 
-  const [{ data: mock, error: mockErr }, sessionModules] = await Promise.all([
+  // Opening a mock used to be SIX Supabase round trips end to end, each one
+  // waiting on the last: read the session, then the mock title and the session
+  // modules, then the module definitions, then that module's question ids, then
+  // the questions and the saved answers. Every hop is a full network turn from
+  // Netlify to Postgres, and on this audience's connections that queue is most
+  // of the "mocks take far too long to start" report.
+  //
+  // Only two of those waits were ever real. The live module's id is known the
+  // instant the session row lands - it is a column on it - so its question ids
+  // never needed to wait for the module DEFINITIONS to be fetched first; that
+  // was an accident of reading def.id instead of the identical
+  // session.current_module_id. Hoisting it collapses the chain to three waves:
+  //
+  //   1  the session
+  //   2  mock title | session modules | live module's question ids
+  //   3  module defs | the questions | the saved answers
+  //
+  // Same queries, same results, half the sequential latency. Nothing here is
+  // dropped or deferred: the questions are still fully loaded BEFORE the
+  // instructions card is shown, which matters because startCurrentModule stamps
+  // the clock - fetching them any later would spend a student's exam time on a
+  // download.
+  const liveModuleId = session.status === "in_progress" ? session.current_module_id : null;
+
+  const [{ data: mock, error: mockErr }, sessionModules, liveQuestionIds] = await Promise.all([
     supabase.from("mocks").select("title").eq("id", session.mock_id).single(),
     readSessionModules(supabase, session.id),
+    liveModuleId ? moduleQuestionIds(supabase, liveModuleId) : Promise.resolve<string[]>([]),
   ]);
   if (mockErr) throw mockErr;
 
-  const defs = await readModuleDefs(
-    supabase,
-    sessionModules.map((m) => m.mock_module_id)
-  );
+  const [defs, liveQuestions, liveAnswers] = await Promise.all([
+    readModuleDefs(
+      supabase,
+      sessionModules.map((m) => m.mock_module_id)
+    ),
+    liveModuleId ? readExamQuestions(supabase, liveQuestionIds) : Promise.resolve<ExamQuestion[]>([]),
+    liveModuleId ? readAnswers(supabase, session.id, liveQuestionIds) : Promise.resolve<ExamAnswer[]>([]),
+  ]);
 
   const finished: FinishedModule[] = sessionModules
     .filter((m) => m.submitted_at !== null)
@@ -511,23 +540,21 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
   let live: ExamModule | null = null;
   let answers: ExamAnswer[] = [];
 
-  if (session.status === "in_progress" && session.current_module_id) {
-    const def = defs.get(session.current_module_id) ?? (await readModule(supabase, session.current_module_id));
-    const current = sessionModules.find((m) => m.mock_module_id === session.current_module_id);
-    const questionIds = await moduleQuestionIds(supabase, def.id);
-    const [questions, saved] = await Promise.all([
-      readExamQuestions(supabase, questionIds),
-      readAnswers(supabase, session.id, questionIds),
-    ]);
+  if (liveModuleId) {
+    // The fallback read stays: a current module that is somehow not among the
+    // session's own modules is not a shape we can serve from what wave 3
+    // fetched. It is rare enough to be worth a fourth hop rather than a crash.
+    const def = defs.get(liveModuleId) ?? (await readModule(supabase, liveModuleId));
+    const current = sessionModules.find((m) => m.mock_module_id === liveModuleId);
     live = {
       seq: current?.seq ?? finished.length + 1,
       section: def.section,
       moduleNo: def.module_no,
       variant: def.variant,
       timeLimitSec: def.time_limit_sec,
-      questions,
+      questions: liveQuestions,
     };
-    answers = saved;
+    answers = liveAnswers;
   }
 
   const phase: ExamPhase =
@@ -610,16 +637,35 @@ export async function startOrResumeSession(mockId: string): Promise<string> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
-  const { data: existing, error: existingErr } = await supabase
-    .from("mock_sessions")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("mock_id", mockId)
-    .eq("status", "in_progress")
-    // Ordering by id is arbitrary but deterministic: if two tabs ever manage to
-    // create a session at the same instant, both settle on the same one.
-    .order("id")
-    .limit(1);
+  // Both of these depend only on mockId and the signed-in user, never on each
+  // other, so they go together. In the resume path the module lookup is a
+  // read-only query whose answer is thrown away, which costs nothing it was not
+  // already spending in the create path - and in the create path it removes a
+  // whole round trip from the press of Start.
+  const first = MODULE_ORDER[0];
+  const [
+    { data: existing, error: existingErr },
+    { data: firstModule, error: modErr },
+  ] = await Promise.all([
+    supabase
+      .from("mock_sessions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("mock_id", mockId)
+      .eq("status", "in_progress")
+      // Ordering by id is arbitrary but deterministic: if two tabs ever manage
+      // to create a session at the same instant, both settle on the same one.
+      .order("id")
+      .limit(1),
+    supabase
+      .from("mock_modules")
+      .select("id")
+      .eq("mock_id", mockId)
+      .eq("section", first.section)
+      .eq("module_no", first.moduleNo)
+      .eq("variant", "base")
+      .single(),
+  ]);
   if (existingErr) throw existingErr;
   if (existing && existing.length > 0) {
     const existingId = (existing[0] as { id: string }).id;
@@ -652,15 +698,9 @@ export async function startOrResumeSession(mockId: string): Promise<string> {
     // Fall through and open a clean session.
   }
 
-  const first = MODULE_ORDER[0];
-  const { data: firstModule, error: modErr } = await supabase
-    .from("mock_modules")
-    .select("id")
-    .eq("mock_id", mockId)
-    .eq("section", first.section)
-    .eq("module_no", first.moduleNo)
-    .eq("variant", "base")
-    .single();
+  // Only checked once we know we are actually creating: in the resume path
+  // above we returned before ever looking at this result, so a mock with a
+  // missing base module must not fail a student who simply wants to carry on.
   if (modErr) throw modErr;
   const firstModuleId = (firstModule as { id: string }).id;
 
