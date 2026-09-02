@@ -14,8 +14,7 @@ export const TELEGRAM_ADMIN_USERNAME = "SAT_Top_admin";
 // student tapping Instagram inside the app landed somewhere different from
 // one tapping it in the site footer. Handle and URL are one constant apart
 // so the displayed @name and the link it opens cannot drift.
-export const INSTAGRAM_HANDLE = "sat.top.uz";
-export const INSTAGRAM_URL = `https://instagram.com/${INSTAGRAM_HANDLE}`;
+export const INSTAGRAM_URL = "https://instagram.com/sat.top.uz";
 
 export function buildTelegramLink(message: string): string {
   return `https://t.me/${TELEGRAM_ADMIN_USERNAME}?text=${encodeURIComponent(message)}`;

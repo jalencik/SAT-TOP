@@ -2,10 +2,14 @@
 
 import { useDialog } from "@/components/app/useDialog";
 import { InstagramIcon, TelegramIcon } from "@/components/app/icons";
-import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/landing-data";
 
 const SOCIAL_LINKS = [
-  { label: "Instagram", handle: `@${INSTAGRAM_HANDLE}`, href: INSTAGRAM_URL, icon: InstagramIcon },
+  // DELIBERATE, and not a mistake to "fix" again. The in-app Follow us points
+  // at the founder's personal Instagram while the public landing page points at
+  // the brand account - the owner confirmed that is what he wants. An audit
+  // flagged the difference as an inconsistency and it was briefly changed to
+  // the brand handle; he reverted it. Two surfaces, two audiences.
+  { label: "Instagram", handle: "@ulugbek_nishonovv", href: "https://www.instagram.com/ulugbek_nishonovv/", icon: InstagramIcon },
   { label: "Telegram", handle: "@SAT_Top", href: "https://t.me/SAT_Top", icon: TelegramIcon },
 ];
 

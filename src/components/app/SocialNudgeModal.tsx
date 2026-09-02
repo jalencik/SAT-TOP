@@ -3,7 +3,6 @@
 import type { ComponentType, SVGProps } from "react";
 import { useDialog } from "@/components/app/useDialog";
 import { InstagramIcon, TelegramIcon } from "@/components/app/icons";
-import { INSTAGRAM_URL } from "@/lib/landing-data";
 
 export type SocialPlatform = "instagram" | "telegram";
 
@@ -20,7 +19,8 @@ const CONTENT: Record<
 > = {
   instagram: {
     heading: "Join Our Instagram",
-    href: INSTAGRAM_URL,
+    // The founder's account on purpose - see SocialModal.tsx's note.
+    href: "https://www.instagram.com/ulugbek_nishonovv/",
     cta: "Follow on Instagram",
     bullets: [
       "Quick SAT tips and score strategies",
