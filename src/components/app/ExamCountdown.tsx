@@ -72,7 +72,14 @@ export function ExamCountdown({
               value={choice}
               onChange={(e) => setChoice(e.target.value)}
               aria-label="SAT test date"
-              className="min-h-11 flex-1 rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text"
+              // min-w-0 is load-bearing. A flex item defaults to min-width:auto,
+              // so this select refused to shrink below the intrinsic width of
+              // its longest option - "October 3, 2026 (to be confirmed)" - and
+              // pushed itself past the edge of the card, clipping the text it
+              // exists to show. basis-full keeps it on its own row on a narrow
+              // card so the date is never competing with Set date and Cancel
+              // for the same line.
+              className="min-h-11 w-full min-w-0 basis-full rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text sm:w-auto sm:flex-1 sm:basis-auto"
             >
               {options.map((o) => (
                 <option key={o.examDate} value={o.examDate}>
