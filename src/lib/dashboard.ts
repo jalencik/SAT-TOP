@@ -59,46 +59,76 @@ function computeStreak(dayKeys: Set<string>, today: string): number {
   return streak;
 }
 
+// One attempt row as the dashboard needs it: the student's own answer state,
+// plus the section of the question it belongs to, resolved by Postgres.
+type AttemptRow = {
+  is_correct: boolean | null;
+  answered_at: string | null;
+  saved: boolean;
+  // question_attempts.question_id is a NOT NULL foreign key to questions.id,
+  // so PostgREST resolves this embed as a to-one object. It is typed to allow
+  // an array too because PostgREST falls back to an array shape when its
+  // schema cache cannot prove the relationship is to-one (right after a
+  // migration, say) - reading both shapes means a cold cache degrades to a
+  // correct dashboard instead of a crash.
+  questions: { section: Section } | { section: Section }[] | null;
+};
+
+function sectionOf(row: AttemptRow): Section | null {
+  const q = row.questions;
+  if (!q) return null;
+  return Array.isArray(q) ? (q[0]?.section ?? null) : q.section;
+}
+
+// Counts one section in Postgres and ships back an integer, not rows.
+async function countSection(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  section: Section
+): Promise<number> {
+  const { count, error } = await supabase
+    .from("questions")
+    .select("id", { count: "exact", head: true })
+    .eq("section", section);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export async function getDashboardStats(): Promise<DashboardStats> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
-  // The .order("id") on both reads is load-bearing, not tidiness. fetchAllRows
-  // pages with .range(), which is OFFSET/LIMIT, and OFFSET without an ORDER BY
-  // has no defined row order in Postgres: the same row can come back on two
-  // pages while another never appears at all. Without it the section totals
-  // below drifted between loads of unchanged data - "Math 11 of 1697" became
-  // "Math 12 of 1697" on a reload with nothing answered in between. The
-  // questions table is 3,287 rows against a 1,000-row page, so it has always
-  // been in the range where this bites. id is the primary key of both tables,
-  // so it is unique and the paging is stable.
-  const [questions, attempts] = await Promise.all([
-    fetchAllRows<{ id: string; section: Section }>((from, to) =>
-      supabase.from("questions").select("id, section").order("id").range(from, to)
-    ),
-    fetchAllRows<{ question_id: string; is_correct: boolean | null; answered_at: string | null; saved: boolean }>(
-      (from, to) =>
-        supabase
-          .from("question_attempts")
-          .select("question_id, is_correct, answered_at, saved")
-          .eq("user_id", userId)
-          .order("id")
-          .range(from, to)
+  // This used to page the ENTIRE questions table - 3,287 rows over four
+  // sequential round trips - on every dashboard load, purely to count each
+  // section and to look up which section each of the student's attempts
+  // belonged to. Both jobs belong in Postgres: two head-only count() queries
+  // return the section totals as two integers, and embedding questions(section)
+  // on the attempts read makes Postgres do the join, so the only rows that
+  // cross the wire are the student's own attempts (tens, not thousands).
+  //
+  // The .order("id") on the attempts read is load-bearing, not tidiness.
+  // fetchAllRows pages with .range(), which is OFFSET/LIMIT, and OFFSET
+  // without an ORDER BY has no defined row order in Postgres: the same row can
+  // come back on two pages while another never appears at all. Without it the
+  // section totals drifted between loads of unchanged data - "Math 11 of 1697"
+  // became "Math 12 of 1697" on a reload with nothing answered in between.
+  // id is the primary key, so it is unique and the paging is stable.
+  const [mathTotal, rwTotal, attempts] = await Promise.all([
+    countSection(supabase, "math"),
+    countSection(supabase, "rw"),
+    fetchAllRows<AttemptRow>((from, to) =>
+      supabase
+        .from("question_attempts")
+        .select("is_correct, answered_at, saved, questions(section)")
+        .eq("user_id", userId)
+        .order("id")
+        .range(from, to)
     ),
   ]);
 
-  // The whole questions table is read rather than two head:true count()
-  // queries because every attempt still has to be attributed to a section
-  // below - the rows are needed either way, so a count query would only add
-  // round-trips on top of the same scan.
-  const sectionById = new Map(questions.map((q) => [q.id, q.section]));
   const totals = new Map<Section, { total: number; solved: number }>([
-    ["math", { total: 0, solved: 0 }],
-    ["rw", { total: 0, solved: 0 }],
+    ["math", { total: mathTotal, solved: 0 }],
+    ["rw", { total: rwTotal, solved: 0 }],
   ]);
-  for (const q of questions) {
-    totals.get(q.section)!.total++;
-  }
 
   const today = tashkentDayKey(new Date().toISOString());
   const sevenDaysAgo = addDays(today, -6);
@@ -120,8 +150,10 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     totalAnswered++;
     if (a.is_correct) totalCorrect++;
     else mistakeCount++;
-    const section = sectionById.get(a.question_id);
-    if (section) {
+    const section = sectionOf(a);
+    // Guarded even though the foreign key makes a sectionless attempt
+    // impossible: an unknown section must not throw on the totals lookup.
+    if (section && totals.has(section)) {
       totals.get(section)!.solved++;
       // ISO-8601 timestamps compare correctly as strings.
       if (lastAnsweredAt === null || a.answered_at > lastAnsweredAt) {
