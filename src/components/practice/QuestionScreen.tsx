@@ -178,6 +178,14 @@ export function QuestionScreen({
   const [timerHidden, setTimerHidden] = useState(false);
   const [timerPaused, setTimerPaused] = useState(false);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
+  // Latches true on the first open and never goes back. It gates the FIRST
+  // mount of the calculator so a student who never taps it pays nothing, while
+  // letting the panel stay mounted-but-hidden afterwards so closing it does not
+  // destroy their graph. See the render site.
+  //
+  // State rather than a ref on purpose: this decides what renders, and a ref
+  // may not be read during render.
+  const [calculatorEverOpened, setCalculatorEverOpened] = useState(false);
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
@@ -274,6 +282,18 @@ export function QuestionScreen({
     });
     return set;
   }, [questionIds, markedMap]);
+  // Which positions the student has already answered, so the navigator can
+  // show it. Same index-not-id shape as markedIndexes above, and derived from
+  // the run's own results rather than from attempt rows, so a question
+  // answered in an EARLIER session does not show as answered in this one.
+  const answeredIndexes = useMemo(() => {
+    const answered = new Set(results.map((r) => r.questionId));
+    const set = new Set<number>();
+    questionIds.forEach((id, i) => {
+      if (answered.has(id)) set.add(i);
+    });
+    return set;
+  }, [questionIds, results]);
   const annotations = useMemo(
     () => (loadedAnnotations.questionId === currentId ? loadedAnnotations.rows : NO_ANNOTATIONS),
     [loadedAnnotations, currentId]
@@ -1018,7 +1038,10 @@ export function QuestionScreen({
           mathTools
             ? {
                 calculatorOpen,
-                onToggleCalculator: () => setCalculatorOpen((v) => !v),
+                onToggleCalculator: () => {
+                  setCalculatorEverOpened(true);
+                  setCalculatorOpen((v) => !v);
+                },
                 referenceOpen,
                 onToggleReference: () => setReferenceOpen((v) => !v),
               }
@@ -1274,6 +1297,7 @@ export function QuestionScreen({
           total={questionIds.length}
           currentIndex={index}
           markedIndexes={markedIndexes}
+          answeredIndexes={answeredIndexes}
           onPick={(i) => {
             goTo(i);
             setNavOpen(false);
@@ -1285,8 +1309,20 @@ export function QuestionScreen({
       {/* Rendered inside the surface, never through a portal to <body>: in
           focus mode the surface is the fullscreen element, and anything
           outside it would simply not be painted. */}
-      {mathTools && calculatorOpen && (
-        <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
+      {/* Mounted from the first time it is opened and kept mounted after that,
+          hidden rather than removed. Unmounting ran DesmosCalculator's cleanup,
+          which calls destroy() - so closing the calculator threw away
+          everything the student had graphed, and reopening gave them a blank
+          one. A student who closes it for a moment to read the question should
+          not lose their work. FloatingPanel already takes this approach for
+          collapse; this is the same idea applied to close.
+
+          calculatorEverOpened gates the FIRST mount, so a student who never
+          taps the calculator still never downloads or constructs it. */}
+      {mathTools && calculatorEverOpened && (
+        <div hidden={!calculatorOpen}>
+          <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
+        </div>
       )}
       {mathTools && referenceOpen && (
         <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />

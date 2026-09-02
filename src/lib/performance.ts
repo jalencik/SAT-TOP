@@ -30,28 +30,83 @@ export type CheckpointEntry = { questionId: string; correct: boolean };
 // own questions_answered > 0 check would reject that insert anyway). The
 // caller uses this to decide whether to offer a "saved" link, so an empty
 // batch is never claimed as saved.
+// What the SERVER knows this run answered, which is the only trustworthy
+// account of it.
+//
+// The caller passes an array built from React state in the browser, and that
+// array is exactly what cannot be relied on: any remount of the practice
+// screen rebuilds it from almost nothing, and opening a second tab retires the
+// active session and starts a new one mid-run. Two finished ten-question
+// sessions on the live database recorded questions_answered = 1 while
+// question_attempts held nine and six answers for the same run - the student's
+// work was on the server the whole time and the checkpoint reported one
+// question of it.
+//
+// Scoped to the run's own started_at so a question answered in an EARLIER
+// session is not swept into this batch. Returns null when the session row
+// cannot be read, and the caller then falls back to the client's array rather
+// than recording nothing at all.
+async function entriesFromSession(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string,
+  sessionId: string
+): Promise<CheckpointEntry[] | null> {
+  const { data: session, error: sErr } = await supabase
+    .from("practice_sessions")
+    .select("question_ids, started_at")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (sErr || !session) return null;
+
+  const questionIds = (session.question_ids as string[] | null) ?? [];
+  if (questionIds.length === 0) return null;
+
+  let query = supabase
+    .from("question_attempts")
+    .select("question_id, is_correct, answered_at")
+    .eq("user_id", userId)
+    .in("question_id", questionIds)
+    .not("is_correct", "is", null);
+  // started_at can be null on a session that was never formally started.
+  if (session.started_at) query = query.gte("answered_at", session.started_at as string);
+
+  const { data: attempts, error: aErr } = await query;
+  if (aErr || !attempts) return null;
+
+  return attempts.map((a) => ({
+    questionId: a.question_id as string,
+    correct: Boolean(a.is_correct),
+  }));
+}
+
 export async function recordCheckpoint(
   section: Section,
   sessionId: string | null,
   entries: CheckpointEntry[]
 ): Promise<boolean> {
-  if (entries.length === 0) return false;
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
+
+  // Server first, browser only as a fallback. A run with a session id is the
+  // normal case; the fallback covers a checkpoint written without one.
+  const fromServer = sessionId ? await entriesFromSession(supabase, userId, sessionId) : null;
+  const resolved = fromServer && fromServer.length > 0 ? fromServer : entries;
+  if (resolved.length === 0) return false;
 
   const { data: questions, error: qErr } = await supabase
     .from("questions")
     .select("id, domain")
     .in(
       "id",
-      entries.map((e) => e.questionId)
+      resolved.map((e) => e.questionId)
     );
   if (qErr) throw qErr;
   const domainById = new Map((questions ?? []).map((q) => [q.id as string, q.domain as string]));
 
   const breakdown: DomainBreakdown = {};
   let correctCount = 0;
-  for (const entry of entries) {
+  for (const entry of resolved) {
     const domain = domainById.get(entry.questionId) ?? "Unknown";
     if (!breakdown[domain]) breakdown[domain] = { correct: 0, total: 0 };
     breakdown[domain].total += 1;
@@ -65,7 +120,7 @@ export async function recordCheckpoint(
     user_id: userId,
     section,
     session_id: sessionId,
-    questions_answered: entries.length,
+    questions_answered: resolved.length,
     correct_count: correctCount,
     domain_breakdown: breakdown,
   });
