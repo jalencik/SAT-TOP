@@ -469,6 +469,21 @@ export function QuestionScreen({
   // nothing anywhere said so.
   const [saveFailed, setSaveFailed] = useState(false);
 
+  // How many times this question has been checked and got it wrong. Drives
+  // when the correct answer is finally disclosed.
+  //
+  // The owner called instant disclosure "a big red flag", twice: the first
+  // miss lit the right choice green and printed "Correct answer: B", which
+  // left the Try again button below it with nothing to try for. But never
+  // disclosing is worse - a student stuck on a question would have no way out.
+  // So the answer waits until the retry the copy already promises has been
+  // spent: "try once more" means exactly one more.
+  //
+  // Deliberately NOT reset by handleTryAgain - that is the retry being taken,
+  // and resetting there would make the counter unable to ever reach 2. It
+  // resets per question, in goTo and handleRestart.
+  const [wrongAttempts, setWrongAttempts] = useState(0);
+
   async function handlePick(choiceLabel: string) {
     // Mouse/touch already can't reach a struck-out option - the button is
     // disabled (see AnswerChoice). The letter-key shortcut below calls this
@@ -504,6 +519,7 @@ export function QuestionScreen({
       }
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
       recordResult(question, isCorrect);
+      if (!isCorrect) setWrongAttempts((n) => n + 1);
     } else {
       // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
       // requires !isElim) - a student who crossed out their own pending pick
@@ -511,7 +527,9 @@ export function QuestionScreen({
       // below has no such condition of its own and would otherwise submit it
       // anyway.
       if (!pendingChoice || eliminated.has(pendingChoice)) return;
-      recordResult(question, isAnswerCorrect("mcq", pendingChoice, question.correctAnswer));
+      const mcqCorrect = isAnswerCorrect("mcq", pendingChoice, question.correctAnswer);
+      recordResult(question, mcqCorrect);
+      if (!mcqCorrect) setWrongAttempts((n) => n + 1);
       // Fire and forget: below the 30-response threshold this is just null and
       // nothing renders, so there is nothing to wait on before revealing.
       void getCommunityStats(question.id).then(setCommunityStats);
@@ -523,6 +541,7 @@ export function QuestionScreen({
     if (newIndex < 0 || newIndex >= questionIds.length) return;
     setIndex(newIndex);
     setSeconds(0);
+    setWrongAttempts(0);
     // A new question's explanation must open collapsed on a phone, never
     // inherit the last question's sheet sitting open over the new stem.
     setExplanationExpanded(false);
@@ -598,6 +617,7 @@ export function QuestionScreen({
     setFinished(false);
     setIndex(0);
     setSeconds(0);
+    setWrongAttempts(0);
   }
 
   // ONE bookmark, not two.
@@ -749,6 +769,10 @@ export function QuestionScreen({
   const remaining = allotment === null ? null : Math.max(0, allotment - seconds);
   const outOfTime = remaining === 0;
 
+  // Disclose the answer once it has been earned or the retry has been spent -
+  // never on a first miss. See wrongAttempts above for why.
+  const revealCorrect = answeredCorrectly || wrongAttempts >= 2;
+
   const sectionName = question.section === "math" ? "Math" : "Reading & Writing";
   // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
   // Writing") without claiming to be a module a practice session is not in.
@@ -832,7 +856,10 @@ export function QuestionScreen({
             sprValue={sprValue}
             eliminated={eliminated}
             locked={checked}
-            revealAnswer={checked ? question.correctAnswer : null}
+            revealAnswer={checked && revealCorrect ? question.correctAnswer : null}
+            // The student's own pick still turns red on a first miss - it is
+            // only the CORRECT choice that stays hidden until revealCorrect.
+            markSelectedIncorrect={checked && !answeredCorrectly}
             onPick={handlePick}
             onSprChange={setSprValue}
             onToggleEliminate={toggleEliminate}
@@ -971,9 +998,9 @@ export function QuestionScreen({
               >
                 <span className="min-w-0 flex-1">
                   <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-                    {answeredCorrectly ? "Correct" : "Not quite — try once more"}
+                    {answeredCorrectly ? "Correct" : revealCorrect ? "Not quite" : "Not quite — try once more"}
                   </span>
-                  {!answeredCorrectly && (
+                  {!answeredCorrectly && revealCorrect && (
                     <span className="ml-2 text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
                   )}
                 </span>

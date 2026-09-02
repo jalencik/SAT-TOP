@@ -59,6 +59,7 @@ export function QuestionBody({
   eliminated,
   locked = false,
   revealAnswer = null,
+  markSelectedIncorrect = false,
   onPick,
   onSprChange,
   onToggleEliminate,
@@ -85,6 +86,7 @@ export function QuestionBody({
   // The correct answer, ONLY once practice has revealed it. Null in an exam,
   // where the browser is never told which choice is right.
   revealAnswer?: string | null;
+  markSelectedIncorrect?: boolean;
   onPick: (label: string) => void;
   onSprChange: (value: string) => void;
   onToggleEliminate: (label: string) => void;
@@ -363,6 +365,7 @@ export function QuestionBody({
             eliminated={eliminated}
             locked={locked}
             revealAnswer={revealAnswer}
+            markSelectedIncorrect={markSelectedIncorrect}
             eliminateVisible={eliminateVisible}
             onPick={onPick}
             onToggleEliminate={onToggleEliminate}

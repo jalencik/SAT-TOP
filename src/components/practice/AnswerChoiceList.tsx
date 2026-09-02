@@ -16,6 +16,7 @@ export function AnswerChoiceList({
   eliminated,
   locked = false,
   revealAnswer = null,
+  markSelectedIncorrect = false,
   eliminateVisible = true,
   onPick,
   onToggleEliminate,
@@ -29,6 +30,12 @@ export function AnswerChoiceList({
   // The correct answer, ONLY once practice has revealed it. Null in an exam,
   // where the browser is never told which choice is right.
   revealAnswer?: string | null;
+  // Marks the student's own pick as wrong WITHOUT disclosing which choice is
+  // right. These were one flag until now - the correct choice went green at
+  // the same instant the wrong one went red - which is exactly what the owner
+  // called "a big red flag": a first miss handed the answer over and there was
+  // nothing left to try again for.
+  markSelectedIncorrect?: boolean;
   // The ABC toggle. False hides every cross-out circle and lets the option
   // boxes take back that horizontal space.
   eliminateVisible?: boolean;
@@ -52,10 +59,8 @@ export function AnswerChoiceList({
         const isElim = eliminated.has(choice.label);
 
         let state: AnswerChoiceState = "neutral";
-        if (revealAnswer !== null) {
-          if (choice.label === revealAnswer) state = "correct";
-          else if (isSelected) state = "incorrect";
-        }
+        if (revealAnswer !== null && choice.label === revealAnswer) state = "correct";
+        else if (markSelectedIncorrect && isSelected) state = "incorrect";
 
         const stat =
           revealAnswer !== null

@@ -208,6 +208,13 @@ export function PastPaperRunner({
           eliminated={new Set()}
           locked={state.checked}
           revealAnswer={state.checked ? question.correctAnswer : null}
+          // Preserves this screen behaviour exactly. AnswerChoiceList used to
+          // infer "mark the pick wrong" from revealAnswer being set; those are
+          // now separate flags so practice can mark a miss WITHOUT disclosing
+          // the answer, and without this line past papers would have silently
+          // lost its red entirely. Past papers still reveals on the first
+          // check - it is a completed exam being reviewed, not a drill.
+          markSelectedIncorrect={state.checked}
           onPick={handlePick}
           onSprChange={setSprDraft}
           onToggleEliminate={() => {}}
