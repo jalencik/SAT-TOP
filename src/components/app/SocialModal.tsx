@@ -2,9 +2,10 @@
 
 import { useDialog } from "@/components/app/useDialog";
 import { InstagramIcon, TelegramIcon } from "@/components/app/icons";
+import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/landing-data";
 
 const SOCIAL_LINKS = [
-  { label: "Instagram", handle: "@ulugbek_nishonovv", href: "https://www.instagram.com/ulugbek_nishonovv/", icon: InstagramIcon },
+  { label: "Instagram", handle: `@${INSTAGRAM_HANDLE}`, href: INSTAGRAM_URL, icon: InstagramIcon },
   { label: "Telegram", handle: "@SAT_Top", href: "https://t.me/SAT_Top", icon: TelegramIcon },
 ];
 
