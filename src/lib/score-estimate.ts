@@ -356,6 +356,25 @@ export function estimateScore(finished: FinishedModule[]): ScoreEstimate | null 
   const math2 = finished.find((m) => m.section === "math" && m.moduleNo === 2);
   if (!rw1 || !rw2 || !math1 || !math2) return null;
 
+  // Refuse to score a module whose numbers cannot be trusted.
+  //
+  // getExamState fills questionCount from the module definition and falls back
+  // to 0 when that definition could not be read. A zero here does not make the
+  // estimate slightly off, it makes it confidently WRONG in the flattering
+  // direction: rawMax shrinks while rawScore does not, so percent correct
+  // inflates and a student is told they scored far above what they actually
+  // did. With rawMax 0 on both modules the same path collapses the section to
+  // a flat 200 instead. Either way the student is handed a number this file
+  // has no basis for.
+  //
+  // Refusing is the policy the rest of this file already follows for
+  // incomplete data, and the caller already handles null by not showing an
+  // estimate at all. A missing score is recoverable; a wrong one a student
+  // plans around is not.
+  for (const m of [rw1, rw2, math1, math2]) {
+    if (m.questionCount <= 0 || m.rawScore < 0 || m.rawScore > m.questionCount) return null;
+  }
+
   const rw = estimateSection("rw", rw1, rw2, RW_CURVE);
   const math = estimateSection("math", math1, math2, MATH_CURVE);
 

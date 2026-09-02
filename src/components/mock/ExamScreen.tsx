@@ -121,6 +121,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [timerVisible, setTimerVisible] = useState(true);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState(false);
+  // Separate from `busy`, which also covers starting a module. Only submitting
+  // takes over the whole screen - see the SubmittingScreen return below.
+  const [submitting, setSubmitting] = useState(false);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
@@ -244,6 +247,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // it landed into actually finalizing (scoring, saving) this module.
     if (busy || terminated) return;
     setBusy(true);
+    setSubmitting(true);
     setSubmitError(false);
     try {
       // Push every queued answer before closing, so an answer given in the last
@@ -262,6 +266,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       setSubmitError(true);
     } finally {
       setBusy(false);
+      setSubmitting(false);
     }
   }, [busy, terminated, flush, state.sessionId]);
 
@@ -698,6 +703,42 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           >
             Back to mocks
           </Link>
+        </div>
+      </Shell>
+    );
+  }
+
+  // Submitting takes over the screen, the way the real exam does.
+  //
+  // Before this, pressing Submit changed one button's label to "Submitting..."
+  // and left the student sitting on the review list. That work is a queued
+  // answer flush plus a server round trip that scores and closes the module -
+  // on a slow connection, several seconds of a screen that looks like nothing
+  // happened, which is exactly when a student starts pressing things. Taking
+  // the screen makes the wait legible AND puts every other control out of
+  // reach while the module is being closed.
+  //
+  // Deliberately not driven by `busy`: that is also true while a module is
+  // STARTING, and covering the instructions card would hide the very text a
+  // student is meant to read before the clock begins.
+  if (submitting) {
+    return (
+      <Shell>
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
+          {/* animate-spin is Tailwind's own, so this needs no keyframe of its
+              own in globals.css. Indeterminate on purpose - we do not know how
+              long the server will take, and a fake progress bar that stalls at
+              90% is worse than an honest spinner. */}
+          <div
+            aria-hidden="true"
+            className="h-10 w-10 animate-spin rounded-full border-2 border-divider border-t-blue"
+          />
+          <div className="flex flex-col gap-1.5" role="status" aria-live="polite">
+            <p className="font-heading text-xl text-text">Submitting your answers</p>
+            <p className="max-w-xs text-sm text-text-2">
+              This can take a moment on a slow connection. Do not close this window.
+            </p>
+          </div>
         </div>
       </Shell>
     );
