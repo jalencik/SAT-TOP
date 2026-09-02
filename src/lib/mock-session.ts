@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import { expandMfenced } from "@/lib/mathml";
 import {
   estimateScore,
   type Difficulty,
@@ -265,9 +266,14 @@ async function readExamQuestions(supabase: Supa, questionIds: string[]): Promise
       id: r.id,
       section: r.section,
       questionType: r.question_type,
-      stimulusHtml: r.stimulus_html,
-      stemHtml: r.stem_html,
-      choices: r.choices,
+      // See practice-session.ts's note and src/lib/mathml.ts: <mfenced> is
+      // expanded here rather than stored, so the exam shows the equation the
+      // question actually asks. This matters more here than anywhere else -
+      // a mock is scored, and a student cannot be marked wrong for correctly
+      // solving what was on their screen.
+      stimulusHtml: expandMfenced(r.stimulus_html),
+      stemHtml: expandMfenced(r.stem_html),
+      choices: r.choices?.map((c) => ({ ...c, html: expandMfenced(c.html) })) ?? null,
     }));
 }
 

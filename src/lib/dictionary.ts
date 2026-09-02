@@ -21,9 +21,13 @@ export type DictionaryLookupResult =
   | { status: "error" };
 
 const API_BASE = "https://api.dictionaryapi.dev/api/v2/entries/en";
-// Slow 3G on a mid-range Android is the median case for this app - fail
-// fast rather than leaving the student staring at a spinner.
-const TIMEOUT_MS = 6000;
+// This fetch runs on the server, not on the student's phone, so the slow-3G
+// allowance the old 6000 was sized for does not belong here - the student's
+// own link is a separate cost stacked on top of whatever we wait. When
+// dictionaryapi.dev hangs (it is a free third-party service and it does),
+// every second of this is spinner the student watches before the "add it
+// yourself" fallback can appear, so keep the ceiling tight.
+const TIMEOUT_MS = 4000;
 
 type ApiPhonetic = { text?: string };
 type ApiDefinition = { definition?: string; example?: string };

@@ -63,9 +63,18 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
+  // The .order("id") on both reads is load-bearing, not tidiness. fetchAllRows
+  // pages with .range(), which is OFFSET/LIMIT, and OFFSET without an ORDER BY
+  // has no defined row order in Postgres: the same row can come back on two
+  // pages while another never appears at all. Without it the section totals
+  // below drifted between loads of unchanged data - "Math 11 of 1697" became
+  // "Math 12 of 1697" on a reload with nothing answered in between. The
+  // questions table is 3,287 rows against a 1,000-row page, so it has always
+  // been in the range where this bites. id is the primary key of both tables,
+  // so it is unique and the paging is stable.
   const [questions, attempts] = await Promise.all([
     fetchAllRows<{ id: string; section: Section }>((from, to) =>
-      supabase.from("questions").select("id, section").range(from, to)
+      supabase.from("questions").select("id, section").order("id").range(from, to)
     ),
     fetchAllRows<{ question_id: string; is_correct: boolean | null; answered_at: string | null; saved: boolean }>(
       (from, to) =>
@@ -73,10 +82,15 @@ export async function getDashboardStats(): Promise<DashboardStats> {
           .from("question_attempts")
           .select("question_id, is_correct, answered_at, saved")
           .eq("user_id", userId)
+          .order("id")
           .range(from, to)
     ),
   ]);
 
+  // The whole questions table is read rather than two head:true count()
+  // queries because every attempt still has to be attributed to a section
+  // below - the rows are needed either way, so a count query would only add
+  // round-trips on top of the same scan.
   const sectionById = new Map(questions.map((q) => [q.id, q.section]));
   const totals = new Map<Section, { total: number; solved: number }>([
     ["math", { total: 0, solved: 0 }],
