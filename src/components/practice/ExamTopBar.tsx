@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { MountainIcon, ArrowLeftIcon, SavedIcon } from "@/components/app/icons";
 import { CalculatorIcon, ReferenceIcon, CloseIcon } from "@/components/practice/exam-icons";
 import { ExamTimer } from "@/components/practice/ExamTimer";
 import { MoreMenu } from "@/components/practice/MoreMenu";
 import { BatteryIndicator } from "@/components/practice/BatteryIndicator";
+import { warmDesmos, prefetchDesmosNow } from "@/components/practice/DesmosCalculator";
 
 // The Bluebook navigation strip (spec items 8, 10-12, 14-21, 23, 54-55).
 //
@@ -71,6 +73,25 @@ export function ExamTopBar({
   bannerVisible: boolean;
   onDismissBanner: () => void;
 }) {
+  // tools is non-null only on Math, which is the only place the calculator
+  // exists - so this is "a Math question is on screen", not "warm it
+  // everywhere". Deferred to idle so it never competes with the question
+  // itself for the connection; warmDesmos then decides for itself whether this
+  // particular connection can afford the download at all.
+  const mathTools = tools !== null;
+  useEffect(() => {
+    if (!mathTools) return;
+    const idle = window.requestIdleCallback;
+    if (idle) {
+      const handle = idle(() => warmDesmos(), { timeout: 3000 });
+      return () => window.cancelIdleCallback?.(handle);
+    }
+    // Safari has no requestIdleCallback. A plain timeout is a fair stand-in
+    // here: the work is one script tag, and 2s is well past first paint.
+    const timer = window.setTimeout(warmDesmos, 2000);
+    return () => window.clearTimeout(timer);
+  }, [mathTools]);
+
   return (
     <>
       <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-divider px-2 sm:gap-2 sm:px-4">
@@ -106,6 +127,11 @@ export function ExamTopBar({
                 onClick={tools.onToggleCalculator}
                 label="Calculator"
                 icon={<CalculatorIcon className="h-5 w-5" />}
+                // Hover on a desktop, finger-down on a phone. Both land before
+                // the click does, and both mean the same thing - this student
+                // is about to want the calculator - so the 2 MB download gets a
+                // head start instead of beginning from zero on the tap.
+                onIntent={prefetchDesmosNow}
               />
               <ToolButton
                 active={tools.referenceOpen}
@@ -176,16 +202,23 @@ function ToolButton({
   onClick,
   label,
   icon,
+  onIntent,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
   icon: React.ReactNode;
+  // Fired when the pointer arrives, before any click. Optional, because only
+  // the calculator has anything expensive to start early.
+  onIntent?: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      onPointerEnter={onIntent}
+      onPointerDown={onIntent}
+      onFocus={onIntent}
       aria-pressed={active}
       aria-label={label}
       title={label}

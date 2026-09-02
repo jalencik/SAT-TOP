@@ -66,6 +66,78 @@ function loadDesmos(): Promise<void> {
   return loader;
 }
 
+// ---------------------------------------------------------------------------
+// Warming the calculator, so tapping it is not a wait.
+//
+// The script above is roughly 2 MB from a third-party origin, and nothing at
+// all happened until the student tapped the button - so the tap paid for a DNS
+// lookup, a TLS handshake and the whole download before a single pixel of
+// calculator appeared. That is the "calculator opens slowly" report, and on the
+// mobile connections this audience is actually on it is seconds, not
+// milliseconds.
+//
+// The obvious fix - just download it on every Math question - is the wrong one,
+// and reverses a deliberate decision recorded above: a student who never opens
+// the calculator should not spend 2 MB of a metered Uzbek data plan on it. So
+// the warming is tiered.
+
+let preconnected = false;
+
+// Tier 1, free: costs a few hundred bytes and buys back the DNS lookup and TLS
+// handshake, which on a high-latency mobile link is a large share of the delay.
+// Safe to do for every Math question regardless of connection.
+function preconnectDesmos(): void {
+  if (preconnected || typeof document === "undefined") return;
+  preconnected = true;
+  for (const rel of ["preconnect", "dns-prefetch"]) {
+    const link = document.createElement("link");
+    link.rel = rel;
+    link.href = "https://www.desmos.com";
+    link.crossOrigin = "anonymous";
+    document.head.appendChild(link);
+  }
+}
+
+// Is this connection one we can spend 2 MB of speculatively?
+function canAffordPrefetch(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+    .connection;
+  // No Network Information API (Safari, Firefox) means no evidence either way.
+  // Treating "unknown" as affordable would spend the data of exactly the
+  // students least able to spare it, so the unknown case declines and falls
+  // back to the intent-based warm below, which costs nothing until they reach
+  // for the button.
+  if (!connection) return false;
+  if (connection.saveData) return false;
+  return connection.effectiveType === "4g";
+}
+
+// Tier 2, speculative: called when a Math question is on screen. Downloads the
+// script early ONLY on a connection that can clearly afford it and has not
+// asked for data saving, so the calculator is already in memory by the time it
+// is tapped. Everyone else pays nothing here.
+export function warmDesmos(): void {
+  if (typeof window === "undefined" || window.Desmos || loader) return;
+  preconnectDesmos();
+  if (!canAffordPrefetch()) return;
+  // A failed warm-up is not an error anyone needs to see: loadDesmos clears
+  // its own single-flight promise on failure, so the real tap simply tries
+  // again and shows the existing error state if it fails too.
+  void loadDesmos().catch(() => {});
+}
+
+// Tier 3, intent: the pointer is on the button but the click has not landed.
+// This ignores the connection gate on purpose - the student has told us they
+// want the calculator, so this is no longer speculative, it is just early. Even
+// the ~100-300ms between hover or touch-down and the click is a real head start
+// on a 2 MB download.
+export function prefetchDesmosNow(): void {
+  if (typeof window === "undefined" || window.Desmos || loader) return;
+  preconnectDesmos();
+  void loadDesmos().catch(() => {});
+}
+
 export type CalculatorMode = "graphing" | "scientific" | "fourFunction";
 
 const MODES: { value: CalculatorMode; label: string }[] = [
