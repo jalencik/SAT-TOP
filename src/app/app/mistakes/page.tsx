@@ -1,36 +1,25 @@
 import Link from "next/link";
 import { getMistakeQuestions, type QuestionListItem } from "@/lib/practice-session";
-import { QuestionListCard } from "@/components/practice/QuestionListCard";
+import { SortedQuestionList } from "@/components/practice/SortedQuestionList";
 import { MistakesIcon, TargetIcon } from "@/components/app/icons";
 import { BackLink } from "@/components/app/BackLink";
 
-type DomainGroup = { domain: string; entries: { item: QuestionListItem; index: number }[] };
-
-// Grouped by domain instead of one flat "here is everything you got wrong"
-// list - that reads as a scoreboard of failure. "3 to review in Algebra, 1 in
-// Geometry" reads as a map. Sorted by group size so the topic that needs the
-// most attention surfaces first, which is also what drives the callout below.
-//
-// `index` is each item's position in the original (unGrouped) list, which is
-// the same order /app/practice re-fetches server-side for source=mistakes.
-// The card link below has to point at that index, not a position within the
-// group, or "start=" would land on the wrong question.
-function groupByDomain(items: QuestionListItem[]): DomainGroup[] {
-  const byDomain = new Map<string, DomainGroup["entries"]>();
-  items.forEach((item, index) => {
-    const entries = byDomain.get(item.domain) ?? [];
-    entries.push({ item, index });
-    byDomain.set(item.domain, entries);
-  });
-  return [...byDomain.entries()]
-    .map(([domain, entries]) => ({ domain, entries }))
-    .sort((a, b) => b.entries.length - a.entries.length || a.domain.localeCompare(b.domain));
+// Only the callout below needs grouping on the server now - the list itself,
+// and the Sort by bar above it, live in SortedQuestionList so this screen and
+// Saved stay identical. Deliberately computed from the UNFILTERED set: "your
+// biggest opportunity" is a fact about everything the student got wrong, and
+// it would be misleading if it changed every time they narrowed the filter.
+function biggestGroup(items: QuestionListItem[]): { domain: string; count: number; total: number } | null {
+  const byDomain = new Map<string, number>();
+  for (const item of items) byDomain.set(item.domain, (byDomain.get(item.domain) ?? 0) + 1);
+  const sorted = [...byDomain.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (sorted.length === 0) return null;
+  return { domain: sorted[0][0], count: sorted[0][1], total: sorted.length };
 }
 
 export default async function MistakesPage() {
   const items = await getMistakeQuestions();
-  const groups = groupByDomain(items);
-  const topGroup = groups[0];
+  const top = biggestGroup(items);
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -72,35 +61,27 @@ export default async function MistakesPage() {
         </div>
       ) : (
         <>
-          {topGroup && groups.length > 1 && (
+          {top && top.total > 1 && (
             <div className="animate-rise mt-4 flex items-center gap-3 rounded-[2px] border border-orange/40 bg-orange/10 px-4 py-3">
               <TargetIcon className="shrink-0 text-orange" />
               <p className="flex-1 text-sm text-text">
-                Your biggest opportunity right now: <span className="font-medium">{topGroup.domain}</span> —{" "}
-                {topGroup.entries.length} question{topGroup.entries.length === 1 ? "" : "s"} to review.
+                Your biggest opportunity right now: <span className="font-medium">{top.domain}</span> — {top.count}{" "}
+                question{top.count === 1 ? "" : "s"} to review.
               </p>
             </div>
           )}
 
-          <div className="mt-6 flex flex-col gap-6">
-            {groups.map((group) => (
-              <section key={group.domain}>
-                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                  <h2 className="text-sm font-medium text-text">{group.domain}</h2>
-                  <span className="text-xs text-text-3">{group.entries.length} to review</span>
-                </div>
-                <div className="flex flex-col gap-3">
-                  {group.entries.map(({ item, index }) => (
-                    <QuestionListCard
-                      key={item.id}
-                      item={item}
-                      href={`/app/practice?source=mistakes&start=${index}`}
-                      showMissedCount
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
+          {/* pill: the owner asked for this screen's sort bar to sit in a
+              rectangular container with fully rounded corners rather than the
+              sharp 2px radius used everywhere else. */}
+          <div className="mt-6">
+            <SortedQuestionList
+              items={items}
+              hrefBase="/app/practice?source=mistakes"
+              pill
+              showMissedCount
+              reviewWording
+            />
           </div>
         </>
       )}

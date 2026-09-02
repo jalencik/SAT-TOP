@@ -1,36 +1,12 @@
 import Link from "next/link";
-import { getSavedQuestions, type QuestionListItem } from "@/lib/practice-session";
-import { QuestionListCard } from "@/components/practice/QuestionListCard";
+import { getSavedQuestions } from "@/lib/practice-session";
+import { SortedQuestionList } from "@/components/practice/SortedQuestionList";
 import { SavedIcon } from "@/components/app/icons";
 import { BackLink } from "@/components/app/BackLink";
 
-type DomainGroup = { domain: string; entries: { item: QuestionListItem; index: number }[] };
-
-// Grouped by domain rather than one long flat list: a student who has
-// bookmarked 30 questions across the whole bank has no way to scan that for
-// a pattern, but "12 of these are Algebra" is something they can act on.
-// Sorted by group size so the topic they lean on most sits at the top - same
-// ordering rule as the Mistakes screen, for the same reason.
-//
-// `index` is each item's position in the original (unGrouped) list, which is
-// the same order /app/practice re-fetches server-side for source=saved. The
-// card link below has to point at that index, not a position within the
-// group, or "start=" would land on the wrong question.
-function groupByDomain(items: QuestionListItem[]): DomainGroup[] {
-  const byDomain = new Map<string, DomainGroup["entries"]>();
-  items.forEach((item, index) => {
-    const entries = byDomain.get(item.domain) ?? [];
-    entries.push({ item, index });
-    byDomain.set(item.domain, entries);
-  });
-  return [...byDomain.entries()]
-    .map(([domain, entries]) => ({ domain, entries }))
-    .sort((a, b) => b.entries.length - a.entries.length || a.domain.localeCompare(b.domain));
-}
-
 export default async function SavedPage() {
   const items = await getSavedQuestions();
-  const groups = groupByDomain(items);
+  const topicCount = new Set(items.map((i) => i.domain)).size;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -42,7 +18,7 @@ export default async function SavedPage() {
           <p className="mt-1 text-text-2">
             {items.length === 0
               ? "Questions you bookmark while practicing land here."
-              : `${items.length} question${items.length === 1 ? "" : "s"} saved, across ${groups.length} topic${groups.length === 1 ? "" : "s"}.`}
+              : `${items.length} question${items.length === 1 ? "" : "s"} saved, across ${topicCount} topic${topicCount === 1 ? "" : "s"}.`}
           </p>
         </div>
         {items.length > 0 && (
@@ -70,22 +46,12 @@ export default async function SavedPage() {
           </Link>
         </div>
       ) : (
-        <div className="mt-6 flex flex-col gap-6">
-          {groups.map((group) => (
-            <section key={group.domain}>
-              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <h2 className="text-sm font-medium text-text">{group.domain}</h2>
-                <span className="text-xs text-text-3">
-                  {group.entries.length} question{group.entries.length === 1 ? "" : "s"}
-                </span>
-              </div>
-              <div className="flex flex-col gap-3">
-                {group.entries.map(({ item, index }) => (
-                  <QuestionListCard key={item.id} item={item} href={`/app/practice?source=saved&start=${index}`} />
-                ))}
-              </div>
-            </section>
-          ))}
+        // Grouping AND the Sort by bar both live in SortedQuestionList now, so
+        // Saved and Mistakes cannot drift apart - the owner asked for the same
+        // control on both. Note the practice link keeps its index from the
+        // UNFILTERED list; see that component for why that matters.
+        <div className="mt-6">
+          <SortedQuestionList items={items} hrefBase="/app/practice?source=saved" />
         </div>
       )}
     </div>
