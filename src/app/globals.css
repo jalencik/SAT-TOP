@@ -289,8 +289,17 @@ html {
   border-collapse: collapse;
   margin: 0.75em 0;
 }
+/* max-width on every math element, but overflow-x on BLOCK math only.
+   Putting overflow-x:auto on every <math> made a scroll container out of each
+   one - including the inline ones that hold a single number or variable - and
+   the browser drew scrollbar arrows beside every last one of them. A stray
+   up/down control next to "15" and "p" in every answer choice and every step.
+   Block-level equations are the only ones wide enough to need their own
+   scroller; inline math is clipped by max-width and scrolls with the line. */
 .prose-question math {
   max-width: 100%;
+}
+.prose-question math[display="block"] {
   overflow-x: auto;
 }
 .prose-question table td,

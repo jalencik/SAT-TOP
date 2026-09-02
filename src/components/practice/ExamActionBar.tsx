@@ -30,6 +30,13 @@ import { VocabIcon, ArrowLeftIcon } from "@/components/app/icons";
 // would vanish into the canvas behind it, the same inverted-contrast pill the
 // rest of the app already uses for "the one control that has to read as
 // unmistakably not blue".
+//
+// REVERSED on the owner seeing it in place: on this dark-first canvas that
+// inverted fill lands as a solid near-white blob, and his verdict was blunt -
+// white on black, "I do not think this is cool". The pill SHAPE stays, since
+// that is what the Bluebook reference was actually about; only the fill
+// changes, to the bordered-surface treatment the rest of this bar uses. It
+// still reads as "not blue" without shouting louder than the question.
 
 export function ExamActionBar({
   onPrevious,
@@ -77,7 +84,7 @@ export function ExamActionBar({
           <button
             type="button"
             onClick={onOpenNavigator}
-            className="flex min-h-11 items-center gap-1.5 rounded-full bg-text px-4 text-sm font-medium text-canvas"
+            className="flex min-h-11 items-center gap-1.5 rounded-full border border-divider bg-surface px-4 text-sm font-medium text-text"
           >
             <span className="whitespace-nowrap">{positionLabel}</span>
             <ChevronDownGlyph />

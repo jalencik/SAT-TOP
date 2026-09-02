@@ -81,9 +81,16 @@ export function ExplanationPanel({
       // including its own "Back to the question" button below. 45 clears the
       // nav while staying under every z-50 overlay in the app, so the Report
       // modal this panel opens still lands on top of it.
+      // Hidden until the student ASKS for it, at every width. It used to carry
+      // an unconditional lg:flex, so on a desktop the entire explanation
+      // slammed open the instant Check was pressed - the answer, the reason and
+      // the full worked solution, before the student had a second to look at
+      // their own mistake. The Explanation button in the action bar opens it
+      // now, which is also what finally makes the close control mean something
+      // on a wide screen.
       className={`${
-        expanded ? "fixed inset-0 z-[45] flex" : "hidden"
-      } min-h-0 shrink-0 flex-col border-divider bg-surface lg:static lg:z-auto lg:flex lg:w-[26rem] lg:border-l`}
+        expanded ? "fixed inset-0 z-[45] flex lg:static lg:z-auto lg:w-[26rem] lg:border-l" : "hidden"
+      } min-h-0 shrink-0 flex-col border-divider bg-surface`}
     >
       {/* header - title, Report, Unpin */}
       <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-divider px-3">
@@ -197,31 +204,35 @@ export function ExplanationPanel({
 
             {/* the working, as numbered steps */}
             {parsed.steps.length > 0 ? (
-              <ol className="flex flex-col gap-4">
+              // Rebuilt around one question: what does a student who just got
+              // this wrong actually need to see?
+              //
+              // The quoted phrase is gone. It rendered the MathML's SCREEN
+              // READER text as visible prose - "left parenthesis p plus 3 right
+              // parenthesis plus 8 equals 10" - to a student who had just read
+              // the real equation two inches above it. The yellow mark then
+              // aimed their eye at exactly that noise. Deleting the block
+              // removes the gibberish and the highlight the owner asked twice
+              // to be rid of.
+              //
+              // Numbered discs, not identical dots: the whole point of steps is
+              // the order, and on a phone a student tracks their place by the
+              // number. Body copy moves from text-sm to text-base with relaxed
+              // leading, because this is the paragraph the entire screen exists
+              // to deliver and it was set smaller than the answer choices.
+              <ol className="flex flex-col gap-5">
                 {parsed.steps.map((step) => (
                   <li key={step.number} className="flex gap-3">
                     <span
                       aria-hidden="true"
-                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue"
-                    />
+                      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue/40 bg-blue/10 font-heading text-sm text-blue"
+                    >
+                      {step.number}
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <p className="font-heading text-sm text-text">
-                        Step {step.number}: {step.title}
-                      </p>
-                      {step.quote && (
-                        <p className="mt-1.5 border-l-2 border-divider pl-2 text-xs text-text-3">
-                          {step.quote.before}
-                          {/* The key phrase, in the question's own words. Capped
-                              at two per panel by rationale-parse.ts - CLAUDE.md
-                              allows yellow at most twice per screen. */}
-                          <mark className="rounded-[2px] bg-yellow/25 px-0.5 text-text">
-                            {step.quote.match}
-                          </mark>
-                          {step.quote.after}
-                        </p>
-                      )}
+                      <p className="font-heading text-base text-text">{step.title}</p>
                       <div
-                        className="prose-question mt-1.5 text-sm text-text-2"
+                        className="prose-question mt-2 text-base leading-relaxed text-text-2"
                         dangerouslySetInnerHTML={{ __html: step.bodyHtml }}
                       />
                     </div>
