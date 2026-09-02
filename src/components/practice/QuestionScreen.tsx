@@ -51,6 +51,14 @@ import {
 // time and would repaint AnnotatableHtml's DOM on every timer tick.
 const NO_ANNOTATIONS: Annotation[] = [];
 
+// How long one question fetch may hang before this screen calls it dead.
+// A server action carries no timeout of its own, so a request that never
+// settles - a connection dropped mid-flight on a phone changing cell tower -
+// left this screen on "Loading…" with nothing on it but that word, forever.
+// 15s is far longer than a real question read on a slow mobile connection and
+// short enough to catch a stuck one while the student is still looking at it.
+const QUESTION_LOAD_TIMEOUT_MS = 15_000;
+
 // Describes the student's place in a run of practice sessions. Optional: the
 // Saved and Mistakes lists render this same screen over a fixed set of
 // questions, where "the next session" means nothing, and they simply omit it.
@@ -111,6 +119,24 @@ export function QuestionScreen({
   const [index, setIndex] = useState(initialIndex);
   const [question, setQuestion] = useState<QuestionData | null>(null);
   const [attempt, setAttempt] = useState<AttemptState | null>(null);
+  // Which question's load failed, and on which attempt. Tagged rather than a
+  // bare boolean for the same reason loadedAnnotations below is tagged: the
+  // flag then cannot outlive the thing it describes, so no effect has to
+  // synchronously clear it and no failure from question N can paint an error
+  // over question N+1. Before this existed the fetch had no .catch at all -
+  // a rejected getQuestionBundle (exactly what a deploy landing mid-session
+  // produces: "Server Action was not found on the server") went unhandled,
+  // no state ever changed, and the student sat on "Loading…" until they
+  // thought to reload the whole page.
+  const [loadFailure, setLoadFailure] = useState<{ questionId: string; attempt: number } | null>(
+    null
+  );
+  // Bumped by the Try again button, and by nothing else. It is a dependency of
+  // the loading effect below, so incrementing it re-runs the fetch for the
+  // SAME question. Deliberately manual: an automatic retry loop against a
+  // server that has genuinely moved on would hammer it, never succeed, and
+  // give the student no way to stop it.
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [pendingChoice, setPendingChoice] = useState<string | null>(null);
   const [sprValue, setSprValue] = useState("");
   const [checked, setChecked] = useState(false);
@@ -323,14 +349,36 @@ export function QuestionScreen({
         cancelled = true;
       };
     }
-    getQuestionBundle(currentId).then((bundle) => {
-      bundleCache.current.set(currentId, bundle);
-      apply(bundle);
-    });
+    // Nothing below runs if the promise never settles, so the timer - not the
+    // promise - is what turns a hung request into something the student can
+    // see and act on. It is cleared by every other exit from this effect.
+    const timeout = setTimeout(() => {
+      if (!cancelled) setLoadFailure({ questionId: currentId, attempt: loadAttempt });
+    }, QUESTION_LOAD_TIMEOUT_MS);
+
+    getQuestionBundle(currentId)
+      .then((bundle) => {
+        clearTimeout(timeout);
+        if (cancelled) return;
+        bundleCache.current.set(currentId, bundle);
+        // A slow reply that lands after the timeout already fired is still a
+        // good reply: show the question and drop the failure, rather than
+        // making the student press Try again for data already in hand.
+        setLoadFailure(null);
+        apply(bundle);
+      })
+      .catch(() => {
+        clearTimeout(timeout);
+        if (cancelled) return;
+        setLoadFailure({ questionId: currentId, attempt: loadAttempt });
+      });
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
     };
-  }, [currentId]);
+    // loadAttempt is a dependency on purpose: bumping it is the whole
+    // mechanism behind Try again, which has to re-fetch the SAME currentId.
+  }, [currentId, loadAttempt]);
 
   // Fetch the NEXT question while the student is still reading this one, so
   // Next lands on data that is already here. Deliberately delayed: Next
@@ -821,6 +869,59 @@ export function QuestionScreen({
   }
 
   if (!question || !attempt) {
+    // Only the CURRENT question's most recent attempt counts as failed. A tag
+    // left over from a question the student has since moved past, or from the
+    // try that Try again already superseded, must never sit over a load that
+    // is still honestly in progress.
+    const loadFailed =
+      loadFailure !== null &&
+      loadFailure.questionId === currentId &&
+      loadFailure.attempt === loadAttempt;
+
+    if (loadFailed) {
+      return (
+        <div
+          className="flex flex-1 flex-col items-center justify-center gap-4 bg-canvas px-4 py-16 text-center"
+          role="alert"
+        >
+          <div className="max-w-sm">
+            <p className="text-text">This question did not load</p>
+            <p className="mt-2 text-sm text-text-2">
+              Check your connection and try again. Every answer you have already
+              given is saved - none of them are lost.
+            </p>
+          </div>
+          {/* Column-first: two 44px targets side by side on a 375px phone
+              leave neither room for its label. */}
+          <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
+            <button
+              type="button"
+              onClick={() => setLoadAttempt((n) => n + 1)}
+              className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
+            >
+              Try again
+            </button>
+            {/* A second, harder escape, and not redundant with Try again. When
+                the cause is a deploy landing while this page was open, the
+                server action id compiled into the loaded bundle no longer
+                exists on the server ("Server Action was not found on the
+                server"), so re-calling that same action fails identically no
+                matter how many times it is pressed. Only fetching the page
+                again gets fresh action ids. Try again is still first because
+                a dropped connection - which it does fix - is the far more
+                common cause on a phone. */}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
+            >
+              Reload the page
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="flex flex-1 items-center justify-center text-text-2" role="status" aria-live="polite">
         Loading…

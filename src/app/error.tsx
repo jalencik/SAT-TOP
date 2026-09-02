@@ -1,0 +1,59 @@
+"use client";
+
+import { useEffect } from "react";
+import Link from "next/link";
+import { MountainMark } from "@/components/landing/MountainMark";
+
+// The outermost catchable boundary. Two things reach it that src/app/app/
+// error.tsx cannot catch, and both are real:
+//
+//  1. Anything thrown by /app/layout.tsx itself - auth.protect(), the profile
+//     sync, the unread-message count. A boundary never catches its own layout,
+//     only the tree below it, so without this file a failed profile sync gave
+//     the whole signed-in app Next's bare error frame.
+//  2. The public tree - the landing page, /courses, the legal pages - which
+//     has no boundary of its own.
+//
+// It cannot catch a throw in src/app/layout.tsx (the root layout is above it);
+// that case would need a global-error.tsx, and the root layout does no data
+// work at all today, so there is nothing there to fail.
+export default function RootError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  useEffect(() => {
+    console.error("Root route error:", error);
+  }, [error]);
+
+  return (
+    <div className="flex min-h-screen w-full flex-col items-center justify-center gap-5 bg-canvas px-4 py-16 text-center">
+      <MountainMark className="h-16 w-16 text-divider" />
+      <div className="max-w-sm">
+        <h1 className="font-heading text-xl text-text">Something went wrong</h1>
+        <p className="mt-2 text-sm text-text-2">
+          This page could not load. It is a problem on our side - trying again
+          usually fixes it.
+        </p>
+      </div>
+      <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
+        <button
+          type="button"
+          onClick={reset}
+          className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
+        >
+          Try again
+        </button>
+        <Link
+          href="/"
+          className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
+        >
+          Go to the home page
+        </Link>
+      </div>
+      {error.digest ? <p className="text-xs text-text-3">Reference: {error.digest}</p> : null}
+    </div>
+  );
+}
