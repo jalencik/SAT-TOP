@@ -59,7 +59,7 @@ export type FloatingPanelProps = {
   // 359px panel on a 375px phone without any JavaScript.
   width: string;
   // Rendered in the header between the title and the collapse/close controls:
-  // the calculator's mode dropdown, dock and expand controls live here.
+  // the calculator's dock and expand controls live here.
   headerControls?: ReactNode;
   // Pinned to the left edge at full height, which is how the calculator opens
   // (spec item 4). Dragging the header releases it - see onUndock.
@@ -177,9 +177,10 @@ export function FloatingPanel({
 
   // Dragging is a mouse and a finger. Keyboard-only students get the arrows.
   function nudge(event: ReactKeyboardEvent<HTMLDivElement>) {
-    // Same guard as beginDrag: the header carries real controls (the
-    // calculator's mode <select>, dock, expand), and their own arrow-key
-    // behaviour must win over the panel nudge, not lose to it.
+    // Same guard as beginDrag: the header carries real controls (dock, expand,
+    // collapse, close), and their own key handling must win over the panel
+    // nudge, not lose to it. select/input stay in the list so a control added
+    // to a future panel header is covered the day it appears, not after a bug.
     if ((event.target as HTMLElement).closest("button, select, input, a")) return;
     const deltas: Record<string, Position> = {
       ArrowLeft: { x: -NUDGE, y: 0 },
@@ -230,12 +231,26 @@ export function FloatingPanel({
         onKeyDown={nudge}
         tabIndex={0}
         aria-label={`Move the ${title} panel with the arrow keys`}
-        className={`flex min-h-11 shrink-0 touch-none items-center gap-1 border-b border-divider px-1.5 select-none focus-visible:outline-2 focus-visible:outline-blue ${
+        // bg-canvas, not the panel's own bg-surface: the header is the tool's
+        // chrome and should read as a title bar rather than as more of the
+        // tool. It is the same one-step lift the rest of the app uses between
+        // canvas and surface, so it lands the same way in both themes.
+        // gap-0.5 and px-1, not the gap-1/px-1.5 this used to carry: measured
+        // at 375px the calculator's title wanted 131px and had 124px, so
+        // "Graphing Calculator" truncated to "Graphing Calcula...". Four 2px
+        // gaps and 2px less padding hand back 12px, which is enough for the
+        // full label. The controls themselves are untouched and still 44x44.
+        className={`flex min-h-11 shrink-0 touch-none items-center gap-0.5 border-b border-divider bg-canvas px-1 select-none focus-visible:outline-2 focus-visible:outline-blue ${
           dragging ? "cursor-grabbing" : "cursor-grab"
         }`}
       >
         <GripIcon className="h-4 w-4 shrink-0 text-text-3" aria-hidden="true" />
-        <span className="truncate text-sm font-medium text-text">{title}</span>
+        {/* min-w-0 is what lets the title truncate instead of shoving the
+            controls off the right edge of a 375px panel; the full name stays
+            available as the tooltip and as the dialog's accessible name. */}
+        <span className="min-w-0 truncate text-sm font-medium text-text" title={title}>
+          {title}
+        </span>
         {headerControls}
         <div className="ml-auto flex shrink-0 items-center">
           <button
@@ -243,7 +258,7 @@ export function FloatingPanel({
             onClick={() => setCollapsed((v) => !v)}
             aria-expanded={!collapsed}
             aria-label={collapsed ? `Expand the ${title} panel` : `Collapse the ${title} panel`}
-            className="flex min-h-11 min-w-11 items-center justify-center text-text-2 hover:text-text"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
           >
             {collapsed ? <ChevronDownIcon className="h-4 w-4" /> : <ChevronUpIcon className="h-4 w-4" />}
           </button>
@@ -251,7 +266,7 @@ export function FloatingPanel({
             type="button"
             onClick={onClose}
             aria-label={`Close the ${title} panel`}
-            className="flex min-h-11 min-w-11 items-center justify-center text-text-2 hover:text-text"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
