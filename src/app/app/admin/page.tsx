@@ -145,10 +145,14 @@ function Card({
   highlight?: boolean;
   index?: number;
 }) {
+  // block, for the same reason as StatLink on the student dashboard: a
+  // <Link> is an inline <a>, and an inline box with padding and a
+  // background renders one background fragment per line rather than one
+  // card, dropping those fragments on top of the text.
   return (
     <Link
       href={href}
-      className={`animate-rise rounded-[2px] border bg-surface p-5 transition-colors hover:border-blue ${
+      className={`animate-rise block rounded-[2px] border bg-surface p-5 transition-colors hover:border-blue ${
         highlight ? "border-orange/50" : "border-divider"
       }`}
       style={{ animationDelay: `${index * 40}ms` }}

@@ -24,10 +24,18 @@ function StatLink({
   icon: ReactNode;
   accent: string;
 }) {
+  // `block` is load-bearing. <Link> renders an <a>, which is inline by
+  // default, and an inline box does not lay out as a card: the background and
+  // border split into one fragment PER LINE of text, and the padding spills
+  // sideways instead of surrounding the content. The result is dark bars
+  // sitting on top of the hint, clipping "Bookmarked to revisit" down to
+  // "kmarked to revisit". The Accuracy tile next to these two is a <div>, so
+  // it is block by default and never showed the fault - which is exactly why
+  // only the two link-based tiles broke.
   return (
     <Link
       href={href}
-      className="group rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
+      className="group block rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
     >
       <div className="flex items-center justify-between">
         <p className="text-sm text-text-2">{label}</p>
