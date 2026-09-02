@@ -1,18 +1,33 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { QuestionBody, type RenderableQuestion } from "@/components/practice/QuestionBody";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
 import type { PastPaperQuestion, PastPaperSectionKind } from "@/lib/past-papers";
 import { BackLink } from "@/components/app/BackLink";
+import { useFocusMode } from "@/components/practice/useFocusMode";
+import { MoreMenu } from "@/components/practice/MoreMenu";
+import { BugReportModal } from "@/components/app/BugReportModal";
+import { CloseIcon } from "@/components/practice/exam-icons";
+import { BugIcon } from "@/components/app/icons";
 
 // The Past Papers question runner - a deliberately smaller sibling of
-// QuestionScreen. No timer, no mark-for-review, no exam chrome: this is
+// QuestionScreen. No timer, no mark-for-review, no scored exam chrome: this is
 // untimed content practice in a labelled legacy format
 // (SAT-TOP-BUILD-SPEC-v2.md section D), not a mock. It reuses QuestionBody
 // (CLAUDE.md non-negotiable #8: fix the renderer, never build a second one)
 // for the exact same MathML/HTML rendering the digital bank gets.
+//
+// "Smaller sibling" used to be doing a lot of quiet work in that sentence.
+// Four things a student gets in the question bank were not missing by design,
+// they were simply never wired up here: cross-out was passed a hardcoded
+// `new Set()` so the circles could never do anything, the ABC show/hide toggle
+// was pinned to `false`, there was no focus mode, and there was no way to
+// report a bad question at all. All four are the components QuestionScreen
+// already uses, wired the same way, so a student who learns the controls on
+// one screen has learned them on both. What is still genuinely absent, and
+// why, is written where each one would have gone.
 
 type PerQuestionState = {
   selectedChoice: string | null;
@@ -65,11 +80,53 @@ export function PastPaperRunner({
     }
     return map;
   });
+  // Cross-outs for the WHOLE section, keyed by question id - not just the
+  // question on screen. Same shape and same reasoning as QuestionScreen's
+  // eliminatedMap: paging back to a question the student already marked up
+  // has to show the same marks rather than a blank slate, and keying by id is
+  // also what stops one question's crossings from bleeding onto the next.
+  //
+  // Client-only, unlike practice: past_paper_attempts has no eliminated
+  // column and there is no past-papers session row to hang one off (see
+  // supabase/migrations/20260808110000_create_past_paper_attempts_table.sql),
+  // so these live for the visit and no further. That is a data-model gap, not
+  // a deliberate difference - do not "fix" it by writing crossings into the
+  // answer column.
+  const [eliminatedMap, setEliminatedMap] = useState<Record<string, string[]>>({});
+  // The ABC toggle in the question header. On by default, exactly as Bluebook
+  // opens, and deliberately NOT reset per question - a student who turned the
+  // cross-out circles off wants them off for the whole sitting.
+  const [eliminateVisible, setEliminateVisible] = useState(true);
+  const [bugOpen, setBugOpen] = useState(false);
 
   const question = questions[index];
   const state = states[question.id];
   const isLast = index === questions.length - 1;
   const isFirst = index === 0;
+
+  const eliminated = useMemo(
+    () => new Set(eliminatedMap[question.id] ?? []),
+    [eliminatedMap, question.id]
+  );
+  // Mirrors eliminatedMap so a rapid second click sees the first one's result.
+  // toggleEliminate writes it synchronously; this effect re-syncs it whenever
+  // the map changes for any other reason, so the ref can never drift from the
+  // state it shadows. Without it, two crosses in quick succession both compute
+  // from the same stale render value and the second silently undoes the first -
+  // the exact bug QuestionScreen.toggleEliminate documents.
+  const eliminatedMapRef = useRef(eliminatedMap);
+  useEffect(() => {
+    eliminatedMapRef.current = eliminatedMap;
+  }, [eliminatedMap]);
+
+  // Fullscreen is requested on the runner itself, not on <html>: both hide the
+  // browser's chrome, but only this takes the sidebar, the mobile nav and the
+  // "Paper SAT, 2017-2020 format" banner off the screen too, which is the part
+  // of focus mode that matters. It is also why BugReportModal is rendered
+  // inside this container below - an element outside the fullscreen element is
+  // not painted at all.
+  const containerRef = useRef<HTMLDivElement>(null);
+  const focus = useFocusMode(containerRef);
 
   function updateState(id: string, patch: Partial<PerQuestionState>) {
     setStates((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
@@ -91,17 +148,39 @@ export function PastPaperRunner({
     return run;
   }
 
+  // Crossing a choice out and then picking it are contradictory instructions,
+  // so the struck option cannot be answered. Mouse and touch already cannot
+  // reach it (AnswerChoice disables the button), but the guard lives here, on
+  // the one path every caller goes through, rather than being re-derived per
+  // caller the way it was before.
   async function handlePick(label: string) {
-    if (state.checked) return;
+    if (state.checked || eliminated.has(label)) return;
     updateState(question.id, { selectedChoice: label });
     const { isCorrect } = await submitSequenced(question.id, label);
     updateState(question.id, { isCorrect });
   }
 
+  function toggleEliminate(label: string) {
+    // Reads the REF, not the state variable - see eliminatedMapRef's comment.
+    // Still computed outside the state updater, because updater functions must
+    // stay pure and React may invoke one more than once.
+    const current = new Set(eliminatedMapRef.current[question.id] ?? []);
+    if (current.has(label)) {
+      current.delete(label);
+    } else {
+      current.add(label);
+    }
+    eliminatedMapRef.current = { ...eliminatedMapRef.current, [question.id]: [...current] };
+    setEliminatedMap(eliminatedMapRef.current);
+  }
+
   async function handleCheck() {
     if (state.checked) return;
     if (question.choices) {
-      if (!state.selectedChoice) return;
+      // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
+      // requires !isElim) - a student who crossed out the option they had
+      // already picked must not be able to submit it.
+      if (!state.selectedChoice || eliminated.has(state.selectedChoice)) return;
       updateState(question.id, { checked: true });
     } else {
       if (!sprDraft.trim()) return;
@@ -149,17 +228,66 @@ export function PastPaperRunner({
     // Still max-w-2xl with no stimulus: a single-column question has nothing
     // to fill the extra width with, and widening its card would only float a
     // 672px text column inside a 1152px box.
+    //
+    // In focus mode the cap comes OFF and the shell goes fixed inset-0. Both
+    // halves matter. fixed inset-0 covers the app shell even on browsers that
+    // refused the fullscreen request (iOS Safari has no
+    // Element.requestFullscreen at all), so "only the question is on screen"
+    // holds either way - the same fallback QuestionScreen relies on. And the
+    // cap has to go with it, because a fixed element that is still capped at
+    // 1152px and centred would leave the sidebar and the page banner showing
+    // down both sides of it. Nothing is lost by dropping it: QuestionBody caps
+    // the passage column at max-w-2xl internally, so a fullscreen passage is
+    // still a readable measure rather than one 1800px line.
     <div
-      className={`mx-auto flex w-full flex-1 flex-col px-4 py-5 ${
-        isSplit ? "max-w-6xl" : "max-w-2xl"
+      ref={containerRef}
+      className={`flex w-full flex-1 flex-col px-4 py-5 ${
+        focus.active
+          ? "fixed inset-0 z-50 overflow-y-auto bg-canvas"
+          : `mx-auto ${isSplit ? "max-w-6xl" : "max-w-2xl"}`
       }`}
     >
       <div className="flex items-center justify-between gap-3">
         <BackLink href={backHref} label={backLabel} />
-        <span className="text-xs text-text-3">
-          {answeredCount} / {questions.length} answered
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-xs text-text-3">
+            {answeredCount} / {questions.length} answered
+          </span>
+          {/* The same overflow menu the exam surface uses, unmodified: focus
+              mode, the theme switch and a bug report. Past Papers passes no
+              onContinueLater/onCloseMock - there is no timed session here to
+              leave, the student can simply walk away and the answers are
+              already saved. */}
+          <MoreMenu
+            focusActive={focus.active}
+            onToggleFocusMode={() => (focus.active ? focus.exit() : focus.enter())}
+            onBugReport={() => setBugOpen(true)}
+          />
+        </div>
       </div>
+
+      {/* Calm and factual, never punitive - the same wording ExamTopBar uses,
+          because it is the same event. It reports, it does not accuse, and
+          useFocusMode takes it off screen after a few seconds. */}
+      {focus.bannerVisible && (
+        <div
+          role="status"
+          className="mt-3 flex min-h-11 shrink-0 items-center gap-2 rounded-[2px] border border-divider bg-surface px-3 text-sm text-text-2"
+        >
+          <span className="min-w-0">
+            You left the question. Focus mode: {focus.interruptions}{" "}
+            {focus.interruptions === 1 ? "interruption" : "interruptions"}.
+          </span>
+          <button
+            type="button"
+            onClick={focus.dismissBanner}
+            aria-label="Dismiss this notice"
+            className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-3 hover:text-text"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Position dots - tap any to jump straight there. Scrolls horizontally
           on a phone rather than wrapping, so it never pushes the question
@@ -205,7 +333,7 @@ export function PastPaperRunner({
           defaultSplitPercent={62}
           selectedChoice={state.selectedChoice}
           sprValue={question.choices ? "" : (state.selectedChoice ?? sprDraft)}
-          eliminated={new Set()}
+          eliminated={eliminated}
           locked={state.checked}
           revealAnswer={state.checked ? question.correctAnswer : null}
           // Past papers keeps its own behaviour: it reveals on the first check,
@@ -220,9 +348,16 @@ export function PastPaperRunner({
           }
           onPick={handlePick}
           onSprChange={setSprDraft}
-          onToggleEliminate={() => {}}
-          eliminateVisible={false}
+          onToggleEliminate={toggleEliminate}
+          eliminateVisible={eliminateVisible}
           onCheck={handleCheck}
+          headerBar={
+            <PastPaperHeaderBar
+              eliminateVisible={eliminateVisible}
+              onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+              onReport={() => setBugOpen(true)}
+            />
+          }
           beforeStem={
             <p className="mb-2 text-xs font-medium tracking-wide text-text-3 uppercase">
               Question {question.position} of {questions.length}
@@ -311,6 +446,74 @@ export function PastPaperRunner({
           </Link>
         </div>
       )}
+
+      {/* Rendered inside the shell, never through a portal to <body>: in focus
+          mode the shell is the fullscreen element, and a dialog outside it
+          would simply not be painted. Both the header's flag and the overflow
+          menu's "Bug report" row open this one modal, exactly as on the
+          question bank screen. */}
+      <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
+    </div>
+  );
+}
+
+// The grey bar above the question, Past Papers' cut of it.
+//
+// NOT QuestionHeaderBar. That component's `marked`/`onToggleMark` are required
+// props, and Past Papers has nothing to write them to: marked_for_review and
+// saved live on question_attempts, which is foreign-keyed to public.questions,
+// and a past paper question is a row in past_paper_questions instead. Passing
+// a no-op would put a Mark for Review button on screen that silently does
+// nothing - worse than no button. So this bar carries only the two controls
+// that DO work here, styled from QuestionHeaderBar so the two screens look
+// like one product. Give past papers a real bookmark table and the right move
+// is to delete this and use QuestionHeaderBar.
+function PastPaperHeaderBar({
+  eliminateVisible,
+  onToggleEliminateVisible,
+  onReport,
+}: {
+  eliminateVisible: boolean;
+  onToggleEliminateVisible: () => void;
+  onReport: () => void;
+}) {
+  return (
+    <div className="flex min-h-14 flex-wrap items-center justify-end gap-2 border-b border-divider bg-surface px-3 py-2">
+      <button
+        type="button"
+        onClick={onReport}
+        aria-label="Report a problem with this question"
+        title="Report a problem with this question"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[2px] border border-divider px-2 text-sm text-text-2 hover:text-text"
+      >
+        <BugIcon className="h-4 w-4" />
+        <span className="hidden md:inline">Report</span>
+      </button>
+
+      {/* Blue fill = circles visible. Unfilled = circles hidden and the option
+          boxes take back that horizontal space - which is why this belongs on
+          a 375px screen at all. text-canvas rather than text-on-blue because
+          canvas flips with the theme and stays readable on both blues. */}
+      <button
+        type="button"
+        onClick={onToggleEliminateVisible}
+        aria-pressed={eliminateVisible}
+        aria-label={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
+        title={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
+        className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border px-3 text-sm font-medium ${
+          eliminateVisible
+            ? "border-blue bg-blue text-canvas"
+            : "border-input-border bg-canvas text-text-2 hover:text-text"
+        }`}
+      >
+        <span className="relative">
+          ABC
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-current"
+          />
+        </span>
+      </button>
     </div>
   );
 }
