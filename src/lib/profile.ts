@@ -91,11 +91,24 @@ export async function syncCurrentProfile(): Promise<Profile> {
   const avatarUrl = user.imageUrl ?? null;
 
   const supabase = createServerSupabaseClient();
-  const { data: existing } = await supabase
+  // This error is NOT discardable. A failed read returns data: null, which is
+  // indistinguishable from "this user has no profile row yet" - and the role
+  // computed just below then falls back to 'student' for anyone whose email is
+  // not in OWNER_EMAILS/ADMIN_EMAILS. The upsert underneath WRITES that over
+  // the stored role. So an owner, math_mentor or english_mentor who loads any
+  // /app page during a transient Supabase blip is silently and permanently
+  // demoted to student, and only a developer can put it back. (OWNER_EMAILS
+  // self-heals on the next load; the two mentor roles have nothing to heal
+  // from.) Failing loudly is the safe direction here - the upsert below
+  // already throws on error, so a caller that genuinely cannot reach the
+  // database ends up in the same place either way, just without corrupting a
+  // role on the way there.
+  const { data: existing, error: existingError } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .maybeSingle();
+  if (existingError) throw existingError;
 
   const ownerEmails = parseEmailList(process.env.OWNER_EMAILS);
   const adminEmails = parseEmailList(process.env.ADMIN_EMAILS);
