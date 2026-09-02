@@ -53,7 +53,20 @@ export default async function MocksPage() {
         <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {mocks.map((mock) => {
             const done = mock.sessionStatus === "submitted" || mock.sessionStatus === "expired";
-            const actionLabel = mock.sessionStatus === "in_progress" ? "Resume" : done ? "Take again" : "Start exam";
+            // An attempt ended by focus-mode violations is neither "Completed"
+            // nor resumable. It used to read "Completed" in green, which made
+            // being thrown out of Math Module 2 look identical to finishing the
+            // exam cleanly. "Start over" is honest and matches what pressing it
+            // actually does now: the terminated session is no longer
+            // in_progress, so startOrResumeSession opens a fresh one.
+            const ejected = mock.endedByViolation;
+            const actionLabel = ejected
+              ? "Start over"
+              : mock.sessionStatus === "in_progress"
+                ? "Resume"
+                : done
+                  ? "Take again"
+                  : "Start exam";
             return (
               <li
                 key={mock.id}
@@ -69,10 +82,10 @@ export default async function MocksPage() {
                   {mock.sessionStatus && (
                     <p
                       className={`mt-1 text-xs font-medium ${
-                        mock.sessionStatus === "in_progress" ? "text-blue" : "text-green"
+                        ejected ? "text-red" : mock.sessionStatus === "in_progress" ? "text-blue" : "text-green"
                       }`}
                     >
-                      {STATUS_LABEL[mock.sessionStatus]}
+                      {ejected ? "Ended - focus mode" : STATUS_LABEL[mock.sessionStatus]}
                     </p>
                   )}
                 </div>

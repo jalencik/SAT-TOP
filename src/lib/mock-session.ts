@@ -88,6 +88,11 @@ export type MockListItem = {
   title: string;
   sessionId: string | null;
   sessionStatus: "in_progress" | "submitted" | "expired" | null;
+  // True when the surfaced attempt was ended by focus-mode violations rather
+  // than by the student. Derived from mock_session_modules.ended_by, so no new
+  // column and no new mock_sessions.status value was needed. Without it an
+  // ejection is indistinguishable from a clean finish on this screen.
+  endedByViolation: boolean;
 };
 
 // The four modules a student sits, in order. A mock defines six (Module 2
@@ -341,12 +346,19 @@ async function finalizeCurrentModule(
     .eq("session_id", session.id)
     .eq("mock_module_id", moduleId)
     .is("submitted_at", null)
-    .select("seq");
+    .select("seq, ended_by");
   if (closeErr) throw closeErr;
 
   let seq: number;
+  // The PERSISTED ended_by, not the argument. On the interrupted-retry path
+  // below, reconcile() calls back in with "timeout" for a module that was
+  // already closed as a violation - branching on the argument would quietly
+  // relabel an ejection as a clean time-out and resume the routing this whole
+  // change exists to prevent.
+  let rowEndedBy: string | null;
   if (closed && closed.length > 0) {
-    seq = (closed[0] as { seq: number }).seq;
+    seq = (closed[0] as { seq: number; ended_by: string | null }).seq;
+    rowEndedBy = (closed[0] as { seq: number; ended_by: string | null }).ended_by;
   } else {
     const fresh = await readSession(supabase, session.id, session.user_id);
     // The session already moved on (or ended) - a concurrent caller really
@@ -357,17 +369,33 @@ async function finalizeCurrentModule(
     // its seq instead of leaving the exam stuck here.
     const { data: existing, error: existingErr } = await supabase
       .from("mock_session_modules")
-      .select("seq")
+      .select("seq, ended_by")
       .eq("session_id", session.id)
       .eq("mock_module_id", moduleId)
       .single();
     if (existingErr) throw existingErr;
-    seq = (existing as { seq: number }).seq;
+    seq = (existing as { seq: number; ended_by: string | null }).seq;
+    rowEndedBy = (existing as { seq: number; ended_by: string | null }).ended_by;
   }
 
   // MODULE_ORDER is 0-based and seq is 1-based, so MODULE_ORDER[seq] is the
   // module AFTER the one just closed. Past the end means the exam is over.
-  const next: OrderEntry | undefined = MODULE_ORDER[seq];
+  //
+  // A violation is treated as past-the-end deliberately. Until now an ejection
+  // ran the identical finalize-and-route pipeline as a normal submit, so being
+  // kicked out closed the module at 0 AND queued the student on the next one
+  // with the session still in_progress. The mocks list therefore offered
+  // "Resume", and resuming landed on module N+1 - which is precisely the
+  // "it skipped that module that I was working on entirely" the owner
+  // reported. Worse, the forced 0 fed the adaptive router, so an ejection in
+  // the last seconds of a Module 1 the student had aced sent them to the EASY
+  // Module 2 with a zero already banked.
+  //
+  // Ending the session instead makes "Start over" fall out of code that
+  // already exists: startOrResumeSession only resumes an in_progress row, so a
+  // terminated attempt naturally begins a fresh session.
+  const violated = rowEndedBy === "violation";
+  const next: OrderEntry | undefined = violated ? undefined : MODULE_ORDER[seq];
 
   if (!next) {
     const { error } = await supabase
@@ -375,7 +403,7 @@ async function finalizeCurrentModule(
       .update({
         // 'expired' and 'submitted' both mean finished. They record whether the
         // student pressed submit on the last module or ran out of time on it.
-        status: endedBy === "timeout" ? "expired" : "submitted",
+        status: rowEndedBy === "timeout" ? "expired" : "submitted",
         current_module_id: null,
         started_at: null,
         expires_at: null,
@@ -547,6 +575,23 @@ export async function listMocks(): Promise<MockListItem[]> {
     }
   }
 
+  // Which of the surfaced attempts ended in an ejection. Scoped implicitly:
+  // every id here came from the user-filtered sessions read above, so this
+  // never reaches another student's rows.
+  const surfacedIds = [...byMock.values()].map((s) => s.id);
+  const violatedSessionIds = new Set<string>();
+  if (surfacedIds.length > 0) {
+    const violations = await fetchAllRows<{ session_id: string }>((from, to) =>
+      supabase
+        .from("mock_session_modules")
+        .select("session_id")
+        .in("session_id", surfacedIds)
+        .eq("ended_by", "violation")
+        .range(from, to)
+    );
+    for (const v of violations) violatedSessionIds.add(v.session_id);
+  }
+
   return mocks.map((m) => {
     const session = byMock.get(m.id);
     return {
@@ -554,6 +599,7 @@ export async function listMocks(): Promise<MockListItem[]> {
       title: m.title,
       sessionId: session?.id ?? null,
       sessionStatus: session?.status ?? null,
+      endedByViolation: session ? violatedSessionIds.has(session.id) : false,
     };
   });
 }
@@ -575,7 +621,36 @@ export async function startOrResumeSession(mockId: string): Promise<string> {
     .order("id")
     .limit(1);
   if (existingErr) throw existingErr;
-  if (existing && existing.length > 0) return (existing[0] as { id: string }).id;
+  if (existing && existing.length > 0) {
+    const existingId = (existing[0] as { id: string }).id;
+
+    // An attempt that was ejected by focus-mode violations is not resumable,
+    // and the invariant belongs here rather than in a one-off data patch.
+    // finalizeCurrentModule now ends such an attempt outright, but sessions
+    // created before that fix are still sitting in_progress pointing at the
+    // module AFTER the one the student was thrown out of - four of them exist
+    // on the live database. Resuming those is exactly the "it skipped that
+    // module entirely" bug. Retiring them here means any such row, past or
+    // future, converges on the same honest behaviour: Start over.
+    const { data: violated, error: violatedErr } = await supabase
+      .from("mock_session_modules")
+      .select("session_id")
+      .eq("session_id", existingId)
+      .eq("ended_by", "violation")
+      .limit(1);
+    if (violatedErr) throw violatedErr;
+
+    if (!violated || violated.length === 0) return existingId;
+
+    const { error: retireErr } = await supabase
+      .from("mock_sessions")
+      .update({ status: "submitted", current_module_id: null, started_at: null, expires_at: null })
+      .eq("id", existingId)
+      .eq("user_id", userId)
+      .eq("status", "in_progress");
+    if (retireErr) throw retireErr;
+    // Fall through and open a clean session.
+  }
 
   const first = MODULE_ORDER[0];
   const { data: firstModule, error: modErr } = await supabase
