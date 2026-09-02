@@ -1,4 +1,5 @@
 import type { Section } from "@/lib/practice";
+import { formatClock } from "@/components/practice/ExamTimer";
 
 export type Difficulty = "E" | "M" | "H";
 
@@ -93,5 +94,83 @@ export function QuestionChips({
         </p>
       )}
     </div>
+  );
+}
+
+// The per-question countdown for timed modes. It used to be an 11px grey line
+// tucked under the Question ID, which the owner could not see at all - and an
+// invisible clock is worse than no clock, because the mode is silently
+// changing how the run is scored while looking like it is doing nothing. It is
+// a real chip now, sitting on the metadata row beside Math/Hard where the eye
+// already goes for this question's credentials.
+//
+// tabular-nums is load-bearing rather than typographic taste: in a
+// proportional font "1:09" and "1:08" are different widths, so an untabular
+// countdown twitches the row it sits in once every second.
+//
+// Colour carries urgency and nothing else - neutral for most of the question,
+// orange in the last quarter, red once it is gone. It deliberately does not
+// use the section blue, which sits inches away meaning "this is a Math
+// question" and would read as a second sort of fact.
+export function TimingChip({
+  remainingSeconds,
+  allottedSeconds,
+  modeLabel,
+}: {
+  remainingSeconds: number;
+  allottedSeconds: number;
+  // e.g. "Hard mode". Named on the chip because the whole point of the modes
+  // is that the same question is worth different time in each of them, and the
+  // number means nothing without knowing which pace produced it.
+  modeLabel: string;
+}) {
+  const outOfTime = remainingSeconds <= 0;
+  // Last quarter of the allowance: late enough that it is not amber for most
+  // of the question, early enough to still be able to act on it.
+  const low = !outOfTime && remainingSeconds <= allottedSeconds * 0.25;
+  const tone = outOfTime
+    ? "border-red/50 bg-red/15 text-red"
+    : low
+      ? "border-orange/50 bg-orange/15 text-orange"
+      : "border-input-border bg-canvas text-text";
+
+  return (
+    // role="timer" rather than aria-live on the number itself. A live region
+    // that rewrites once a second makes a screen reader read the clock aloud
+    // every second, which is unusable; role="timer" tells assistive tech to
+    // poll this instead. The one moment worth pushing - running out - is
+    // announced by the sr-only region below, which renders only then.
+    <div role="timer" className={`flex shrink-0 items-center gap-2.5 rounded-[2px] border px-3 py-2 ${tone}`}>
+      <ClockGlyph />
+      <span className="flex flex-col leading-tight">
+        <span className="font-heading text-xl tabular-nums">{formatClock(Math.max(0, remainingSeconds))}</span>
+        <span className="mt-0.5 text-[11px] whitespace-nowrap opacity-80">
+          {outOfTime ? "Time's up" : modeLabel} &middot; {formatClock(allottedSeconds)} for this one
+        </span>
+      </span>
+      {outOfTime && (
+        <span className="sr-only" aria-live="polite">
+          Time is up for this question. You can still answer it.
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ClockGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="h-5 w-5 shrink-0"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
   );
 }

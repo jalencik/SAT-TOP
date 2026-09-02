@@ -30,9 +30,8 @@ import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
 import { ExamActionBar } from "@/components/practice/ExamActionBar";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
-import { QuestionChips } from "@/components/practice/QuestionChips";
-import { allotmentSeconds, type TimingMode } from "@/lib/practice-timing";
-import { formatClock } from "@/components/practice/ExamTimer";
+import { QuestionChips, TimingChip } from "@/components/practice/QuestionChips";
+import { allotmentSeconds, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { ExplanationPanel } from "@/components/practice/ExplanationPanel";
@@ -851,7 +850,12 @@ export function QuestionScreen({
   // second interval and no second source of truth. Clamped at zero: it reports
   // that time ran out, it does not run negative.
   const remaining = allotment === null ? null : Math.max(0, allotment - seconds);
-  const outOfTime = remaining === 0;
+  // The mode's own name travels with the number. "1:12 left" is meaningless on
+  // its own - the whole premise of the modes is that this same question is
+  // worth a different allowance in each of them.
+  const timingModeLabel = session
+    ? (TIMING_MODES.find((m) => m.value === session.timingMode)?.label ?? "Timed")
+    : "Timed";
 
   // ONLY when the student finds it themselves. It used to also fire after two
   // wrong attempts, which is why the answer was still being handed over in the
@@ -1037,29 +1041,35 @@ export function QuestionScreen({
               // ExplanationPanel's own "Question Info" tab) so a student can
               // reference it - for a bug report, for instance - immediately.
               <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
-                <QuestionChips
-                  section={question.section}
-                  domain={question.domain}
-                  skill={question.skill}
-                  difficulty={question.difficulty}
-                />
-                <p className="mt-1.5 text-[11px] text-text-3">Question ID {question.id}</p>
-                {remaining !== null && (
-                  // Deliberately does NOT advance or submit when it hits zero.
-                  // Running out of time marks the question and nothing more:
-                  // auto-advancing would throw away an answer a student was
-                  // midway through typing, which is a far worse outcome than an
-                  // overrun clock, and whether a timed run should force-submit
-                  // is a product decision rather than an engineering one.
-                  <p
-                    aria-live="polite"
-                    className={`mt-1.5 text-[11px] ${outOfTime ? "text-red" : "text-text-3"}`}
-                  >
-                    {outOfTime
-                      ? `Time's up - ${formatClock(allotment ?? 0)} allowed`
-                      : `${formatClock(remaining)} left of ${formatClock(allotment ?? 0)}`}
-                  </p>
-                )}
+                {/* Two columns that collapse to two rows on a phone. The
+                    countdown is a peer of the Math/Hard chips rather than fine
+                    print beneath them - it was an 11px grey line here and the
+                    owner reported never noticing the mode was on at all. */}
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                  <div className="min-w-0 flex-1">
+                    <QuestionChips
+                      section={question.section}
+                      domain={question.domain}
+                      skill={question.skill}
+                      difficulty={question.difficulty}
+                    />
+                    <p className="mt-1.5 text-[11px] text-text-3">Question ID {question.id}</p>
+                  </div>
+                  {/* Deliberately does NOT advance or submit when it hits zero.
+                      Running out of time reports that and nothing more:
+                      auto-advancing would throw away an answer a student was
+                      midway through typing, which is a far worse outcome than
+                      an overrun clock, and whether a timed run should
+                      force-submit is a product decision, not an engineering
+                      one. */}
+                  {remaining !== null && (
+                    <TimingChip
+                      remainingSeconds={remaining}
+                      allottedSeconds={allotment ?? 0}
+                      modeLabel={timingModeLabel}
+                    />
+                  )}
+                </div>
               </div>
             }
             // stemAside used to hold a second bookmark button here, beside the

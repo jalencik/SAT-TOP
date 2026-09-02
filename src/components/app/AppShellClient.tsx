@@ -32,7 +32,15 @@ export function AppShellClient({
     // because this same element is overflow-hidden there is nothing to scroll
     // to reach it. That put the pinned mobile bottom bar out of reach. 100dvh
     // tracks the viewport that is actually visible right now.
-    <div className="flex h-dvh overflow-hidden">
+    //
+    // [touch-action:pan-x_pan-y] is the second half of the no-pinch-zoom rule
+    // declared in src/app/app/layout.tsx. That meta viewport covers Android and
+    // desktop, but iOS Safari has ignored user-scalable=no since iOS 10 and
+    // only honours touch-action - so without this line the gesture the owner
+    // asked us to refuse still rescales the exam on an iPhone. Panning is
+    // explicitly still allowed, so every scroll in the app is unaffected;
+    // pinch is the only gesture withdrawn.
+    <div className="flex h-dvh overflow-hidden [touch-action:pan-x_pan-y]">
       <Sidebar
         isStaff={isStaff}
         profileName={profileName}

@@ -67,14 +67,22 @@ export function QuestionNavigator({
                   }`}
                 >
                   {i + 1}
-                  {/* Same yellow the header bar's own Mark for Review button
-                      uses for the identical state - one semantic marker
-                      repeated, not a second decorative use of it. */}
+                  {/* The same bookmark glyph the Mark for Review button itself
+                      draws, not an abstract dot. This was a 6px yellow circle,
+                      which the owner read as a stray speck rather than as
+                      "you flagged this one" - a dot has to be learned, whereas
+                      the glyph is the control he just pressed. Same yellow as
+                      that button, so it stays one semantic marker repeated
+                      rather than a second decorative use of the colour. */}
                   {marked && (
-                    <span
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
                       aria-hidden="true"
-                      className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-yellow"
-                    />
+                      className="absolute top-0.5 right-0.5 h-3 w-3 text-yellow"
+                    >
+                      <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" />
+                    </svg>
                   )}
                 </button>
               );
