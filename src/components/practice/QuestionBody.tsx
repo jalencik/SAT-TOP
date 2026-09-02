@@ -59,7 +59,7 @@ export function QuestionBody({
   eliminated,
   locked = false,
   revealAnswer = null,
-  markSelectedIncorrect = false,
+  wrongChoices,
   onPick,
   onSprChange,
   onToggleEliminate,
@@ -86,7 +86,7 @@ export function QuestionBody({
   // The correct answer, ONLY once practice has revealed it. Null in an exam,
   // where the browser is never told which choice is right.
   revealAnswer?: string | null;
-  markSelectedIncorrect?: boolean;
+  wrongChoices?: ReadonlySet<string>;
   onPick: (label: string) => void;
   onSprChange: (value: string) => void;
   onToggleEliminate: (label: string) => void;
@@ -293,7 +293,28 @@ export function QuestionBody({
             resizable ? "split-pane-left" : "flex-1 md:w-1/2"
           }`}
         >
-          {block(question.stimulusHtml!, "stimulus", "prose-question")}
+          {/* The passage reads as a centred column, not as text shoved against
+              the left edge of the screen ("the question on the left side of
+              the screen is staying like a shi on the corner").
+              .prose-question already caps the measure at 72ch for readability
+              (globals.css) - but a block with a max-width and no auto margins
+              parks itself at its container's left edge, so on a wide monitor
+              this pane was ~900px holding a ~670px column with every spare
+              pixel dumped in one strip on the right. mx-auto splits that spare
+              width evenly instead.
+              max-w-2xl (672px) is what 72ch works out to at the prose's 18px,
+              so this wrapper only ever MOVES the column: the passage, its
+              figures and its tables get exactly the width they got before.
+              w-full keeps it filling the pane below that cap - at 375px, and
+              anywhere else the pane is narrower than 672px (a phone, either
+              half of a 1024px laptop), the wrapper is the pane and mx-auto
+              does nothing, so no space is wasted where there is none spare.
+              Horizontal only, on purpose: a long passage scrolls inside this
+              pane, and vertically centring it would slide the text up and
+              down as its length changed. Top-aligned it stays. */}
+          <div className="mx-auto w-full max-w-2xl">
+            {block(question.stimulusHtml!, "stimulus", "prose-question")}
+          </div>
         </div>
       )}
 
@@ -365,7 +386,7 @@ export function QuestionBody({
             eliminated={eliminated}
             locked={locked}
             revealAnswer={revealAnswer}
-            markSelectedIncorrect={markSelectedIncorrect}
+            wrongChoices={wrongChoices}
             eliminateVisible={eliminateVisible}
             onPick={onPick}
             onToggleEliminate={onToggleEliminate}

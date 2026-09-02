@@ -16,7 +16,7 @@ export function AnswerChoiceList({
   eliminated,
   locked = false,
   revealAnswer = null,
-  markSelectedIncorrect = false,
+  wrongChoices,
   eliminateVisible = true,
   onPick,
   onToggleEliminate,
@@ -35,7 +35,12 @@ export function AnswerChoiceList({
   // the same instant the wrong one went red - which is exactly what the owner
   // called "a big red flag": a first miss handed the answer over and there was
   // nothing left to try again for.
-  markSelectedIncorrect?: boolean;
+  // Every option this student has already tried and got wrong on THIS
+  // question. They stay struck red as more are tried, so the student can see
+  // what they have ruled out - crossing them off is the actual work of a
+  // multiple-choice question, and erasing the last wrong pick the moment they
+  // chose another one threw that work away.
+  wrongChoices?: ReadonlySet<string>;
   // The ABC toggle. False hides every cross-out circle and lets the option
   // boxes take back that horizontal space.
   eliminateVisible?: boolean;
@@ -48,6 +53,15 @@ export function AnswerChoiceList({
   // "62% chose this" before a student commits just anchors their guess.
   communityStats?: { choice: string; percent: number }[] | null;
 }) {
+  // Reserved on EVERY row, not just the selected one. The Check pill is drawn
+  // inside the option the student picked, and the row used to grow to make
+  // room for it at that moment - so picking an answer shoved the rest of the
+  // list down ("it is bouncing up and down man"). Whether a pill can appear
+  // here at all is a property of the SCREEN (practice has Check, the mock exam
+  // does not), not of which row is selected, so the space is booked once for
+  // the whole list and selecting only ever changes colour.
+  const canCheck = Boolean(onCheck) && !locked;
+
   return (
     // exam-choice-region: everything inside gets the hand cursor (Bluebook
     // item 28, globals.css). Kept on this exact element on purpose - see
@@ -60,7 +74,7 @@ export function AnswerChoiceList({
 
         let state: AnswerChoiceState = "neutral";
         if (revealAnswer !== null && choice.label === revealAnswer) state = "correct";
-        else if (markSelectedIncorrect && isSelected) state = "incorrect";
+        else if (wrongChoices?.has(choice.label)) state = "incorrect";
 
         const stat =
           revealAnswer !== null
@@ -82,6 +96,7 @@ export function AnswerChoiceList({
             onPick={() => onPick(choice.label)}
             onToggleEliminate={() => onToggleEliminate(choice.label)}
             communityPercent={stat?.percent ?? null}
+            reserveCheckSlot={canCheck}
             checkSlot={
               showCheck ? (
                 <button

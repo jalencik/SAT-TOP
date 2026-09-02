@@ -37,7 +37,6 @@ import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/An
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { ExplanationPanel } from "@/components/practice/ExplanationPanel";
 import {
-  getAnnotations,
   saveHighlight,
   setAnnotationStyle,
   setAnnotationNote,
@@ -532,7 +531,11 @@ export function QuestionScreen({
   // Deliberately NOT reset by handleTryAgain - that is the retry being taken,
   // and resetting there would make the counter unable to ever reach 2. It
   // resets per question, in goTo and handleRestart.
-  const [wrongAttempts, setWrongAttempts] = useState(0);
+  // Every option tried and failed on the current question. Replaces a plain
+  // counter: the owner wants a wrong pick to STAY marked while the student
+  // works through the rest, which needs the labels, not a tally.
+  const [wrongChoices, setWrongChoices] = useState<string[]>([]);
+  const wrongChoiceSet = useMemo(() => new Set(wrongChoices), [wrongChoices]);
 
   async function handlePick(choiceLabel: string) {
     // Mouse/touch already can't reach a struck-out option - the button is
@@ -590,7 +593,7 @@ export function QuestionScreen({
       }
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
       recordResult(question, isCorrect);
-      if (!isCorrect) setWrongAttempts((n) => n + 1);
+      if (!isCorrect) setWrongChoices((prev) => (prev.includes(sprValue) ? prev : [...prev, sprValue]));
     } else {
       // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
       // requires !isElim) - a student who crossed out their own pending pick
@@ -600,7 +603,9 @@ export function QuestionScreen({
       if (!pendingChoice || eliminated.has(pendingChoice)) return;
       const mcqCorrect = isAnswerCorrect("mcq", pendingChoice, question.correctAnswer);
       recordResult(question, mcqCorrect);
-      if (!mcqCorrect) setWrongAttempts((n) => n + 1);
+      if (!mcqCorrect) {
+        setWrongChoices((prev) => (prev.includes(pendingChoice) ? prev : [...prev, pendingChoice]));
+      }
       // Fire and forget: below the 30-response threshold this is just null and
       // nothing renders, so there is nothing to wait on before revealing.
       void getCommunityStats(question.id).then(setCommunityStats);
@@ -612,7 +617,7 @@ export function QuestionScreen({
     if (newIndex < 0 || newIndex >= questionIds.length) return;
     setIndex(newIndex);
     setSeconds(0);
-    setWrongAttempts(0);
+    setWrongChoices([]);
     // A new question's explanation must open collapsed on a phone, never
     // inherit the last question's sheet sitting open over the new stem.
     setExplanationExpanded(false);
@@ -688,7 +693,7 @@ export function QuestionScreen({
     setFinished(false);
     setIndex(0);
     setSeconds(0);
-    setWrongAttempts(0);
+    setWrongChoices([]);
   }
 
   // ONE bookmark, not two.
@@ -848,9 +853,12 @@ export function QuestionScreen({
   const remaining = allotment === null ? null : Math.max(0, allotment - seconds);
   const outOfTime = remaining === 0;
 
-  // Disclose the answer once it has been earned or the retry has been spent -
-  // never on a first miss. See wrongAttempts above for why.
-  const revealCorrect = answeredCorrectly || wrongAttempts >= 2;
+  // ONLY when the student finds it themselves. It used to also fire after two
+  // wrong attempts, which is why the answer was still being handed over in the
+  // question bank - two misses on a four-option question is most of the way to
+  // guessing, and printing "Correct answer: D" at that point ends the thinking.
+  // Wrong picks stay struck instead, so the board narrows as they work.
+  const revealCorrect = answeredCorrectly;
 
   const sectionName = question.section === "math" ? "Math" : "Reading & Writing";
   // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
@@ -937,9 +945,8 @@ export function QuestionScreen({
             // Locked only once they have it right. See handlePick.
             locked={checked && answeredCorrectly}
             revealAnswer={checked && revealCorrect ? question.correctAnswer : null}
-            // The student's own pick still turns red on a first miss - it is
-            // only the CORRECT choice that stays hidden until revealCorrect.
-            markSelectedIncorrect={checked && !answeredCorrectly}
+            // Every wrong pick so far stays struck, not just the latest one.
+            wrongChoices={wrongChoiceSet}
             onPick={handlePick}
             onSprChange={setSprValue}
             onToggleEliminate={toggleEliminate}
@@ -1084,15 +1091,8 @@ export function QuestionScreen({
               >
                 <span className="min-w-0 flex-1">
                   <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-                    {answeredCorrectly
-                      ? "Correct"
-                      : revealCorrect
-                        ? "Not quite"
-                        : "Not quite — pick another answer and check again"}
+                    {answeredCorrectly ? "Correct" : "Not quite — pick another answer and check again"}
                   </span>
-                  {!answeredCorrectly && revealCorrect && (
-                    <span className="ml-2 text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
-                  )}
                 </span>
                 {/* Only when they got it RIGHT. After a wrong answer the student
                     can now just pick another option and check again, so this
