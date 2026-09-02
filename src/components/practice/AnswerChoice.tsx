@@ -20,6 +20,30 @@ import type { ReactNode } from "react";
 // circle containing that choice's letter with a line struck through it". The
 // option box itself keeps the 2px radius.
 //
+// Round 3 (owner: "when I actually choose one answer, it is bouncing up and
+// down"): the row used to be min-h-14 until it was selected and min-h-16 with
+// pr-28 afterwards, because the Check pill only exists on the selected row.
+// Picking an answer therefore re-flowed that row and shoved every option under
+// it down the screen - measured at 375px, the tapped row went from 129px to
+// 218px and the three below it jumped 89px out from under the student's
+// finger. The space the pill needs is now reserved on EVERY row of a list that
+// can show a Check at all (reserveCheckSlot), so selecting changes colour and
+// nothing else.
+//
+// It is reserved in DIFFERENT DIRECTIONS by width, because a phone cannot
+// afford the desktop answer. The pill is 70px wide; reserving that beside the
+// text costs a 375px screen 100px of its ~209px option-text column, which
+// crushes an English answer choice to six characters a line on every row.
+// Below sm the pill therefore sits at the BOTTOM-right of the option and the
+// row reserves a band under the text instead (pb-14) - vertical space is the
+// one thing a phone has. From sm up, where the text column is 376px or wider,
+// it goes back beside the text (sm:pr-28) exactly as before. Either way every
+// row books the same space as every other row, which is the whole point.
+//
+// reserveCheckSlot is a prop rather than "always on" because the mock exam has
+// no Check pill: reserving empty space there would push the option text off
+// Bluebook's own line for no reason.
+//
 // Round 2 (owner's Bluebook screenshots): the real exam draws a NEUTRAL option
 // as a plain row - letter badge plus text, no visible box at all - and only
 // puts a border/fill on it once it means something (selected, correct,
@@ -58,6 +82,7 @@ export function AnswerChoice({
   onPick,
   onToggleEliminate,
   checkSlot,
+  reserveCheckSlot = false,
   communityPercent,
 }: {
   label: string;
@@ -79,6 +104,10 @@ export function AnswerChoice({
   // because a <button> inside a <button> is invalid HTML and browsers recover
   // from it by breaking the outer one.
   checkSlot?: ReactNode;
+  // True for every row of a list where a Check pill can appear at all - not
+  // just the row currently showing one. This is what stops the list bouncing
+  // when a choice is picked; see the Round 3 note at the top of this file.
+  reserveCheckSlot?: boolean;
   // AGENT 4 WIRES IN HERE: "X% of students chose this", shown inside the option
   // box. Null/undefined renders nothing at all.
   communityPercent?: number | null;
@@ -97,8 +126,13 @@ export function AnswerChoice({
           disabled={locked || eliminated}
           onClick={onPick}
           aria-pressed={selected}
+          // Sized off reserveCheckSlot, NEVER off checkSlot: the reserved
+          // band has to be identical on the row showing the pill and on the
+          // three that are not, or the list jumps every time the selection
+          // moves. transition-colors, not transition-all, for the same reason
+          // - colour is the only thing allowed to change here.
           className={`relative flex w-full items-center gap-3 rounded-[2px] border px-3 py-3 text-left text-sm transition-colors ${
-            checkSlot ? "min-h-16 pr-28" : "min-h-14"
+            reserveCheckSlot ? "min-h-16 pb-14 sm:pr-28 sm:pb-3" : "min-h-14"
           } ${
             showOutcome
               ? `${STATE_BOX[boxState]} text-text`
@@ -159,8 +193,13 @@ export function AnswerChoice({
           )}
         </button>
 
+        {/* Bottom-right on a phone, centred beside the text from sm up - the
+            two places the row reserves space for above. Absolute either way,
+            so the pill appearing never moves anything. */}
         {checkSlot && (
-          <div className="absolute top-1/2 right-2 -translate-y-1/2">{checkSlot}</div>
+          <div className="absolute right-2 bottom-2 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2">
+            {checkSlot}
+          </div>
         )}
       </div>
 

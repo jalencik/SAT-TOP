@@ -296,22 +296,34 @@ export function QuestionBody({
           {/* The passage reads as a centred column, not as text shoved against
               the left edge of the screen ("the question on the left side of
               the screen is staying like a shi on the corner").
-              .prose-question already caps the measure at 72ch for readability
-              (globals.css) - but a block with a max-width and no auto margins
-              parks itself at its container's left edge, so on a wide monitor
-              this pane was ~900px holding a ~670px column with every spare
-              pixel dumped in one strip on the right. mx-auto splits that spare
-              width evenly instead.
-              max-w-2xl (672px) is what 72ch works out to at the prose's 18px,
-              so this wrapper only ever MOVES the column: the passage, its
-              figures and its tables get exactly the width they got before.
-              w-full keeps it filling the pane below that cap - at 375px, and
-              anywhere else the pane is narrower than 672px (a phone, either
-              half of a 1024px laptop), the wrapper is the pane and mx-auto
-              does nothing, so no space is wasted where there is none spare.
+              Two things put it there. A block element with no auto margins
+              hugs its container's left edge, and .prose-question's own
+              max-width:72ch (globals.css) does NOT hold it back at ordinary
+              sizes - measured in Onest at 18px, 72ch is 862px, so the cap only
+              bites on a monitor wider than about 1800px. Below that the
+              passage simply grew to fill the pane; above it, it stopped at
+              862px and dumped every spare pixel in one strip on the right.
+              mx-auto with a real measure fixes both cases at once.
+              max-w-2xl (672px) is ~56 characters a line in Onest at 18px -
+              inside the 45-75 that reads comfortably, and the same cap the
+              single-column question pane below already uses, so a passage and
+              a standalone question are the same column width.
+              What it costs: on a 1440px screen the pane is 738px, so the
+              passage narrows from 690px to 672px and gains 33px of margin on
+              each side; above ~1800px it narrows more (672 instead of 862) and
+              a wide figure or table inside it narrows with it. That is the
+              deliberate trade - an even, readable column beats a figure that
+              is a couple of hundred pixels wider and text that starts at the
+              screen edge.
+              At 1024px and below nothing changes AT ALL: the pane's content
+              box (482px at 1024, 326px at 375) is already narrower than the
+              cap, w-full keeps the wrapper exactly as wide as the pane, and
+              mx-auto has no slack to distribute - measured. So a phone wastes
+              no space and the mock exam on a laptop is pixel-identical to what
+              Bluebook parity was signed off on.
               Horizontal only, on purpose: a long passage scrolls inside this
-              pane, and vertically centring it would slide the text up and
-              down as its length changed. Top-aligned it stays. */}
+              pane, and vertically centring it would slide the text up and down
+              as its length changed. Top-aligned it stays. */}
           <div className="mx-auto w-full max-w-2xl">
             {block(question.stimulusHtml!, "stimulus", "prose-question")}
           </div>
