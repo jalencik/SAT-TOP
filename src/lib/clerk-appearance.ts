@@ -25,7 +25,11 @@ export const clerkAppearance = {
     colorMutedForeground: "var(--color-text-2, #98a2b3)",
     colorInput: "var(--color-canvas, #0a0c10)",
     colorInputForeground: "var(--color-text, #f2f4f7)",
-    colorPrimaryForeground: "#ffffff",
+    // The one value here that was still a literal. --color-on-accent IS
+    // #ffffff in both themes, so this changes nothing on screen; it means the
+    // sign-in card's primary button stops being the one place in /src that
+    // names a colour instead of a token (CLAUDE.md: never raw hex).
+    colorPrimaryForeground: "var(--color-on-accent, #ffffff)",
     colorBorder: "var(--color-divider, #242a35)",
     colorNeutral: "var(--color-text-2, #98a2b3)",
     colorDanger: "var(--color-red, #ff6b6b)",

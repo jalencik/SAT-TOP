@@ -588,11 +588,19 @@ export function AnnotatableHtml({
 
           {/* The owner's screenshot: a square outline with a plus in it, on a
               yellow plate. It is the only filled control here, because adding
-              a note is the only one of these that opens something. */}
+              a note is the only one of these that opens something.
+
+              marker-yellow, not the theme's yellow. This plate belongs to the
+              same toolbar as the three swatches above it, and .swatch-yellow
+              is drawn in the highlighter's yellow; in light mode the theme's
+              yellow is a dark amber (it has to be readable as text on white),
+              so `bg-yellow` here put a brown plate next to a bright yellow
+              chip in one strip of five controls. Identical in dark mode, where
+              both yellows are #ffc53d. */}
           <button
             onClick={applyNote}
             aria-label={current ? "Write a note on this highlight" : "Highlight this and write a note"}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] bg-yellow text-on-yellow"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] bg-marker-yellow text-on-marker"
           >
             <NotePlusGlyph />
           </button>

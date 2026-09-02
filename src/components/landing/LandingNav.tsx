@@ -99,7 +99,7 @@ export function LandingNav() {
               would be a third, sitting directly above the one it duplicates. */}
           <Link
             href="/sign-in"
-            className="flex min-h-11 items-center gap-1.5 rounded-[2px] bg-blue-button px-4 text-sm font-semibold text-white transition-[filter] hover:brightness-110"
+            className="flex min-h-11 items-center gap-1.5 rounded-[2px] bg-blue-button px-4 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-110"
           >
             Start free
             <span aria-hidden>&rarr;</span>

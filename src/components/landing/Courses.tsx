@@ -41,7 +41,7 @@ export function Courses({ content }: { content: CoursesSection }) {
               className="relative flex flex-col border border-divider bg-surface p-5 sm:p-6"
             >
               {course.badge !== "" && (
-                <span className="absolute top-0 right-5 -translate-y-1/2 rounded-[2px] bg-blue-button px-2 py-1 text-xs font-medium text-white sm:right-6">
+                <span className="absolute top-0 right-5 -translate-y-1/2 rounded-[2px] bg-blue-button px-2 py-1 text-xs font-medium text-on-accent sm:right-6">
                   {course.badge}
                 </span>
               )}
@@ -117,7 +117,7 @@ export function Courses({ content }: { content: CoursesSection }) {
                   href={buildTelegramLink(courseEnrollMessage(course.title))}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-[2px] bg-blue-button px-5 text-base font-medium text-white transition-[filter] hover:brightness-110"
+                  className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-[2px] bg-blue-button px-5 text-base font-medium text-on-accent transition-[filter] hover:brightness-110"
                 >
                   Enroll now
                   <span aria-hidden>&rarr;</span>
