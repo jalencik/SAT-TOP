@@ -1,5 +1,4 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { emptyMatrix, type Difficulty, type SkillMatrix } from "@/lib/practice-filters";
 
 export type Section = "math" | "rw";
@@ -24,34 +23,40 @@ export type DomainGroup = {
   skills: SkillStat[];
 };
 
-// Fetches every question in a section (id/domain/skill/difficulty only -
-// cheap columns) plus the signed-in user's attempts, and folds them into
-// per-skill stats, including a small difficulty x status matrix. public.
-// questions is small enough (a few thousand rows) that doing this in one
-// pass beats N+1 queries per skill.
+// One grouped aggregate, not two full table scans.
+//
+// This used to fetch EVERY question row in the section plus the student's
+// ENTIRE question_attempts history and fold them in JavaScript. Math is 1,697
+// rows against Supabase's 1,000-row page, so the questions read alone was two
+// sequential round trips. And because the "N match" footer is a server action
+// - and a Next server action re-renders the route that hosts it - the whole
+// cost was paid again on every single filter chip tap.
+//
+// The database does the grouping now: one row per
+// domain x skill x difficulty x answer-state x marked, which is 66 rows for
+// math rather than 1,697, in one round trip. Migration 20260902030000 carries
+// the full reasoning, including the OFFSET-without-ORDER-BY bug that the old
+// paged read had and an aggregate cannot have.
 export async function getFilterTree(userId: string, section: Section): Promise<DomainGroup[]> {
   const supabase = createServerSupabaseClient();
 
-  const [questions, attempts] = await Promise.all([
-    fetchAllRows<{ id: string; domain: string; skill: string; difficulty: Difficulty }>((from, to) =>
-      supabase.from("questions").select("id, domain, skill, difficulty").eq("section", section).range(from, to)
-    ),
-    fetchAllRows<{
-      question_id: string;
-      selected_choice: string | null;
-      is_correct: boolean | null;
-      answered_at: string | null;
-      marked_for_review: boolean;
-    }>((from, to) =>
-      supabase
-        .from("question_attempts")
-        .select("question_id, selected_choice, is_correct, answered_at, marked_for_review")
-        .eq("user_id", userId)
-        .range(from, to)
-    ),
-  ]);
+  const { data, error } = await supabase.rpc("question_filter_tree", {
+    p_user_id: userId,
+    p_section: section,
+  });
+  // A failure here would silently render an empty question bank, which reads
+  // to a student as "there are no questions" rather than "something broke".
+  if (error) throw error;
 
-  const attemptByQuestion = new Map(attempts.map((a) => [a.question_id, a]));
+  type AggregateRow = {
+    domain: string;
+    skill: string;
+    difficulty: Difficulty;
+    primary_status: "unanswered" | "correct" | "incorrect";
+    marked: boolean;
+    n: number | string;
+    last_answered_at: string | null;
+  };
 
   type Accum = {
     total: number;
@@ -62,35 +67,32 @@ export async function getFilterTree(userId: string, section: Section): Promise<D
   };
 
   const domains = new Map<string, Map<string, Accum>>();
-  for (const q of questions) {
-    if (!domains.has(q.domain)) domains.set(q.domain, new Map());
-    const skills = domains.get(q.domain)!;
-    if (!skills.has(q.skill)) {
-      skills.set(q.skill, { total: 0, solved: 0, incorrectCount: 0, lastPracticedAt: null, matrix: emptyMatrix() });
+  for (const row of (data ?? []) as AggregateRow[]) {
+    if (!domains.has(row.domain)) domains.set(row.domain, new Map());
+    const skills = domains.get(row.domain)!;
+    if (!skills.has(row.skill)) {
+      skills.set(row.skill, { total: 0, solved: 0, incorrectCount: 0, lastPracticedAt: null, matrix: emptyMatrix() });
     }
-    const stat = skills.get(q.skill)!;
-    stat.total++;
+    const stat = skills.get(row.skill)!;
 
-    // "Answered" mirrors getFilteredQuestionIds' definition exactly (a
-    // non-null selected_choice) - same rule, two files, so a status filter
-    // never disagrees with the count shown while choosing it.
-    const attempt = attemptByQuestion.get(q.id);
-    const answered = !!attempt?.selected_choice;
-    const marked = attempt?.marked_for_review ?? false;
-    const primary: "unanswered" | "correct" | "incorrect" = !answered
-      ? "unanswered"
-      : attempt!.is_correct
-        ? "correct"
-        : "incorrect";
-    const cell = stat.matrix[q.difficulty][primary];
-    if (marked) cell.marked++;
-    else cell.unmarked++;
+    // count(*) is a bigint, and PostgREST is entitled to hand a bigint back as
+    // a string rather than a number - coerce rather than trust the shape.
+    const n = Number(row.n);
+    stat.total += n;
 
-    if (answered) {
-      stat.solved++;
-      if (primary === "incorrect") stat.incorrectCount++;
-      if (attempt?.answered_at && (!stat.lastPracticedAt || attempt.answered_at > stat.lastPracticedAt)) {
-        stat.lastPracticedAt = attempt.answered_at;
+    const cell = stat.matrix[row.difficulty][row.primary_status];
+    if (row.marked) cell.marked += n;
+    else cell.unmarked += n;
+
+    // "Answered" is a non-null selected_choice, which is precisely what the
+    // aggregate's non-"unanswered" buckets mean - the same rule
+    // getFilteredQuestionIds uses, so a status chip's count never disagrees
+    // with what pressing Start actually draws.
+    if (row.primary_status !== "unanswered") {
+      stat.solved += n;
+      if (row.primary_status === "incorrect") stat.incorrectCount += n;
+      if (row.last_answered_at && (!stat.lastPracticedAt || row.last_answered_at > stat.lastPracticedAt)) {
+        stat.lastPracticedAt = row.last_answered_at;
       }
     }
   }
