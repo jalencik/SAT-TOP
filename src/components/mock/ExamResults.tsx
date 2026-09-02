@@ -195,6 +195,16 @@ export function ExamResults({
                   <span className={`font-medium ${rawPercentColorClass(percent)}`}>
                     {m.rawScore}/{m.questionCount}
                     {m.endedBy === "timeout" && <span className="ml-2 text-xs text-orange">time ran out</span>}
+                    {/* A module ended for interruptions scores 0, and until now
+                        nothing on this screen said why - it read as an
+                        unexplained zero next to modules the student had
+                        actually sat. The academic-integrity screen explains it
+                        at the moment it happens, but that screen is gated on
+                        component state, so a reload or coming back later
+                        landed here with no explanation at all. */}
+                    {m.endedBy === "violation" && (
+                      <span className="ml-2 text-xs text-red">ended early — interruptions</span>
+                    )}
                   </span>
                 </div>
                 <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">

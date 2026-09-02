@@ -80,6 +80,14 @@ function toAnswerMap(answers: ExamAnswer[]): Map<string, AnswerState> {
   return new Map(answers.map((a) => [a.questionId, { choice: a.choice, marked: a.marked }]));
 }
 
+// How long the module's own startup is exempt from the strike detector, and
+// how close together two events can be before they are treated as one
+// departure. Both are deliberately generous: the cost of missing a real
+// tab-away is that a student gets away with it once, and the cost of a false
+// strike is a destroyed exam module. Those are not symmetric.
+const START_GRACE_MS = 1500;
+const STRIKE_COOLDOWN_MS = 1000;
+
 function formatClock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const m = Math.floor(total / 60);
@@ -149,12 +157,37 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // visibilitychange on most browsers, and would double-count without it.
   const awayRef = useRef(false);
   const strikeCountRef = useRef(0);
+  // When the detector became live, and when we last counted a strike.
+  //
+  // awayRef alone was never a sufficient dedupe. It is cleared by
+  // acknowledgeReturn, and onFullscreenChange called BOTH registerDeparture
+  // and acknowledgeReturn in the same tick - so the guard that exists to
+  // collapse one departure into one strike was disarmed by the very handler
+  // that had just used it. Switching apps drops fullscreen AND hides the
+  // window, so a single switch was charged two strikes and two ordinary
+  // switches ended the module. A wall-clock cooldown cannot be disarmed that
+  // way, so it is the thing that actually holds.
+  const guardArmedAtRef = useRef(0);
+  const lastStrikeAtRef = useRef(0);
+  // True while our own requestFullscreen() is in flight. document.fullscreenElement
+  // is still null for the whole async transition, so it cannot be used to tell
+  // "already fullscreen" from "asking right now" - which is why two overlapping
+  // requests were being issued on every module start.
+  const fsPendingRef = useRef(false);
   const [strikeCount, setStrikeCount] = useState(0);
   const [strikeWarningVisible, setStrikeWarningVisible] = useState(false);
   // True from the instant the 3rd interruption is detected, forever after -
   // nothing ever sets this back to false. See registerDeparture for what it
   // does and does not do to the session on the server.
-  const [terminated, setTerminated] = useState(false);
+  // Seeded from the server, not just from this component's own lifetime. A
+  // violation ends the whole attempt server-side, so after a reload the
+  // session comes back "complete" and the academic-integrity screen - which
+  // was gated purely on this local flag - was replaced by a bare results page
+  // showing an unexplained 0. A student who reloaded lost the only explanation
+  // they were ever given.
+  const [terminated, setTerminated] = useState(() =>
+    state.finished.some((m) => m.endedBy === "violation")
+  );
   // The owner's two new overflow-menu rows: "Continue later" and "Close the
   // mock". Which one was picked decides where the student lands, nothing
   // else - see leaveExam below. null means neither dialog is open.
@@ -362,13 +395,32 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // phase change this screen makes.
   const requestMockFullscreen = useCallback(() => {
     const el = document.documentElement;
-    if (!el.requestFullscreen || document.fullscreenElement) return;
-    el.requestFullscreen().catch(() => {
+    if (!el.requestFullscreen || document.fullscreenElement || fsPendingRef.current) return;
+    fsPendingRef.current = true;
+    // Entering fullscreen makes the browser emit its own fullscreenchange, and
+    // briefly reports the document as hidden mid-transition - a tester captured
+    // exactly that: visibilityState "hidden" while never actually in fullscreen
+    // and never actually unfocused. Those are OUR events, not the student
+    // leaving, so the detector is held off for a moment either side of the
+    // transition. This is the entry-side twin of leavingRef, which already
+    // exists to stop our own fullscreen EXIT being scored.
+    guardArmedAtRef.current = Date.now();
+    el.requestFullscreen()
+      .then(() => {
+        fsPendingRef.current = false;
+        guardArmedAtRef.current = Date.now();
+      })
+      .catch(() => {
+      fsPendingRef.current = false;
       // Rejected - no live user gesture, a browser policy, or a browser like
       // iOS Safari with no Fullscreen API at all. Focus mode still does its
       // job without it: this screen already covers the whole viewport with
       // `fixed inset-0` in every phase, and interruption detection below does
       // not depend on the fullscreen request having succeeded.
+      //
+      // A school-managed Chromebook that denies fullscreen by policy lands
+      // here, emits no fullscreenchange, and therefore collects no strikes -
+      // that part was always correct and is deliberately unchanged.
     });
   }, []);
 
@@ -389,8 +441,22 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // A deliberate exit through the menu is not an interruption - see
     // leavingRef's own comment for why this has to be checked here.
     if (leavingRef.current) return;
+
+    const now = Date.now();
+    // The module's own startup. The detector arms in the same render commit
+    // that asks for fullscreen, so without this every event the transition
+    // itself emits landed on an armed listener and a module could end within
+    // two seconds of Start, before a single question was drawn.
+    if (now - guardArmedAtRef.current < START_GRACE_MS) return;
+    // One departure is one strike however many events it produces. A blur, a
+    // visibilitychange and a fullscreenchange all fire for a single app
+    // switch; they arrive within milliseconds of each other and must not be
+    // charged three times.
+    if (now - lastStrikeAtRef.current < STRIKE_COOLDOWN_MS) return;
     if (awayRef.current) return;
+
     awayRef.current = true;
+    lastStrikeAtRef.current = now;
     strikeCountRef.current += 1;
     const count = strikeCountRef.current;
     setStrikeCount(count);
@@ -435,6 +501,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // module would not mean anything.
   useEffect(() => {
     if (state.phase !== "live" || terminated) return;
+    // Arming point. Everything within START_GRACE_MS of here is the module
+    // starting up, not a student leaving.
+    guardArmedAtRef.current = Date.now();
 
     function onBlur() {
       registerDeparture();
@@ -452,7 +521,13 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       // Esc-exiting fullscreen leaves the tab visible and the window focused,
       // so there is no future blur/focus/visibilitychange pair coming to
       // reveal the warning on "return" - the student never left. Show it now.
-      acknowledgeReturn();
+      //
+      // Deliberately NOT acknowledgeReturn(): that clears awayRef, which is
+      // the flag stopping the blur and visibilitychange from the same app
+      // switch being counted again. Showing the warning is all that was
+      // wanted here; clearing the guard was an accident that made one
+      // departure cost two strikes.
+      setStrikeWarningVisible(true);
     }
 
     window.addEventListener("blur", onBlur);
@@ -802,11 +877,16 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               if (busy) return;
               setBusy(true);
               try {
-                setState(await startCurrentModule(state.sessionId));
-                // This click is the user gesture the Fullscreen API requires -
-                // see requestMockFullscreen's own comment for why
-                // document.documentElement rather than a component ref.
+                // BEFORE the await, not after. The Fullscreen API needs a live
+                // user gesture, and Chrome's transient activation expires
+                // about five seconds after the click - so on the connections
+                // this audience actually has, awaiting the server first spent
+                // the gesture and the request was rejected. The module then
+                // ran with the strike detector fully armed and no fullscreen
+                // at all, which is the worst of both: the slowest connections
+                // got all of the enforcement and none of the protection.
                 requestMockFullscreen();
+                setState(await startCurrentModule(state.sessionId));
               } finally {
                 setBusy(false);
               }
