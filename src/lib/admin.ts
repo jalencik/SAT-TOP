@@ -44,12 +44,18 @@ export async function listAccounts(): Promise<AdminAccount[]> {
 
   // One pass over every attempt, folded per user - cheaper and simpler than a
   // per-student query, and paginated because this table grows without bound.
+  // The .order("id") is required, not cosmetic: fetchAllRows pages with
+  // .range(), which is OFFSET/LIMIT, and OFFSET without an ORDER BY has no
+  // defined row order in Postgres - a row can be returned on two pages while
+  // another is never returned at all, which here would silently inflate one
+  // student's answered/correct counts and drop another's. id is the primary
+  // key, so it is unique across every user's rows and the paging is stable.
   const attempts = await fetchAllRows<{
     user_id: string;
     is_correct: boolean | null;
     answered_at: string | null;
   }>((from, to) =>
-    supabase.from("question_attempts").select("user_id, is_correct, answered_at").range(from, to)
+    supabase.from("question_attempts").select("user_id, is_correct, answered_at").order("id").range(from, to)
   );
 
   const stats = new Map<string, { answered: number; correct: number; lastActiveAt: string | null }>();
