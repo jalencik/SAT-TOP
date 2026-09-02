@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 
 // One answer option, drawn the way Bluebook draws it.
 //
-// Layout of a row, left to right:
+// Layout of a row, left to right and then down:
 //
-//   [ (A)  choice text ............  42%  ✓ Correct ] [ (A̶) ]
-//     ^letter circle                  ^stat ^outcome    ^cross-out circle
+//   [ (A)  choice text .......................... ] [ (A̶) ]
+//   [      ✓ Correct   42%              [ Check ] ]   ^cross-out circle
+//     ^letter badge  ^outcome  ^stat  ^Check pill
 //
 // The cross-out circle sits OUTSIDE the option box, to its right. Clicking it
 // strikes out the whole option - not just the letter - and turns itself into
@@ -20,38 +21,52 @@ import type { ReactNode } from "react";
 // circle containing that choice's letter with a line struck through it". The
 // option box itself keeps the 2px radius.
 //
+// ─────────────────────────────────────────────────────────────────────────
+// THE ONE RULE THIS FILE EXISTS TO ENFORCE
+//
+// The choice text gets EXACTLY the same column, in every state, on every row.
+// Nothing that appears or disappears - the Check pill, "Correct",
+// "Incorrect", "42% chose this" - is allowed to sit on the text's own line and
+// eat into it. All of it lives in a band UNDER the text that is reserved on
+// every row of the list at once (reserveChrome), and every piece of it is
+// absolutely positioned inside that band, so it cannot move a single pixel of
+// anything.
+//
+// Round 4 (owner: the picked answer's text "collapses to about 41px wide and
+// wraps one word per line"). Both halves of that were real and both were
+// measured, at a 288px option box in the Reading & Writing split:
+//
+//   * The "Incorrect" flag used to be a `shrink-0` sibling of the text on the
+//     same flex line. It is 69px wide plus a 12px gap, and `flex-1 min-w-0` on
+//     the text means the text - and only the text - pays for it. The row the
+//     student just tapped lost 81px of reading width that its untouched
+//     neighbours kept: measured 41.9px of text against 123.2px on the rows
+//     beside it, and the row grew from 382px tall to 619px because of it.
+//
+//   * The previous round's fix reserved the pill's space sideways above sm
+//     (`sm:pr-28`). `sm:` is a VIEWPORT query, but the width that matters is
+//     the option box's, and that is set by the drag-resizable split pane -
+//     at an 876px window the box is only 289px, so 112px of padding was
+//     taking 39% of it away from EVERY row, selected or not. Measured in the
+//     running app at 876px: 305.6px of text with the reserve against 457.6px
+//     without. That is why the owner said the fix made the neutral rows
+//     worse. It did. No breakpoint can be right here, because no media query
+//     can see how far the student dragged the divider - so there is no
+//     breakpoint any more. The band is under the text at every width.
+//
 // Round 3 (owner: "when I actually choose one answer, it is bouncing up and
-// down"): the row used to be min-h-14 until it was selected and min-h-16 with
-// pr-28 afterwards, because the Check pill only exists on the selected row.
-// Picking an answer therefore re-flowed that row and shoved every option under
-// it down the screen - measured at 375px, the tapped row went from 129px to
-// 218px and the three below it jumped 89px out from under the student's
-// finger. The space the pill needs is now reserved on EVERY row of a list that
-// can show a Check at all (reserveCheckSlot), so selecting changes colour and
-// nothing else.
-//
-// It is reserved in DIFFERENT DIRECTIONS by width, because a phone cannot
-// afford the desktop answer. The pill is 70px wide; reserving that beside the
-// text costs a 375px screen 100px of its ~209px option-text column, which
-// crushes an English answer choice to six characters a line on every row.
-// Below sm the pill therefore sits at the BOTTOM-right of the option and the
-// row reserves a band under the text instead (pb-14) - vertical space is the
-// one thing a phone has. From sm up, where the text column is 376px or wider,
-// it goes back beside the text (sm:pr-28) exactly as before. Either way every
-// row books the same space as every other row, which is the whole point.
-//
-// reserveCheckSlot is a prop rather than "always on" because the mock exam has
-// no Check pill: reserving empty space there would push the option text off
-// Bluebook's own line for no reason.
+// down"): the row used to be min-h-14 until it was selected and taller
+// afterwards, because the Check pill only exists on the selected row. Picking
+// an answer therefore re-flowed that row and shoved every option under it down
+// the screen. Reserving the band on every row fixed that, and it still does -
+// that part of round 3 was right and is kept.
 //
 // Round 2 (owner's Bluebook screenshots): the real exam draws a NEUTRAL option
 // as a plain row - letter badge plus text, no visible box at all - and only
 // puts a border/fill on it once it means something (selected, correct,
-// incorrect). Neutral now uses `border-transparent` rather than dropping the
+// incorrect). Neutral uses `border-transparent` rather than dropping the
 // border utility outright, so the row's box-sizing and padding never shift
-// by a pixel the moment a state IS applied - only the colour appears. The
-// coloured states below (selected/correct/incorrect) are unchanged; that
-// feedback is the part that already worked.
+// by a pixel the moment a state IS applied - only the colour appears.
 
 export type AnswerChoiceState = "neutral" | "correct" | "incorrect";
 
@@ -82,7 +97,7 @@ export function AnswerChoice({
   onPick,
   onToggleEliminate,
   checkSlot,
-  reserveCheckSlot = false,
+  reserveChrome = false,
   communityPercent,
 }: {
   label: string;
@@ -104,16 +119,21 @@ export function AnswerChoice({
   // because a <button> inside a <button> is invalid HTML and browsers recover
   // from it by breaking the outer one.
   checkSlot?: ReactNode;
-  // True for every row of a list where a Check pill can appear at all - not
-  // just the row currently showing one. This is what stops the list bouncing
-  // when a choice is picked; see the Round 3 note at the top of this file.
-  reserveCheckSlot?: boolean;
-  // AGENT 4 WIRES IN HERE: "X% of students chose this", shown inside the option
-  // box. Null/undefined renders nothing at all.
+  // True for every row of a list that can EVER show a Check pill or an
+  // outcome - not just the row currently showing one, and not only while the
+  // list is unlocked. Both of those "not only"s are load-bearing: sizing this
+  // off the row's own state is what made the list bounce when a choice was
+  // picked, and switching it off at lock is what made all four rows jump 43px
+  // shorter the instant Check was pressed (measured in Past Papers at 375px:
+  // 99.3px rows became 56px rows).
+  reserveChrome?: boolean;
+  // "X% of students chose this", shown in the band under the text. Null or
+  // undefined renders nothing at all.
   communityPercent?: number | null;
 }) {
   const boxState = eliminated ? "neutral" : state;
   const showOutcome = boxState !== "neutral";
+  const showPercent = communityPercent != null;
 
   return (
     <li className="flex items-stretch gap-2">
@@ -126,13 +146,13 @@ export function AnswerChoice({
           disabled={locked || eliminated}
           onClick={onPick}
           aria-pressed={selected}
-          // Sized off reserveCheckSlot, NEVER off checkSlot: the reserved
-          // band has to be identical on the row showing the pill and on the
-          // three that are not, or the list jumps every time the selection
-          // moves. transition-colors, not transition-all, for the same reason
-          // - colour is the only thing allowed to change here.
-          className={`relative flex w-full items-center gap-3 rounded-[2px] border px-3 py-3 text-left text-sm transition-colors ${
-            reserveCheckSlot ? "min-h-16 pb-14 sm:pr-28 sm:pb-3" : "min-h-14"
+          // Sized off reserveChrome, NEVER off this row's own state: the
+          // reserved band has to be identical on the row showing the pill and
+          // on the three that are not, or the list jumps every time the
+          // selection moves. transition-colors, not transition-all, for the
+          // same reason - colour is the only thing allowed to change here.
+          className={`relative flex w-full items-start gap-3 rounded-[2px] border px-3 py-3 text-left text-sm transition-colors ${
+            reserveChrome ? "min-h-16 pb-14" : "min-h-14"
           } ${
             showOutcome
               ? `${STATE_BOX[boxState]} text-text`
@@ -141,8 +161,12 @@ export function AnswerChoice({
                 : "border-transparent text-text-2 enabled:hover:text-text"
           } ${eliminated ? "text-text-3 line-through opacity-60" : ""}`}
         >
+          {/* items-start, not items-center: on a four-line answer choice a
+              centred badge floats down beside the middle of the paragraph
+              instead of labelling it. mt-px centres the 28px badge on the
+              first 29.7px line. */}
           <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium ${
+            className={`mt-px flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium ${
               showOutcome
                 ? STATE_BADGE[boxState]
                 : selected
@@ -153,31 +177,49 @@ export function AnswerChoice({
             {label}
           </span>
 
+          {/* No text-sm on this span: .prose-question is unlayered in
+              globals.css and sets 18px, so a Tailwind font-size utility never
+              applied to it and claiming otherwise just misleads the next
+              reader. break-words is not cosmetic - a single unbreakable token
+              (a long chemical name, a URL) ran 185px past the option box at
+              375px, because min-w-0 lets the column shrink below its longest
+              word. Now it wraps inside the box like everything else. */}
           <span
-            className="prose-question min-w-0 flex-1 text-sm"
+            className="prose-question min-w-0 flex-1 break-words"
             dangerouslySetInnerHTML={{ __html: html }}
           />
 
-          {communityPercent != null && (
-            <span
-              className="shrink-0 self-center text-xs text-text-3"
-              title="Percent of students who chose this"
-            >
-              {communityPercent}%
-            </span>
-          )}
+          {/* THE CHROME BAND. Absolutely positioned inside the space pb-14 has
+              already reserved above, so nothing in here can change the size of
+              anything. right-24 keeps it clear of the Check pill, which sits
+              in the same band on the other side when a wrong answer has been
+              checked but not yet corrected - that is a real state, not a
+              hypothetical: the pill and "Incorrect" are on screen together
+              until the student picks something else.
 
-          {/* Colour is never the only signal that an option was right or wrong
+              Colour is never the only signal that an option was right or wrong
               - the icon and the word carry it too. A colour-only state was a
               real bug here once (commit 48a1cb8); this is what replaced it. */}
-          {showOutcome && (
-            <span
-              className={`flex shrink-0 items-center gap-1 self-center text-xs font-medium ${
-                boxState === "correct" ? "text-green" : "text-red"
-              }`}
-            >
-              {boxState === "correct" ? <TickGlyph /> : <CrossGlyph />}
-              {boxState === "correct" ? "Correct" : "Incorrect"}
+          {(showOutcome || showPercent) && (
+            <span className="absolute right-24 bottom-3 left-3 flex items-center gap-3 text-xs font-medium">
+              {showOutcome && (
+                <span
+                  className={`flex shrink-0 items-center gap-1 ${
+                    boxState === "correct" ? "text-green" : "text-red"
+                  }`}
+                >
+                  {boxState === "correct" ? <TickGlyph /> : <CrossGlyph />}
+                  {boxState === "correct" ? "Correct" : "Incorrect"}
+                </span>
+              )}
+              {showPercent && (
+                <span
+                  className="shrink-0 font-normal text-text-3"
+                  title="Percent of students who chose this"
+                >
+                  {communityPercent}%
+                </span>
+              )}
             </span>
           )}
 
@@ -193,14 +235,9 @@ export function AnswerChoice({
           )}
         </button>
 
-        {/* Bottom-right on a phone, centred beside the text from sm up - the
-            two places the row reserves space for above. Absolute either way,
-            so the pill appearing never moves anything. */}
-        {checkSlot && (
-          <div className="absolute right-2 bottom-2 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2">
-            {checkSlot}
-          </div>
-        )}
+        {/* Bottom-right of the band the row reserves above, at every width.
+            Absolute, so the pill appearing never moves anything. */}
+        {checkSlot && <div className="absolute right-2 bottom-2">{checkSlot}</div>}
       </div>
 
       {showEliminate && (

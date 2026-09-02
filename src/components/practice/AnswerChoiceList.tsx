@@ -53,14 +53,29 @@ export function AnswerChoiceList({
   // "62% chose this" before a student commits just anchors their guess.
   communityStats?: { choice: string; percent: number }[] | null;
 }) {
-  // Reserved on EVERY row, not just the selected one. The Check pill is drawn
-  // inside the option the student picked, and the row used to grow to make
-  // room for it at that moment - so picking an answer shoved the rest of the
-  // list down ("it is bouncing up and down man"). Whether a pill can appear
-  // here at all is a property of the SCREEN (practice has Check, the mock exam
-  // does not), not of which row is selected, so the space is booked once for
-  // the whole list and selecting only ever changes colour.
-  const canCheck = Boolean(onCheck) && !locked;
+  // Reserved on EVERY row, not just the selected one, and for the whole life
+  // of the screen, not just while it is unlocked.
+  //
+  // The Check pill and the Correct/Incorrect flag are both drawn inside the
+  // option box, and the row used to grow to make room for whichever one it
+  // needed at that moment - so picking an answer shoved the rest of the list
+  // down ("it is bouncing up and down man").
+  //
+  // This used to read `Boolean(onCheck) && !locked`, which fixed the picking
+  // case and broke the checking case: `locked` flips true the instant a
+  // correct answer is revealed, so the reserve vanished from all four rows at
+  // once. Measured in Past Papers at 375px, pressing Check took every row from
+  // 99.3px to 56px tall and widened the option box from 241.6px to 293.6px -
+  // the whole list snapped upwards and reflowed under the student's finger, at
+  // the exact moment they were reading the result.
+  //
+  // Whether this chrome can appear at all is a property of the SCREEN, not of
+  // a row or a moment: practice and Past Papers always pass onCheck and always
+  // reveal, the mock exam never does either. The two reveal terms are there so
+  // that a future caller which reveals WITHOUT a Check pill still gets a band
+  // to draw the outcome in, rather than having it land on top of the text.
+  const reserveChrome =
+    Boolean(onCheck) || revealAnswer !== null || (wrongChoices?.size ?? 0) > 0;
 
   return (
     // exam-choice-region: everything inside gets the hand cursor (Bluebook
@@ -96,7 +111,7 @@ export function AnswerChoiceList({
             onPick={() => onPick(choice.label)}
             onToggleEliminate={() => onToggleEliminate(choice.label)}
             communityPercent={stat?.percent ?? null}
-            reserveCheckSlot={canCheck}
+            reserveChrome={reserveChrome}
             checkSlot={
               showCheck ? (
                 <button
