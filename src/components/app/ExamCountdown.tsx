@@ -4,14 +4,35 @@ import { useEffect, useState } from "react";
 import { setExamDate, type ExamDateOption } from "@/lib/profile";
 import { TargetIcon } from "@/components/app/icons";
 
-type Remaining = { days: number; hours: number; minutes: number; seconds: number; passed: boolean };
+type Remaining = {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  passed: boolean;
+  // The clock reading this was computed from. Carried so anything else that
+  // needs "now" can read it from state instead of calling Date.now() during
+  // render, which is impure and makes the server and client disagree.
+  computedAtMs: number;
+};
 
-// SAT sittings start at 8:00 in the morning local time; counting to midnight
-// would overstate the time left by most of a day on the final day.
+// Every SAT sitting in this calendar starts at 08:00 in Tashkent. Counting to
+// midnight would overstate the time left by most of a day on the final day.
+//
+// The offset is written out rather than left to the browser. "T08:00:00" with
+// no zone is parsed as the VIEWER'S local time, so the countdown was only
+// accurate for a student who happened to be in UTC+5 - and silently wrong by
+// hours for anyone travelling, on a mis-set device, or for the server render.
+// Uzbekistan has had no daylight saving since 1992, so +05:00 is a constant and
+// not something that needs a timezone library. Verified against Postgres:
+// (exam_date + time '08:00') at time zone 'Asia/Tashkent' = 03:00:00 UTC.
+const EXAM_START_LOCAL_TIME = "T08:00:00+05:00";
+
 function remainingUntil(dateStr: string): Remaining {
-  const target = new Date(`${dateStr}T08:00:00`).getTime();
-  const diff = target - Date.now();
-  if (diff <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0, passed: true };
+  const target = new Date(`${dateStr}${EXAM_START_LOCAL_TIME}`).getTime();
+  const now = Date.now();
+  const diff = target - now;
+  if (diff <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0, passed: true, computedAtMs: now };
   const totalSeconds = Math.floor(diff / 1000);
   return {
     days: Math.floor(totalSeconds / 86400),
@@ -19,6 +40,7 @@ function remainingUntil(dateStr: string): Remaining {
     minutes: Math.floor((totalSeconds % 3600) / 60),
     seconds: totalSeconds % 60,
     passed: false,
+    computedAtMs: now,
   };
 }
 
@@ -44,13 +66,29 @@ export function ExamCountdown({
     return () => clearInterval(timer);
   }, [examDate]);
 
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!choice) return;
     setSaving(true);
-    await setExamDate(choice);
-    setSaving(false);
-    setEditing(false);
+    setSaveError(null);
+    try {
+      await setExamDate(choice);
+      setEditing(false);
+    } catch {
+      // QA reported this button hanging on "Saving..." forever, for every user,
+      // and it did: setSaving(false) used to sit AFTER the await with no catch,
+      // so any thrown server action - a dropped connection, a 503, a stale
+      // action id after a deploy - skipped it and left the button disabled with
+      // no message and no way back except a reload. The date was never saved
+      // and nothing said so.
+      setSaveError("Could not save your test date. Check your connection and try again.");
+    } finally {
+      // In finally, not on the success path. That is the whole fix: the button
+      // has to come back whatever happened.
+      setSaving(false);
+    }
   }
 
   const picking = !examDate || editing;
@@ -104,13 +142,31 @@ export function ExamCountdown({
                 Cancel
               </button>
             )}
+            {saveError && (
+              <p role="alert" className="basis-full text-sm text-red">
+                {saveError}
+              </p>
+            )}
           </form>
         )}
       </div>
     );
   }
 
-  const label = options.find((o) => o.examDate === examDate)?.label ?? examDate;
+  const selected = options.find((o) => o.examDate === examDate);
+  const label = selected?.label ?? examDate;
+
+  // Registration closes weeks before the sitting, and missing it is a quieter
+  // failure than missing the exam - nothing else in the app would ever mention
+  // it. Only shown while it is still actionable.
+  const deadline = selected?.registrationDeadline ?? null;
+  // Read off the ticking state rather than calling Date.now() here - this runs
+  // during render, where an impure clock read is both a lint error and a real
+  // server/client hydration mismatch.
+  const deadlinePassed =
+    deadline !== null &&
+    remaining !== null &&
+    remaining.computedAtMs > new Date(`${deadline}${EXAM_START_LOCAL_TIME}`).getTime();
 
   return (
     <div className="rounded-[2px] border border-divider bg-surface p-5">
@@ -127,6 +183,18 @@ export function ExamCountdown({
           Change
         </button>
       </div>
+
+      {deadline && !deadlinePassed && !remaining?.passed && (
+        <p className="mt-2 text-xs text-text-3">
+          Register by{" "}
+          {new Date(`${deadline}T12:00:00Z`).toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          })}
+        </p>
+      )}
 
       {remaining?.passed ? (
         <p className="mt-4 text-sm text-text-2">That date has passed. Pick your next sitting.</p>

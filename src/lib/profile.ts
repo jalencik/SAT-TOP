@@ -138,7 +138,16 @@ export async function syncCurrentProfile(): Promise<Profile> {
   };
 }
 
-export type ExamDateOption = { examDate: string; label: string; isConfirmed: boolean };
+export type ExamDateOption = {
+  examDate: string;
+  label: string;
+  isConfirmed: boolean;
+  // Last day to register with College Board. Null when we do not know it.
+  // Worth carrying next to the date: a student who misses this does not sit
+  // the exam they have been preparing for, and nothing else in the app tells
+  // them.
+  registrationDeadline: string | null;
+};
 
 // Only future sittings are offered - a countdown to a date that has already
 // passed is noise on the dashboard.
@@ -147,7 +156,7 @@ export async function listExamDates(): Promise<ExamDateOption[]> {
   const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await supabase
     .from("sat_exam_dates")
-    .select("exam_date, label, is_confirmed")
+    .select("exam_date, label, is_confirmed, registration_deadline")
     .gte("exam_date", today)
     .order("exam_date", { ascending: true });
   if (error) throw error;
@@ -155,6 +164,7 @@ export async function listExamDates(): Promise<ExamDateOption[]> {
     examDate: d.exam_date,
     label: d.label,
     isConfirmed: d.is_confirmed,
+    registrationDeadline: d.registration_deadline,
   }));
 }
 
