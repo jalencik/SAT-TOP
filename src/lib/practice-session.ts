@@ -1,6 +1,7 @@
 "use server";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { DEFAULT_TIMING_MODE, isTimingMode, type TimingMode } from "@/lib/practice-timing";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
@@ -184,6 +185,11 @@ export type ActiveSession = {
   // to a live measurement for exactly those.
   poolSize: number | null;
   reusingAnswered: boolean | null;
+  // Which per-question clock this run was started under. Never null: a run
+  // that predates the column, or one carrying a value this build does not
+  // recognise, resolves to "without" (untimed) rather than dropping the
+  // student into a timer they never chose.
+  timingMode: TimingMode;
 };
 
 function elapsedSecondsSince(startedAt: string, pausedMs: number): number {
@@ -212,7 +218,11 @@ export async function createPracticeSession(
   // Taken from the same resolveFilteredPool() call that produced questionIds,
   // so the number is true as of this draw and never has to be measured again
   // while the run is in progress. See migration 20260901120000.
-  poolSnapshot: { poolSize: number; reusingAnswered: boolean }
+  poolSnapshot: { poolSize: number; reusingAnswered: boolean },
+  // Fixed at draw time and never changed mid-run. Switching the clock on a
+  // student halfway through a set would silently rescore the pace they had
+  // already committed to, so a new mode means a new run.
+  timingMode: TimingMode = DEFAULT_TIMING_MODE
 ): Promise<{ id: string }> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -236,6 +246,7 @@ export async function createPracticeSession(
       session_length: sessionLength,
       pool_size: poolSnapshot.poolSize,
       reusing_answered: poolSnapshot.reusingAnswered,
+      timing_mode: timingMode,
       status: "active",
     })
     .select("id")
@@ -275,7 +286,7 @@ export async function getResumableSession(sessionId: string, section: Section): 
   // does not exist (42703), ask again without it and carry on with nulls.
   // Once the migration is applied the retry never fires again.
   const BASE_COLUMNS = "id, question_ids, current_index, eliminated, started_at, paused_ms, filters, session_length";
-  const SNAPSHOT_COLUMNS = `${BASE_COLUMNS}, pool_size, reusing_answered`;
+  const SNAPSHOT_COLUMNS = `${BASE_COLUMNS}, pool_size, reusing_answered, timing_mode`;
 
   const readRow = (columns: string) =>
     supabase
@@ -315,6 +326,10 @@ export async function getResumableSession(sessionId: string, section: Section): 
     // it live" apart from "the pool really is empty".
     poolSize: (data.pool_size as number | null) ?? null,
     reusingAnswered: (data.reusing_answered as boolean | null) ?? null,
+    // Validated rather than cast. This value reaches a countdown that can end
+    // a question on the student's behalf, and the column is only as trustworthy
+    // as the last thing that wrote it - an unrecognised mode becomes untimed.
+    timingMode: isTimingMode(data.timing_mode as string) ? (data.timing_mode as TimingMode) : DEFAULT_TIMING_MODE,
   };
 }
 

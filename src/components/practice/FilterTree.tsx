@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { DEFAULT_TIMING_MODE, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 // Type-only: erased at compile time, so importing from practice.ts (a
 // server-only module - it talks to Supabase) here is safe.
 import type { DomainGroup, Section } from "@/lib/practice";
 // Value imports must come from the dependency-free practice-filters module,
 // not practice.ts - that one pulls in the server-only Supabase client, which
 // cannot be bundled into this client component. See practice-filters.ts.
-import { countMatching, sumMatrices, type SkillMatrix, type Difficulty } from "@/lib/practice-filters";
+import { countMatching, sumMatrices } from "@/lib/practice-filters";
 import { countFilteredQuestions } from "@/lib/practice-session";
 
 const DIFFICULTIES = [
@@ -53,42 +54,23 @@ function sessionSizeOf(length: string): number {
 // short enough that the number feels like it answers the tap.
 const COUNT_DEBOUNCE_MS = 250;
 
-type SortMode = "az" | "hardest" | "recent" | "missed";
+// "A-Z" and "Hardest first" were removed at the owner's request, replaced by
+// the timing modes below. They were not simply deleted: both remaining sorts
+// are now TOGGLES back to "default", which is the alphabetical order A-Z used
+// to select explicitly. Without that, tapping "Most missed" would have been a
+// one-way door with no way back to a neutral ordering, and the coverage-percent
+// badge - which only ever rendered under A-Z or Hardest first - would have had
+// no mode left to render in.
+type SortMode = "default" | "recent" | "missed";
 
-const SORTS: { value: SortMode; label: string }[] = [
-  { value: "az", label: "A–Z" },
-  { value: "hardest", label: "Hardest first" },
+const SORTS: { value: Exclude<SortMode, "default">; label: string }[] = [
   { value: "recent", label: "Recently practiced" },
   { value: "missed", label: "Most missed" },
 ];
 
-const DIFFICULTY_WEIGHT: Record<Difficulty, number> = { E: 1, M: 2, H: 3 };
-
-// Average difficulty weight of the skill's own questions (E=1, M=2, H=3) -
-// used only to order "Hardest first", never displayed as a number.
-function hardnessScore(m: SkillMatrix): number {
-  let weighted = 0;
-  let total = 0;
-  (Object.keys(m) as Difficulty[]).forEach((d) => {
-    const row = m[d];
-    const count =
-      row.unanswered.marked +
-      row.unanswered.unmarked +
-      row.correct.marked +
-      row.correct.unmarked +
-      row.incorrect.marked +
-      row.incorrect.unmarked;
-    weighted += count * DIFFICULTY_WEIGHT[d];
-    total += count;
-  });
-  return total === 0 ? 0 : weighted / total;
-}
-
 function sortSkills(skills: DomainGroup["skills"], mode: SortMode): DomainGroup["skills"] {
   const arr = [...skills];
   switch (mode) {
-    case "hardest":
-      return arr.sort((a, b) => hardnessScore(b.matrix) - hardnessScore(a.matrix) || a.skill.localeCompare(b.skill));
     case "recent":
       return arr.sort((a, b) => {
         if (!a.lastPracticedAt && !b.lastPracticedAt) return a.skill.localeCompare(b.skill);
@@ -98,7 +80,7 @@ function sortSkills(skills: DomainGroup["skills"], mode: SortMode): DomainGroup[
       });
     case "missed":
       return arr.sort((a, b) => b.incorrectCount - a.incorrectCount || a.skill.localeCompare(b.skill));
-    case "az":
+    case "default":
     default:
       return arr.sort((a, b) => a.skill.localeCompare(b.skill));
   }
@@ -124,7 +106,11 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
   const [difficulties, setDifficulties] = useState<Set<string>>(new Set());
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
   const [sessionLength, setSessionLength] = useState<string>(DEFAULT_SESSION_LENGTH);
-  const [sortMode, setSortMode] = useState<SortMode>("az");
+  const [sortMode, setSortMode] = useState<SortMode>("default");
+  // Untimed unless the student opts in. The owner was explicit that "without
+  // mode" is the default, and it is also the only honest default: a clock the
+  // student did not ask for would start counting down on their first question.
+  const [timingMode, setTimingMode] = useState<TimingMode>(DEFAULT_TIMING_MODE);
 
   const difficultyArray = [...difficulties];
   const hasAnsweredStatusSelected = statuses.has("correct") || statuses.has("incorrect") || statuses.has("marked");
@@ -269,6 +255,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
     setDifficulties(new Set());
     setStatuses(new Set());
     setSessionLength(DEFAULT_SESSION_LENGTH);
+    setTimingMode(DEFAULT_TIMING_MODE);
   }
 
   function handleStart() {
@@ -286,6 +273,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
     if (difficulties.size > 0) params.set("difficulty", [...difficulties].join(","));
     if (statuses.size > 0) params.set("status", [...statuses].join(","));
     params.set("len", sessionLength);
+    params.set("mode", timingMode);
     router.push(`/app/question-bank/${section}/practice?${params.toString()}`);
   }
 
@@ -307,7 +295,10 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
           <button
             key={s.value}
             type="button"
-            onClick={() => setSortMode(s.value)}
+            // Tapping the active sort returns to the alphabetical default -
+            // see the SortMode comment for why a neutral state has to stay
+            // reachable.
+            onClick={() => setSortMode((prev) => (prev === s.value ? "default" : s.value))}
             aria-pressed={sortMode === s.value}
             className={`flex min-h-11 items-center rounded-[2px] border px-3 text-xs ${
               sortMode === s.value ? "border-blue bg-blue/10 text-text" : "border-divider text-text-2"
@@ -316,6 +307,33 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
             {s.label}
           </button>
         ))}
+      </div>
+
+      {/* Timing modes. A separate row from the sorts on purpose: ordering the
+          skill list and putting a clock on each question are two different
+          axes, and the old single row mixed them only because both happened to
+          be chips. Each mode's per-question allotment is derived from the
+          question's own section, difficulty and type - see
+          src/lib/practice-timing.ts, which both this screen and the practice
+          screen read from so the promise here matches the clock there. */}
+      <div className="mt-3">
+        <p className="text-xs text-text-3">Timing</p>
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          {TIMING_MODES.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              onClick={() => setTimingMode(m.value)}
+              aria-pressed={timingMode === m.value}
+              className={`flex min-h-11 flex-col items-start justify-center rounded-[2px] border px-3 py-1 text-left ${
+                timingMode === m.value ? "border-blue bg-blue/10 text-text" : "border-divider text-text-2"
+              }`}
+            >
+              <span className="text-xs">{m.label}</span>
+              <span className="text-[10px] text-text-3">{m.blurb}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="mt-3 flex flex-col gap-2">
@@ -354,7 +372,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                     // skill name never gets squeezed off a 375px row: the
                     // active sort's own badge takes the coverage percent's
                     // place rather than sitting alongside it.
-                    const showPercent = isDefaultView && (sortMode === "az" || sortMode === "hardest") && skill.solvedPercent !== null;
+                    const showPercent = isDefaultView && sortMode === "default" && skill.solvedPercent !== null;
                     return (
                       <li key={skill.skill}>
                         <button

@@ -31,6 +31,8 @@ import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
 import { ExamActionBar } from "@/components/practice/ExamActionBar";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
 import { QuestionChips } from "@/components/practice/QuestionChips";
+import { allotmentSeconds, type TimingMode } from "@/lib/practice-timing";
+import { formatClock } from "@/components/practice/ExamTimer";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { ExplanationPanel } from "@/components/practice/ExplanationPanel";
@@ -79,6 +81,9 @@ export type PracticeSessionMeta = {
   elapsedSeconds: number;
   // This run's cross-outs, keyed by question id, as read from the row.
   eliminatedMap: Record<string, string[]>;
+  // The per-question clock this run was started under, read off the row so it
+  // survives a refresh. "without" means untimed and renders no clock at all.
+  timingMode: TimingMode;
 };
 
 export function QuestionScreen({
@@ -454,6 +459,16 @@ export function QuestionScreen({
     setExplanationExpanded(false);
   }
 
+  // Set when a write to question_attempts fails. CLAUDE.md non-negotiable #5
+  // is that a student's answer reaches the server the moment it is given, and
+  // the honest failure mode when it does not is to say so - NOT to leave the
+  // choice looking selected. Without this, a failed submitAnswer left the
+  // option highlighted, Check then reported "Correct" from a purely local
+  // comparison, the summary counted it, and question_attempts had no row: the
+  // answer was gone from Mistakes, the dashboard and the status filter, and
+  // nothing anywhere said so.
+  const [saveFailed, setSaveFailed] = useState(false);
+
   async function handlePick(choiceLabel: string) {
     // Mouse/touch already can't reach a struck-out option - the button is
     // disabled (see AnswerChoice). The letter-key shortcut below calls this
@@ -461,15 +476,32 @@ export function QuestionScreen({
     // one place enforces "a struck option cannot be picked" for every caller.
     if (!question || checked || eliminated.has(choiceLabel)) return;
     setPendingChoice(choiceLabel);
-    const { isCorrect } = await submitSequenced(question.id, choiceLabel);
-    setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
+    setSaveFailed(false);
+    try {
+      const { isCorrect } = await submitSequenced(question.id, choiceLabel);
+      setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
+    } catch {
+      // Roll the selection back so the screen cannot claim an answer the
+      // server never accepted. The student can simply pick again.
+      setPendingChoice(null);
+      setSaveFailed(true);
+    }
   }
 
   async function handleCheck() {
     if (!question || checked) return;
     if (question.questionType === "spr") {
       if (!sprValue.trim()) return;
-      const { isCorrect } = await submitSequenced(question.id, sprValue);
+      setSaveFailed(false);
+      let isCorrect: boolean;
+      try {
+        ({ isCorrect } = await submitSequenced(question.id, sprValue));
+      } catch {
+        // Previously this threw out of an un-caught await, so pressing Check
+        // did nothing at all, forever, with no message on screen.
+        setSaveFailed(true);
+        return;
+      }
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
       recordResult(question, isCorrect);
     } else {
@@ -705,6 +737,18 @@ export function QuestionScreen({
       question.questionType === "spr" ? sprValue : (pendingChoice ?? ""),
       question.correctAnswer
     );
+  // Per-question allotment for this run's timing mode, derived from THIS
+  // question's section, difficulty and type rather than a flat number - a hard
+  // grid-in is not worth the same as an easy multiple-choice. Null whenever the
+  // run is untimed, or whenever this screen is being used by Saved/Mistakes,
+  // which pass no session at all.
+  const allotment = session ? allotmentSeconds(session.timingMode, question.section, question.difficulty, question.questionType) : null;
+  // Counts down off the per-question stopwatch that already ticks here, so no
+  // second interval and no second source of truth. Clamped at zero: it reports
+  // that time ran out, it does not run negative.
+  const remaining = allotment === null ? null : Math.max(0, allotment - seconds);
+  const outOfTime = remaining === 0;
+
   const sectionName = question.section === "math" ? "Math" : "Reading & Writing";
   // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
   // Writing") without claiming to be a module a practice session is not in.
@@ -880,12 +924,33 @@ export function QuestionScreen({
                   difficulty={question.difficulty}
                 />
                 <p className="mt-1.5 text-[11px] text-text-3">Question ID {question.id}</p>
+                {remaining !== null && (
+                  // Deliberately does NOT advance or submit when it hits zero.
+                  // Running out of time marks the question and nothing more:
+                  // auto-advancing would throw away an answer a student was
+                  // midway through typing, which is a far worse outcome than an
+                  // overrun clock, and whether a timed run should force-submit
+                  // is a product decision rather than an engineering one.
+                  <p
+                    aria-live="polite"
+                    className={`mt-1.5 text-[11px] ${outOfTime ? "text-red" : "text-text-3"}`}
+                  >
+                    {outOfTime
+                      ? `Time's up - ${formatClock(allotment ?? 0)} allowed`
+                      : `${formatClock(remaining)} left of ${formatClock(allotment ?? 0)}`}
+                  </p>
+                )}
               </div>
             }
             // stemAside used to hold a second bookmark button here, beside the
             // stem. That was the duplicate: the only bookmark on the question
             // is now the one in the header row above.
           >
+            {saveFailed && (
+              <p role="alert" className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
+                That answer did not save - check your connection and choose again.
+              </p>
+            )}
             {checked && (
               // flex-wrap, not a forced single row: on a narrow phone, status
               // text + "Correct answer: <value>" + a button all on one line

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { DEFAULT_TIMING_MODE, isTimingMode, type TimingMode } from "@/lib/practice-timing";
 import {
   resolveFilteredPool,
   createPracticeSession,
@@ -100,6 +101,11 @@ export default async function PracticePage({
   const difficulty = parseList(sp.difficulty);
   const status = parseList(sp.status);
   const { size, endless } = parseSession(first(sp.len));
+  // Allowlisted, not cast. This param is user-editable and ends up driving a
+  // countdown that can advance a question on the student's behalf, so anything
+  // unrecognised degrades to untimed rather than being trusted.
+  const requestedMode = first(sp.mode);
+  const timingMode: TimingMode = isTimingMode(requestedMode) ? requestedMode : DEFAULT_TIMING_MODE;
   const sessionNumber = Math.max(1, Math.floor(Number(first(sp.s)) || 1));
   const sid = first(sp.sid);
 
@@ -135,7 +141,7 @@ export default async function PracticePage({
       // full reasoning.
       poolSize: pool.length,
       reusingAnswered: drawReusedAnswered,
-    });
+    }, timingMode);
 
     // Redirect rather than render directly: the URL must carry the session
     // id before anything reaches the browser, or a refresh of THIS response
@@ -183,6 +189,11 @@ export default async function PracticePage({
   if (session.filters.difficulty?.length) nextParams.set("difficulty", session.filters.difficulty.join(","));
   if (session.filters.status?.length) nextParams.set("status", session.filters.status.join(","));
   nextParams.set("len", session.sessionLength);
+  // Read off the ROW, not off this request's URL. A resumed run's mode lives
+  // in the database; taking it from the URL here would drop the clock the
+  // moment a student refreshed, since the redirect above strips every param
+  // except sid and s.
+  nextParams.set("mode", session.timingMode);
   nextParams.set("s", String(sessionNumber + 1));
 
   // A resume that lands mid-run (current_index > 0) needs the summary to
@@ -190,7 +201,18 @@ export default async function PracticePage({
   // refreshing on question 15 of 25 would score the summary on 10 questions,
   // not 25, even though the student answered all of them honestly.
   const initialResults =
-    session.currentIndex > 0 ? await getSessionAnsweredResults(session.questionIds.slice(0, session.currentIndex)) : [];
+    session.currentIndex > 0
+      ? // +1 because current_index is only ever written by goTo, with the index
+        // being navigated TO - so a student who answers the question they are
+        // standing on and then closes the tab leaves current_index pointing AT
+        // that question, not past it. Slicing to current_index dropped it from
+        // the resumed summary: 25 questions answered honestly were scored as 24,
+        // and the checkpoint written to Performance was short one question.
+        // Including it is safe because getSessionAnsweredResults returns rows
+        // only for questions that actually have an attempt, and recordResult
+        // dedupes by question id.
+        await getSessionAnsweredResults(session.questionIds.slice(0, session.currentIndex + 1))
+      : [];
 
   return (
     <QuestionScreen
@@ -219,6 +241,7 @@ export default async function PracticePage({
         remainingUnseen: drawSnapshot.reusingAnswered ? 0 : drawSnapshot.poolSize,
         elapsedSeconds: session.elapsedSeconds,
         eliminatedMap: session.eliminated,
+        timingMode: session.timingMode,
       }}
     />
   );
