@@ -8,7 +8,15 @@ import { sendEmail } from "@/lib/email";
 const BUCKET = "bug-report-attachments";
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const BUG_REPORT_INBOX = process.env.BUG_REPORT_EMAIL ?? "jaloliddin2009applicant@gmail.com";
+// No personal-address fallback, on purpose. This used to default to the
+// owner's own Gmail, which meant that the moment BUG_REPORT_EMAIL was missing
+// in a deployed environment, every student's bug report - including whatever
+// personal detail they typed into it, and their email address - was quietly
+// mailed to a personal inbox, with nothing on screen or in the logs saying so.
+// Unset now means "do not send", not "send it somewhere else". Nothing is
+// lost: the report is written to bug_reports before this runs, so it is still
+// in the admin panel either way.
+const BUG_REPORT_INBOX = process.env.BUG_REPORT_EMAIL?.trim() || null;
 
 export async function submitBugReport(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   const description = String(formData.get("description") ?? "").trim();
@@ -67,7 +75,23 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
   // surfaced to the student as a failed submission.
   const reporter = await currentUser();
   const reporterEmail = reporter?.primaryEmailAddress?.emailAddress ?? "unknown";
-  const reporterName = [reporter?.firstName, reporter?.lastName].filter(Boolean).join(" ") || "Unnamed student";
+  // Collapse any CR/LF before this reaches a mail header. The name comes from
+  // the student's own Clerk profile, so it is user-controlled text being
+  // interpolated into a Subject line - a newline there is how header injection
+  // starts.
+  const reporterName =
+    ([reporter?.firstName, reporter?.lastName].filter(Boolean).join(" ") || "Unnamed student")
+      .replace(/[\r\n]+/g, " ")
+      .slice(0, 120);
+
+  if (!BUG_REPORT_INBOX) {
+    console.warn(
+      "[bug-reports] BUG_REPORT_EMAIL is not set - the report was saved and is " +
+        "visible in the admin panel, but no notification email was sent."
+    );
+    return { ok: true };
+  }
+
   await sendEmail({
     to: BUG_REPORT_INBOX,
     subject: `[SAT TOP · ${urgency}] Bug report from ${reporterName}`,
