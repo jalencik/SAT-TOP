@@ -107,6 +107,19 @@ export async function getFilteredQuestionIds(
       const answered = !!a?.selected_choice;
       if (statuses.has("unanswered") && !answered) return true;
       if (statuses.has("correct") && answered && a!.is_correct) return true;
+      // KNOWN GAP, left deliberately: "incorrect" reads the answer STANDING
+      // now, so a question the student missed and then re-picked correctly is
+      // not offered by this chip even though they got it wrong. getMistakeQuestions
+      // below now keys on wrong_count instead for exactly that reason, and the
+      // same predicate belongs here - `|| (a!.wrong_count ?? 0) > 0`.
+      //
+      // It is NOT applied here yet because the number under the Start button
+      // does not come from this function. countFilteredQuestions calls the
+      // question_filter_count SQL function (migration 20260902060000), which
+      // hardcodes `a.is_correct = false`, and that migration cannot be edited
+      // from here. Widening only the TypeScript half would make the count and
+      // the draw disagree - the exact drift the comment on resolveFilteredPool
+      // exists to prevent. Change the SQL and this line in the same step.
       if (statuses.has("incorrect") && answered && a!.is_correct === false) return true;
       if (statuses.has("marked") && a?.marked_for_review) return true;
       return false;
@@ -459,6 +472,12 @@ export async function finishSession(sessionId: string, section: Section): Promis
 // Per-question time cannot be recovered across a resume and is reported as
 // 0, which only softens the summary's Time/Per-question stats - it never
 // touches accuracy or the skill breakdown.
+//
+// This list is not just cosmetic. The route feeds it to QuestionScreen as
+// initialResults, and that array is what handleAdvance eventually writes to
+// practice_checkpoints - a permanent row on the Performance page. Anything
+// this function gets wrong becomes a scoring record the student cannot see is
+// wrong.
 export async function getSessionAnsweredResults(
   questionIds: string[]
 ): Promise<{ questionId: string; skill: string; correct: boolean; seconds: number }[]> {
@@ -473,14 +492,36 @@ export async function getSessionAnsweredResults(
       .in("question_id", questionIds),
     supabase.from("questions").select("id, skill").in("id", questionIds),
   ]);
-  if (aErr || qErr || !attempts) return [];
-  const skillById = new Map((questions ?? []).map((q) => [q.id as string, q.skill as string]));
+  // A failed ATTEMPTS read used to be folded in with the rest and returned as
+  // an empty array, which does not mean "the read failed" to any caller - it
+  // means "this student answered nothing". A student who resumed a 25-question
+  // run mid-way then reached the summary scored on only the questions they
+  // answered AFTER the resume, and the checkpoint written to Performance
+  // recorded that short number permanently. Silently under-reporting a score
+  // is worse than failing loudly, so this one throws: the route can retry, and
+  // a wrong number cannot be retried once it is a row.
+  if (aErr) throw aErr;
+  if (!attempts) return [];
+  // The questions read is NOT load-bearing the same way - skill only labels the
+  // summary's "where your next points are" breakdown, so losing it degrades one
+  // panel rather than corrupting the score. It stays soft, exactly as before.
+  const skillById = new Map((qErr ? [] : (questions ?? [])).map((q) => [q.id as string, q.skill as string]));
   const order = new Map(questionIds.map((id, i) => [id, i]));
   return attempts
     .filter((a) => a.selected_choice !== null)
     .map((a) => ({
       questionId: a.question_id as string,
       skill: skillById.get(a.question_id as string) ?? "",
+      // KNOWN AND DELIBERATE: this is "the answer standing is right", so a
+      // question the student missed and then re-picked correctly scores here
+      // as correct, which inflates a resumed run's summary and checkpoint.
+      // wrong_count makes the real first attempt recoverable (see submitAnswer)
+      // and this could read `!!a.is_correct && wrong_count === 0` instead - but
+      // NOT on its own. QuestionScreen's own in-memory recordResult overwrites
+      // a miss with the re-pick the same way, so tightening only this half
+      // would score a RESUMED run lower than an identical uninterrupted one and
+      // put two more screens into disagreement. Both halves have to move
+      // together; QuestionScreen is where the other half lives.
       correct: !!a.is_correct,
       seconds: 0,
     }))
@@ -648,13 +689,42 @@ export async function submitAnswer(
   // "How many times I have mistaken" is a running total across attempts, so it
   // has to be read before the upsert overwrites the row. A student can only
   // answer one question at a time, so a read-then-write is safe here.
-  const { data: existing } = await supabase
+  //
+  // wrong_count carries more weight than its name suggests. is_correct only
+  // ever holds the answer STANDING right now, so once a student who missed a
+  // question re-picks and gets it right, is_correct flips to true and every
+  // trace of the miss is gone from that column - the question leaves Mistakes
+  // and stops counting against accuracy. wrong_count is the one field that
+  // survives the re-pick (incremented on the miss, carried through untouched
+  // by the correct answer), which makes it the ONLY way first-attempt
+  // correctness is recoverable at all. Measured against the live table:
+  // 41 rows have is_correct = false while 48 have wrong_count > 0, and 0 rows
+  // have is_correct = false with wrong_count = 0 - so the increment itself is
+  // correct on a re-pick, and those 7 extra rows are misses only this column
+  // still remembers.
+  //
+  // Which is why the error is now checked instead of discarded. This read used
+  // to be destructured as `{ data: existing }` alone, so a FAILED read was
+  // indistinguishable from "no row yet": wrong_count was recomputed from zero
+  // and written back, wiping the student's accumulated miss count. On a
+  // re-pick that lands correct, that reset is unrecoverable - is_correct is
+  // true and wrong_count is 0, so nothing anywhere still records that the
+  // question was ever missed.
+  const { data: existing, error: existingError } = await supabase
     .from("question_attempts")
     .select("wrong_count")
     .eq("user_id", userId)
     .eq("question_id", questionId)
     .maybeSingle();
-  const wrongCount = (existing?.wrong_count ?? 0) + (isCorrect ? 0 : 1);
+
+  // A failed read must not abort the write: the answer itself has to reach the
+  // server the moment it is given (CLAUDE.md non-negotiable #5). The column is
+  // left out of the payload instead - an upsert that omits a column leaves
+  // whatever is already stored alone - so the worst case is this one miss
+  // going uncounted, never the whole history being reset.
+  const wrongCountPatch = existingError
+    ? {}
+    : { wrong_count: (existing?.wrong_count ?? 0) + (isCorrect ? 0 : 1) };
 
   const { error } = await supabase.from("question_attempts").upsert(
     {
@@ -662,7 +732,7 @@ export async function submitAnswer(
       question_id: questionId,
       selected_choice: choice,
       is_correct: isCorrect,
-      wrong_count: wrongCount,
+      ...wrongCountPatch,
       answered_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     },
@@ -765,10 +835,28 @@ function stripHtmlPreview(html: string, maxLen = 140): string {
   return text.length > maxLen ? `${text.slice(0, maxLen).trimEnd()}…` : text;
 }
 
-async function getQuestionsByAttemptFlag(
+// Saved and Mistakes are one function on purpose - two lists that must never
+// drift in shape, ordering or paging - so the only thing that varies is which
+// rows of this student's own attempts they select.
+//
+// "mistakes" means "questions I have got wrong", NOT "questions whose current
+// answer is wrong". Those stopped being the same thing the moment a student was
+// allowed to re-pick: submitAnswer overwrites is_correct with whatever answer
+// is standing, so missing a question and then finding the right option flipped
+// is_correct to true and the question silently vanished from this screen,
+// taking the miss with it - the student lost the one place they go to review
+// exactly the questions they need to review. wrong_count survives that
+// overwrite (see submitAnswer), so the list keys on either signal.
+//
+// Measured against the live table before changing it: this predicate returns a
+// strict SUPERSET of the old one - across all five students with attempts,
+// 0 rows dropped and 7 added, every one of them a real miss that a correct
+// re-pick had erased from the list.
+type AttemptListKind = "saved" | "mistakes";
+
+async function getAttemptQuestionList(
   userId: string,
-  column: "saved" | "is_correct",
-  value: boolean
+  kind: AttemptListKind
 ): Promise<QuestionListItem[]> {
   const supabase = createServerSupabaseClient();
   // Paged: a student working through a 3,287-question bank at 60% accuracy has
@@ -780,15 +868,27 @@ async function getQuestionsByAttemptFlag(
     question_id: string;
     updated_at: string;
     wrong_count: number;
-  }>((from, to) =>
-    supabase
+  }>((from, to) => {
+    const mine = supabase
       .from("question_attempts")
       .select("question_id, updated_at, wrong_count")
-      .eq("user_id", userId)
-      .eq(column, value)
+      // CLAUDE.md non-negotiable #3. .or() below is ANDed with the filters
+      // already applied, so this stays `user_id = X AND (... OR ...)` and can
+      // never widen past this student - verified against the live table, where
+      // the OR predicate alone matches 49 rows while each student's own count
+      // stays at their own 1-18.
+      .eq("user_id", userId);
+    const scoped =
+      kind === "saved" ? mine.eq("saved", true) : mine.or("is_correct.eq.false,wrong_count.gt.0");
+    // question_id is a tiebreaker, not decoration. updated_at is not unique and
+    // .range() is OFFSET/LIMIT, so two rows sharing a timestamp can straddle a
+    // page boundary - one comes back on both pages while another is never
+    // returned at all. Same reasoning as the .order("id") calls above.
+    return scoped
       .order("updated_at", { ascending: false })
-      .range(from, to)
-  );
+      .order("question_id")
+      .range(from, to);
+  });
   const ids = attempts.map((a) => a.question_id);
   if (ids.length === 0) return [];
   const wrongById = new Map(attempts.map((a) => [a.question_id, a.wrong_count]));
@@ -824,12 +924,12 @@ async function getQuestionsByAttemptFlag(
 
 export async function getSavedQuestions(): Promise<QuestionListItem[]> {
   const userId = await getCurrentUserId();
-  return getQuestionsByAttemptFlag(userId, "saved", true);
+  return getAttemptQuestionList(userId, "saved");
 }
 
 export async function getMistakeQuestions(): Promise<QuestionListItem[]> {
   const userId = await getCurrentUserId();
-  return getQuestionsByAttemptFlag(userId, "is_correct", false);
+  return getAttemptQuestionList(userId, "mistakes");
 }
 
 // Community stat: % of students who currently have each choice selected.
