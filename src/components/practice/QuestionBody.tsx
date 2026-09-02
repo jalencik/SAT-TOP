@@ -43,6 +43,10 @@ export type HtmlBlock = "stimulus" | "stem";
 
 // Bluebook's divider stops well before either pane becomes unusable. Reset to
 // even on every question, which is also what the real app does.
+//
+// DEFAULT_SPLIT is the DEFAULT, not the only value: it is what the mock exam
+// and practice want (Bluebook opens even), and it stays the fallback for both.
+// Past Papers passes defaultSplitPercent instead - see that prop.
 const DEFAULT_SPLIT = 50;
 const MIN_SPLIT = 25;
 const MAX_SPLIT = 75;
@@ -67,6 +71,7 @@ export function QuestionBody({
   communityStats,
   renderHtml,
   splitResizable = false,
+  defaultSplitPercent = DEFAULT_SPLIT,
   notesPanel,
   children,
 }: {
@@ -122,6 +127,14 @@ export function QuestionBody({
   // Phase 10. Makes the R&W passage/question boundary draggable. Off unless
   // asked for, so the exam keeps its fixed even split.
   splitResizable?: boolean;
+  // Where the divider starts, as a percent of the row taken by the LEFT
+  // (passage) pane. Per-surface rather than one shared constant: the mock
+  // exam has to open exactly where Bluebook opens, so it must stay 50, but
+  // the Past Papers spec puts the passage on the majority of the width -
+  // those legacy papers are long prose passages, not the digital bank's
+  // short ones. Clamped to the same MIN/MAX the drag obeys, so a caller
+  // cannot start the divider somewhere it could never be dragged back to.
+  defaultSplitPercent?: number;
   // Rendered under the choices: practice's feedback, explanation and metadata.
   children?: ReactNode;
 }) {
@@ -150,7 +163,9 @@ export function QuestionBody({
   const isSplit = Boolean(question.stimulusHtml);
   const resizable = isSplit && splitResizable;
 
-  const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT);
+  const initialSplit = Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, defaultSplitPercent));
+
+  const [splitPercent, setSplitPercent] = useState(initialSplit);
   const [splitOwnerId, setSplitOwnerId] = useState(question.id);
   const splitRef = useRef<HTMLDivElement>(null);
 
@@ -165,7 +180,7 @@ export function QuestionBody({
   // react-hooks/set-state-in-effect exists to prevent.
   if (splitOwnerId !== question.id) {
     setSplitOwnerId(question.id);
-    setSplitPercent(DEFAULT_SPLIT);
+    setSplitPercent(initialSplit);
   }
 
   const dragTo = useCallback((clientX: number) => {
@@ -209,23 +224,29 @@ export function QuestionBody({
     [dragTo]
   );
 
-  const nudge = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home") return;
-    event.preventDefault();
-    // QuestionScreen has its own window-level ArrowLeft/ArrowRight listener
-    // for moving between questions, keyed off tag name - and this handle is a
-    // <div role="separator">, not a <button>, so it slips past that check.
-    // Without this, resizing the divider from the keyboard also flips to the
-    // next or previous question on every press.
-    event.stopPropagation();
-    if (event.key === "ArrowLeft") {
-      setSplitPercent((p) => Math.max(MIN_SPLIT, p - KEYBOARD_STEP));
-    } else if (event.key === "ArrowRight") {
-      setSplitPercent((p) => Math.min(MAX_SPLIT, p + KEYBOARD_STEP));
-    } else {
-      setSplitPercent(DEFAULT_SPLIT);
-    }
-  }, []);
+  const nudge = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home") return;
+      event.preventDefault();
+      // QuestionScreen has its own window-level ArrowLeft/ArrowRight listener
+      // for moving between questions, keyed off tag name - and this handle is a
+      // <div role="separator">, not a <button>, so it slips past that check.
+      // Without this, resizing the divider from the keyboard also flips to the
+      // next or previous question on every press.
+      event.stopPropagation();
+      if (event.key === "ArrowLeft") {
+        setSplitPercent((p) => Math.max(MIN_SPLIT, p - KEYBOARD_STEP));
+      } else if (event.key === "ArrowRight") {
+        setSplitPercent((p) => Math.min(MAX_SPLIT, p + KEYBOARD_STEP));
+      } else {
+        // Home resets to where THIS surface opens, not to a hardcoded 50 -
+        // otherwise Past Papers' Home key would snap the passage to a width
+        // the screen never starts at.
+        setSplitPercent(initialSplit);
+      }
+    },
+    [initialSplit]
+  );
 
   // One helper so the plain path and the annotated path can never drift apart.
   // `exam-selectable-text` is what gives the passage and the stem the text

@@ -126,8 +126,34 @@ export function PastPaperRunner({
   // inventing categories that do not exist in the source.
   const rawScore = questions.filter((q) => states[q.id]?.isCorrect).length;
 
+  // Same rule QuestionBody uses to decide whether to draw two panes at all
+  // (its `isSplit`): a question with a stimulus gets passage-left /
+  // question-right, one without stays a single column.
+  const isSplit = Boolean(question.stimulusHtml);
+
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-5">
+    // max-w-2xl (672px) was strangling the split reading layout. QuestionBody
+    // turns the two panes side by side at md (768px VIEWPORT, not a container
+    // query) - so on a desktop the panes did go horizontal, but inside this
+    // 672px shell, which left each of them about 336px wide. The passage came
+    // out as a column of two or three words per line. QuestionScreen and
+    // ExamScreen put no cap here at all for exactly this reason; Past Papers
+    // was the outlier.
+    //
+    // max-w-6xl (1152px) rather than no cap: the passage pane takes the
+    // majority of this width, and uncapped on an ultra-wide monitor that
+    // becomes a 1400px-plus line of prose, which reads worse than the
+    // too-narrow version. 1152px puts the passage at roughly 645px of text -
+    // about the 80 characters a line wants.
+    //
+    // Still max-w-2xl with no stimulus: a single-column question has nothing
+    // to fill the extra width with, and widening its card would only float a
+    // 672px text column inside a 1152px box.
+    <div
+      className={`mx-auto flex w-full flex-1 flex-col px-4 py-5 ${
+        isSplit ? "max-w-6xl" : "max-w-2xl"
+      }`}
+    >
       <div className="flex items-center justify-between gap-3">
         <BackLink href={backHref} label={backLabel} />
         <span className="text-xs text-text-3">
@@ -171,6 +197,12 @@ export function PastPaperRunner({
         <QuestionBody
           question={toRenderable(question, sectionKind)}
           splitResizable
+          // The passage takes the majority, per the Past Papers spec: these
+          // are the long 2017-2020 prose passages, and the student reads far
+          // more than they answer. The mock exam and practice keep the even
+          // Bluebook split - this is a per-surface prop, not a change to the
+          // shared default. Still draggable from here, 25% to 75%.
+          defaultSplitPercent={62}
           selectedChoice={state.selectedChoice}
           sprValue={question.choices ? "" : (state.selectedChoice ?? sprDraft)}
           eliminated={new Set()}
