@@ -757,10 +757,15 @@ export async function startOrResumeSession(mockId: string): Promise<string> {
       // to create a session at the same instant, both settle on the same one.
       .order("id")
       .limit(1),
+    // !inner joins through to the mock so an UNPUBLISHED one cannot be
+    // started. listMocks already filters on status, but that only hides the
+    // card - a student who kept a link to a draft mock, or who called this
+    // action directly, could still open it. Hidden UI is not authorization.
     supabase
       .from("mock_modules")
-      .select("id")
+      .select("id, mocks!inner(status)")
       .eq("mock_id", mockId)
+      .eq("mocks.status", "published")
       .eq("section", first.section)
       .eq("module_no", first.moduleNo)
       .eq("variant", "base")

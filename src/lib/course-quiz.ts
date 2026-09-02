@@ -17,6 +17,23 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 // a stateless request/response, not a database write, so there is nothing
 // here that needs a user_id-scoped read (CLAUDE.md non-negotiable #3 does
 // not apply - there is no stored user data to scope).
+//
+// WHY THESE READS ARE NOT BEHIND A SIGN-IN. A security audit flagged
+// getQuizForCourse and getQuizQuestions as having no identity check, which is
+// true. Requiring one would be the wrong fix: the owner's standing decision is
+// that courses stay open to everybody, so /courses and its lesson pages are
+// deliberately public and the quiz belongs to that page.
+//
+// The real exposure was different and is what is fixed here: neither read
+// checked whether the course was PUBLISHED, so a draft course's quiz was
+// readable by anyone who could guess or enumerate an id - unreleased teaching
+// material leaking before the owner had published it. Both reads now join
+// through to courses and require status = 'published'.
+//
+// Note what was NOT exposed, because it is the part that would have mattered
+// most: correct_choice_index is left out of getQuizQuestions' select entirely,
+// so no answer key was ever reachable. gradeQuizAttempt does require a signed-in
+// user, because it is the endpoint that hands the answer key back.
 
 export type CourseQuizSummary = {
   id: string;
@@ -50,10 +67,13 @@ type AnswerKeyRow = { id: string; correct_choice_index: number; sort_order: numb
 
 export async function getQuizForCourse(courseId: string): Promise<CourseQuizSummary | null> {
   const supabase = createServerSupabaseClient();
+  // !inner turns the embed into a join, so a quiz whose course is a draft is
+  // not returned at all rather than returned with an empty relation.
   const { data, error } = await supabase
     .from("course_quizzes")
-    .select("id, course_id, title")
+    .select("id, course_id, title, courses!inner(status)")
     .eq("course_id", courseId)
+    .eq("courses.status", "published")
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -63,13 +83,16 @@ export async function getQuizForCourse(courseId: string): Promise<CourseQuizSumm
 
 export async function getQuizQuestions(quizId: string): Promise<CourseQuizQuestionPublic[]> {
   const supabase = createServerSupabaseClient();
+  // Two levels of !inner: question -> quiz -> course. correct_choice_index is
+  // still deliberately absent from this select.
   const { data, error } = await supabase
     .from("course_quiz_questions")
-    .select("id, prompt, choices, sort_order")
+    .select("id, prompt, choices, sort_order, course_quizzes!inner(courses!inner(status))")
     .eq("quiz_id", quizId)
+    .eq("course_quizzes.courses.status", "published")
     .order("sort_order", { ascending: true });
   if (error) throw error;
-  return (data as PublicQuestionRow[]).map((row) => ({
+  return (data as unknown as PublicQuestionRow[]).map((row) => ({
     id: row.id,
     prompt: row.prompt,
     choices: row.choices,
@@ -91,14 +114,18 @@ export async function gradeQuizAttempt(
   if (!userId) throw new Error("Sign in to submit this quiz.");
 
   const supabase = createServerSupabaseClient();
+  // Same published constraint as the reads above. Without it, a signed-in
+  // student could submit against a draft course's quiz and get its answer key
+  // back in the graded result.
   const { data, error } = await supabase
     .from("course_quiz_questions")
-    .select("id, correct_choice_index, sort_order")
+    .select("id, correct_choice_index, sort_order, course_quizzes!inner(courses!inner(status))")
     .eq("quiz_id", quizId)
+    .eq("course_quizzes.courses.status", "published")
     .order("sort_order", { ascending: true });
   if (error) throw error;
 
-  const rows = data as AnswerKeyRow[];
+  const rows = data as unknown as AnswerKeyRow[];
   const results: QuizQuestionResult[] = rows.map((row) => {
     const selected = answers[row.id] ?? null;
     return {
