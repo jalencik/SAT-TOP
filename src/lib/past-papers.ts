@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { expandMfenced } from "@/lib/mathml";
@@ -58,6 +59,85 @@ export type PastPaperAttempt = {
   isCorrect: boolean | null;
 };
 
+// One row of the Past Papers list. Everything the card shows is computed
+// here, on the server, and handed over as data - PastPapersList.tsx is a
+// "use client" file and may only ever `import type` from this module, because
+// src/lib/supabase/server.ts holds the service-role key behind `server-only`
+// (CLAUDE.md non-negotiable #4).
+export type PastPaperListRow = PastPaperSectionWithPaper & {
+  // Minutes on the real paper SAT clock for what this card actually opens.
+  // See SECTION_CLOCK below for where the number comes from. 0 when the
+  // section has no questions yet, so the card can say "—" rather than lie.
+  durationMinutes: number;
+  // Which of this paper's units this is, and how many there are, so five
+  // Reading passages from the same sitting do not render as five identical
+  // "January 2017 / USA" cards. Derived from the order the sections appear
+  // in the source PDF (source_page_start), not from parsing the id slug.
+  unitIndex: number;
+  unitCount: number;
+  // Mean of every student-reported composite for this PAPER (not this
+  // section - a composite score belongs to a whole sitting). null when
+  // nobody has reported one; the card must then say so, never show a
+  // placeholder number (CLAUDE.md "Never hardcode student statistics").
+  averageScore: number | null;
+  scoreCount: number;
+  // This student's own reported score for the paper, or null.
+  myScore: number | null;
+  // A Server Action, already bound to this row's paper id, handed down as a
+  // prop. Two reasons it is bound here rather than exported for the client to
+  // call with an id: a "use client" file cannot import a VALUE out of this
+  // module at all (see the type comment above), and a client that is never
+  // told the paper id cannot post a score against somebody else's paper. Next
+  // encrypts bound arguments, so the id cannot be tampered with in transit.
+  saveScore: (score: number) => Promise<SavePastPaperScoreResult>;
+};
+
+export type SavePastPaperScoreResult = { ok: true } | { ok: false; message: string };
+
+// The composite scale of the paper SAT. Mirrors the `check (score between 400
+// and 1600)` on past_paper_scores - the database is the real gate, this is so
+// a student gets a sentence instead of a 500.
+const MIN_SCORE = 400;
+const MAX_SCORE = 1600;
+
+// PAPER SAT SECTION TIMING.
+//
+// The 2016-2021 paper SAT's section timings are fixed and published - they are
+// identical on every sitting, so there is nothing per-paper to store and no
+// column to add:
+//
+//   Reading               65 min / 52 questions
+//   Writing and Language  35 min / 44 questions
+//   Math (no calculator)  25 min / 20 questions
+//   Math (calculator)     55 min / 38 questions
+//
+// What this app stores is not those four tests, though. Measured against the
+// live tables on 2026-09-03:
+//   - a 'math' section holds 58 questions, i.e. 20 + 38 - BOTH math tests as
+//     one unit, so its whole clock is 25 + 55 = 80 minutes.
+//   - an 'rw' section holds 10-11 questions, i.e. ONE Reading passage, not the
+//     65-minute Reading test (a sitting has up to five of them). Writing and
+//     Language is not imported at all, which is why its 35 minutes never
+//     appear anywhere here.
+//
+// So the honest number for a card is that section's share of its test's clock,
+// not the whole test's clock: a student opening one passage is not sitting a
+// 65-minute Reading test. Deriving it from the question count rather than
+// hard-coding a figure per section also means a part-imported section reports
+// a shorter time instead of overstating it.
+const SECTION_CLOCK: Record<PastPaperSectionKind, { minutes: number; questions: number }> = {
+  math: { minutes: 25 + 55, questions: 20 + 38 },
+  rw: { minutes: 65, questions: 52 },
+};
+
+function sectionDurationMinutes(section: PastPaperSectionKind, questionCount: number): number {
+  if (questionCount <= 0) return 0;
+  const clock = SECTION_CLOCK[section];
+  // Never round down to zero - a one-question section is still worth a minute,
+  // and "0 min" on a card reads as broken rather than as short.
+  return Math.max(1, Math.round((clock.minutes * questionCount) / clock.questions));
+}
+
 const PAPER_COLUMNS = "id, year, month, region, title";
 const SECTION_COLUMNS = "id, past_paper_id, section, source_page_start, source_page_end";
 
@@ -77,11 +157,120 @@ function mapPaper(row: {
   };
 }
 
+type SupabaseServerClient = ReturnType<typeof createServerSupabaseClient>;
+
+type ScoreSummary = { average: number; count: number };
+
+// THE ONE READ IN THIS FILE THAT IS NOT SCOPED TO THE SIGNED-IN STUDENT, and
+// it cannot be: the card shows what everybody who sat this paper scored, which
+// is by definition other people's rows (CLAUDE.md non-negotiable #3 exists to
+// stop one student reading another's work - this reads no student's work).
+// Kept as narrow as an average can be: only past_paper_id and score are
+// selected, never user_id, so nothing identifying leaves the database and no
+// individual score can be attributed to anybody.
+//
+// Averaged in JS rather than in Postgres because there are six papers and, at
+// the time of writing, zero score rows. If this ever becomes thousands of rows
+// per paper, replace it with a Postgres aggregate (a view or an RPC) - the
+// shape of what this returns should not have to change.
+async function readPaperScoreAverages(
+  supabase: SupabaseServerClient,
+  paperIds: string[]
+): Promise<Map<string, ScoreSummary>> {
+  const { data, error } = await supabase
+    .from("past_paper_scores")
+    .select("past_paper_id, score")
+    .in("past_paper_id", paperIds);
+  if (error) throw error;
+
+  const totals = new Map<string, { sum: number; count: number }>();
+  for (const row of data ?? []) {
+    const acc = totals.get(row.past_paper_id) ?? { sum: 0, count: 0 };
+    acc.sum += row.score;
+    acc.count += 1;
+    totals.set(row.past_paper_id, acc);
+  }
+
+  const summaries = new Map<string, ScoreSummary>();
+  for (const [paperId, acc] of totals) {
+    summaries.set(paperId, { average: Math.round(acc.sum / acc.count), count: acc.count });
+  }
+  return summaries;
+}
+
+// This student's own reported scores. Scoped by user_id, unlike the average
+// above, because this one IS user data.
+async function readMyPaperScores(
+  supabase: SupabaseServerClient,
+  paperIds: string[]
+): Promise<Map<string, number>> {
+  const userId = await getCurrentUserId();
+  const { data, error } = await supabase
+    .from("past_paper_scores")
+    .select("past_paper_id, score")
+    .eq("user_id", userId)
+    .in("past_paper_id", paperIds);
+  if (error) throw error;
+  return new Map((data ?? []).map((row) => [row.past_paper_id, row.score]));
+}
+
+// The student's own composite for one whole paper, reported by hand after they
+// have sat it. One row per student per paper (unique constraint on
+// past_paper_scores), so a correction REPLACES their previous number instead
+// of adding a second one and skewing the average - somebody who types 12000
+// for 1200 has to be able to fix it.
+//
+// Inline "use server" rather than a "use server" file: this module also
+// exports types and the synchronous formatSectionLabel(), and a "use server"
+// file may only export async functions. Verified that the inline form is
+// hoisted and registered as a server reference on the React server layer, and
+// that the same source is a hard compile error if it ever reaches the client
+// layer - which is the guarantee that stops this file's service-role Supabase
+// client following it into the browser.
+export async function savePastPaperScore(
+  pastPaperId: string,
+  score: number
+): Promise<SavePastPaperScoreResult> {
+  "use server";
+  // A server action is a public endpoint, so identity is established here and
+  // never taken from the caller (same rule as submitPastPaperAnswer).
+  const userId = await getCurrentUserId();
+
+  // Validated here as well as by the database's own check constraint. The
+  // constraint is the guarantee; this is so a rejection comes back as a
+  // sentence the student can act on instead of a thrown Postgres error.
+  if (!Number.isInteger(score) || score < MIN_SCORE || score > MAX_SCORE) {
+    return { ok: false, message: `Enter a whole score between ${MIN_SCORE} and ${MAX_SCORE}.` };
+  }
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("past_paper_scores").upsert(
+    {
+      user_id: userId,
+      past_paper_id: pastPaperId,
+      score,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,past_paper_id" }
+  );
+  if (error) {
+    // Returned, not thrown: the card has a real failure state to show, and a
+    // student on a flaky Uzbek mobile connection sees "try again" instead of
+    // an error page that loses the number they just typed.
+    return { ok: false, message: "Could not save your score. Check your connection and try again." };
+  }
+
+  // Every other card for the same sitting shows the same average, so the whole
+  // list has to be rebuilt, not just the card that was edited.
+  revalidatePath("/app/past-papers");
+  return { ok: true };
+}
+
 // Every section a student can open, grouped by the paper it belongs to,
 // newest first - most students want the most recent sitting.
 export async function listPastPaperSections(
   subject: PastPaperSectionKind
-): Promise<PastPaperSectionWithPaper[]> {
+): Promise<PastPaperListRow[]> {
   const supabase = createServerSupabaseClient();
   const { data: sections, error: sectionError } = await supabase
     .from("past_paper_sections")
@@ -111,7 +300,14 @@ export async function listPastPaperSections(
     countBySection.set(row.section_id, (countBySection.get(row.section_id) ?? 0) + 1);
   }
 
-  return sections
+  // Both reads hit the same table; issued together so the list costs one
+  // round trip's worth of latency rather than two.
+  const [averages, myScores] = await Promise.all([
+    readPaperScoreAverages(supabase, paperIds),
+    readMyPaperScores(supabase, paperIds),
+  ]);
+
+  const ordered = sections
     .map((s) => {
       const paper = paperById.get(s.past_paper_id);
       if (!paper) return null;
@@ -126,7 +322,37 @@ export async function listPastPaperSections(
       };
     })
     .filter((s): s is PastPaperSectionWithPaper => s !== null)
-    .sort((a, b) => b.paper.year - a.paper.year || b.paper.month - a.paper.month);
+    // source_page_start breaks the tie so a paper's five Reading passages come
+    // out in the order they appear in the exam, not in whatever order Postgres
+    // happened to return them.
+    .sort(
+      (a, b) =>
+        b.paper.year - a.paper.year ||
+        b.paper.month - a.paper.month ||
+        a.sourcePageStart - b.sourcePageStart
+    );
+
+  const unitsPerPaper = new Map<string, number>();
+  for (const s of ordered) {
+    unitsPerPaper.set(s.pastPaperId, (unitsPerPaper.get(s.pastPaperId) ?? 0) + 1);
+  }
+  const seenPerPaper = new Map<string, number>();
+
+  return ordered.map((s) => {
+    const unitIndex = (seenPerPaper.get(s.pastPaperId) ?? 0) + 1;
+    seenPerPaper.set(s.pastPaperId, unitIndex);
+    const summary = averages.get(s.pastPaperId);
+    return {
+      ...s,
+      durationMinutes: sectionDurationMinutes(s.section, s.questionCount),
+      unitIndex,
+      unitCount: unitsPerPaper.get(s.pastPaperId) ?? 1,
+      averageScore: summary?.average ?? null,
+      scoreCount: summary?.count ?? 0,
+      myScore: myScores.get(s.pastPaperId) ?? null,
+      saveScore: savePastPaperScore.bind(null, s.pastPaperId),
+    };
+  });
 }
 
 export async function getSectionWithPaper(
