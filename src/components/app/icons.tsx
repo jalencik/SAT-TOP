@@ -236,6 +236,20 @@ export function CheckIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+// "Close the mock" in the exam's overflow menu. The owner asked for a door
+// specifically - his words, "to show the symbol of leaving" - so this is a
+// door panel with its handle plus an arrow going out through the opening,
+// rather than the plain arrow the app already uses for "back".
+export function DoorIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12.5 21H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6.5" />
+      <circle cx="10.5" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <path d="M15 12h6M18 9l3 3-3 3" />
+    </svg>
+  );
+}
+
 export function MountainIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>

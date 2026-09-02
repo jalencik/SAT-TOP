@@ -66,7 +66,21 @@ export default async function MocksPage() {
                 ? "Resume"
                 : done
                   ? "Take again"
-                  : "Start exam";
+                  : "Start the mock";
+            // A mock the student has never opened has no session, so the badge
+            // below used to render nothing at all for it - the one state that
+            // most needed a line of text was the only state without one, and
+            // the owner read the resulting blank card as the app telling him
+            // the mock was "not in progress". It now carries the invitation in
+            // his own words, in yellow, so an untouched mock is the thing that
+            // catches the eye on this screen.
+            const badge = ejected
+              ? { label: "Ended - focus mode", tone: "text-red" }
+              : mock.sessionStatus === "in_progress"
+                ? { label: "In progress", tone: "text-blue" }
+                : mock.sessionStatus
+                  ? { label: STATUS_LABEL[mock.sessionStatus], tone: "text-green" }
+                  : { label: "Start the mock", tone: "text-yellow" };
             return (
               <li
                 key={mock.id}
@@ -79,15 +93,7 @@ export default async function MocksPage() {
                   </div>
                   <p className="mt-2 font-heading text-base text-text">{mock.title}</p>
                   <p className="mt-1 text-xs text-text-3">98 questions · 2h 14m</p>
-                  {mock.sessionStatus && (
-                    <p
-                      className={`mt-1 text-xs font-medium ${
-                        ejected ? "text-red" : mock.sessionStatus === "in_progress" ? "text-blue" : "text-green"
-                      }`}
-                    >
-                      {ejected ? "Ended - focus mode" : STATUS_LABEL[mock.sessionStatus]}
-                    </p>
-                  )}
+                  <p className={`mt-1 text-xs font-medium ${badge.tone}`}>{badge.label}</p>
                 </div>
                 <form action={openMock}>
                   <input type="hidden" name="mockId" value={mock.id} />

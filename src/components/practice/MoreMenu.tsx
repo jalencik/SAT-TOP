@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTheme } from "@/components/app/ThemeToggle";
-import { SunIcon, MoonIcon, BugIcon } from "@/components/app/icons";
+import { SunIcon, MoonIcon, BugIcon, ArrowLeftIcon, DoorIcon } from "@/components/app/icons";
 import { MagnifierIcon } from "@/components/practice/exam-icons";
 
 // The exam surface's overflow menu. Practice keeps EXACTLY three entries
@@ -16,6 +16,14 @@ import { MagnifierIcon } from "@/components/practice/exam-icons";
 // the instant a module starts with no way to turn it off, so a menu row that
 // looks like a toggle would be a lie. Mock's menu is two entries, not three.
 //
+// Round 3: the mock also passes onContinueLater and onCloseMock, the owner's
+// two named additions to the exam menu. They are optional props rather than
+// entries practice gets too - practice has no session to leave, it is one
+// question at a time inside the normal app shell with the sidebar still
+// there, so both rows would be dead weight on that screen. What each one
+// actually does to the exam session lives in ExamScreen.tsx; this file only
+// draws the rows.
+//
 // The theme row calls the app's existing theme store (useTheme in
 // ThemeToggle.tsx), which writes <html data-theme> and localStorage. It is not
 // a second theme system; every other toggle in the app sees this one flip.
@@ -25,6 +33,8 @@ export function MoreMenu({
   onToggleFocusMode,
   onBugReport,
   hideFocusModeToggle = false,
+  onContinueLater,
+  onCloseMock,
 }: {
   // Optional now - only practice's toggle-based focus mode has state to hand
   // in here. The mock exam omits both and sets hideFocusModeToggle instead.
@@ -32,6 +42,10 @@ export function MoreMenu({
   onToggleFocusMode?: () => void;
   onBugReport: () => void;
   hideFocusModeToggle?: boolean;
+  // Mock exam only - see the header comment. Each row appears only if its
+  // handler is passed.
+  onContinueLater?: () => void;
+  onCloseMock?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useTheme();
@@ -99,6 +113,32 @@ export function MoreMenu({
             label="Bug report"
             onClick={() => run(onBugReport)}
           />
+
+          {/* The two ways out, fenced off by a rule so a thumb reaching for
+              the theme row on a 375px phone does not land on one of them.
+              Deliberately NOT a clock or a pause glyph: the module's clock
+              keeps running after either of these (mock-session.ts owns it and
+              nothing in this app can pause it), and the stopwatch is already
+              the countdown's own icon in the bar above. An arrow back to the
+              mock list and a door out of the exam say what actually happens. */}
+          {(onContinueLater || onCloseMock) && (
+            <div className="mt-1 border-t border-divider pt-1">
+              {onContinueLater && (
+                <MenuItem
+                  icon={<ArrowLeftIcon className="h-4 w-4" />}
+                  label="Continue later"
+                  onClick={() => run(onContinueLater)}
+                />
+              )}
+              {onCloseMock && (
+                <MenuItem
+                  icon={<DoorIcon className="h-4 w-4" />}
+                  label="Close the mock"
+                  onClick={() => run(onCloseMock)}
+                />
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

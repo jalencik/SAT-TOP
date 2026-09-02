@@ -15,7 +15,21 @@
 // on its own - position and progress are already spoken by the pill beside
 // it, not by counting coloured dashes.
 
-const DASH_COLOURS = ["bg-blue", "bg-green", "bg-orange"];
+// Round 3: these were bg-blue / bg-green / bg-orange, and the owner's report
+// was that the strip's colours "do not match with the background" - a
+// saturated red-orange, a mint green and a blue repeating three times a
+// second across a #0A0C10 canvas whose only other accents are the timer and
+// one yellow logo. It read as a decoration competing with the question.
+//
+// The information content is unchanged because there is none to lose: this
+// component still takes nothing but a count (see the header comment), so the
+// three colours never meant answered/current/unanswered - they were purely
+// the repeating cadence of Bluebook's segmented rule. That cadence is kept,
+// now built from the chrome tokens the exam's own borders use: two dashes at
+// divider weight, every third one at input-border weight. The strip still
+// reads as "N segments", from the same family as the rule under the top bar,
+// and no longer looks like a status nobody can decode.
+const DASH_COLOURS = ["bg-divider", "bg-divider", "bg-input-border"];
 
 export function ExamProgressDashes({ total }: { total: number }) {
   if (total < 1) return null;

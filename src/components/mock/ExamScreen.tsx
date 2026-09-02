@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   getExamState,
   startCurrentModule,
@@ -151,7 +152,20 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // nothing ever sets this back to false. See registerDeparture for what it
   // does and does not do to the session on the server.
   const [terminated, setTerminated] = useState(false);
+  // The owner's two new overflow-menu rows: "Continue later" and "Close the
+  // mock". Which one was picked decides where the student lands, nothing
+  // else - see leaveExam below. null means neither dialog is open.
+  const [leavePrompt, setLeavePrompt] = useState<null | "later" | "close">(null);
+  // Set for the whole of a deliberate exit so registerDeparture ignores it.
+  // Leaving has to drop fullscreen first, and that fires fullscreenchange -
+  // the exact event focus mode counts as an interruption. Without this flag
+  // the app would hand the student a way out of the exam and then punish
+  // them with a strike for taking it (a third one would end the module at
+  // zero). A ref, not state, because the fullscreenchange listener has to see
+  // the new value in the same tick it is set, before any re-render.
+  const leavingRef = useRef(false);
 
+  const router = useRouter();
   const { status, enqueue, flush } = useExamAutosave(state.sessionId);
 
   const activeModule = state.module;
@@ -251,6 +265,42 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     }
   }, [busy, terminated, flush, state.sessionId]);
 
+  // Walking out of a live module, on purpose, from the overflow menu.
+  //
+  // No server action is involved and none needs to be written. Leaving is
+  // already what the session model calls "still in_progress": mock-session.ts
+  // has getExamState, startCurrentModule, saveExamAnswer, setExamMarked,
+  // submitCurrentModule and terminateModuleForViolations, and every one of
+  // them except the last two leaves the row exactly as it is. So the session
+  // the student walks away from is picked straight back up by
+  // startOrResumeSession, which returns the same session id - the mocks list
+  // says "Resume" and the exam reopens on the first unanswered question. The
+  // awaiting_start screen has offered the same escape as a plain link
+  // ("Leave for now") since Wave 2; this is that, made reachable from inside
+  // a running module, which is where the owner asked for it.
+  //
+  // What it must NOT do is pretend the clock stopped. It does not: expires_at
+  // was stamped by the server when the module started, and reconcile() closes
+  // the module on the next read once that time passes, whether or not anyone
+  // is looking at the screen. Both menu rows therefore go through the
+  // confirmation dialog below, which says so in as many words.
+  //
+  // Order matters here: flush queued answers first (same reason
+  // finishModule does it - an answer given seconds ago must not be sitting in
+  // the queue when the tab goes), then drop fullscreen, then navigate. Doing
+  // it the other way round would leave the mocks list rendering fullscreen.
+  const leaveExam = useCallback(
+    async (destination: string) => {
+      leavingRef.current = true;
+      await flush();
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.().catch(() => {});
+      }
+      router.push(destination);
+    },
+    [flush, router]
+  );
+
   // A new module means a fresh set of questions, answers and eliminations.
   const seededSeqRef = useRef(moduleSeq);
   useEffect(() => {
@@ -331,6 +381,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // were already saved to the server the instant they were picked (CLAUDE.md
   // #5 - unrelated to this call, already done before any of this runs).
   const registerDeparture = useCallback(() => {
+    // A deliberate exit through the menu is not an interruption - see
+    // leavingRef's own comment for why this has to be checked here.
+    if (leavingRef.current) return;
     if (awayRef.current) return;
     awayRef.current = true;
     strikeCountRef.current += 1;
@@ -568,7 +621,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // typed into the bug report textarea could also move the exam behind it,
     // and a keypress landing behind the strike overlay could still pick an
     // answer and save it after the module was supposed to be over.
-    if (bugOpen || navOpen || strikeWarningVisible || terminated) return;
+    if (bugOpen || navOpen || strikeWarningVisible || terminated || leavePrompt) return;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       // A keystroke typed into the calculator or the reference sheet belongs to
@@ -602,7 +655,19 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.phase, view, index, current, goTo, pick, bugOpen, navOpen, strikeWarningVisible, terminated]);
+  }, [
+    state.phase,
+    view,
+    index,
+    current,
+    goTo,
+    pick,
+    bugOpen,
+    navOpen,
+    strikeWarningVisible,
+    terminated,
+    leavePrompt,
+  ]);
 
   // ----------------------------------------------------------------- screens
 
@@ -798,7 +863,12 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                 module is live (see the "complete"/"awaiting_start" returns
                 above), and focus mode has no "off" state here to key off. */}
             <BatteryIndicator />
-            <MoreMenu hideFocusModeToggle onBugReport={() => setBugOpen(true)} />
+            <MoreMenu
+              hideFocusModeToggle
+              onBugReport={() => setBugOpen(true)}
+              onContinueLater={() => setLeavePrompt("later")}
+              onCloseMock={() => setLeavePrompt("close")}
+            />
           </div>
         </div>
       </div>
@@ -930,6 +1000,20 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
 
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
 
+      {/* Sits below the strike overlay's z-[70] on purpose: if a third
+          interruption lands while this dialog is open, the module is over and
+          that message has to be the one on screen. */}
+      {leavePrompt && (
+        <LeaveExamDialog
+          kind={leavePrompt}
+          onCancel={() => setLeavePrompt(null)}
+          onConfirm={() => {
+            setLeavePrompt(null);
+            void leaveExam(leavePrompt === "later" ? "/app/mocks" : "/app");
+          }}
+        />
+      )}
+
       {/* Last child on purpose: within this container's own stacking context
           (fixed + z-50), later DOM order plus a higher z-index wins over
           every sibling above - the calculator/reference panels (z-30), the
@@ -949,6 +1033,65 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
 // renders its own container instead, so it can carry the focus-mode ref.
 function Shell({ children }: { children: React.ReactNode }) {
   return <div className="fixed inset-0 z-50 flex flex-col bg-canvas">{children}</div>;
+}
+
+// The confirmation behind both new menu rows. It exists for one sentence:
+// the clock does not stop. "Continue later" is the kind of label a student
+// reads as "pause" - it is not, and finding that out by coming back to a
+// module the server already timed out would be the worst possible way to
+// learn it. The two kinds differ only in wording and in where the student
+// lands (the mock list vs. the app home); neither ends the module, neither
+// records a violation, and both leave the attempt resumable.
+function LeaveExamDialog({
+  kind,
+  onCancel,
+  onConfirm,
+}: {
+  kind: "later" | "close";
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const later = kind === "later";
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="leave-exam-heading"
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
+    >
+      <p id="leave-exam-heading" className="font-heading text-xl text-text">
+        {later ? "Continue later?" : "Close the mock?"}
+      </p>
+      <p className="max-w-sm text-sm text-text-2">
+        Every answer you have given is already saved, and this attempt stays open - it will say
+        Resume on the mock list and reopen on your first unanswered question.
+      </p>
+      <p className="max-w-sm text-sm text-red">
+        This module&apos;s clock keeps running while you are away. It does not pause. If it runs out
+        before you come back, the module is closed and scored as it stands.
+      </p>
+      {/* Stacked, not side by side: at 375px two 44px buttons in a row leave
+          no room for labels this long. Staying is the outlined one - the
+          student is one tap from losing exam time, so the button that costs
+          them nothing should not be the loud one. */}
+      <div className="mt-2 flex w-full max-w-xs flex-col gap-2">
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+        >
+          {later ? "Leave and continue later" : "Close the mock"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex min-h-11 items-center justify-center rounded-[2px] border border-divider px-6 text-sm text-text-2 hover:text-text"
+        >
+          Stay in the exam
+        </button>
+      </div>
+    </div>
+  );
 }
 
 // The mandatory 3-strike warning (owner's own words: black screen, "!!!",
