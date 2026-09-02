@@ -6,6 +6,7 @@ import { getAnnotations, type Annotation } from "@/lib/annotations";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import { expandMfenced } from "@/lib/mathml";
 import type { Section } from "@/lib/practice";
 
 export type Choice = { label: string; html: string };
@@ -573,11 +574,16 @@ export async function getQuestionWithAttempt(
       skill: q.skill,
       difficulty: q.difficulty,
       questionType: q.question_type,
-      stimulusHtml: q.stimulus_html,
-      stemHtml: q.stem_html,
-      choices: q.choices,
+      // expandMfenced on the way out, never in the database. A quarter of
+      // this bank uses <mfenced>, which browsers no longer render at all, so
+      // "f(x)" reached the student as "fx" and an absolute value vanished
+      // entirely - a different equation from the one being graded. CLAUDE.md
+      // #8: fix the renderer, not the question data. See src/lib/mathml.ts.
+      stimulusHtml: expandMfenced(q.stimulus_html),
+      stemHtml: expandMfenced(q.stem_html),
+      choices: (q.choices as Choice[] | null)?.map((c) => ({ ...c, html: expandMfenced(c.html) })) ?? null,
       correctAnswer: q.correct_answer,
-      rationaleHtml: q.rationale_html,
+      rationaleHtml: expandMfenced(q.rationale_html),
     },
     attempt: {
       selectedChoice: a?.selected_choice ?? null,

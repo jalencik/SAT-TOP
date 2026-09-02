@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { expandMfenced } from "@/lib/mathml";
 
 // Phase 7 schema (supabase/migrations/20260805210000_create_past_paper_tables.sql),
 // read-only helpers. Deliberately separate from src/lib/practice-session.ts's
@@ -177,11 +178,18 @@ export async function getSectionQuestions(sectionId: string): Promise<PastPaperQ
     id: q.id,
     sectionId: q.section_id,
     position: q.position,
-    stimulusHtml: q.stimulus_html,
-    stemHtml: q.stem_html,
-    choices: q.choices,
+    // Same <mfenced> repair the question bank does - see src/lib/mathml.ts.
+    // Applied here too because this table is loaded from the same College
+    // Board exports and carries the same markup, and a paper question showing
+    // "fx" where it means "f(x)" is wrong for identical reasons.
+    stimulusHtml: expandMfenced(q.stimulus_html),
+    stemHtml: expandMfenced(q.stem_html),
+    choices: (q.choices as { label: string; html: string }[] | null)?.map((c) => ({
+      ...c,
+      html: expandMfenced(c.html),
+    })) ?? null,
     correctAnswer: q.correct_answer,
-    rationaleHtml: q.rationale_html,
+    rationaleHtml: expandMfenced(q.rationale_html),
   }));
 }
 
