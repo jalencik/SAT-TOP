@@ -6,9 +6,9 @@ import { PerformanceIcon } from "@/components/app/icons";
 // count of what actually happened, nothing invented on top of it.
 //
 // Above it, an ESTIMATED scaled score: see src/lib/score-estimate.ts for
-// exactly what that estimate is built on (an official College Board
-// raw-score-range table, applied by percent and narrowed using this app's
-// real Module 2 routing data) and where it is only an approximation. The
+// exactly what that estimate is built on (an ability fitted to the specific
+// items the student saw, then equated onto an official College Board
+// raw-to-scale table) and where it is only an approximation. The
 // full methodology used to be a permanent paragraph on this screen; the
 // owner's feedback from live student testing was that nobody reads it and
 // it undercuts the "be certain" read they want at a glance. It still exists
@@ -135,10 +135,24 @@ export function ExamResults({
               How is this estimated?
             </summary>
             <p className="mt-1 text-xs text-text-3">
-              Built from your raw score against an official College Board raw-to-scale table, narrowed by which
-              Module 2 difficulty you were routed to. College Board has never published the real digital SAT
-              formula, so this is not an official score - treat it as a guide, not a guarantee.
+              It works out the ability level your answers imply, question by question, so a harder Module 2
+              counts for more than an easier one - then converts that onto an official College Board
+              raw-to-scale table. College Board has never published the real digital SAT formula, so this is
+              not an official score: treat it as a guide, not a guarantee.
             </p>
+            {/* The self-improving part, said plainly. Every question a student
+                answers anywhere on the platform sharpens the difficulty this
+                model uses, so this number climbs on its own and the estimate
+                gets closer to the real thing without anyone changing a line.
+                Only shown once some of it is calibrated - "0 of 98" on an
+                empty platform reads as a fault rather than as a beginning. */}
+            {estimate.calibratedItems > 0 && (
+              <p className="mt-1.5 text-xs text-text-3">
+                {estimate.calibratedItems} of {estimate.totalItems} questions on this exam now have their
+                difficulty measured from real student results rather than their published label. That share
+                grows as more students practise, and the estimate gets sharper with it.
+              </p>
+            )}
           </details>
         </div>
       )}
