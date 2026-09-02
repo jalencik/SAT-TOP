@@ -4,6 +4,13 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import {
+  estimateScore,
+  type Difficulty,
+  type ItemResponse,
+  type ItemStat,
+  type ScoreEstimate,
+} from "@/lib/score-estimate";
 
 // The mock exam session runtime. Everything the exam does to the database
 // happens in this file, on the server, so there is one place to look when a
@@ -79,6 +86,13 @@ export type ExamState = {
   module: ExamModule | null;
   answers: ExamAnswer[];
   finished: FinishedModule[];
+  // Computed on the server, for a finished attempt only. It used to be worked
+  // out in the results component from raw scores alone; the estimate now needs
+  // per-item difficulty calibrated against real student responses, which is a
+  // database read and cannot happen in a component that also renders in the
+  // browser. Null while an attempt is still running, and null whenever the
+  // estimate declines to guess - see estimateScore.
+  scoreEstimate: ScoreEstimate | null;
 };
 
 export type SaveResult = { saved: boolean; reason?: "module_closed" | "not_in_module" };
@@ -477,6 +491,80 @@ async function reconcile(supabase: Supa, session: SessionRow): Promise<SessionRo
 
 // The single read path for the exam screen. Everything the client knows about
 // the session comes from here, already reconciled.
+// Everything the score estimate needs that raw scores alone cannot supply:
+// which questions were on the exam, whether each was answered correctly, how
+// hard each one is labelled, and how students on this platform have actually
+// performed on it.
+//
+// Only called for a FINISHED attempt, from the results screen, where three
+// extra reads cost nothing anyone is waiting on. Every question in the
+// submitted modules is included, answered or not - an unanswered question is
+// scored as wrong on the real test, and dropping it would quietly shorten the
+// exam and flatter the ability fit.
+async function readScoreInputs(
+  supabase: Supa,
+  sessionId: string,
+  sessionModules: SessionModuleRow[],
+  finished: FinishedModule[]
+): Promise<ScoreEstimate | null> {
+  const submittedModuleIds = sessionModules.filter((m) => m.submitted_at !== null).map((m) => m.mock_module_id);
+  if (submittedModuleIds.length === 0) return null;
+
+  const questionRows = await fetchAllRows<{ question_id: string }>((from, to) =>
+    supabase.from("mock_questions").select("question_id").in("mock_module_id", submittedModuleIds).range(from, to)
+  );
+  const questionIds = [...new Set(questionRows.map((r) => r.question_id))];
+  if (questionIds.length === 0) return null;
+
+  const [meta, answered, statRows] = await Promise.all([
+    fetchAllRows<{
+      id: string;
+      section: ExamSection;
+      difficulty: Difficulty;
+      question_type: "mcq" | "spr";
+      correct_answer: string;
+    }>((from, to) =>
+      supabase
+        .from("questions")
+        .select("id, section, difficulty, question_type, correct_answer")
+        .in("id", questionIds)
+        .range(from, to)
+    ),
+    // Filtered by session, and the session was already proved to belong to the
+    // signed-in user by readSession before this runs.
+    fetchAllRows<{ question_id: string; choice: string | null }>((from, to) =>
+      supabase.from("mock_answers").select("question_id, choice").eq("session_id", sessionId).range(from, to)
+    ),
+    // Aggregate item statistics. This is the self-improving input: it returns
+    // nothing for a question fewer than five students have answered, and the
+    // estimate falls back to that question's published difficulty label.
+    supabase.rpc("question_item_stats", { p_question_ids: questionIds }),
+  ]);
+
+  const choiceByQuestion = new Map(answered.map((a) => [a.question_id, a.choice]));
+
+  const responses: ItemResponse[] = meta.map((q) => {
+    const choice = choiceByQuestion.get(q.id) ?? null;
+    return {
+      questionId: q.id,
+      section: q.section,
+      difficulty: q.difficulty,
+      // Graded exactly the way the module was graded when it was submitted.
+      correct: choice !== null && isAnswerCorrect(q.question_type, choice, q.correct_answer),
+    };
+  });
+
+  const stats = new Map<string, ItemStat>();
+  // A failed stats read is not a failed exam. The estimate is designed to run
+  // on labels alone, so losing calibration makes it less precise and nothing
+  // worse - far better than showing a student no score because an optional
+  // aggregate query fell over.
+  const rows = (statRows.data ?? []) as { question_id: string; attempts: number; correct: number }[];
+  for (const row of rows) stats.set(row.question_id, { attempts: row.attempts, correct: row.correct });
+
+  return estimateScore(finished, responses, stats);
+}
+
 export async function getExamState(sessionId: string): Promise<ExamState> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -560,6 +648,11 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
   const phase: ExamPhase =
     session.status !== "in_progress" ? "complete" : session.expires_at ? "live" : "awaiting_start";
 
+  // Only for a finished attempt - there is nothing to estimate mid-exam, and a
+  // running module must not pay for three extra reads.
+  const scoreEstimate =
+    phase === "complete" ? await readScoreInputs(supabase, session.id, sessionModules, finished) : null;
+
   return {
     sessionId: session.id,
     mockTitle: (mock as { title: string }).title,
@@ -570,6 +663,7 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
     module: live,
     answers,
     finished,
+    scoreEstimate,
   };
 }
 

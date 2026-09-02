@@ -755,7 +755,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           </p>
 
           <div className="mt-6">
-            <ExamResults finished={state.finished} />
+            <ExamResults finished={state.finished} estimate={state.scoreEstimate} />
           </div>
 
           <p className="mt-6 max-w-sm text-center text-xs text-text-3">

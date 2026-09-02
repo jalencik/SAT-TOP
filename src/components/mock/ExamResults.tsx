@@ -1,5 +1,5 @@
 import type { FinishedModule } from "@/lib/mock-session";
-import { estimateScore, scoreTier, type SectionScoreEstimate, type ScoreTier } from "@/lib/score-estimate";
+import { scoreTier, type ScoreEstimate, type SectionScoreEstimate, type ScoreTier } from "@/lib/score-estimate";
 import { PerformanceIcon } from "@/components/app/icons";
 
 // Raw score stays the primary, unambiguous number below the estimate - a
@@ -79,12 +79,21 @@ function TierBadge({ tier, label }: { tier: ScoreTier; label: string }) {
   );
 }
 
-export function ExamResults({ finished }: { finished: FinishedModule[] }) {
+// The estimate arrives as data rather than being computed here. It now needs
+// per-item difficulty calibrated from real student responses, which is a
+// database read - and this component renders in the browser, where that is
+// neither possible nor appropriate. getExamState computes it on the server.
+export function ExamResults({
+  finished,
+  estimate,
+}: {
+  finished: FinishedModule[];
+  estimate: ScoreEstimate | null;
+}) {
   const rw = sumBy(finished, "rw");
   const math = sumBy(finished, "math");
   const totalCorrect = rw.correct + math.correct;
   const totalCount = rw.total + math.total;
-  const estimate = estimateScore(finished);
   const totalTier = estimate ? scoreTier(estimate.totalMid, "total") : null;
 
   return (
