@@ -58,28 +58,53 @@ function extractImageUrls(row: Row): string[] {
   return [...urls];
 }
 
-async function checkImageUrlOnce(url: string): Promise<boolean> {
+// Three outcomes, not two. The old version returned a bare boolean and had
+// `catch { return false }`, which made a network exception indistinguishable
+// from a genuine 404 - so a blip lasting about a second (three retries, 300ms
+// and 600ms apart) reported healthy files as broken. That actually happened:
+// two consecutive runs blamed DIFFERENT questions, and every flagged URL
+// returned 200 when checked by hand. A checker that cannot tell "the file is
+// missing" from "I could not ask" is worse than no checker, because it teaches
+// you to ignore it.
+type UrlCheck = "ok" | "missing" | "unknown";
+
+const REQUEST_TIMEOUT_MS = 10_000;
+
+async function checkImageUrlOnce(url: string): Promise<UrlCheck> {
   try {
-    const res = await fetch(url, { method: "HEAD" });
-    if (res.status === 404) return false;
-    if (res.ok) return true;
-    // some CDNs/storage backends don't support HEAD well - fall back to GET
-    const res2 = await fetch(url, { method: "GET" });
-    return res2.status !== 404;
+    const res = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    if (res.status === 404) return "missing";
+    if (res.ok) return "ok";
+    // Some CDNs and storage backends answer HEAD badly - confirm with a GET
+    // before believing anything. Note a non-404, non-ok status (429 rate
+    // limiting, 5xx) is NOT evidence the object is missing.
+    const res2 = await fetch(url, { method: "GET", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    if (res2.status === 404) return "missing";
+    if (res2.ok) return "ok";
+    return "unknown";
   } catch {
-    return false;
+    // Connection reset, DNS failure, timeout. Says nothing about the file.
+    return "unknown";
   }
 }
 
-// checking thousands of URLs concurrently against one CDN produces occasional
-// transient failures unrelated to whether the file actually exists - a 404
-// only counts once it's reproduced across retries.
-async function checkImageUrl(url: string): Promise<boolean> {
+// Retries only resolve uncertainty. A 404 from the origin is authoritative, so
+// it is confirmed once rather than hammered; "unknown" is retried with growing
+// backoff and, if it never resolves, stays "unknown" instead of being silently
+// downgraded to "missing".
+async function checkImageUrl(url: string): Promise<UrlCheck> {
+  let last: UrlCheck = "unknown";
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (await checkImageUrlOnce(url)) return true;
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+    last = await checkImageUrlOnce(url);
+    if (last === "ok") return "ok";
+    if (last === "missing") {
+      // One confirmation pass, in case an edge served a stale 404.
+      await new Promise((r) => setTimeout(r, 500));
+      return (await checkImageUrlOnce(url)) === "ok" ? "ok" : "missing";
+    }
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
   }
-  return false;
+  return last;
 }
 
 async function pMap<T, R>(items: T[], fn: (item: T) => Promise<R>, concurrency: number): Promise<R[]> {
@@ -125,8 +150,23 @@ async function main() {
 
   console.log(`Checking ${allImageUrls.size} distinct image URLs for 404s...`);
   const urlList = [...allImageUrls];
-  const urlOk = await pMap(urlList, checkImageUrl, 20);
-  const badUrls = new Set(urlList.filter((_, i) => !urlOk[i]));
+  // Concurrency 8, not 20. Twenty parallel requests at one storage origin for
+  // ~4,000 URLs is what provoked the transient failures in the first place;
+  // the run is bounded by network latency either way.
+  const urlResults = await pMap(urlList, checkImageUrl, 8);
+  const badUrls = new Set(urlList.filter((_, i) => urlResults[i] === "missing"));
+  const unknownUrls = urlList.filter((_, i) => urlResults[i] === "unknown");
+
+  if (unknownUrls.length > 0) {
+    console.log(
+      `
+WARNING: ${unknownUrls.length} of ${urlList.length} image URLs could not be checked ` +
+        `(network error or timeout, not a 404). These are NOT reported as broken - ` +
+        `the bank may still be fine. Re-run on a stable connection to resolve them.`
+    );
+    for (const u of unknownUrls.slice(0, 5)) console.log(`  [unchecked] ${u}`);
+    if (unknownUrls.length > 5) console.log(`  ... and ${unknownUrls.length - 5} more`);
+  }
 
   if (badUrls.size > 0) {
     for (const row of rows) {
@@ -144,6 +184,17 @@ async function main() {
 
   console.log("\n=== VERIFY-BANK REPORT ===");
   if (problems.length === 0) {
+    if (unknownUrls.length > 0) {
+      // Deliberately NOT "clean", and deliberately not exit 1 either. Nothing is
+      // wrong with the bank as far as we got, but we did not manage to check
+      // everything, and reporting "clean" would be a claim this run cannot
+      // support. Exit 2 lets a caller tell "indeterminate" from "found problems".
+      console.log(
+        `No problems found in what could be checked, but ${unknownUrls.length} image ` +
+          "URL(s) were unreachable. Result is INDETERMINATE, not clean."
+      );
+      process.exit(2);
+    }
     console.log("No problems found. Bank is clean.");
     process.exit(0);
   }
