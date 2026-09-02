@@ -67,20 +67,45 @@ export function ExamActionBar({
   return (
     // The top border is the horizontal rule the owner's layout puts under the
     // question. Full-bleed across the pane, with the controls inset.
-    <div className="mt-8 shrink-0 border-t border-divider bg-canvas">
-      <div className="flex min-h-14 items-center justify-between gap-1.5 px-3 py-2 sm:gap-2 sm:px-6">
+    // @container, and the labels below use @sm/@md rather than sm/md. This is
+    // the actual root cause of the overlap, not just a way to avoid it: sm: and
+    // md: ask how wide the WINDOW is, and this bar lives inside the answer pane
+    // of a split screen. On a 1400px window with a 440px Reading & Writing
+    // pane, md: was true, so "Explanation" rendered its label and the button
+    // grew from 44px to 119px inside a box with no room for it. Container
+    // queries ask how wide THIS BAR is, which is the only width that decides
+    // whether a label fits.
+    <div className="@container mt-8 shrink-0 border-t border-divider bg-canvas">
+      {/* flex-wrap is load-bearing, not cosmetic. Flexbox items never overlap
+          each other; they overflow their CONTAINER. That is exactly what was
+          happening here - see the middle group below - and the overflow slid
+          under Next, which paints later because it comes later in the DOM. On
+          Reading & Writing the pane is the narrowest, so the Explanation
+          button was covered completely and the feature looked as though it did
+          not exist. With wrapping, a row that cannot fit moves a group to a
+          second line instead of stacking controls on top of each other, and it
+          does so at whatever width actually runs out rather than at a
+          breakpoint someone guessed. */}
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-1.5 gap-y-2 px-3 py-2 @sm:gap-x-2 @sm:px-6">
         <button
           type="button"
           onClick={onPrevious}
           disabled={previousDisabled}
           aria-label="Back to the previous question"
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-blue px-3 text-sm font-medium text-blue enabled:hover:bg-blue/10 disabled:opacity-40 sm:px-5"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-blue px-3 text-sm font-medium text-blue enabled:hover:bg-blue/10 disabled:opacity-40 @sm:px-5"
         >
-          <ArrowLeftIcon className="h-4 w-4 sm:hidden" />
-          <span className="hidden sm:inline">Back</span>
+          <ArrowLeftIcon className="h-4 w-4 @sm:hidden" />
+          <span className="hidden @sm:inline">Back</span>
         </button>
 
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        {/* NOT min-w-0. That let this group shrink below its own contents
+            while every control inside it is shrink-0 and refused to follow, so
+            the contents burst out of the box - measured on a Reading & Writing
+            question at 101 of the Explanation button's 123.5px width covered,
+            with zero pixels left visible. Sizing to its content instead means
+            the row wraps when space runs out, which is the outcome that keeps
+            every control clickable. */}
+        <div className="flex items-center gap-1.5 @sm:gap-2">
           <button
             type="button"
             onClick={onOpenNavigator}
@@ -116,14 +141,14 @@ export function ExamActionBar({
                     ? "Hide the explanation"
                     : "Show the explanation"
               }
-              className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border px-2 text-sm disabled:opacity-40 sm:px-3 ${
+              className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border px-2 text-sm disabled:opacity-40 @sm:px-3 ${
                 explanationOpen
                   ? "border-blue text-blue"
                   : "border-divider text-text-2 enabled:hover:text-text"
               }`}
             >
               <BulbGlyph />
-              <span className="hidden md:inline">Explanation</span>
+              <span className="hidden @md:inline">Explanation</span>
             </button>
           )}
         </div>
@@ -131,7 +156,7 @@ export function ExamActionBar({
         <button
           type="button"
           onClick={onNext}
-          className="flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-button px-5 text-sm font-medium text-on-accent sm:px-6"
+          className="flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-button px-5 text-sm font-medium text-on-accent @sm:px-6"
         >
           <span>{nextLabel}</span>
           <ArrowRightGlyph />
