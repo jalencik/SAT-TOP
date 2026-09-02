@@ -157,8 +157,44 @@ export async function countFilteredQuestions(
   section: Section,
   filters: FilterParams
 ): Promise<number> {
-  const { ids } = await resolveFilteredPool(section, filters);
-  return ids.length;
+  // Counted in Postgres, not by building the array and measuring it.
+  //
+  // This used to call resolveFilteredPool and return ids.length, which paged
+  // every matching question id out of the database (math is 1,697 rows against
+  // a 1,000-row page, so two sequential round trips), paged the student's whole
+  // question_attempts history on top, filtered in JavaScript, and then threw
+  // the array away. Measured in a real browser at 2,355ms - on every filter
+  // interaction, because this is a server action the filter screen debounces
+  // and re-fires as chips are tapped.
+  //
+  // question_filter_count (migration 20260902060000) mirrors
+  // getFilteredQuestionIds' semantics exactly and returns one integer in one
+  // round trip. The fallback below mirrors resolveFilteredPool's: when nothing
+  // unseen is left and no status chip was chosen, the run reuses answered
+  // questions rather than dead-ending, so the number has to say so too.
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const hasStatus = (filters.status?.length ?? 0) > 0;
+
+  const countWith = async (excludeAnswered: boolean): Promise<number> => {
+    const { data, error } = await supabase.rpc("question_filter_count", {
+      // Empty means "no restriction on that axis", which is null here - the
+      // same thing the TS expressed by skipping the .in() call entirely.
+      p_user_id: userId,
+      p_section: section,
+      p_skills: filters.skills?.length ? filters.skills : null,
+      p_difficulty: filters.difficulty?.length ? filters.difficulty : null,
+      p_status: filters.status?.length ? filters.status : null,
+      p_exclude_answered: excludeAnswered,
+    });
+    if (error) throw error;
+    // count() is a bigint and PostgREST may hand a bigint back as a string.
+    return Number(data ?? 0);
+  };
+
+  const fresh = await countWith(!hasStatus);
+  if (fresh === 0 && !hasStatus) return countWith(false);
+  return fresh;
 }
 
 // --- Server-persisted practice sessions ------------------------------------
