@@ -11,6 +11,19 @@ import { MoreMenu } from "@/components/practice/MoreMenu";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { CloseIcon } from "@/components/practice/exam-icons";
 import { BugIcon } from "@/components/app/icons";
+import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
+import { NotesPanel } from "@/components/practice/NotesPanel";
+import {
+  getPastPaperAnnotations,
+  savePastPaperHighlight,
+  setPastPaperAnnotationStyle,
+  setPastPaperAnnotationNote,
+  removePastPaperAnnotation,
+  type Annotation,
+  type AnnotationTarget,
+  type AnnotationColour,
+  type AnnotationUnderline,
+} from "@/lib/past-paper-annotations";
 
 // The Past Papers question runner - a deliberately smaller sibling of
 // QuestionScreen. No timer, no mark-for-review, no scored exam chrome: this is
@@ -28,6 +41,22 @@ import { BugIcon } from "@/components/app/icons";
 // already uses, wired the same way, so a student who learns the controls on
 // one screen has learned them on both. What is still genuinely absent, and
 // why, is written where each one would have gone.
+//
+// A fifth is now wired too: HIGHLIGHTING AND NOTES. This one was absent for a
+// harder reason than the other four - question_annotations.question_id is a
+// foreign key to public.questions, so pointing practice's toolbar at a
+// past-paper question would have failed a foreign-key check on every save: a
+// highlighter that looks like it works and silently loses the student's notes.
+// past_paper_annotations exists now, so the SAME AnnotatableHtml toolbar and
+// the SAME NotesPanel run here, against lib/past-paper-annotations.ts instead
+// of lib/annotations.ts. Nothing in the renderer is forked.
+
+// A module-level constant, not an inline `[]`. A fresh array literal would be
+// a new identity on every render, and AnnotatableHtml repaints its DOM
+// whenever `annotations` changes - which would wipe the student's in-progress
+// text selection on any unrelated state change, a Next press or a re-pick
+// included. Same reasoning as QuestionScreen's own NO_ANNOTATIONS.
+const NO_ANNOTATIONS: Annotation[] = [];
 
 type PerQuestionState = {
   selectedChoice: string | null;
@@ -98,6 +127,28 @@ export function PastPaperRunner({
   // cross-out circles off wants them off for the whole sitting.
   const [eliminateVisible, setEliminateVisible] = useState(true);
   const [bugOpen, setBugOpen] = useState(false);
+  // Highlights are stored WITH the question they were loaded for, rather than
+  // in a bare array cleared by an effect on every question change. Two reasons,
+  // both copied from QuestionScreen: clearing synchronously inside an effect is
+  // the cascading render react-hooks/set-state-in-effect rejects, and tagging
+  // the rows makes it structurally impossible to paint one question's
+  // highlights onto another's passage in the moment between pressing Next and
+  // the new read arriving. That matters more here than in practice, because
+  // this runner holds the WHOLE section in memory and pages between questions
+  // with no fetch in between - without the tag there is no natural gap in which
+  // the old rows would have been dropped.
+  const [loadedAnnotations, setLoadedAnnotations] = useState<{
+    questionId: string;
+    rows: Annotation[];
+  }>({ questionId: "", rows: [] });
+  // Which note card the caret should jump to. Carries a counter as well as an
+  // id, so pressing the note button twice on the SAME highlight focuses it
+  // twice - with the id alone the second press would not change the prop and
+  // the panel would have nothing to react to.
+  const [noteFocus, setNoteFocus] = useState<{ id: string; nonce: number } | null>(null);
+  // A plain incrementing counter rather than Date.now(): react-hooks/purity
+  // flags Date.now() as an impure call reachable from render.
+  const noteFocusNonceRef = useRef(0);
 
   const question = questions[index];
   const state = states[question.id];
@@ -118,6 +169,131 @@ export function PastPaperRunner({
   useEffect(() => {
     eliminatedMapRef.current = eliminatedMap;
   }, [eliminatedMap]);
+
+  // THE SCOPING RULE, in one expression: rows are only ever handed to the
+  // renderer when they were loaded for the question now on screen. Paging to
+  // question 12 shows nothing until 12's own read lands, rather than briefly
+  // painting 11's offsets onto 12's passage - offsets are character counts into
+  // a specific block, so those marks would land on whatever words happen to sit
+  // at the same positions in a different question.
+  const questionId = question.id;
+  const annotations = useMemo(
+    () => (loadedAnnotations.questionId === questionId ? loadedAnnotations.rows : NO_ANNOTATIONS),
+    [loadedAnnotations, questionId]
+  );
+  // Split once here rather than inside the render callback: a fresh .filter()
+  // on every render would be a new array identity every render, and
+  // AnnotatableHtml repaints its DOM whenever that prop changes - wiping the
+  // student's in-progress selection on any unrelated state change.
+  const stimulusAnnotations = useMemo(
+    () => annotations.filter((a) => a.target === "stimulus"),
+    [annotations]
+  );
+  const stemAnnotations = useMemo(() => annotations.filter((a) => a.target === "stem"), [annotations]);
+
+  // Loaded per question, on demand, rather than for the whole section up front.
+  // A 52-question Reading section would otherwise mean 52 reads before the
+  // first passage appeared, to draw marks on 51 questions nobody is looking at.
+  // The runner already has every question's TEXT in memory (the page loads the
+  // section in one go) so this is the only round trip paging costs.
+  useEffect(() => {
+    let cancelled = false;
+    getPastPaperAnnotations(questionId)
+      .then((rows) => {
+        // The race guard. Cleanup flips this the instant questionId changes, so
+        // a reply for a question the student has already left cannot paint over
+        // the one they are on now.
+        if (!cancelled) setLoadedAnnotations({ questionId, rows });
+      })
+      .catch(() => {
+        // Highlights are an aid, not the question. Failing to load them leaves
+        // the passage perfectly readable and answerable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [questionId]);
+
+  function focusNote(id: string) {
+    noteFocusNonceRef.current += 1;
+    setNoteFocus({ id, nonce: noteFocusNonceRef.current });
+  }
+
+  async function handleSaveHighlight(
+    target: AnnotationTarget,
+    request: HighlightRequest,
+    openNote: boolean
+  ) {
+    // Captured before the await: the student can page to another question while
+    // the insert is in flight, and the row must be filed under the question it
+    // was actually drawn on.
+    const savedFor = questionId;
+    // The server returns the row it actually stored, including its id, so the
+    // mark that appears is the mark that persisted. An optimistic insert would
+    // have to invent an id and could show a highlight that never saved.
+    const created = await savePastPaperHighlight({
+      questionId: savedFor,
+      target,
+      startOffset: request.startOffset,
+      endOffset: request.endOffset,
+      quotedText: request.quotedText,
+      colour: request.colour,
+      underline: request.underline,
+      note: request.note,
+      replaceIds: request.replaceIds,
+    });
+    if (!created) return;
+    // Re-tagged with the question id on every write, so a highlight made before
+    // the initial read landed is still kept rather than dropped for belonging
+    // to the placeholder "" question. The filter is the local half of the
+    // merge: the rows this highlight swallowed have just been deleted on the
+    // server and must not be drawn under it in the meantime.
+    //
+    // The first clause is the slow-connection guard: if a DIFFERENT question's
+    // rows have already loaded by the time this resolves, applying the write
+    // would stamp loadedAnnotations back to the question that just saved and
+    // bury the current question's visible highlights under it. Dropping the
+    // stale write is correct - the row is safely on the server and loads
+    // normally next time this question is opened.
+    setLoadedAnnotations((prev) => {
+      if (prev.questionId !== savedFor && prev.questionId !== "") return prev;
+      const kept = prev.rows.filter((a) => !request.replaceIds.includes(a.id));
+      return { questionId: savedFor, rows: [...kept, created] };
+    });
+    if (openNote) focusNote(created.id);
+  }
+
+  async function handleRestyleAnnotation(
+    annotationId: string,
+    colour: AnnotationColour,
+    underline: AnnotationUnderline
+  ) {
+    // Recolouring is the one annotation change with no server round trip worth
+    // waiting for - the mark repaints from local state immediately and the
+    // write catches up.
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a)),
+    }));
+    await setPastPaperAnnotationStyle(annotationId, colour, underline);
+  }
+
+  async function handleSaveNote(annotationId: string, note: string) {
+    const trimmed = note.trim();
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a)),
+    }));
+    await setPastPaperAnnotationNote(annotationId, trimmed);
+  }
+
+  async function handleRemoveAnnotation(annotationId: string) {
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.filter((a) => a.id !== annotationId),
+    }));
+    await removePastPaperAnnotation(annotationId);
+  }
 
   // Fullscreen is requested on the runner itself, not on <html>: both hide the
   // browser's chrome, but only this takes the sidebar, the mobile nav and the
@@ -193,6 +369,11 @@ export function PastPaperRunner({
     if (newIndex < 0 || newIndex >= questions.length) return;
     setIndex(newIndex);
     setSprDraft("");
+    // Without this, a note card the student opened but never wrote in stays
+    // "focused" - see NotesPanel's visibility rule - so coming back to this
+    // question later would resurrect an empty card. Same reason QuestionScreen
+    // clears it as part of loading a question.
+    setNoteFocus(null);
   }
 
   const answeredCount = questions.filter((q) => states[q.id]?.checked).length;
@@ -351,6 +532,45 @@ export function PastPaperRunner({
           onToggleEliminate={toggleEliminate}
           eliminateVisible={eliminateVisible}
           onCheck={handleCheck}
+          // The same three-pen toolbar the question bank and the mock exam use,
+          // unmodified - it is handed a different set of rows and a different
+          // set of save handlers, and nothing else about it changes.
+          renderHtml={({ html, block, className }) => (
+            <AnnotatableHtml
+              // New question, new offset space - remount rather than repaint.
+              // The key is also the second half of the per-question scoping:
+              // even if a stale read did slip through, a remount throws away
+              // the painted DOM and any toolbar left open over the old passage.
+              key={`${question.id}-${block}`}
+              html={html}
+              className={className}
+              annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+              onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
+              onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
+              onRemove={(id) => void handleRemoveAnnotation(id)}
+              onOpenNote={(id) => focusNote(id)}
+            />
+          )}
+          // One panel for the whole question, holding notes from the passage
+          // and from the stem together - a student looking for what they wrote
+          // does not care which half of the screen it came from. On a 375px
+          // phone the panes stack, so this lands directly under the passage and
+          // above the stem; it renders nothing at all when there are no notes.
+          notesPanel={
+            <NotesPanel
+              annotations={annotations}
+              focusId={noteFocus?.id ?? null}
+              focusKey={noteFocus?.nonce ?? 0}
+              onChangeNote={(id, note) => void handleSaveNote(id, note)}
+              onRemoveNote={(id) => {
+                void handleSaveNote(id, "");
+                // Deleting the note this card is focused on has to release that
+                // focus too, or the empty card it leaves behind keeps matching
+                // NotesPanel's "id === focusId" test and never clears.
+                setNoteFocus((prev) => (prev?.id === id ? null : prev));
+              }}
+            />
+          }
           headerBar={
             <PastPaperHeaderBar
               eliminateVisible={eliminateVisible}
