@@ -30,6 +30,18 @@ export function BankSearch() {
   const [savedDefinitions, setSavedDefinitions] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(false);
+  // Retry has to re-run the search that failed, not whatever is in the box
+  // now: the input stays editable while the error card is up, so reading it
+  // back would silently look up a different word than the one that broke.
+  const [lastQuery, setLastQuery] = useState("");
+  // Two different failures land on the same error card and they need
+  // different words. The server answering with status "error" means it
+  // reached us fine and its own dictionary lookup failed upstream - a
+  // third-party outage the student can do nothing about. A thrown action
+  // means the request never completed at all, which really can be their
+  // connection. Telling every student to check their connection was wrong
+  // for the common case and sent them chasing a fault that was not theirs.
+  const [reachedServer, setReachedServer] = useState(true);
   const [isSearching, startSearch] = useTransition();
   const [isSaving, startSave] = useTransition();
   const speechSupported = useSpeechSupported();
@@ -40,6 +52,8 @@ export function BankSearch() {
     setMessage(null);
     setSavedDefinitions(new Set());
     setShowManual(false);
+    setLastQuery(trimmed);
+    setReachedServer(true);
     startSearch(async () => {
       try {
         const outcome = await searchDictionary(trimmed);
@@ -49,6 +63,7 @@ export function BankSearch() {
         // backgrounded on a phone long enough for it to lapse) throws
         // here instead of returning a result - fall into the same
         // "unavailable" UI a real dictionary outage uses, never a crash.
+        setReachedServer(false);
         setResult({ status: "error" });
       }
     });
@@ -104,7 +119,9 @@ export function BankSearch() {
         {!isSearching && result?.status === "error" && (
           <div className="rounded-control border border-divider bg-surface p-4">
             <p className="text-text">
-              The dictionary is unavailable right now. Check your connection and try again.
+              {reachedServer
+                ? "The dictionary service is not responding right now. The problem is on the dictionary's side, not your connection."
+                : "Could not reach the server. Try again in a moment."}
             </p>
             <ManualFallback
               defaultWord={input}
@@ -112,6 +129,19 @@ export function BankSearch() {
               open={showManual}
               onOpen={() => setShowManual(true)}
               pending={isSaving}
+              // The outage is usually a few seconds long, so the same search
+              // run again is the fix far more often than typing the whole
+              // definition by hand. Only this card offers it: re-running a
+              // search that came back "no entry" would just not find it again.
+              retryAction={
+                <button
+                  type="button"
+                  onClick={() => runSearch(lastQuery)}
+                  className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text-2 hover:text-text"
+                >
+                  Try again
+                </button>
+              }
             />
           </div>
         )}
@@ -217,12 +247,16 @@ function ManualFallback({
   open,
   onOpen,
   pending,
+  retryAction,
 }: {
   defaultWord: string;
   onAdd: (word: string, definition: string, example: string | null) => void;
   open: boolean;
   onOpen: () => void;
   pending: boolean;
+  // A node rather than a flag, so the caller that has no sensible retry
+  // (the "no entry for that word" card) simply passes nothing.
+  retryAction?: React.ReactNode;
 }) {
   const [word, setWord] = useState(defaultWord);
   const [definition, setDefinition] = useState("");
@@ -230,13 +264,16 @@ function ManualFallback({
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={onOpen}
-        className="mt-3 min-h-11 rounded-control border border-divider px-3 text-sm text-text-2 hover:text-text"
-      >
-        Add it yourself instead
-      </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {retryAction}
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex min-h-11 items-center rounded-control border border-divider px-3 text-sm text-text-2 hover:text-text"
+        >
+          Add it yourself instead
+        </button>
+      </div>
     );
   }
 
