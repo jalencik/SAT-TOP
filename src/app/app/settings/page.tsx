@@ -4,6 +4,7 @@ import { syncCurrentProfile, listExamDates } from "@/lib/profile";
 import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { TargetScoreCard } from "@/components/app/TargetScoreCard";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { FigureThemeToggle } from "@/components/app/FigureThemeToggle";
 
 export default async function SettingsPage() {
   const [profile, examDates] = await Promise.all([syncCurrentProfile(), listExamDates()]);
@@ -18,11 +19,24 @@ export default async function SettingsPage() {
         <div className="flex items-center justify-between rounded-[2px] border border-divider bg-surface p-5">
           <div>
             <p className="text-sm text-text">Theme</p>
+            {/* Re-worded once "Dark figures" moved in underneath. This line
+                used to say light mode made exam figures easier to read, which
+                now points a student at the wrong switch - figures have their
+                own, and these two must never be mistaken for each other. */}
             <p className="mt-0.5 text-xs text-text-3">
-              Light mode makes official exam figures easier to read.
+              Changes the whole app. Graphs have their own setting below.
             </p>
           </div>
           <ThemeToggle withLabel className="border border-divider px-3 text-text-2 hover:text-text" />
+        </div>
+
+        {/* Deliberately inside Appearance and directly under Theme, not off in
+            a section of its own: a student looking for "how do I stop the
+            white boxes glaring at night" looks where the light/dark switch is.
+            Its own card, with its own preview, is what keeps it from reading
+            as a sub-option of the theme above. */}
+        <div className="mt-3">
+          <FigureThemeToggle figureTheme={profile.figureTheme} />
         </div>
       </section>
 

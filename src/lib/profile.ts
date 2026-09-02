@@ -6,6 +6,19 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import type { Role } from "@/lib/roles";
 
+// How the student wants OFFICIAL EXAM FIGURES drawn - graphs, diagrams,
+// tables of data. Nothing to do with the site theme (ThemeToggle /
+// <html data-theme>), which is why it is a second column rather than a mode
+// of the first: a student can want a dark app and white figures, or the
+// reverse, and plenty do.
+//
+// "light" is the default and means the figure sits on the white card it ships
+// on. "dark" flips it. It is a STUDENT-SET preference and never automatic:
+// the flip is an inversion, and inverting a scatterplot moves its colours, so
+// nobody but the student gets to decide that trade (see globals.css,
+// "STUDENT-CHOSEN DARK FIGURES").
+export type FigureTheme = "light" | "dark";
+
 export type Profile = {
   id: string;
   email: string;
@@ -14,6 +27,7 @@ export type Profile = {
   role: Role;
   examDate: string | null;
   targetScore: number | null;
+  figureTheme: FigureTheme;
 };
 
 function parseEmailList(envVar: string | undefined): string[] {
@@ -68,7 +82,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
     const supabase = createServerSupabaseClient();
     const { data: stored } = await supabase
       .from("profiles")
-      .select("id, email, name, avatar_url, role, exam_date, target_score")
+      .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme")
       .eq("id", userId)
       .maybeSingle();
     if (stored) {
@@ -80,6 +94,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
         role: stored.role,
         examDate: stored.exam_date,
         targetScore: stored.target_score,
+        figureTheme: stored.figure_theme === "dark" ? "dark" : "light",
       };
     }
     // A first-ever sign-in during a Clerk outage has nothing to fall back to.
@@ -123,7 +138,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
       { id: user.id, email, name, avatar_url: avatarUrl, role, updated_at: new Date().toISOString() },
       { onConflict: "id" }
     )
-    .select("id, email, name, avatar_url, role, exam_date, target_score")
+    .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme")
     .single();
   if (error) throw error;
 
@@ -135,6 +150,10 @@ export async function syncCurrentProfile(): Promise<Profile> {
     role: data.role,
     examDate: data.exam_date,
     targetScore: data.target_score,
+    // The column is NOT NULL DEFAULT 'light', so this can only ever be one of
+    // the two. Narrowed rather than cast because the row arrives as a plain
+    // string and the rest of the app switches on this value.
+    figureTheme: data.figure_theme === "dark" ? "dark" : "light",
   };
 }
 
@@ -200,4 +219,28 @@ export async function setTargetScore(targetScore: number | null): Promise<void> 
   if (error) throw error;
   revalidatePath("/app");
   revalidatePath("/app/profile");
+}
+
+// Student-set "dark figures" preference. Stored per account, not only in the
+// browser, so a student who sets it on their phone still gets it in a school
+// computer lab - the students this is for are the ones who told us the white
+// figure card burns at night, and asking them to find the switch again on
+// every device is how a fix stops being a fix.
+//
+// The 'light' / 'dark' pair is also enforced by profiles_figure_theme_check
+// (20260903090000_past_paper_annotations_scores_and_figure_theme.sql). Checked
+// here too, the same way setTargetScore checks its range, so a bad value fails
+// with a sentence instead of an opaque Postgres constraint error.
+export async function setFigureTheme(figureTheme: FigureTheme): Promise<void> {
+  if (figureTheme !== "light" && figureTheme !== "dark") {
+    throw new Error("Figure theme must be 'light' or 'dark'.");
+  }
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ figure_theme: figureTheme, updated_at: new Date().toISOString() })
+    .eq("id", userId);
+  if (error) throw error;
+  revalidatePath("/app/settings");
 }

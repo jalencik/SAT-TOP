@@ -515,6 +515,15 @@ html {
   background: var(--color-figure-plate);
   border: 1px solid var(--color-figure-frame);
   border-radius: 2px;
+  /* The student's dark-figures switch, and the ONLY place in the app a filter
+     reaches a figure. --figure-ink is unset for everybody by default, so this
+     resolves to `none` and costs nothing; it is only ever given a value by
+     :root[data-figure-theme="dark"] below. Declared as a variable rather than
+     as a second, higher-specificity rule on purpose: a custom property set on
+     the element itself beats one inherited from :root, so the math carve-out
+     underneath can opt out with one line and never has to out-specify
+     anything. */
+  filter: var(--figure-ink, none);
 }
 /* EXCEPTION to the plate above. Not every <img> here is a College Board
    figure - "math as an image" (some questions carry a formula as
@@ -554,12 +563,66 @@ html {
      one class plus an element, so the cancel wins on specificity wherever the
      two meet, whatever order they end up in. */
   min-width: 0;
+  /* Wave 6. Opts these 437 inline formulas out of the dark-figures switch.
+     Set HERE, on the element, so it beats the :root value through the custom
+     property cascade rather than through specificity - which matters, because
+     the dark-SITE-theme `filter: invert(1)` in the very next rule has to keep
+     working, and a plain `filter: none` cancel written at this strength would
+     have killed it. A math image is a glyph inside a sentence, not a diagram:
+     the site theme already decides how it is drawn, and a student turning
+     figures dark is not asking for the algebra in their sentences to move. */
+  --figure-ink: none;
 }
 :root[data-theme="dark"] .prose-question .math-container img,
 :root[data-theme="dark"] .prose-question img.math-img,
 :root:not([data-theme="light"]) .prose-question .math-container img,
 :root:not([data-theme="light"]) .prose-question img.math-img {
   filter: invert(1);
+}
+
+/* === STUDENT-CHOSEN DARK FIGURES === */
+
+/* The owner's binding decision on figures was: enlarge them, put each on a
+   deliberate white card, and add a student-facing dark toggle - "explicitly
+   NOT auto-inversion, because inverting silently changes colours on
+   scatterplots and shaded regions". This block is that toggle's whole effect.
+   Nothing here runs unless the student has turned it on: the attribute is
+   absent by default, so every figure keeps shipping on its white card.
+
+   WHY A FILTER AT ALL. A College Board figure is black strokes on a
+   transparent background, drawn by matplotlib. There is no "dark version" of
+   it to serve and no metadata saying which stroke is an axis and which is
+   data, so the only way to draw it light-on-dark is to invert it. That is
+   exactly why this is a switch the student flips, having seen both, and not
+   something the site does to them because the clock says night.
+
+   WHY hue-rotate FOLLOWS THE INVERT. Bare invert(1) turns a red trend line
+   cyan and a blue one orange - the figure stops meaning what its legend says.
+   hue-rotate(180deg) after the invert lands each hue back near where it
+   started while the black/white flip stays flipped, so a red line is still
+   red on the dark card. It is an approximation (the SVG hue matrix is
+   linear), which is the other half of why the student gets to look at a real
+   graph and decide: the settings preview shows a coloured line for that
+   reason. Rows of the hue matrix sum to 1, so it is the identity on greys -
+   the plate and frame below pass through it untouched.
+
+   WHY THE TWO TOKENS ARE PRE-INVERTED. The plate and frame are painted on the
+   same element the filter runs on, so whatever is declared here is what gets
+   inverted. Declaring the values the student should END UP seeing would show
+   them the opposite. So: #ebebeb inverts to #141414, one notch off
+   --color-surface, which reads as a raised dark panel instead of the pure
+   black a white plate would have become; #a3a3a3 inverts to #5c5c5c, which
+   holds an edge both against that plate (2.8:1) and against the dark canvas
+   outside it (2.9:1), the same job --color-figure-frame does the rest of the
+   time. Both are neutral greys so the hue-rotate cannot shift them.
+
+   These two are the only tokens touched, and --figure-ink is read by exactly
+   three rules: the figure card above, the zoom plate below, and the settings
+   preview. No other element in the app inherits a filter from this. */
+:root[data-figure-theme="dark"] {
+  --figure-ink: invert(1) hue-rotate(180deg);
+  --color-figure-plate: #ebebeb;
+  --color-figure-frame: #a3a3a3;
 }
 
 /* === wave5-figure-size-and-zoom === */
@@ -638,6 +701,12 @@ html {
   background: var(--color-figure-plate);
   border: 1px solid var(--color-figure-frame);
   border-radius: 2px;
+  /* The enlarged copy has to obey the dark-figures switch too - a figure that
+     flips back to a white card the moment the student taps to see it bigger
+     is the one moment the glare would hurt most. One filter on the plate
+     covers the clone inside it, which carries no background of its own. Math
+     images never reach here: QuestionBody refuses to make them zoomable. */
+  filter: var(--figure-ink, none);
 }
 .figure-zoom-plate svg,
 .figure-zoom-plate img {
@@ -650,6 +719,46 @@ html {
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+/* THE SETTINGS PREVIEW.
+   "The student decides, having seen both" only works if both are in front of
+   them. Sending a 15-year-old to hunt for a question with a graph on it,
+   twice, to judge a switch in Settings is how a setting gets flipped once and
+   never understood. This is a real figure card - same plate, same frame, same
+   --figure-ink - drawn small next to the switch, so the flip happens under
+   their finger.
+
+   It is deliberately NOT inside .prose-question: the preview must show what
+   the toggle does and nothing else, and none of the passage typography, the
+   size floor or the zoom affordance belongs on it. */
+.figure-theme-preview {
+  box-sizing: border-box;
+  display: block;
+  padding: 10px;
+  background: var(--color-figure-plate);
+  border: 1px solid var(--color-figure-frame);
+  border-radius: 2px;
+  filter: var(--figure-ink, none);
+  /* Real figure ink is plain black - it is College Board's, not ours, and it
+     does not follow our palette. Drawing the preview in --color-text would
+     make it track the site theme and show the student a card no question ever
+     produces. Set as `color` so the markup can say currentColor and carry no
+     hex of its own. */
+  color: #000000;
+}
+.figure-theme-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* The one coloured stroke in the preview, and the reason the preview exists
+   at all: this is the line whose hue moves when the filter runs, so the
+   warning next to the switch is something the student can see rather than
+   something they have to take our word for. A plain data red, same reason as
+   the black above - it is imitating a figure, not styling our UI. */
+.figure-theme-preview .figure-preview-data {
+  stroke: #c1121f;
 }
 
 .prose-question math {
