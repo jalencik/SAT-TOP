@@ -66,7 +66,11 @@ export default async function MocksPage() {
                 ? "Resume"
                 : done
                   ? "Take again"
-                  : "Start the mock";
+                  : // "Start exam", not "Start the mock": the yellow badge
+                    // directly above already carries the owner's wording, and
+                    // having both say it made the card stutter the same phrase
+                    // twice. The badge is where he asked for it.
+                    "Start exam";
             // A mock the student has never opened has no session, so the badge
             // below used to render nothing at all for it - the one state that
             // most needed a line of text was the only state without one, and
