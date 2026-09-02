@@ -227,6 +227,15 @@ export function QuestionScreen({
 
   const currentId = questionIds[index];
   const eliminated = useMemo(() => new Set(eliminatedMap[currentId] ?? []), [eliminatedMap, currentId]);
+  // Mirrors eliminatedMap so a rapid second click sees the first one's result.
+  // toggleEliminate writes it synchronously; this effect re-syncs it whenever
+  // the map changes for any OTHER reason - a question change, a reset - so the
+  // ref can never drift from the state it shadows. Written in an effect rather
+  // than during render, which React forbids.
+  const eliminatedMapRef = useRef(eliminatedMap);
+  useEffect(() => {
+    eliminatedMapRef.current = eliminatedMap;
+  }, [eliminatedMap]);
   // Positions, not ids: QuestionNavigator only knows the run by index, the
   // same way it already knows currentIndex/total.
   const markedIndexes = useMemo(() => {
@@ -489,7 +498,28 @@ export function QuestionScreen({
     // disabled (see AnswerChoice). The letter-key shortcut below calls this
     // directly and has no such guard of its own, so it belongs here instead:
     // one place enforces "a struck option cannot be picked" for every caller.
-    if (!question || checked || eliminated.has(choiceLabel)) return;
+    if (!question || eliminated.has(choiceLabel)) return;
+    // A WRONG answer no longer locks the board. The student used to be stuck
+    // until they found and pressed "Try again" - an extra step between wanting
+    // to try B and being allowed to, for no reason other than that the screen
+    // had latched. Picking a different option now simply un-checks and lets
+    // them check again, which is what pressing Try again did anyway.
+    // A CORRECT answer still latches: there is nothing left to pick. Computed
+    // here rather than read from attempt.isCorrect for the same reason the
+    // badge below is - that field is set by whichever submitAnswer response
+    // lands last, which can be the wrong one on a slow connection.
+    const alreadyCorrect =
+      checked &&
+      isAnswerCorrect(
+        question.questionType,
+        question.questionType === "spr" ? sprValue : (pendingChoice ?? ""),
+        question.correctAnswer
+      );
+    if (alreadyCorrect) return;
+    if (checked) {
+      setChecked(false);
+      setCommunityStats(null);
+    }
     setPendingChoice(choiceLabel);
     setSaveFailed(false);
     try {
@@ -645,18 +675,25 @@ export function QuestionScreen({
   }
 
   function toggleEliminate(label: string) {
-    // Computed here, outside the updater below, rather than inside it: state
-    // updater functions must stay pure (React can invoke one more than once,
-    // e.g. Strict Mode's double-invoke in development), and a network call is
-    // not something to risk firing twice from that.
-    const current = new Set(eliminatedMap[currentId] ?? []);
+    // Reads the REF, not the state variable. eliminatedMap in this closure is
+    // whatever it was at the last render, so two crosses in quick succession
+    // both computed from the same starting point and the second silently undid
+    // or repeated the first - the "I crossed it once and it crossed, uncrossed
+    // and crossed again" behaviour. The ref is updated synchronously below, so
+    // every click builds on the click before it however fast they come.
+    //
+    // Still computed outside the state updater: updater functions must stay
+    // pure (React may invoke one more than once), and a network call is not
+    // something to risk firing twice from inside one.
+    const current = new Set(eliminatedMapRef.current[currentId] ?? []);
     if (current.has(label)) {
       current.delete(label);
     } else {
       current.add(label);
     }
     const forQuestion = [...current];
-    setEliminatedMap((prev) => ({ ...prev, [currentId]: forQuestion }));
+    eliminatedMapRef.current = { ...eliminatedMapRef.current, [currentId]: forQuestion };
+    setEliminatedMap(eliminatedMapRef.current);
     // Best-effort sync - see toggleSessionEliminated's own comment.
     if (session?.id) void toggleSessionEliminated(session.id, session.section, currentId, forQuestion);
   }
@@ -855,7 +892,8 @@ export function QuestionScreen({
             selectedChoice={pendingChoice}
             sprValue={sprValue}
             eliminated={eliminated}
-            locked={checked}
+            // Locked only once they have it right. See handlePick.
+            locked={checked && answeredCorrectly}
             revealAnswer={checked && revealCorrect ? question.correctAnswer : null}
             // The student's own pick still turns red on a first miss - it is
             // only the CORRECT choice that stays hidden until revealCorrect.
@@ -890,7 +928,13 @@ export function QuestionScreen({
                     {index + 1} <span className="text-text-3">of</span> {questionIds.length}
                   </>
                 }
-                onOpenNavigator={() => setNavOpen(true)}
+                // A toggle, not an opener. It was setNavOpen(true), while the
+                // sheet renders a full-screen backdrop directly over the very
+                // button that opened it - so the control could only ever open,
+                // and the only way to close was to hit the backdrop. Pressing
+                // the same button twice did not undo the first press, which is
+                // exactly the "it does not understand the command" complaint.
+                onOpenNavigator={() => setNavOpen((v) => !v)}
                 onAddVocab={question.section === "rw" ? () => setVocabOpen(true) : undefined}
                 // Explanation is one state now, explanationExpanded: below lg
                 // it is literally "is the sheet open"; at lg+ ExplanationPanel
@@ -998,28 +1042,31 @@ export function QuestionScreen({
               >
                 <span className="min-w-0 flex-1">
                   <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-                    {answeredCorrectly ? "Correct" : revealCorrect ? "Not quite" : "Not quite — try once more"}
+                    {answeredCorrectly
+                      ? "Correct"
+                      : revealCorrect
+                        ? "Not quite"
+                        : "Not quite — pick another answer and check again"}
                   </span>
                   {!answeredCorrectly && revealCorrect && (
                     <span className="ml-2 text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
                   )}
                 </span>
-                <button
-                  onClick={handleTryAgain}
-                  // Filled on a wrong answer, same weight as Check/Next
-                  // elsewhere on this screen - a thin outline button here
-                  // read as a bare label, not a real call to action, per
-                  // live-testing feedback. A correct answer keeps the
-                  // quieter outline style: re-attempting is optional there,
-                  // not the encouraged next step the way it is after a miss.
-                  className={`flex min-h-11 shrink-0 items-center rounded-[2px] px-4 text-sm font-medium ${
-                    answeredCorrectly
-                      ? "border border-divider text-text-2 hover:text-text"
-                      : "bg-blue-button text-on-accent"
-                  }`}
-                >
-                  Try again
-                </button>
+                {/* Only when they got it RIGHT. After a wrong answer the student
+                    can now just pick another option and check again, so this
+                    button was pure friction - a gate between wanting to try B
+                    and being allowed to. It stays for the correct case because
+                    that one genuinely does latch, and because a question opened
+                    from Saved or Mistakes loads ALREADY answered: without it
+                    there would be no way to re-attempt one they got right. */}
+                {answeredCorrectly && (
+                  <button
+                    onClick={handleTryAgain}
+                    className="flex min-h-11 shrink-0 items-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:text-text"
+                  >
+                    Try again
+                  </button>
+                )}
               </div>
             )}
 

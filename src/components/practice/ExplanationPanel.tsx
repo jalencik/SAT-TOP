@@ -92,7 +92,7 @@ export function ExplanationPanel({
         expanded ? "fixed inset-0 z-[45] flex lg:static lg:z-auto lg:w-[26rem] lg:border-l" : "hidden"
       } min-h-0 shrink-0 flex-col border-divider bg-surface`}
     >
-      {/* header - title, Report, Unpin */}
+      {/* header - title, Report, Close */}
       <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-divider px-3">
         <p id="explanation-panel-title" className="font-heading text-sm text-text">
           Explanation
@@ -104,13 +104,18 @@ export function ExplanationPanel({
           >
             Report
           </button>
+          {/* A boxed X, not "Unpin". "Unpin" described a docking behaviour
+              this panel no longer has, and it did nothing visible on a wide
+              screen back when the panel was always mounted there - the owner
+              asked twice for a close control that closes. Same 44px box as
+              Report beside it. */}
           <button
             onClick={onClose}
-            aria-label="Unpin the explanation"
-            title="Unpin"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider text-xs text-text-2 hover:text-text"
+            aria-label="Close the explanation"
+            title="Close"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 hover:text-text"
           >
-            Unpin
+            &#10005;
           </button>
         </div>
       </div>
