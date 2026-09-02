@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
+import { useDialog } from "@/components/app/useDialog";
 
 // The one place a question is drawn on screen. Practice and the mock exam both
 // render through this - they differ in the chrome around it (practice has
@@ -51,6 +52,18 @@ const DEFAULT_SPLIT = 50;
 const MIN_SPLIT = 25;
 const MAX_SPLIT = 75;
 const KEYBOARD_STEP = 4;
+
+// The enlarged figure's zoom. 1 means "fit the dialog exactly", which is
+// already the biggest a figure has ever been on this screen; above that it
+// overflows and the stage pans, which is the only way to read an axis label on
+// a 450px chart squeezed into a 375px phone.
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 4;
+const ZOOM_STEP = 0.5;
+
+// Marked figures answer to this. Written by the effect below rather than by
+// the question data, so nothing here depends on the export format.
+const FIGURE_SELECTOR = "[data-figure-zoom='1']";
 
 export function QuestionBody({
   question,
@@ -250,12 +263,131 @@ export function QuestionBody({
     [initialSplit]
   );
 
+  // ---------------------------------------------------------------------
+  // Wave 5: figures are enlargeable.
+  // ---------------------------------------------------------------------
+  // A figure arrives inside a raw HTML string and is injected with
+  // dangerouslySetInnerHTML, so there is no React element to hang a tabindex
+  // or a handler on. Two halves solve that: this effect MARKS each figure in
+  // the DOM (attributes only), and one delegated click/keydown pair on the
+  // surface below opens whichever marked figure was activated.
+  //
+  // `zoomFigure` holds the markup of the figure being shown, not a reference to
+  // the live node: AnnotatableHtml can rebuild the passage's DOM underneath us
+  // while the dialog is open, and a detached node would render as an empty box.
+  const [zoomFigure, setZoomFigure] = useState<{ html: string; description: string } | null>(null);
+  const [zoom, setZoom] = useState(ZOOM_MIN);
+  const closeZoom = useCallback(() => setZoomFigure(null), []);
+  // The app's one dialog primitive - the same hook the four other overlays use
+  // (src/components/app/useDialog.ts). It gives Escape, the focus trap, the
+  // scroll lock and focus restoration; writing a fifth one by hand is how they
+  // drift apart.
+  const { ref: zoomDialogRef, dialogProps: zoomDialogProps } = useDialog({
+    open: zoomFigure !== null,
+    onClose: closeZoom,
+    labelledBy: "figure-zoom-title",
+  });
+
+  useEffect(() => {
+    const root = splitRef.current;
+    if (!root) return;
+
+    function markFigures() {
+      if (!root) return;
+      root.querySelectorAll(".question-figures svg, .question-figures img").forEach((node) => {
+        const el = node as HTMLElement | SVGElement;
+        // THE CARVE-OUT. 437 questions carry a formula as an <img> inside a
+        // <span class="math-container"> instead of as MathML. Those are glyphs
+        // in the middle of a sentence, not figures: globals.css already strips
+        // the card and the size floor off them, and they must not become
+        // buttons either - "Enlarge figure: one half y equals 4", four times in
+        // one sentence, is not a thing a student wants to tab through.
+        if (el.classList.contains("math-img") || el.closest(".math-container")) return;
+        if (el.dataset.figureZoom === "1") return;
+        // The College Board description is the figure's accessible name today.
+        // Stash it so the dialog can show it and the clone can be handed it
+        // back, then replace it with one that says what activating does.
+        const description = el.getAttribute("aria-label") ?? el.getAttribute("alt") ?? "";
+        el.dataset.figureDescription = description;
+        el.dataset.figureRole = el.getAttribute("role") ?? "";
+        el.setAttribute("role", "button");
+        el.setAttribute(
+          "aria-label",
+          description ? `Enlarge figure: ${description}` : "Enlarge figure"
+        );
+        el.setAttribute("tabindex", "0");
+        el.dataset.figureZoom = "1";
+      });
+    }
+
+    markFigures();
+    // AnnotatableHtml rewrites the passage's innerHTML from scratch every time
+    // a highlight is painted, which throws these attributes away - so on
+    // exactly the questions practice mode annotates, a keyboard user would
+    // silently lose the tab stop mid-question. Re-marking on mutation is what
+    // makes that impossible.
+    //
+    // childList/subtree only, never `attributes`: the callback's own
+    // setAttribute calls would otherwise re-enter it forever.
+    const observer = new MutationObserver(markFigures);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
+  const openZoom = useCallback((figure: Element) => {
+    const data = (figure as HTMLElement).dataset;
+    const clone = figure.cloneNode(true) as Element;
+    // The clone is the CONTENT of a dialog that is already labelled and
+    // already has a Close button. Put the figure back exactly as the question
+    // authored it so it is not announced as a second, nested button.
+    clone.removeAttribute("tabindex");
+    clone.removeAttribute("data-figure-zoom");
+    clone.removeAttribute("data-figure-description");
+    clone.removeAttribute("data-figure-role");
+    if (data.figureRole) clone.setAttribute("role", data.figureRole);
+    else clone.removeAttribute("role");
+    if (data.figureDescription) clone.setAttribute("aria-label", data.figureDescription);
+    else clone.removeAttribute("aria-label");
+    setZoom(ZOOM_MIN);
+    setZoomFigure({ html: clone.outerHTML, description: data.figureDescription ?? "" });
+  }, []);
+
+  const onSurfaceClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      // Delegated rather than bound per figure, because the figures are not
+      // React's to bind to. Everything that is not a marked figure - the
+      // passage text, the answer choices, the divider - falls straight
+      // through this.
+      const figure = (event.target as Element | null)?.closest?.(FIGURE_SELECTOR);
+      if (figure) openZoom(figure);
+    },
+    [openZoom]
+  );
+
+  const onSurfaceKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const figure = (event.target as Element | null)?.closest?.(FIGURE_SELECTOR);
+      if (!figure) return;
+      // Space scrolls the pane if it is left alone, which would move the
+      // figure out from under the student at the moment they open it.
+      event.preventDefault();
+      openZoom(figure);
+    },
+    [openZoom]
+  );
+
   // One helper so the plain path and the annotated path can never drift apart.
   // `exam-selectable-text` is what gives the passage and the stem the text
   // I-beam (item 28); it is added here rather than by the caller so the exam
   // and practice cannot end up with different cursors over the same words.
   function block(html: string, which: HtmlBlock, className: string): ReactNode {
-    const withCursor = `${className} exam-selectable-text`;
+    // `question-figures` is the scope for the size floor and the enlarge
+    // affordance (globals.css). It goes on the passage and the stem ONLY -
+    // .prose-question is also used by the answer choices, the rationale panel
+    // and Past Papers, and a 320px floor inside a 375px option row is not a
+    // figure that got bigger, it is an option list that stopped fitting.
+    const withCursor = `${className} question-figures exam-selectable-text`;
     if (renderHtml) return renderHtml({ html, block: which, className: withCursor });
     return <div className={withCursor} dangerouslySetInnerHTML={{ __html: html }} />;
   }
@@ -267,6 +399,10 @@ export function QuestionBody({
     // I-beam, and the I-beam stops meaning "you can select this".
     <div
       ref={splitRef}
+      // Both delegated, both no-ops unless the thing that was hit is a marked
+      // figure - see the effect above for why this cannot be per-element.
+      onClick={onSurfaceClick}
+      onKeyDown={onSurfaceKeyDown}
       // Below md the two panes stack in one column and share the outer
       // overflow-y-auto - one column, one scroll, correct. At md and up with
       // two panes side by side, that same shared overflow-y-auto used to be
@@ -447,6 +583,85 @@ export function QuestionBody({
             halfway up the screen. */}
         {actionBar}
       </div>
+
+      {/* THE ENLARGED FIGURE. Same shell as the app's four other overlays
+          (fixed inset-0 z-50 over bg-black/60), so a student meets one kind of
+          dialog on this app rather than two. */}
+      {zoomFigure && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-0 sm:p-6"
+          onClick={closeZoom}
+        >
+          <div
+            ref={zoomDialogRef}
+            {...zoomDialogProps}
+            // Without this a click anywhere on the figure would bubble to the
+            // backdrop above and shut the dialog the student just opened.
+            onClick={(event) => event.stopPropagation()}
+            className="flex h-full w-full max-w-4xl flex-col rounded-[2px] border border-divider bg-surface"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-divider px-3 py-2">
+              <h2 id="figure-zoom-title" className="text-sm font-medium text-text">
+                Figure
+              </h2>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_STEP))}
+                  disabled={zoom <= ZOOM_MIN}
+                  aria-label="Zoom out"
+                  className="flex h-11 w-11 items-center justify-center rounded-[2px] text-lg text-text-2 hover:text-text disabled:opacity-40"
+                >
+                  &minus;
+                </button>
+                {/* Hidden on a phone purely for width: three 44px controls plus
+                    a readout do not fit beside the heading at 375px. */}
+                <span
+                  aria-hidden="true"
+                  className="hidden w-12 text-center text-xs text-text-2 sm:block"
+                >
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))}
+                  disabled={zoom >= ZOOM_MAX}
+                  aria-label="Zoom in"
+                  className="flex h-11 w-11 items-center justify-center rounded-[2px] text-lg text-text-2 hover:text-text disabled:opacity-40"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  onClick={closeZoom}
+                  className="flex h-11 min-w-11 items-center justify-center rounded-[2px] px-3 text-sm font-medium text-text-2 hover:text-text"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            {/* The stage. overflow-auto in BOTH directions: above 1x the plate
+                is wider than this box on purpose and the student pans it. */}
+            <div className="min-h-0 flex-1 overflow-auto p-3">
+              <div
+                className="figure-zoom-plate"
+                style={{ "--figure-zoom": String(zoom) } as CSSProperties}
+                dangerouslySetInnerHTML={{ __html: zoomFigure.html }}
+              />
+              {zoomFigure.description && (
+                // The College Board writes a long description for most
+                // figures and nothing on this app has ever shown it. Marked
+                // aria-hidden because the clone above already carries the very
+                // same words as its accessible name - this copy is for the
+                // student who can see the chart but cannot read the tiny axis.
+                <p aria-hidden="true" className="mt-3 text-xs leading-relaxed text-text-2">
+                  {zoomFigure.description}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

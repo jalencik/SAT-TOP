@@ -547,6 +547,13 @@ html {
   border: 0;
   border-radius: 0;
   background: transparent;
+  /* Wave 5. Cancels the figure size floor added below. Without this line a
+     437-question carve-out that already strips the card would still be blown
+     up to 320px wide - "one half y equals 4" as a banner in the middle of a
+     sentence. This selector is two classes plus an element and the floor is
+     one class plus an element, so the cancel wins on specificity wherever the
+     two meet, whatever order they end up in. */
+  min-width: 0;
 }
 :root[data-theme="dark"] .prose-question .math-container img,
 :root[data-theme="dark"] .prose-question img.math-img,
@@ -554,6 +561,97 @@ html {
 :root:not([data-theme="light"]) .prose-question img.math-img {
   filter: invert(1);
 }
+
+/* === wave5-figure-size-and-zoom === */
+
+/* FIGURE SIZE.
+   The card above made a figure VISIBLE on the dark canvas. It did not make it
+   USABLE, which is the owner's single most-repeated complaint across every
+   spec document. Measured against the live bank on 2026-09-02: 265 inline
+   <svg> figures, 23 of them under 260 CSS px wide, the smallest 141x149 - and
+   because the card is box-sizing:border-box, its 14px plate padding comes OUT
+   of that width. Measured in a browser at 375px, where the question pane is
+   327px wide, that figure drew at 112x118 of actual ink and left 186px of the
+   pane empty beside it. Bank figure <img>s are the same story: the sampled
+   standalone_image drew 141x162.
+
+   A FLOOR, not a transform. min-width grows a small figure until it is 320px
+   wide and then stops - a figure that is already wider is untouched, so the
+   widest in the bank (450px) still simply fits its pane. A transform would
+   have scaled the whole card, blurred a bitmap figure and left the layout
+   claiming the old size.
+
+   min(100%, 20rem), not a bare 320px, and that is the load-bearing part:
+   min-width beats max-width in the cascade, so `min-width: 320px` would push
+   the card past a 327px phone pane the moment the pane got any narrower - a
+   dragged-in split pane, a 320px phone - and the PAGE would scroll sideways.
+   With min(), 100% wins whenever the container is under 320px, so this rule
+   can never be the thing that overflows.
+
+   height stays auto, so the viewBox ratio does the growing: nothing is
+   stretched and no min-height is needed to hold the shape. Checked against the
+   bank before choosing a width-only floor - the tallest figures (380x589,
+   400x627) are already wider than 320px, so none of them is turned into a
+   column by this.
+
+   Scoped to .question-figures, which QuestionBody puts on the passage and the
+   stem and nowhere else. The 48 figures that live inside ANSWER CHOICES and
+   the ones in a rationale are deliberately left out: an option row is not
+   320px wide on a phone, and flooring four option graphs turns the choice list
+   into a scroll. */
+.question-figures svg,
+.question-figures img {
+  min-width: min(100%, 20rem);
+}
+
+/* TAP TO ENLARGE - the affordance.
+   Keyed on the data attribute QuestionBody writes once its handlers are
+   attached, so a figure can never advertise a zoom that would not open.
+   Three compound parts on purpose: `.exam-surface [role="button"]` (two parts)
+   sets cursor:pointer further down this file and would otherwise win on source
+   order, and `.exam-selectable-text svg` sets cursor:default. */
+.question-figures [data-figure-zoom][role="button"] {
+  cursor: zoom-in;
+}
+/* A figure is a real tab stop now, so it needs a real focus ring. :focus-visible
+   keeps it off a mouse tap. */
+.question-figures [data-figure-zoom]:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+
+/* THE ENLARGED FIGURE.
+   The clone inside the dialog is NOT inside .prose-question, so none of the
+   card rules above reach it and the light plate has to be restated here -
+   without it the same black-on-transparent strokes would be invisible on the
+   backdrop, which is the entire reason the card exists in the first place.
+
+   width is 100% of the scroll box multiplied by the zoom the student picked,
+   so at 1x the figure fits the dialog exactly and above 1x it overflows and
+   the stage pans. max-width:none and min-width:0 exist to unset whatever the
+   figure carried in from the question markup (matplotlib writes width="287pt"
+   straight onto the <svg>). */
+.figure-zoom-plate {
+  box-sizing: border-box;
+  width: calc(100% * var(--figure-zoom, 1));
+  padding: 12px;
+  background: var(--color-figure-plate);
+  border: 1px solid var(--color-figure-frame);
+  border-radius: 2px;
+}
+.figure-zoom-plate svg,
+.figure-zoom-plate img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
 .prose-question math {
   font-size: 1em;
 }
