@@ -13,25 +13,30 @@ function StatLink({
   href,
   label,
   value,
+  valueClass,
   hint,
   icon,
-  accent,
 }: {
   href: string;
   label: string;
-  value: number;
+  value: string;
+  valueClass: string;
   hint: string;
   icon: ReactNode;
-  accent: string;
 }) {
   // `block` is load-bearing. <Link> renders an <a>, which is inline by
   // default, and an inline box does not lay out as a card: the background and
   // border split into one fragment PER LINE of text, and the padding spills
   // sideways instead of surrounding the content. The result is dark bars
   // sitting on top of the hint, clipping "Bookmarked to revisit" down to
-  // "kmarked to revisit". The Accuracy tile next to these two is a <div>, so
-  // it is block by default and never showed the fault - which is exactly why
-  // only the two link-based tiles broke.
+  // "kmarked to revisit". Accuracy used to be a plain <div> tile, block by
+  // default, which is why that one never showed the fault while the two
+  // link-based tiles beside it did.
+  //
+  // The value is a formatted string, not a number, because Accuracy shows
+  // "78%" or an em dash where Saved and Mistakes show a count - and the
+  // colour that goes with it is the caller's call for the same reason
+  // (percentColor's scale for accuracy, a flat accent for the counts).
   return (
     <Link
       href={href}
@@ -41,7 +46,7 @@ function StatLink({
         <p className="text-sm text-text-2">{label}</p>
         {icon}
       </div>
-      <p className={`mt-2 font-heading text-3xl ${value === 0 ? "text-text-3" : accent}`}>{value}</p>
+      <p className={`mt-2 font-heading text-3xl ${valueClass}`}>{value}</p>
       <p className="mt-1 flex items-center justify-between text-xs text-text-3">
         {hint}
         <span className="opacity-0 transition-opacity group-hover:opacity-100">→</span>
@@ -211,41 +216,46 @@ export default async function AppHomePage({
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <div className="animate-rise rounded-[2px] border border-divider bg-surface p-5" style={{ animationDelay: "200ms" }}>
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-text-2">Accuracy</p>
-            <TargetIcon className="h-4 w-4 text-text-3" />
-          </div>
-          <p
-            className={`mt-2 font-heading text-3xl ${
-              stats.accuracyPercent === null ? "text-text-3" : percentColor(stats.accuracyPercent)
-            }`}
-          >
-            {stats.accuracyPercent === null ? "—" : `${stats.accuracyPercent}%`}
-          </p>
-          <p className="mt-1 text-xs text-text-3">
-            {stats.totalCorrect.toLocaleString("en-US")} of {stats.totalAnswered.toLocaleString("en-US")} correct
-          </p>
+        {/* A link now, not a bare <div>. It sat in a row of three tiles styled
+            identically to Saved and Mistakes, so students tapped it and got
+            nothing - not even a cursor change to warn them it was dead.
+            Performance is the honest destination: it breaks the same number
+            down by domain, which is the question a student actually has when
+            they look at one accuracy figure. Note the two numbers are not
+            computed the same way - this tile is every attempt, Performance
+            totals the checkpoints written at the end of each finished
+            session - so they can differ, and that is a data question to
+            settle in dashboard.ts/performance.ts, not a reason to leave the
+            tile unclickable. */}
+        <div className="animate-rise" style={{ animationDelay: "200ms" }}>
+          <StatLink
+            href="/app/performance"
+            label="Accuracy"
+            value={stats.accuracyPercent === null ? "—" : `${stats.accuracyPercent}%`}
+            valueClass={stats.accuracyPercent === null ? "text-text-3" : percentColor(stats.accuracyPercent)}
+            hint={`${stats.totalCorrect.toLocaleString("en-US")} of ${stats.totalAnswered.toLocaleString("en-US")} correct`}
+            icon={<TargetIcon className="h-4 w-4 text-text-3" />}
+          />
         </div>
 
         <div className="animate-rise" style={{ animationDelay: "230ms" }}>
           <StatLink
             href="/app/saved"
             label="Saved"
-            value={stats.savedCount}
+            value={stats.savedCount.toLocaleString("en-US")}
+            valueClass={stats.savedCount === 0 ? "text-text-3" : "text-yellow"}
             hint="Bookmarked to revisit"
             icon={<SavedIcon className="h-4 w-4 text-yellow" />}
-            accent="text-yellow"
           />
         </div>
         <div className="animate-rise" style={{ animationDelay: "260ms" }}>
           <StatLink
             href="/app/mistakes"
             label="Mistakes"
-            value={stats.mistakeCount}
+            value={stats.mistakeCount.toLocaleString("en-US")}
+            valueClass={stats.mistakeCount === 0 ? "text-text-3" : "text-red"}
             hint={stats.mistakeCount === 0 ? "Nothing outstanding" : "Waiting to be cleared"}
             icon={<MistakesIcon className="h-4 w-4 text-red" />}
-            accent="text-red"
           />
         </div>
       </div>

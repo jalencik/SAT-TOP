@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { setTargetScore } from "@/lib/profile";
 import { TargetIcon } from "@/components/app/icons";
 
@@ -18,19 +18,55 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
   const [value, setValue] = useState(targetScore?.toString() ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
+  // The last value we successfully wrote. It covers the window between the
+  // save resolving and the revalidated page data arriving - without it the
+  // card can show "Saved." above the OLD number, which reads as "the save
+  // lied". Once the fresh prop lands the two agree, so nothing has to clear
+  // it, and this card unmounts on navigation, so it cannot go stale against
+  // a target changed elsewhere (the profile page is a different route).
+  const [savedValue, setSavedValue] = useState<number | null>(null);
+
+  // The confirmation is a reassurance, not a status the student has to
+  // dismiss - it clears itself so the card settles back to just the number.
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = setTimeout(() => setJustSaved(false), 4000);
+    return () => clearTimeout(timer);
+  }, [justSaved]);
+
+  const shownScore = savedValue ?? targetScore;
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = Number(value);
-    if (!value || Number.isNaN(parsed) || parsed < 400 || parsed > 1600) {
+    const parsed = Number(value.trim());
+    if (!value.trim() || !Number.isFinite(parsed) || parsed < 400 || parsed > 1600) {
+      // Rejection has to be SEEN. This used to be the browser's job via the
+      // min/max/step attributes below, and the browser did it by silently
+      // refusing to submit the form: typing 9999 and pressing Save produced
+      // no message, no confirmation, and the form did not even close, so the
+      // card looked broken rather than strict. The form is noValidate now and
+      // this message is the only gatekeeper the student ever sees.
       setError("Enter a score between 400 and 1600.");
       return;
     }
     setError(null);
     setSaving(true);
-    await setTargetScore(parsed);
-    setSaving(false);
-    setEditing(false);
+    try {
+      await setTargetScore(parsed);
+      setSavedValue(parsed);
+      setJustSaved(true);
+      setEditing(false);
+    } catch {
+      // Network or server failure, not a bad number: keep the form open with
+      // what they typed still in it so Save is one tap away from retrying.
+      setError("Could not save. Check your connection and try again.");
+    } finally {
+      // In `finally` on purpose. When this ran only on the success path, any
+      // thrown error left the button stuck on "Saving…" and disabled for the
+      // rest of the visit - the student could not even retry without a reload.
+      setSaving(false);
+    }
   }
 
   return (
@@ -41,7 +77,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
       </div>
 
       {editing ? (
-        <form onSubmit={handleSave} className="mt-4 flex flex-wrap items-center gap-2">
+        <form onSubmit={handleSave} noValidate className="mt-4 flex flex-wrap items-center gap-2">
           <label htmlFor="target-score" className="sr-only">
             Target score
           </label>
@@ -49,11 +85,18 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
             id="target-score"
             type="number"
             inputMode="numeric"
+            // Kept for the number spinner and the phone keypad only - with
+            // noValidate above they no longer decide whether the form submits.
             min={400}
             max={1600}
             step={10}
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => {
+              setValue(e.target.value);
+              if (error) setError(null);
+            }}
+            aria-invalid={error !== null}
+            aria-describedby="target-score-help"
             placeholder="1500"
             className="min-h-11 w-24 rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text"
           />
@@ -77,19 +120,39 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
               Cancel
             </button>
           )}
-          {error && <p className="w-full text-xs text-red">{error}</p>}
+          {/* One line, always in the same place: the rule up front so most
+              students never trip it, and the same slot turns red when they
+              do - a message that appears somewhere new is a message that
+              gets missed. */}
+          <p
+            id="target-score-help"
+            role={error ? "alert" : undefined}
+            className={`w-full text-xs ${error ? "text-red" : "text-text-3"}`}
+          >
+            {error ?? "Any score from 400 to 1600."}
+          </p>
         </form>
       ) : (
-        <div className="mt-4 flex items-end justify-between">
-          <p className="font-heading text-3xl text-text">{targetScore}</p>
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 transition-colors hover:text-text"
-          >
-            Change
-          </button>
-        </div>
+        <>
+          <div className="mt-4 flex items-end justify-between">
+            <p className="font-heading text-3xl text-text">{shownScore}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setValue(shownScore?.toString() ?? "");
+                setError(null);
+                setJustSaved(false);
+                setEditing(true);
+              }}
+              className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 transition-colors hover:text-text"
+            >
+              Change
+            </button>
+          </div>
+          <div aria-live="polite">
+            {justSaved && <p className="mt-2 text-xs text-green">Saved.</p>}
+          </div>
+        </>
       )}
     </div>
   );
