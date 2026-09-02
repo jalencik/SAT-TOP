@@ -276,9 +276,22 @@ html {
 .prose-question p {
   margin-bottom: 0.75em;
 }
+/* display:block so the table can carry its own horizontal scroller. SAT Math
+   stems routinely contain data tables wider than a 375px phone, and nothing
+   above this was clipping them: QuestionBody's pane only sets overflow-hidden
+   from md upwards, so below 768px a wide table pushed the whole exam body
+   sideways. Figures were already handled - svg and img get max-width:100%
+   further down - tables and MathML were simply the cases that got missed. */
 .prose-question table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   margin: 0.75em 0;
+}
+.prose-question math {
+  max-width: 100%;
+  overflow-x: auto;
 }
 .prose-question table td,
 .prose-question table th {

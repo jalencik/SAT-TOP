@@ -158,7 +158,7 @@ export function PastPaperRunner({
                 onClick={() => goTo(i)}
                 aria-label={`Question ${q.position}${isCurrent ? " (current)" : ""}`}
                 aria-current={isCurrent ? "true" : undefined}
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border text-xs font-medium ${dotClass}`}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border text-xs font-medium ${dotClass}`}
               >
                 {q.position}
               </button>
