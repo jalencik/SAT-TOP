@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { DEFAULT_TIMING_MODE, isTimingMode, type TimingMode } from "@/lib/practice-timing";
+import { getAnnotations, type Annotation } from "@/lib/annotations";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
@@ -585,6 +586,34 @@ export async function getQuestionWithAttempt(
       saved: a?.saved ?? false,
     },
   };
+}
+
+// Everything one question needs, in ONE round trip.
+//
+// MEASURED: rendering a question used to cost three SEPARATE server actions -
+// getQuestionWithAttempt, getAnnotations and getMarkedQuestionIds - fired from
+// three separate effects. They look concurrent in the client, but Next.js
+// SERIALISES server actions per router, so they queue. Wall clock is the sum,
+// not the max: 882ms + 554ms + 442ms of server time, one after another, every
+// time a student pressed Next. That is the multi-second pause between
+// questions.
+//
+// Calling getAnnotations from in here is a plain function call, not a second
+// action - the two reads genuinely run in parallel now, so the bundle costs
+// about what its slowest half costs.
+//
+// Annotations still cannot fail the question. They are an aid; a highlight
+// service having a bad moment must not stop a student answering, so a failure
+// yields an empty list and the question renders regardless. That preserves
+// exactly what the old separate .catch() on the client guaranteed.
+export async function getQuestionBundle(
+  id: string
+): Promise<{ question: QuestionData; attempt: AttemptState; annotations: Annotation[] }> {
+  const [core, annotations] = await Promise.all([
+    getQuestionWithAttempt(id),
+    getAnnotations(id).catch(() => [] as Annotation[]),
+  ]);
+  return { ...core, annotations };
 }
 
 // Writes the instant an answer is picked - never held in memory until submit

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  getQuestionWithAttempt,
+  getQuestionBundle,
   submitAnswer,
   setMarkedForReview,
   setSaved,
@@ -214,6 +214,11 @@ export function QuestionScreen({
   // header comment.
   const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
   function submitSequenced(questionId: string, choice: string): Promise<{ isCorrect: boolean }> {
+    // The cached bundle for this question carries the attempt as it was when
+    // fetched. The moment the student answers, that copy is wrong - navigating
+    // away and back would restore their OLD selection. Drop it and let the next
+    // visit re-read.
+    bundleCache.current.delete(questionId);
     const run = submitQueueRef.current.then(() => submitAnswer(questionId, choice));
     // Keep the chain alive even if this call rejects, so a failed request
     // does not wedge every submission after it. The caller still sees the
@@ -263,11 +268,24 @@ export function QuestionScreen({
 
   const isLast = index === questionIds.length - 1;
 
+  // Bundles already fetched, keyed by question id. Filled ahead of the student
+  // by the prefetch effect below, so pressing Next usually costs no round trip
+  // at all. Invalidated for a question the moment its attempt changes - a
+  // cached bundle carries the attempt as it was when fetched, and showing a
+  // stale one after the student answered would be worse than being slow.
+  const bundleCache = useRef<Map<string, Awaited<ReturnType<typeof getQuestionBundle>>>>(new Map());
+
   useEffect(() => {
     if (!currentId) return;
     let cancelled = false;
-    getQuestionWithAttempt(currentId).then(({ question, attempt }) => {
+
+    const apply = ({ question, attempt, annotations }: Awaited<ReturnType<typeof getQuestionBundle>>) => {
+      // The race guard. Cleanup flips this the instant currentId changes, so a
+      // response for the question the student has already left cannot paint
+      // over the one they are on now - two fast Next presses show N+2, and
+      // N+1's late reply is discarded rather than overwriting it.
       if (cancelled) return;
+      setLoadedAnnotations({ questionId: question.id, rows: annotations });
       setQuestion(question);
       setAttempt(attempt);
       setPendingChoice(attempt.selectedChoice);
@@ -297,11 +315,48 @@ export function QuestionScreen({
           ? prev
           : { ...prev, [question.id]: attempt.markedForReview }
       );
+    };
+
+    const cached = bundleCache.current.get(currentId);
+    if (cached) {
+      // Already in hand - render this frame, no network at all.
+      apply(cached);
+      return () => {
+        cancelled = true;
+      };
+    }
+    getQuestionBundle(currentId).then((bundle) => {
+      bundleCache.current.set(currentId, bundle);
+      apply(bundle);
     });
     return () => {
       cancelled = true;
     };
   }, [currentId]);
+
+  // Fetch the NEXT question while the student is still reading this one, so
+  // Next lands on data that is already here. Deliberately delayed: Next
+  // serialises server actions per router, so firing this immediately would put
+  // it in the queue ahead of nothing useful and behind the question the
+  // student is actually waiting for. A second of reading time is plenty.
+  useEffect(() => {
+    const nextId = questionIds[index + 1];
+    if (!nextId || bundleCache.current.has(nextId)) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getQuestionBundle(nextId)
+        .then((bundle) => {
+          if (!cancelled) bundleCache.current.set(nextId, bundle);
+        })
+        .catch(() => {
+          // A failed prefetch is a non-event: the real load will run normally.
+        });
+    }, 900);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [index, questionIds]);
 
   // One bulk read of every question in this run/list, so the navigator can
   // show marks made before this page load - not only the ones the effect
@@ -323,25 +378,11 @@ export function QuestionScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Phase 10. Loaded separately from the question so a slow annotation read
-  // never delays the question itself appearing - a student with no highlights
-  // should not wait on an empty list.
-  useEffect(() => {
-    if (!currentId) return;
-    let cancelled = false;
-    getAnnotations(currentId)
-      .then((rows) => {
-        if (!cancelled) setLoadedAnnotations({ questionId: currentId, rows });
-      })
-      .catch(() => {
-        // Highlights are an aid, not the question. Failing to load them leaves
-        // the passage perfectly usable, so this stays silent rather than
-        // throwing an error screen over a readable question.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentId]);
+  // The separate annotations effect that used to live here is gone: it was the
+  // second of two serialised server actions per question, and getQuestionBundle
+  // now returns highlights alongside the question in one round trip. Its
+  // failure guarantee is preserved inside the bundle - a highlight read that
+  // fails yields an empty list rather than blocking the question.
 
   // Two clocks tick together while the run is neither finished nor paused.
   // `seconds` is per-question and feeds SessionSummary's per-question stats;
@@ -671,6 +712,7 @@ export function QuestionScreen({
     setAttempt({ ...attempt, markedForReview: next, saved: next });
     setMarkedMap((prev) => ({ ...prev, [question.id]: next }));
     // Saved the moment it is given, never on unmount (CLAUDE.md #5).
+    bundleCache.current.delete(question.id);
     await Promise.all([setMarkedForReview(question.id, next), setSaved(question.id, next)]);
   }
 
