@@ -2,17 +2,41 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   getExamState,
   startCurrentModule,
   submitCurrentModule,
+  terminateModuleForViolations,
   type ExamState,
   type ExamAnswer,
 } from "@/lib/mock-session";
 import { useExamAutosave } from "@/lib/exam-autosave";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
-import { TimerIcon } from "@/components/app/icons";
+import { MountainIcon, TimerIcon } from "@/components/app/icons";
+import { CalculatorIcon, ReferenceIcon } from "@/components/practice/exam-icons";
+import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
+import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
+import { MoreMenu } from "@/components/practice/MoreMenu";
+import { BatteryIndicator } from "@/components/practice/BatteryIndicator";
+import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
+import { ExamActionBar } from "@/components/practice/ExamActionBar";
+import { ExamProgressDashes } from "@/components/practice/ExamProgressDashes";
+import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
+import { NotesPanel } from "@/components/practice/NotesPanel";
+import { BugReportModal } from "@/components/app/BugReportModal";
 import { ExamResults } from "@/components/mock/ExamResults";
+import {
+  getMockAnnotations,
+  saveMockHighlight,
+  setMockAnnotationStyle,
+  setMockAnnotationNote,
+  removeMockAnnotation,
+  type Annotation,
+  type AnnotationTarget,
+  type AnnotationColour,
+  type AnnotationUnderline,
+} from "@/lib/mock-annotations";
 
 // The mock exam runtime.
 //
@@ -23,6 +47,24 @@ import { ExamResults } from "@/components/mock/ExamResults";
 // The screen owns no truth. Time, whether a module is open, and what happens
 // when it closes are all decided in mock-session.ts on the server; this file
 // renders what it is told and asks the server to act.
+//
+// Wave 2 Agent 1 brought the Bluebook chrome practice already had into this
+// screen: the Desmos calculator, the reference sheet, focus mode, highlighting
+// and notes (own storage - see lib/mock-annotations.ts), and the shared
+// QuestionHeaderBar/ExamActionBar. What did NOT come along, on purpose: Check,
+// the explanation panel, community stats, and anything that pauses the clock.
+// QuestionBody is always called with revealAnswer={null} and no onCheck, the
+// same guarantee that held before this pass - the browser is never told which
+// choice is correct until the module is scored on the server.
+//
+// Focus mode here no longer shares practice's useFocusMode.ts hook - the owner
+// asked for mocks specifically to make it mandatory: forced on the instant a
+// module starts, no menu toggle (MoreMenu gets hideFocusModeToggle), and a
+// real 3-strike consequence instead of a dismissible banner. Practice's own
+// optional focus mode in useFocusMode.ts is untouched; this file just no
+// longer imports it. See the "mandatory focus mode" section below for the
+// detection wiring (same blur/visibilitychange primitives useFocusMode uses,
+// preserved on purpose) and what each strike does.
 
 const SECTION_LABEL: Record<"rw" | "math", { full: string; short: string }> = {
   rw: { full: "Reading and Writing", short: "R&W" },
@@ -45,6 +87,11 @@ function formatClock(ms: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+// One shared frozen empty array, same reasoning as QuestionScreen's own copy:
+// a fresh [] every render would be a new identity every render, and
+// AnnotatableHtml repaints its DOM whenever that changes.
+const NO_ANNOTATIONS: Annotation[] = [];
+
 export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [state, setState] = useState<ExamState>(initialState);
   const [answers, setAnswers] = useState<Map<string, AnswerState>>(() => toAnswerMap(initialState.answers));
@@ -65,17 +112,91 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return firstUnanswered === -1 ? 0 : firstUnanswered;
   });
   const [eliminated, setEliminated] = useState<Map<string, Set<string>>>(new Map());
+  // The ABC toggle in the question header. On by default, exactly as Bluebook
+  // opens, and not reset per question or per module - a student who turned the
+  // cross-out circles off wants them off for the rest of the sitting.
+  const [eliminateVisible, setEliminateVisible] = useState(true);
   const [view, setView] = useState<"question" | "review">("question");
   const [navOpen, setNavOpen] = useState(false);
   const [timerVisible, setTimerVisible] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState(false);
+  // Separate from `busy`, which also covers starting a module. Only submitting
+  // takes over the whole screen - see the SubmittingScreen return below.
+  const [submitting, setSubmitting] = useState(false);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [referenceOpen, setReferenceOpen] = useState(false);
+  const [bugOpen, setBugOpen] = useState(false);
+  // Keyed by question id, same reasoning as QuestionScreen's copy: clearing it
+  // synchronously on every question change would be the cascading render
+  // react-hooks/set-state-in-effect rejects, and tagging rows with the question
+  // they were loaded for makes it structurally impossible to paint one
+  // question's highlights onto another's passage in the gap between switching
+  // questions and the new read arriving.
+  const [loadedAnnotations, setLoadedAnnotations] = useState<{
+    questionId: string;
+    rows: Annotation[];
+  }>({ questionId: "", rows: [] });
+  const [noteFocus, setNoteFocus] = useState<{ id: string; nonce: number } | null>(null);
+  const noteFocusNonceRef = useRef(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Mandatory 3-strike focus mode (owner's explicit spec - not a toggle, not
+  // negotiable). strikeCount is state purely so the warning overlay can show
+  // "warning N of 2"; the decision logic itself runs off strikeCountRef, a
+  // plain ref, so it never has to wait on a React render to know its own
+  // current count - see registerDeparture below. awayRef mirrors the same
+  // dedupe useFocusMode.ts uses: one departure can fire blur AND
+  // visibilitychange on most browsers, and would double-count without it.
+  const awayRef = useRef(false);
+  const strikeCountRef = useRef(0);
+  const [strikeCount, setStrikeCount] = useState(0);
+  const [strikeWarningVisible, setStrikeWarningVisible] = useState(false);
+  // True from the instant the 3rd interruption is detected, forever after -
+  // nothing ever sets this back to false. See registerDeparture for what it
+  // does and does not do to the session on the server.
+  const [terminated, setTerminated] = useState(false);
+  // The owner's two new overflow-menu rows: "Continue later" and "Close the
+  // mock". Which one was picked decides where the student lands, nothing
+  // else - see leaveExam below. null means neither dialog is open.
+  const [leavePrompt, setLeavePrompt] = useState<null | "later" | "close">(null);
+  // Set for the whole of a deliberate exit so registerDeparture ignores it.
+  // Leaving has to drop fullscreen first, and that fires fullscreenchange -
+  // the exact event focus mode counts as an interruption. Without this flag
+  // the app would hand the student a way out of the exam and then punish
+  // them with a strike for taking it (a third one would end the module at
+  // zero). A ref, not state, because the fullscreenchange listener has to see
+  // the new value in the same tick it is set, before any re-render.
+  const leavingRef = useRef(false);
 
+  const router = useRouter();
   const { status, enqueue, flush } = useExamAutosave(state.sessionId);
 
   const activeModule = state.module;
   const questions = useMemo(() => activeModule?.questions ?? [], [activeModule]);
   const current = questions[index];
   const moduleSeq = activeModule?.seq ?? null;
+  // getExamState hands back a fresh object graph on every resync (every 60s,
+  // every tab-focus, every online event), so `current` gets a new identity
+  // far more often than the question actually changes. Annotation loading
+  // below keys off this instead of `current`, or the exam would re-fetch the
+  // same question's highlights over the network on every idle resync - a real
+  // cost on the slow mobile connections this app targets.
+  const currentQuestionId = current?.id ?? null;
+
+  const annotations = useMemo(
+    () => (loadedAnnotations.questionId === currentQuestionId ? loadedAnnotations.rows : NO_ANNOTATIONS),
+    [loadedAnnotations, currentQuestionId]
+  );
+  const stimulusAnnotations = useMemo(
+    () => annotations.filter((a) => a.target === "stimulus"),
+    [annotations]
+  );
+  const stemAnnotations = useMemo(() => annotations.filter((a) => a.target === "stem"), [annotations]);
+
+  function focusNote(id: string) {
+    noteFocusNonceRef.current += 1;
+    setNoteFocus({ id, nonce: noteFocusNonceRef.current });
+  }
 
   // ---------------------------------------------------------------- the clock
 
@@ -98,27 +219,36 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   }, [state.sessionId]);
 
   // Correct drift, and notice a module the server closed while we were away.
+  // Stops once terminated: a strike-ended module has nothing left worth
+  // resyncing over.
   useEffect(() => {
-    if (state.phase !== "live") return;
+    if (state.phase !== "live" || terminated) return;
     const timer = setInterval(resync, RESYNC_MS);
     return () => clearInterval(timer);
-  }, [state.phase, resync]);
+  }, [state.phase, terminated, resync]);
 
   useEffect(() => {
     function onVisible() {
-      if (document.visibilityState === "visible") resync();
+      if (document.visibilityState === "visible" && !terminated) resync();
+    }
+    function onOnline() {
+      if (!terminated) resync();
     }
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", resync);
+    window.addEventListener("online", onOnline);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", resync);
+      window.removeEventListener("online", onOnline);
     };
-  }, [resync]);
+  }, [resync, terminated]);
 
   const finishModule = useCallback(async () => {
-    if (busy) return;
+    // A third strike must never race a submit that was already in flight when
+    // it landed into actually finalizing (scoring, saving) this module.
+    if (busy || terminated) return;
     setBusy(true);
+    setSubmitting(true);
+    setSubmitError(false);
     try {
       // Push every queued answer before closing, so an answer given in the last
       // seconds still counts. The server rejects anything that arrives late.
@@ -126,10 +256,55 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       setState(await submitCurrentModule(state.sessionId));
       setView("question");
       setNavOpen(false);
+    } catch {
+      // A dropped connection on submit used to leave the button looking
+      // pressable with nothing telling the student it had not gone through -
+      // on the slow mobile connections this app targets that is a real way to
+      // submit, see nothing happen, and give up. The clock is still running
+      // and every answer is already saved (flush() above), so the honest fix
+      // is to say so and let them press Submit again, not to fail silently.
+      setSubmitError(true);
     } finally {
       setBusy(false);
+      setSubmitting(false);
     }
-  }, [busy, flush, state.sessionId]);
+  }, [busy, terminated, flush, state.sessionId]);
+
+  // Walking out of a live module, on purpose, from the overflow menu.
+  //
+  // No server action is involved and none needs to be written. Leaving is
+  // already what the session model calls "still in_progress": mock-session.ts
+  // has getExamState, startCurrentModule, saveExamAnswer, setExamMarked,
+  // submitCurrentModule and terminateModuleForViolations, and every one of
+  // them except the last two leaves the row exactly as it is. So the session
+  // the student walks away from is picked straight back up by
+  // startOrResumeSession, which returns the same session id - the mocks list
+  // says "Resume" and the exam reopens on the first unanswered question. The
+  // awaiting_start screen has offered the same escape as a plain link
+  // ("Leave for now") since Wave 2; this is that, made reachable from inside
+  // a running module, which is where the owner asked for it.
+  //
+  // What it must NOT do is pretend the clock stopped. It does not: expires_at
+  // was stamped by the server when the module started, and reconcile() closes
+  // the module on the next read once that time passes, whether or not anyone
+  // is looking at the screen. Both menu rows therefore go through the
+  // confirmation dialog below, which says so in as many words.
+  //
+  // Order matters here: flush queued answers first (same reason
+  // finishModule does it - an answer given seconds ago must not be sitting in
+  // the queue when the tab goes), then drop fullscreen, then navigate. Doing
+  // it the other way round would leave the mocks list rendering fullscreen.
+  const leaveExam = useCallback(
+    async (destination: string) => {
+      leavingRef.current = true;
+      await flush();
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.().catch(() => {});
+      }
+      router.push(destination);
+    },
+    [flush, router]
+  );
 
   // A new module means a fresh set of questions, answers and eliminations.
   const seededSeqRef = useRef(moduleSeq);
@@ -140,7 +315,255 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     setEliminated(new Map());
     setIndex(0);
     setView("question");
+    // A leftover panel from the module just closed - almost always the Math
+    // calculator carried into a fresh Reading & Writing module - has nothing
+    // left to act on.
+    setCalculatorOpen(false);
+    setReferenceOpen(false);
   }, [moduleSeq, state.answers]);
+
+  // Phase 10 / Wave 1 style annotation load, ported for Wave 2: loaded
+  // separately from the question so a slow annotation read never delays the
+  // question itself appearing. Keyed on currentQuestionId (a string), not
+  // current (an object) - see that variable's comment for why the distinction
+  // matters here specifically.
+  useEffect(() => {
+    if (!currentQuestionId) return;
+    let cancelled = false;
+    getMockAnnotations(state.sessionId, currentQuestionId)
+      .then((rows) => {
+        if (!cancelled) setLoadedAnnotations({ questionId: currentQuestionId, rows });
+      })
+      .catch(() => {
+        // Highlights are an aid, not the question. Failing to load them leaves
+        // the passage perfectly usable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentQuestionId, state.sessionId]);
+
+  // ------------------------------------------------- mandatory focus mode
+  //
+  // READ useFocusMode.ts's header comment first: a web page cannot block
+  // Alt+Tab, cannot stop another window opening, cannot see what else is
+  // running. What changes here from that hook is not the ceiling of what is
+  // detectable - it is what happens once something is: practice gets a
+  // dismissible banner, a mock gets three strikes and, on the third, the
+  // module ends.
+  //
+  // requestFullscreen is called on document.documentElement rather than on
+  // containerRef the way practice's hook does it. Reason: the awaiting_start
+  // screen and the live-question screen below are two different DOM subtrees
+  // (Shell vs. this component's own container), so a ref scoped to one of
+  // them would stop existing the moment the other renders - and losing the
+  // fullscreen element mid-transition exits fullscreen right when the module
+  // starts. document.documentElement never unmounts, so it survives every
+  // phase change this screen makes.
+  const requestMockFullscreen = useCallback(() => {
+    const el = document.documentElement;
+    if (!el.requestFullscreen || document.fullscreenElement) return;
+    el.requestFullscreen().catch(() => {
+      // Rejected - no live user gesture, a browser policy, or a browser like
+      // iOS Safari with no Fullscreen API at all. Focus mode still does its
+      // job without it: this screen already covers the whole viewport with
+      // `fixed inset-0` in every phase, and interruption detection below does
+      // not depend on the fullscreen request having succeeded.
+    });
+  }, []);
+
+  // Counts one interruption and, on the third, ends the module for real -
+  // terminateModuleForViolations sets submitted_at server-side (0 raw score,
+  // ended_by "violation"), through the exact same race-safe finalize-and-
+  // route pipeline a timeout already uses. This used to only flip local
+  // React state with no server write at all, which meant an F5 reload or
+  // the normal "Resume" flow undid the termination completely while the
+  // module's timer kept running - a real bypass, not a theoretical one.
+  // setTerminated(true) still fires immediately so the screen swaps without
+  // waiting on the network; the server call is fire-and-forget alongside it
+  // because the student must never be left staring at a spinner on the one
+  // screen this app cannot let them navigate away from. Individual answers
+  // were already saved to the server the instant they were picked (CLAUDE.md
+  // #5 - unrelated to this call, already done before any of this runs).
+  const registerDeparture = useCallback(() => {
+    // A deliberate exit through the menu is not an interruption - see
+    // leavingRef's own comment for why this has to be checked here.
+    if (leavingRef.current) return;
+    if (awayRef.current) return;
+    awayRef.current = true;
+    strikeCountRef.current += 1;
+    const count = strikeCountRef.current;
+    setStrikeCount(count);
+    if (count >= 3) {
+      setTerminated(true);
+      void terminateModuleForViolations(state.sessionId).catch(() => {
+        // Best effort - if this specific call fails (a network blip at the
+        // exact terminating moment), the module stays "in_progress" on the
+        // server and could in principle still be resumed. There is no queue
+        // to retry into here (unlike exam-autosave.ts's answer writes) since
+        // there is nothing to retry FROM once the component believes it is
+        // terminated; accepted as a narrow residual risk rather than added
+        // complexity for an edge case this rare.
+      });
+    }
+  }, [state.sessionId]);
+
+  // Reveals the warning overlay on the way back - a warning shown while the
+  // student is away from the tab is a warning nobody reads, same reasoning as
+  // useFocusMode's own bannerVisible. Does nothing once terminated: the
+  // render below already swapped to the academic-integrity screen by the time
+  // this could possibly fire again.
+  const acknowledgeReturn = useCallback(() => {
+    if (!awayRef.current) return;
+    awayRef.current = false;
+    setStrikeWarningVisible(true);
+  }, []);
+
+  const dismissStrikeWarning = useCallback(() => {
+    setStrikeWarningVisible(false);
+    // This click is a live user gesture - the one guaranteed place left to
+    // ask for fullscreen again after an Esc or an OS-level app switch may
+    // have dropped it.
+    requestMockFullscreen();
+  }, [requestMockFullscreen]);
+
+  // Detection: tab switch and window blur (blur/visibilitychange, identical
+  // triggers to useFocusMode.ts) plus exiting fullscreen (fullscreenchange),
+  // which the owner named explicitly and which the optional hook does not
+  // treat as an interruption at all - it just quietly turns focus mode off.
+  // Active only while a module is actually running; a strike outside a live
+  // module would not mean anything.
+  useEffect(() => {
+    if (state.phase !== "live" || terminated) return;
+
+    function onBlur() {
+      registerDeparture();
+    }
+    function onFocus() {
+      acknowledgeReturn();
+    }
+    function onVisibility() {
+      if (document.hidden) registerDeparture();
+      else acknowledgeReturn();
+    }
+    function onFullscreenChange() {
+      if (document.fullscreenElement) return;
+      registerDeparture();
+      // Esc-exiting fullscreen leaves the tab visible and the window focused,
+      // so there is no future blur/focus/visibilitychange pair coming to
+      // reveal the warning on "return" - the student never left. Show it now.
+      acknowledgeReturn();
+    }
+
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+    };
+  }, [state.phase, terminated, registerDeparture, acknowledgeReturn]);
+
+  // Covers the case a page load lands directly on a live module - refreshing
+  // mid-module, or a link straight into an already-started session - where
+  // there is no click on this screen to borrow a user gesture from. Browsers
+  // will likely refuse this silently; see requestMockFullscreen's own comment
+  // for why that is an acceptable, already-precedented degradation rather
+  // than a failure. The guaranteed-to-work path is the Start module button
+  // below, which fires from a real click.
+  useEffect(() => {
+    if (state.phase !== "live" || terminated) return;
+    requestMockFullscreen();
+  }, [state.phase, terminated, requestMockFullscreen]);
+
+  // Right-click and copy are suppressed for the whole live module, not just
+  // inside one ref - mandatory focus mode has no "off" state to scope around.
+  // The exam's own floating panels (calculator, reference sheet) stay exempt:
+  // a student must still be able to copy a number out of Desmos, and taking
+  // the right mouse button away from it breaks its own menus.
+  useEffect(() => {
+    if (state.phase !== "live" || terminated) return;
+    function suppress(event: Event) {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[data-exam-panel]")) return;
+      event.preventDefault();
+    }
+    document.addEventListener("contextmenu", suppress);
+    document.addEventListener("copy", suppress);
+    return () => {
+      document.removeEventListener("contextmenu", suppress);
+      document.removeEventListener("copy", suppress);
+    };
+  }, [state.phase, terminated]);
+
+  // Best-effort tidy-up: hand the browser back once there is no more module
+  // to guard, either because the whole mock finished normally or because the
+  // third strike ended it.
+  useEffect(() => {
+    if ((state.phase === "complete" || terminated) && document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  }, [state.phase, terminated]);
+
+  async function handleSaveHighlight(
+    target: AnnotationTarget,
+    request: HighlightRequest,
+    openNote: boolean
+  ) {
+    if (!current) return;
+    const questionId = current.id;
+    const created = await saveMockHighlight({
+      sessionId: state.sessionId,
+      questionId,
+      target,
+      startOffset: request.startOffset,
+      endOffset: request.endOffset,
+      quotedText: request.quotedText,
+      colour: request.colour,
+      underline: request.underline,
+      note: request.note,
+      replaceIds: request.replaceIds,
+    });
+    if (!created) return;
+    setLoadedAnnotations((prev) => {
+      if (prev.questionId !== questionId && prev.questionId !== "") return prev;
+      const kept = prev.rows.filter((a) => !request.replaceIds.includes(a.id));
+      return { questionId, rows: [...kept, created] };
+    });
+    if (openNote) focusNote(created.id);
+  }
+
+  async function handleRestyleAnnotation(
+    annotationId: string,
+    colour: AnnotationColour,
+    underline: AnnotationUnderline
+  ) {
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a)),
+    }));
+    await setMockAnnotationStyle(annotationId, colour, underline);
+  }
+
+  async function handleSaveNote(annotationId: string, note: string) {
+    const trimmed = note.trim();
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a)),
+    }));
+    await setMockAnnotationNote(annotationId, trimmed);
+  }
+
+  async function handleRemoveAnnotation(annotationId: string) {
+    setLoadedAnnotations((prev) => ({
+      ...prev,
+      rows: prev.rows.filter((a) => a.id !== annotationId),
+    }));
+    await removeMockAnnotation(annotationId);
+  }
 
   // ------------------------------------------------------------- interaction
 
@@ -197,8 +620,20 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // Same muscle memory as practice and as Bluebook itself.
   useEffect(() => {
     if (state.phase !== "live" || view !== "question") return;
+    // While the bug report dialog, the question navigator, or the strike
+    // warning overlay is open (or the module has already been struck out),
+    // their keystrokes belong to them - without this, Escape or a letter key
+    // typed into the bug report textarea could also move the exam behind it,
+    // and a keypress landing behind the strike overlay could still pick an
+    // answer and save it after the module was supposed to be over.
+    if (bugOpen || navOpen || strikeWarningVisible || terminated || leavePrompt) return;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
+      // A keystroke typed into the calculator or the reference sheet belongs to
+      // that panel - Desmos types into a hidden <textarea>, and without this
+      // guard pressing Enter to evaluate an expression moved to the next
+      // question instead.
+      if (target?.closest("[data-exam-panel]")) return;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) return;
       if (tag === "BUTTON" || tag === "A" || tag === "SELECT") return;
@@ -225,9 +660,89 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.phase, view, index, current, goTo, pick]);
+  }, [
+    state.phase,
+    view,
+    index,
+    current,
+    goTo,
+    pick,
+    bugOpen,
+    navOpen,
+    strikeWarningVisible,
+    terminated,
+    leavePrompt,
+  ]);
 
   // ----------------------------------------------------------------- screens
+
+  // The 3rd strike wins over every other phase, and stays won: this local
+  // flag is never reset once set, on top of registerDeparture's own
+  // fire-and-forget server call actually closing the module - so the
+  // student never gets this exam back regardless of what state.phase or the
+  // next resync says, or whether they reload.
+  if (terminated) {
+    return (
+      <Shell>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="font-heading text-3xl text-red" aria-hidden="true">
+            !!!
+          </p>
+          <p className="font-heading text-2xl text-text">Mock ended - academic integrity</p>
+          <p className="mt-1 max-w-sm text-sm text-text-2">
+            Focus mode is mandatory during a mock. We detected three separate interruptions -
+            leaving the exam window, switching tabs, or exiting fullscreen - so this module was
+            closed the moment the third one happened, and none of its progress was recorded.
+          </p>
+          <p className="mt-1 max-w-sm text-sm text-text-3">
+            Any module you already finished earlier in this attempt is still scored as normal.
+          </p>
+          <Link
+            href="/app/mocks"
+            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+          >
+            Back to mocks
+          </Link>
+        </div>
+      </Shell>
+    );
+  }
+
+  // Submitting takes over the screen, the way the real exam does.
+  //
+  // Before this, pressing Submit changed one button's label to "Submitting..."
+  // and left the student sitting on the review list. That work is a queued
+  // answer flush plus a server round trip that scores and closes the module -
+  // on a slow connection, several seconds of a screen that looks like nothing
+  // happened, which is exactly when a student starts pressing things. Taking
+  // the screen makes the wait legible AND puts every other control out of
+  // reach while the module is being closed.
+  //
+  // Deliberately not driven by `busy`: that is also true while a module is
+  // STARTING, and covering the instructions card would hide the very text a
+  // student is meant to read before the clock begins.
+  if (submitting) {
+    return (
+      <Shell>
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
+          {/* animate-spin is Tailwind's own, so this needs no keyframe of its
+              own in globals.css. Indeterminate on purpose - we do not know how
+              long the server will take, and a fake progress bar that stalls at
+              90% is worse than an honest spinner. */}
+          <div
+            aria-hidden="true"
+            className="h-10 w-10 animate-spin rounded-full border-2 border-divider border-t-blue"
+          />
+          <div className="flex flex-col gap-1.5" role="status" aria-live="polite">
+            <p className="font-heading text-xl text-text">Submitting your answers</p>
+            <p className="max-w-xs text-sm text-text-2">
+              This can take a moment on a slow connection. Do not close this window.
+            </p>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
 
   if (state.phase === "complete") {
     return (
@@ -240,7 +755,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           </p>
 
           <div className="mt-6">
-            <ExamResults finished={state.finished} />
+            <ExamResults finished={state.finished} estimate={state.scoreEstimate} />
           </div>
 
           <p className="mt-6 max-w-sm text-center text-xs text-text-3">
@@ -277,12 +792,21 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             The clock starts when you press Start and does not pause. Take your break before you
             press it.
           </p>
+          <p className="max-w-sm text-sm text-text-3">
+            Focus mode is mandatory for this module. Leaving the exam window - another tab,
+            another app, or exiting fullscreen - counts as an interruption, and three of them end
+            the module without saving it.
+          </p>
           <button
             onClick={async () => {
               if (busy) return;
               setBusy(true);
               try {
                 setState(await startCurrentModule(state.sessionId));
+                // This click is the user gesture the Fullscreen API requires -
+                // see requestMockFullscreen's own comment for why
+                // document.documentElement rather than a component ref.
+                requestMockFullscreen();
               } finally {
                 setBusy(false);
               }
@@ -313,20 +837,31 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const answered = answers.get(current.id);
   const answeredCount = questions.filter((q) => answers.get(q.id)?.choice).length;
   const section = SECTION_LABEL[activeModule.section];
+  const mathTools = activeModule.section === "math";
+  const isLast = index === questions.length - 1;
 
   return (
-    <Shell>
-      {/* top bar: which module, and how long is left */}
-      <div className="flex min-h-14 items-center justify-between gap-2 border-b border-divider px-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm text-text">
-            <span className="sm:hidden">{section.short}</span>
-            <span className="hidden sm:inline">{section.full}</span>
-            {" · Module "}
-            {activeModule.moduleNo}
-          </p>
-          <p className="text-xs text-text-3">Module {activeModule.seq} of 4</p>
+    // Bounded to the app shell (fixed inset-0) in every phase - unlike
+    // practice, the mock exam already hides the sidebar and the tab bar
+    // unconditionally. Focus mode being mandatory here adds real fullscreen,
+    // interruption detection, and suppressed right-click/copy on top of that -
+    // see the "mandatory focus mode" section above.
+    <div ref={containerRef} className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas">
+      {/* top bar: which module, how long is left, and the Math tools */}
+      <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-divider px-2 sm:gap-2 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+          <MountainIcon className="h-5 w-5 shrink-0 text-yellow" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="truncate text-sm text-text">
+              <span className="sm:hidden">{section.short}</span>
+              <span className="hidden sm:inline">{section.full}</span>
+              {" · Module "}
+              {activeModule.moduleNo}
+            </p>
+            <p className="text-xs text-text-3">Module {activeModule.seq} of 4</p>
+          </div>
         </div>
+
         {timerVisible ? (
           // Remounted whenever the server hands back a new expiry, which is how
           // the countdown re-anchors after a refresh, a resync or a new module.
@@ -339,11 +874,44 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         ) : (
           <button
             onClick={() => setTimerVisible(true)}
-            className="min-h-11 shrink-0 text-sm text-text-3"
+            className="min-h-11 shrink-0 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
           >
             Show timer
           </button>
         )}
+
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+          {mathTools && (
+            <>
+              <ToolButton
+                active={calculatorOpen}
+                onClick={() => setCalculatorOpen((v) => !v)}
+                label="Calculator"
+                icon={<CalculatorIcon className="h-5 w-5" />}
+              />
+              <ToolButton
+                active={referenceOpen}
+                onClick={() => setReferenceOpen((v) => !v)}
+                label="Reference"
+                icon={<ReferenceIcon className="h-5 w-5" />}
+              />
+            </>
+          )}
+
+          <div className="flex shrink-0 flex-col items-center gap-0.5">
+            {/* Unconditional, not gated on a focus.active flag the way
+                practice's is - this branch is only ever reached while the
+                module is live (see the "complete"/"awaiting_start" returns
+                above), and focus mode has no "off" state here to key off. */}
+            <BatteryIndicator />
+            <MoreMenu
+              hideFocusModeToggle
+              onBugReport={() => setBugOpen(true)}
+              onContinueLater={() => setLeavePrompt("later")}
+              onCloseMock={() => setLeavePrompt("close")}
+            />
+          </div>
+        </div>
       </div>
 
       <SaveIndicator
@@ -358,36 +926,21 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           answers={answers}
           answeredCount={answeredCount}
           busy={busy}
+          submitError={submitError}
           onGoTo={goTo}
           onBack={() => setView("question")}
           onSubmit={finishModule}
         />
       ) : (
         <>
-          <div className="h-0.5 w-full bg-divider" role="presentation">
-            <div
-              className="h-full bg-blue transition-[width] duration-300 ease-out"
-              style={{ width: `${Math.round(((index + 1) / questions.length) * 100)}%` }}
-            />
-          </div>
+          {/* Round 2: Bluebook's own segmented dash strip, not a plain fill
+              bar - see ExamProgressDashes' header comment. */}
+          <ExamProgressDashes total={questions.length} />
 
-          <div className="flex min-h-11 items-center justify-between gap-2 border-b border-divider px-4">
-            <span className="text-sm text-text-2">
-              Question {index + 1} of {questions.length}
-            </span>
-            <button
-              onClick={toggleMark}
-              aria-pressed={answered?.marked ?? false}
-              className={`min-h-11 rounded-[2px] border px-3 text-sm ${
-                answered?.marked ? "border-yellow text-yellow" : "border-divider text-text-2"
-              }`}
-            >
-              {answered?.marked ? "Marked" : "Mark for review"}
-            </button>
-          </div>
-
-          {/* The shared renderer. revealAnswer is null: in an exam the browser
-              is never told which choice is correct. */}
+          {/* The shared renderer. revealAnswer is null and onCheck is never
+              passed: in an exam the browser is never told which choice is
+              correct. renderHtml/notesPanel add highlighting and notes on top
+              of that without touching either guarantee. */}
           <QuestionBody
             question={current}
             selectedChoice={current.questionType === "mcq" ? (answered?.choice ?? null) : null}
@@ -397,62 +950,257 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             onPick={pick}
             onSprChange={pick}
             onToggleEliminate={toggleEliminate}
+            eliminateVisible={eliminateVisible}
+            headerBar={
+              <QuestionHeaderBar
+                questionNumber={index + 1}
+                marked={answered?.marked ?? false}
+                onToggleMark={toggleMark}
+                eliminateVisible={eliminateVisible}
+                onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+                onReport={() => setBugOpen(true)}
+              />
+            }
+            actionBar={
+              <ExamActionBar
+                onPrevious={() => goTo(index - 1)}
+                previousDisabled={index === 0}
+                onNext={() => (isLast ? setView("review") : goTo(index + 1))}
+                nextLabel={isLast ? "Review" : "Next"}
+                positionLabel={
+                  <>
+                    {index + 1} <span className="text-text-3">of</span> {questions.length}
+                  </>
+                }
+                onOpenNavigator={() => setNavOpen(true)}
+                // explanationOpen is typed as required on ExamActionBar even
+                // though it only does anything inside the onToggleExplanation
+                // block below it - and onToggleExplanation is never passed
+                // here, so this value is never read. false, not undefined,
+                // because the prop itself is required.
+                explanationOpen={false}
+              />
+            }
+            splitResizable
+            renderHtml={({ html, block, className }) => (
+              <AnnotatableHtml
+                // New question, new offset space - remount rather than repaint.
+                key={`${current.id}-${block}`}
+                html={html}
+                className={className}
+                annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+                onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
+                onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
+                onRemove={(id) => void handleRemoveAnnotation(id)}
+                onOpenNote={(id) => focusNote(id)}
+              />
+            )}
+            notesPanel={
+              <NotesPanel
+                annotations={annotations}
+                focusId={noteFocus?.id ?? null}
+                focusKey={noteFocus?.nonce ?? 0}
+                onChangeNote={(id, note) => void handleSaveNote(id, note)}
+                onRemoveNote={(id) => {
+                  void handleSaveNote(id, "");
+                  setNoteFocus((prev) => (prev?.id === id ? null : prev));
+                }}
+              />
+            }
           />
 
-          <div className="flex min-h-14 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
-            <button
-              onClick={() => goTo(index - 1)}
-              disabled={index === 0}
-              className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 disabled:opacity-40"
-            >
-              Back
-            </button>
-            <button
-              onClick={() => setNavOpen((v) => !v)}
-              aria-expanded={navOpen}
-              className="min-h-11 rounded-[2px] border border-divider px-3 text-sm text-text-2"
-            >
-              {answeredCount}/{questions.length} answered
-            </button>
-            {index === questions.length - 1 ? (
-              <button
-                onClick={() => setView("review")}
-                className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
-              >
-                Review
-              </button>
-            ) : (
-              <button
-                onClick={() => goTo(index + 1)}
-                className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
-              >
-                Next
-              </button>
-            )}
-          </div>
-
-          {navOpen && (
-            <Navigator
-              questions={questions}
-              answers={answers}
-              activeIndex={index}
-              onGoTo={goTo}
-              onClose={() => setNavOpen(false)}
-              onReview={() => {
-                setNavOpen(false);
-                setView("review");
-              }}
-            />
-          )}
+          {/* Round 2: the matching dash strip along the very bottom of the
+              exam screen - the same component as the top one. */}
+          <ExamProgressDashes total={questions.length} />
         </>
       )}
-    </Shell>
+
+      {navOpen && (
+        <Navigator
+          questions={questions}
+          answers={answers}
+          activeIndex={index}
+          onGoTo={goTo}
+          onClose={() => setNavOpen(false)}
+          onReview={() => {
+            setNavOpen(false);
+            setView("review");
+          }}
+        />
+      )}
+
+      {/* Rendered inside the surface, never through a portal to <body>: in
+          focus mode the surface is the fullscreen element, and anything
+          outside it would simply not be painted. */}
+      {mathTools && calculatorOpen && (
+        <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
+      )}
+      {mathTools && referenceOpen && (
+        <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />
+      )}
+
+      <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
+
+      {/* Sits below the strike overlay's z-[70] on purpose: if a third
+          interruption lands while this dialog is open, the module is over and
+          that message has to be the one on screen. */}
+      {leavePrompt && (
+        <LeaveExamDialog
+          kind={leavePrompt}
+          onCancel={() => setLeavePrompt(null)}
+          onConfirm={() => {
+            setLeavePrompt(null);
+            void leaveExam(leavePrompt === "later" ? "/app/mocks" : "/app");
+          }}
+        />
+      )}
+
+      {/* Last child on purpose: within this container's own stacking context
+          (fixed + z-50), later DOM order plus a higher z-index wins over
+          every sibling above - the calculator/reference panels (z-30), the
+          navigator (z-10) and the bug report modal (z-50, but earlier) all
+          end up underneath this. Strikes 1 and 2 only; the 3rd swaps the
+          entire screen to the academic-integrity return above instead. */}
+      {strikeWarningVisible && (
+        <StrikeWarningOverlay strikeCount={strikeCount} onContinue={dismissStrikeWarning} />
+      )}
+    </div>
   );
 }
 
-// Covers the app shell so nothing but the exam is on screen.
+// Covers the app shell so nothing but the exam is on screen. Used by the
+// complete/awaiting-start/terminated/loading branches above, which have no
+// question to focus on and no tools to show - the live-question branch
+// renders its own container instead, so it can carry the focus-mode ref.
 function Shell({ children }: { children: React.ReactNode }) {
   return <div className="fixed inset-0 z-50 flex flex-col bg-canvas">{children}</div>;
+}
+
+// The confirmation behind both new menu rows. It exists for one sentence:
+// the clock does not stop. "Continue later" is the kind of label a student
+// reads as "pause" - it is not, and finding that out by coming back to a
+// module the server already timed out would be the worst possible way to
+// learn it. The two kinds differ only in wording and in where the student
+// lands (the mock list vs. the app home); neither ends the module, neither
+// records a violation, and both leave the attempt resumable.
+function LeaveExamDialog({
+  kind,
+  onCancel,
+  onConfirm,
+}: {
+  kind: "later" | "close";
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const later = kind === "later";
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="leave-exam-heading"
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
+    >
+      <p id="leave-exam-heading" className="font-heading text-xl text-text">
+        {later ? "Continue later?" : "Close the mock?"}
+      </p>
+      <p className="max-w-sm text-sm text-text-2">
+        Every answer you have given is already saved, and this attempt stays open - it will say
+        Resume on the mock list and reopen on your first unanswered question.
+      </p>
+      <p className="max-w-sm text-sm text-red">
+        This module&apos;s clock keeps running while you are away. It does not pause. If it runs out
+        before you come back, the module is closed and scored as it stands.
+      </p>
+      {/* Stacked, not side by side: at 375px two 44px buttons in a row leave
+          no room for labels this long. Staying is the outlined one - the
+          student is one tap from losing exam time, so the button that costs
+          them nothing should not be the loud one. */}
+      <div className="mt-2 flex w-full max-w-xs flex-col gap-2">
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+        >
+          {later ? "Leave and continue later" : "Close the mock"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex min-h-11 items-center justify-center rounded-[2px] border border-divider px-6 text-sm text-text-2 hover:text-text"
+        >
+          Stay in the exam
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The mandatory 3-strike warning (owner's own words: black screen, "!!!",
+// "stay focused until your time ends", a Continue button). Shown on the 1st
+// and 2nd interruption; strikeCount here is always 1 or 2, never 3 - the 3rd
+// ends the module outright instead (see the `terminated` return above the
+// "screens" section), so there is nothing left here to show a Continue button
+// out of.
+function StrikeWarningOverlay({
+  strikeCount,
+  onContinue,
+}: {
+  strikeCount: number;
+  onContinue: () => void;
+}) {
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="strike-warning-heading"
+      className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
+    >
+      <p className="font-heading text-3xl text-red" aria-hidden="true">
+        !!!
+      </p>
+      <p id="strike-warning-heading" className="font-heading text-xl text-text">
+        Please stay focused until your time ends.
+      </p>
+      <p className="max-w-sm text-sm text-text-2">
+        You left the exam. This is warning {strikeCount} of 2 - one more interruption ends this
+        module immediately, and nothing from it will be saved.
+      </p>
+      <button
+        type="button"
+        onClick={onContinue}
+        className="mt-2 flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-8 text-sm font-medium text-on-accent"
+      >
+        Continue
+      </button>
+    </div>
+  );
+}
+
+function ToolButton({
+  active,
+  onClick,
+  label,
+  icon,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={label}
+      title={label}
+      className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border ${
+        active ? "border-blue text-blue" : "border-divider text-text-2 hover:text-text"
+      }`}
+    >
+      {icon}
+    </button>
+  );
 }
 
 // The countdown, and the single reason a student cannot buy themselves time.
@@ -468,6 +1216,11 @@ function Shell({ children }: { children: React.ReactNode }) {
 //
 // Reaching zero does not end the module - it asks the server to, and the server
 // re-reads expires_at and decides for itself.
+//
+// There is deliberately no pause control here, unlike practice's ExamTimer -
+// Hide/Show only. A real timed module's clock is never something the student
+// can stop; Bluebook itself offers the same trade (hide the number, not the
+// countdown).
 function Countdown({
   remainingAtLoadMs,
   onHide,
@@ -621,6 +1374,7 @@ function ReviewScreen({
   answers,
   answeredCount,
   busy,
+  submitError,
   onGoTo,
   onBack,
   onSubmit,
@@ -629,6 +1383,7 @@ function ReviewScreen({
   answers: Map<string, AnswerState>;
   answeredCount: number;
   busy: boolean;
+  submitError: boolean;
   onGoTo: (index: number) => void;
   onBack: () => void;
   onSubmit: () => void;
@@ -672,6 +1427,12 @@ function ReviewScreen({
         </p>
       </div>
 
+      {submitError && (
+        <div className="border-t border-red/40 bg-red/10 px-4 py-2 text-xs text-red" role="alert">
+          Couldn&apos;t submit - check your connection and press Submit module again. Your answers are
+          already saved.
+        </div>
+      )}
       <div className="flex min-h-14 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
         <button
           onClick={onBack}

@@ -1,0 +1,27 @@
+-- Closes a real hole: the course quiz answer key was world-readable.
+--
+-- 20260809110000_create_course_quiz_tables.sql attached
+--   for select to anon, authenticated using (true)
+-- to course_quiz_questions. RLS is ROW level, not column level, so a
+-- permissive select policy hands out every column of the matched rows -
+-- including correct_choice_index, which is the answer key.
+--
+-- That directly contradicts the invariant src/lib/course-quiz.ts states at
+-- the top of the file: "Nothing exported here ever sends a correct answer to
+-- the browser before a student submits." getQuizQuestions is careful to omit
+-- the column from its select list, and then this policy gave it away anyway
+-- to anyone holding the anon key: GET /rest/v1/course_quiz_questions?
+-- select=prompt,correct_choice_index returns the key for every paid course.
+--
+-- Nothing in the app reads this table as anon. Both student-facing reads
+-- (course-quiz.ts:67, :95) and every admin write (courses-admin.ts) go
+-- through createServerSupabaseClient, which is a service-role client and
+-- bypasses RLS entirely. The only browser-side Supabase client in the whole
+-- codebase is CommunityChat.tsx, which touches community_messages. So
+-- dropping the policy removes the exposure and changes no behaviour.
+--
+-- RLS itself stays enabled on the table. With no policy attached, anon and
+-- authenticated are denied by default, which is the correct posture for a
+-- table the browser never legitimately reads.
+drop policy if exists "course quiz questions are publicly readable"
+  on public.course_quiz_questions;

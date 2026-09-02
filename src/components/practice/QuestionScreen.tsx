@@ -1,36 +1,49 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  getQuestionWithAttempt,
+  getQuestionBundle,
   submitAnswer,
   setMarkedForReview,
   setSaved,
   getCommunityStats,
+  advanceSessionIndex,
+  toggleSessionEliminated,
+  finishSession,
+  getMarkedQuestionIds,
   type QuestionData,
   type AttemptState,
   type CommunityChoiceStat,
 } from "@/lib/practice-session";
+import type { Section } from "@/lib/practice";
 import { isAnswerCorrect } from "@/lib/answer-check";
-import { MountainIcon, TimerIcon, SavedIcon, VocabIcon, ListIcon, ArrowLeftIcon } from "@/components/app/icons";
-import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { recordCheckpoint } from "@/lib/performance";
+import { ExamTopBar } from "@/components/practice/ExamTopBar";
+import { ExamProgressDashes } from "@/components/practice/ExamProgressDashes";
+import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
+import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
+import { useFocusMode } from "@/components/practice/useFocusMode";
 import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
+import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
+import { ExamActionBar } from "@/components/practice/ExamActionBar";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
-import { QuestionChips } from "@/components/practice/QuestionChips";
-import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
-import { AnnotatableHtml, type PendingSelection } from "@/components/practice/AnnotatableHtml";
+import { QuestionChips, TimingChip } from "@/components/practice/QuestionChips";
+import { allotmentSeconds, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
+import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
+import { NotesPanel } from "@/components/practice/NotesPanel";
+import { ExplanationPanel } from "@/components/practice/ExplanationPanel";
 import {
-  getAnnotations,
-  addHighlight,
+  saveHighlight,
+  setAnnotationStyle,
   setAnnotationNote,
   removeAnnotation,
   type Annotation,
   type AnnotationTarget,
+  type AnnotationColour,
+  type AnnotationUnderline,
 } from "@/lib/annotations";
 
 // One shared frozen empty array, so "this question has no highlights yet" is
@@ -38,50 +51,117 @@ import {
 // time and would repaint AnnotatableHtml's DOM on every timer tick.
 const NO_ANNOTATIONS: Annotation[] = [];
 
-function formatTime(totalSeconds: number): string {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
 // Describes the student's place in a run of practice sessions. Optional: the
 // Saved and Mistakes lists render this same screen over a fixed set of
 // questions, where "the next session" means nothing, and they simply omit it.
 export type PracticeSessionMeta = {
+  // Identifies the practice_sessions row this run is backed by, so position,
+  // cross-outs and the clock get written back to the same place they were
+  // read from. Only meaningful together with `section` below - both are
+  // absent exactly when the rest of this type is, for the same reason.
+  id: string;
+  section: Section;
   number: number;
   continueHref: string | null;
-  autoContinue: boolean;
+  // True for Endless sessions. Endless used to skip the summary screen
+  // entirely and roll straight into the next batch - the owner asked to
+  // reverse that: every batch of ENDLESS_BATCH questions now stops at the
+  // same SessionSummary a 10/25/50 session shows (see handleAdvance below),
+  // and, unlike those, also writes the batch to practice_checkpoints first
+  // so it is still there later on the Performance page.
+  isEndless: boolean;
   reusingAnswered: boolean;
   remainingUnseen: number;
+  // Whole-run elapsed time in seconds, computed server-side from the row's
+  // started_at at the moment this page was rendered - the seed for the
+  // header clock below, so a refresh continues counting rather than
+  // restarting at zero.
+  elapsedSeconds: number;
+  // This run's cross-outs, keyed by question id, as read from the row.
+  eliminatedMap: Record<string, string[]>;
+  // The per-question clock this run was started under, read off the row so it
+  // survives a refresh. "without" means untimed and renders no clock at all.
+  timingMode: TimingMode;
 };
 
 export function QuestionScreen({
   questionIds,
   initialIndex = 0,
+  initialResults = [],
   returnHref = "/app/question-bank",
+  // Where the exam surface's "Go back" control leads (spec item 8): the screen
+  // the student chose Math or Reading & Writing on, which is
+  // /app/question-bank. Separate from returnHref, which is "the list this
+  // session came from" and is also what the end-of-session summary uses -
+  // Saved and Mistakes need those to stay different things.
+  backHref,
   session,
 }: {
   questionIds: string[];
   initialIndex?: number;
+  // Seeds the summary for a session resumed mid-run: without this, refreshing
+  // on question 15 of 25 would reach the summary scored on only the answers
+  // given after the refresh. Empty for a fresh start and for Saved/Mistakes,
+  // which have no "resume into" case.
+  initialResults?: SessionResult[];
   returnHref?: string;
+  backHref?: string;
   session?: PracticeSessionMeta;
 }) {
-  const router = useRouter();
   const [index, setIndex] = useState(initialIndex);
   const [question, setQuestion] = useState<QuestionData | null>(null);
   const [attempt, setAttempt] = useState<AttemptState | null>(null);
   const [pendingChoice, setPendingChoice] = useState<string | null>(null);
   const [sprValue, setSprValue] = useState("");
   const [checked, setChecked] = useState(false);
-  const [eliminated, setEliminated] = useState<Set<string>>(new Set());
+  // Cross-outs for the WHOLE run, keyed by question id - not just the
+  // current question - so scrolling back to a question already marked up
+  // (or refreshing on it) shows the same marks instead of a blank slate.
+  // Seeded from the session row; see the comment on PracticeSessionMeta.
+  const [eliminatedMap, setEliminatedMap] = useState<Record<string, string[]>>(session?.eliminatedMap ?? {});
+  // Marked-for-review status for the WHOLE run, not just whichever question
+  // is on screen - keyed by question id so it survives Next/Previous/jump.
+  // Unlike eliminatedMap there is no server-seeded field to start it from
+  // yet, so it starts empty and is filled in two ways below: a bulk read on
+  // mount (every id this run/list touches, in one request) and a per-question
+  // sync inside the currentId-loading effect, which is the freshest read for
+  // whichever question is actually being looked at. Feeds QuestionNavigator's
+  // marked badge - opening the navigator mid-run used to show no sign of
+  // which questions had already been marked, which is the owner's report.
+  const [markedMap, setMarkedMap] = useState<Record<string, boolean>>({});
+  // Whether THIS batch's checkpoint write (Endless only) landed - read by
+  // SessionSummary below to offer a link to the Performance page. Reset per
+  // batch by handleAdvance itself (it only ever sets this, never clears it
+  // between questions, but a batch that never reaches the summary never
+  // reads a stale true from an earlier one either, since finished/results
+  // both reset on the next session's own remount - see the key on
+  // QuestionScreen in the practice route).
+  const [checkpointSaved, setCheckpointSaved] = useState(false);
+  // The ABC toggle in the question header. On by default, exactly as Bluebook
+  // opens. Deliberately NOT reset per question - a student who turned the
+  // cross-out circles off wants them off for the whole sitting, not until the
+  // next question reinstates them.
+  const [eliminateVisible, setEliminateVisible] = useState(true);
   const [seconds, setSeconds] = useState(0);
-  const [timerVisible, setTimerVisible] = useState(true);
-  const [moreOpen, setMoreOpen] = useState(false);
+  // Whole-run clock, seeded from the server rather than 0 - a refresh must
+  // not hand the student a fresh stopwatch. `seconds` above is unrelated: it
+  // is time spent on THIS question, reset every goTo(), and feeds
+  // SessionSummary's per-question stats below. This is the session total, and
+  // it is what ExamTopBar's clock actually displays - see its own comment.
+  const [totalSeconds, setTotalSeconds] = useState(session?.elapsedSeconds ?? 0);
+  const [timerHidden, setTimerHidden] = useState(false);
+  const [timerPaused, setTimerPaused] = useState(false);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [referenceOpen, setReferenceOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
-  const [results, setResults] = useState<SessionResult[]>([]);
+  const [results, setResults] = useState<SessionResult[]>(initialResults);
   const [finished, setFinished] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  // Explanation is docked beside the question on desktop the moment it is
+  // checked. On a phone it starts collapsed - "View explanation" opens it as
+  // a full sheet - and this is what that sheet's open/closed state is.
+  const [explanationExpanded, setExplanationExpanded] = useState(false);
   const [communityStats, setCommunityStats] = useState<CommunityChoiceStat[] | null>(null);
   // Highlights are stored WITH the question they were loaded for, rather than
   // in a bare array that an effect clears on every question change. Two
@@ -94,9 +174,80 @@ export function QuestionScreen({
     questionId: string;
     rows: Annotation[];
   }>({ questionId: "", rows: [] });
+  // Which note card the caret should jump to. Carries a counter as well as an
+  // id, so pressing the note button twice on the SAME highlight focuses it
+  // twice - with the id alone the second press would not change the prop and
+  // the panel would have nothing to react to.
+  const [noteFocus, setNoteFocus] = useState<{ id: string; nonce: number } | null>(null);
+  // A plain incrementing counter rather than Date.now(): react-hooks/purity
+  // flags Date.now() as an impure call reachable from render, and a counter
+  // does the actual job - "a value that changes on every press" - without
+  // pulling in the wall clock at all.
+  const noteFocusNonceRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Fullscreen is requested on the exam surface itself, not on <html>. Both
+  // hide the browser's chrome, but only this one also takes the sidebar, the
+  // mobile nav and the rest of the app off the screen - which is the part of
+  // focus mode the owner actually cares about. It is also why the floating
+  // panels are rendered inside this container: an element outside the
+  // fullscreen element is not painted at all.
+  const focus = useFocusMode(containerRef);
+
+  function focusNote(id: string) {
+    noteFocusNonceRef.current += 1;
+    setNoteFocus({ id, nonce: noteFocusNonceRef.current });
+  }
+
+  // Every submitAnswer call queues behind the one before it, rather than
+  // firing in parallel. Two concurrent calls (a rapid re-pick, or the same
+  // re-pick landing out of order on a slow connection - CLAUDE.md #5's exact
+  // "taps again before the first request resolves" case) each read
+  // wrong_count before either writes, so without this a re-pick could both
+  // lose a wrong_count increment AND leave the saved answer as whichever
+  // request's write happened to land last - not necessarily the choice the
+  // student picked last. Chaining means the next request is not even sent
+  // until the one before it has been written, so the database always ends up
+  // agreeing with click order. Mirrors the one-in-flight-at-a-time rule
+  // useExamAutosave already enforces for the mock exam - see that file's
+  // header comment.
+  const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
+  function submitSequenced(questionId: string, choice: string): Promise<{ isCorrect: boolean }> {
+    // The cached bundle for this question carries the attempt as it was when
+    // fetched. The moment the student answers, that copy is wrong - navigating
+    // away and back would restore their OLD selection. Drop it and let the next
+    // visit re-read.
+    bundleCache.current.delete(questionId);
+    const run = submitQueueRef.current.then(() => submitAnswer(questionId, choice));
+    // Keep the chain alive even if this call rejects, so a failed request
+    // does not wedge every submission after it. The caller still sees the
+    // real rejection via the returned promise.
+    submitQueueRef.current = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
 
   const currentId = questionIds[index];
+  const eliminated = useMemo(() => new Set(eliminatedMap[currentId] ?? []), [eliminatedMap, currentId]);
+  // Mirrors eliminatedMap so a rapid second click sees the first one's result.
+  // toggleEliminate writes it synchronously; this effect re-syncs it whenever
+  // the map changes for any OTHER reason - a question change, a reset - so the
+  // ref can never drift from the state it shadows. Written in an effect rather
+  // than during render, which React forbids.
+  const eliminatedMapRef = useRef(eliminatedMap);
+  useEffect(() => {
+    eliminatedMapRef.current = eliminatedMap;
+  }, [eliminatedMap]);
+  // Positions, not ids: QuestionNavigator only knows the run by index, the
+  // same way it already knows currentIndex/total.
+  const markedIndexes = useMemo(() => {
+    const set = new Set<number>();
+    questionIds.forEach((id, i) => {
+      if (markedMap[id]) set.add(i);
+    });
+    return set;
+  }, [questionIds, markedMap]);
   const annotations = useMemo(
     () => (loadedAnnotations.questionId === currentId ? loadedAnnotations.rows : NO_ANNOTATIONS),
     [loadedAnnotations, currentId]
@@ -115,18 +266,38 @@ export function QuestionScreen({
 
   const isLast = index === questionIds.length - 1;
 
+  // Bundles already fetched, keyed by question id. Filled ahead of the student
+  // by the prefetch effect below, so pressing Next usually costs no round trip
+  // at all. Invalidated for a question the moment its attempt changes - a
+  // cached bundle carries the attempt as it was when fetched, and showing a
+  // stale one after the student answered would be worse than being slow.
+  const bundleCache = useRef<Map<string, Awaited<ReturnType<typeof getQuestionBundle>>>>(new Map());
+
   useEffect(() => {
     if (!currentId) return;
     let cancelled = false;
-    getQuestionWithAttempt(currentId).then(({ question, attempt }) => {
+
+    const apply = ({ question, attempt, annotations }: Awaited<ReturnType<typeof getQuestionBundle>>) => {
+      // The race guard. Cleanup flips this the instant currentId changes, so a
+      // response for the question the student has already left cannot paint
+      // over the one they are on now - two fast Next presses show N+2, and
+      // N+1's late reply is discarded rather than overwriting it.
       if (cancelled) return;
+      setLoadedAnnotations({ questionId: question.id, rows: annotations });
       setQuestion(question);
       setAttempt(attempt);
       setPendingChoice(attempt.selectedChoice);
       setSprValue(question.questionType === "spr" ? (attempt.selectedChoice ?? "") : "");
       setChecked(attempt.selectedChoice !== null);
-      setEliminated(new Set());
+      // No setEliminated here: eliminated is now derived from eliminatedMap
+      // keyed by currentId (see its own useMemo below), so it already reads
+      // correctly for whichever question this effect just loaded.
+      setExplanationExpanded(false);
       setCommunityStats(null);
+      // Wave 1. Without this, a note card the student opened but never wrote
+      // in stays "focused" - see NotesPanel's visibility rule - on a question
+      // they have since left, so coming back to it resurrects an empty card.
+      setNoteFocus(null);
       // Reopening an already-answered question (from Mistakes, or coming back
       // to it) should show the same community read a fresh check would.
       if (attempt.selectedChoice !== null && question.questionType === "mcq") {
@@ -134,39 +305,108 @@ export function QuestionScreen({
           if (!cancelled) setCommunityStats(stats);
         });
       }
+      // The freshest possible read for whichever question this just loaded -
+      // keeps the navigator's marked badge correct even if the bulk read
+      // below has not resolved yet, or raced with a mark made elsewhere.
+      setMarkedMap((prev) =>
+        prev[question.id] === attempt.markedForReview
+          ? prev
+          : { ...prev, [question.id]: attempt.markedForReview }
+      );
+    };
+
+    const cached = bundleCache.current.get(currentId);
+    if (cached) {
+      // Already in hand - render this frame, no network at all.
+      apply(cached);
+      return () => {
+        cancelled = true;
+      };
+    }
+    getQuestionBundle(currentId).then((bundle) => {
+      bundleCache.current.set(currentId, bundle);
+      apply(bundle);
     });
     return () => {
       cancelled = true;
     };
   }, [currentId]);
 
-  // Phase 10. Loaded separately from the question so a slow annotation read
-  // never delays the question itself appearing - a student with no highlights
-  // should not wait on an empty list.
+  // Fetch the NEXT question while the student is still reading this one, so
+  // Next lands on data that is already here. Deliberately delayed: Next
+  // serialises server actions per router, so firing this immediately would put
+  // it in the queue ahead of nothing useful and behind the question the
+  // student is actually waiting for. A second of reading time is plenty.
   useEffect(() => {
-    if (!currentId) return;
+    const nextId = questionIds[index + 1];
+    if (!nextId || bundleCache.current.has(nextId)) return;
     let cancelled = false;
-    getAnnotations(currentId)
-      .then((rows) => {
-        if (!cancelled) setLoadedAnnotations({ questionId: currentId, rows });
-      })
-      .catch(() => {
-        // Highlights are an aid, not the question. Failing to load them leaves
-        // the passage perfectly usable, so this stays silent rather than
-        // throwing an error screen over a readable question.
+    const timer = setTimeout(() => {
+      getQuestionBundle(nextId)
+        .then((bundle) => {
+          if (!cancelled) bundleCache.current.set(nextId, bundle);
+        })
+        .catch(() => {
+          // A failed prefetch is a non-event: the real load will run normally.
+        });
+    }, 900);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [index, questionIds]);
+
+  // One bulk read of every question in this run/list, so the navigator can
+  // show marks made before this page load - not only the ones the effect
+  // above happens to visit. Runs once: questionIds is this run's fixed set,
+  // not something that changes after mount.
+  useEffect(() => {
+    let cancelled = false;
+    getMarkedQuestionIds(questionIds).then((ids) => {
+      if (cancelled || ids.length === 0) return;
+      setMarkedMap((prev) => {
+        const next = { ...prev };
+        for (const id of ids) next[id] = true;
+        return next;
       });
+    });
     return () => {
       cancelled = true;
     };
-  }, [currentId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  // The separate annotations effect that used to live here is gone: it was the
+  // second of two serialised server actions per question, and getQuestionBundle
+  // now returns highlights alongside the question in one round trip. Its
+  // failure guarantee is preserved inside the bundle - a highlight read that
+  // fails yields an empty list rather than blocking the question.
+
+  // Two clocks tick together while the run is neither finished nor paused.
+  // `seconds` is per-question and feeds SessionSummary's per-question stats;
+  // `totalSeconds` is the whole run and is what ExamTopBar actually displays.
+  // It is SEEDED from the server's started_at on every page load (see
+  // PracticeSessionMeta.elapsedSeconds above), which is what makes a refresh
+  // correct rather than a fresh stopwatch - but between loads it is this
+  // plain client interval, same as `seconds`. Nothing here is a scored
+  // countdown the way the mock exam's timer is; practice has no time limit to
+  // enforce, so there is nothing to gain by making the ticking itself
+  // server-authoritative - only the resume value needs to be honest, and it
+  // is. ExamTimer itself owns no interval of its own.
   useEffect(() => {
-    if (finished) return;
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    if (finished || timerPaused) return;
+    const timer = setInterval(() => {
+      setSeconds((s) => s + 1);
+      setTotalSeconds((s) => s + 1);
+    }, 1000);
     return () => clearInterval(timer);
-  }, [finished]);
+  }, [finished, timerPaused]);
 
-  async function handleCreateHighlight(target: AnnotationTarget, selection: PendingSelection) {
+  async function handleSaveHighlight(
+    target: AnnotationTarget,
+    request: HighlightRequest,
+    openNote: boolean
+  ) {
     if (!question) return;
     // Captured before the await: the student can move to another question
     // while the insert is in flight, and the row must be filed under the
@@ -175,21 +415,52 @@ export function QuestionScreen({
     // The server returns the row it actually stored, including its id, so the
     // mark that appears is the mark that persisted. An optimistic insert would
     // have to invent an id and could show a highlight that never saved.
-    const created = await addHighlight({
-      questionId: question.id,
+    const created = await saveHighlight({
+      questionId,
       target,
-      startOffset: selection.startOffset,
-      endOffset: selection.endOffset,
-      quotedText: selection.quotedText,
+      startOffset: request.startOffset,
+      endOffset: request.endOffset,
+      quotedText: request.quotedText,
+      colour: request.colour,
+      underline: request.underline,
+      note: request.note,
+      replaceIds: request.replaceIds,
     });
     if (!created) return;
     // Re-tagged with the question id on every write, so a highlight made
     // before the initial read landed is still kept rather than dropped for
-    // belonging to the placeholder "" question.
+    // belonging to the placeholder "" question. The filter is the local half
+    // of the merge: the rows this highlight swallowed have just been deleted
+    // on the server and must not be drawn under it in the meantime.
+    //
+    // Guarded against a slower race: on a slow connection the student can
+    // reach the next question before this insert resolves. If a DIFFERENT
+    // question's rows have already loaded by then, applying this write would
+    // stamp loadedAnnotations back to the question that just saved and bury
+    // the next question's already-visible highlights under it - dropping the
+    // stale write is correct, since the row is safely on the server already
+    // and will load normally next time this question is opened.
+    setLoadedAnnotations((prev) => {
+      if (prev.questionId !== questionId && prev.questionId !== "") return prev;
+      const kept = prev.rows.filter((a) => !request.replaceIds.includes(a.id));
+      return { questionId, rows: [...kept, created] };
+    });
+    if (openNote) focusNote(created.id);
+  }
+
+  async function handleRestyleAnnotation(
+    annotationId: string,
+    colour: AnnotationColour,
+    underline: AnnotationUnderline
+  ) {
+    // Recolouring is the one annotation change with no server round trip worth
+    // waiting for - the mark repaints from local state immediately and the
+    // write catches up.
     setLoadedAnnotations((prev) => ({
-      questionId: questionId,
-      rows: prev.questionId === questionId ? [...prev.rows, created] : [created],
+      ...prev,
+      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a)),
     }));
+    await setAnnotationStyle(annotationId, colour, underline);
   }
 
   async function handleSaveNote(annotationId: string, note: string) {
@@ -229,28 +500,111 @@ export function QuestionScreen({
     setChecked(false);
     setPendingChoice(null);
     setSprValue("");
-    setEliminated(new Set());
+    setEliminatedMap((prev) => ({ ...prev, [currentId]: [] }));
+    if (session?.id) void toggleSessionEliminated(session.id, session.section, currentId, []);
     setSeconds(0);
     setCommunityStats(null);
+    setExplanationExpanded(false);
   }
 
+  // Set when a write to question_attempts fails. CLAUDE.md non-negotiable #5
+  // is that a student's answer reaches the server the moment it is given, and
+  // the honest failure mode when it does not is to say so - NOT to leave the
+  // choice looking selected. Without this, a failed submitAnswer left the
+  // option highlighted, Check then reported "Correct" from a purely local
+  // comparison, the summary counted it, and question_attempts had no row: the
+  // answer was gone from Mistakes, the dashboard and the status filter, and
+  // nothing anywhere said so.
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  // How many times this question has been checked and got it wrong. Drives
+  // when the correct answer is finally disclosed.
+  //
+  // The owner called instant disclosure "a big red flag", twice: the first
+  // miss lit the right choice green and printed "Correct answer: B", which
+  // left the Try again button below it with nothing to try for. But never
+  // disclosing is worse - a student stuck on a question would have no way out.
+  // So the answer waits until the retry the copy already promises has been
+  // spent: "try once more" means exactly one more.
+  //
+  // Deliberately NOT reset by handleTryAgain - that is the retry being taken,
+  // and resetting there would make the counter unable to ever reach 2. It
+  // resets per question, in goTo and handleRestart.
+  // Every option tried and failed on the current question. Replaces a plain
+  // counter: the owner wants a wrong pick to STAY marked while the student
+  // works through the rest, which needs the labels, not a tally.
+  const [wrongChoices, setWrongChoices] = useState<string[]>([]);
+  const wrongChoiceSet = useMemo(() => new Set(wrongChoices), [wrongChoices]);
+
   async function handlePick(choiceLabel: string) {
-    if (!question || checked) return;
+    // Mouse/touch already can't reach a struck-out option - the button is
+    // disabled (see AnswerChoice). The letter-key shortcut below calls this
+    // directly and has no such guard of its own, so it belongs here instead:
+    // one place enforces "a struck option cannot be picked" for every caller.
+    if (!question || eliminated.has(choiceLabel)) return;
+    // A WRONG answer no longer locks the board. The student used to be stuck
+    // until they found and pressed "Try again" - an extra step between wanting
+    // to try B and being allowed to, for no reason other than that the screen
+    // had latched. Picking a different option now simply un-checks and lets
+    // them check again, which is what pressing Try again did anyway.
+    // A CORRECT answer still latches: there is nothing left to pick. Computed
+    // here rather than read from attempt.isCorrect for the same reason the
+    // badge below is - that field is set by whichever submitAnswer response
+    // lands last, which can be the wrong one on a slow connection.
+    const alreadyCorrect =
+      checked &&
+      isAnswerCorrect(
+        question.questionType,
+        question.questionType === "spr" ? sprValue : (pendingChoice ?? ""),
+        question.correctAnswer
+      );
+    if (alreadyCorrect) return;
+    if (checked) {
+      setChecked(false);
+      setCommunityStats(null);
+    }
     setPendingChoice(choiceLabel);
-    const { isCorrect } = await submitAnswer(question.id, choiceLabel);
-    setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
+    setSaveFailed(false);
+    try {
+      const { isCorrect } = await submitSequenced(question.id, choiceLabel);
+      setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
+    } catch {
+      // Roll the selection back so the screen cannot claim an answer the
+      // server never accepted. The student can simply pick again.
+      setPendingChoice(null);
+      setSaveFailed(true);
+    }
   }
 
   async function handleCheck() {
     if (!question || checked) return;
     if (question.questionType === "spr") {
       if (!sprValue.trim()) return;
-      const { isCorrect } = await submitAnswer(question.id, sprValue);
+      setSaveFailed(false);
+      let isCorrect: boolean;
+      try {
+        ({ isCorrect } = await submitSequenced(question.id, sprValue));
+      } catch {
+        // Previously this threw out of an un-caught await, so pressing Check
+        // did nothing at all, forever, with no message on screen.
+        setSaveFailed(true);
+        return;
+      }
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
       recordResult(question, isCorrect);
+      if (!isCorrect) setWrongChoices((prev) => (prev.includes(sprValue) ? prev : [...prev, sprValue]));
     } else {
-      if (!pendingChoice) return;
-      recordResult(question, isAnswerCorrect("mcq", pendingChoice, question.correctAnswer));
+      // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
+      // requires !isElim) - a student who crossed out their own pending pick
+      // never sees a Check button for it by mouse, but the Enter shortcut
+      // below has no such condition of its own and would otherwise submit it
+      // anyway.
+      if (!pendingChoice || eliminated.has(pendingChoice)) return;
+      const mcqCorrect = isAnswerCorrect("mcq", pendingChoice, question.correctAnswer);
+      recordResult(question, mcqCorrect);
+      if (!mcqCorrect) {
+        setWrongChoices((prev) => (prev.includes(pendingChoice) ? prev : [...prev, pendingChoice]));
+      }
       // Fire and forget: below the 30-response threshold this is just null and
       // nothing renders, so there is nothing to wait on before revealing.
       void getCommunityStats(question.id).then(setCommunityStats);
@@ -262,17 +616,70 @@ export function QuestionScreen({
     if (newIndex < 0 || newIndex >= questionIds.length) return;
     setIndex(newIndex);
     setSeconds(0);
-    setMoreOpen(false);
+    setWrongChoices([]);
+    // A new question's explanation must open collapsed on a phone, never
+    // inherit the last question's sheet sitting open over the new stem.
+    setExplanationExpanded(false);
+    // The currentId-loading effect below is what actually fetches the new
+    // question, and on a slow connection that round trip is not instant. Left
+    // alone, `index` (and therefore the header number, the progress dashes and
+    // ExamActionBar's "N of total") jumps to the new question immediately
+    // while `question`/`attempt`/`checked`/`pendingChoice` keep pointing at
+    // the OLD one until the fetch resolves - the old stem, old picked choice
+    // and even a stale "Correct"/"Not quite" banner stay on screen under the
+    // new question number. Clearing them here, synchronously, drops back to
+    // the same Loading state the very first question uses instead of showing
+    // that mismatched frame. The effect below overwrites all of this the
+    // moment its fetch lands.
+    setQuestion(null);
+    setAttempt(null);
+    setPendingChoice(null);
+    setSprValue("");
+    setChecked(false);
+    setCommunityStats(null);
+    // Best-effort position sync - see advanceSessionIndex's own comment for
+    // why this does not block navigation on the round trip.
+    if (session?.id) void advanceSessionIndex(session.id, session.section, newIndex);
   }
 
-  function handleAdvance() {
+  // Async now: an Endless batch waits on recordCheckpoint - a real server
+  // write, not the fire-and-forget sync calls elsewhere on this screen -
+  // before the summary appears, so by the time a student sees "Session N
+  // complete" the row is (or, on a failed write, honestly is not) already on
+  // the Performance page.
+  async function handleAdvance() {
     if (isLast) {
-      // Endless practice never stops at a summary: finishing a batch rolls
-      // straight into the next one. Leaving is done with the exit control in
-      // the header, which is always on screen.
-      if (session?.autoContinue && session.continueHref) {
-        router.push(session.continueHref);
-        return;
+      // Closes the row out so the next Start or Continue does not have to
+      // wait for it to be retired, and so revisiting this run's own URL
+      // later (e.g. the browser's Back button) lands on the summary instead
+      // of the last question again.
+      if (session?.id) void finishSession(session.id, session.section);
+      // Endless used to skip the summary screen entirely and roll straight
+      // into the next batch - see isEndless's own comment on
+      // PracticeSessionMeta for why that is reversed now. The owner then
+      // asked to widen checkpoint-saving itself past Endless: "why it has to
+      // be endless session, it does not have to be... student should be able
+      // to see his performance here" even off a 10-question set. So every
+      // real practice session (session?.id is only set for the question-bank
+      // route - Saved/Mistakes never pass `session` at all, so they still
+      // never write one) records a checkpoint when it reaches its own last
+      // question, fixed-length or Endless alike, sized to however many
+      // questions were actually answered in this batch. A failed checkpoint
+      // write must never block the student from seeing their summary or
+      // continuing to practice, so it is caught here rather than thrown;
+      // checkpointSaved just tells SessionSummary whether to offer the
+      // Performance link.
+      if (session?.id) {
+        try {
+          const saved = await recordCheckpoint(
+            session.section,
+            session.id,
+            results.map((r) => ({ questionId: r.questionId, correct: r.correct }))
+          );
+          setCheckpointSaved(saved);
+        } catch {
+          setCheckpointSaved(false);
+        }
       }
       setFinished(true);
       return;
@@ -285,44 +692,56 @@ export function QuestionScreen({
     setFinished(false);
     setIndex(0);
     setSeconds(0);
+    setWrongChoices([]);
   }
 
-  async function toggleMark() {
-    if (!question || !attempt) return;
-    const next = !attempt.markedForReview;
-    setAttempt({ ...attempt, markedForReview: next });
-    await setMarkedForReview(question.id, next);
-  }
+  // ONE bookmark, not two.
+  //
+  // The question surface used to carry two of them: "Mark for review" in the
+  // top bar, writing marked_for_review, and a second bookmark icon beside the
+  // stem, writing saved. Same gesture, same meaning to a student, two controls
+  // and two lists that could disagree - which is the duplicate the owner
+  // reported.
+  //
+  // Both flags are kept because both feed real screens: marked_for_review backs
+  // the question bank's "Marked for review" filter, saved backs /app/saved, the
+  // sidebar entry and the home card. Collapsing the UI without collapsing the
+  // data would have silently emptied whichever list lost its writer, so the one
+  // remaining control writes both and they can no longer drift apart.
+  const bookmarked = attempt !== null && (attempt.markedForReview || attempt.saved);
 
-  async function toggleSave() {
+  async function toggleBookmark() {
     if (!question || !attempt) return;
-    const next = !attempt.saved;
-    setAttempt({ ...attempt, saved: next });
-    await setSaved(question.id, next);
+    const next = !bookmarked;
+    setAttempt({ ...attempt, markedForReview: next, saved: next });
+    setMarkedMap((prev) => ({ ...prev, [question.id]: next }));
+    // Saved the moment it is given, never on unmount (CLAUDE.md #5).
+    bundleCache.current.delete(question.id);
+    await Promise.all([setMarkedForReview(question.id, next), setSaved(question.id, next)]);
   }
 
   function toggleEliminate(label: string) {
-    setEliminated((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) {
-        next.delete(label);
-      } else {
-        next.add(label);
-      }
-      return next;
-    });
-  }
-
-  // Fullscreen on the whole document, not just the question pane - anything
-  // narrower leaves browser chrome and the rest of the app on screen, which
-  // is the opposite of what focus mode is for.
-  function toggleFocusMode() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
+    // Reads the REF, not the state variable. eliminatedMap in this closure is
+    // whatever it was at the last render, so two crosses in quick succession
+    // both computed from the same starting point and the second silently undid
+    // or repeated the first - the "I crossed it once and it crossed, uncrossed
+    // and crossed again" behaviour. The ref is updated synchronously below, so
+    // every click builds on the click before it however fast they come.
+    //
+    // Still computed outside the state updater: updater functions must stay
+    // pure (React may invoke one more than once), and a network call is not
+    // something to risk firing twice from inside one.
+    const current = new Set(eliminatedMapRef.current[currentId] ?? []);
+    if (current.has(label)) {
+      current.delete(label);
     } else {
-      document.exitFullscreen?.().catch(() => {});
+      current.add(label);
     }
-    setMoreOpen(false);
+    const forQuestion = [...current];
+    eliminatedMapRef.current = { ...eliminatedMapRef.current, [currentId]: forQuestion };
+    setEliminatedMap(eliminatedMapRef.current);
+    // Best-effort sync - see toggleSessionEliminated's own comment.
+    if (session?.id) void toggleSessionEliminated(session.id, session.section, currentId, forQuestion);
   }
 
   // Students drilling a 100-question set work far faster on the keyboard than
@@ -331,13 +750,24 @@ export function QuestionScreen({
     if (finished) return;
     // While any overlay is open its keystrokes belong to it. Without this,
     // pressing Enter in the bug-report textarea silently advanced the question
-    // behind the dialog, and a/b/c/d answered it.
-    if (bugOpen || vocabOpen || navOpen) return;
+    // behind the dialog, and a/b/c/d answered it. The explanation sheet only
+    // covers the screen below lg - see ExplanationPanel - but explanationExpanded
+    // only ever becomes true from the phone-only "View explanation" button, so
+    // this never blocks arrow-key navigation on desktop.
+    if (bugOpen || vocabOpen || navOpen || explanationExpanded) return;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
+      // A keystroke typed into the calculator or the reference sheet belongs
+      // to that panel. Desmos types into a hidden <textarea>, and without this
+      // guard pressing Enter to evaluate an expression advanced the question
+      // behind the panel instead. [Agent 1 - exam chrome]
+      if (target?.closest("[data-exam-panel]")) return;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) {
-        if (event.key === "Enter" && checked) handleAdvance();
+        // INPUT only: a textarea's Enter means "new line", never "advance" -
+        // the Wave 1 notes field is the one place this fires now, and it is
+        // multi-line by design (NotesPanel's rows={2}).
+        if (tag === "INPUT" && event.key === "Enter" && checked) handleAdvance();
         return;
       }
       // A focused button or link owns its own Enter/Space - swallowing those
@@ -385,6 +815,7 @@ export function QuestionScreen({
         continueHref={session?.continueHref ?? null}
         reusingAnswered={session?.reusingAnswered ?? false}
         remainingUnseen={session?.remainingUnseen ?? 0}
+        checkpointSaved={session?.id ? checkpointSaved : undefined}
       />
     );
   }
@@ -397,246 +828,351 @@ export function QuestionScreen({
     );
   }
 
-  const answeredCorrectly = checked && attempt.isCorrect;
-  const progressPercent = Math.round(((index + 1) / questionIds.length) * 100);
+  // Computed locally, the same way the per-choice Correct/Incorrect badge
+  // already is, rather than trusted from attempt.isCorrect: that field is set
+  // by whichever submitAnswer() response resolves last, and on a slow
+  // connection a rapid re-pick before Check can resolve out of order. Reading
+  // it here could show "Not quite" over a choice the badge marks Correct.
+  const answeredCorrectly =
+    checked &&
+    isAnswerCorrect(
+      question.questionType,
+      question.questionType === "spr" ? sprValue : (pendingChoice ?? ""),
+      question.correctAnswer
+    );
+  // Per-question allotment for this run's timing mode, derived from THIS
+  // question's section, difficulty and type rather than a flat number - a hard
+  // grid-in is not worth the same as an easy multiple-choice. Null whenever the
+  // run is untimed, or whenever this screen is being used by Saved/Mistakes,
+  // which pass no session at all.
+  const allotment = session ? allotmentSeconds(session.timingMode, question.section, question.difficulty, question.questionType) : null;
+  // Counts down off the per-question stopwatch that already ticks here, so no
+  // second interval and no second source of truth. Clamped at zero: it reports
+  // that time ran out, it does not run negative.
+  const remaining = allotment === null ? null : Math.max(0, allotment - seconds);
+  // The mode's own name travels with the number. "1:12 left" is meaningless on
+  // its own - the whole premise of the modes is that this same question is
+  // worth a different allowance in each of them.
+  const timingModeLabel = session
+    ? (TIMING_MODES.find((m) => m.value === session.timingMode)?.label ?? "Timed")
+    : "Timed";
+
+  // ONLY when the student finds it themselves. It used to also fire after two
+  // wrong attempts, which is why the answer was still being handed over in the
+  // question bank - two misses on a four-option question is most of the way to
+  // guessing, and printing "Correct answer: D" at that point ends the thinking.
+  // Wrong picks stay struck instead, so the board narrows as they work.
+  const revealCorrect = answeredCorrectly;
+
+  const sectionName = question.section === "math" ? "Math" : "Reading & Writing";
+  // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
+  // Writing") without claiming to be a module a practice session is not in.
+  // ExamScreen can pass the literal exam wording through the same prop.
+  const moduleLabel = session
+    ? `Practice, session ${session.number} — ${sectionName}`
+    : `Practice — ${sectionName}`;
+  // The calculator and the reference sheet belong to the Math modules, exactly
+  // as they do in Bluebook. On a 375px Reading & Writing screen the passage
+  // and the question need every pixel the strip is not already using.
+  const mathTools = question.section === "math";
 
   return (
     // Bounded to the viewport so the answer controls stay pinned at the bottom
     // and only the question body scrolls - a long math question must never
     // push Check/Next off the screen.
-    <div ref={containerRef} className="flex h-full min-h-0 flex-1 flex-col bg-canvas">
-      {/* top bar */}
-      <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-divider px-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={returnHref}
-            aria-label="Back to the question list"
-            // min-w-11: below sm the label is hidden and only the 16px arrow
-            // remains, which left the escape hatch out of a practice session
-            // at 41.6px wide - under the 44px floor.
-            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
-          >
-            <ArrowLeftIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Back</span>
-          </Link>
-          <MountainIcon className="hidden text-yellow sm:block" />
-        </div>
-        <div className="flex items-center gap-3">
-          {timerVisible ? (
-            <button
-              onClick={() => setTimerVisible(false)}
-              title="Hide timer"
-              // Without this the name is just the clock reading - "1:12 button"
-              // tells a screen reader nothing about what pressing it does. The
-              // width floor matters too: a short time like "0:05" rendered the
-              // control at 41.6px.
-              aria-label={`Hide timer, ${formatTime(seconds)} elapsed`}
-              className="flex min-h-11 min-w-11 items-center justify-center gap-1 text-sm text-text-2"
-            >
-              <TimerIcon className="h-4 w-4" /> {formatTime(seconds)}
-            </button>
-          ) : (
-            <button onClick={() => setTimerVisible(true)} className="min-h-11 text-sm text-text-2">
-              Show timer
-            </button>
-          )}
-          <button
-            onClick={toggleMark}
-            className={`min-h-11 rounded-[2px] border px-3 text-sm ${
-              attempt.markedForReview ? "border-yellow text-yellow" : "border-divider text-text-2"
-            }`}
-          >
-            {attempt.markedForReview ? "Marked" : "Mark for review"}
-          </button>
-          <div className="relative">
-            <button
-              onClick={() => setMoreOpen((v) => !v)}
-              aria-label="More options"
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-divider text-text-2"
-            >
-              ⋯
-            </button>
-            {moreOpen && (
-              <div className="absolute right-0 z-20 mt-1 w-52 rounded-[2px] border border-divider bg-surface py-1 shadow-lg">
-                <MenuItem label="Focus mode" onClick={toggleFocusMode} />
-                <div className="px-3 py-1">
-                  <ThemeToggle withLabel className="text-text hover:text-blue" />
+    //
+    // relative: the floating panels are absolutely positioned against this
+    // element, which is also the element that goes fullscreen in focus mode.
+    // fixed inset-0 while focused covers the app shell even on browsers that
+    // refused the fullscreen request (iOS Safari), so "only the question is on
+    // screen" holds either way.
+    //
+    // exam-surface sets the default cursor for the whole practice screen to
+    // the arrow (item 28) - it has to be here rather than on QuestionBody
+    // alone, or the top bar's timer and clock keep the browser's default
+    // I-beam and the I-beam stops meaning "this text is selectable".
+    <div
+      ref={containerRef}
+      className={`exam-surface flex h-full min-h-0 flex-1 flex-col bg-canvas ${
+        focus.active ? "fixed inset-0 z-50" : "relative"
+      }`}
+    >
+      <ExamTopBar
+        backHref={backHref ?? returnHref}
+        moduleLabel={moduleLabel}
+        // The whole-run clock, not the per-question one - see totalSeconds's
+        // own comment above. This is the wiring the ExamTimer/interval
+        // comments upstream were left waiting for.
+        seconds={totalSeconds}
+        timerPaused={timerPaused}
+        onToggleTimerPause={() => setTimerPaused((v) => !v)}
+        timerHidden={timerHidden}
+        onToggleTimerHidden={() => setTimerHidden((v) => !v)}
+        // No mark prop here on purpose. Wave 1 moved the single Mark for
+        // Review control into QuestionHeaderBar, directly above the question -
+        // see toggleBookmark's own comment for why there is only one now. This
+        // strip stays the timer/tools/focus row and ExamTopBar renders nothing
+        // for Mark when the prop is absent.
+        tools={
+          mathTools
+            ? {
+                calculatorOpen,
+                onToggleCalculator: () => setCalculatorOpen((v) => !v),
+                referenceOpen,
+                onToggleReference: () => setReferenceOpen((v) => !v),
+              }
+            : null
+        }
+        focusActive={focus.active}
+        onToggleFocusMode={() => (focus.active ? focus.exit() : focus.enter())}
+        onBugReport={() => setBugOpen(true)}
+        interruptions={focus.interruptions}
+        bannerVisible={focus.bannerVisible}
+        onDismissBanner={focus.dismissBanner}
+      />
+
+      {/* Round 2: Bluebook's own segmented dash strip, not a plain fill bar -
+          see ExamProgressDashes' header comment for why it takes only a
+          count and not the current position. */}
+      <ExamProgressDashes total={questionIds.length} />
+
+      {/* body row - the question on the left, the explanation docked to its
+          right on desktop (ExplanationPanel is `hidden` below lg unless the
+          student opened it, and always visible at lg+ once checked). */}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <QuestionBody
+            question={question}
+            selectedChoice={pendingChoice}
+            sprValue={sprValue}
+            eliminated={eliminated}
+            // Locked only once they have it right. See handlePick.
+            locked={checked && answeredCorrectly}
+            revealAnswer={checked && revealCorrect ? question.correctAnswer : null}
+            // Every wrong pick so far stays struck, not just the latest one.
+            wrongChoices={wrongChoiceSet}
+            onPick={handlePick}
+            onSprChange={setSprValue}
+            onToggleEliminate={toggleEliminate}
+            eliminateVisible={eliminateVisible}
+            onCheck={handleCheck}
+            communityStats={communityStats}
+            headerBar={
+              <QuestionHeaderBar
+                questionNumber={index + 1}
+                marked={bookmarked}
+                onToggleMark={() => void toggleBookmark()}
+                eliminateVisible={eliminateVisible}
+                onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+                onReport={() => setBugOpen(true)}
+                // onOpenNotes is deliberately not passed yet: the notes surface
+                // belongs to the annotation work, and a button that opens nothing
+                // is worse than no button. Pass a handler here to light it up.
+              />
+            }
+            actionBar={
+              <ExamActionBar
+                onPrevious={() => goTo(index - 1)}
+                previousDisabled={index === 0}
+                onNext={handleAdvance}
+                nextLabel={isLast ? "Finish" : "Next"}
+                positionLabel={
+                  <>
+                    {index + 1} <span className="text-text-3">of</span> {questionIds.length}
+                  </>
+                }
+                // A toggle, not an opener. It was setNavOpen(true), while the
+                // sheet renders a full-screen backdrop directly over the very
+                // button that opened it - so the control could only ever open,
+                // and the only way to close was to hit the backdrop. Pressing
+                // the same button twice did not undo the first press, which is
+                // exactly the "it does not understand the command" complaint.
+                onOpenNavigator={() => setNavOpen((v) => !v)}
+                onAddVocab={question.section === "rw" ? () => setVocabOpen(true) : undefined}
+                // Explanation is one state now, explanationExpanded: below lg
+                // it is literally "is the sheet open"; at lg+ ExplanationPanel
+                // ignores it and docks unconditionally once checked (see the
+                // panel below), so pressing this button there is harmless -
+                // there is simply nothing left for it to reveal.
+                explanationOpen={explanationExpanded}
+                onToggleExplanation={() => setExplanationExpanded((v) => !v)}
+                explanationDisabled={!checked}
+              />
+            }
+            // Phase 10, practice only. ExamScreen passes neither of these two, so
+            // the exam keeps the plain renderer and the fixed 50/50 split.
+            splitResizable
+            renderHtml={({ html, block, className }) => (
+              <AnnotatableHtml
+                // New question, new offset space - remount rather than repaint.
+                key={`${question.id}-${block}`}
+                html={html}
+                className={className}
+                annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+                onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
+                onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
+                onRemove={(id) => void handleRemoveAnnotation(id)}
+                onOpenNote={(id) => focusNote(id)}
+              />
+            )}
+            // One panel for the whole question, holding notes from the passage
+            // and from the stem together - a student looking for what they
+            // wrote does not care which half of the screen it came from.
+            notesPanel={
+              <NotesPanel
+                annotations={annotations}
+                focusId={noteFocus?.id ?? null}
+                focusKey={noteFocus?.nonce ?? 0}
+                onChangeNote={(id, note) => void handleSaveNote(id, note)}
+                onRemoveNote={(id) => {
+                  void handleSaveNote(id, "");
+                  // Deleting the note this card is focused on has to release
+                  // that focus too, or the empty card it leaves behind keeps
+                  // matching NotesPanel's "id === focusId" test and never
+                  // clears.
+                  setNoteFocus((prev) => (prev?.id === id ? null : prev));
+                }}
+              />
+            }
+            beforeStem={
+              // Identity of the question sits in its own panel above the stem
+              // rather than trailing under the answer as a stray line of text.
+              // Question ID lives here too (not gated behind Check, unlike
+              // ExplanationPanel's own "Question Info" tab) so a student can
+              // reference it - for a bug report, for instance - immediately.
+              <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
+                {/* Two columns that collapse to two rows on a phone. The
+                    countdown is a peer of the Math/Hard chips rather than fine
+                    print beneath them - it was an 11px grey line here and the
+                    owner reported never noticing the mode was on at all. */}
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                  <div className="min-w-0 flex-1">
+                    <QuestionChips
+                      section={question.section}
+                      domain={question.domain}
+                      skill={question.skill}
+                      difficulty={question.difficulty}
+                    />
+                    <p className="mt-1.5 text-[11px] text-text-3">Question ID {question.id}</p>
+                  </div>
+                  {/* Deliberately does NOT advance or submit when it hits zero.
+                      Running out of time reports that and nothing more:
+                      auto-advancing would throw away an answer a student was
+                      midway through typing, which is a far worse outcome than
+                      an overrun clock, and whether a timed run should
+                      force-submit is a product decision, not an engineering
+                      one. */}
+                  {remaining !== null && (
+                    <TimingChip
+                      remainingSeconds={remaining}
+                      allottedSeconds={allotment ?? 0}
+                      modeLabel={timingModeLabel}
+                    />
+                  )}
                 </div>
-                <MenuItem
-                  label="Report a bug"
-                  onClick={() => {
-                    setBugOpen(true);
-                    setMoreOpen(false);
-                  }}
-                />
+              </div>
+            }
+            // stemAside used to hold a second bookmark button here, beside the
+            // stem. That was the duplicate: the only bookmark on the question
+            // is now the one in the header row above.
+          >
+            {saveFailed && (
+              <p role="alert" className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
+                That answer did not save - check your connection and choose again.
+              </p>
+            )}
+            {checked && (
+              // flex-wrap, not a forced single row: on a narrow phone, status
+              // text + "Correct answer: <value>" + a button all on one line
+              // had nowhere for a longer SPR answer to go, so it crowded or
+              // rode over the button - a real overflow bug, not a z-index
+              // issue (this screen has no fixed/absolute overlay outside
+              // actual dialogs). The status text also gets its own min-w-0
+              // column so it wraps independently instead of squeezing the
+              // button. Shared by MCQ and SPR - answeredCorrectly already
+              // branches on question.questionType above, so this one card
+              // covers both.
+              <div
+                className={`animate-rise mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[2px] border px-4 py-3 ${
+                  answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
+                }`}
+                role="status"
+                aria-live="polite"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
+                    {answeredCorrectly ? "Correct" : "Not quite — pick another answer and check again"}
+                  </span>
+                </span>
+                {/* Only when they got it RIGHT. After a wrong answer the student
+                    can now just pick another option and check again, so this
+                    button was pure friction - a gate between wanting to try B
+                    and being allowed to. It stays for the correct case because
+                    that one genuinely does latch, and because a question opened
+                    from Saved or Mistakes loads ALREADY answered: without it
+                    there would be no way to re-attempt one they got right. */}
+                {answeredCorrectly && (
+                  <button
+                    onClick={handleTryAgain}
+                    className="flex min-h-11 shrink-0 items-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:text-text"
+                  >
+                    Try again
+                  </button>
+                )}
               </div>
             )}
-          </div>
+
+            {/* Below lg, ExplanationPanel is a sheet the student opens, not a
+                dock they can already see - see its header comment - so a phone
+                needs its own way in. At lg+ the panel sits in the row to the
+                right the moment the question is checked, and this button would
+                be redundant, hence lg:hidden. The action bar's Explanation
+                button opens the same sheet; this is the second, more obvious
+                way in right where the student is already looking. */}
+            {checked && (
+              <button
+                onClick={() => setExplanationExpanded(true)}
+                className="animate-rise mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 hover:text-text lg:hidden"
+              >
+                View explanation
+              </button>
+            )}
+          </QuestionBody>
         </div>
-      </div>
 
-      {/* progress through the set - a visible finish line keeps students going */}
-      <div className="h-0.5 w-full bg-divider" role="presentation">
-        <div
-          className="h-full bg-blue transition-[width] duration-300 ease-out"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
-
-      {/* body - the shared renderer, the same one the mock exam draws through */}
-      <QuestionBody
-        question={question}
-        selectedChoice={pendingChoice}
-        sprValue={sprValue}
-        eliminated={eliminated}
-        locked={checked}
-        revealAnswer={checked ? question.correctAnswer : null}
-        onPick={handlePick}
-        onSprChange={setSprValue}
-        onToggleEliminate={toggleEliminate}
-        communityStats={communityStats}
-        // Phase 10, practice only. ExamScreen passes neither of these two, so
-        // the exam keeps the plain renderer and the fixed 50/50 split.
-        splitResizable
-        renderHtml={({ html, block, className }) => (
-          <AnnotatableHtml
-            // New question, new offset space - remount rather than repaint.
-            key={`${question.id}-${block}`}
-            html={html}
-            className={className}
-            annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
-            onCreate={(selection) => void handleCreateHighlight(block, selection)}
-            onSaveNote={(id, note) => void handleSaveNote(id, note)}
-            onRemove={(id) => void handleRemoveAnnotation(id)}
+        {/* Explanation, Ask AI and Question Info - see ExplanationPanel's
+            header comment. Keyed by question id: its own "which choice is
+            open" state has to reset on a new question exactly like
+            AnnotatableHtml's offset space does above, and a key is the only
+            way to force that since the panel has no effect watching question.id. */}
+        {checked && (
+          <ExplanationPanel
+            key={question.id}
+            question={question}
+            selectedChoice={pendingChoice}
+            expanded={explanationExpanded}
+            onClose={() => setExplanationExpanded(false)}
+            onReport={() => setBugOpen(true)}
           />
         )}
-        beforeStem={
-          // Identity of the question sits in its own panel above the stem
-          // rather than trailing under the answer as a stray line of text.
-          <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
-            <QuestionChips
-              section={question.section}
-              domain={question.domain}
-              skill={question.skill}
-              difficulty={question.difficulty}
-            />
-          </div>
-        }
-        stemAside={
-          <button
-            onClick={toggleSave}
-            className="min-h-11 min-w-11 shrink-0 text-text-3 hover:text-yellow"
-            aria-label={attempt.saved ? "Remove from saved" : "Save question"}
-            aria-pressed={attempt.saved}
-          >
-            <SavedIcon className={attempt.saved ? "text-yellow" : ""} />
-          </button>
-        }
-      >
-        {checked && (
-          <div
-            className={`animate-rise mt-5 flex items-center gap-2 rounded-[2px] border px-4 py-3 ${
-              answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
-            }`}
-            role="status"
-            aria-live="polite"
-          >
-            <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-              {answeredCorrectly ? "Correct" : "Not quite"}
-            </span>
-            {!answeredCorrectly && (
-              <span className="text-sm text-text-2">Correct answer: {question.correctAnswer}</span>
-            )}
-            <button
-              onClick={handleTryAgain}
-              className="ml-auto min-h-11 shrink-0 rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:text-text"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {checked && (
-          <div className="animate-rise mt-4 rounded-[2px] border border-divider bg-surface p-4">
-            <p className="mb-2 text-sm font-medium text-text-2">Explanation</p>
-            <div className="prose-question" dangerouslySetInnerHTML={{ __html: question.rationaleHtml }} />
-          </div>
-        )}
-
-        {/* Phase 9. Sits under the official explanation, never in place of it,
-            and only once the answer has been checked - same rule the official
-            explanation follows. Not present in the mock exam. */}
-        {checked && <AiExplainPanel key={question.id} questionId={question.id} />}
-
-        <p className="mt-6 text-[11px] text-text-3">Question ID {question.id.slice(0, 8)}</p>
-      </QuestionBody>
-
-      {/* bottom bar - the full desktop row needs ~408px of content and a 375px
-          phone only offers 343px, so it used to overflow into a sideways
-          scroll and Check, the most-pressed control in the app, was the thing
-          that got clipped. On phones Previous collapses to its arrow, the
-          navigator drops its icon, paddings tighten, and every control on the
-          right is shrink-0 so Check can never be the one that gives way.
-          Everything stays >=44x44. */}
-      <div className="relative flex min-h-14 shrink-0 items-center justify-between gap-1.5 border-t border-divider bg-canvas px-2 sm:gap-2 sm:px-4">
-        <button
-          onClick={() => goTo(index - 1)}
-          disabled={index === 0}
-          aria-label="Previous question"
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 disabled:opacity-40 sm:px-4"
-        >
-          <ArrowLeftIcon className="h-4 w-4 sm:hidden" />
-          <span className="hidden sm:inline">Previous</span>
-        </button>
-
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          {/* Position in the set, and the way into the full question list. */}
-          <button
-            onClick={() => setNavOpen(true)}
-            className="flex min-h-11 items-center gap-2 rounded-[2px] border border-divider px-2 text-sm text-text hover:border-blue sm:px-4"
-          >
-            <ListIcon className="hidden h-4 w-4 text-text-3 sm:block" />
-            <span className="whitespace-nowrap font-medium">
-              {index + 1} <span className="text-text-3">of</span> {questionIds.length}
-            </span>
-          </button>
-
-          {/* Collecting unknown words is a Reading & Writing habit; on Math it
-              was just an extra control in the way. */}
-          {question.section === "rw" && (
-            <button
-              onClick={() => setVocabOpen(true)}
-              aria-label="Add a word to your vocabulary"
-              title="Add a word to your vocabulary"
-              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider text-text-3 hover:text-text"
-            >
-              <VocabIcon />
-            </button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {!checked && (
-            <button
-              onClick={handleAdvance}
-              className="min-h-11 min-w-11 shrink-0 rounded-[2px] px-2 text-sm text-text-3 hover:text-text sm:px-3"
-            >
-              {isLast ? "Finish" : "Skip"}
-            </button>
-          )}
-          <button
-            onClick={checked ? handleAdvance : handleCheck}
-            className="min-h-11 shrink-0 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent sm:px-6"
-          >
-            {checked ? (isLast ? "Finish" : "Next") : "Check"}
-          </button>
-        </div>
       </div>
+
+      {/* The bottom bar that used to live here has moved INSIDE the answer
+          pane - see ExamActionBar, passed to QuestionBody as actionBar. On a
+          split Reading & Writing screen that puts Previous / Next on the side
+          the student is answering on rather than under the passage, and Check
+          is no longer here at all: it is inline at the end of the option the
+          student selected. */}
+
+      {/* Round 2: the matching dash strip along the very bottom of the exam
+          screen - the same component as the top one, see its own comment. */}
+      <ExamProgressDashes total={questionIds.length} />
 
       {navOpen && (
         <QuestionNavigator
           total={questionIds.length}
           currentIndex={index}
+          markedIndexes={markedIndexes}
           onPick={(i) => {
             goTo(i);
             setNavOpen(false);
@@ -645,17 +1181,19 @@ export function QuestionScreen({
         />
       )}
 
+      {/* Rendered inside the surface, never through a portal to <body>: in
+          focus mode the surface is the fullscreen element, and anything
+          outside it would simply not be painted. */}
+      {mathTools && calculatorOpen && (
+        <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
+      )}
+      {mathTools && referenceOpen && (
+        <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />
+      )}
+
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
       <AddVocabWordModal open={vocabOpen} onClose={() => setVocabOpen(false)} />
     </div>
-  );
-}
-
-function MenuItem({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="flex min-h-11 w-full items-center px-3 text-left text-sm text-text hover:bg-canvas">
-      {label}
-    </button>
   );
 }
 

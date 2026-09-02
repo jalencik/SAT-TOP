@@ -5,4 +5,5 @@ export const SUPPORT_TOPICS = [
   "Feedback about lesson quality",
   "Feedback about the website",
   "Free consultation",
+  "Other",
 ] as const;

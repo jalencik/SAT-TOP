@@ -1,12 +1,42 @@
-import { notFound } from "next/navigation";
-import { getFilteredQuestionIds } from "@/lib/practice-session";
+import { notFound, redirect } from "next/navigation";
+import { DEFAULT_TIMING_MODE, isTimingMode, type TimingMode } from "@/lib/practice-timing";
+import {
+  resolveFilteredPool,
+  createPracticeSession,
+  getResumableSession,
+  getSessionAnsweredResults,
+  type ActiveSession,
+} from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 
+// For difficulty and status only. Their values are fixed tokens the app owns -
+// "E"/"M"/"H" and unanswered/correct/incorrect/marked - so a comma can never
+// appear inside one and splitting on commas is safe.
 function parseList(value: string | string[] | undefined): string[] | undefined {
   if (!value) return undefined;
   const str = Array.isArray(value) ? value[0] : value;
-  return str.split(",").filter(Boolean);
+  const list = str.split(",").filter(Boolean);
+  return list.length ? list : undefined;
+}
+
+// Skills are different, and this is the bug that made Start look dead.
+//
+// Skill names come from College Board and three of them contain a comma:
+// "Lines, angles, and triangles", "Ratios, rates, proportional relationships,
+// and units" and "Form, Structure, and Sense". They were written to the URL
+// comma-joined and read back with split(","), which shredded those three into
+// fragments matching no row in the table - so .in("skill", ...) returned
+// nothing and the student got "No questions match this filter" instead of a
+// session.
+//
+// They now travel as one `skills=` parameter each. Next hands back a string for
+// a single value and an array for several, so both shapes are accepted, and no
+// separator means nothing to collide with.
+function parseMulti(value: string | string[] | undefined): string[] | undefined {
+  if (!value) return undefined;
+  const list = (Array.isArray(value) ? value : [value]).filter(Boolean);
+  return list.length ? list : undefined;
 }
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -64,71 +94,154 @@ export default async function PracticePage({
 }) {
   const { section } = await params;
   if (section !== "math" && section !== "rw") notFound();
+  const sec = section as Section;
   const sp = await searchParams;
 
-  const skills = parseList(sp.skills);
+  const skills = parseMulti(sp.skills);
   const difficulty = parseList(sp.difficulty);
   const status = parseList(sp.status);
   const { size, endless } = parseSession(first(sp.len));
+  // Allowlisted, not cast. This param is user-editable and ends up driving a
+  // countdown that can advance a question on the student's behalf, so anything
+  // unrecognised degrades to untimed rather than being trusted.
+  const requestedMode = first(sp.mode);
+  const timingMode: TimingMode = isTimingMode(requestedMode) ? requestedMode : DEFAULT_TIMING_MODE;
   const sessionNumber = Math.max(1, Math.floor(Number(first(sp.s)) || 1));
+  const sid = first(sp.sid);
 
-  // The guard that keeps mistake review working. correct / incorrect / marked
-  // all describe questions the student has ALREADY answered, so dropping
-  // answered questions on top of those filters would return nothing at all.
-  // Only skip-what-you-have-seen when the student has not asked for one of
-  // them.
-  const wantsAnsweredStatus = status?.some((s) => s === "correct" || s === "incorrect" || s === "marked") ?? false;
+  // A session id in the URL is the resume path: the exact draw, position,
+  // cross-outs and clock this student left, read back from practice_sessions
+  // instead of re-derived from the filter params. Re-deriving is what made a
+  // plain refresh re-sample a different 25 questions and reset the clock to
+  // zero - see that table's own comment. An invalid, finished, or someone
+  // else's id falls straight through to starting fresh below rather than
+  // erroring the page.
+  const resumed = sid ? await getResumableSession(sid, sec) : null;
 
-  const filters = { skills, difficulty, status };
-  let pool = await getFilteredQuestionIds(section as Section, filters, {
-    excludeAnswered: !wantsAnsweredStatus,
-  });
+  const session: ActiveSession | null = resumed;
+  if (!session) {
+    // No id, or the id did not resolve: this is a fresh start - Start on the
+    // filter screen, Continue off a summary, or a stale/missing link. Both
+    // draw a new sample and open a new row; retiring whatever else was
+    // active in this section is createPracticeSession's job, not this route's.
+    const filters = { skills, difficulty, status };
+    const { ids: pool, reusingAnswered: drawReusedAnswered } = await resolveFilteredPool(sec, filters);
+    if (pool.length === 0) {
+      return (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="text-text">No questions match this filter.</p>
+          <p className="text-sm text-text-2">Go back and choose a broader set of topics.</p>
+        </div>
+      );
+    }
+    const drawn = sampleSession(pool, size);
+    const created = await createPracticeSession(sec, filters, endless ? "endless" : String(size), drawn, {
+      // Measured here, once, from the draw that is happening right now - not
+      // re-measured on every later render. Migration 20260901120000 has the
+      // full reasoning.
+      poolSize: pool.length,
+      reusingAnswered: drawReusedAnswered,
+    }, timingMode);
 
-  // "Do not repeat completed questions unless necessary." Necessary means the
-  // student has answered every question matching this filter - at which point
-  // going again over seen questions beats a dead end, but they are told that
-  // is what is happening rather than left to wonder why questions look
-  // familiar.
-  let reusingAnswered = false;
-  if (pool.length === 0 && !wantsAnsweredStatus) {
-    pool = await getFilteredQuestionIds(section as Section, filters, { excludeAnswered: false });
-    reusingAnswered = pool.length > 0;
+    // Redirect rather than render directly: the URL must carry the session
+    // id before anything reaches the browser, or a refresh of THIS response
+    // would hit the same no-sid branch again and open a second run.
+    const redirectParams = new URLSearchParams();
+    redirectParams.set("sid", created.id);
+    redirectParams.set("s", String(sessionNumber));
+    redirect(`/app/question-bank/${section}/practice?${redirectParams.toString()}`);
   }
 
-  if (pool.length === 0) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-        <p className="text-text">No questions match this filter.</p>
-        <p className="text-sm text-text-2">Go back and choose a broader set of topics.</p>
-      </div>
-    );
-  }
+  // Every render from here on holds a real, owned, in-progress row - either
+  // just resumed, or the one just created above (redirect() never returns,
+  // so the fresh-start branch never reaches this line).
+  const { endless: effectiveEndless } = parseSession(session.sessionLength);
+  // How big the unseen pool was, and whether the draw had to reuse answered
+  // questions, are facts about the DRAW - not about this render. They are read
+  // off the row rather than recomputed, which is what stops resolveFilteredPool
+  // from running on every Next/Previous tap: it pages the whole questions table
+  // for the section plus the student's entire attempt history, and every server
+  // action revalidates this route. That was the multi-second wait between
+  // questions.
+  //
+  // It also fixes the number itself. SessionSummary subtracts the questions
+  // answered during the run from this value, because it assumes the value was
+  // measured at draw time. Measuring it live meant those answers were already
+  // excluded here and then subtracted a second time.
+  //
+  // Runs drawn before migration 20260901120000 have no snapshot; only those
+  // still pay for a live measurement, and they disappear as students finish
+  // whatever they had open.
+  const drawSnapshot =
+    session.poolSize !== null && session.reusingAnswered !== null
+      ? { poolSize: session.poolSize, reusingAnswered: session.reusingAnswered }
+      : await resolveFilteredPool(sec, session.filters).then((resolved) => ({
+          poolSize: resolved.ids.length,
+          reusingAnswered: resolved.reusingAnswered,
+        }));
 
-  // Filters, session size and session number all live in the URL, so
-  // "preserve the student's practice context" costs nothing: the next session
-  // is the same address with the counter advanced. Nothing to store, and a
-  // refresh or a shared link lands in the same place.
+  // Filters and session length now live on the row, not the URL - carried
+  // forward here only to build Continue's link to the NEXT run.
   const nextParams = new URLSearchParams();
-  if (skills?.length) nextParams.set("skills", skills.join(","));
-  if (difficulty?.length) nextParams.set("difficulty", difficulty.join(","));
-  if (status?.length) nextParams.set("status", status.join(","));
-  nextParams.set("len", endless ? "endless" : String(size));
+  if (session.filters.skills?.length) {
+    for (const skill of session.filters.skills) nextParams.append("skills", skill);
+  }
+  if (session.filters.difficulty?.length) nextParams.set("difficulty", session.filters.difficulty.join(","));
+  if (session.filters.status?.length) nextParams.set("status", session.filters.status.join(","));
+  nextParams.set("len", session.sessionLength);
+  // Read off the ROW, not off this request's URL. A resumed run's mode lives
+  // in the database; taking it from the URL here would drop the clock the
+  // moment a student refreshed, since the redirect above strips every param
+  // except sid and s.
+  nextParams.set("mode", session.timingMode);
   nextParams.set("s", String(sessionNumber + 1));
+
+  // A resume that lands mid-run (current_index > 0) needs the summary to
+  // already know about the questions answered before this load - otherwise
+  // refreshing on question 15 of 25 would score the summary on 10 questions,
+  // not 25, even though the student answered all of them honestly.
+  const initialResults =
+    session.currentIndex > 0
+      ? // +1 because current_index is only ever written by goTo, with the index
+        // being navigated TO - so a student who answers the question they are
+        // standing on and then closes the tab leaves current_index pointing AT
+        // that question, not past it. Slicing to current_index dropped it from
+        // the resumed summary: 25 questions answered honestly were scored as 24,
+        // and the checkpoint written to Performance was short one question.
+        // Including it is safe because getSessionAnsweredResults returns rows
+        // only for questions that actually have an attempt, and recordResult
+        // dedupes by question id.
+        await getSessionAnsweredResults(session.questionIds.slice(0, session.currentIndex + 1))
+      : [];
 
   return (
     <QuestionScreen
-      // Only the query string changes between sessions, so React would keep
-      // the same client instance and carry session 1's answers and score into
-      // session 2. Keying on the session number forces a clean remount.
-      key={`session-${sessionNumber}`}
-      questionIds={sampleSession(pool, size)}
+      // Keyed on the session's own id, not a counter derived from the URL -
+      // every distinct run gets a clean remount, and the same run (a resume)
+      // never spuriously remounts just because the URL's other params moved.
+      key={`session-${session.id}`}
+      questionIds={session.questionIds}
+      initialIndex={session.currentIndex}
+      initialResults={initialResults}
       returnHref={`/app/question-bank/${section}`}
+      // Spec item 8: "Go back" leaves for the screen the student chose Math or
+      // Reading & Writing on. Verified: that is /app/question-bank, the two
+      // section cards in src/app/app/question-bank/page.tsx.
+      // returnHref stays the topic filter for this section, because that is
+      // what the end-of-session summary offers, and those are two different
+      // destinations.
+      backHref="/app/question-bank"
       session={{
+        id: session.id,
+        section: sec,
         number: sessionNumber,
         continueHref: `/app/question-bank/${section}/practice?${nextParams.toString()}`,
-        autoContinue: endless,
-        reusingAnswered,
-        remainingUnseen: reusingAnswered ? 0 : pool.length,
+        isEndless: effectiveEndless,
+        reusingAnswered: drawSnapshot.reusingAnswered,
+        remainingUnseen: drawSnapshot.reusingAnswered ? 0 : drawSnapshot.poolSize,
+        elapsedSeconds: session.elapsedSeconds,
+        eliminatedMap: session.eliminated,
+        timingMode: session.timingMode,
       }}
     />
   );

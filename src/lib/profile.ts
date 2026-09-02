@@ -4,20 +4,44 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import type { Role } from "@/lib/roles";
 
 export type Profile = {
   id: string;
   email: string;
   name: string | null;
   avatarUrl: string | null;
-  role: "member" | "admin";
+  role: Role;
   examDate: string | null;
+  targetScore: number | null;
 };
 
+function parseEmailList(envVar: string | undefined): string[] {
+  return (envVar ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 // No Clerk webhook to configure: every /app request upserts the signed-in
-// user's profile row from their current Clerk data. ADMIN_EMAILS (comma
-// separated) promotes matching emails to admin the first time they sync;
-// after that, role changes only happen through the admin accounts table.
+// user's profile row from their current Clerk data.
+//
+// Two env vars bootstrap roles, checked in this order. Their NAMES predate
+// the Developer/Owner split and were deliberately left alone rather than
+// renamed - renaming would mean adding a new var to every worktree's
+// .env.local and to Netlify's production env before the next deploy, for a
+// purely cosmetic gain:
+//   OWNER_EMAILS  grants "developer" (not the "owner" role - see roles.ts).
+//                 Re-asserted on EVERY sync, not just the first. Developer
+//                 is the one role the site owner - who cannot read code or
+//                 debug - must never be able to lock themselves out of by a
+//                 mis-click in the admin panel. To actually change who owns
+//                 the app, edit this env var (locally and on Netlify); the
+//                 admin accounts table cannot override it.
+//   ADMIN_EMAILS  grants "owner" (the second tier: full panel minus
+//                 assigning roles) on the first sync only, same timing as
+//                 before. After that, role changes only happen through the
+//                 admin accounts table, gated to Developer only.
 export async function syncCurrentProfile(): Promise<Profile> {
   // auth() verifies the session token locally - no network. currentUser()
   // fetches the profile from Clerk's API, which is a round trip on EVERY /app
@@ -44,7 +68,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
     const supabase = createServerSupabaseClient();
     const { data: stored } = await supabase
       .from("profiles")
-      .select("id, email, name, avatar_url, role, exam_date")
+      .select("id, email, name, avatar_url, role, exam_date, target_score")
       .eq("id", userId)
       .maybeSingle();
     if (stored) {
@@ -55,6 +79,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
         avatarUrl: stored.avatar_url,
         role: stored.role,
         examDate: stored.exam_date,
+        targetScore: stored.target_score,
       };
     }
     // A first-ever sign-in during a Clerk outage has nothing to fall back to.
@@ -66,17 +91,31 @@ export async function syncCurrentProfile(): Promise<Profile> {
   const avatarUrl = user.imageUrl ?? null;
 
   const supabase = createServerSupabaseClient();
-  const { data: existing } = await supabase
+  // This error is NOT discardable. A failed read returns data: null, which is
+  // indistinguishable from "this user has no profile row yet" - and the role
+  // computed just below then falls back to 'student' for anyone whose email is
+  // not in OWNER_EMAILS/ADMIN_EMAILS. The upsert underneath WRITES that over
+  // the stored role. So an owner, math_mentor or english_mentor who loads any
+  // /app page during a transient Supabase blip is silently and permanently
+  // demoted to student, and only a developer can put it back. (OWNER_EMAILS
+  // self-heals on the next load; the two mentor roles have nothing to heal
+  // from.) Failing loudly is the safe direction here - the upsert below
+  // already throws on error, so a caller that genuinely cannot reach the
+  // database ends up in the same place either way, just without corrupting a
+  // role on the way there.
+  const { data: existing, error: existingError } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .maybeSingle();
+  if (existingError) throw existingError;
 
-  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  const role = existing?.role ?? (adminEmails.includes(email.toLowerCase()) ? "admin" : "member");
+  const ownerEmails = parseEmailList(process.env.OWNER_EMAILS);
+  const adminEmails = parseEmailList(process.env.ADMIN_EMAILS);
+  const lowerEmail = email.toLowerCase();
+  const role: Role = ownerEmails.includes(lowerEmail)
+    ? "developer"
+    : (existing?.role as Role | undefined) ?? (adminEmails.includes(lowerEmail) ? "owner" : "student");
 
   const { data, error } = await supabase
     .from("profiles")
@@ -84,7 +123,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
       { id: user.id, email, name, avatar_url: avatarUrl, role, updated_at: new Date().toISOString() },
       { onConflict: "id" }
     )
-    .select("id, email, name, avatar_url, role, exam_date")
+    .select("id, email, name, avatar_url, role, exam_date, target_score")
     .single();
   if (error) throw error;
 
@@ -95,6 +134,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
     avatarUrl: data.avatar_url,
     role: data.role,
     examDate: data.exam_date,
+    targetScore: data.target_score,
   };
 }
 
@@ -126,6 +166,26 @@ export async function setExamDate(examDate: string | null): Promise<void> {
   const { error } = await supabase
     .from("profiles")
     .update({ exam_date: examDate, updated_at: new Date().toISOString() })
+    .eq("id", userId);
+  if (error) throw error;
+  revalidatePath("/app");
+  revalidatePath("/app/profile");
+}
+
+// Student-set target SAT score, shown alongside the exam-date countdown on
+// the Dashboard. The 400-1600 range is also enforced by
+// profiles_target_score_range (20260808150000_add_target_score_to_profiles.sql)
+// - checked here too so a bad value never round-trips to the database only to
+// bounce back as an opaque Postgres error.
+export async function setTargetScore(targetScore: number | null): Promise<void> {
+  if (targetScore !== null && (targetScore < 400 || targetScore > 1600)) {
+    throw new Error("Target score must be between 400 and 1600.");
+  }
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ target_score: targetScore, updated_at: new Date().toISOString() })
     .eq("id", userId);
   if (error) throw error;
   revalidatePath("/app");

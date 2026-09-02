@@ -2,15 +2,25 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type CourseSubject = "math" | "english";
 
+// Draft/published visibility. See getCourses()'s publishedOnly option below
+// for how the public pages vs. the admin screen each use this.
+export type CourseStatus = "draft" | "published";
+
 export type Course = {
   id: string;
   title: string;
   subject: CourseSubject;
   teacherName: string;
+  teacherTitle: string;
+  summary: string;
   price: number;
   currency: string;
   videoId: string;
   startTimeSec: number;
+  status: CourseStatus;
+  // Null until an admin uploads one - CourseCover.tsx falls back to the
+  // shared per-subject illustration in that case.
+  coverUrl: string | null;
 };
 
 type CourseRow = {
@@ -18,10 +28,14 @@ type CourseRow = {
   title: string;
   subject: CourseSubject;
   teacher_name: string;
+  teacher_title: string;
+  summary: string;
   price: number;
   currency: string;
   video_id: string;
   start_time_sec: number;
+  status: CourseStatus;
+  cover_url: string | null;
 };
 
 function mapCourse(row: CourseRow): Course {
@@ -30,23 +44,37 @@ function mapCourse(row: CourseRow): Course {
     title: row.title,
     subject: row.subject,
     teacherName: row.teacher_name,
+    teacherTitle: row.teacher_title,
+    summary: row.summary,
     price: row.price,
     currency: row.currency,
     videoId: row.video_id,
     startTimeSec: row.start_time_sec,
+    status: row.status,
+    coverUrl: row.cover_url,
   };
 }
 
 const COURSE_COLUMNS =
-  "id, title, subject, teacher_name, price, currency, video_id, start_time_sec";
+  "id, title, subject, teacher_name, teacher_title, summary, price, currency, video_id, start_time_sec, status, cover_url";
 
-export async function getCourses(subject?: CourseSubject): Promise<Course[]> {
+// publishedOnly defaults to false so the existing admin callers (admin/courses,
+// the admin dashboard card) keep seeing drafts alongside published courses
+// without any change on their end - they need to see and manage drafts. Only
+// the public /courses listing opts in with { publishedOnly: true }; the
+// /courses/[id] detail page enforces the same rule itself since it fetches by
+// id via getCourseById, not this function.
+export async function getCourses(
+  subject?: CourseSubject,
+  options?: { publishedOnly?: boolean }
+): Promise<Course[]> {
   const supabase = createServerSupabaseClient();
   let query = supabase
     .from("courses")
     .select(COURSE_COLUMNS)
     .order("created_at", { ascending: true });
   if (subject) query = query.eq("subject", subject);
+  if (options?.publishedOnly) query = query.eq("status", "published");
 
   const { data, error } = await query;
   if (error) throw error;
@@ -82,11 +110,6 @@ export function buildEmbedUrl(videoId: string, startTimeSec: number): string {
   return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
 }
 
-export function buildEnrollUrl(course: Pick<Course, "title">): string {
-  const message = `Salom! "${course.title}" kursiga yozilmoqchiman.`;
-  return `https://t.me/SAT_Top_admin?text=${encodeURIComponent(message)}`;
-}
-
 export type CourseChapter = {
   id: string;
   label: string;
@@ -113,5 +136,39 @@ export async function getChaptersForCourse(
     id: row.id,
     label: row.label,
     startTimeSec: row.start_time_sec,
+  }));
+}
+
+// Admin-managed PDFs/links attached to a course - CLAUDE.md "Data rules":
+// referenced by URL, never uploaded/base64'd into the DB.
+export type CourseResourceKind = "pdf" | "link";
+
+export type CourseResource = {
+  id: string;
+  title: string;
+  url: string;
+  kind: CourseResourceKind;
+};
+
+type CourseResourceRow = {
+  id: string;
+  title: string;
+  url: string;
+  kind: CourseResourceKind;
+};
+
+export async function getResourcesForCourse(courseId: string): Promise<CourseResource[]> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("course_resources")
+    .select("id, title, url, kind")
+    .eq("course_id", courseId)
+    .order("sort_order", { ascending: true });
+  if (error) throw error;
+  return (data as CourseResourceRow[]).map((row) => ({
+    id: row.id,
+    title: row.title,
+    url: row.url,
+    kind: row.kind,
   }));
 }

@@ -144,7 +144,7 @@ export function Mocks() {
 
             <div className="mt-5 flex items-center justify-between border-t border-divider pt-4">
               <span className="text-sm text-text-3">Back</span>
-              <span className="flex min-h-9 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-white">
+              <span className="flex min-h-9 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent">
                 Next
               </span>
             </div>

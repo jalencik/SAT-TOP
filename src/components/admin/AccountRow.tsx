@@ -2,13 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { setAccountRole, updateAccountDetails, type AdminAccount } from "@/lib/admin";
+import { ROLES, ROLE_LABELS, type Role } from "@/lib/roles";
 
 function shortDate(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-export function AccountRow({ account }: { account: AdminAccount }) {
+// canEditRole is passed down from the Accounts page rather than re-derived
+// here, because the real gate is setAccountRole re-checking the caller's
+// role server-side (src/lib/admin.ts) - this only decides whether to render
+// a control that would fail anyway for anyone who isn't the Developer.
+export function AccountRow({ account, canEditRole }: { account: AdminAccount; canEditRole: boolean }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(account.name ?? "");
   const [examDate, setExamDate] = useState(account.examDate ?? "");
@@ -27,9 +32,8 @@ export function AccountRow({ account }: { account: AdminAccount }) {
     });
   }
 
-  function handleToggleRole() {
+  function handleRoleChange(next: Role) {
     setError(null);
-    const next = account.role === "admin" ? "member" : "admin";
     startTransition(async () => {
       try {
         await setAccountRole(account.id, next);
@@ -58,26 +62,36 @@ export function AccountRow({ account }: { account: AdminAccount }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <span
-            className={`rounded-[2px] border px-2 py-0.5 text-xs ${
-              account.role === "admin" ? "border-yellow text-yellow" : "border-divider text-text-3"
-            }`}
-          >
-            {account.role}
-          </span>
-          <button
-            type="button"
-            onClick={handleToggleRole}
-            disabled={pending}
-            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text disabled:opacity-50"
-          >
-            {account.role === "admin" ? "Revoke admin" : "Make admin"}
-          </button>
+          {canEditRole ? (
+            <select
+              value={account.role}
+              onChange={(e) => handleRoleChange(e.target.value as Role)}
+              disabled={pending}
+              aria-label={`Role for ${account.name ?? account.email}`}
+              className="min-h-11 rounded-[2px] border border-input-border bg-canvas px-2 text-xs text-text disabled:opacity-50"
+            >
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span
+              className={`rounded-[2px] border px-2 py-0.5 text-xs ${
+                account.role === "developer" || account.role === "owner"
+                  ? "border-yellow text-yellow"
+                  : "border-divider text-text-3"
+              }`}
+            >
+              {ROLE_LABELS[account.role]}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => (editing ? handleSave() : setEditing(true))}
             disabled={pending}
-            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text disabled:opacity-50"
+            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 transition-colors hover:text-text disabled:opacity-50"
           >
             {editing ? (pending ? "Saving…" : "Save") : "Edit"}
           </button>
@@ -89,7 +103,7 @@ export function AccountRow({ account }: { account: AdminAccount }) {
                 setName(account.name ?? "");
                 setExamDate(account.examDate ?? "");
               }}
-              className="min-h-11 rounded-[2px] px-2 text-xs text-text-3 hover:text-text"
+              className="min-h-11 rounded-[2px] px-2 text-xs text-text-3 transition-colors hover:text-text"
             >
               Cancel
             </button>

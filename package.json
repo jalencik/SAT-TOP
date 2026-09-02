@@ -11,7 +11,8 @@
     "verify-bank": "tsx scripts/verify-bank.ts",
     "verify-past-papers": "tsx scripts/verify-past-papers.ts",
     "generate-mock": "tsx scripts/generate-mock.ts",
-    "verify-mocks": "tsx scripts/verify-mocks.ts"
+    "verify-mocks": "tsx scripts/verify-mocks.ts",
+    "verify-score-model": "tsx scripts/verify-score-model.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.6.5",

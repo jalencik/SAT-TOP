@@ -48,6 +48,7 @@ export function SessionSummary({
   continueHref = null,
   reusingAnswered = false,
   remainingUnseen = 0,
+  checkpointSaved,
 }: {
   results: SessionResult[];
   totalQuestions: number;
@@ -61,6 +62,13 @@ export function SessionSummary({
   // Size of the unseen pool when this session was drawn, so Continue can say
   // how much is genuinely left rather than just "next set".
   remainingUnseen?: number;
+  // Endless-only: whether THIS batch was just written to practice_checkpoints
+  // (see QuestionScreen's handleAdvance). Absent entirely for every other
+  // session length and for Saved/Mistakes, none of which persist a
+  // checkpoint - undefined renders no note at all, true offers a link to the
+  // Performance page, false (a real write failure) stays silent rather than
+  // alarming a student over something that never blocked their practice.
+  checkpointSaved?: boolean;
 }) {
   const answered = results.length;
   const correct = results.filter((r) => r.correct).length;
@@ -188,7 +196,10 @@ export function SessionSummary({
                   className="flex items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface px-4 py-3"
                 >
                   <span className="text-sm text-text">{skill}</span>
-                  <span className="shrink-0 text-xs text-text-3">
+                  {/* Red, not text-3 grey: this is the count that cost the
+                      student points, and in grey it read as a disabled caption
+                      next to the green clean-sweep counts above. */}
+                  <span className="shrink-0 text-xs text-red">
                     {stat.wrong} missed of {stat.total}
                   </span>
                 </li>
@@ -239,6 +250,15 @@ export function SessionSummary({
               className="flex min-h-11 items-center justify-center rounded-[2px] px-6 text-sm text-text-3 hover:text-text"
             >
               Review all your mistakes
+            </Link>
+          )}
+
+          {checkpointSaved && (
+            <Link
+              href="/app/performance"
+              className="flex min-h-11 items-center justify-center rounded-[2px] px-6 text-sm text-text-3 hover:text-text"
+            >
+              Saved — view your performance history
             </Link>
           )}
         </div>

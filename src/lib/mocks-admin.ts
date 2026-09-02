@@ -1,0 +1,176 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { requireStaffAdmin } from "@/lib/require-admin";
+
+// Staff CRUD shell for mocks (Developer, Owner, Math Mentor, English Mentor -
+// mocks cover both R&W and Math in one exam, so there's no per-subject split
+// to restrict a mentor to, unlike courses). List what exists, publish/
+// unpublish, delete, and create a title-only stub. Deliberately does NOT build a question
+// picker or a "turn uploaded content into a Bluebook-format exam" generator:
+// that input format is an open question the owner has not specified, and is
+// out of scope for this change. Real mocks today come from
+// scripts/generate-mock.ts, which assigns real bank questions across six
+// modules (two sections x two module slots, the second slot split into an
+// easy and a hard variant for adaptive routing - see MODULE_ORDER and the
+// variant lookup in src/lib/mock-session.ts). A stub created here has no
+// modules and cannot be played; publishToMock() below refuses to publish
+// one that isn't actually complete, so this shell can never put a broken
+// exam in front of a real student.
+
+export type AdminMockModule = {
+  id: string;
+  section: "rw" | "math";
+  moduleNo: 1 | 2;
+  variant: "base" | "easy" | "hard";
+  timeLimitSec: number;
+  questionCount: number;
+};
+
+export type AdminMock = {
+  id: string;
+  title: string;
+  kind: "generated" | "manual";
+  status: "draft" | "published";
+  createdAt: string;
+  modules: AdminMockModule[];
+};
+
+// The six module slots a mock needs before it is actually playable - see the
+// comment above. Module 1 of each section is always 'base'; module 2 is only
+// ever looked up as 'easy' or 'hard' once routing kicks in (never 'base').
+const REQUIRED_SLOTS: { section: "rw" | "math"; moduleNo: 1 | 2; variant: "base" | "easy" | "hard" }[] = [
+  { section: "rw", moduleNo: 1, variant: "base" },
+  { section: "rw", moduleNo: 2, variant: "easy" },
+  { section: "rw", moduleNo: 2, variant: "hard" },
+  { section: "math", moduleNo: 1, variant: "base" },
+  { section: "math", moduleNo: 2, variant: "easy" },
+  { section: "math", moduleNo: 2, variant: "hard" },
+];
+
+export async function listMocksAdmin(): Promise<AdminMock[]> {
+  await requireStaffAdmin();
+  const supabase = createServerSupabaseClient();
+
+  const { data: mocks, error } = await supabase
+    .from("mocks")
+    .select("id, title, kind, status, created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  if (!mocks || mocks.length === 0) return [];
+
+  const { data: modules, error: modError } = await supabase
+    .from("mock_modules")
+    .select("id, mock_id, section, module_no, variant, time_limit_sec, question_count")
+    .in(
+      "mock_id",
+      mocks.map((m) => m.id)
+    );
+  if (modError) throw modError;
+
+  const byMock = new Map<string, AdminMockModule[]>();
+  for (const row of modules ?? []) {
+    const list = byMock.get(row.mock_id as string) ?? [];
+    list.push({
+      id: row.id,
+      section: row.section,
+      moduleNo: row.module_no,
+      variant: row.variant,
+      timeLimitSec: row.time_limit_sec,
+      questionCount: row.question_count,
+    });
+    byMock.set(row.mock_id as string, list);
+  }
+
+  return mocks.map((m) => ({
+    id: m.id,
+    title: m.title,
+    kind: m.kind,
+    status: m.status,
+    createdAt: m.created_at,
+    modules: (byMock.get(m.id) ?? []).sort((a, b) => a.section.localeCompare(b.section) || a.moduleNo - b.moduleNo),
+  }));
+}
+
+// Title-only stub, kind 'manual'. Has no modules yet - see the file comment.
+export async function createMockStub(formData: FormData): Promise<void> {
+  await requireStaffAdmin();
+  const title = String(formData.get("title") ?? "").trim();
+  if (!title) throw new Error("Give the mock a title.");
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("mocks").insert({ title, kind: "manual", status: "draft" });
+  if (error) throw error;
+
+  revalidatePath("/app/admin/mocks");
+  revalidatePath("/app/admin");
+}
+
+export async function renameMock(id: string, title: string): Promise<void> {
+  await requireStaffAdmin();
+  const trimmed = title.trim();
+  if (!trimmed) throw new Error("Title can't be empty.");
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("mocks").update({ title: trimmed }).eq("id", id);
+  if (error) throw error;
+
+  revalidatePath("/app/admin/mocks");
+  revalidatePath("/app/admin");
+}
+
+// Students only ever see status = 'published' mocks (src/lib/mock-session.ts
+// listMocks()), so unpublishing is always safe. Publishing is guarded: a
+// mock missing any of the six required module slots would 500 the exam
+// screen the moment a real student's routing decision needed the missing
+// one, so this refuses rather than trusting the caller.
+export async function setMockStatus(id: string, status: "draft" | "published"): Promise<void> {
+  await requireStaffAdmin();
+  const supabase = createServerSupabaseClient();
+
+  if (status === "published") {
+    const { data: modules, error: modError } = await supabase
+      .from("mock_modules")
+      .select("section, module_no, variant")
+      .eq("mock_id", id);
+    if (modError) throw modError;
+
+    const have = new Set((modules ?? []).map((m) => `${m.section}:${m.module_no}:${m.variant}`));
+    const missing = REQUIRED_SLOTS.filter((slot) => !have.has(`${slot.section}:${slot.moduleNo}:${slot.variant}`));
+    if (missing.length > 0) {
+      const names = missing
+        .map((s) => `${s.section === "rw" ? "R&W" : "Math"} module ${s.moduleNo} (${s.variant})`)
+        .join(", ");
+      throw new Error(
+        `Can't publish - missing modules: ${names}. Run scripts/generate-mock.ts or add them directly before publishing.`
+      );
+    }
+  }
+
+  const { error } = await supabase.from("mocks").update({ status }).eq("id", id);
+  if (error) throw error;
+
+  revalidatePath("/app/admin/mocks");
+  revalidatePath("/app/admin");
+  revalidatePath("/app/mocks");
+}
+
+export async function deleteMock(id: string): Promise<void> {
+  await requireStaffAdmin();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("mocks").delete().eq("id", id);
+  if (error) {
+    // 23503 = foreign key violation - a student already has a session
+    // against this mock (mock_sessions.mock_id has no ON DELETE CASCADE, by
+    // design: a finished attempt's record must outlive the mock it was
+    // taken from). That is a normal, expected block, not a server error.
+    if (error.code === "23503") {
+      throw new Error("Can't delete - students have already taken this mock.");
+    }
+    throw error;
+  }
+
+  revalidatePath("/app/admin/mocks");
+  revalidatePath("/app/admin");
+}

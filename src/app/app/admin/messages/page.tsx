@@ -1,13 +1,24 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { listAllThreads } from "@/lib/support";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isStaffRole } from "@/lib/roles";
+import { BackLink } from "@/components/app/BackLink";
 
+// listAllThreads() already throws for students, but an uncaught throw shows
+// Next's generic error screen rather than the clean notFound() every other
+// admin page gives a wrong-role visitor. All four staff roles share this inbox.
 export default async function AdminMessagesPage() {
+  const profile = await syncCurrentProfile();
+  if (!isStaffRole(profile.role)) notFound();
+
   const threads = await listAllThreads();
   const open = threads.filter((t) => t.status === "open").length;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Messages</h1>
+      <BackLink href="/app/admin" label="Admin" />
+      <h1 className="mt-3 font-heading text-2xl text-text">Messages</h1>
       <p className="mt-1 text-text-2">
         {open} open of {threads.length} conversation{threads.length === 1 ? "" : "s"}.
       </p>

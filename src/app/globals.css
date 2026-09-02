@@ -30,9 +30,29 @@
      button in the app. This token is white in both themes: 7.0:1 on
      --color-blue-button either way.
      --color-on-blue is for the lighter --color-blue fill, where white would
-     only reach 3.9:1 but the dark canvas colour reaches 5.3:1. */
+     only reach 3.9:1 but the dark canvas colour reaches 5.10:1. Unlike
+     --color-on-accent it is NOT theme-invariant - light's --color-blue is a
+     dark #1d4ed8, on which this near-black is 2.92:1 - so it is overridden in
+     both the light and the dark-subtree blocks below. It was not, for a while,
+     and that was the worst single defect in the light theme. */
   --color-on-accent: #ffffff;
   --color-on-blue: #0a0c10;
+
+  /* The card a College Board figure sits on. Those figures are black strokes
+     on a transparent background (the matplotlib exports literally back them
+     with `<path style="fill:none">`), so on the dark canvas they are black on
+     black and the student sees nothing at all - the plate is not decoration,
+     it is the only reason the figure is visible. The plate is constant white
+     in both themes: on the light canvas (#f2f4f8) a white card reads as an
+     elevated panel, exactly the way --color-surface does.
+     The FRAME is what stops that plate reading as a raw white rectangle
+     dropped on the page. It has to be visible against the white plate on its
+     inside AND against the canvas on its outside, which is why in dark it is
+     not --color-divider (invisible on both) but the mid-tone
+     --color-input-border value; in light, where the card only has to separate
+     white from near-white, the softer divider value is enough. */
+  --color-figure-plate: #ffffff;
+  --color-figure-frame: #5c6880;
 
   --radius-control: 2px;
 }
@@ -45,23 +65,88 @@
 /* Originally a single fixed dark surface. A light theme was added because
    official SAT figures are black line art on transparent backgrounds, which
    is close to unreadable on a dark canvas. The toggle lives in the question
-   screen's overflow menu and in Settings. */
+   screen's overflow menu and in Settings.
+
+   RETUNED after the owner's verdict on light mode ("it looks like hell").
+   Measured in a browser at 375px against the real components, three things
+   were wrong here, and all three come from the same mistake: these values
+   were picked as "the dark ones, flipped" rather than measured against the
+   light ground they actually sit on.
+
+   1. NOTHING HAD AN EDGE. A card is `bg-surface` inside `bg-canvas` with a
+      `border-divider` around it. #ffffff on #f7f8fa is a 1.06:1 step and
+      #dfe3ea on #f7f8fa is 1.21:1, so neither the fill nor the border drew a
+      card - every screen read as one flat white sheet with text loose on it.
+      The dark theme's equivalents are 1.10:1 and 1.36:1, and those DO read.
+      Canvas and divider below now hit those same two numbers instead of a
+      fraction of them. Same fix covers the progress dashes and every meter
+      track, which are all `bg-divider` and were simply not visible.
+
+   2. CONTROLS FAILED THE UI-BOUNDARY MINIMUM. --color-input-border draws
+      every text field, select and textarea, plus the neutral answer-choice
+      badge. #9aa4b8 was 2.36:1 on the canvas, under WCAG 1.4.11's 3:1 for a
+      control boundary; the dark theme's #5c6880 is 3.49:1.
+
+   3. THE ACCENTS FAILED AA ON THEIR OWN TINTS. Status chips and banners are
+      drawn as `text-<accent>` over `bg-<accent>/10` or `/15` (QuestionChips,
+      the past-papers notices, ExamResults badges, the offline banner). On a
+      light ground that wash DARKENS the background while the ink stays put,
+      so the pair loses contrast instead of gaining it: yellow landed at
+      3.81:1, orange 3.50:1, green 3.87:1 - all under the 4.5:1 AA minimum.
+      Orange missed even as plain text on the canvas (4.24:1). Each accent is
+      now dark enough to clear 4.5:1 against its own 15% wash, which is the
+      hardest place it has to work.
+
+   Every value carries the ratio it was chosen for, so the next person to
+   nudge one can see what it would cost. */
 :root[data-theme="light"] {
-  --color-canvas: #f7f8fa;
+  /* 1.10:1 under the white card surface - the same lift the dark theme gets
+     from #0a0c10 under #141820. */
+  --color-canvas: #f2f4f8;
   --color-surface: #ffffff;
-  --color-divider: #dfe3ea;
-  --color-input-border: #9aa4b8;
+  /* 1.41:1 on canvas, 1.55:1 on surface (dark: 1.36:1 / 1.23:1). In this
+     design the border is what actually draws a card, so it has to carry the
+     separation a near-white fill never can. */
+  --color-divider: #c8d0de;
+  /* 3.64:1 on canvas, 4.01:1 on surface - clears the 3:1 the old #9aa4b8
+     (2.36:1) missed, and matches dark's 3.49:1. */
+  --color-input-border: #767f94;
 
-  --color-text: #111726;
-  --color-text-2: #4a5468;
-  --color-text-3: #667085;
+  --color-text: #111726; /* 16.24:1 on canvas */
+  --color-text-2: #4a5468; /* 6.91:1 on canvas */
+  /* 4.94:1 on canvas. The old #667085 was 4.68:1 on the old canvas and would
+     have fallen to 4.39:1 - under AA - against this slightly deeper one. */
+  --color-text-3: #5f6a80;
 
-  --color-blue: #1d4ed8;
-  --color-blue-button: #2450c7;
-  --color-yellow: #a16207;
-  --color-green: #15803d;
-  --color-red: #b91c1c;
-  --color-orange: #c2570c;
+  --color-blue: #1d4ed8; /* 6.09:1 on canvas, 4.84:1 on its own 15% wash */
+  --color-blue-button: #2450c7; /* same in both themes; white on it is 6.89:1 */
+  /* 5.74:1 on canvas, 4.64:1 on its own 15% wash; the old #a16207 was 3.70:1
+     on that wash. Still an amber rather than a brown, which matters because
+     this token also draws the SAT TOP wordmark and the mountain mark. Brand
+     yellow #ffc53d is 1.71:1 on white and can never be the light theme's TEXT
+     yellow - the highlighter keeps the real thing, via --color-marker-yellow
+     further down this file. */
+  --color-yellow: #8a5305;
+  --color-green: #136c34; /* 5.92:1 on canvas, 4.78:1 on its own 15% wash */
+  --color-red: #b91c1c; /* 5.88:1 on canvas, 4.58:1 on its own 15% wash */
+  --color-orange: #9e4709; /* 5.68:1 on canvas, 4.56:1 on its own 15% wash */
+
+  /* THE ONE TOKEN THAT HAD NO LIGHT VALUE AT ALL. Every other colour in the
+     @theme block above is re-declared here; --color-on-blue was not, so the
+     light theme silently inherited dark's near-black #0a0c10 and painted it
+     on the light theme's much darker blue: 2.92:1, against a 4.5:1 minimum.
+     It lands on the mock exam's ACTIVE question in the navigator (ExamScreen
+     statusClasses) - the one square the student is looking at. White is
+     6.70:1 on #1d4ed8. AnswerChoice and QuestionHeaderBar had each worked
+     around this bug locally by reaching for text-canvas instead; with the
+     token fixed, text-on-blue means what it says again. */
+  --color-on-blue: #ffffff;
+
+  /* Plate stays white - see the token comment above. Only the frame softens,
+     because here it is separating white from near-white, not white from
+     near-black. Tracks --color-divider above: at the old #dfe3ea the frame
+     was 1.14:1 on the new canvas, i.e. no frame at all. */
+  --color-figure-frame: #c8d0de;
 }
 
 /* The landing hero is a photograph of a night sky over a summit, and the
@@ -87,6 +172,15 @@
   --color-green: #3dd68c;
   --color-red: #ff6b6b;
   --color-orange: #ff9142;
+  /* Must be re-stated here, not just in @theme. The light root now sets
+     --color-on-blue to white, and this block exists precisely so a subtree
+     can opt back into dark INSIDE a light page - without this line such a
+     subtree would inherit the light theme's white and paint it on the dark
+     theme's much lighter blue (1.9:1). --color-on-accent needs no such line:
+     it is white in both themes. */
+  --color-on-blue: #0a0c10;
+  --color-figure-plate: #ffffff;
+  --color-figure-frame: #5c6880;
 }
 
 body {
@@ -181,6 +275,89 @@ html {
   }
 }
 
+/* Loading screen: the mountain mark fills from its base toward the peak,
+   via a clip-path rect shrinking down to nothing - literal "fill toward the
+   peak", not a spinner. Runs on the clip wrapper, not the SVG itself, so it
+   composes with the mark's own currentColor/stroke and needs no duplicate
+   path. */
+@keyframes mountain-fill {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.animate-mountain-fill {
+  animation: mountain-fill 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-mountain-fill {
+    animation: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* wave3-animation: the app's four overlays (SocialModal, AddVocabWordModal,
+   ContactSupportPanel, the mobile "More" sheet) were an instant `if (!open)
+   return null` with no transition at all - a plain flash to the black backdrop
+   and the panel already fully drawn. These three keyframes give every one of
+   them the same easing language as ring-draw/rise/pop above, split by shape:
+
+     fade-in         the dimming backdrop behind any overlay. Deliberately
+                     shorter than the panel it sits behind so the scrim reads
+                     as "the page just dimmed", not as its own event.
+     scale-in         a modal centred on screen (SocialModal, AddVocabWordModal).
+                     Smaller travel and no overshoot compared with .animate-pop:
+                     pop is reserved for the once-per-session score reveal,
+                     where a bit of lingering theatre earns its keep. A modal a
+                     student can open many times a day needs to feel instant,
+                     not staged, so this is pop's quieter sibling - same curve,
+                     roughly a third of the distance, none of the bounce.
+     slide-in-right   a panel anchored to a screen edge (ContactSupportPanel,
+                     a drawer from the right; the mobile bottom sheet reuses
+                     the vertical .animate-rise above instead, since "up from
+                     the edge it is anchored to" is the same idea either way).
+
+   Exit is intentionally not animated, matching every other overlay in this
+   file (ring-draw/rise/pop/mountain-fill are all entrance-only): doing it
+   properly needs the panel to stay mounted during its own close, which is a
+   state change per dialog, not a className, and useDialog's focus-trap /
+   Escape handling was not written with that in mind. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.animate-fade-in {
+  animation: fade-in 0.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-scale-in {
+  animation: scale-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-slide-in-right {
+  animation: slide-in-right 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-scale-in,
+  .animate-slide-in-right {
+    animation: none;
+  }
+}
+
 /* Question/passage text is not brand typography - build spec: 18px/1.65,
    max ~72 characters per line. Readability over personality inside the
    exam. Covers raw HTML from stem_html/stimulus_html/rationale_html
@@ -193,31 +370,189 @@ html {
 .prose-question p {
   margin-bottom: 0.75em;
 }
-.prose-question table {
-  border-collapse: collapse;
-  margin: 0.75em 0;
+/* 373 questions wrap their table or figure in a bare <figure> - 109 as
+   <figure class="table">, the rest as <figure class="image"> and variants. The
+   HTML spec's default stylesheet gives <figure> `margin: 1em 40px`, so every
+   one of those was being indented FORTY pixels on each side. Inside a 375px
+   phone's question pane (327px of content after the px-6 padding) that leaves
+   a table or a graph 247px to live in - which is most of why they looked
+   squeezed and wrong. Nothing in the app ever asked for that indent; it is
+   purely the UA sheet, so it goes. Vertical rhythm is kept, and left/right is
+   handed back to the table and figure rules below, which centre themselves. */
+.prose-question figure {
+  margin: 1rem 0;
 }
+
+/* DATA TABLES INSIDE QUESTION HTML.
+   192 of the 3,287 questions carry a real <table>: 115 in the stimulus, 56 in
+   the stem, 21 inside answer choices, 1 in a rationale. They arrive from the
+   College Board export with authoring-tool junk attached - 78 of them as
+   <table border="1">, 29 with an inline style="width: 50%" - and both of those
+   are fixed HERE rather than in the data (CLAUDE.md #8: fix the renderer).
+
+   border:0 is the important one. Because this element is display:block it is
+   NOT a table box, so it paints its own block border, and the border="1"
+   attribute hands it the UA's grey default - a box drawn around the whole
+   scroller, on top of the cell grid below. That is the "rectangle around the
+   table" this rule exists to kill.
+
+   display:block is load-bearing and must stay: it is what lets the table carry
+   its own horizontal scroller. QuestionBody's pane only sets overflow-hidden
+   from md upwards, so without it a wide table pushes the whole exam body
+   sideways below 768px. width:fit-content makes the block hug a narrow table
+   instead of stranding a 2-column x/y table at the left edge of a full-width
+   strip, and max-width:100% caps it at the column so the SCROLLER takes the
+   overflow and the page never does. The width:auto line before it is the
+   fallback for any engine that does not know fit-content - it is dropped
+   wherever the next line is understood. Both need !important only because they
+   are beating that inline style attribute, which no plain rule can outrank. */
+.prose-question table {
+  display: block;
+  width: auto !important;
+  width: fit-content !important;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  border: 0;
+  margin: 1rem auto;
+  font-size: 0.95em;
+  /* A table that scrolls should say so, quietly, rather than showing the OS
+     default scrollbar in the middle of the exam surface. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-divider) transparent;
+}
+/* 86 questions title their table with a <caption> ("Climate Preferences",
+   "Townsend Realty Group Investments"). Left-aligned above the grid and set in
+   the secondary text colour, so it reads as a label on the table rather than
+   as another sentence of the passage. */
+.prose-question table caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0 0 0.5em;
+  color: var(--color-text-2);
+  font-size: 0.85em;
+  font-weight: 500;
+}
+/* max-width on every math element, but overflow-x on BLOCK math only.
+   Putting overflow-x:auto on every <math> made a scroll container out of each
+   one - including the inline ones that hold a single number or variable - and
+   the browser drew scrollbar arrows beside every last one of them. A stray
+   up/down control next to "15" and "p" in every answer choice and every step.
+   Block-level equations are the only ones wide enough to need their own
+   scroller; inline math is clipped by max-width and scrolls with the line. */
+.prose-question math {
+  max-width: 100%;
+}
+.prose-question math[display="block"] {
+  overflow-x: auto;
+}
+/* The grid. Cells carry the surface colour rather than the table element,
+   because the table element is the scroll box and is often wider than the rows
+   inside it - a background there would paint an empty strip beside a narrow
+   table. On the cells it lands on exactly the table's own shape, so the table
+   reads as one deliberate panel lifted off the canvas in both themes:
+   #141820 on #0a0c10 in dark, #ffffff on #f2f4f8 in light.
+   Radius stays 0 - CLAUDE.md's design tokens: "2px on controls, 0 on tables". */
 .prose-question table td,
 .prose-question table th {
   border: 1px solid var(--color-divider);
-  padding: 0.4em 0.75em;
+  padding: 0.55em 0.9em;
+  vertical-align: middle;
+  background: var(--color-surface);
 }
-/* College Board figures are black strokes on a transparent background. On the
-   dark canvas that renders as black-on-black. Until the student switches to
-   the light theme, figures get their own light plate so they read the way
-   they do on the real exam. */
+/* Header cells, including the <th scope="row"> label column the x/y tables
+   use. Mixed off --color-text rather than hardcoded per theme, so one
+   declaration gets a darker band in light and a lighter band in dark - either
+   way the header separates itself from the body without a second colour. */
+.prose-question table th {
+  background: color-mix(in srgb, var(--color-text) 9%, var(--color-surface));
+  color: var(--color-text);
+  font-weight: 600;
+}
+/* Row banding, same trick, kept faint - a reading aid across a wide row, not a
+   stripe pattern competing with the question. */
+.prose-question table tbody tr:nth-child(even) > td {
+  background: color-mix(in srgb, var(--color-text) 4%, var(--color-surface));
+}
+/* Paper-SAT Reading passages print a margin line number every 5 lines (a
+   question can say "in line 23..."), transcribed inline at the matching spot
+   in the passage text rather than as a true floating gutter - reflowing HTML
+   has no fixed "line 5", so the source PDF's own number is the only one that
+   stays correct regardless of viewport width. Small and quiet: a passage is
+   read as prose first, an answer-lookup aid second. */
+.prose-question .line-num {
+  color: var(--color-text-3);
+  font-size: 0.7em;
+  vertical-align: super;
+  margin: 0 0.15em;
+  user-select: none;
+}
+/* FIGURES. 449 questions embed an <img> and 246 an inline <svg> (matplotlib
+   exports, wrapped in <figure class="image">). College Board draws them as
+   black strokes on a transparent background, so on the dark canvas they are
+   black on black and the student sees an empty space where the graph should
+   be. They need something light behind them - that part is not negotiable.
+
+   What they do NOT need is a bare white rectangle bleeding into the page,
+   flush against the text, edge to edge with the ink. This is a CARD: centred
+   in its column, generous inner padding so no stroke ever touches an edge, and
+   a frame in a colour picked to read against the white plate on its inside and
+   the canvas on its outside (see --color-figure-frame). box-sizing:border-box
+   is what keeps max-width:100% honest once there is padding and a border - the
+   card, not just the image, is what has to fit 375px.
+
+   Identical geometry in BOTH themes; only the two colour tokens move. A figure
+   looks like a deliberate figure either way, instead of appearing out of
+   nowhere the moment the student switches to dark. */
 .prose-question svg,
 .prose-question img {
+  display: block;
+  box-sizing: border-box;
   max-width: 100%;
   height: auto;
-}
-:root[data-theme="dark"] .prose-question svg,
-:root[data-theme="dark"] .prose-question img,
-:root:not([data-theme="light"]) .prose-question svg,
-:root:not([data-theme="light"]) .prose-question img {
-  background: #ffffff;
+  margin: 1rem auto;
+  padding: 14px;
+  background: var(--color-figure-plate);
+  border: 1px solid var(--color-figure-frame);
   border-radius: 2px;
-  padding: 8px;
+}
+/* EXCEPTION to the plate above. Not every <img> here is a College Board
+   figure - "math as an image" (some questions carry a formula as
+   `<img class="math-img">` inside `<span class="math-container">` instead of
+   `<math>`, see the "question HTML shapes" note) is inline text standing in
+   for MathML, not a diagram. Live student testing flagged exactly this: "white
+   things in the black background, especially on the answer choices" - a small
+   formula image getting the same white-plated, padded, rounded-corner
+   treatment as a full figure reads as a stray white box sitting inside an
+   otherwise all-dark answer option, on every option that carries one.
+   A higher-specificity override (the extra class beats the card rule above
+   without needing :not(), which keeps this working on the old Android Chrome
+   builds a lot of these students are on) strips the card and inverts the image
+   instead - transparent stays transparent and black ink turns light, so it
+   reads like the surrounding MathML instead of like a pasted-in photo.
+
+   Split in two on purpose. The GEOMETRY reset runs in both themes, because the
+   card above now runs in both themes - without this, a light-theme answer
+   choice would get the same stray box, just white-on-white. The INVERT stays
+   dark-only: on the light canvas the ink is already black on white and
+   inverting it would be the bug, not the fix. Both selectors are matched by
+   the same 437 questions, and they are two selectors on ONE rule, so
+   filter:invert(1) is applied once - there is no second inversion to
+   double back on itself, and no other filter exists anywhere in this file. */
+.prose-question .math-container img,
+.prose-question img.math-img {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+:root[data-theme="dark"] .prose-question .math-container img,
+:root[data-theme="dark"] .prose-question img.math-img,
+:root:not([data-theme="light"]) .prose-question .math-container img,
+:root:not([data-theme="light"]) .prose-question img.math-img {
+  filter: invert(1);
 }
 .prose-question math {
   font-size: 1em;
@@ -268,4 +603,274 @@ html {
    can see which marks they wrote something against without opening each one. */
 .annotation-highlight[data-has-note] {
   border-bottom: 2px solid var(--color-yellow);
+}
+
+/* === wave1-annotation-layer === */
+
+/* Two tokens the original palette does not have, added the same way
+   --color-orange was: the design calls for a colour CLAUDE.md's list does not
+   name, so it is named here once rather than pasted as a hex into a
+   component.
+
+   --color-pink      the third highlighter. The Bluebook selection toolbar
+                     offers exactly three pens - yellow, blue, pink - and the
+                     palette had no pink. Deliberately magenta rather than
+                     rose, so a 26% pink wash is not mistaken for the 26% red
+                     wash a wrong answer already uses.
+   --color-on-yellow ink to draw ON a yellow fill. Needed because yellow is
+                     the one token that inverts between themes: #ffc53d on the
+                     dark canvas, a dark amber on the light one. A single fixed
+                     foreground would be unreadable on one of them. Same idea,
+                     same reason, as --color-on-accent. White is 6.33:1 on the
+                     light theme's #8a5305.
+
+   --color-marker-yellow  the highlighter's yellow, and ONLY the highlighter's.
+                     Split out of --color-yellow after seeing the light theme
+                     in a browser: --color-yellow has to be dark enough to be
+                     read as TEXT on white (#8a5305), and a 22% wash of that
+                     over a passage is a brown smear - the owner's "looks like
+                     hell", on the one surface a student stares at for hours.
+                     A highlighter pen is the same pen whatever the room's
+                     lighting, so this token does not flip with the theme: it
+                     is brand yellow in both, which over white gives #fff2d4
+                     (passage ink stays at 16.4:1 on it) and over the dark
+                     canvas is unchanged from what the dark theme already had.
+                     Applied to the wash, the underline, the note dot and the
+                     toolbar swatch - everywhere the student is being shown
+                     "this is the yellow pen". */
+@theme {
+  --color-pink: #ff7ac6;
+  --color-on-yellow: #0a0c10;
+  --color-marker-yellow: #ffc53d;
+  /* Ink for a control FILLED with --color-marker-yellow. Theme-invariant for
+     the same reason --color-on-accent is: the fill it sits on does not move,
+     so neither can the ink. 12.40:1 on #ffc53d. Distinct from
+     --color-on-yellow, which is ink for the THEME's yellow and therefore does
+     flip (near-black on dark's #ffc53d, white on light's #8a5305). */
+  --color-on-marker: #0a0c10;
+}
+:root[data-theme="light"] {
+  --color-pink: #b83280;
+  --color-on-yellow: #ffffff;
+}
+[data-theme="dark"] {
+  --color-pink: #ff7ac6;
+  --color-on-yellow: #0a0c10;
+}
+
+/* Bluebook item 28: three cursors, and which one you see tells you what the
+   thing under the pointer is for.
+
+     passage and question stem   the text I-beam - this text can be selected,
+                                 and selecting it is how you highlight
+     answer choices              the hand - these are things you press
+     everything else             the ordinary arrow
+
+   The arrow is the one that needs stating. A browser's default is `auto`,
+   which quietly turns into an I-beam over ANY text - including the timer, the
+   question counter and the labels in the top bar - so without this the
+   I-beam stops meaning "selectable" and starts meaning "text exists here".
+
+   Applied by region rather than by component so the rules survive the
+   components being rebuilt: .exam-choice-region is a wrapper QuestionBody
+   owns, and everything inside it gets the hand whatever markup it contains. */
+.exam-surface {
+  cursor: default;
+}
+.exam-surface button,
+.exam-surface a,
+.exam-surface summary,
+.exam-surface label[for],
+.exam-surface [role="button"] {
+  cursor: pointer;
+}
+.exam-surface button:disabled {
+  cursor: not-allowed;
+}
+.exam-surface input,
+.exam-surface textarea {
+  cursor: text;
+}
+.exam-surface [role="separator"] {
+  cursor: col-resize;
+}
+.exam-selectable-text,
+.exam-selectable-text * {
+  cursor: text;
+}
+/* A College Board figure is a picture, not prose. An I-beam over a bar chart
+   promises a selection that would come back empty. */
+.exam-selectable-text svg,
+.exam-selectable-text img {
+  cursor: default;
+}
+.exam-choice-region,
+.exam-choice-region * {
+  cursor: pointer;
+}
+
+/* While the divider is being dragged the whole surface is a resize handle and
+   nothing on it is selectable. This is the declarative half of the guard in
+   QuestionBody (the other half sets document.body.style.userSelect): without
+   it, sweeping the divider across the passage selects every word it crosses
+   and pops the highlight toolbar open on mouse-up. Two class names, so it
+   outranks both .exam-selectable-text * and .exam-surface button. */
+:root[data-split-dragging] .exam-surface,
+:root[data-split-dragging] .exam-surface * {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Item 28: the three highlighter colours and the three underline styles.
+   One custom property, --annotation-ink, carries the chosen colour so the
+   wash, the underline and the has-a-note dot all agree without three
+   parallel sets of rules. Overrides the Phase 10 yellow-only rule above,
+   which stays as the fallback for a mark drawn before a colour was known. */
+.annotation-highlight {
+  /* --color-marker-yellow, not --color-yellow: see that token's note. In dark
+     the two are the same #ffc53d, so this changes nothing there; in light it
+     is the difference between a highlighter and a coffee stain. */
+  --annotation-ink: var(--color-marker-yellow);
+  background: color-mix(in srgb, var(--annotation-ink) 26%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0;
+  /* Overrides the Phase 10 `cursor: pointer`. A highlight is still passage
+     text: the student can select through it, over it and past it, and the
+     I-beam has to keep saying so. */
+  cursor: text;
+}
+:root[data-theme="light"] .annotation-highlight {
+  background: color-mix(in srgb, var(--annotation-ink) 22%, transparent);
+}
+.annotation-highlight[data-colour="yellow"] {
+  --annotation-ink: var(--color-marker-yellow);
+}
+.annotation-highlight[data-colour="blue"] {
+  --annotation-ink: var(--color-blue);
+}
+.annotation-highlight[data-colour="pink"] {
+  --annotation-ink: var(--color-pink);
+}
+
+/* text-decoration rather than border-bottom, which is what Phase 10 used for
+   the has-a-note marker. A border is drawn under the whole line box, so on a
+   highlight that wraps it sits a few pixels too low and collides with the
+   next line's ascenders; an underline follows the text and skips descenders.
+   It also survives the <mark> being split into several marks across
+   paragraphs, which a border does not - the border would close off each
+   fragment separately. */
+.annotation-highlight[data-underline="solid"],
+.annotation-highlight[data-underline="dashed"],
+.annotation-highlight[data-underline="dotted"] {
+  text-decoration-line: underline;
+  text-decoration-color: var(--annotation-ink);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.annotation-highlight[data-underline="solid"] {
+  text-decoration-style: solid;
+}
+.annotation-highlight[data-underline="dashed"] {
+  text-decoration-style: dashed;
+}
+.annotation-highlight[data-underline="dotted"] {
+  text-decoration-style: dotted;
+}
+
+/* A highlight that carries a note gets one small dot after its LAST fragment.
+   Phase 10 underlined the whole thing instead, which now cannot work: the
+   student chooses the underline, and "None" has to mean none. The dot is
+   drawn once per highlight, not once per <mark>, so a note on a highlight
+   spanning three paragraphs is one dot rather than three.
+
+   The `[data-has-note]` rule further up this file is what Phase 10 used. The
+   renderer no longer sets that attribute, so the rule never matches; it is
+   neutralised here as well rather than deleted, because this file is shared
+   with four other branches this week and a deletion in the middle of it is a
+   merge conflict for all of them. */
+.annotation-highlight[data-has-note] {
+  border-bottom: 0;
+}
+.annotation-highlight[data-note-marker]::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-radius: 50%;
+  vertical-align: super;
+  background: var(--annotation-ink);
+}
+
+/* The three swatches on the selection toolbar. Classes rather than inline
+   styles so no component has to name a colour. The yellow one has to be the
+   marker's yellow, not the text yellow: a swatch is a picture of the pen, and
+   in light mode --color-yellow would show the student a brown chip and then
+   draw a yellow highlight. */
+.swatch-yellow {
+  background: var(--color-marker-yellow);
+}
+.swatch-blue {
+  background: var(--color-blue);
+}
+.swatch-pink {
+  background: var(--color-pink);
+}
+
+/* === wave1-session-filters === */
+
+/* The sidebar's scrollbar rendered as a bright white track against the dark
+   canvas. The real cause was not the scrollbar rules - there were none - it was
+   that the document never declared what kind of surface it is. Without
+   `color-scheme`, the browser assumes a light page and paints the OS light
+   scrollbar (and light form controls, and a white flash before first paint) no
+   matter how dark the CSS underneath it is.
+   Declaring it fixes the whole class of problem in one line per theme, and the
+   explicit colours below stop it depending on the OS default. */
+:root {
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+/* Subtree opt-outs (the landing hero and its nav) get the dark treatment too,
+   so a scroller inside them cannot come back white. */
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* scrollbar-color is an INHERITED property, so setting it at the root reaches
+   every scroller in the app - the sidebar, the More sheet, the question pane -
+   without each one having to opt in. Firefox and Chromium 121+ use this. */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-input-border) transparent;
+}
+
+/* Older Chromium and every WebKit build use the pseudo-elements instead. These
+   are not inherited, hence the universal selector. Both themes are covered
+   because the values are tokens, not hex. */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-input-border);
+  /* 2px to match the radius on controls. The transparent border plus
+     padding-box clip insets the thumb so it reads as a floating bar rather than
+     a block filling the gutter edge to edge. */
+  border-radius: 2px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-text-3);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }

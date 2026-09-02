@@ -50,7 +50,7 @@ export default async function Home() {
       <LandingNav />
       <main className="flex-1">
         <Hero stats={content.results.stats} />
-        <Features content={content.features} />
+        <Features />
         <Results content={content.results} />
         <Mocks />
         <Teachers content={content.teachers} />

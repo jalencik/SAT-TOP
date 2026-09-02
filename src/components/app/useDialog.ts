@@ -22,6 +22,23 @@ export function useDialog({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
+  // Read through a ref rather than closed over directly. A caller whose own
+  // render is driven by something unrelated to the dialog - QuestionScreen's
+  // once-a-second elapsed-time tick, for one - hands in a brand new onClose
+  // function identity on every one of those renders (an inline
+  // `onClose={() => setOpen(false)}` is never the same function twice). If
+  // the effect below depended on that value directly, it would tear down and
+  // rebuild the whole trap - refocusing the first control, re-locking
+  // scroll - once a second, which is exactly what made a dialog opened from
+  // the practice screen feel stuck/impossible to leave. Keeping the effect's
+  // dependency to `open` alone, and always calling the LATEST onClose through
+  // this ref, makes every one of the four dialogs immune to how often its
+  // parent happens to re-render.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
 
@@ -48,7 +65,7 @@ export function useDialog({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -83,7 +100,7 @@ export function useDialog({
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return {
     ref,

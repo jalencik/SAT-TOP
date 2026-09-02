@@ -145,6 +145,15 @@ export function MistakesIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function PerformanceIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 21V13M11 21V8M18 21V4" />
+      <path d="M2.5 21h19" />
+    </svg>
+  );
+}
+
 export function BugIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>
@@ -175,6 +184,68 @@ export function ProfileIcon(props: SVGProps<SVGSVGElement>) {
     <svg {...base} {...props}>
       <circle cx="12" cy="8" r="3.5" />
       <path d="M4.5 20c1.5-4 5-5.5 7.5-5.5s6 1.5 7.5 5.5" />
+    </svg>
+  );
+}
+
+// Two-person silhouette - distinct from the single-speech-bubble MessageIcon
+// (1:1 support threads) and single-person ProfileIcon, since Community is
+// the one nav item that means "everyone, in one room."
+export function CommunityIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="9" cy="9" r="3.2" />
+      <path d="M3.2 19.4c1.1-3.4 3.5-5 5.8-5s4.7 1.6 5.8 5" />
+      <path d="M14.8 5.3a3 3 0 0 1 0 5.9" />
+      <path d="M16.6 14.6c1.8.6 3 2.1 3.6 4.6" />
+    </svg>
+  );
+}
+
+export function ChevronsLeftIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M11 17 6 12l5-5M18 17l-5-5 5-5" />
+    </svg>
+  );
+}
+
+export function InstagramIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="16.8" cy="7.2" r="0.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function TelegramIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M20.5 4 3 11.2l5.3 1.9M20.5 4 17 20l-8.7-6.9M20.5 4 8.3 13.1v5.3l2.8-3" />
+    </svg>
+  );
+}
+
+export function CheckIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 12.5 9.5 17 19 7" />
+    </svg>
+  );
+}
+
+// "Close the mock" in the exam's overflow menu. The owner asked for a door
+// specifically - his words, "to show the symbol of leaving" - so this is a
+// door panel with its handle plus an arrow going out through the opening,
+// rather than the plain arrow the app already uses for "back".
+export function DoorIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12.5 21H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6.5" />
+      <circle cx="10.5" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <path d="M15 12h6M18 9l3 3-3 3" />
     </svg>
   );
 }

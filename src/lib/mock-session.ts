@@ -4,6 +4,13 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import {
+  estimateScore,
+  type Difficulty,
+  type ItemResponse,
+  type ItemStat,
+  type ScoreEstimate,
+} from "@/lib/score-estimate";
 
 // The mock exam session runtime. Everything the exam does to the database
 // happens in this file, on the server, so there is one place to look when a
@@ -62,7 +69,7 @@ export type FinishedModule = {
   variant: ExamVariant;
   rawScore: number;
   questionCount: number;
-  endedBy: "student" | "timeout" | null;
+  endedBy: "student" | "timeout" | "violation" | null;
 };
 
 export type ExamState = {
@@ -79,6 +86,13 @@ export type ExamState = {
   module: ExamModule | null;
   answers: ExamAnswer[];
   finished: FinishedModule[];
+  // Computed on the server, for a finished attempt only. It used to be worked
+  // out in the results component from raw scores alone; the estimate now needs
+  // per-item difficulty calibrated against real student responses, which is a
+  // database read and cannot happen in a component that also renders in the
+  // browser. Null while an attempt is still running, and null whenever the
+  // estimate declines to guess - see estimateScore.
+  scoreEstimate: ScoreEstimate | null;
 };
 
 export type SaveResult = { saved: boolean; reason?: "module_closed" | "not_in_module" };
@@ -88,6 +102,11 @@ export type MockListItem = {
   title: string;
   sessionId: string | null;
   sessionStatus: "in_progress" | "submitted" | "expired" | null;
+  // True when the surfaced attempt was ended by focus-mode violations rather
+  // than by the student. Derived from mock_session_modules.ended_by, so no new
+  // column and no new mock_sessions.status value was needed. Without it an
+  // ejection is indistinguishable from a clean finish on this screen.
+  endedByViolation: boolean;
 };
 
 // The four modules a student sits, in order. A mock defines six (Module 2
@@ -149,7 +168,7 @@ type SessionModuleRow = {
   mock_module_id: string;
   submitted_at: string | null;
   raw_score: number | null;
-  ended_by: "student" | "timeout" | null;
+  ended_by: "student" | "timeout" | "violation" | null;
 };
 
 const SESSION_COLUMNS = "id, user_id, mock_id, started_at, expires_at, current_module_id, status";
@@ -307,16 +326,32 @@ async function scoreModule(supabase: Supa, sessionId: string, questionIds: strin
 // a conditional update guarded on submitted_at still being null, so exactly one
 // caller wins and owns the routing decision. The loser re-reads and sees the
 // same outcome.
+//
+// Also safe to call again after THIS SAME call was interrupted midway - and on
+// a slow mobile connection, the two writes below (close the module, then
+// advance the session to the next one) are far apart enough in wall-clock time
+// that a dropped connection between them is a real scenario, not a
+// hypothetical one. If it happens, the module is closed but the session is
+// still pointing at it: closed.length === 0 on the retry looks identical to
+// "a concurrent tab already finished the whole job", but is not the same
+// thing, and treating it as the same thing left a session permanently stuck
+// on a closed module with no way to ever advance. Distinguish the two by
+// checking whether current_module_id has actually moved past this module
+// before accepting "someone else finished this" as the answer.
 async function finalizeCurrentModule(
   supabase: Supa,
   session: SessionRow,
-  endedBy: "student" | "timeout"
+  endedBy: "student" | "timeout" | "violation"
 ): Promise<SessionRow> {
   const moduleId = session.current_module_id;
   if (!moduleId) return session;
 
   const questionIds = await moduleQuestionIds(supabase, moduleId);
-  const rawScore = await scoreModule(supabase, session.id, questionIds);
+  // "None of its progress was recorded" is what the academic-integrity
+  // screen tells the student (ExamScreen.tsx) - a violation-ended module
+  // scores 0 regardless of what was answered, rather than the real count
+  // scoreModule would compute for a normal submission or timeout.
+  const rawScore = endedBy === "violation" ? 0 : await scoreModule(supabase, session.id, questionIds);
   const closedAt = new Date().toISOString();
 
   const { data: closed, error: closeErr } = await supabase
@@ -325,17 +360,56 @@ async function finalizeCurrentModule(
     .eq("session_id", session.id)
     .eq("mock_module_id", moduleId)
     .is("submitted_at", null)
-    .select("seq");
+    .select("seq, ended_by");
   if (closeErr) throw closeErr;
-  if (!closed || closed.length === 0) {
-    // Someone else already closed this module. Their decision stands.
-    return readSession(supabase, session.id, session.user_id);
+
+  let seq: number;
+  // The PERSISTED ended_by, not the argument. On the interrupted-retry path
+  // below, reconcile() calls back in with "timeout" for a module that was
+  // already closed as a violation - branching on the argument would quietly
+  // relabel an ejection as a clean time-out and resume the routing this whole
+  // change exists to prevent.
+  let rowEndedBy: string | null;
+  if (closed && closed.length > 0) {
+    seq = (closed[0] as { seq: number; ended_by: string | null }).seq;
+    rowEndedBy = (closed[0] as { seq: number; ended_by: string | null }).ended_by;
+  } else {
+    const fresh = await readSession(supabase, session.id, session.user_id);
+    // The session already moved on (or ended) - a concurrent caller really
+    // did finish the whole job, and their decision stands.
+    if (fresh.current_module_id !== moduleId) return fresh;
+    // Still pointing at the module we just found already closed: the earlier
+    // attempt that closed it never got to advance the session. Resume from
+    // its seq instead of leaving the exam stuck here.
+    const { data: existing, error: existingErr } = await supabase
+      .from("mock_session_modules")
+      .select("seq, ended_by")
+      .eq("session_id", session.id)
+      .eq("mock_module_id", moduleId)
+      .single();
+    if (existingErr) throw existingErr;
+    seq = (existing as { seq: number; ended_by: string | null }).seq;
+    rowEndedBy = (existing as { seq: number; ended_by: string | null }).ended_by;
   }
-  const seq = (closed[0] as { seq: number }).seq;
 
   // MODULE_ORDER is 0-based and seq is 1-based, so MODULE_ORDER[seq] is the
   // module AFTER the one just closed. Past the end means the exam is over.
-  const next: OrderEntry | undefined = MODULE_ORDER[seq];
+  //
+  // A violation is treated as past-the-end deliberately. Until now an ejection
+  // ran the identical finalize-and-route pipeline as a normal submit, so being
+  // kicked out closed the module at 0 AND queued the student on the next one
+  // with the session still in_progress. The mocks list therefore offered
+  // "Resume", and resuming landed on module N+1 - which is precisely the
+  // "it skipped that module that I was working on entirely" the owner
+  // reported. Worse, the forced 0 fed the adaptive router, so an ejection in
+  // the last seconds of a Module 1 the student had aced sent them to the EASY
+  // Module 2 with a zero already banked.
+  //
+  // Ending the session instead makes "Start over" fall out of code that
+  // already exists: startOrResumeSession only resumes an in_progress row, so a
+  // terminated attempt naturally begins a fresh session.
+  const violated = rowEndedBy === "violation";
+  const next: OrderEntry | undefined = violated ? undefined : MODULE_ORDER[seq];
 
   if (!next) {
     const { error } = await supabase
@@ -343,7 +417,7 @@ async function finalizeCurrentModule(
       .update({
         // 'expired' and 'submitted' both mean finished. They record whether the
         // student pressed submit on the last module or ran out of time on it.
-        status: endedBy === "timeout" ? "expired" : "submitted",
+        status: rowEndedBy === "timeout" ? "expired" : "submitted",
         current_module_id: null,
         started_at: null,
         expires_at: null,
@@ -417,21 +491,124 @@ async function reconcile(supabase: Supa, session: SessionRow): Promise<SessionRo
 
 // The single read path for the exam screen. Everything the client knows about
 // the session comes from here, already reconciled.
+// Everything the score estimate needs that raw scores alone cannot supply:
+// which questions were on the exam, whether each was answered correctly, how
+// hard each one is labelled, and how students on this platform have actually
+// performed on it.
+//
+// Only called for a FINISHED attempt, from the results screen, where three
+// extra reads cost nothing anyone is waiting on. Every question in the
+// submitted modules is included, answered or not - an unanswered question is
+// scored as wrong on the real test, and dropping it would quietly shorten the
+// exam and flatter the ability fit.
+async function readScoreInputs(
+  supabase: Supa,
+  sessionId: string,
+  sessionModules: SessionModuleRow[],
+  finished: FinishedModule[]
+): Promise<ScoreEstimate | null> {
+  const submittedModuleIds = sessionModules.filter((m) => m.submitted_at !== null).map((m) => m.mock_module_id);
+  if (submittedModuleIds.length === 0) return null;
+
+  const questionRows = await fetchAllRows<{ question_id: string }>((from, to) =>
+    supabase.from("mock_questions").select("question_id").in("mock_module_id", submittedModuleIds).range(from, to)
+  );
+  const questionIds = [...new Set(questionRows.map((r) => r.question_id))];
+  if (questionIds.length === 0) return null;
+
+  const [meta, answered, statRows] = await Promise.all([
+    fetchAllRows<{
+      id: string;
+      section: ExamSection;
+      difficulty: Difficulty;
+      question_type: "mcq" | "spr";
+      correct_answer: string;
+    }>((from, to) =>
+      supabase
+        .from("questions")
+        .select("id, section, difficulty, question_type, correct_answer")
+        .in("id", questionIds)
+        .range(from, to)
+    ),
+    // Filtered by session, and the session was already proved to belong to the
+    // signed-in user by readSession before this runs.
+    fetchAllRows<{ question_id: string; choice: string | null }>((from, to) =>
+      supabase.from("mock_answers").select("question_id, choice").eq("session_id", sessionId).range(from, to)
+    ),
+    // Aggregate item statistics. This is the self-improving input: it returns
+    // nothing for a question fewer than five students have answered, and the
+    // estimate falls back to that question's published difficulty label.
+    supabase.rpc("question_item_stats", { p_question_ids: questionIds }),
+  ]);
+
+  const choiceByQuestion = new Map(answered.map((a) => [a.question_id, a.choice]));
+
+  const responses: ItemResponse[] = meta.map((q) => {
+    const choice = choiceByQuestion.get(q.id) ?? null;
+    return {
+      questionId: q.id,
+      section: q.section,
+      difficulty: q.difficulty,
+      // Graded exactly the way the module was graded when it was submitted.
+      correct: choice !== null && isAnswerCorrect(q.question_type, choice, q.correct_answer),
+    };
+  });
+
+  const stats = new Map<string, ItemStat>();
+  // A failed stats read is not a failed exam. The estimate is designed to run
+  // on labels alone, so losing calibration makes it less precise and nothing
+  // worse - far better than showing a student no score because an optional
+  // aggregate query fell over.
+  const rows = (statRows.data ?? []) as { question_id: string; attempts: number; correct: number }[];
+  for (const row of rows) stats.set(row.question_id, { attempts: row.attempts, correct: row.correct });
+
+  return estimateScore(finished, responses, stats);
+}
+
 export async function getExamState(sessionId: string): Promise<ExamState> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
   const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
 
-  const [{ data: mock, error: mockErr }, sessionModules] = await Promise.all([
+  // Opening a mock used to be SIX Supabase round trips end to end, each one
+  // waiting on the last: read the session, then the mock title and the session
+  // modules, then the module definitions, then that module's question ids, then
+  // the questions and the saved answers. Every hop is a full network turn from
+  // Netlify to Postgres, and on this audience's connections that queue is most
+  // of the "mocks take far too long to start" report.
+  //
+  // Only two of those waits were ever real. The live module's id is known the
+  // instant the session row lands - it is a column on it - so its question ids
+  // never needed to wait for the module DEFINITIONS to be fetched first; that
+  // was an accident of reading def.id instead of the identical
+  // session.current_module_id. Hoisting it collapses the chain to three waves:
+  //
+  //   1  the session
+  //   2  mock title | session modules | live module's question ids
+  //   3  module defs | the questions | the saved answers
+  //
+  // Same queries, same results, half the sequential latency. Nothing here is
+  // dropped or deferred: the questions are still fully loaded BEFORE the
+  // instructions card is shown, which matters because startCurrentModule stamps
+  // the clock - fetching them any later would spend a student's exam time on a
+  // download.
+  const liveModuleId = session.status === "in_progress" ? session.current_module_id : null;
+
+  const [{ data: mock, error: mockErr }, sessionModules, liveQuestionIds] = await Promise.all([
     supabase.from("mocks").select("title").eq("id", session.mock_id).single(),
     readSessionModules(supabase, session.id),
+    liveModuleId ? moduleQuestionIds(supabase, liveModuleId) : Promise.resolve<string[]>([]),
   ]);
   if (mockErr) throw mockErr;
 
-  const defs = await readModuleDefs(
-    supabase,
-    sessionModules.map((m) => m.mock_module_id)
-  );
+  const [defs, liveQuestions, liveAnswers] = await Promise.all([
+    readModuleDefs(
+      supabase,
+      sessionModules.map((m) => m.mock_module_id)
+    ),
+    liveModuleId ? readExamQuestions(supabase, liveQuestionIds) : Promise.resolve<ExamQuestion[]>([]),
+    liveModuleId ? readAnswers(supabase, session.id, liveQuestionIds) : Promise.resolve<ExamAnswer[]>([]),
+  ]);
 
   const finished: FinishedModule[] = sessionModules
     .filter((m) => m.submitted_at !== null)
@@ -451,27 +628,30 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
   let live: ExamModule | null = null;
   let answers: ExamAnswer[] = [];
 
-  if (session.status === "in_progress" && session.current_module_id) {
-    const def = defs.get(session.current_module_id) ?? (await readModule(supabase, session.current_module_id));
-    const current = sessionModules.find((m) => m.mock_module_id === session.current_module_id);
-    const questionIds = await moduleQuestionIds(supabase, def.id);
-    const [questions, saved] = await Promise.all([
-      readExamQuestions(supabase, questionIds),
-      readAnswers(supabase, session.id, questionIds),
-    ]);
+  if (liveModuleId) {
+    // The fallback read stays: a current module that is somehow not among the
+    // session's own modules is not a shape we can serve from what wave 3
+    // fetched. It is rare enough to be worth a fourth hop rather than a crash.
+    const def = defs.get(liveModuleId) ?? (await readModule(supabase, liveModuleId));
+    const current = sessionModules.find((m) => m.mock_module_id === liveModuleId);
     live = {
       seq: current?.seq ?? finished.length + 1,
       section: def.section,
       moduleNo: def.module_no,
       variant: def.variant,
       timeLimitSec: def.time_limit_sec,
-      questions,
+      questions: liveQuestions,
     };
-    answers = saved;
+    answers = liveAnswers;
   }
 
   const phase: ExamPhase =
     session.status !== "in_progress" ? "complete" : session.expires_at ? "live" : "awaiting_start";
+
+  // Only for a finished attempt - there is nothing to estimate mid-exam, and a
+  // running module must not pay for three extra reads.
+  const scoreEstimate =
+    phase === "complete" ? await readScoreInputs(supabase, session.id, sessionModules, finished) : null;
 
   return {
     sessionId: session.id,
@@ -483,6 +663,7 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
     module: live,
     answers,
     finished,
+    scoreEstimate,
   };
 }
 
@@ -515,6 +696,23 @@ export async function listMocks(): Promise<MockListItem[]> {
     }
   }
 
+  // Which of the surfaced attempts ended in an ejection. Scoped implicitly:
+  // every id here came from the user-filtered sessions read above, so this
+  // never reaches another student's rows.
+  const surfacedIds = [...byMock.values()].map((s) => s.id);
+  const violatedSessionIds = new Set<string>();
+  if (surfacedIds.length > 0) {
+    const violations = await fetchAllRows<{ session_id: string }>((from, to) =>
+      supabase
+        .from("mock_session_modules")
+        .select("session_id")
+        .in("session_id", surfacedIds)
+        .eq("ended_by", "violation")
+        .range(from, to)
+    );
+    for (const v of violations) violatedSessionIds.add(v.session_id);
+  }
+
   return mocks.map((m) => {
     const session = byMock.get(m.id);
     return {
@@ -522,6 +720,7 @@ export async function listMocks(): Promise<MockListItem[]> {
       title: m.title,
       sessionId: session?.id ?? null,
       sessionStatus: session?.status ?? null,
+      endedByViolation: session ? violatedSessionIds.has(session.id) : false,
     };
   });
 }
@@ -532,28 +731,70 @@ export async function startOrResumeSession(mockId: string): Promise<string> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
-  const { data: existing, error: existingErr } = await supabase
-    .from("mock_sessions")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("mock_id", mockId)
-    .eq("status", "in_progress")
-    // Ordering by id is arbitrary but deterministic: if two tabs ever manage to
-    // create a session at the same instant, both settle on the same one.
-    .order("id")
-    .limit(1);
-  if (existingErr) throw existingErr;
-  if (existing && existing.length > 0) return (existing[0] as { id: string }).id;
-
+  // Both of these depend only on mockId and the signed-in user, never on each
+  // other, so they go together. In the resume path the module lookup is a
+  // read-only query whose answer is thrown away, which costs nothing it was not
+  // already spending in the create path - and in the create path it removes a
+  // whole round trip from the press of Start.
   const first = MODULE_ORDER[0];
-  const { data: firstModule, error: modErr } = await supabase
-    .from("mock_modules")
-    .select("id")
-    .eq("mock_id", mockId)
-    .eq("section", first.section)
-    .eq("module_no", first.moduleNo)
-    .eq("variant", "base")
-    .single();
+  const [
+    { data: existing, error: existingErr },
+    { data: firstModule, error: modErr },
+  ] = await Promise.all([
+    supabase
+      .from("mock_sessions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("mock_id", mockId)
+      .eq("status", "in_progress")
+      // Ordering by id is arbitrary but deterministic: if two tabs ever manage
+      // to create a session at the same instant, both settle on the same one.
+      .order("id")
+      .limit(1),
+    supabase
+      .from("mock_modules")
+      .select("id")
+      .eq("mock_id", mockId)
+      .eq("section", first.section)
+      .eq("module_no", first.moduleNo)
+      .eq("variant", "base")
+      .single(),
+  ]);
+  if (existingErr) throw existingErr;
+  if (existing && existing.length > 0) {
+    const existingId = (existing[0] as { id: string }).id;
+
+    // An attempt that was ejected by focus-mode violations is not resumable,
+    // and the invariant belongs here rather than in a one-off data patch.
+    // finalizeCurrentModule now ends such an attempt outright, but sessions
+    // created before that fix are still sitting in_progress pointing at the
+    // module AFTER the one the student was thrown out of - four of them exist
+    // on the live database. Resuming those is exactly the "it skipped that
+    // module entirely" bug. Retiring them here means any such row, past or
+    // future, converges on the same honest behaviour: Start over.
+    const { data: violated, error: violatedErr } = await supabase
+      .from("mock_session_modules")
+      .select("session_id")
+      .eq("session_id", existingId)
+      .eq("ended_by", "violation")
+      .limit(1);
+    if (violatedErr) throw violatedErr;
+
+    if (!violated || violated.length === 0) return existingId;
+
+    const { error: retireErr } = await supabase
+      .from("mock_sessions")
+      .update({ status: "submitted", current_module_id: null, started_at: null, expires_at: null })
+      .eq("id", existingId)
+      .eq("user_id", userId)
+      .eq("status", "in_progress");
+    if (retireErr) throw retireErr;
+    // Fall through and open a clean session.
+  }
+
+  // Only checked once we know we are actually creating: in the resume path
+  // above we returned before ever looking at this result, so a mock with a
+  // missing base module must not fail a student who simply wants to carry on.
   if (modErr) throw modErr;
   const firstModuleId = (firstModule as { id: string }).id;
 
@@ -677,6 +918,25 @@ export async function submitCurrentModule(sessionId: string): Promise<ExamState>
 
   if (session.status === "in_progress" && session.current_module_id && session.expires_at) {
     await finalizeCurrentModule(supabase, session, "student");
+  }
+  return getExamState(sessionId);
+}
+
+// The third focus-mode strike during a mock (ExamScreen.tsx's registerDeparture).
+// Identical shape to submitCurrentModule - reuses the same race-safe
+// finalize-and-route pipeline a timeout already goes through - so this is a
+// REAL server-side close, not just a local "terminated" flag: submitted_at
+// gets set, which is what stops a reload or "Resume" from handing the
+// module back as still "live" with time remaining. Before this function
+// existed, a strike-out only ever set component-local React state, so
+// reloading the page fully undid it while the timer kept running.
+export async function terminateModuleForViolations(sessionId: string): Promise<ExamState> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
+
+  if (session.status === "in_progress" && session.current_module_id && session.expires_at) {
+    await finalizeCurrentModule(supabase, session, "violation");
   }
   return getExamState(sessionId);
 }

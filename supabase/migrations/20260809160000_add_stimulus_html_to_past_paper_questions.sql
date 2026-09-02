@@ -1,0 +1,14 @@
+-- Reading past papers get the same passage/question split-screen the digital
+-- bank already has (QuestionBody.tsx's isSplit + splitResizable, item 32/42
+-- of the Bluebook spec): a passage on the left, the question on the right,
+-- with a draggable divider. QuestionBody already does this automatically
+-- whenever RenderableQuestion.stimulusHtml is non-null - see its own header
+-- comment - so the only thing missing is somewhere to store that passage per
+-- question. Matches the digital `questions` table's own stimulus_html
+-- convention: the SAME passage HTML is repeated on every question that
+-- shares it, not stored once and joined, because that is what the existing
+-- renderer already expects per-question.
+--
+-- Math past-paper questions have no passage and leave this null, same as a
+-- math question in the digital bank with no figure/scenario.
+alter table public.past_paper_questions add column if not exists stimulus_html text;

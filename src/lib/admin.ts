@@ -3,19 +3,26 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireStaffAdmin } from "@/lib/require-admin";
+import { requireRole } from "@/lib/require-role";
+import type { Role } from "@/lib/roles";
 
 // Every action here is reachable directly as a server-action endpoint, not
 // just through the /app/admin layout's page guard - so each one re-checks the
 // role itself instead of trusting the caller came through admin UI. The check
 // lives in @/lib/require-admin because it cannot be exported from a
 // "use server" file without becoming an endpoint of its own.
+//
+// Accounts and bug reports are staff-wide (requireStaffAdmin: Developer,
+// Owner, Math Mentor, English Mentor) - only setAccountRole below stays
+// Developer-only via requireRole directly, because assigning roles is the
+// one thing not even Owner gets.
 
 export type AdminAccount = {
   id: string;
   email: string;
   name: string | null;
-  role: "member" | "admin";
+  role: Role;
   createdAt: string;
   examDate: string | null;
   answered: number;
@@ -25,7 +32,7 @@ export type AdminAccount = {
 };
 
 export async function listAccounts(): Promise<AdminAccount[]> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("profiles")
@@ -72,13 +79,16 @@ export async function listAccounts(): Promise<AdminAccount[]> {
   });
 }
 
-// Admins can correct a student's display name and target exam date from the
-// panel - the two fields students most often get wrong at signup.
+// Staff can correct a student's display name and target exam date from the
+// panel - the two fields students most often get wrong at signup. Not role
+// assignment, not the landing page, not course content, so mentors get this
+// too (requireStaffAdmin) even though the accounts page hides the role
+// dropdown from them (canEditRole in accounts/page.tsx).
 export async function updateAccountDetails(
   userId: string,
   details: { name: string | null; examDate: string | null }
 ): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase
     .from("profiles")
@@ -92,10 +102,15 @@ export async function updateAccountDetails(
   revalidatePath("/app/admin/accounts");
 }
 
-export async function setAccountRole(userId: string, role: "member" | "admin"): Promise<void> {
-  const adminId = await requireAdmin();
-  if (userId === adminId && role === "member") {
-    throw new Error("You can't revoke your own admin access.");
+// Rank changes are Developer-only. Not Owner, not either mentor - the
+// person who owns the app decided that ("owner gets everything except
+// assigning roles"), so nobody the accounts table can promote to Owner can
+// ever grant itself or anyone else more access than the Developer gave it
+// in the first place.
+export async function setAccountRole(userId: string, role: Role): Promise<void> {
+  const { userId: developerId } = await requireRole(["developer"]);
+  if (userId === developerId && role !== "developer") {
+    throw new Error("You can't revoke your own developer access.");
   }
   const supabase = createServerSupabaseClient();
   const { error } = await supabase
@@ -121,7 +136,7 @@ export type AdminBugReport = {
 };
 
 export async function listBugReports(): Promise<AdminBugReport[]> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { data: reports, error } = await supabase
     .from("bug_reports")
@@ -172,7 +187,7 @@ export async function listBugReports(): Promise<AdminBugReport[]> {
 }
 
 export async function setBugReportStatus(id: string, status: BugReportStatus): Promise<void> {
-  await requireAdmin();
+  await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("bug_reports").update({ status }).eq("id", id);
   if (error) throw error;

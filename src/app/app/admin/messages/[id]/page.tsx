@@ -1,20 +1,31 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getThreadMessages, listAllThreads } from "@/lib/support";
+import { getThreadMessages, listAllThreads, markThreadReadByStaff } from "@/lib/support";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isStaffRole } from "@/lib/roles";
 import { MessageThread } from "@/components/support/MessageThread";
 import { ThreadStatusSelect } from "@/components/admin/ThreadStatusSelect";
+import { BackLink } from "@/components/app/BackLink";
 
 export default async function AdminThreadPage({ params }: { params: Promise<{ id: string }> }) {
+  const profile = await syncCurrentProfile();
+  if (!isStaffRole(profile.role)) notFound();
+
   const { id } = await params;
   const [threads, messages] = await Promise.all([listAllThreads(), getThreadMessages(id)]);
+  // Stamped on every load of this page, including the router.refresh() a
+  // staff reply already triggers - so a thread staff just personally
+  // answered is immediately marked read too (see countUnreadThreadsForStaff).
+  // Deliberately NOT in the Promise.all above: this is a best-effort read
+  // receipt, not page content - a transient DB error here (or the role
+  // re-check inside it racing a role change) must never take down the one
+  // page that shows staff the actual thread they came here to read.
+  await markThreadReadByStaff(id).catch(() => {});
   const thread = threads.find((t) => t.id === id);
   if (!thread) notFound();
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
-      <Link href="/app/admin/messages" className="text-sm text-text-2 hover:text-text">
-        ← All conversations
-      </Link>
+      <BackLink href="/app/admin/messages" label="All conversations" />
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -27,7 +38,7 @@ export default async function AdminThreadPage({ params }: { params: Promise<{ id
       </div>
 
       <div className="mt-6 flex flex-1 flex-col">
-        <MessageThread threadId={id} messages={messages} viewerIsAdmin />
+        <MessageThread threadId={id} messages={messages} viewerIsStaff />
       </div>
     </div>
   );

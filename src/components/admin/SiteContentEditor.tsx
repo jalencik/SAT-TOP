@@ -5,14 +5,11 @@ import {
   saveTeachersSection,
   saveResultsSection,
   saveCoursesSection,
-  saveFeaturesSection,
 } from "@/lib/site-content-admin";
 import { formatUzs } from "@/lib/site-content-format";
 import type {
   Course,
   CoursesSection,
-  Feature,
-  FeaturesSection,
   ResultsSection,
   SiteContent,
   StudentResult,
@@ -25,7 +22,6 @@ import {
   LineListInput,
   NumberInput,
   SectionShell,
-  SelectInput,
   TextAreaInput,
   TextInput,
 } from "@/components/admin/ContentFields";
@@ -66,13 +62,33 @@ function replaceAt<T>(items: T[], index: number, patch: Partial<T>): T[] {
   return items.map((item, i) => (i === index ? { ...item, ...patch } : item));
 }
 
+// Mirrors next.config.ts's images.remotePatterns. The Photo field below is a
+// free-text URL with no other check on it, and next/image throws - taking
+// down the WHOLE landing page render, not just this card, since there is no
+// error boundary anywhere in src/app - the instant it is asked to render a
+// src on a host that is not in this list. A relative /teachers/... path is
+// always safe; a full link only survives if its host is one of these two.
+const ALLOWED_PHOTO_HOSTS = ["img.clerk.com", "oppisobicgggxeyhmfym.supabase.co"];
+
+function isSafePhotoUrl(url: string): boolean {
+  if (url === "" || url.startsWith("/")) return true;
+  try {
+    return ALLOWED_PHOTO_HOSTS.includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+// Features is deliberately not editable here - "admins should not touch
+// features section, features should stay inherent in the website" (the
+// owner's own words). It's hardcoded in components/landing/Features.tsx
+// instead of read from site_content.
 export function SiteContentEditor({ content }: { content: SiteContent }) {
   return (
     <div className="grid gap-5">
       <TeachersEditor initial={content.teachers} />
       <ResultsEditor initial={content.results} />
       <CoursesEditor initial={content.courses} />
-      <FeaturesEditor initial={content.features} />
     </div>
   );
 }
@@ -154,12 +170,36 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
                 }
               />
             </Field>
-            <Field label="Photo">
+            <Field
+              label="Photo"
+              hint="A path like /teachers/name.png, or a full link — only one from img.clerk.com or the Supabase storage link works. Any other link breaks the live page."
+            >
               <TextInput
                 value={teacher.photoUrl}
                 onChange={(photoUrl) => setItems(replaceAt(items, i, { photoUrl }))}
                 placeholder="/teachers/name.png"
               />
+              {teacher.photoUrl !== "" && (
+                <div className="mt-2 flex items-start gap-2">
+                  {/* Plain img, not next/image: this preview's whole job is to
+                      show the admin what a URL from ANY host looks like,
+                      including the unsafe ones next/image would refuse to
+                      render at all - see isSafePhotoUrl's comment above. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={teacher.photoUrl}
+                    alt=""
+                    className="h-14 w-11 shrink-0 rounded-[2px] border border-divider bg-canvas object-cover"
+                  />
+                  {!isSafePhotoUrl(teacher.photoUrl) && (
+                    <p className="text-[11px] text-red">
+                      This link&apos;s host is not allowed for site images and will break the
+                      live page for every visitor. Use a path under /teachers/…, or ask the
+                      developer to add this host.
+                    </p>
+                  )}
+                </div>
+              )}
             </Field>
           </div>
           <Field label="About" hint="Two or three sentences. Only what you can prove.">
@@ -227,6 +267,8 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
             total: 0,
             ebrw: 0,
             math: 0,
+            fromScore: 0,
+            prepMonths: 0,
             story: "",
           },
         ])
@@ -349,6 +391,27 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
               <NumberInput
                 value={student.math}
                 onChange={(math) => setStudents(replaceAt(students, i, { math }))}
+              />
+            </Field>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Score before prep"
+              hint="Leave 0 to hide the improvement badge."
+            >
+              <NumberInput
+                value={student.fromScore}
+                onChange={(fromScore) =>
+                  setStudents(replaceAt(students, i, { fromScore }))
+                }
+              />
+            </Field>
+            <Field label="Months of prep" hint="Leave 0 to hide the prep badge.">
+              <NumberInput
+                value={student.prepMonths}
+                onChange={(prepMonths) =>
+                  setStudents(replaceAt(students, i, { prepMonths }))
+                }
               />
             </Field>
           </div>
@@ -553,85 +616,6 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
               Add a price
             </button>
           </div>
-        </EntryCard>
-      ))}
-    </SectionShell>
-  );
-}
-
-// ---------------------------------------------------------------------------
-
-function FeaturesEditor({ initial }: { initial: FeaturesSection }) {
-  const [section, setSection] = useState(initial);
-  const { status, pending, run } = useSectionSave(saveFeaturesSection);
-  const items = section.items;
-
-  function setItems(next: Feature[]) {
-    setSection({ ...section, items: next });
-  }
-
-  return (
-    <SectionShell
-      title="Features"
-      description="Switch a feature from Coming soon to Built the day it actually ships — that pill is the only thing stopping the page promising something the app cannot do yet."
-      status={status}
-      pending={pending}
-      onSave={() => run(section)}
-      addLabel="Add a feature"
-      onAdd={() =>
-        setItems([
-          ...items,
-          { id: `feature-${Date.now()}`, title: "", body: "", status: "soon" },
-        ])
-      }
-    >
-      <Field label="Small heading above the title">
-        <TextInput
-          value={section.eyebrow}
-          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
-        />
-      </Field>
-      <Field label="Section title">
-        <TextInput
-          value={section.heading}
-          onChange={(heading) => setSection({ ...section, heading })}
-        />
-      </Field>
-
-      {items.map((feature, i) => (
-        <EntryCard
-          key={feature.id}
-          title={feature.title}
-          index={i}
-          total={items.length}
-          onMove={(d) => setItems(move(items, i, d))}
-          onRemove={() => setItems(items.filter((_, j) => j !== i))}
-        >
-          <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-            <Field label="Feature name">
-              <TextInput
-                value={feature.title}
-                onChange={(title) => setItems(replaceAt(items, i, { title }))}
-              />
-            </Field>
-            <Field label="Is it built?">
-              <SelectInput
-                value={feature.status}
-                onChange={(status) => setItems(replaceAt(items, i, { status }))}
-                options={[
-                  { value: "live", label: "Built — no pill" },
-                  { value: "soon", label: "Coming soon" },
-                ]}
-              />
-            </Field>
-          </div>
-          <Field label="Description">
-            <TextAreaInput
-              value={feature.body}
-              rows={2}
-              onChange={(body) => setItems(replaceAt(items, i, { body }))}
-            />
-          </Field>
         </EntryCard>
       ))}
     </SectionShell>

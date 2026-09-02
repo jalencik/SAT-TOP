@@ -1,0 +1,222 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { QuestionListItem } from "@/lib/practice-session";
+import { QuestionListCard } from "@/components/practice/QuestionListCard";
+
+// The "Sort by:" bar the owner asked for on Saved and Mistakes: pick a Type,
+// then narrow by Skill within it. Shared by both screens so the two can never
+// drift apart - he asked for "the same" bar on Mistakes, and the only
+// difference is the pill container he wanted there.
+//
+// WHY READING AND WRITING ARE DERIVED, NOT STORED. He asked for three types -
+// Reading, Writing, Math - but questions.section only holds 'math' | 'rw',
+// because the digital SAT really does test Reading and Writing as one scored
+// section. The split is real all the same: College Board divides R&W into four
+// domains, two of which are reading work and two of which are writing work.
+// Verified against the live bank:
+//   Reading  Information and Ideas (478), Craft and Structure (412)
+//   Writing  Expression of Ideas (343), Standard English Conventions (357)
+// Deriving it from domain rather than inventing a column keeps one source of
+// truth, and it stays correct if a question is ever re-domained.
+const WRITING_DOMAINS = new Set(["Expression of Ideas", "Standard English Conventions"]);
+
+type TypeKey = "all" | "reading" | "writing" | "math";
+
+const TYPE_LABELS: Record<TypeKey, string> = {
+  all: "All types",
+  reading: "Reading",
+  writing: "Writing",
+  math: "Math",
+};
+
+function typeOf(item: QuestionListItem): Exclude<TypeKey, "all"> {
+  if (item.section === "math") return "math";
+  return WRITING_DOMAINS.has(item.domain) ? "writing" : "reading";
+}
+
+// Anything in R&W that is not a known writing domain counts as reading, so a
+// domain this file has never heard of still appears under some type rather
+// than vanishing. A filter that silently hides a student's own saved question
+// would be worse than a slightly wrong label.
+function matchesType(item: QuestionListItem, type: TypeKey): boolean {
+  if (type === "all") return true;
+  return typeOf(item) === type;
+}
+
+// Native select on purpose, styled to match. On a phone - which is most of
+// this audience - it opens the OS picker, which is faster than a custom
+// popover, is keyboard operable for free, and announces itself correctly to a
+// screen reader. The chevron is drawn separately so the control still reads as
+// the "unfolds downwards" affordance that was asked for.
+function SortSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex min-w-0 flex-1 items-center gap-2">
+      <span className="sr-only">{label}</span>
+      <span className="relative flex min-w-0 flex-1 items-center">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="min-h-11 w-full appearance-none rounded-[2px] border border-divider bg-canvas py-2 pr-9 pl-3 text-sm text-text"
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <span aria-hidden className="pointer-events-none absolute right-3 text-text-3">
+          &#9662;
+        </span>
+      </span>
+    </label>
+  );
+}
+
+type Entry = { item: QuestionListItem; index: number };
+type DomainGroup = { domain: string; entries: Entry[] };
+
+// Grouped by domain, largest group first - "12 of these are Algebra" is
+// something a student can act on; a flat list of 30 is not.
+function groupByDomain(entries: Entry[]): DomainGroup[] {
+  const byDomain = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const list = byDomain.get(entry.item.domain) ?? [];
+    list.push(entry);
+    byDomain.set(entry.item.domain, list);
+  }
+  return [...byDomain.entries()]
+    .map(([domain, list]) => ({ domain, entries: list }))
+    .sort((a, b) => b.entries.length - a.entries.length || a.domain.localeCompare(b.domain));
+}
+
+export function SortedQuestionList({
+  items,
+  hrefBase,
+  pill = false,
+  showMissedCount = false,
+  reviewWording = false,
+}: {
+  items: QuestionListItem[];
+  // Practice link stem, e.g. "/app/practice?source=saved". "&start=" is
+  // appended using the item's index in the UNFILTERED list.
+  hrefBase: string;
+  // Mistakes wants the bar in a fully rounded container; Saved keeps the 2px
+  // radius every other control on the site uses.
+  pill?: boolean;
+  // Mistakes shows how many times each question has been missed.
+  showMissedCount?: boolean;
+  // Mistakes counts "3 to review"; Saved counts "3 questions". Two words, but
+  // getting it wrong makes one screen read as if it belongs to the other.
+  reviewWording?: boolean;
+}) {
+  const [type, setType] = useState<TypeKey>("all");
+  const [skill, setSkill] = useState<string>("all");
+
+  // Index is captured BEFORE any filtering and never recomputed. It is the
+  // item's position in the list /app/practice re-fetches server-side, so
+  // "start=" would open a different question entirely if it were a position
+  // within the filtered view.
+  const entries = useMemo<Entry[]>(() => items.map((item, index) => ({ item, index })), [items]);
+
+  const typeOptions = useMemo(() => {
+    const present = new Set(entries.map((e) => typeOf(e.item)));
+    // Only offer a type the student actually has something in - a Reading
+    // option that yields an empty list is a dead end, not a filter.
+    return [
+      { value: "all", label: TYPE_LABELS.all },
+      ...(["reading", "writing", "math"] as const)
+        .filter((t) => present.has(t))
+        .map((t) => ({ value: t, label: TYPE_LABELS[t] })),
+    ];
+  }, [entries]);
+
+  const skillOptions = useMemo(() => {
+    const inType = entries.filter((e) => matchesType(e.item, type));
+    const skills = [...new Set(inType.map((e) => e.item.skill))].sort((a, b) => a.localeCompare(b));
+    return [{ value: "all", label: "All skills" }, ...skills.map((s) => ({ value: s, label: s }))];
+  }, [entries, type]);
+
+  const visible = useMemo(
+    () => entries.filter((e) => matchesType(e.item, type) && (skill === "all" || e.item.skill === skill)),
+    [entries, type, skill]
+  );
+
+  const groups = useMemo(() => groupByDomain(visible), [visible]);
+  const filtered = type !== "all" || skill !== "all";
+
+  return (
+    <div>
+      <div
+        className={`flex flex-col gap-2 border border-divider bg-surface p-3 sm:flex-row sm:items-center ${
+          pill ? "rounded-full sm:px-5" : "rounded-[2px]"
+        }`}
+      >
+        <span className="shrink-0 text-sm text-text-2">Sort by:</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
+          <SortSelect
+            label="Question type"
+            value={type}
+            options={typeOptions}
+            onChange={(v) => {
+              setType(v as TypeKey);
+              // The chosen skill almost certainly does not exist inside the new
+              // type, and leaving it set would show an empty list with no
+              // obvious cause.
+              setSkill("all");
+            }}
+          />
+          <SortSelect label="Skill" value={skill} options={skillOptions} onChange={setSkill} />
+        </div>
+      </div>
+
+      {filtered && (
+        <p className="mt-2 text-xs text-text-3" aria-live="polite">
+          Showing {visible.length} of {items.length}
+        </p>
+      )}
+
+      {visible.length === 0 ? (
+        <p className="mt-6 rounded-[2px] border border-divider bg-surface px-4 py-6 text-center text-sm text-text-2">
+          Nothing here with those filters.
+        </p>
+      ) : (
+        <div className="mt-4 flex flex-col gap-6">
+          {groups.map((group) => (
+            <section key={group.domain}>
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                <h2 className="text-sm font-medium text-text">{group.domain}</h2>
+                <span className="text-xs text-text-3">
+                  {reviewWording
+                    ? `${group.entries.length} to review`
+                    : `${group.entries.length} question${group.entries.length === 1 ? "" : "s"}`}
+                </span>
+              </div>
+              <ul className="flex flex-col gap-3">
+                {group.entries.map(({ item, index }) => (
+                  <li key={item.id}>
+                    <QuestionListCard
+                      item={item}
+                      href={`${hrefBase}&start=${index}`}
+                      showMissedCount={showMissedCount}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

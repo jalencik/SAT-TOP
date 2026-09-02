@@ -9,9 +9,11 @@ import {
   TimerIcon,
   SavedIcon,
   MistakesIcon,
+  PerformanceIcon,
   VocabIcon,
   CoursesIcon,
   MessageIcon,
+  CommunityIcon,
   SettingsIcon,
   ProfileIcon,
   BugIcon,
@@ -36,19 +38,21 @@ const ITEMS = [
 // is "mostly on phones".
 const MORE_LINKS = [
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
-  { label: "Vocabulary", href: "/vocabulary", icon: VocabIcon },
+  { label: "Performance", href: "/app/performance", icon: PerformanceIcon },
+  { label: "Vocabulary", href: "/app/vocabulary", icon: VocabIcon },
   { label: "Available courses", href: "/courses", icon: CoursesIcon },
   { label: "Messages", href: "/app/messages", icon: MessageIcon },
+  { label: "Community", href: "/app/community", icon: CommunityIcon },
   { label: "Profile", href: "/app/profile", icon: ProfileIcon },
   { label: "Settings", href: "/app/settings", icon: SettingsIcon },
 ];
 
 export function MobileBottomBar({
-  isAdmin = false,
+  isStaff = false,
   onBugReport,
   onContactSupport,
 }: {
-  isAdmin?: boolean;
+  isStaff?: boolean;
   onBugReport?: () => void;
   onContactSupport?: () => void;
 }) {
@@ -88,7 +92,7 @@ export function MobileBottomBar({
 
       {moreOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/60 md:hidden"
+          className="animate-fade-in fixed inset-0 z-50 flex items-end bg-black/60 md:hidden"
           onClick={() => setMoreOpen(false)}
         >
           <div
@@ -96,14 +100,14 @@ export function MobileBottomBar({
             role="dialog"
             aria-modal="true"
             aria-label="More options"
-            className="max-h-[80vh] w-full overflow-y-auto rounded-t-[2px] border-t border-divider bg-surface pb-6"
+            className="animate-rise max-h-[80vh] w-full overflow-y-auto rounded-t-[2px] border-t border-divider bg-surface pb-6"
           >
             <div className="flex items-center justify-between border-b border-divider px-5 py-4">
               <p className="font-heading text-lg text-text">More</p>
               <button
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close"
-                className="min-h-11 min-w-11 text-text-2 hover:text-text"
+                className="min-h-11 min-w-11 text-text-2 transition-colors hover:text-text"
               >
                 ✕
               </button>
@@ -126,7 +130,7 @@ export function MobileBottomBar({
                 );
               })}
 
-              {isAdmin && (
+              {isStaff && (
                 <li>
                   <Link
                     href="/app/admin"

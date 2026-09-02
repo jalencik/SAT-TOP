@@ -1,5 +1,9 @@
+import { notFound } from "next/navigation";
 import { listBugReports, type BugReportUrgency } from "@/lib/admin";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isStaffRole } from "@/lib/roles";
 import { BugReportStatusSelect } from "@/components/admin/BugReportStatusSelect";
+import { BackLink } from "@/components/app/BackLink";
 
 const URGENCY_LABEL: Record<BugReportUrgency, string> = {
   urgent: "Urgent",
@@ -12,12 +16,20 @@ const URGENCY_COLOR: Record<BugReportUrgency, string> = {
   annoying: "text-text-3",
 };
 
+// listBugReports() already throws for students (src/lib/admin.ts), but an
+// uncaught throw renders Next's generic error screen - not the clean
+// notFound() every other admin sub-page gives a wrong-role visitor. All four
+// staff roles reach this page - bug reports aren't subject-scoped.
 export default async function AdminBugReportsPage() {
+  const profile = await syncCurrentProfile();
+  if (!isStaffRole(profile.role)) notFound();
+
   const reports = await listBugReports();
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Bug reports</h1>
+      <BackLink href="/app/admin" label="Admin" />
+      <h1 className="mt-3 font-heading text-2xl text-text">Bug reports</h1>
       <p className="mt-1 text-text-2">
         {reports.filter((r) => r.status === "open").length} open of {reports.length} total.
       </p>

@@ -1,6 +1,8 @@
 "use server";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { DEFAULT_TIMING_MODE, isTimingMode, type TimingMode } from "@/lib/practice-timing";
+import { getAnnotations, type Annotation } from "@/lib/annotations";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
@@ -58,7 +60,12 @@ export async function getFilteredQuestionIds(
     let query = supabase.from("questions").select("id").eq("section", section);
     if (filters.skills?.length) query = query.in("skill", filters.skills);
     if (filters.difficulty?.length) query = query.in("difficulty", filters.difficulty);
-    return query.range(from, to);
+    // .order("id") is not decoration. fetchAllRows pages with .range(), which is
+    // OFFSET/LIMIT, and OFFSET without an ORDER BY has no defined row order in
+    // Postgres - the same row can come back on two pages while another never
+    // appears at all. Math is 1,697 rows against a 1,000-row page, so this
+    // query has always been in the range where that bites.
+    return query.order("id").range(from, to);
   }).then((rows) => rows.map((q) => q.id));
 
   if (options.excludeAnswered) {
@@ -89,6 +96,7 @@ export async function getFilteredQuestionIds(
         .from("question_attempts")
         .select("question_id, selected_choice, is_correct, marked_for_review")
         .eq("user_id", userId)
+        .order("question_id")
         .range(from, to)
     );
     const byId = new Map(attempts.map((a) => [a.question_id, a]));
@@ -105,6 +113,377 @@ export async function getFilteredQuestionIds(
   }
 
   return ids;
+}
+
+// ONE rule for "what does this filter actually give the student", in one place.
+//
+// Before this, the rule lived inline in the practice page and nothing else
+// could see it - which is why the Start button's number was computed from a
+// completely different sum and disagreed with the session it started.
+// The page and the filter screen's live count both go through here now, so the
+// number on the button and the questions behind it cannot drift apart.
+//
+// The status choice is authoritative. It already states which answered or
+// unanswered set the student wants, so excludeAnswered must NOT also be applied
+// on top of it: "Correct" plus "drop everything you have answered" is a
+// guaranteed empty list, and "Unanswered" plus the same thing is a filter that
+// silently does nothing because the default pool was already unanswered-only.
+export type ResolvedPool = { ids: string[]; reusingAnswered: boolean };
+
+export async function resolveFilteredPool(
+  section: Section,
+  filters: FilterParams
+): Promise<ResolvedPool> {
+  const hasStatus = (filters.status?.length ?? 0) > 0;
+
+  let ids = await getFilteredQuestionIds(section, filters, { excludeAnswered: !hasStatus });
+
+  // "Do not repeat completed questions unless necessary." Necessary means the
+  // student has answered everything matching this filter - going over seen
+  // questions beats a dead end, and the summary tells them that is what is
+  // happening. Only applies when no status was chosen; a status filter that
+  // matches nothing genuinely matches nothing.
+  if (ids.length === 0 && !hasStatus) {
+    ids = await getFilteredQuestionIds(section, filters, { excludeAnswered: false });
+    return { ids, reusingAnswered: ids.length > 0 };
+  }
+  return { ids, reusingAnswered: false };
+}
+
+// How many questions the current filter matches, for the filter screen's live
+// count. Returns a number and nothing else - the ids are not needed in the
+// browser here, and 1,697 UUIDs is ~65 KB this student's phone should not pay
+// for just to see a total.
+export async function countFilteredQuestions(
+  section: Section,
+  filters: FilterParams
+): Promise<number> {
+  // Counted in Postgres, not by building the array and measuring it.
+  //
+  // This used to call resolveFilteredPool and return ids.length, which paged
+  // every matching question id out of the database (math is 1,697 rows against
+  // a 1,000-row page, so two sequential round trips), paged the student's whole
+  // question_attempts history on top, filtered in JavaScript, and then threw
+  // the array away. Measured in a real browser at 2,355ms - on every filter
+  // interaction, because this is a server action the filter screen debounces
+  // and re-fires as chips are tapped.
+  //
+  // question_filter_count (migration 20260902060000) mirrors
+  // getFilteredQuestionIds' semantics exactly and returns one integer in one
+  // round trip. The fallback below mirrors resolveFilteredPool's: when nothing
+  // unseen is left and no status chip was chosen, the run reuses answered
+  // questions rather than dead-ending, so the number has to say so too.
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const hasStatus = (filters.status?.length ?? 0) > 0;
+
+  const countWith = async (excludeAnswered: boolean): Promise<number> => {
+    const { data, error } = await supabase.rpc("question_filter_count", {
+      // Empty means "no restriction on that axis", which is null here - the
+      // same thing the TS expressed by skipping the .in() call entirely.
+      p_user_id: userId,
+      p_section: section,
+      p_skills: filters.skills?.length ? filters.skills : null,
+      p_difficulty: filters.difficulty?.length ? filters.difficulty : null,
+      p_status: filters.status?.length ? filters.status : null,
+      p_exclude_answered: excludeAnswered,
+    });
+    if (error) throw error;
+    // count() is a bigint and PostgREST may hand a bigint back as a string.
+    return Number(data ?? 0);
+  };
+
+  const fresh = await countWith(!hasStatus);
+  if (fresh === 0 && !hasStatus) return countWith(false);
+  return fresh;
+}
+
+// --- Server-persisted practice sessions ------------------------------------
+//
+// Everything above resolves WHAT a filter matches. Everything below owns a
+// single in-progress run through a drawn set of questions: which ids, in
+// what order, how far in, which choices are crossed out, and how long the
+// clock has run - the state a page refresh or a killed tab used to lose
+// completely, because the draw was re-sampled with Math.random() on every
+// request and position/timer/cross-outs lived in React state only. Backed by
+// practice_sessions; see that migration for the shape and the reasoning.
+
+export type ActiveSession = {
+  id: string;
+  questionIds: string[];
+  currentIndex: number;
+  eliminated: Record<string, string[]>;
+  elapsedSeconds: number;
+  filters: FilterParams;
+  sessionLength: string;
+  // The unseen-pool snapshot taken when this run was drawn - migration
+  // 20260901120000 explains why it is stored rather than re-measured. Null
+  // only for runs that predate those columns; the practice route falls back
+  // to a live measurement for exactly those.
+  poolSize: number | null;
+  reusingAnswered: boolean | null;
+  // Which per-question clock this run was started under. Never null: a run
+  // that predates the column, or one carrying a value this build does not
+  // recognise, resolves to "without" (untimed) rather than dropping the
+  // student into a timer they never chose.
+  timingMode: TimingMode;
+};
+
+function elapsedSecondsSince(startedAt: string, pausedMs: number): number {
+  const raw = Date.now() - new Date(startedAt).getTime() - pausedMs;
+  return Math.max(0, Math.floor(raw / 1000));
+}
+
+// Starts a new run. Any run already active in this section is retired first
+// - practice_sessions_one_active_idx allows only one, so a stale one left
+// over from an earlier visit (a refresh loop, an abandoned tab, a previous
+// filter) would otherwise block the insert. Pressing Start is a deliberate
+// "begin a new run" action, so replacing rather than resuming here is
+// correct - the old run's answers are untouched in question_attempts either
+// way, only its position in this table is given up.
+//
+// Two tabs pressing Start at the same instant both try this at once. The
+// unique index turns the loser's insert into a 23505, and rather than
+// surfacing that as an error, the loser is simply handed the winner's
+// session - the same run both tabs now agree on, which is exactly what the
+// index's own comment describes.
+export async function createPracticeSession(
+  section: Section,
+  filters: FilterParams,
+  sessionLength: string,
+  questionIds: string[],
+  // Taken from the same resolveFilteredPool() call that produced questionIds,
+  // so the number is true as of this draw and never has to be measured again
+  // while the run is in progress. See migration 20260901120000.
+  poolSnapshot: { poolSize: number; reusingAnswered: boolean },
+  // Fixed at draw time and never changed mid-run. Switching the clock on a
+  // student halfway through a set would silently rescore the pace they had
+  // already committed to, so a new mode means a new run.
+  timingMode: TimingMode = DEFAULT_TIMING_MODE
+): Promise<{ id: string }> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+
+  await supabase
+    .from("practice_sessions")
+    .update({ status: "finished", updated_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .eq("section", section)
+    .eq("status", "active");
+
+  const { data, error } = await supabase
+    .from("practice_sessions")
+    .insert({
+      user_id: userId,
+      section,
+      question_ids: questionIds,
+      current_index: 0,
+      eliminated: {},
+      filters,
+      session_length: sessionLength,
+      pool_size: poolSnapshot.poolSize,
+      reusing_answered: poolSnapshot.reusingAnswered,
+      timing_mode: timingMode,
+      status: "active",
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") {
+      const { data: existing, error: raceError } = await supabase
+        .from("practice_sessions")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("section", section)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!raceError && existing) return { id: existing.id as string };
+    }
+    throw error;
+  }
+  return { id: data.id as string };
+}
+
+// Reads a run back to resume it. Returns null for anything that is not a
+// live, owned, in-progress run - an invalid, finished, or someone-else's id
+// must fall through to starting fresh (see the practice route), never throw
+// and dead-end the page.
+export async function getResumableSession(sessionId: string, section: Section): Promise<ActiveSession | null> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  // The pool snapshot columns arrive with migration 20260901120000, which is
+  // applied by hand and therefore does NOT land at the same instant as this
+  // code. Asking for a column the database does not have yet fails the whole
+  // select, and this function turns any failure into null - which the practice
+  // route reads as "not resumable" and answers by drawing a BRAND NEW session.
+  // A student mid-run would silently lose their place and get a different 25
+  // questions. Too severe a failure for a deploy-ordering accident, so the read
+  // degrades instead: ask for the snapshot, and if Postgres says that column
+  // does not exist (42703), ask again without it and carry on with nulls.
+  // Once the migration is applied the retry never fires again.
+  const BASE_COLUMNS = "id, question_ids, current_index, eliminated, started_at, paused_ms, filters, session_length";
+  const SNAPSHOT_COLUMNS = `${BASE_COLUMNS}, pool_size, reusing_answered, timing_mode`;
+
+  const readRow = (columns: string) =>
+    supabase
+      .from("practice_sessions")
+      .select(columns)
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .eq("section", section)
+      .eq("status", "active")
+      .maybeSingle();
+
+  let result = await readRow(SNAPSHOT_COLUMNS);
+  if (result.error?.code === "42703") {
+    result = await readRow(BASE_COLUMNS);
+  }
+  const data = result.data as Record<string, unknown> | null;
+  if (result.error || !data) return null;
+
+  const questionIds = (data.question_ids as string[]) ?? [];
+  const currentIndex = data.current_index as number;
+  // A run that has already been stepped past its own last question is stale
+  // rather than resumable - finishSession should have closed it, but a
+  // request that races or fails partway must not hand back an index the
+  // question array cannot answer for.
+  if (currentIndex < 0 || currentIndex >= questionIds.length) return null;
+
+  return {
+    id: data.id as string,
+    questionIds,
+    currentIndex,
+    eliminated: (data.eliminated as Record<string, string[]>) ?? {},
+    elapsedSeconds: elapsedSecondsSince(data.started_at as string, (data.paused_ms as number) ?? 0),
+    filters: (data.filters as FilterParams) ?? {},
+    sessionLength: (data.session_length as string) ?? "25",
+    // Deliberately passed through as null rather than defaulted to 0 - the
+    // route has to be able to tell "this run predates the snapshot, measure
+    // it live" apart from "the pool really is empty".
+    poolSize: (data.pool_size as number | null) ?? null,
+    reusingAnswered: (data.reusing_answered as boolean | null) ?? null,
+    // Validated rather than cast. This value reaches a countdown that can end
+    // a question on the student's behalf, and the column is only as trustworthy
+    // as the last thing that wrote it - an unrecognised mode becomes untimed.
+    timingMode: isTimingMode(data.timing_mode as string) ? (data.timing_mode as TimingMode) : DEFAULT_TIMING_MODE,
+  };
+}
+
+// Position sync, fired on every question change. Best-effort: this is what
+// lets a refresh land back on the right question instead of question one,
+// but it is not itself a student answer (CLAUDE.md non-negotiable #5 already
+// covers those, via submitAnswer above) - so a transient failure here stays
+// silent rather than breaking navigation over a sync that fires again on the
+// very next move anyway.
+export async function advanceSessionIndex(sessionId: string, section: Section, newIndex: number): Promise<void> {
+  try {
+    const userId = await getCurrentUserId();
+    const supabase = createServerSupabaseClient();
+    await supabase
+      .from("practice_sessions")
+      .update({
+        current_index: newIndex,
+        last_seen_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .eq("section", section)
+      .eq("status", "active");
+  } catch {
+    // Scratch state, not an answer - see the comment above.
+  }
+}
+
+// Cross-outs for one question, replacing that question's entry in the run's
+// eliminated map. The caller sends the full current list for that question
+// rather than a single add/remove, so this is one overwrite of one jsonb
+// key - not a read-modify-write race with itself across quick clicks.
+export async function toggleSessionEliminated(
+  sessionId: string,
+  section: Section,
+  questionId: string,
+  labels: string[]
+): Promise<void> {
+  try {
+    const userId = await getCurrentUserId();
+    const supabase = createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("practice_sessions")
+      .select("eliminated")
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .eq("section", section)
+      .eq("status", "active")
+      .maybeSingle();
+    if (error || !data) return;
+    const next = { ...((data.eliminated as Record<string, string[]>) ?? {}), [questionId]: labels };
+    await supabase
+      .from("practice_sessions")
+      .update({ eliminated: next, updated_at: new Date().toISOString() })
+      .eq("id", sessionId)
+      .eq("user_id", userId);
+  } catch {
+    // Cross-outs are scratch work, not an answer - losing a sync here must
+    // never surface as an error over an otherwise perfectly readable question.
+  }
+}
+
+// Marks a run complete so the next Start or Continue does not have to wait
+// on it - see the retirement step in createPracticeSession. Also best-effort:
+// if this call fails, the run is simply retired a moment later, the next
+// time one begins.
+export async function finishSession(sessionId: string, section: Section): Promise<void> {
+  try {
+    const userId = await getCurrentUserId();
+    const supabase = createServerSupabaseClient();
+    await supabase
+      .from("practice_sessions")
+      .update({ status: "finished", updated_at: new Date().toISOString() })
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .eq("section", section)
+      .eq("status", "active");
+  } catch {
+    // Self-heals on the next createPracticeSession - see its comment.
+  }
+}
+
+// Rebuilds the summary's results for questions answered before a resume -
+// without this, a student who refreshes on question 15 of 25 would reach the
+// summary scored only on questions 15-25, undercounting a session answered
+// entirely honestly. question_attempts already has is_correct for each; only
+// skill (for the "where your next points are" breakdown) needs a second read.
+// Per-question time cannot be recovered across a resume and is reported as
+// 0, which only softens the summary's Time/Per-question stats - it never
+// touches accuracy or the skill breakdown.
+export async function getSessionAnsweredResults(
+  questionIds: string[]
+): Promise<{ questionId: string; skill: string; correct: boolean; seconds: number }[]> {
+  if (questionIds.length === 0) return [];
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const [{ data: attempts, error: aErr }, { data: questions, error: qErr }] = await Promise.all([
+    supabase
+      .from("question_attempts")
+      .select("question_id, is_correct, selected_choice")
+      .eq("user_id", userId)
+      .in("question_id", questionIds),
+    supabase.from("questions").select("id, skill").in("id", questionIds),
+  ]);
+  if (aErr || qErr || !attempts) return [];
+  const skillById = new Map((questions ?? []).map((q) => [q.id as string, q.skill as string]));
+  const order = new Map(questionIds.map((id, i) => [id, i]));
+  return attempts
+    .filter((a) => a.selected_choice !== null)
+    .map((a) => ({
+      questionId: a.question_id as string,
+      skill: skillById.get(a.question_id as string) ?? "",
+      correct: !!a.is_correct,
+      seconds: 0,
+    }))
+    .sort((a, b) => (order.get(a.questionId) ?? 0) - (order.get(b.questionId) ?? 0));
 }
 
 // The mock exam deliberately never sends correct_answer or rationale_html to
@@ -155,9 +534,20 @@ export async function getQuestionWithAttempt(
 ): Promise<{ question: QuestionData; attempt: AttemptState }> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  await assertNotInLiveExam(supabase, userId, id);
 
-  const [{ data: q, error: qErr }, { data: a, error: aErr }] = await Promise.all([
+  // assertNotInLiveExam used to be awaited on its own before the two reads
+  // below even started - a second full server round trip, back to back with
+  // theirs, on every single question a student opens. On the slow mobile
+  // connections this app is built for, that is real, felt latency: this
+  // function runs on every Next/Previous tap, and Next/Previous gave no
+  // visual feedback of its own while waiting, so the whole wait read as "the
+  // app is slow to turn pages." Running it alongside the two reads instead of
+  // before them does not weaken the guard - Promise.all rejects as soon as
+  // any one of the three does, so a live-exam question still never reaches
+  // the return below with its answer key attached; it only stops being paid
+  // for twice.
+  const [, { data: q, error: qErr }, { data: a, error: aErr }] = await Promise.all([
+    assertNotInLiveExam(supabase, userId, id),
     supabase
       .from("questions")
       .select(
@@ -196,6 +586,34 @@ export async function getQuestionWithAttempt(
       saved: a?.saved ?? false,
     },
   };
+}
+
+// Everything one question needs, in ONE round trip.
+//
+// MEASURED: rendering a question used to cost three SEPARATE server actions -
+// getQuestionWithAttempt, getAnnotations and getMarkedQuestionIds - fired from
+// three separate effects. They look concurrent in the client, but Next.js
+// SERIALISES server actions per router, so they queue. Wall clock is the sum,
+// not the max: 882ms + 554ms + 442ms of server time, one after another, every
+// time a student pressed Next. That is the multi-second pause between
+// questions.
+//
+// Calling getAnnotations from in here is a plain function call, not a second
+// action - the two reads genuinely run in parallel now, so the bundle costs
+// about what its slowest half costs.
+//
+// Annotations still cannot fail the question. They are an aid; a highlight
+// service having a bad moment must not stop a student answering, so a failure
+// yields an empty list and the question renders regardless. That preserves
+// exactly what the old separate .catch() on the client guaranteed.
+export async function getQuestionBundle(
+  id: string
+): Promise<{ question: QuestionData; attempt: AttemptState; annotations: Annotation[] }> {
+  const [core, annotations] = await Promise.all([
+    getQuestionWithAttempt(id),
+    getAnnotations(id).catch(() => [] as Annotation[]),
+  ]);
+  return { ...core, annotations };
 }
 
 // Writes the instant an answer is picked - never held in memory until submit
@@ -267,6 +685,37 @@ export async function setSaved(questionId: string, saved: boolean): Promise<void
     { onConflict: "user_id,question_id" }
   );
   if (error) throw error;
+}
+
+// Bulk marked-for-review lookup for a whole run's question ids at once.
+// getQuestionWithAttempt above already returns this per question, but only
+// for the one question currently on screen - a resumed session that opens
+// straight into question 15 of 25 has never asked the server about 1-14 at
+// all, so QuestionNavigator (the "go to question" grid) had nothing to show
+// for them. This is what feeds that grid's marked badge; see its own
+// comment.
+export async function getMarkedQuestionIds(questionIds: string[]): Promise<string[]> {
+  if (questionIds.length === 0) return [];
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+
+  // Chunked like getQuestionsByAttemptFlag below: the Saved and Mistakes
+  // lists can carry well over 1,000 ids, and .in() with that many overflows
+  // the request URL.
+  const CHUNK = 400;
+  const marked: string[] = [];
+  for (let i = 0; i < questionIds.length; i += CHUNK) {
+    const slice = questionIds.slice(i, i + CHUNK);
+    const { data, error } = await supabase
+      .from("question_attempts")
+      .select("question_id")
+      .eq("user_id", userId)
+      .eq("marked_for_review", true)
+      .in("question_id", slice);
+    if (error) throw error;
+    marked.push(...(data ?? []).map((r) => r.question_id as string));
+  }
+  return marked;
 }
 
 export type QuestionListItem = {

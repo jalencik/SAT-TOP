@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
+import type { Viewport } from "next";
 import { auth } from "@clerk/nextjs/server";
 import { ClerkProvider } from "@clerk/nextjs";
 import { syncCurrentProfile } from "@/lib/profile";
+import { isStaffRole, ROLE_LABELS } from "@/lib/roles";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { AppShellClient } from "@/components/app/AppShellClient";
+import { countUnreadForUser } from "@/lib/support";
 
 // Every route under /app is protected here, once, so future steps never
 // have to remember to add their own auth check (CLAUDE.md non-negotiable #3).
@@ -15,13 +18,39 @@ import { AppShellClient } from "@/components/app/AppShellClient";
 // and currentUser() read from middleware and do not need the provider, so only
 // the two subtrees with client-side Clerk components mount it: this one (for
 // <SignOutButton> on settings and profile) and /sign-in (for <SignIn>).
+// No pinch-zoom inside the app. An accidental two-finger spread mid-question
+// rescales the exam surface and leaves the student fighting the layout instead
+// of the question, which is what the owner reported. Desktop zoom is
+// untouched: Ctrl +/- and browser text-size settings ignore user-scalable
+// entirely, so the accessible way to make everything bigger still works.
+//
+// Scoped to /app rather than the root layout deliberately. The complaint is
+// about the exam surface, and the public marketing pages have no fragile
+// layout to protect - taking pinch-zoom away from a visitor who needs it to
+// read the landing page would be a real accessibility loss for no gain.
+//
+// The meta viewport alone is not enough: iOS Safari has ignored
+// user-scalable=no since iOS 10. AppShellClient carries a matching
+// touch-action so the gesture is refused there too.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await auth.protect();
-  const profile = await syncCurrentProfile();
+  const [profile, unreadMessages] = await Promise.all([syncCurrentProfile(), countUnreadForUser()]);
 
   return (
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
-      <AppShellClient isAdmin={profile.role === "admin"} profileName={profile.name ?? profile.email}>
+      <AppShellClient
+        isStaff={isStaffRole(profile.role)}
+        profileName={profile.name ?? profile.email}
+        roleLabel={ROLE_LABELS[profile.role]}
+        unreadMessages={unreadMessages}
+      >
         {children}
       </AppShellClient>
     </ClerkProvider>

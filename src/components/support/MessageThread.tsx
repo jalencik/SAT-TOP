@@ -16,11 +16,11 @@ function formatWhen(iso: string): string {
 export function MessageThread({
   threadId,
   messages,
-  viewerIsAdmin,
+  viewerIsStaff,
 }: {
   threadId: string;
   messages: SupportMessage[];
-  viewerIsAdmin: boolean;
+  viewerIsStaff: boolean;
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
@@ -48,7 +48,16 @@ export function MessageThread({
       <ul className="flex flex-col gap-3">
         {messages.map((m) => {
           // "Mine" flips depending on who is looking at the same thread.
-          const mine = viewerIsAdmin ? m.fromAdmin : !m.fromAdmin;
+          const mine = viewerIsStaff ? m.fromAdmin : !m.fromAdmin;
+          // Staff replies show the sender's actual role - "Math Mentor",
+          // "English Mentor", "Admin" or "Developer / Owner" - instead of a
+          // generic team label, so a student can see who is answering.
+          const label = mine ? "You" : m.fromAdmin ? m.senderRoleLabel ?? "SAT TOP team" : "Student";
+          // Read receipt for staff only, on staff's own messages only - a
+          // student never sees whether their own message was read, and
+          // read_by_user is only meaningful for staff messages in the first
+          // place (the student's own messages don't track it).
+          const showSeen = viewerIsStaff && mine && m.readByUser;
           return (
             <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
               <div
@@ -57,7 +66,8 @@ export function MessageThread({
                 }`}
               >
                 <p className="text-xs text-text-3">
-                  {m.fromAdmin ? "SAT TOP team" : viewerIsAdmin ? "Student" : "You"} · {formatWhen(m.createdAt)}
+                  {label} · {formatWhen(m.createdAt)}
+                  {showSeen && " · Seen"}
                 </p>
                 <p className="mt-1 text-sm whitespace-pre-wrap text-text">{m.body}</p>
               </div>
@@ -68,14 +78,14 @@ export function MessageThread({
 
       <form onSubmit={handleSend} className="mt-6 flex flex-col gap-2">
         <label htmlFor="thread-reply" className="text-sm text-text-2">
-          {viewerIsAdmin ? "Your reply" : "Your message"}
+          {viewerIsStaff ? "Your reply" : "Your message"}
         </label>
         <textarea
           id="thread-reply"
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
-          placeholder={viewerIsAdmin ? "Write your reply…" : "Write a message…"}
+          placeholder={viewerIsStaff ? "Write your reply…" : "Write a message…"}
           className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
         />
         {errorMsg && <p className="text-sm text-red">{errorMsg}</p>}

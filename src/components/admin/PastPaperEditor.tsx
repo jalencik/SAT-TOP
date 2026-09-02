@@ -1,0 +1,575 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  createPastPaper,
+  deletePastPaper,
+  createPastPaperSection,
+  deletePastPaperSection,
+  savePastPaperQuestion,
+  deletePastPaperQuestion,
+  type AdminPastPaper,
+  type AdminPastPaperSection,
+  type AdminPastPaperQuestion,
+} from "@/lib/past-papers-admin";
+import type { PastPaperChoice } from "@/lib/past-papers";
+
+const FIELD =
+  "min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3";
+const TEXTAREA =
+  "w-full rounded-[2px] border border-input-border bg-canvas px-3 py-2 text-sm text-text placeholder:text-text-3 font-mono";
+const LABEL = "text-xs text-text-3";
+
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+// A section's content-health at a glance - the same checks
+// scripts/verify-past-papers.ts runs on the full bank, minus the slow
+// per-image HTTP round trip, cheap enough to compute on every admin page
+// load. Not a replacement for `npm run verify-past-papers` - a faster,
+// always-visible subset of it.
+function sectionHealth(section: AdminPastPaperSection): string[] {
+  const problems: string[] = [];
+  const positions = section.questions.map((q) => q.position).sort((a, b) => a - b);
+  for (let i = 0; i < positions.length; i++) {
+    if (positions[i] !== i + 1) {
+      problems.push("positions have a gap or duplicate");
+      break;
+    }
+  }
+  for (const q of section.questions) {
+    if (!q.stemHtml.trim()) problems.push(`Q${q.position}: empty question text`);
+    if (!q.correctAnswer.trim()) problems.push(`Q${q.position}: no correct answer`);
+    if (!q.rationaleHtml.trim()) problems.push(`Q${q.position}: no rationale`);
+    if (q.choices && q.choices.length < 2) problems.push(`Q${q.position}: fewer than 2 choices`);
+  }
+  return problems;
+}
+
+export function PastPaperEditor({ papers }: { papers: AdminPastPaper[] }) {
+  const [addingPaper, setAddingPaper] = useState(papers.length === 0);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <div>
+      <div className="rounded-[2px] border border-divider bg-surface p-5">
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-medium text-text">Add a sitting</p>
+          {!addingPaper && (
+            <button
+              type="button"
+              onClick={() => setAddingPaper(true)}
+              className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
+            >
+              New sitting
+            </button>
+          )}
+        </div>
+        {addingPaper && (
+          <form
+            // onSubmit + a manually-built FormData, not <form action={fn}> -
+            // React resets an action-form's uncontrolled fields the moment
+            // the action returns, success OR throw, wiping every field (not
+            // just the invalid one). reset() below now runs only on success.
+            onSubmit={(e) => {
+              e.preventDefault();
+              const formEl = e.currentTarget;
+              const formData = new FormData(formEl);
+              startTransition(async () => {
+                setError(null);
+                try {
+                  await createPastPaper(formData);
+                  formEl.reset();
+                  setAddingPaper(papers.length === 0);
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Could not add sitting.");
+                }
+              });
+            }}
+            className="mt-4 grid gap-3 sm:grid-cols-4"
+          >
+            <div>
+              <label className={LABEL} htmlFor="new-paper-title">Title</label>
+              <input id="new-paper-title" name="title" required placeholder="January 2017 USA" className={FIELD} />
+            </div>
+            <div>
+              <label className={LABEL} htmlFor="new-paper-year">Year</label>
+              <input id="new-paper-year" name="year" required inputMode="numeric" placeholder="2017" className={FIELD} />
+            </div>
+            <div>
+              <label className={LABEL} htmlFor="new-paper-month">Month</label>
+              <input id="new-paper-month" name="month" required inputMode="numeric" placeholder="1-12" className={FIELD} />
+            </div>
+            <div>
+              <label className={LABEL} htmlFor="new-paper-region">Region</label>
+              <select id="new-paper-region" name="region" defaultValue="USA" className={FIELD}>
+                <option value="USA">USA</option>
+                <option value="INT">INT</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div className="sm:col-span-4">
+              <button
+                type="submit"
+                disabled={pending}
+                className="min-h-11 rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
+              >
+                {pending ? "Saving…" : "Add sitting"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-col gap-4">
+        {papers.map((paper) => (
+          <PaperCard key={paper.id} paper={paper} />
+        ))}
+      </div>
+
+      {error && <p className="mt-3 text-sm text-red">{error}</p>}
+    </div>
+  );
+}
+
+function PaperCard({ paper }: { paper: AdminPastPaper }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const totalQuestions = paper.sections.reduce((sum, s) => sum + s.questions.length, 0);
+
+  return (
+    <div className="rounded-[2px] border border-divider bg-surface p-5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-start justify-between gap-3 text-left"
+      >
+        <span>
+          <span className="block font-medium text-text">{paper.title}</span>
+          <span className="mt-0.5 block text-sm text-text-2">
+            {MONTHS[paper.month - 1] ?? paper.month} {paper.year} · {paper.region} ·{" "}
+            {paper.sections.length} section{paper.sections.length === 1 ? "" : "s"} ·{" "}
+            {totalQuestions} question{totalQuestions === 1 ? "" : "s"}
+          </span>
+        </span>
+        <span aria-hidden className="shrink-0 text-text-3">
+          {open ? "▾" : "▸"}
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-4 border-t border-divider pt-4">
+          {paper.sections.map((section) => (
+            <SectionBlock key={section.id} section={section} />
+          ))}
+
+          <AddSectionForm pastPaperId={paper.id} />
+
+          {paper.sections.length === 0 && (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className="text-xs text-text-3">No sections yet - this sitting can be deleted.</p>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    setError(null);
+                    try {
+                      await deletePastPaper(paper.id);
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : "Could not delete sitting.");
+                    }
+                  })
+                }
+                className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+              >
+                Delete sitting
+              </button>
+            </div>
+          )}
+          {error && <p className="mt-2 text-sm text-red">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddSectionForm({ pastPaperId }: { pastPaperId: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const formEl = e.currentTarget;
+        const formData = new FormData(formEl);
+        startTransition(async () => {
+          setError(null);
+          try {
+            await createPastPaperSection(formData);
+            formEl.reset();
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Could not add section.");
+          }
+        });
+      }}
+      className="mt-3 flex flex-wrap items-end gap-2 rounded-[2px] border border-dashed border-divider p-3"
+    >
+      <input type="hidden" name="pastPaperId" value={pastPaperId} />
+      <div className="w-32">
+        <label className={LABEL} htmlFor={`section-subject-${pastPaperId}`}>Subject</label>
+        <select id={`section-subject-${pastPaperId}`} name="section" defaultValue="math" className={FIELD}>
+          <option value="math">Math</option>
+          <option value="rw">Reading &amp; Writing</option>
+        </select>
+      </div>
+      <div className="w-24">
+        <label className={LABEL} htmlFor={`section-start-${pastPaperId}`}>Page start</label>
+        <input id={`section-start-${pastPaperId}`} name="sourcePageStart" required inputMode="numeric" className={FIELD} />
+      </div>
+      <div className="w-24">
+        <label className={LABEL} htmlFor={`section-end-${pastPaperId}`}>Page end</label>
+        <input id={`section-end-${pastPaperId}`} name="sourcePageEnd" required inputMode="numeric" className={FIELD} />
+      </div>
+      <button
+        type="submit"
+        disabled={pending}
+        className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+      >
+        Add section
+      </button>
+      {error && <p className="w-full text-sm text-red">{error}</p>}
+    </form>
+  );
+}
+
+function SectionBlock({ section }: { section: AdminPastPaperSection }) {
+  const [open, setOpen] = useState(false);
+  const [addingQuestion, setAddingQuestion] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const health = sectionHealth(section);
+
+  return (
+    <div className="mb-3 rounded-[2px] border border-divider p-3">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-3 text-left"
+      >
+        <span className="text-sm text-text">
+          {section.section === "math" ? "Math" : "Reading"} · pages{" "}
+          {section.sourcePageStart}-{section.sourcePageEnd} · {section.questions.length} question
+          {section.questions.length === 1 ? "" : "s"}
+        </span>
+        <span className="flex items-center gap-2">
+          {health.length > 0 && (
+            <span className="rounded-[2px] border border-red/40 bg-red/10 px-2 py-0.5 text-[11px] text-red">
+              {health.length} issue{health.length === 1 ? "" : "s"}
+            </span>
+          )}
+          <span aria-hidden className="text-text-3">{open ? "▾" : "▸"}</span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-3 border-t border-divider pt-3">
+          {health.length > 0 && (
+            <ul className="mb-3 flex flex-col gap-0.5">
+              {health.map((problem, i) => (
+                <li key={i} className="text-xs text-red">
+                  {problem}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <ul className="flex flex-col gap-1">
+            {section.questions.map((q) => (
+              <QuestionRow key={q.id} sectionId={section.id} question={q} />
+            ))}
+          </ul>
+
+          {addingQuestion ? (
+            <QuestionForm
+              sectionId={section.id}
+              nextPosition={section.questions.length + 1}
+              onDone={() => setAddingQuestion(false)}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAddingQuestion(true)}
+              className="mt-3 min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
+            >
+              Add question
+            </button>
+          )}
+
+          {section.questions.length === 0 && !addingQuestion && (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className="text-xs text-text-3">No questions yet - this section can be deleted.</p>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    setError(null);
+                    try {
+                      await deletePastPaperSection(section.id);
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : "Could not delete section.");
+                    }
+                  })
+                }
+                className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+              >
+                Delete section
+              </button>
+            </div>
+          )}
+          {error && <p className="mt-2 text-sm text-red">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuestionRow({
+  sectionId,
+  question,
+}: {
+  sectionId: string;
+  question: AdminPastPaperQuestion;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  if (editing) {
+    return (
+      <li className="border-b border-divider py-2 last:border-b-0">
+        <QuestionForm
+          sectionId={sectionId}
+          question={question}
+          nextPosition={question.position}
+          onDone={() => setEditing(false)}
+        />
+      </li>
+    );
+  }
+
+  return (
+    <li className="flex items-center justify-between gap-3 border-b border-divider py-2 text-sm last:border-b-0">
+      <span className="min-w-0 flex-1 truncate text-text-2">
+        <span className="mr-2 text-text-3">Q{question.position}</span>
+        <span dangerouslySetInnerHTML={{ __html: question.stemHtml.replace(/<[^>]+>/g, " ").slice(0, 90) }} />
+      </span>
+      <span className="shrink-0 text-xs text-text-3">Ans: {question.correctAnswer}</span>
+      <span className="flex shrink-0 gap-2">
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text"
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            startTransition(async () => {
+              setError(null);
+              try {
+                await deletePastPaperQuestion(question.id, sectionId);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Could not delete question.");
+              }
+            })
+          }
+          className="min-h-11 min-w-11 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
+        >
+          ✕
+        </button>
+      </span>
+      {error && <p className="w-full text-xs text-red">{error}</p>}
+    </li>
+  );
+}
+
+function QuestionForm({
+  sectionId,
+  question,
+  nextPosition,
+  onDone,
+}: {
+  sectionId: string;
+  question?: AdminPastPaperQuestion;
+  nextPosition: number;
+  onDone: () => void;
+}) {
+  const [choices, setChoices] = useState<PastPaperChoice[]>(
+    question?.choices ?? [
+      { label: "A", html: "" },
+      { label: "B", html: "" },
+      { label: "C", html: "" },
+      { label: "D", html: "" },
+    ]
+  );
+  const [isGridIn, setIsGridIn] = useState(question ? question.choices === null : false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <form
+      // The highest-stakes form to get this right: a stem, a rationale and
+      // up to several choices, all free text. Losing that to one bad
+      // "Position" value would be a genuinely bad day for whoever is typing
+      // it in - see the onSubmit comment on the sitting form above.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const formEl = e.currentTarget;
+        const formData = new FormData(formEl);
+        startTransition(async () => {
+          setError(null);
+          try {
+            await savePastPaperQuestion(formData);
+            formEl.reset();
+            onDone();
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Could not save question.");
+          }
+        });
+      }}
+      className="mt-2 flex flex-col gap-3 rounded-[2px] border border-divider bg-canvas/40 p-3"
+    >
+      <input type="hidden" name="sectionId" value={sectionId} />
+      {question && <input type="hidden" name="id" value={question.id} />}
+
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div>
+          <label className={LABEL} htmlFor={`position-${question?.id ?? "new"}`}>Position</label>
+          <input
+            id={`position-${question?.id ?? "new"}`}
+            name="position"
+            required
+            inputMode="numeric"
+            defaultValue={question?.position ?? nextPosition}
+            className={FIELD}
+          />
+        </div>
+        <div>
+          <label className={LABEL} htmlFor={`answer-${question?.id ?? "new"}`}>Correct answer</label>
+          <input
+            id={`answer-${question?.id ?? "new"}`}
+            name="correctAnswer"
+            required
+            defaultValue={question?.correctAnswer}
+            placeholder={isGridIn ? "0.5 or 1/2" : "C"}
+            className={FIELD}
+          />
+        </div>
+        <div className="flex items-end sm:col-span-2">
+          <label className="flex min-h-11 items-center gap-2 text-sm text-text-2">
+            <input
+              type="checkbox"
+              checked={isGridIn}
+              onChange={(e) => setIsGridIn(e.target.checked)}
+              className="h-4 w-4"
+            />
+            Grid-in (no answer choices)
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <label className={LABEL} htmlFor={`stem-${question?.id ?? "new"}`}>Question HTML</label>
+        <textarea
+          id={`stem-${question?.id ?? "new"}`}
+          name="stemHtml"
+          required
+          rows={3}
+          defaultValue={question?.stemHtml}
+          placeholder="<p>...</p>"
+          className={TEXTAREA}
+        />
+      </div>
+
+      {!isGridIn && (
+        <div>
+          <p className={LABEL}>Choices</p>
+          <div className="mt-1 flex flex-col gap-2">
+            {choices.map((choice, i) => (
+              <div key={i} className="flex gap-2">
+                <input
+                  name="choiceLabel"
+                  defaultValue={choice.label}
+                  placeholder="A"
+                  className={`${FIELD} w-14 shrink-0`}
+                />
+                <input
+                  name="choiceHtml"
+                  defaultValue={choice.html}
+                  placeholder="<p>...</p>"
+                  className={`${FIELD} flex-1 font-mono`}
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove choice ${i + 1}`}
+                  onClick={() => setChoices((prev) => prev.filter((_, idx) => idx !== i))}
+                  className="min-h-11 min-w-11 shrink-0 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setChoices((prev) => [...prev, { label: "", html: "" }])}
+            className="mt-2 min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text"
+          >
+            Add choice
+          </button>
+        </div>
+      )}
+
+      <div>
+        <label className={LABEL} htmlFor={`rationale-${question?.id ?? "new"}`}>
+          Official rationale HTML
+        </label>
+        <textarea
+          id={`rationale-${question?.id ?? "new"}`}
+          name="rationaleHtml"
+          required
+          rows={3}
+          defaultValue={question?.rationaleHtml}
+          placeholder="<p>...</p>"
+          className={TEXTAREA}
+        />
+      </div>
+
+      {error && <p className="text-sm text-red">{error}</p>}
+
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={pending}
+          className="min-h-11 rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
+        >
+          {pending ? "Saving…" : question ? "Save changes" : "Add question"}
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className="min-h-11 rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}

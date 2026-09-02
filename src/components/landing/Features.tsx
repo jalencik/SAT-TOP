@@ -1,5 +1,56 @@
 import type { SVGProps } from "react";
-import type { FeaturesSection } from "@/lib/site-content";
+
+// Hardcoded on purpose - not read from site_content. "I would like you to
+// remove features section altogether, admins should not touch features
+// section. Features should stay inherent in the website" - the owner's own
+// words. What ships and what's still "Coming soon" is a fact about the
+// codebase, not something that should drift out of sync with it because
+// someone forgot to flip a pill in the admin panel.
+type FeatureStatus = "live" | "soon";
+type Feature = { id: string; title: string; body: string; status: FeatureStatus };
+
+const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
+  eyebrow: "Features",
+  heading: "Everything the exam asks of you, in one place.",
+  items: [
+    {
+      id: "mocks",
+      title: "Real exam-style mocks",
+      body: "Practise in the same environment as the real exam, in a pixel-faithful test interface.",
+      status: "live",
+    },
+    {
+      id: "study-plan",
+      title: "A study plan that adapts",
+      body: "Tell us your test date and your target, and get a day-by-day plan that changes as you improve.",
+      status: "soon",
+    },
+    {
+      id: "courses",
+      title: "Courses and feedback",
+      body: "Study the courses that match your weak points, and find out what to fix before the next mock.",
+      status: "live",
+    },
+    {
+      id: "calculator",
+      title: "Built-in Desmos calculator",
+      body: "The exact graphing calculator from test day, embedded in every math question.",
+      status: "live",
+    },
+    {
+      id: "vocabulary",
+      title: "Vocabulary, as a game",
+      body: "Lock in the words you keep tripping over through short interactive rounds, not flashcard drudgery.",
+      status: "live",
+    },
+    {
+      id: "live-lessons",
+      title: "Individual live lessons",
+      body: "Book one-to-one lessons and personal mentorship with mentors who scored 1500+ themselves.",
+      status: "live",
+    },
+  ],
+};
 
 // Hand-drawn rather than an icon package (CLAUDE.md: no new npm packages) and
 // deliberately specific: a timed test screen, a calendar with a stepped path,
@@ -99,22 +150,22 @@ const TONE_ORDER = [
   "text-blue-button",
 ];
 
-export function Features({ content }: { content: FeaturesSection }) {
+export function Features() {
   return (
     <section id="features" className="bg-canvas px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
       <div className="mx-auto max-w-6xl">
         <p className="font-heading text-xs font-semibold tracking-[0.18em] text-text-3 uppercase">
-          {content.eyebrow}
+          {FEATURES.eyebrow}
         </p>
         <h2 className="mt-3 max-w-2xl font-heading text-2xl leading-tight font-semibold tracking-tight text-text sm:text-4xl">
-          {content.heading}
+          {FEATURES.heading}
         </h2>
 
         {/* A ruled grid, not floating cards. CLAUDE.md puts radius 0 on
             tables; hairlines read as a specification sheet rather than the
             usual three-shadowed-boxes feature strip. */}
         <div className="mt-10 grid border-t border-l border-divider sm:grid-cols-2 lg:grid-cols-3">
-          {content.items.map((feature, i) => {
+          {FEATURES.items.map((feature, i) => {
             // Admin-added features fall back to a neutral glyph and keep the
             // spectrum going by position, so the grid never breaks.
             const { Icon, tone } = ICONS[feature.id] ?? {

@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Annotation } from "@/lib/annotations";
+import type { Annotation, AnnotationColour, AnnotationUnderline } from "@/lib/annotations";
 
-// Phase 10: the highlight layer. Practice mode only.
+// Phase 10 / Wave 1: the highlight layer. Practice mode only.
 //
 // ---------------------------------------------------------------------------
 // Why this is not three lines of Range.surroundContents()
@@ -36,6 +36,15 @@ import type { Annotation } from "@/lib/annotations";
 //             chart yellow is not what Bluebook does, and the prose around it
 //             still highlights normally.
 //
+//    Wave 1 addition: the SELECTION is now clamped to match that, before it is
+//    ever saved - see clampToRenderableSpan. Previously a drag that ended two
+//    characters into an equation stored those two characters and then redrew
+//    as the whole equation tinted, so what came back was wider than what was
+//    saved. Now the stored span is widened to the equation at save time, and
+//    a span that begins or ends inside a FIGURE is pulled back out of it. What
+//    is stored and what is drawn are the same span, which is the only version
+//    of this that can round-trip.
+//
 // The DOM here is written imperatively rather than through React. React is
 // told the html string once via dangerouslySetInnerHTML and never re-renders
 // those children unless the string itself changes, so the <mark> elements
@@ -48,6 +57,23 @@ export type PendingSelection = {
   endOffset: number;
   quotedText: string;
 };
+
+// Everything the server needs to store one highlight, including the ones this
+// highlight swallowed. Assembled here rather than in the parent because
+// merging needs the rendered passage, and only this component has it.
+export type HighlightRequest = {
+  startOffset: number;
+  endOffset: number;
+  quotedText: string;
+  colour: AnnotationColour;
+  underline: AnnotationUnderline;
+  note: string | null;
+  replaceIds: string[];
+};
+
+const COLOURS: AnnotationColour[] = ["yellow", "blue", "pink"];
+const UNDERLINES: AnnotationUnderline[] = ["solid", "dashed", "dotted"];
+const DEFAULT_COLOUR: AnnotationColour = "yellow";
 
 // Walks every text node under root, recording where each one starts in the
 // flattened text. Called fresh on every paint: wrapping a node splits it, so
@@ -85,8 +111,10 @@ function offsetWithin(root: HTMLElement, node: Node, offset: number): number {
   return probe.toString().length;
 }
 
-// The nearest ancestor that is NOT ordinary HTML, if there is one. Text inside
-// these cannot be wrapped in a <mark> - see the header note.
+// The OUTERMOST ancestor below root that is not ordinary HTML, if there is
+// one. Text inside these cannot be wrapped in a <mark> - see the header note.
+// Outermost rather than nearest, because clamping has to widen a selection to
+// the whole <math>, and a nested <mrow> is not the whole equation.
 //
 // Their text nodes deliberately still COUNT toward the offset space. Dropping
 // them from textNodesOf() would look tidier, but offsetWithin() measures a
@@ -96,15 +124,132 @@ function offsetWithin(root: HTMLElement, node: Node, offset: number): number {
 // that chart's labels.
 type ForeignContainer = { element: Element; kind: "math" | "svg" };
 
-function enclosingForeign(node: Node): ForeignContainer | null {
+function enclosingForeign(node: Node, root: HTMLElement): ForeignContainer | null {
   let element = node.parentElement;
-  while (element) {
+  let found: ForeignContainer | null = null;
+  while (element && element !== root) {
     const tag = element.tagName.toLowerCase();
-    if (tag === "math") return { element, kind: "math" };
-    if (tag === "svg") return { element, kind: "svg" };
+    if (tag === "math") found = { element, kind: "math" };
+    else if (tag === "svg") found = { element, kind: "svg" };
     element = element.parentElement;
   }
-  return null;
+  return found;
+}
+
+// Where each equation and each figure begins and ends in the offset space.
+type ForeignSpan = { kind: "math" | "svg"; start: number; end: number };
+
+function foreignSpansOf(root: HTMLElement): ForeignSpan[] {
+  const byElement = new Map<Element, ForeignSpan>();
+  for (const { node, start, end } of textNodesOf(root)) {
+    const foreign = enclosingForeign(node, root);
+    if (!foreign) continue;
+    const existing = byElement.get(foreign.element);
+    if (existing) {
+      existing.start = Math.min(existing.start, start);
+      existing.end = Math.max(existing.end, end);
+    } else {
+      byElement.set(foreign.element, { kind: foreign.kind, start, end });
+    }
+  }
+  return [...byElement.values()];
+}
+
+// Moves the two ends of a selection so that the span that gets SAVED is the
+// same span that can be DRAWN. Returns null when nothing highlightable is
+// left, which is what a drag entirely inside a figure amounts to.
+//
+//   half an equation  ->  the whole equation, because that is how a <math>
+//                         highlight is rendered; storing half of one would
+//                         mean redrawing wider than was saved
+//   into a figure     ->  back out of it, because a figure is never tinted;
+//                         storing an end inside one would mean redrawing
+//                         narrower than was saved
+export function clampToRenderableSpan(
+  root: HTMLElement,
+  start: number,
+  end: number
+): { start: number; end: number } | null {
+  let from = start;
+  let to = end;
+  for (const span of foreignSpansOf(root)) {
+    if (span.kind === "math") {
+      if (from > span.start && from < span.end) from = span.start;
+      if (to > span.start && to < span.end) to = span.end;
+    } else {
+      if (from > span.start && from < span.end) from = span.end;
+      if (to > span.start && to < span.end) to = span.start;
+    }
+  }
+  if (to <= from) return null;
+  return { start: from, end: to };
+}
+
+// What happens when a new highlight lands on top of an old one.
+//
+// It MERGES. The new span swallows every highlight it overlaps, the result
+// wears the colour and underline just chosen, and any notes those highlights
+// carried are kept and joined in reading order. Absorbing one highlight can
+// widen the span onto another, so this runs to a fixed point.
+//
+// Highlights that merely TOUCH - one ends exactly where the next begins - are
+// only absorbed when they already share the new colour and underline.
+// Highlighting "however" in pink right after "and" in yellow is two
+// highlights, and a student who did that meant two.
+//
+// The rejected alternative was to keep both rows and draw one over the other.
+// It cannot round-trip: two overlapping rows redraw as one <mark> nested in
+// another, and which colour wins then depends on the order the database
+// happened to return them in. The migration comment for this table is explicit
+// that a highlight coming back wrong is worse than one that disappears.
+export function planHighlight(
+  root: HTMLElement,
+  span: { start: number; end: number },
+  colour: AnnotationColour,
+  underline: AnnotationUnderline,
+  existing: Annotation[]
+): HighlightRequest | null {
+  let start = span.start;
+  let end = span.end;
+  const absorbed = new Set<string>();
+  const ordered = [...existing].sort((a, b) => a.startOffset - b.startOffset);
+
+  let widened = true;
+  while (widened) {
+    widened = false;
+    for (const other of ordered) {
+      if (absorbed.has(other.id)) continue;
+      const overlaps = other.startOffset < end && other.endOffset > start;
+      const touches =
+        (other.endOffset === start || other.startOffset === end) &&
+        other.colour === colour &&
+        other.underline === underline;
+      if (!overlaps && !touches) continue;
+      absorbed.add(other.id);
+      start = Math.min(start, other.startOffset);
+      end = Math.max(end, other.endOffset);
+      widened = true;
+    }
+  }
+
+  const quotedText = textBetween(root, start, end);
+  // The span has to describe itself consistently or the server rejects it,
+  // and it should: offsets past the end of the passage cannot be redrawn.
+  if (!quotedText.trim() || quotedText.length !== end - start) return null;
+
+  const notes = ordered
+    .filter((a) => absorbed.has(a.id) && a.note)
+    .map((a) => a.note as string);
+
+  return {
+    startOffset: start,
+    endOffset: end,
+    quotedText,
+    colour,
+    underline,
+    note: notes.length > 0 ? notes.join("\n") : null,
+    replaceIds: [...absorbed],
+  };
 }
 
 // Returns false if the stored offsets no longer cover the text they were
@@ -120,18 +265,18 @@ function paintAnnotation(root: HTMLElement, annotation: Annotation): boolean {
     (n) => n.end > annotation.startOffset && n.start < annotation.endOffset
   );
   const taggedMath = new Set<Element>();
+  const drawn: Element[] = [];
 
   for (const { node, start } of touched) {
-    const foreign = enclosingForeign(node);
+    const foreign = enclosingForeign(node, root);
     if (foreign) {
       // A figure is not prose. The chart keeps its labels and gains no tint;
       // the text around it still highlights.
       if (foreign.kind === "svg") continue;
       if (!taggedMath.has(foreign.element)) {
-        foreign.element.classList.add("annotation-highlight");
-        foreign.element.setAttribute("data-annotation-id", annotation.id);
-        if (annotation.note) foreign.element.setAttribute("data-has-note", "true");
+        decorate(foreign.element, annotation);
         taggedMath.add(foreign.element);
+        drawn.push(foreign.element);
       }
       continue;
     }
@@ -144,17 +289,29 @@ function paintAnnotation(root: HTMLElement, annotation: Annotation): boolean {
     range.setStart(node, from);
     range.setEnd(node, to);
     const mark = document.createElement("mark");
-    mark.className = "annotation-highlight";
-    mark.setAttribute("data-annotation-id", annotation.id);
-    if (annotation.note) mark.setAttribute("data-has-note", "true");
+    decorate(mark, annotation);
     // Both boundaries are in the same text node, so this cannot throw.
     range.surroundContents(mark);
+    drawn.push(mark);
+  }
+
+  // One dot for the whole highlight, on its last fragment - not one per
+  // <mark>, which on a highlight spanning three paragraphs would be three.
+  if (annotation.note && drawn.length > 0) {
+    drawn[drawn.length - 1].setAttribute("data-note-marker", "true");
   }
   return true;
 }
 
+function decorate(element: Element, annotation: Annotation) {
+  element.className = "annotation-highlight";
+  element.setAttribute("data-annotation-id", annotation.id);
+  element.setAttribute("data-colour", annotation.colour);
+  element.setAttribute("data-underline", annotation.underline);
+}
+
 type Popover =
-  | { kind: "new"; selection: PendingSelection; top: number; left: number }
+  | { kind: "new"; span: { start: number; end: number }; top: number; left: number }
   | { kind: "existing"; annotation: Annotation; top: number; left: number };
 
 // Mount this with a key that includes the question id. A new question means a
@@ -165,20 +322,26 @@ export function AnnotatableHtml({
   html,
   annotations,
   className,
-  onCreate,
-  onSaveNote,
+  onSave,
+  onRestyle,
   onRemove,
+  onOpenNote,
 }: {
   html: string;
   annotations: Annotation[];
   className?: string;
-  onCreate: (selection: PendingSelection) => void;
-  onSaveNote: (annotationId: string, note: string) => void;
+  // The second argument asks the parent to open this highlight's note card in
+  // the notes panel once the row exists. Only the parent knows the new id, so
+  // only the parent can do that.
+  onSave: (request: HighlightRequest, openNote: boolean) => void;
+  onRestyle: (annotationId: string, colour: AnnotationColour, underline: AnnotationUnderline) => void;
   onRemove: (annotationId: string) => void;
+  onOpenNote: (annotationId: string) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const [popover, setPopover] = useState<Popover | null>(null);
-  const [noteDraft, setNoteDraft] = useState("");
+  const [underlineMenu, setUnderlineMenu] = useState(false);
 
   // Repaint from the original html every time, so this is idempotent.
   useEffect(() => {
@@ -194,9 +357,21 @@ export function AnnotatableHtml({
     }
   }, [html, annotations]);
 
+  const dismiss = useCallback(() => {
+    setPopover(null);
+    setUnderlineMenu(false);
+    window.getSelection()?.removeAllRanges();
+  }, []);
+
   const captureSelection = useCallback(() => {
     const host = hostRef.current;
     if (!host) return;
+    // The divider owns the pointer while it is being dragged. Without this,
+    // sweeping it across the passage ends in a selection and this toolbar
+    // opens every time a student resizes the panes. QuestionBody sets the
+    // attribute for exactly as long as the drag lasts.
+    if (document.documentElement.hasAttribute("data-split-dragging")) return;
+
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
 
@@ -206,18 +381,20 @@ export function AnnotatableHtml({
     // cannot be stored as one highlight.
     if (!host.contains(range.startContainer) || !host.contains(range.endContainer)) return;
 
-    const quotedText = range.toString();
-    if (!quotedText.trim()) return;
+    const raw = range.toString();
+    if (!raw.trim()) return;
 
     const startOffset = offsetWithin(host, range.startContainer, range.startOffset);
+    const span = clampToRenderableSpan(host, startOffset, startOffset + raw.length);
+    if (!span) return;
+
     const rect = range.getBoundingClientRect();
     const hostRect = host.getBoundingClientRect();
-
+    setUnderlineMenu(false);
     setPopover({
       kind: "new",
-      selection: { startOffset, endOffset: startOffset + quotedText.length, quotedText },
-      top: rect.bottom - hostRect.top + 8,
-      left: clampLeft(rect.left - hostRect.left, hostRect.width),
+      span,
+      ...anchor(rect, hostRect),
     });
   }, []);
 
@@ -239,23 +416,89 @@ export function AnnotatableHtml({
       const annotation = annotations.find((a) => a.id === id);
       if (!annotation) return;
 
-      const rect = marked.getBoundingClientRect();
-      const hostRect = host.getBoundingClientRect();
-      setNoteDraft(annotation.note ?? "");
+      setUnderlineMenu(false);
       setPopover({
         kind: "existing",
         annotation,
-        top: rect.bottom - hostRect.top + 8,
-        left: clampLeft(rect.left - hostRect.left, hostRect.width),
+        ...anchor(marked.getBoundingClientRect(), host.getBoundingClientRect()),
       });
     },
     [annotations]
   );
 
-  function dismiss() {
-    setPopover(null);
-    window.getSelection()?.removeAllRanges();
+  // A toolbar that will not go away is worse than one that is hard to open.
+  useEffect(() => {
+    if (!popover) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") dismiss();
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node | null;
+      if (target && toolbarRef.current?.contains(target)) return;
+      setPopover(null);
+      setUnderlineMenu(false);
+    }
+    window.addEventListener("keydown", onKey);
+    // Capture, so it runs before the passage's own pointerdown starts a new
+    // selection - otherwise the first click outside only closes the toolbar
+    // and the student has to click twice to select something else.
+    window.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [popover, dismiss]);
+
+  // Both toolbars press the same four kinds of button; the difference is only
+  // whether a row already exists to change.
+  function applyColour(colour: AnnotationColour) {
+    if (!popover) return;
+    if (popover.kind === "existing") {
+      onRestyle(popover.annotation.id, colour, popover.annotation.underline);
+    } else {
+      const host = hostRef.current;
+      if (!host) return;
+      const request = planHighlight(host, popover.span, colour, "none", annotations);
+      if (request) onSave(request, false);
+    }
+    dismiss();
   }
+
+  function applyUnderline(underline: AnnotationUnderline) {
+    if (!popover) return;
+    if (popover.kind === "existing") {
+      onRestyle(popover.annotation.id, popover.annotation.colour, underline);
+    } else {
+      const host = hostRef.current;
+      if (!host) return;
+      const request = planHighlight(host, popover.span, DEFAULT_COLOUR, underline, annotations);
+      if (request) onSave(request, false);
+    }
+    dismiss();
+  }
+
+  function applyNote() {
+    if (!popover) return;
+    if (popover.kind === "existing") {
+      onOpenNote(popover.annotation.id);
+    } else {
+      const host = hostRef.current;
+      if (!host) return;
+      const request = planHighlight(host, popover.span, DEFAULT_COLOUR, "none", annotations);
+      if (request) onSave(request, true);
+    }
+    dismiss();
+  }
+
+  // On an existing highlight this deletes it. On a selection that is not a
+  // highlight yet there is nothing to delete, so it throws the selection away
+  // - which is the same gesture meaning the same thing: "not this".
+  function applyDelete() {
+    if (popover?.kind === "existing") onRemove(popover.annotation.id);
+    dismiss();
+  }
+
+  const current = popover?.kind === "existing" ? popover.annotation : null;
 
   return (
     <div className="relative">
@@ -270,76 +513,151 @@ export function AnnotatableHtml({
         dangerouslySetInnerHTML={{ __html: html }}
       />
 
-      {popover?.kind === "new" && (
+      {popover && (
         <div
+          ref={toolbarRef}
+          role="toolbar"
+          aria-label="Highlight this text"
           className="animate-rise absolute z-30 flex items-center gap-1 rounded-[2px] border border-divider bg-surface p-1 shadow-lg"
           style={{ top: popover.top, left: popover.left }}
         >
-          <button
-            onClick={() => {
-              onCreate(popover.selection);
-              dismiss();
-            }}
-            className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-text"
-          >
-            Highlight
-          </button>
-          <button
-            onClick={dismiss}
-            aria-label="Cancel"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 hover:text-text"
-          >
-            X
-          </button>
-        </div>
-      )}
+          {COLOURS.map((colour) => (
+            <button
+              key={colour}
+              onClick={() => applyColour(colour)}
+              aria-label={`Highlight in ${colour}`}
+              aria-pressed={current?.colour === colour}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px]"
+            >
+              <span
+                className={`swatch-${colour} block h-6 w-6 rounded-[2px] border ${
+                  current?.colour === colour ? "border-text" : "border-divider"
+                }`}
+              />
+            </button>
+          ))}
 
-      {popover?.kind === "existing" && (
-        <div
-          className="animate-rise absolute z-30 w-64 max-w-[calc(100vw-2rem)] rounded-[2px] border border-divider bg-surface p-3 shadow-lg"
-          style={{ top: popover.top, left: popover.left }}
-        >
-          <label htmlFor="annotation-note" className="mb-1 block text-xs text-text-2">
-            Note
-          </label>
-          <textarea
-            id="annotation-note"
-            value={noteDraft}
-            onChange={(event) => setNoteDraft(event.target.value)}
-            maxLength={500}
-            rows={3}
-            placeholder="Why does this matter?"
-            className="w-full rounded-[2px] border border-input-border bg-canvas p-2 text-sm text-text placeholder:text-text-3"
-          />
-          <div className="mt-2 flex items-center gap-2">
+          <span className="mx-0.5 h-6 w-px bg-divider" aria-hidden="true" />
+
+          <div className="relative">
             <button
-              onClick={() => {
-                onSaveNote(popover.annotation.id, noteDraft);
-                dismiss();
-              }}
-              className="flex min-h-11 flex-1 items-center justify-center rounded-[2px] bg-blue-button text-sm font-medium text-text"
+              onClick={() => setUnderlineMenu((open) => !open)}
+              aria-label="Underline style"
+              aria-expanded={underlineMenu}
+              aria-haspopup="menu"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text"
             >
-              Save
+              <UnderlineGlyph style={current?.underline === "none" ? "solid" : (current?.underline ?? "solid")} />
             </button>
-            <button
-              onClick={() => {
-                onRemove(popover.annotation.id);
-                dismiss();
-              }}
-              className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 hover:border-red hover:text-red"
-            >
-              Remove
-            </button>
+            {underlineMenu && (
+              <div
+                role="menu"
+                aria-label="Underline style"
+                className="absolute top-full left-0 z-40 mt-1 w-40 rounded-[2px] border border-divider bg-surface py-1 shadow-lg"
+              >
+                {UNDERLINES.map((style) => (
+                  <button
+                    key={style}
+                    role="menuitem"
+                    onClick={() => applyUnderline(style)}
+                    className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-text hover:bg-canvas"
+                  >
+                    <UnderlineGlyph style={style} />
+                    <span className="capitalize">{style}</span>
+                  </button>
+                ))}
+                <button
+                  role="menuitem"
+                  onClick={() => applyUnderline("none")}
+                  className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-text-2 hover:bg-canvas"
+                >
+                  <span className="w-[18px] text-center">U</span>
+                  <span>None</span>
+                </button>
+              </div>
+            )}
           </div>
+
+          <button
+            onClick={applyDelete}
+            aria-label={current ? "Delete this highlight" : "Clear the selection"}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-2 hover:text-red"
+          >
+            <TrashGlyph />
+          </button>
+
+          {/* The owner's screenshot: a square outline with a plus in it, on a
+              yellow plate. It is the only filled control here, because adding
+              a note is the only one of these that opens something.
+
+              marker-yellow, not the theme's yellow. This plate belongs to the
+              same toolbar as the three swatches above it, and .swatch-yellow
+              is drawn in the highlighter's yellow; in light mode the theme's
+              yellow is a dark amber (it has to be readable as text on white),
+              so `bg-yellow` here put a brown plate next to a bright yellow
+              chip in one strip of five controls. Identical in dark mode, where
+              both yellows are #ffc53d. */}
+          <button
+            onClick={applyNote}
+            aria-label={current ? "Write a note on this highlight" : "Highlight this and write a note"}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] bg-marker-yellow text-on-marker"
+          >
+            <NotePlusGlyph />
+          </button>
         </div>
       )}
     </div>
   );
 }
 
-// At 375px the passage pane is the full screen width, so a popover anchored to
-// a selection near the right edge would otherwise hang off it.
-const POPOVER_WIDTH = 256;
-function clampLeft(left: number, hostWidth: number): number {
-  return Math.max(0, Math.min(left, Math.max(0, hostWidth - POPOVER_WIDTH)));
+// The toolbar sits directly ABOVE the selection, which is where Bluebook puts
+// it and, more usefully, is the half of the screen a student's finger is not
+// covering. It flips below only when there is no room above - a selection in
+// the first line of the passage.
+const TOOLBAR_WIDTH = 300;
+const TOOLBAR_HEIGHT = 54;
+const GAP = 8;
+
+function anchor(rect: DOMRect, hostRect: DOMRect): { top: number; left: number } {
+  const above = rect.top - hostRect.top - TOOLBAR_HEIGHT - GAP;
+  return {
+    top: above >= 0 ? above : rect.bottom - hostRect.top + GAP,
+    // At 375px the passage pane is the full screen width, so a toolbar
+    // anchored to a selection near the right edge would otherwise hang off it.
+    left: Math.max(0, Math.min(rect.left - hostRect.left, Math.max(0, hostRect.width - TOOLBAR_WIDTH))),
+  };
+}
+
+function UnderlineGlyph({ style }: { style: AnnotationUnderline }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="w-[18px] text-center text-sm leading-none"
+      style={{
+        textDecorationLine: "underline",
+        textDecorationStyle: style === "none" ? "solid" : style,
+        textDecorationThickness: "2px",
+        textUnderlineOffset: "3px",
+      }}
+    >
+      U
+    </span>
+  );
+}
+
+function TrashGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4 7h16M10 7V5h4v2M6 7l1 13h10l1-13" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function NotePlusGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="4" y="4" width="16" height="16" rx="1" />
+      <path d="M12 9v6M9 12h6" strokeLinecap="round" />
+    </svg>
+  );
 }

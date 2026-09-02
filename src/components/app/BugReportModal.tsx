@@ -16,9 +16,26 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
   const [state, setState] = useState<"idle" | "submitting" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // The parent keeps this component mounted the whole time (it just stops
+  // rendering below when `open` is false) so `state` survives a close on its
+  // own - without this, submitting one report and closing left "done"
+  // sitting in state, and reopening the SAME dialog jumped straight back to
+  // "Thanks - we got it" with no form in sight, forever, for the rest of the
+  // session. Every path that closes the dialog (backdrop click, the X
+  // button, the done screen's own Close button, and Escape via useDialog)
+  // goes through this one function so none of them can leave it stuck.
+  function resetAndClose() {
+    onClose();
+    setState("idle");
+    setFile(null);
+    setErrorMsg("");
+    setUrgency("important");
+  }
+
   const { ref: dialogRef, dialogProps } = useDialog({
     open,
-    onClose,
+    onClose: resetAndClose,
     labelledBy: "bug-report-title",
   });
 
@@ -47,7 +64,7 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" onClick={resetAndClose}>
       <div
         ref={dialogRef}
         {...dialogProps}
@@ -58,7 +75,11 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
           <h2 id="bug-report-title" className="font-heading text-lg text-text">
             Report a problem
           </h2>
-          <button onClick={onClose} className="min-h-11 min-w-11 text-text-2 hover:text-text" aria-label="Close">
+          <button
+            onClick={resetAndClose}
+            className="min-h-11 min-w-11 text-text-2 hover:text-text"
+            aria-label="Close"
+          >
             ✕
           </button>
         </div>
@@ -67,7 +88,7 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
           <div className="py-6 text-center">
             <p className="text-text">Thanks — we got it.</p>
             <button
-              onClick={onClose}
+              onClick={resetAndClose}
               className="mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent"
             >
               Close

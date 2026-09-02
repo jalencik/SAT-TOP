@@ -4,8 +4,10 @@ import { getDashboardStats } from "@/lib/dashboard";
 import { percentColor } from "@/lib/practice";
 import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { StreakCard } from "@/components/app/StreakCard";
+import { TargetScoreCard } from "@/components/app/TargetScoreCard";
 import type { ReactNode } from "react";
 import { SavedIcon, MistakesIcon, TargetIcon } from "@/components/app/icons";
+import { DashboardNotice } from "@/components/app/AuthToast";
 
 function StatLink({
   href,
@@ -22,8 +24,19 @@ function StatLink({
   icon: ReactNode;
   accent: string;
 }) {
+  // `block` is load-bearing. <Link> renders an <a>, which is inline by
+  // default, and an inline box does not lay out as a card: the background and
+  // border split into one fragment PER LINE of text, and the padding spills
+  // sideways instead of surrounding the content. The result is dark bars
+  // sitting on top of the hint, clipping "Bookmarked to revisit" down to
+  // "kmarked to revisit". The Accuracy tile next to these two is a <div>, so
+  // it is block by default and never showed the fault - which is exactly why
+  // only the two link-based tiles broke.
   return (
-    <Link href={href} className="group rounded-[2px] border border-divider bg-surface p-5 hover:border-blue">
+    <Link
+      href={href}
+      className="group block rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
+    >
       <div className="flex items-center justify-between">
         <p className="text-sm text-text-2">{label}</p>
         {icon}
@@ -46,19 +59,38 @@ function greeting(hourInTashkent: number): string {
   return "Good evening";
 }
 
-export default async function AppHomePage() {
-  const [profile, stats, examDates] = await Promise.all([
+export default async function AppHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ auth?: string }>;
+}) {
+  const [profile, stats, examDates, { auth: authParam }] = await Promise.all([
     syncCurrentProfile(),
     getDashboardStats(),
     listExamDates(),
+    searchParams,
   ]);
   const firstName = profile.name?.split(" ")[0];
   const hour = Number(
     new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Tashkent" }).format(new Date())
   );
+  const authVariant = authParam === "login" || authParam === "signup" ? authParam : null;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+      {/* Never both at once: a student who just signed in gets exactly one
+          "welcome" moment, not a toast immediately followed by a follow-us
+          modal fighting for the same attention - the social prompt still
+          gets its turn on a later visit, same as it would for any other two
+          consecutive days (Changes.pdf item 14's "not both back to back",
+          extended to this new toast too). DashboardNotice (not an inline
+          ternary here) is what keeps that choice stable once AuthToast's own
+          effect strips ?auth=... from the URL and this page re-renders with
+          authVariant back to null - see the comment on DashboardNotice
+          itself in AuthToast.tsx for why the ternary used to live here and
+          why that unmounted the toast almost immediately instead of after
+          its intended 4.5s. */}
+      <DashboardNotice authVariant={authVariant} />
       <h1 className="font-heading text-2xl text-text">
         {greeting(hour)}
         {firstName ? `, ${firstName}` : ""}
@@ -109,20 +141,30 @@ export default async function AppHomePage() {
         );
       })()}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <StreakCard
-          streakDays={stats.streakDays}
-          practicedToday={stats.practicedToday}
-          last7Days={stats.last7Days}
-          answeredLast7Days={stats.answeredLast7Days}
-        />
-        <ExamCountdown examDate={profile.examDate} options={examDates} />
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <div className="animate-rise">
+          <StreakCard
+            streakDays={stats.streakDays}
+            practicedToday={stats.practicedToday}
+            last7Days={stats.last7Days}
+            answeredLast7Days={stats.answeredLast7Days}
+          />
+        </div>
+        <div className="animate-rise" style={{ animationDelay: "60ms" }}>
+          <ExamCountdown examDate={profile.examDate} options={examDates} />
+        </div>
+        {/* Its own section, not nested inside ExamCountdown - the owner asked
+            for target score to stand apart rather than live as a row under
+            the exam-date card. */}
+        <div className="animate-rise" style={{ animationDelay: "120ms" }}>
+          <TargetScoreCard targetScore={profile.targetScore} />
+        </div>
       </div>
 
       {stats.mistakeCount > 0 && (
         <Link
           href="/app/mistakes"
-          className="mt-4 flex items-center gap-3 rounded-[2px] border border-orange/40 bg-orange/10 px-4 py-3 hover:border-orange"
+          className="mt-4 flex items-center gap-3 rounded-[2px] border border-orange/40 bg-orange/10 px-4 py-3 transition-colors hover:border-orange"
         >
           <TargetIcon className="shrink-0 text-orange" />
           <span className="flex-1 text-sm text-text">
@@ -134,13 +176,14 @@ export default async function AppHomePage() {
 
       <h2 className="mt-8 font-heading text-lg text-text">Practice</h2>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        {stats.sections.map((s) => {
+        {stats.sections.map((s, i) => {
           const percent = s.total === 0 ? 0 : Math.round((s.solved / s.total) * 100);
           return (
             <Link
               key={s.section}
               href={`/app/question-bank/${s.section}`}
-              className="group flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-5 hover:border-blue"
+              className="group animate-rise flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
+              style={{ animationDelay: `${120 + i * 40}ms` }}
             >
               <div className="flex items-center justify-between">
                 <span className="font-medium text-text">{SECTION_LABEL[s.section]}</span>
@@ -168,7 +211,7 @@ export default async function AppHomePage() {
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-[2px] border border-divider bg-surface p-5">
+        <div className="animate-rise rounded-[2px] border border-divider bg-surface p-5" style={{ animationDelay: "200ms" }}>
           <div className="flex items-center justify-between">
             <p className="text-sm text-text-2">Accuracy</p>
             <TargetIcon className="h-4 w-4 text-text-3" />
@@ -185,22 +228,26 @@ export default async function AppHomePage() {
           </p>
         </div>
 
-        <StatLink
-          href="/app/saved"
-          label="Saved"
-          value={stats.savedCount}
-          hint="Bookmarked to revisit"
-          icon={<SavedIcon className="h-4 w-4 text-yellow" />}
-          accent="text-yellow"
-        />
-        <StatLink
-          href="/app/mistakes"
-          label="Mistakes"
-          value={stats.mistakeCount}
-          hint={stats.mistakeCount === 0 ? "Nothing outstanding" : "Waiting to be cleared"}
-          icon={<MistakesIcon className="h-4 w-4 text-red" />}
-          accent="text-red"
-        />
+        <div className="animate-rise" style={{ animationDelay: "230ms" }}>
+          <StatLink
+            href="/app/saved"
+            label="Saved"
+            value={stats.savedCount}
+            hint="Bookmarked to revisit"
+            icon={<SavedIcon className="h-4 w-4 text-yellow" />}
+            accent="text-yellow"
+          />
+        </div>
+        <div className="animate-rise" style={{ animationDelay: "260ms" }}>
+          <StatLink
+            href="/app/mistakes"
+            label="Mistakes"
+            value={stats.mistakeCount}
+            hint={stats.mistakeCount === 0 ? "Nothing outstanding" : "Waiting to be cleared"}
+            icon={<MistakesIcon className="h-4 w-4 text-red" />}
+            accent="text-red"
+          />
+        </div>
       </div>
     </div>
   );

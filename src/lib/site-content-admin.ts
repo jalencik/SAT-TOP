@@ -68,7 +68,8 @@ export async function saveCoursesSection(data: unknown): Promise<void> {
   await writeSection("courses", data, userId);
 }
 
-export async function saveFeaturesSection(data: unknown): Promise<void> {
-  const userId = await requireAdmin();
-  await writeSection("features", data, userId);
-}
+// No saveFeaturesSection: "admins should not touch features section,
+// features should stay inherent in the website" (the owner's own words).
+// Features is hardcoded in components/landing/Features.tsx instead of
+// read from site_content - see SiteContentEditor.tsx for the matching
+// removal of its admin UI.
