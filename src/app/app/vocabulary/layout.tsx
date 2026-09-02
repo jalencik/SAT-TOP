@@ -5,15 +5,18 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 const TABS = [
-  { href: "/app/vocabulary/bank", label: "Bank" },
+  { href: "/app/vocabulary/bank", label: "Vocab bank" },
   { href: "/app/vocabulary/flashcards", label: "Flashcards" },
   { href: "/app/vocabulary/activate", label: "Activate" },
-  { href: "/app/vocabulary/my-words", label: "My Words" },
+  { href: "/app/vocabulary/my-words", label: "My library" },
 ] as const;
 
-// Bank / Flashcards / Activate / My Words share one shell so the section
-// a student is in is always visible - important on a 375px screen where
-// there's no sidebar reminding them where they navigated from.
+// Vocab bank / Flashcards / Activate / My library share one shell so the
+// section a student is in is always visible - important on a 375px screen
+// where there is no sidebar reminding them where they navigated from. The
+// four labels no longer all fit across 375px - the strip needs about 410px
+// - so overflow-x-auto below lets it scroll sideways there, and flex-none
+// plus whitespace-nowrap keep that a clean scroll rather than a wrap.
 export default function VocabularyLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 

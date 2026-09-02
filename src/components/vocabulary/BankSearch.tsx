@@ -65,7 +65,7 @@ export function BankSearch() {
         const { outcome } = await addWordFromBank({ word, definition, example });
         setSavedDefinitions((prev) => new Set(prev).add(definition));
         setMessage(
-          outcome === "duplicate" ? `"${word}" is already in My Words.` : `Added "${word}" to My Words.`
+          outcome === "duplicate" ? `"${word}" is already in My library.` : `Added "${word}" to My library.`
         );
       } catch (e) {
         setMessage(friendlySaveError(e));
@@ -169,7 +169,7 @@ export function BankSearch() {
               )}
             </div>
             {result.alreadySaved && (
-              <p className="mt-1 text-sm text-green">Already in My Words</p>
+              <p className="mt-1 text-sm text-green">Already in My library</p>
             )}
 
             <ul className="mt-3 flex flex-col gap-3">
@@ -193,7 +193,7 @@ export function BankSearch() {
                       onClick={() => handleAdd(result.entry.word, def.definition, def.example)}
                       className="mt-2 min-h-11 rounded-control bg-blue-button px-3 text-sm font-medium text-on-accent disabled:opacity-40"
                     >
-                      {isSaved ? "Added" : "Add to My Words"}
+                      {isSaved ? "Added" : "Add to My library"}
                     </button>
                   </li>
                 );
@@ -283,7 +283,7 @@ function ManualFallback({
         disabled={pending || !word.trim() || !definition.trim()}
         className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
       >
-        Add to My Words
+        Add to My library
       </button>
     </form>
   );

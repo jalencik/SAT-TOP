@@ -16,8 +16,8 @@ export default async function VocabularyActivatePage() {
         <div className="mt-6 rounded-control border border-divider bg-surface p-6 text-center">
           <p className="text-text">Nothing due for practice right now.</p>
           <p className="mt-1 text-sm text-text-2">
-            Add more words in the Bank, or come back later - rated words return
-            on their own schedule.
+            Add more words in the Vocab bank, or come back later - rated words
+            return on their own schedule.
           </p>
         </div>
       ) : (

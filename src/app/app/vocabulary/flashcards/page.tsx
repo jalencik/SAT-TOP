@@ -25,14 +25,14 @@ export default async function VocabularyFlashcardsPage() {
           </p>
           <p className="mt-1 text-sm text-text-2">
             {words.length === 0
-              ? "Look one up in the Bank to get started."
-              : "Add one in My Words, or look the word up in the Bank."}
+              ? "Look one up in the Vocab bank to get started."
+              : "Add one in My library, or look the word up in the Vocab bank."}
           </p>
           <Link
             href={words.length === 0 ? "/app/vocabulary/bank" : "/app/vocabulary/my-words"}
             className="mt-3 inline-flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
           >
-            {words.length === 0 ? "Go to Bank" : "Go to My Words"}
+            {words.length === 0 ? "Go to Vocab bank" : "Go to My library"}
           </Link>
         </div>
       ) : (

@@ -34,7 +34,7 @@ export default async function VocabularyMyWordsPage({
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
-      <h1 className="font-heading text-2xl text-text">My Words</h1>
+      <h1 className="font-heading text-2xl text-text">My library</h1>
       <p className="mt-1 text-sm text-text-2">
         {totalCount} word{totalCount === 1 ? "" : "s"} saved
       </p>
@@ -95,7 +95,7 @@ export default async function VocabularyMyWordsPage({
               <>
                 No words saved yet. Look one up in the{" "}
                 <Link href="/app/vocabulary/bank" className="text-blue underline">
-                  Bank
+                  Vocab bank
                 </Link>
                 , or tap the vocabulary button while practising a Reading &amp;
                 Writing question to collect a word you didn&apos;t know.
