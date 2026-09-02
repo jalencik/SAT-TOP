@@ -75,8 +75,14 @@ export function ExplanationPanel({
       {...(expanded
         ? dialogProps
         : { role: "complementary" as const, "aria-label": "Explanation" })}
+      // z-[45] rather than z-40: MobileBottomBar's nav is also fixed at z-40
+      // and AppShellClient renders it AFTER <main>, so at an equal z-index the
+      // nav won on DOM order and painted across the bottom of this sheet -
+      // including its own "Back to the question" button below. 45 clears the
+      // nav while staying under every z-50 overlay in the app, so the Report
+      // modal this panel opens still lands on top of it.
       className={`${
-        expanded ? "fixed inset-0 z-40 flex" : "hidden"
+        expanded ? "fixed inset-0 z-[45] flex" : "hidden"
       } min-h-0 shrink-0 flex-col border-divider bg-surface lg:static lg:z-auto lg:flex lg:w-[26rem] lg:border-l`}
     >
       {/* header - title, Report, Unpin */}

@@ -196,7 +196,10 @@ export function SessionSummary({
                   className="flex items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface px-4 py-3"
                 >
                   <span className="text-sm text-text">{skill}</span>
-                  <span className="shrink-0 text-xs text-text-3">
+                  {/* Red, not text-3 grey: this is the count that cost the
+                      student points, and in grey it read as a disabled caption
+                      next to the green clean-sweep counts above. */}
+                  <span className="shrink-0 text-xs text-red">
                     {stat.wrong} missed of {stat.total}
                   </span>
                 </li>

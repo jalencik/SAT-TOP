@@ -18,11 +18,16 @@ const DIFFICULTY_STYLE: Record<Difficulty, { label: string; className: string }>
 
 // Badges are for the handful of facts a student reads in one glance: what
 // subject, how hard. font-medium plus a touch more padding than a bare text
-// tag - Bluebook-adjacent without becoming a sticker. Kept off text-xs+1
-// deliberately: these sit right above the question stem, and a badge taller
-// than the text beside it would be the next "child's play" complaint.
+// tag - Bluebook-adjacent without becoming a sticker.
+//
+// text-sm, not the text-xs this used to be: at 12px these read as fine print
+// rather than as the question's credentials, which is what the owner called
+// out. text-sm is the ceiling, though, and the old comment's worry still sets
+// it - the badge sits directly above an 18px stem whose line box is ~30px, so
+// at 14px + py-1.5 it lands at ~34px and reads as a peer of the stem. Anything
+// larger would tower over the text it labels.
 const BASE =
-  "inline-flex items-center rounded-[2px] border px-2.5 py-1 text-xs font-medium whitespace-nowrap";
+  "inline-flex items-center rounded-[2px] border px-3 py-1.5 text-sm font-medium whitespace-nowrap";
 
 export function SectionChip({ section }: { section: Section }) {
   const style = SECTION_STYLE[section];
@@ -80,8 +85,8 @@ export function QuestionChips({
         {missedCount !== undefined && <MissedCountChip count={missedCount} />}
       </div>
       {topicLabel && (
-        <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs leading-snug text-text-2">
-          <span className="shrink-0 text-[10px] font-medium tracking-wider text-text-3 uppercase">
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm leading-snug text-text-2">
+          <span className="shrink-0 text-xs font-medium tracking-wider text-text-3 uppercase">
             Topic
           </span>
           <span className="min-w-0 break-words">{topicLabel}</span>
