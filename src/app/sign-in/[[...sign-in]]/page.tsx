@@ -1,5 +1,7 @@
 import { SignIn, ClerkProvider } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { MountainIcon } from "@/components/app/icons";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 
@@ -8,7 +10,41 @@ export const metadata = { title: "Sign in" };
 // The provider is mounted here rather than in the root layout so that visitors
 // who never reach this page do not download Clerk at all - see the note in
 // src/app/app/layout.tsx.
-export default function SignInPage() {
+export default async function SignInPage() {
+  // A student who is ALREADY signed in must never be shown this form.
+  //
+  // Measured in a production build (next build && next start) on 2026-09-03:
+  // a signed-in student with a perfectly healthy session who opens /sign-in -
+  // from a bookmark, the browser back button, or the landing page's own
+  // "Sign in" button - was shown the full sign-in form indefinitely. It reads
+  // as "I have been logged out", and the natural response is to sign in again.
+  //
+  // Signing in while a session already exists is what actually breaks things.
+  // Clerk mints the new session token, then writes __client_uat one second
+  // later, leaving the token permanently older than the marker:
+  //
+  //   __session.iat = 1788448769   __client_uat = 1788448770
+  //   x-clerk-auth-reason: session-token-iat-before-client-uat
+  //   x-clerk-auth-status: signed-out
+  //
+  // From that moment clerkMiddleware reads userId as null and bounces every
+  // /app request back here, so the student sits on the sign-in page holding an
+  // "active" session. Reproduced 2 times out of 2, and it does NOT recover on
+  // its own - the token was still unreplaced 60 seconds after its own expiry.
+  //
+  // The check is deliberately on the SERVER, from auth(), not from Clerk's
+  // client state: this page is a public endpoint, and a redirect decided by
+  // the browser would be a redirect the browser can lie about. Signed-out
+  // visitors are unaffected and still get the form, so no authentication is
+  // weakened - this only ever fires for someone Clerk has already vouched for.
+  //
+  // Straight to /app rather than honouring ?redirect_url: when auth() says
+  // signed in, the middleware cannot have been what sent them here, so that
+  // parameter is only ever attacker- or bookmark-supplied. Ignoring it keeps
+  // this free of any open-redirect surface.
+  const { userId } = await auth();
+  if (userId) redirect("/app");
+
   return (
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-16">

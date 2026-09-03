@@ -1,5 +1,7 @@
 import { SignUp, ClerkProvider } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { MountainIcon } from "@/components/app/icons";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 
@@ -7,7 +9,15 @@ export const metadata = { title: "Sign up" };
 
 // Mirrors src/app/sign-in/[[...sign-in]]/page.tsx exactly - see that file's
 // comment for why this is a separate route rather than <SignIn withSignUp>.
-export default function SignUpPage() {
+export default async function SignUpPage() {
+  // Same guard, same reason as the sign-in page - see the long comment there
+  // for the measured failure. This side matters just as much: the two pages
+  // link to each other, so a signed-in student who lands on one can reach the
+  // other in a single tap, and creating a second session from either one is
+  // what leaves the session token permanently older than __client_uat.
+  const { userId } = await auth();
+  if (userId) redirect("/app");
+
   return (
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-16">
