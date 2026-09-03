@@ -44,3 +44,28 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+
+# The default Netlify subdomain is a full, indexable duplicate of the brand
+# site. Measured 2026-09-03 by a complete GET header dump (not HEAD):
+# https://sat-top.netlify.app/ returned 200 with the identical
+# <title>SAT TOP — Reach your Summit</title>, no canonical tag, and no
+# X-Robots-Tag at all. Netlify does not noindex it for you.
+#
+# This has to be a REDIRECT rather than a noindex header: the alias and
+# sattop.uz are the same production deploy, so any rule keyed on deploy
+# context would hit the real domain too and ask Google to delist the site.
+# Branch and preview deploys are the opposite case - they must stay reachable
+# for previewing, so they get X-Robots-Tag: noindex from next.config.ts.
+#
+# force = true is required. Without it Netlify serves the existing page and
+# never evaluates the rule, because a file already exists at that path.
+#
+# Consequence the owner should know: sat-top.netlify.app stops being usable
+# for testing production - every path bounces to sattop.uz. That is the point,
+# but it is a real change. Clerk is configured for clerk.sattop.uz, so no
+# OAuth callback depends on this host.
+[[redirects]]
+  from = "https://sat-top.netlify.app/*"
+  to = "https://sattop.uz/:splat"
+  status = 301
+  force = true

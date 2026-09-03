@@ -68,6 +68,33 @@ const buildWorkers = Number(process.env.SAT_BUILD_WORKERS) || 1;
 // PRODUCTION ONLY. headers() applies to `next dev` too, and Turbopack's HMR
 // needs 'unsafe-eval' and a ws: connection - shipping this in dev breaks the
 // dev server.
+// Branch and preview deploys must not compete with sattop.uz in search.
+//
+// Measured 2026-09-03: development--sat-top.netlify.app,
+// main--sat-top.netlify.app and deploy-preview-1--sat-top.netlify.app each
+// returned 200 with the production <title>, no canonical, and NO
+// X-Robots-Tag of any kind. Netlify does not noindex these automatically.
+// That is three byte-identical copies of the brand site, indexable, competing
+// on the exact query the business cares about.
+//
+// They have to stay REACHABLE - they are how the owner previews work - so the
+// fix is noindex, not a redirect. The production alias sat-top.netlify.app is
+// a different problem and is 301'd in netlify.toml instead, because it serves
+// the same deploy as sattop.uz and no header keyed on deploy context could
+// tell the two apart.
+//
+// The Boolean() guard is load-bearing. CONTEXT is undefined outside Netlify,
+// so a plain `!== "production"` check would stamp noindex onto every local
+// `npm run build` - and then onto whatever got deployed from it. Absent
+// CONTEXT means "not a Netlify deploy" and is left alone.
+const netlifyContext = process.env.CONTEXT;
+const isNonCanonicalDeploy = Boolean(netlifyContext) && netlifyContext !== "production";
+
+function noindexHeaders() {
+  if (!isNonCanonicalDeploy) return [];
+  return [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+}
+
 const CLERK_HOSTS = "https://clerk.sattop.uz https://set-swine-14.clerk.accounts.dev https://*.protect.clerk.com";
 const SUPABASE_HOST = "https://oppisobicgggxeyhmfym.supabase.co";
 
@@ -169,6 +196,7 @@ const nextConfig: NextConfig = {
             value: "camera=(), microphone=(), geolocation=(), payment=()",
           },
           ...cspHeaders(),
+          ...noindexHeaders(),
         ],
       },
     ];
