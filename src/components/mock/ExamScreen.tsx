@@ -867,6 +867,41 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     );
   }
 
+  // Deliberately BELOW the "complete" branch: a finished attempt shows its
+  // results even if the mock has since been unpublished. This branch is only
+  // ever reached between modules - mock-session.ts never sets withdrawn while
+  // a module is running, so a live exam is never interrupted by it.
+  //
+  // Without this the screen would fall through to the "Loading..." state
+  // forever, because getExamState now returns module: null for a withdrawn
+  // mock and the awaiting_start branch below requires activeModule.
+  if (state.withdrawn) {
+    return (
+      <Shell>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="font-heading text-2xl text-text">This mock is being updated</p>
+          <p className="mt-1 max-w-sm text-sm text-text-2">
+            {state.mockTitle} was taken down for changes while you were between modules, so the
+            next module can&apos;t start yet.
+          </p>
+          {/* The reassurance is the point. A student who has just sat a
+              70-minute module needs to know instantly that it still counts -
+              nothing here is lost, and the attempt resumes on republish. */}
+          <p className="mt-1 max-w-sm text-sm text-text-3">
+            Nothing is lost. Every module you have already finished is saved and scored, and this
+            attempt carries on from here as soon as the mock is back.
+          </p>
+          <Link
+            href="/app/mocks"
+            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+          >
+            Back to mocks
+          </Link>
+        </div>
+      </Shell>
+    );
+  }
+
   if (state.phase === "awaiting_start" && activeModule) {
     const label = SECTION_LABEL[activeModule.section].full;
     const minutes = Math.round(activeModule.timeLimitSec / 60);

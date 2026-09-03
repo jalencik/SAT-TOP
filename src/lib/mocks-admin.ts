@@ -120,11 +120,29 @@ export async function renameMock(id: string, title: string): Promise<void> {
   revalidatePath("/app/admin");
 }
 
-// Students only ever see status = 'published' mocks (src/lib/mock-session.ts
-// listMocks()), so unpublishing is always safe. Publishing is guarded: a
-// mock missing any of the six required module slots would 500 the exam
-// screen the moment a real student's routing decision needed the missing
-// one, so this refuses rather than trusting the caller.
+// WHAT UNPUBLISHING ACTUALLY DOES.
+//
+// This used to say unpublishing was "always safe" because listMocks() filters
+// on status. That was only ever true of the LIST. The exam itself lives at a
+// plain /app/mocks/<sessionId> URL, so until withdrawnBetweenModules() existed
+// in mock-session.ts, a student already holding that link kept being served
+// this mock's questions and could still start its next module after it was
+// pulled - the same "hidden UI is not authorization" hole commit 12871d4
+// closed on the create path, one layer further in.
+//
+// Now, from the moment this flips to 'draft':
+//   - the mock disappears from every student's Mocks page (listMocks);
+//   - a module already RUNNING is left alone. It can be answered and submitted
+//     as normal - a student does not lose the module they are sitting;
+//   - no NEW module of this mock will start, and its questions are no longer
+//     sent to the browser;
+//   - nothing is deleted or marked finished. Attempts are PARKED, so
+//     publishing again lets every one of them carry on where it stopped.
+// Finished attempts and their results are untouched in every case.
+//
+// Publishing is guarded: a mock missing any of the six required module slots
+// would 500 the exam screen the moment a real student's routing decision
+// needed the missing one, so this refuses rather than trusting the caller.
 export async function setMockStatus(id: string, status: "draft" | "published"): Promise<void> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();

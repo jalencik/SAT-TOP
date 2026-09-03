@@ -12,6 +12,120 @@ import type { NextConfig } from "next";
 // Stop `npm run dev` before building either way.
 const buildWorkers = Number(process.env.SAT_BUILD_WORKERS) || 1;
 
+// CONTENT SECURITY POLICY, in two headers on purpose.
+//
+// Every origin below was traced to the line that loads it, not guessed:
+//   clerk.sattop.uz            @clerk/shared loadClerkJsScript builds
+//                              https://<fapi-host>/npm/@clerk/clerk-js@6/... AND
+//                              .../@clerk/ui@1/... - both come from the FAPI
+//                              host itself, not a CDN. The accounts.dev host is
+//                              the same thing for the development instance.
+//   *.protect.clerk.com        Clerk bot protection
+//   challenges.cloudflare.com  Clerk's Turnstile widget, mounted by <SignUp/>
+//   www.desmos.com             DesmosCalculator.tsx's injected <script>
+//   www.youtube-nocookie.com   the course video iframe (confirmed -nocookie)
+//   <project>.supabase.co      Storage images, plus wss:// for Realtime
+//   img.clerk.com              avatars; Clerk fetches it as well as showing it
+//
+// Groq, Resend, dictionaryapi and datamuse are all called from "use server"
+// modules, so they are Node-side fetches and CSP does not apply to them.
+// Fonts are next/font and self-hosted, so font-src needs no external origin.
+//
+// THREE THINGS THAT LOOK WRONG AND ARE NOT:
+//
+// 'unsafe-inline' in script-src. The built HTML carries 12 inline scripts:
+// the pre-paint theme script, React 19's fizz runtime, and nine
+// self.__next_f.push(...) flight-data blocks. The flight data is unique per
+// page AND per build, so it cannot be hashed. A nonce cannot work either:
+// Next reads the nonce from the REQUEST, which a static headers() string
+// cannot vary, and /, /dmca, /privacy and /terms are prerendered to HTML at
+// build time with no nonce attribute baked in - a per-request nonce would not
+// match them and would break the landing page. Forcing those routes dynamic to
+// win a nonce would cost the highest-traffic page its static render, which is
+// the wrong trade for a student on a slow phone. Note also that a hash or
+// nonce in script-src would make browsers IGNORE 'unsafe-inline' entirely, so
+// adding one "for safety" would break the app.
+//
+// 'unsafe-inline' in style-src. Inline style ATTRIBUTES cannot be nonced or
+// hashed at all, and there are 12 in the shell plus 244 in the question HTML.
+//
+// data: in img-src. 8,196 questions in the bank carry their formula as an
+// <img src="data:image/png;base64,...">. Without data: roughly 437 questions
+// render blank. (That base64-in-the-bank is its own problem - the CSP is just
+// what makes it visible.)
+//
+// WHY TWO HEADERS. The four directives that can actually black out a screen -
+// script-src, connect-src, frame-src, img-src - depend on third-party
+// sub-resource behaviour this repo cannot see. Desmos in particular ships a
+// ~1 MB bundle that may pull its own fonts, workers or eval. So those ship as
+// Content-Security-Policy-Report-Only, where a violation is reported and the
+// resource still loads, while the directives that provably cannot break
+// anything are enforced for real. The enforced set deliberately omits
+// default-src: default-src is the fallback for script-src and friends, so
+// enforcing it would silently impose 'self' on exactly the things being
+// measured, which is the opposite of report-only.
+//
+// PRODUCTION ONLY. headers() applies to `next dev` too, and Turbopack's HMR
+// needs 'unsafe-eval' and a ws: connection - shipping this in dev breaks the
+// dev server.
+const CLERK_HOSTS = "https://clerk.sattop.uz https://set-swine-14.clerk.accounts.dev https://*.protect.clerk.com";
+const SUPABASE_HOST = "https://oppisobicgggxeyhmfym.supabase.co";
+
+const CSP_ENFORCED = [
+  // No plugins anywhere, so nothing can be embedded as one.
+  "object-src 'none'",
+  // Stops injected markup rewriting every relative URL on the page.
+  "base-uri 'self'",
+  // A form can only post back to us - server actions are all same-origin.
+  "form-action 'self'",
+  // The modern, actually-honoured version of X-Frame-Options: SAMEORIGIN.
+  "frame-ancestors 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  // 'unsafe-eval' is here because DESMOS REQUIRES IT, measured rather than
+  // assumed. Loading https://www.desmos.com/api/v1.11/calculator.js under this
+  // policy in report-only mode produced ~250 violations in a few seconds and
+  // EVERY ONE of them was `eval` under script-src - no font, connect, img or
+  // worker violations at all. The script itself loaded and window.Desmos came
+  // up, so naming the origin is correct; its expression parser is what needs
+  // eval. Enforcing script-src without this would have silently broken the
+  // exam calculator in production, which is the single worst thing a CSP
+  // could do to this app.
+  //
+  // What it costs, honestly: with 'unsafe-inline' already unavoidable here
+  // (see above), script-src's remaining value is blocking scripts from
+  // origins not on this list, and that still works. It is not nothing, and it
+  // is not the full protection a nonce-based policy would give.
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${CLERK_HOSTS} https://challenges.cloudflare.com https://www.desmos.com`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: https://img.clerk.com ${SUPABASE_HOST}`,
+  // data: for Desmos, measured the same way as 'unsafe-eval' above. With eval
+  // allowed, instantiating a real GraphingCalculator and graphing y=x^2+3x-4
+  // left exactly three violations and all three were `font-src <- data` - the
+  // calculator ships its maths fonts as data: URIs. next/font self-hosts ours,
+  // so 'self' covers everything of our own.
+  "font-src 'self' data:",
+  `connect-src 'self' ${CLERK_HOSTS} https://img.clerk.com ${SUPABASE_HOST} wss://oppisobicgggxeyhmfym.supabase.co`,
+  `frame-src 'self' https://www.youtube-nocookie.com https://challenges.cloudflare.com https://*.protect.clerk.com`,
+  "worker-src 'self' blob:",
+  "media-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+function cspHeaders() {
+  if (process.env.NODE_ENV !== "production") return [];
+  return [
+    { key: "Content-Security-Policy", value: CSP_ENFORCED },
+    { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
+  ];
+}
+
 const nextConfig: NextConfig = {
   experimental: {
     cpus: buildWorkers,
@@ -42,11 +156,6 @@ const nextConfig: NextConfig = {
   // agreeing is better than moving the definition and finding out later that
   // one path was missed.
   //
-  // Deliberately NO Content-Security-Policy. This app loads Clerk from
-  // clerk.sattop.uz, Supabase Storage images, Desmos, and YouTube course
-  // embeds; a CSP written without testing every one of those would break the
-  // site in production, which is worse than the header being absent. That is
-  // a separate, measured piece of work.
   async headers() {
     return [
       {
@@ -59,6 +168,7 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), payment=()",
           },
+          ...cspHeaders(),
         ],
       },
     ];

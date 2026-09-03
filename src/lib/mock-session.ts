@@ -94,6 +94,11 @@ export type ExamState = {
   // browser. Null while an attempt is still running, and null whenever the
   // estimate declines to guess - see estimateScore.
   scoreEstimate: ScoreEstimate | null;
+  // The owner unpublished this mock while the attempt sat between modules -
+  // see withdrawnBetweenModules. Only ever true in the awaiting_start phase: a
+  // running module is never interrupted by it, and a finished attempt's
+  // results are never withheld by it.
+  withdrawn: boolean;
 };
 
 export type SaveResult = { saved: boolean; reason?: "module_closed" | "not_in_module" };
@@ -495,6 +500,44 @@ async function reconcile(supabase: Supa, session: SessionRow): Promise<SessionRo
   return finalizeCurrentModule(supabase, session, "timeout");
 }
 
+// The mock was taken back to draft while this attempt was under way.
+//
+// Measured behaviour before this existed: listMocks() filters on status, but
+// that only hides the CARD. The exam lives at a plain /app/mocks/<sessionId>
+// URL, so a student holding that link kept being served the withdrawn mock's
+// questions from getExamState and could still start its next module - the same
+// "hidden UI is not authorization" hole commit 12871d4 closed in
+// startOrResumeSession's create path, one layer further in.
+//
+// The line is drawn at the MODULE BOUNDARY and nowhere else, because that is
+// the only moment in an attempt when nothing is in flight: expires_at null on
+// an in_progress session means no clock is running and every answer already
+// given belongs to a module that is closed and scored. So a module already
+// running is deliberately left alone - it can be answered, resynced and
+// submitted exactly as before - while the module AFTER it cannot be started
+// and its questions are never sent. Cutting here destroys zero student work.
+//
+// Nothing is closed, expired or scored here. The attempt is PARKED, not ended,
+// so republishing hands it straight back where it stopped. Unpublish is a
+// single un-confirmed click in MockEditor (Delete is the one that asks first)
+// and the usual reason to press it is "an item is wrong - fix it and put it
+// back". Ending the attempt would make a ten-minute repair cost a student
+// their whole exam, and deleteMock already refuses to take an attempt down
+// with a mock (error 23503).
+//
+// The trade-off, stated rather than hidden: a student mid-module on a mock
+// pulled BECAUSE an item is broken will finish that module and be scored on
+// the broken item. That is unavoidable - those questions are already on their
+// screen, and there is no re-score tool, so freezing them would not repair the
+// score either, it would only additionally destroy the modules they had
+// already completed.
+//
+// Takes the status rather than reading it, so each caller supplies it from a
+// read it was already making and nobody pays a round trip for it.
+function withdrawnBetweenModules(mockStatus: string, session: SessionRow): boolean {
+  return mockStatus !== "published" && session.status === "in_progress" && !session.expires_at;
+}
+
 // The single read path for the exam screen. Everything the client knows about
 // the session comes from here, already reconciled.
 // Everything the score estimate needs that raw scores alone cannot supply:
@@ -601,7 +644,9 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
   const liveModuleId = session.status === "in_progress" ? session.current_module_id : null;
 
   const [{ data: mock, error: mockErr }, sessionModules, liveQuestionIds] = await Promise.all([
-    supabase.from("mocks").select("title").eq("id", session.mock_id).single(),
+    // status rides along in a read this function was already making, so the
+    // withdrawal check below costs no extra round trip.
+    supabase.from("mocks").select("title, status").eq("id", session.mock_id).single(),
     readSessionModules(supabase, session.id),
     liveModuleId ? moduleQuestionIds(supabase, liveModuleId) : Promise.resolve<string[]>([]),
   ]);
@@ -654,6 +699,13 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
   const phase: ExamPhase =
     session.status !== "in_progress" ? "complete" : session.expires_at ? "live" : "awaiting_start";
 
+  // The questions were fetched above and are thrown away here in the rare
+  // withdrawn case, rather than making that fetch conditional: the status is
+  // not known until the second wave lands, and adding another sequential wave
+  // to find out would slow every normal load to speed up one that should not
+  // happen.
+  const withdrawn = withdrawnBetweenModules((mock as { status: string }).status, session);
+
   // Only for a finished attempt - there is nothing to estimate mid-exam, and a
   // running module must not pay for three extra reads.
   const scoreEstimate =
@@ -666,10 +718,15 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
     phase,
     serverNowMs: Date.now(),
     expiresAtMs: session.expires_at ? Date.parse(session.expires_at) : null,
-    module: live,
-    answers,
+    // Withheld, not merely hidden: a withdrawn mock's next module never
+    // reaches the browser at all.
+    module: withdrawn ? null : live,
+    answers: withdrawn ? [] : answers,
+    // NOT gated. withdrawnBetweenModules is false for any session that is not
+    // in_progress, so a submitted or expired attempt keeps its results.
     finished,
     scoreEstimate,
+    withdrawn,
   };
 }
 
@@ -832,7 +889,23 @@ export async function startCurrentModule(sessionId: string): Promise<ExamState> 
   const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
 
   if (session.status === "in_progress" && session.current_module_id && !session.expires_at) {
-    const def = await readModule(supabase, session.current_module_id);
+    // The stamp below is the point of no return - once expires_at is set the
+    // clock runs and cannot be restarted (the compare-and-set on
+    // .is("expires_at", null) sees to that). So the withdrawal check has to
+    // happen before it. Read in parallel with the module definition, so
+    // pressing Start costs no extra wait.
+    const [def, { data: startMock, error: startMockErr }] = await Promise.all([
+      readModule(supabase, session.current_module_id),
+      supabase.from("mocks").select("status").eq("id", session.mock_id).maybeSingle(),
+    ]);
+    if (startMockErr) throw startMockErr;
+    // Falls through to a normal read rather than throwing: getExamState
+    // returns withdrawn: true and the screen explains itself. A thrown error
+    // would read to the student as "the app is broken", which is the one thing
+    // this is not. `?? "draft"` fails closed if the mock row has vanished.
+    if (withdrawnBetweenModules((startMock as { status: string } | null)?.status ?? "draft", session)) {
+      return getExamState(sessionId);
+    }
     const startedAt = new Date();
     const expiresAt = new Date(startedAt.getTime() + def.time_limit_sec * 1000);
 
