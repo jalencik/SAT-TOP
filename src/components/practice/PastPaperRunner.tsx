@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { QuestionBody, type RenderableQuestion } from "@/components/practice/QuestionBody";
+import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
 import type { PastPaperQuestion, PastPaperSectionKind } from "@/lib/past-papers";
 import { BackLink } from "@/components/app/BackLink";
@@ -64,22 +64,10 @@ type PerQuestionState = {
   checked: boolean;
 };
 
-function toRenderable(
-  q: PastPaperQuestion,
-  section: PastPaperSectionKind
-): RenderableQuestion {
-  return {
-    id: q.id,
-    section: section === "math" ? "math" : "rw",
-    questionType: q.choices ? "mcq" : "spr",
-    stimulusHtml: q.stimulusHtml,
-    stemHtml: q.stemHtml,
-    choices: q.choices,
-  };
-}
-
 export function PastPaperRunner({
-  sectionKind,
+  // sectionKind is still part of the props the page passes, but the layout no
+  // longer branches on rw vs math - whether the group HAS a passage is what
+  // decides one column or two, which is the real distinction.
   questions,
   initialAttempts,
   initialIndex,
@@ -93,8 +81,49 @@ export function PastPaperRunner({
   backHref: string;
   backLabel: string;
 }) {
-  const [index, setIndex] = useState(initialIndex);
-  const [sprDraft, setSprDraft] = useState("");
+  // THE PASSAGE GROUP, not the question, is what this screen now navigates.
+  //
+  // The printed paper says "Questions 1-10 are based on the following
+  // passage", and the owner asked twice for that atmosphere: passage on the
+  // left, its questions stacked and scrolled on the right. Paginating one
+  // question at a time was the wrong model - question 4 of a Reading set is
+  // routinely "which choice provides the best evidence for the answer to the
+  // previous question", which is close to unanswerable when the previous
+  // question is hidden behind a button.
+  //
+  // Grouping is by CONSECUTIVE identical stimulus rather than by section.
+  // Measured against the live bank first: every Reading section carries one
+  // distinct stimulus across its 10-11 questions except
+  // 2017-05-usa-reading-p2, which has 20 questions and two - a paired-passage
+  // sitting. Assuming one passage per section would have printed the first
+  // passage above the second passage's questions. Math sections carry no
+  // stimulus at all (measured: max length 0 across all three), so they fall
+  // out of this as a single group with a null passage, which
+  // PaperSectionView renders as the one scrolling column the printed math
+  // section actually is.
+  const groups = useMemo(() => {
+    const out: { passage: string | null; questions: PastPaperQuestion[] }[] = [];
+    for (const q of questions) {
+      const passage = q.stimulusHtml ?? null;
+      const last = out[out.length - 1];
+      if (last && last.passage === passage) last.questions.push(q);
+      else out.push({ passage, questions: [q] });
+    }
+    return out;
+  }, [questions]);
+
+  const [groupIndex, setGroupIndex] = useState(() => {
+    // initialIndex is a QUESTION index (the resume point). Land on whichever
+    // group contains it rather than dropping the student at the top.
+    const target = questions[initialIndex]?.id;
+    if (!target) return 0;
+    const found = groups.findIndex((g) => g.questions.some((q) => q.id === target));
+    return found === -1 ? 0 : found;
+  });
+  // One draft per question, not one for the screen: every question in the
+  // group is on screen at once now, so a single shared string would have made
+  // typing into question 3's grid-in also fill questions 4 and 5.
+  const [sprDrafts, setSprDrafts] = useState<Record<string, string>>({});
   const [states, setStates] = useState<Record<string, PerQuestionState>>(() => {
     const map: Record<string, PerQuestionState> = {};
     for (const q of questions) {
@@ -138,9 +167,9 @@ export function PastPaperRunner({
   // with no fetch in between - without the tag there is no natural gap in which
   // the old rows would have been dropped.
   const [loadedAnnotations, setLoadedAnnotations] = useState<{
-    questionId: string;
-    rows: Annotation[];
-  }>({ questionId: "", rows: [] });
+    key: string;
+    byQuestion: Record<string, Annotation[]>;
+  }>({ key: "", byQuestion: {} });
   // Which note card the caret should jump to. Carries a counter as well as an
   // id, so pressing the note button twice on the SAME highlight focuses it
   // twice - with the id alone the second press would not change the prop and
@@ -150,15 +179,18 @@ export function PastPaperRunner({
   // flags Date.now() as an impure call reachable from render.
   const noteFocusNonceRef = useRef(0);
 
-  const question = questions[index];
-  const state = states[question.id];
-  const isLast = index === questions.length - 1;
-  const isFirst = index === 0;
-
-  const eliminated = useMemo(
-    () => new Set(eliminatedMap[question.id] ?? []),
-    [eliminatedMap, question.id]
-  );
+  const group = groups[groupIndex];
+  // The anchor is the first question of the group, and it is where the
+  // PASSAGE's highlights live. The passage is one piece of text shown once,
+  // but past_paper_annotations rows are keyed by question_id, so something has
+  // to own them. Anchoring to the first question also repairs a real oddity
+  // pagination was hiding: a highlight drawn on the passage while question 3
+  // was on screen was stored against question 3 and then vanished on question
+  // 4 - the same passage, the same words, no mark. Now there is one passage on
+  // screen and one owner for its marks.
+  const anchorId = group.questions[0].id;
+  const isLastGroup = groupIndex === groups.length - 1;
+  const isFirstGroup = groupIndex === 0;
   // Mirrors eliminatedMap so a rapid second click sees the first one's result.
   // toggleEliminate writes it synchronously; this effect re-syncs it whenever
   // the map changes for any other reason, so the ref can never drift from the
@@ -170,40 +202,59 @@ export function PastPaperRunner({
     eliminatedMapRef.current = eliminatedMap;
   }, [eliminatedMap]);
 
-  // THE SCOPING RULE, in one expression: rows are only ever handed to the
-  // renderer when they were loaded for the question now on screen. Paging to
-  // question 12 shows nothing until 12's own read lands, rather than briefly
-  // painting 11's offsets onto 12's passage - offsets are character counts into
-  // a specific block, so those marks would land on whatever words happen to sit
-  // at the same positions in a different question.
-  const questionId = question.id;
-  const annotations = useMemo(
-    () => (loadedAnnotations.questionId === questionId ? loadedAnnotations.rows : NO_ANNOTATIONS),
-    [loadedAnnotations, questionId]
+  // THE SCOPING RULE, unchanged in substance: rows are only ever handed to the
+  // renderer when they were loaded for the GROUP now on screen. Offsets are
+  // character counts into a specific block, so a row from another question
+  // would land on whatever words happen to sit at the same positions here.
+  // The unit is the group rather than the question only because the group is
+  // what is now on screen.
+  const groupRows = useMemo(
+    () => (loadedAnnotations.key === anchorId ? loadedAnnotations.byQuestion : null),
+    [loadedAnnotations, anchorId]
   );
-  // Split once here rather than inside the render callback: a fresh .filter()
-  // on every render would be a new array identity every render, and
-  // AnnotatableHtml repaints its DOM whenever that prop changes - wiping the
-  // student's in-progress selection on any unrelated state change.
+  // The passage's marks, owned by the anchor. Split once here rather than in
+  // the render callback: a fresh .filter() every render is a new array
+  // identity every render, and AnnotatableHtml repaints its DOM whenever that
+  // prop changes - wiping the student's in-progress selection on any unrelated
+  // state change.
   const stimulusAnnotations = useMemo(
-    () => annotations.filter((a) => a.target === "stimulus"),
-    [annotations]
+    () => (groupRows?.[anchorId] ?? NO_ANNOTATIONS).filter((a) => a.target === "stimulus"),
+    [groupRows, anchorId]
   );
-  const stemAnnotations = useMemo(() => annotations.filter((a) => a.target === "stem"), [annotations]);
+  // Every stem's marks, pre-split per question for the same identity reason.
+  const stemAnnotationsByQuestion = useMemo(() => {
+    const map: Record<string, Annotation[]> = {};
+    for (const q of group.questions) {
+      map[q.id] = (groupRows?.[q.id] ?? NO_ANNOTATIONS).filter((a) => a.target === "stem");
+    }
+    return map;
+  }, [groupRows, group]);
+  // Flattened for the notes panel, which shows what the student wrote across
+  // this whole passage rather than per question.
+  const annotations = useMemo(
+    () => (groupRows ? Object.values(groupRows).flat() : NO_ANNOTATIONS),
+    [groupRows]
+  );
 
-  // Loaded per question, on demand, rather than for the whole section up front.
-  // A 52-question Reading section would otherwise mean 52 reads before the
-  // first passage appeared, to draw marks on 51 questions nobody is looking at.
-  // The runner already has every question's TEXT in memory (the page loads the
-  // section in one go) so this is the only round trip paging costs.
+  // Loaded per GROUP, on demand, rather than for the whole section up front.
+  // A 58-question math section would otherwise mean 58 reads before anything
+  // appeared, to draw marks on 57 questions nobody is looking at. A group is
+  // 10-11 reads in one Promise.all, which is the round trip moving between
+  // passages costs. The runner already has every question's TEXT in memory.
   useEffect(() => {
     let cancelled = false;
-    getPastPaperAnnotations(questionId)
-      .then((rows) => {
-        // The race guard. Cleanup flips this the instant questionId changes, so
-        // a reply for a question the student has already left cannot paint over
+    const ids = group.questions.map((q) => q.id);
+    Promise.all(
+      ids.map((id) => getPastPaperAnnotations(id).then((rows) => [id, rows] as const))
+    )
+      .then((entries) => {
+        // The race guard. Cleanup flips this the instant the group changes, so
+        // a reply for a passage the student has already left cannot paint over
         // the one they are on now.
-        if (!cancelled) setLoadedAnnotations({ questionId, rows });
+        if (cancelled) return;
+        const byQuestion: Record<string, Annotation[]> = {};
+        for (const [id, rows] of entries) byQuestion[id] = rows;
+        setLoadedAnnotations({ key: anchorId, byQuestion });
       })
       .catch(() => {
         // Highlights are an aid, not the question. Failing to load them leaves
@@ -212,7 +263,7 @@ export function PastPaperRunner({
     return () => {
       cancelled = true;
     };
-  }, [questionId]);
+  }, [group, anchorId]);
 
   function focusNote(id: string) {
     noteFocusNonceRef.current += 1;
@@ -220,14 +271,17 @@ export function PastPaperRunner({
   }
 
   async function handleSaveHighlight(
+    ownerQuestionId: string,
     target: AnnotationTarget,
     request: HighlightRequest,
     openNote: boolean
   ) {
-    // Captured before the await: the student can page to another question while
+    // Captured before the await: the student can move to another passage while
     // the insert is in flight, and the row must be filed under the question it
-    // was actually drawn on.
-    const savedFor = questionId;
+    // was actually drawn on. For a passage mark that is the group's anchor;
+    // for a stem mark it is that stem's own question.
+    const savedFor = ownerQuestionId;
+    const groupKey = anchorId;
     // The server returns the row it actually stored, including its id, so the
     // mark that appears is the mark that persisted. An optimistic insert would
     // have to invent an id and could show a highlight that never saved.
@@ -256,11 +310,27 @@ export function PastPaperRunner({
     // stale write is correct - the row is safely on the server and loads
     // normally next time this question is opened.
     setLoadedAnnotations((prev) => {
-      if (prev.questionId !== savedFor && prev.questionId !== "") return prev;
-      const kept = prev.rows.filter((a) => !request.replaceIds.includes(a.id));
-      return { questionId: savedFor, rows: [...kept, created] };
+      if (prev.key !== groupKey && prev.key !== "") return prev;
+      const kept = (prev.byQuestion[savedFor] ?? []).filter(
+        (a) => !request.replaceIds.includes(a.id)
+      );
+      return {
+        key: groupKey,
+        byQuestion: { ...prev.byQuestion, [savedFor]: [...kept, created] },
+      };
     });
     if (openNote) focusNote(created.id);
+  }
+
+  // The three edit-in-place handlers below do not know, and do not need to
+  // know, which question owns the row - they map across every question's list
+  // and the id matches in exactly one of them.
+  function mapLoadedRows(fn: (rows: Annotation[]) => Annotation[]) {
+    setLoadedAnnotations((prev) => {
+      const byQuestion: Record<string, Annotation[]> = {};
+      for (const [id, rows] of Object.entries(prev.byQuestion)) byQuestion[id] = fn(rows);
+      return { ...prev, byQuestion };
+    });
   }
 
   async function handleRestyleAnnotation(
@@ -271,27 +341,22 @@ export function PastPaperRunner({
     // Recolouring is the one annotation change with no server round trip worth
     // waiting for - the mark repaints from local state immediately and the
     // write catches up.
-    setLoadedAnnotations((prev) => ({
-      ...prev,
-      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a)),
-    }));
+    mapLoadedRows((rows) =>
+      rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a))
+    );
     await setPastPaperAnnotationStyle(annotationId, colour, underline);
   }
 
   async function handleSaveNote(annotationId: string, note: string) {
     const trimmed = note.trim();
-    setLoadedAnnotations((prev) => ({
-      ...prev,
-      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a)),
-    }));
+    mapLoadedRows((rows) =>
+      rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a))
+    );
     await setPastPaperAnnotationNote(annotationId, trimmed);
   }
 
   async function handleRemoveAnnotation(annotationId: string) {
-    setLoadedAnnotations((prev) => ({
-      ...prev,
-      rows: prev.rows.filter((a) => a.id !== annotationId),
-    }));
+    mapLoadedRows((rows) => rows.filter((a) => a.id !== annotationId));
     await removePastPaperAnnotation(annotationId);
   }
 
@@ -329,51 +394,63 @@ export function PastPaperRunner({
   // reach it (AnswerChoice disables the button), but the guard lives here, on
   // the one path every caller goes through, rather than being re-derived per
   // caller the way it was before.
-  async function handlePick(label: string) {
-    if (state.checked || eliminated.has(label)) return;
-    updateState(question.id, { selectedChoice: label });
-    const { isCorrect } = await submitSequenced(question.id, label);
-    updateState(question.id, { isCorrect });
+  // All four now take the question they act on. Every question in the group is
+  // on screen at once, so "the current question" no longer exists as a concept
+  // this component can read off a single index.
+  async function handlePick(id: string, label: string) {
+    const st = states[id];
+    if (st?.checked || (eliminatedMapRef.current[id] ?? []).includes(label)) return;
+    updateState(id, { selectedChoice: label });
+    const { isCorrect } = await submitSequenced(id, label);
+    updateState(id, { isCorrect });
   }
 
-  function toggleEliminate(label: string) {
+  function toggleEliminate(id: string, label: string) {
     // Reads the REF, not the state variable - see eliminatedMapRef's comment.
     // Still computed outside the state updater, because updater functions must
     // stay pure and React may invoke one more than once.
-    const current = new Set(eliminatedMapRef.current[question.id] ?? []);
+    const current = new Set(eliminatedMapRef.current[id] ?? []);
     if (current.has(label)) {
       current.delete(label);
     } else {
       current.add(label);
     }
-    eliminatedMapRef.current = { ...eliminatedMapRef.current, [question.id]: [...current] };
+    eliminatedMapRef.current = { ...eliminatedMapRef.current, [id]: [...current] };
     setEliminatedMap(eliminatedMapRef.current);
   }
 
-  async function handleCheck() {
-    if (state.checked) return;
-    if (question.choices) {
+  async function handleCheck(id: string) {
+    const st = states[id];
+    if (st?.checked) return;
+    const q = questions.find((item) => item.id === id);
+    if (!q) return;
+    if (q.choices) {
       // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
       // requires !isElim) - a student who crossed out the option they had
       // already picked must not be able to submit it.
-      if (!state.selectedChoice || eliminated.has(state.selectedChoice)) return;
-      updateState(question.id, { checked: true });
+      if (!st?.selectedChoice || (eliminatedMapRef.current[id] ?? []).includes(st.selectedChoice)) {
+        return;
+      }
+      updateState(id, { checked: true });
     } else {
-      if (!sprDraft.trim()) return;
-      const { isCorrect } = await submitSequenced(question.id, sprDraft);
-      updateState(question.id, { selectedChoice: sprDraft, isCorrect, checked: true });
+      const draft = sprDrafts[id] ?? "";
+      if (!draft.trim()) return;
+      const { isCorrect } = await submitSequenced(id, draft);
+      updateState(id, { selectedChoice: draft, isCorrect, checked: true });
     }
   }
 
-  function goTo(newIndex: number) {
-    if (newIndex < 0 || newIndex >= questions.length) return;
-    setIndex(newIndex);
-    setSprDraft("");
+  function goToGroup(newIndex: number) {
+    if (newIndex < 0 || newIndex >= groups.length) return;
+    setGroupIndex(newIndex);
     // Without this, a note card the student opened but never wrote in stays
     // "focused" - see NotesPanel's visibility rule - so coming back to this
-    // question later would resurrect an empty card. Same reason QuestionScreen
+    // passage later would resurrect an empty card. Same reason QuestionScreen
     // clears it as part of loading a question.
     setNoteFocus(null);
+    // A new passage starts at the top of its own column rather than wherever
+    // the previous one was scrolled to.
+    containerRef.current?.scrollTo({ top: 0 });
   }
 
   const answeredCount = questions.filter((q) => states[q.id]?.checked).length;
@@ -386,10 +463,9 @@ export function PastPaperRunner({
   // inventing categories that do not exist in the source.
   const rawScore = questions.filter((q) => states[q.id]?.isCorrect).length;
 
-  // Same rule QuestionBody uses to decide whether to draw two panes at all
-  // (its `isSplit`): a question with a stimulus gets passage-left /
-  // question-right, one without stays a single column.
-  const isSplit = Boolean(question.stimulusHtml);
+  // A group with a passage gets the two panes; a math group has nothing to
+  // put beside its questions and stays one column.
+  const isSplit = Boolean(group.passage);
 
   return (
     // max-w-2xl (672px) was strangling the split reading layout. QuestionBody
@@ -470,92 +546,132 @@ export function PastPaperRunner({
         </div>
       )}
 
-      {/* Position dots - tap any to jump straight there. Scrolls horizontally
-          on a phone rather than wrapping, so it never pushes the question
-          below the fold on a 375px screen. */}
-      <div className="mt-3 -mx-4 overflow-x-auto px-4">
-        <div className="flex gap-1.5 pb-1">
-          {questions.map((q, i) => {
-            const s = states[q.id];
-            const isCurrent = i === index;
-            let dotClass = "border-divider text-text-3";
-            if (s?.checked) {
-              dotClass =
-                s.isCorrect === true
-                  ? "border-green bg-green/15 text-green"
-                  : "border-red bg-red/15 text-red";
-            }
-            if (isCurrent) dotClass += " ring-2 ring-blue";
-            return (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => goTo(i)}
-                aria-label={`Question ${q.position}${isCurrent ? " (current)" : ""}`}
-                aria-current={isCurrent ? "true" : undefined}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border text-xs font-medium ${dotClass}`}
-              >
-                {q.position}
-              </button>
-            );
-          })}
+      {/* Passage tabs, only when the section actually has more than one -
+          which today is the single paired-passage sitting,
+          2017-05-usa-reading-p2. A row of one tab is noise, so it is not
+          drawn. Scrolls horizontally on a phone rather than wrapping, so it
+          never pushes the passage below the fold at 375px. */}
+      {groups.length > 1 && (
+        <div className="mt-3 -mx-4 overflow-x-auto px-4">
+          <div className="flex gap-1.5 pb-1">
+            {groups.map((g, i) => {
+              const done = g.questions.every((q) => states[q.id]?.checked);
+              const isCurrent = i === groupIndex;
+              const first = g.questions[0].position;
+              const last = g.questions[g.questions.length - 1].position;
+              return (
+                <button
+                  key={g.questions[0].id}
+                  type="button"
+                  onClick={() => goToGroup(i)}
+                  aria-current={isCurrent ? "true" : undefined}
+                  className={`flex min-h-11 shrink-0 items-center rounded-[2px] border px-3 text-xs font-medium ${
+                    isCurrent
+                      ? "border-blue text-text"
+                      : done
+                        ? "border-divider text-green"
+                        : "border-divider text-text-3"
+                  }`}
+                >
+                  Questions {first}-{last}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className="mt-4 flex-1 rounded-[2px] border border-divider bg-surface">
-        <QuestionBody
-          question={toRenderable(question, sectionKind)}
-          splitResizable
-          // The passage takes the majority, per the Past Papers spec: these
-          // are the long 2017-2020 prose passages, and the student reads far
-          // more than they answer. The mock exam and practice keep the even
-          // Bluebook split - this is a per-surface prop, not a change to the
-          // shared default. Still draggable from here, 25% to 75%.
-          defaultSplitPercent={62}
-          selectedChoice={state.selectedChoice}
-          sprValue={question.choices ? "" : (state.selectedChoice ?? sprDraft)}
-          eliminated={eliminated}
-          locked={state.checked}
-          revealAnswer={state.checked ? question.correctAnswer : null}
-          // Past papers keeps its own behaviour: it reveals on the first check,
-          // because this is a completed exam being reviewed rather than a
-          // drill. AnswerChoiceList now takes the SET of wrong picks instead of
-          // a boolean, so the single wrong choice is handed over as a one-item
-          // set. Without this the screen would silently lose its red entirely.
-          wrongChoices={
-            state.checked && state.selectedChoice && state.selectedChoice !== question.correctAnswer
-              ? new Set([state.selectedChoice])
-              : undefined
-          }
-          onPick={handlePick}
-          onSprChange={setSprDraft}
-          onToggleEliminate={toggleEliminate}
+      {/* The card is height-BOUNDED from md up, and only from md up.
+          Without a bounded height the `min-h-0 flex-1 overflow-y-auto` chain
+          inside has nothing to be a percentage of, so both panes grew to their
+          full content height (measured: 8139px) and the PAGE scrolled instead
+          of the panes - which loses the whole point, because scrolling to
+          question 9 also scrolled the passage off the screen.
+          Bounding it means the passage stays put while the question column
+          moves, exactly as the paper sits on a desk.
+          Below md it stays unbounded on purpose: at 375px the two panes are
+          one continuous scroll (see PaperSectionView), and pinning that to the
+          viewport would make a student read a 7,600-character passage through
+          a letterbox. dvh, not vh, so the mobile browser's collapsing address
+          bar does not leave a dead strip under the card. */}
+      <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2px] border border-divider bg-surface md:h-[calc(100dvh-13rem)] md:min-h-[30rem] md:flex-none">
+        <PaperSectionView
+          passageHtml={group.passage}
           eliminateVisible={eliminateVisible}
+          // The passage takes a little over half. These are the long
+          // 2017-2020 prose passages and the student reads far more than they
+          // answer, but the question column now holds ten questions rather
+          // than one, so it needs more room than the old 62/38 gave it.
+          // Draggable from 25% to 75% either way.
+          defaultSplitPercent={55}
+          questions={group.questions.map((q) => ({
+            id: q.id,
+            position: q.position,
+            choices: q.choices,
+            correctAnswer: q.correctAnswer,
+            rationaleHtml: q.rationaleHtml,
+            selectedChoice: states[q.id]?.selectedChoice ?? null,
+            isCorrect: states[q.id]?.isCorrect ?? null,
+            checked: states[q.id]?.checked ?? false,
+            eliminated: new Set(eliminatedMap[q.id] ?? []),
+          }))}
+          onPick={handlePick}
+          onToggleEliminate={toggleEliminate}
           onCheck={handleCheck}
-          // The same three-pen toolbar the question bank and the mock exam use,
-          // unmodified - it is handed a different set of rows and a different
-          // set of save handlers, and nothing else about it changes.
-          renderHtml={({ html, block, className }) => (
+          sprValueFor={(id) => states[id]?.selectedChoice ?? sprDrafts[id] ?? ""}
+          onSprChange={(id, value) => setSprDrafts((prev) => ({ ...prev, [id]: value }))}
+          // The same three-pen toolbar the question bank and the mock exam
+          // use, unmodified - it is handed a different set of rows and a
+          // different set of save handlers, and nothing else changes.
+          //
+          // The passage's marks are owned by the group's anchor question, so
+          // they survive across every question in the set instead of vanishing
+          // when the student looks at the next one.
+          renderPassage={(html) => (
             <AnnotatableHtml
-              // New question, new offset space - remount rather than repaint.
-              // The key is also the second half of the per-question scoping:
-              // even if a stale read did slip through, a remount throws away
-              // the painted DOM and any toolbar left open over the old passage.
-              key={`${question.id}-${block}`}
+              key={`${anchorId}-stimulus`}
               html={html}
-              className={className}
-              annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
-              onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
-              onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
+              className="prose-question"
+              annotations={stimulusAnnotations}
+              onSave={(request, openNote) =>
+                void handleSaveHighlight(anchorId, "stimulus", request, openNote)
+              }
+              onRestyle={(id, colour, underline) =>
+                void handleRestyleAnnotation(id, colour, underline)
+              }
               onRemove={(id) => void handleRemoveAnnotation(id)}
               onOpenNote={(id) => focusNote(id)}
             />
           )}
-          // One panel for the whole question, holding notes from the passage
-          // and from the stem together - a student looking for what they wrote
-          // does not care which half of the screen it came from. On a 375px
-          // phone the panes stack, so this lands directly under the passage and
-          // above the stem; it renders nothing at all when there are no notes.
+          renderStem={(id) => {
+            const q = group.questions.find((item) => item.id === id)!;
+            return (
+              <AnnotatableHtml
+                key={`${id}-stem`}
+                html={q.stemHtml}
+                className="prose-question"
+                annotations={stemAnnotationsByQuestion[id] ?? NO_ANNOTATIONS}
+                onSave={(request, openNote) =>
+                  void handleSaveHighlight(id, "stem", request, openNote)
+                }
+                onRestyle={(annId, colour, underline) =>
+                  void handleRestyleAnnotation(annId, colour, underline)
+                }
+                onRemove={(annId) => void handleRemoveAnnotation(annId)}
+                onOpenNote={(annId) => focusNote(annId)}
+              />
+            );
+          }}
+          headerBar={
+            <PastPaperHeaderBar
+              eliminateVisible={eliminateVisible}
+              onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+              onReport={() => setBugOpen(true)}
+            />
+          }
+          // One panel for the whole passage, holding notes from the passage
+          // and from every stem together - a student looking for what they
+          // wrote does not care which half of the screen it came from.
           notesPanel={
             <NotesPanel
               annotations={annotations}
@@ -564,59 +680,34 @@ export function PastPaperRunner({
               onChangeNote={(id, note) => void handleSaveNote(id, note)}
               onRemoveNote={(id) => {
                 void handleSaveNote(id, "");
-                // Deleting the note this card is focused on has to release that
-                // focus too, or the empty card it leaves behind keeps matching
-                // NotesPanel's "id === focusId" test and never clears.
                 setNoteFocus((prev) => (prev?.id === id ? null : prev));
               }}
             />
           }
-          headerBar={
-            <PastPaperHeaderBar
-              eliminateVisible={eliminateVisible}
-              onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
-              onReport={() => setBugOpen(true)}
-            />
-          }
-          beforeStem={
-            <p className="mb-2 text-xs font-medium tracking-wide text-text-3 uppercase">
-              Question {question.position} of {questions.length}
-            </p>
-          }
-          actionBar={
-            <div className="flex items-center justify-between gap-3 border-t border-divider px-6 py-4">
-              <button
-                type="button"
-                onClick={() => goTo(index - 1)}
-                disabled={isFirst}
-                className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 disabled:opacity-40"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                onClick={() => goTo(index + 1)}
-                disabled={isLast}
-                className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
-          }
-        >
-          {state.checked && (
-            <div className="mt-6 border-t border-divider pt-4">
-              <p className="font-heading text-sm text-text">
-                {state.isCorrect ? "Correct" : "Incorrect"} — correct answer: {question.correctAnswer}
-              </p>
-              <div
-                className="prose-question mt-2 text-sm text-text-2"
-                dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
-              />
-            </div>
-          )}
-        </QuestionBody>
+        />
       </div>
+
+      {/* Move between passages. Only drawn when there is more than one. */}
+      {groups.length > 1 && (
+        <div className="mt-3 flex shrink-0 items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => goToGroup(groupIndex - 1)}
+            disabled={isFirstGroup}
+            className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 disabled:opacity-40"
+          >
+            Previous passage
+          </button>
+          <button
+            type="button"
+            onClick={() => goToGroup(groupIndex + 1)}
+            disabled={isLastGroup}
+            className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-40"
+          >
+            Next passage
+          </button>
+        </div>
+      )}
 
       {/* The finish screen. mock/ExamResults.tsx is the reference pattern
           (CLAUDE.md non-negotiable #8's sibling idea: reuse the renderer,
@@ -626,7 +717,7 @@ export function PastPaperRunner({
           breakdown, because getSectionQuestions() never carries that for past
           papers (see the rawScore comment above) - unlike the mock exam,
           which always has a real rw/math split to show. */}
-      {isLast && allAnswered && (
+      {isLastGroup && allAnswered && (
         <div className="animate-pop mt-4 rounded-[2px] border border-divider bg-surface p-5 text-center">
           <p className="text-xs text-text-3 uppercase tracking-wide">Section complete - raw score</p>
           <p className="font-heading text-3xl text-text">
