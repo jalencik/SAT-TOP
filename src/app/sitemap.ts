@@ -1,0 +1,50 @@
+import type { MetadataRoute } from "next";
+import { getCourses } from "@/lib/courses";
+
+// https://sattop.uz/sitemap.xml returned 404 before this file existed
+// (measured 2026-09-03), and /courses has ZERO inbound internal links from the
+// homepage - the footer's "Pricing" points at the on-page anchor /#courses,
+// not the route. So the course pages were reachable only by someone typing the
+// URL. This is what makes them discoverable.
+const BASE_URL = "https://sattop.uz";
+
+// The catalogue changes rarely. Hourly keeps a newly published course
+// discoverable quickly without hitting Supabase on every crawler request.
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const staticEntries: MetadataRoute.Sitemap = [
+    { url: `${BASE_URL}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${BASE_URL}/courses`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${BASE_URL}/privacy`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${BASE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${BASE_URL}/dmca`, changeFrequency: "yearly", priority: 0.3 },
+  ];
+
+  // publishedOnly mirrors what /courses itself renders, so a DRAFT course can
+  // never reach the sitemap. Without the flag getCourses returns drafts too -
+  // it exists for the admin screens - and the sitemap would both advertise
+  // URLs that 404 (courses/[id] calls notFound() on a draft) and leak the
+  // existence of unreleased material. Commit 12871d4 fixed exactly that class
+  // of bug; a sitemap is an easy place to reintroduce it.
+  let courseEntries: MetadataRoute.Sitemap = [];
+  try {
+    const courses = await getCourses(undefined, { publishedOnly: true });
+    courseEntries = courses.map((course) => ({
+      url: `${BASE_URL}/courses/${course.id}`,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    }));
+  } catch (error) {
+    // A Supabase outage must not turn /sitemap.xml into a 500. Degrading to
+    // the five static URLs is the same shape getSiteContent already uses for
+    // the landing page: reduced, not broken.
+    console.error("[sitemap] course fetch failed, serving static URLs only:", error);
+  }
+
+  // No lastModified anywhere. COURSE_COLUMNS selects no updated_at, so the
+  // only honest options were a real timestamp we do not have or new Date() on
+  // every build - and a file that claims everything changed at build time
+  // trains crawlers to ignore the field.
+  return [...staticEntries, ...courseEntries];
+}

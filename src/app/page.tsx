@@ -28,17 +28,64 @@ export async function generateMetadata(): Promise<Metadata> {
     `and gaining +${averageImprovement} points.`;
 
   return {
-    title: "SAT TOP — Reach your Summit",
+    // No `title` here on purpose: the homepage inherits the brand-leading
+    // default from the root layout ("SAT TOP - Digital SAT Practice, Mock
+    // Tests & Courses"). Setting it here again was what kept the old
+    // tagline-only title on the one page where the brand query lands.
+    // "Reach your Summit" is still the <h1> below, which is where a tagline
+    // belongs.
     description,
+    alternates: { canonical: "/" },
     openGraph: {
       type: "website",
       siteName: "SAT TOP",
-      title: "SAT TOP — Reach your Summit",
+      url: "https://sattop.uz",
+      locale: "en_US",
       description,
       images: [{ url: "/hero-summit.webp", width: 1448, height: 1086 }],
     },
   };
 }
+
+// Structured data, homepage only. A sitewide Organization block repeated on
+// /privacy adds nothing and risks entity confusion.
+//
+// DELIBERATELY ABSENT, because none of it is substantiated anywhere in this
+// repo and invented structured data is worse than none: aggregateRating,
+// review, Offer/Course with prices, alumniOf, award, numberOfStudents.
+// Also no potentialAction/SearchAction - there is no /search route in the app
+// (checked), and pointing one at a URL that does not exist is a fabrication.
+//
+// `logo` is omitted for the same reason: public/ has no logo raster, only a
+// favicon and the hero image, and Organization.logo pointing at a 404 is
+// worse than not claiming one. Add a 512x512 public/logo.png and it can go in.
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "EducationalOrganization",
+      "@id": "https://sattop.uz/#organization",
+      name: "SAT TOP",
+      // Not a fabrication - "SATTOP" is how the domain is spelled and how
+      // students actually type the brand query. Same entity, real spelling.
+      alternateName: ["SATTOP", "SAT TOP Uzbekistan"],
+      url: "https://sattop.uz/",
+      description:
+        "Digital SAT preparation platform for students in Uzbekistan, offering practice questions with official written explanations, full-length mock tests, and video courses.",
+      sameAs: ["https://instagram.com/sat.top.uz", "https://t.me/SAT_Top_admin"],
+      areaServed: { "@type": "Country", name: "Uzbekistan" },
+      knowsLanguage: ["en", "uz"],
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://sattop.uz/#website",
+      url: "https://sattop.uz/",
+      name: "SAT TOP",
+      publisher: { "@id": "https://sattop.uz/#organization" },
+      inLanguage: "en",
+    },
+  ],
+};
 
 // Section order is the founder's: features, results, mocks, teachers,
 // courses, close.
@@ -47,6 +94,12 @@ export default async function Home() {
 
   return (
     <div className="flex flex-1 flex-col">
+      {/* Rendered server-side so a crawler sees it in the HTML, not after
+          hydration. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
+      />
       <LandingNav />
       <main className="flex-1">
         <Hero stats={content.results.stats} />
