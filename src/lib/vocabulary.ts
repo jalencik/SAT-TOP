@@ -211,6 +211,26 @@ export type BankResult =
 // instead of just saying "not found". Every branch is a value, never a
 // throw - an API outage degrades to the "error" state, not a crash.
 export async function searchDictionary(word: string): Promise<BankResult> {
+  // Identity FIRST, before either outbound call.
+  //
+  // This check used to sit below, after lookupWord() and suggestSpelling() had
+  // already fired - and both of the early returns above it meant a whole class
+  // of request never reached it at all. A word that is not a headword, e.g.
+  // "zzzqqq", takes the not-found branch: two outbound requests to
+  // dictionaryapi.dev and Datamuse, and the function returns without ever
+  // asking who was calling.
+  //
+  // A server action is a public endpoint, and proxy.ts only gates /app(.*), so
+  // that was an unmetered way for anyone to spend the project's third-party
+  // quota in a loop. There is no budget guard on this path the way ai-budget.ts
+  // guards the Groq calls, which makes the ordering the only thing protecting
+  // it - and the standing rule in ai-explain-limits.ts is that nothing may ever
+  // bill the owner.
+  //
+  // Moving one line up costs a signed-in student nothing: they were going to
+  // pass this check anyway, three lines later.
+  const userId = await getCurrentUserId();
+
   const trimmed = word.trim();
   if (!trimmed) return { status: "empty" };
 
@@ -221,7 +241,6 @@ export async function searchDictionary(word: string): Promise<BankResult> {
     return { status: "not-found", suggestions };
   }
 
-  const userId = await getCurrentUserId();
   const existingId = await findActiveWordId(userId, lookup.entry.word);
   return { status: "found", entry: lookup.entry, alreadySaved: Boolean(existingId) };
 }

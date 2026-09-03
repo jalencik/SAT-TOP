@@ -5,7 +5,12 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { requireStaffAdmin } from "@/lib/require-admin";
 import { requireRole } from "@/lib/require-role";
-import type { Role } from "@/lib/roles";
+import { isAdminLevel, type Role } from "@/lib/roles";
+
+// The same set requireStaffAdmin() allows. Spelled out here because
+// updateAccountDetails needs the caller's ROLE, not just their id, and
+// requireStaffAdmin returns only the id.
+const STAFF_ADMIN_ROLES: Role[] = ["developer", "owner", "math_mentor", "english_mentor"];
 
 // Every action here is reachable directly as a server-action endpoint, not
 // just through the /app/admin layout's page guard - so each one re-checks the
@@ -94,8 +99,34 @@ export async function updateAccountDetails(
   userId: string,
   details: { name: string | null; examDate: string | null }
 ): Promise<void> {
-  await requireStaffAdmin();
+  const { role: callerRole } = await requireRole(STAFF_ADMIN_ROLES);
   const supabase = createServerSupabaseClient();
+
+  // Whose row is being edited matters, not just who is asking.
+  //
+  // requireStaffAdmin() alone let either mentor pass, and userId comes
+  // straight from the argument - so a mentor could call this with a
+  // DEVELOPER's id (visible to them in listAccounts, on a page they can
+  // already open) and rewrite that person's display name and exam date. No
+  // privilege is gained by it, but defacing a staff row is not something the
+  // "correct a student's typo" feature is for.
+  //
+  // Mirrors the target check community.ts blockUser already does: read the
+  // target's role first, and let a mentor touch students only. Developer and
+  // owner keep the full reach they had - they are the roles that legitimately
+  // administer staff.
+  if (!isAdminLevel(callerRole)) {
+    const { data: target, error: targetErr } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", userId)
+      .maybeSingle();
+    if (targetErr) throw targetErr;
+    if (!target || target.role !== "student") {
+      throw new Error("Mentors can only edit student accounts.");
+    }
+  }
+
   const { error } = await supabase
     .from("profiles")
     .update({
