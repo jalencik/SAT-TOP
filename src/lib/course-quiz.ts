@@ -126,6 +126,28 @@ export async function gradeQuizAttempt(
   if (error) throw error;
 
   const rows = data as unknown as AnswerKeyRow[];
+
+  // A submission must actually cover the quiz before any answer comes back.
+  //
+  // Without this, the "server holds the answer key" claim at the top of this
+  // file was not true. correct_choice_index is filled in below for every row
+  // whether or not the student picked anything, so calling this action with
+  // an empty object returned score 0 out of N alongside the complete key -
+  // and this is a "use server" export, i.e. a public endpoint. The browser
+  // does gate it (CourseQuiz.tsx disables Submit until allAnswered), but a
+  // disabled button is a UI affordance, not authorization.
+  //
+  // Checked with `in` rather than a truthiness test because choice index 0 is
+  // a perfectly good answer. Requiring the WHOLE quiz, rather than just
+  // omitting the key for unanswered rows, is what stops the key being
+  // harvested one question per call - the same reason the UI asks for all of
+  // them at once. It matches the client's existing rule exactly, so no
+  // legitimate submission changes shape.
+  const unanswered = rows.filter((row) => !(row.id in answers));
+  if (rows.length > 0 && unanswered.length > 0) {
+    throw new Error("Answer every question before submitting this quiz.");
+  }
+
   const results: QuizQuestionResult[] = rows.map((row) => {
     const selected = answers[row.id] ?? null;
     return {
