@@ -15,15 +15,97 @@ const onest = Onest({
 
 // Site-wide fallback only. The landing page generates its own description
 // from the database - CLAUDE.md forbids hardcoding student statistics in the
-// UI, and a share preview is UI. The previous text here also advertised mocks
-// and a calculator, neither of which exists in the app yet.
+// UI, and a share preview is UI.
 export const metadata: Metadata = {
+  // THE ONE LINE THAT WAS BREAKING EVERY SHARED LINK.
+  //
+  // Without metadataBase, Next resolves relative Open Graph image URLs
+  // against http://localhost:3000 and ships that to production. Measured on
+  // sattop.uz before this commit:
+  //
+  //   <meta property="og:image" content="http://localhost:3000/hero-summit.webp"/>
+  //
+  // So every Telegram, Instagram and WhatsApp share of the site rendered with
+  // NO preview image - the scraper resolves localhost to itself and gets
+  // nothing. Enrolment for this business runs through Telegram, which makes
+  // this the most expensive missing line on the site.
+  //
+  // Must be an absolute origin with no trailing path.
+  metadataBase: new URL("https://sattop.uz"),
+
   title: {
-    default: "SAT TOP — Reach your Summit",
+    // Brand first, then what the product actually is. "Reach your Summit" is
+    // the tagline and still owns the <h1> on the landing page; a <title> has
+    // a different job - someone searching "sattop" needs the result to say
+    // what SAT TOP IS, which a tagline alone does not do.
+    //
+    // Every word here is checked against something that actually ships:
+    // "Digital SAT" (the bank is 3,287 Digital SAT items), "Practice"
+    // (/app/practice, /app/question-bank), "Mock Tests" (/app/mocks),
+    // "Courses" (/courses, with a published course). Deliberately absent:
+    // "adaptive" and "study plan" (both carry Coming soon pills), "calculator"
+    // (Features says shipped, Mocks says Coming soon - a contested claim does
+    // not belong in a title), and any statistic (CLAUDE.md, and a title is UI).
+    default: "SAT TOP — Digital SAT Practice, Mock Tests & Courses",
     template: "%s · SAT TOP",
   },
   description:
-    "Digital SAT practice for Uzbek students: real questions with the official written explanation, live courses, and mentors who scored 1500+.",
+    "Digital SAT practice for students in Uzbekistan — real exam questions with the official written explanation, full-length mock tests, and video courses.",
+
+  applicationName: "SAT TOP",
+  // "SATTOP" is how the domain is spelled and how a student actually types
+  // the brand query. Listing it is not keyword stuffing - it is the same
+  // entity under the spelling people use.
+  keywords: ["SAT TOP", "SATTOP", "Digital SAT", "SAT Uzbekistan", "SAT tayyorgarlik"],
+  authors: [{ name: "SAT TOP" }],
+  creator: "SAT TOP",
+  publisher: "SAT TOP",
+
+  // Self-referencing canonical, sitewide. No page emitted one before, which
+  // matters because the same deploy is also live on four *.netlify.app hosts
+  // (see next.config.ts and netlify.toml) - this is what tells Google which
+  // of them is the real home.
+  alternates: { canonical: "/" },
+
+  openGraph: {
+    type: "website",
+    siteName: "SAT TOP",
+    locale: "en_US",
+    url: "https://sattop.uz",
+    title: "SAT TOP — Digital SAT Practice, Mock Tests & Courses",
+    description:
+      "Digital SAT practice for students in Uzbekistan — real exam questions with the official written explanation, full-length mock tests, and video courses.",
+    images: [
+      {
+        url: "/hero-summit.webp",
+        width: 1448,
+        height: 1086,
+        alt: "SAT TOP — Digital SAT practice platform",
+      },
+    ],
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    title: "SAT TOP — Digital SAT Practice, Mock Tests & Courses",
+    description:
+      "Digital SAT practice for students in Uzbekistan — real exam questions with the official written explanation, full-length mock tests, and video courses.",
+    images: ["/hero-summit.webp"],
+  },
+
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+
+  icons: { icon: "/favicon.ico", shortcut: "/favicon.ico", apple: "/favicon.ico" },
 };
 
 // <ClerkProvider> deliberately does NOT wrap this layout. It is a client
