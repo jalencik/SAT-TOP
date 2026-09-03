@@ -44,10 +44,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         {/* Runs before first paint so a light-mode student never sees a
-            dark flash on load. Reads the same key ThemeToggle writes. */}
+            dark flash on load. Reads the same key ThemeToggle writes.
+
+            The second line does the same job for dark figures, and it is what
+            FigureThemeToggle's own comment was waiting for ("a future one-line
+            addition to the root layout's pre-paint script"). Until it existed,
+            data-figure-theme was set only by that component, which is mounted
+            on the Settings screen alone - so a student could switch figures to
+            dark, walk to a question, reload, and get the white card back. The
+            preference was being saved to their account and then ignored
+            everywhere it actually shows.
+
+            Reading localStorage rather than the profile because this has to
+            run before the first frame, and the account copy is what restores
+            the localStorage one on a new device. Absent or unrecognised means
+            light, which is the shipped default. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('sat-top-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('sat-top-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}var f=localStorage.getItem('sat-top-figure-theme');if(f==='light'||f==='dark'){document.documentElement.setAttribute('data-figure-theme',f);}}catch(e){}})();`,
           }}
         />
       </head>
