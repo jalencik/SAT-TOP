@@ -14,10 +14,26 @@
   # Next 16 requires Node 20+. Netlify's default image can lag behind, and a
   # mismatch here fails the build with an unhelpful syntax error.
   NODE_VERSION = "20"
-  # next.config.ts caps pre-render workers at 2 because this project's dev
-  # machine has ~1 GB free RAM and the build died with heap-out-of-memory.
-  # Netlify's build container has far more, so let it use more workers.
+  # next.config.ts caps pre-render workers because this project's dev machine
+  # has ~1 GB free RAM and the build died with heap-out-of-memory. Netlify's
+  # build container has far more, so let it use more workers.
   SAT_BUILD_WORKERS = "4"
+
+  # Clerk telemetry, off. CLAUDE.md forbids analytics and tracking, and Clerk's
+  # SDK otherwise POSTs usage data to clerk-telemetry.com from the student's
+  # browser.
+  #
+  # Note the NEXT_PUBLIC_ prefix - it is load-bearing. @clerk/nextjs reads
+  # NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED (mergeNextClerkPropsWithEnv and
+  # server/constants), so the plain CLERK_TELEMETRY_DISABLED that was sitting
+  # in .env.local never disabled anything on the browser side. Being
+  # NEXT_PUBLIC_, it is inlined at build time, which is exactly what
+  # [build.environment] can guarantee.
+  #
+  # This is belt and braces: every ClerkProvider in src/ also passes
+  # telemetry={{ disabled: true }} directly, so telemetry stays off even if
+  # this file or the Netlify environment is changed by someone later.
+  NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED = "1"
 
 # Security headers. The app has no third-party embeds beyond Clerk, Supabase,
 # Groq (server-side only) and YouTube course videos, so these are safe defaults.

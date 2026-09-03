@@ -19,7 +19,7 @@ export default async function SignUpPage() {
   if (userId) redirect("/app");
 
   return (
-    <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
+    <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/" telemetry={{ disabled: true }}>
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-16">
         <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="SAT TOP home">
           <MountainIcon className="h-8 w-8 text-yellow" />

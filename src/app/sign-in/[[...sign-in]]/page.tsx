@@ -46,7 +46,7 @@ export default async function SignInPage() {
   if (userId) redirect("/app");
 
   return (
-    <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
+    <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/" telemetry={{ disabled: true }}>
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-16">
         {/* The wordmark carries the summit mark here the same way it does in the
             app sidebar and the landing nav - a sign-in page with a bare text

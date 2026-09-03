@@ -44,7 +44,21 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const [profile, unreadMessages] = await Promise.all([syncCurrentProfile(), countUnreadForUser()]);
 
   return (
-    <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/">
+    // telemetry off, in CODE rather than by environment variable.
+    //
+    // Clerk's SDK collects usage telemetry by default and POSTs it to
+    // clerk-telemetry.com from the STUDENT'S browser. CLAUDE.md forbids
+    // analytics and tracking outright, and this is a third party being told
+    // about our students' sessions.
+    //
+    // .env.local already set CLERK_TELEMETRY_DISABLED=1 and it was doing
+    // nothing: @clerk/nextjs reads NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED for
+    // this (see mergeNextClerkPropsWithEnv and server/constants) - the
+    // non-public name is not the one the browser bundle is compiled against.
+    // Passing the prop directly sidesteps the whole question: it does not
+    // depend on anyone remembering a variable in Netlify, and it cannot be
+    // switched back on by a deploy that forgets one.
+    <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/" telemetry={{ disabled: true }}>
       <AppShellClient
         isStaff={isStaffRole(profile.role)}
         profileName={profile.name ?? profile.email}
