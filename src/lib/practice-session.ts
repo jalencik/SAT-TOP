@@ -150,26 +150,73 @@ export async function getFilteredQuestionIds(
 // on top of it: "Correct" plus "drop everything you have answered" is a
 // guaranteed empty list, and "Unanswered" plus the same thing is a filter that
 // silently does nothing because the default pool was already unanswered-only.
-export type ResolvedPool = { ids: string[]; reusingAnswered: boolean };
+// `ids` is now the DRAWN sample, not the whole matching pool, and poolSize is
+// the size that sample came out of. They used to be the same array, with the
+// caller slicing it - see the note on the RPC below for why that changed.
+export type ResolvedPool = { ids: string[]; poolSize: number; reusingAnswered: boolean };
+
+// Draws the session in ONE round trip, sampled in Postgres.
+//
+// This used to call getFilteredQuestionIds, which is the function 20260902060000
+// measured at 2,355ms and replaced everywhere EXCEPT here: it pages every
+// matching question id out of the database (RW is 1,590 rows against a
+// 1,000-row page, so two sequential round trips and ~57 KB of UUID JSON into
+// the Netlify function), then pages the student's ENTIRE question_attempts
+// history on top of that, filters both in JavaScript, and keeps 25.
+//
+// So the "N match" number under the Start button was one fast RPC while the
+// draw behind the same button was the slow original. That is the whole answer
+// to "it is taking too much time to actually start those questions".
+//
+// question_filter_draw returns the sample and the pool size together from a
+// single scan, so the two can never disagree - which matters, because the
+// Start button promises the count and the session has to deliver it.
+async function drawPool(
+  section: Section,
+  filters: FilterParams,
+  size: number,
+  excludeAnswered: boolean
+): Promise<{ ids: string[]; poolSize: number }> {
+  const supabase = createServerSupabaseClient();
+  const userId = await getCurrentUserId();
+  const { data, error } = await supabase.rpc("question_filter_draw", {
+    p_user_id: userId,
+    p_section: section,
+    p_skills: filters.skills?.length ? filters.skills : null,
+    p_difficulty: filters.difficulty?.length ? filters.difficulty : null,
+    p_status: filters.status?.length ? filters.status : null,
+    p_exclude_answered: excludeAnswered,
+    p_size: size,
+  });
+  if (error) throw error;
+  const rows = (data ?? []) as { question_id: string; pool_size: number }[];
+  return {
+    ids: rows.map((r) => r.question_id),
+    // Zero rows means nothing matched, so the pool is genuinely empty rather
+    // than unknown.
+    poolSize: rows.length > 0 ? Number(rows[0].pool_size) : 0,
+  };
+}
 
 export async function resolveFilteredPool(
   section: Section,
-  filters: FilterParams
+  filters: FilterParams,
+  size: number
 ): Promise<ResolvedPool> {
   const hasStatus = (filters.status?.length ?? 0) > 0;
 
-  let ids = await getFilteredQuestionIds(section, filters, { excludeAnswered: !hasStatus });
+  const first = await drawPool(section, filters, size, !hasStatus);
 
   // "Do not repeat completed questions unless necessary." Necessary means the
   // student has answered everything matching this filter - going over seen
   // questions beats a dead end, and the summary tells them that is what is
   // happening. Only applies when no status was chosen; a status filter that
   // matches nothing genuinely matches nothing.
-  if (ids.length === 0 && !hasStatus) {
-    ids = await getFilteredQuestionIds(section, filters, { excludeAnswered: false });
-    return { ids, reusingAnswered: ids.length > 0 };
+  if (first.poolSize === 0 && !hasStatus) {
+    const retry = await drawPool(section, filters, size, false);
+    return { ...retry, reusingAnswered: retry.poolSize > 0 };
   }
-  return { ids, reusingAnswered: false };
+  return { ...first, reusingAnswered: false };
 }
 
 // How many questions the current filter matches, for the filter screen's live

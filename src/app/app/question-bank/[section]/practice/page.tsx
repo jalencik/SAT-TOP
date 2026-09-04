@@ -69,22 +69,6 @@ function parseSession(raw: string | undefined): { size: number; endless: boolean
   return { size: DEFAULT_SIZE, endless: false };
 }
 
-// Partial Fisher-Yates: O(size), not O(n). Draws a different set each session,
-// so Continue never replays the set the student just finished, and Practice
-// again is genuinely a new draw rather than the same questions in the same
-// order.
-function sampleSession(ids: string[], size: number): string[] {
-  if (ids.length <= size) return ids;
-  const pool = [...ids];
-  const picked: string[] = [];
-  for (let i = 0; i < size; i++) {
-    const j = i + Math.floor(Math.random() * (pool.length - i));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-    picked.push(pool[i]);
-  }
-  return picked;
-}
-
 export default async function PracticePage({
   params,
   searchParams,
@@ -125,8 +109,17 @@ export default async function PracticePage({
     // draw a new sample and open a new row; retiring whatever else was
     // active in this section is createPracticeSession's job, not this route's.
     const filters = { skills, difficulty, status };
-    const { ids: pool, reusingAnswered: drawReusedAnswered } = await resolveFilteredPool(sec, filters);
-    if (pool.length === 0) {
+    // The draw is sampled in Postgres now and comes back already the right
+    // size, with the pool size alongside it - see question_filter_draw and
+    // resolveFilteredPool. Previously this pulled every matching id (up to
+    // 1,697) into the function, plus the student's whole attempt history, and
+    // sampleSession threw all but `size` of it away.
+    const {
+      ids: drawn,
+      poolSize,
+      reusingAnswered: drawReusedAnswered,
+    } = await resolveFilteredPool(sec, filters, size);
+    if (poolSize === 0) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
           <p className="text-text">No questions match this filter.</p>
@@ -134,12 +127,12 @@ export default async function PracticePage({
         </div>
       );
     }
-    const drawn = sampleSession(pool, size);
     const created = await createPracticeSession(sec, filters, endless ? "endless" : String(size), drawn, {
       // Measured here, once, from the draw that is happening right now - not
       // re-measured on every later render. Migration 20260901120000 has the
-      // full reasoning.
-      poolSize: pool.length,
+      // full reasoning. It now comes from the same single scan that produced
+      // the draw, so the count and the questions behind it cannot disagree.
+      poolSize,
       reusingAnswered: drawReusedAnswered,
     }, timingMode);
 
@@ -175,8 +168,16 @@ export default async function PracticePage({
   const drawSnapshot =
     session.poolSize !== null && session.reusingAnswered !== null
       ? { poolSize: session.poolSize, reusingAnswered: session.reusingAnswered }
-      : await resolveFilteredPool(sec, session.filters).then((resolved) => ({
-          poolSize: resolved.ids.length,
+      : // Size 1, because this branch wants the SIZE and throws the ids away.
+        // It used to draw the entire matching pool to call .length on it, and
+        // this is the path that runs on EVERY render of a session whose row
+        // predates the snapshot - and every server action revalidates this
+        // route, so those students were paying the full 2,355ms on every Next
+        // and Previous tap, not just on Start. Measured on the live database:
+        // 19 of 77 practice_sessions rows have a null pool_size and 2 of them
+        // are still active.
+        await resolveFilteredPool(sec, session.filters, 1).then((resolved) => ({
+          poolSize: resolved.poolSize,
           reusingAnswered: resolved.reusingAnswered,
         }));
 
