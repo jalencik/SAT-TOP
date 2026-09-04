@@ -33,14 +33,21 @@ export function AppShellClient({
     // to reach it. That put the pinned mobile bottom bar out of reach. 100dvh
     // tracks the viewport that is actually visible right now.
     //
-    // [touch-action:pan-x_pan-y] is the second half of the no-pinch-zoom rule
-    // declared in src/app/app/layout.tsx. That meta viewport covers Android and
-    // desktop, but iOS Safari has ignored user-scalable=no since iOS 10 and
-    // only honours touch-action - so without this line the gesture the owner
-    // asked us to refuse still rescales the exam on an iPhone. Panning is
-    // explicitly still allowed, so every scroll in the app is unaffected;
-    // pinch is the only gesture withdrawn.
-    <div className="flex h-dvh overflow-hidden [touch-action:pan-x_pan-y]">
+    // Pinch-zoom is deliberately NOT refused on this element.
+    //
+    // It used to be: [touch-action:pan-x_pan-y] lived here, as the second
+    // half of the no-pinch rule in src/app/app/layout.tsx, because iOS Safari
+    // has ignored user-scalable=no since iOS 10 and only honours touch-action.
+    // The intent was right and the placement was wrong - this div wraps the
+    // WHOLE signed-in app, so it also withdrew zoom from Performance,
+    // Settings, Messages, Community, Vocabulary and every other screen. A
+    // student with low vision could not zoom in on anything in the product,
+    // which is WCAG 1.4.4 and a real loss for an audience of 13-18 year olds
+    // on 375px phones.
+    //
+    // The refusal now lives on .exam-surface in globals.css - the question
+    // itself, which is the only place the owner asked for it.
+    <div className="flex h-dvh overflow-hidden">
       <Sidebar
         isStaff={isStaff}
         profileName={profileName}

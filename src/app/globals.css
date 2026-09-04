@@ -895,6 +895,20 @@ html {
    owns, and everything inside it gets the hand whatever markup it contains. */
 .exam-surface {
   cursor: default;
+
+  /* Pinch-zoom is refused HERE, and only here.
+     The owner asked for it: a pinch that rescales the question mid-answer on
+     a phone is disorienting, and iOS Safari has ignored user-scalable=no
+     since iOS 10, so the gesture has to be withdrawn in CSS to be withdrawn
+     at all. Panning is explicitly still allowed, so every scroll is
+     unaffected - pinch is the only gesture taken away.
+     It used to sit on the app shell instead, which meant it applied to
+     Performance, Settings, Messages, Community, Vocabulary and every other
+     screen too. A 15-year-old with low vision could not zoom in on anything
+     in the product, which is WCAG 1.4.4 and a real loss for this audience.
+     Scoping it to the exam surface keeps exactly what the owner asked for and
+     gives the other twenty-odd screens their zoom back. */
+  touch-action: pan-x pan-y;
 }
 .exam-surface button,
 .exam-surface a,
