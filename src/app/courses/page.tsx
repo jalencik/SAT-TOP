@@ -5,7 +5,29 @@ import { CourseCover } from "@/components/app/CourseCover";
 // Without this the page inherited the site-wide default, so every browser tab
 // and every shared link to /courses read "SAT TOP — Reach your Summit" with no
 // clue it was the courses page.
-export const metadata = { title: "Courses" };
+//
+// The canonical is the important addition. The root layout used to declare
+// `alternates: { canonical: "/" }`, and Next inherits that value literally
+// rather than re-resolving it per route - so this page was telling Google
+// "the canonical version of /courses is the homepage", i.e. asking for its
+// own removal from the index. Every public page now names its own path.
+//
+// The description is its own too. All four public sub-pages shared the one
+// layout fallback, so Google saw four different pages describing themselves
+// identically - which is exactly the signal that gets a page treated as a
+// near-duplicate of another.
+export const metadata = {
+  title: "SAT Courses with Uzbek Mentors",
+  description:
+    "Live SAT courses taught in Uzbek by mentors who have sat the exam - Math and Reading & Writing, with recorded lessons you can rewatch and a quiz after each chapter.",
+  alternates: { canonical: "/courses" },
+  openGraph: {
+    title: "SAT Courses with Uzbek Mentors · SAT TOP",
+    description:
+      "Live SAT courses taught in Uzbek by mentors who have sat the exam - Math and Reading & Writing, with recorded lessons and a quiz after each chapter.",
+    url: "https://sattop.uz/courses",
+  },
+};
 
 type Tab = "all" | CourseSubject;
 

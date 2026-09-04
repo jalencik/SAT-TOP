@@ -61,11 +61,25 @@ export const metadata: Metadata = {
   creator: "SAT TOP",
   publisher: "SAT TOP",
 
-  // Self-referencing canonical, sitewide. No page emitted one before, which
-  // matters because the same deploy is also live on four *.netlify.app hosts
-  // (see next.config.ts and netlify.toml) - this is what tells Google which
-  // of them is the real home.
-  alternates: { canonical: "/" },
+  // NO sitewide `alternates` here, deliberately - and this is a correction of
+  // a real mistake, not an omission.
+  //
+  // `alternates: { canonical: "/" }` used to sit on this line. Next does not
+  // re-resolve an inherited canonical per route; it inherits the LITERAL
+  // value. So every public page shipped
+  //   <link rel="canonical" href="https://sattop.uz">
+  // Measured on production before this fix, identically on /courses,
+  // /privacy, /terms and /dmca.
+  //
+  // That is not a missing signal, it is an actively harmful one: it tells
+  // Google the canonical version of /courses IS the homepage - drop /courses
+  // from the index and fold it into /. Strictly worse than emitting nothing,
+  // because with no canonical at all Google self-canonicalises correctly.
+  //
+  // Canonicals now live on the pages themselves, which is the only place that
+  // knows its own path. The consolidation job this was meant to do - pointing
+  // the four *.netlify.app copies at the real host - is handled properly by
+  // the 301 in netlify.toml and the X-Robots-Tag in next.config.ts.
 
   openGraph: {
     type: "website",
