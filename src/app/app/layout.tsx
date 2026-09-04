@@ -18,25 +18,41 @@ import { countUnreadForUser } from "@/lib/support";
 // and currentUser() read from middleware and do not need the provider, so only
 // the two subtrees with client-side Clerk components mount it: this one (for
 // <SignOutButton> on settings and profile) and /sign-in (for <SignIn>).
-// No pinch-zoom inside the app. An accidental two-finger spread mid-question
+// No pinch-zoom ON THE QUESTION. An accidental two-finger spread mid-answer
 // rescales the exam surface and leaves the student fighting the layout instead
-// of the question, which is what the owner reported. Desktop zoom is
-// untouched: Ctrl +/- and browser text-size settings ignore user-scalable
-// entirely, so the accessible way to make everything bigger still works.
+// of the question, which is what the owner reported.
 //
-// Scoped to /app rather than the root layout deliberately. The complaint is
-// about the exam surface, and the public marketing pages have no fragile
-// layout to protect - taking pinch-zoom away from a visitor who needs it to
-// read the landing page would be a real accessibility loss for no gain.
+// The scope matters, and it used to be wrong. This was enforced app-wide -
+// maximum-scale=1 here plus touch-action on the app shell - which took zoom
+// away from Performance, Settings, Messages, Community, Vocabulary and every
+// other screen as well. The complaint was about the exam surface; everywhere
+// else, a student who needs to magnify text should be able to.
 //
-// The meta viewport alone is not enough: iOS Safari has ignored
-// user-scalable=no since iOS 10. AppShellClient carries a matching
-// touch-action so the gesture is refused there too.
+// The meta viewport alone was never enough anyway: iOS Safari has ignored
+// user-scalable=no since iOS 10, so touch-action on .exam-surface is what
+// actually does the work - and it is scoped to the question rather than to
+// the whole app.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // Zoom is ALLOWED again, app-wide.
+  //
+  // maximumScale: 1 + userScalable: false used to sit here, which blocked
+  // pinch on every screen in the signed-in app rather than on the question.
+  // A student with low vision could not magnify Performance, Settings,
+  // Messages, Community, Vocabulary or anything else - WCAG 1.4.4, and a real
+  // loss for 13-18 year olds reading on 375px phones.
+  //
+  // The owner's actual request - do not let a pinch rescale the question
+  // mid-answer - is still honoured, by touch-action on .exam-surface in
+  // globals.css. That is the correct scope for it, and it is also the only
+  // mechanism iOS Safari respects, since iOS has ignored user-scalable=no
+  // since iOS 10.
+  //
+  // 5 rather than unbounded because it is the level browsers treat as "full
+  // zoom available" while keeping a sane ceiling.
+  maximumScale: 5,
+  userScalable: true,
 };
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
