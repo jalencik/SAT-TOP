@@ -198,6 +198,35 @@ export function QuestionBody({
     setSplitPercent(initialSplit);
   }
 
+  // A new question starts at the TOP of its own panes.
+  //
+  // The owner: "when being scrolled down, it is being scrolled down too much".
+  // This is it. QuestionScreen's goTo clears a dozen pieces of state on a
+  // question change - index, timer, wrong choices, explanation, question,
+  // attempt, choice, checked - and touched none of the scroll positions. The
+  // panes are not remounted between questions, so scrollTop carried straight
+  // over: a student who read to the bottom of a long RW passage and pressed
+  // Next got the next question already scrolled past its own stem, or clamped
+  // to the bottom when the new question was shorter.
+  //
+  // The sibling screen already did this - PastPaperRunner.goToGroup resets
+  // containerRef for exactly the same reason - so practice was the odd one
+  // out rather than this being a new idea.
+  //
+  // An effect and not the render-time reset above, because this writes to the
+  // DOM. scrollTop = 0 rather than scrollIntoView: globals.css sets
+  // `[id] { scroll-margin-top: 5rem }` for the landing page's sticky nav, and
+  // that rule is global, so anything scrolled into view here would overshoot
+  // by 80px - which is the same complaint again, one layer down.
+  useEffect(() => {
+    const root = splitRef.current;
+    if (!root) return;
+    root.scrollTop = 0;
+    for (const pane of root.querySelectorAll<HTMLElement>("[data-question-scroll]")) {
+      pane.scrollTop = 0;
+    }
+  }, [question.id]);
+
   const dragTo = useCallback((clientX: number) => {
     const container = splitRef.current;
     if (!container) return;
@@ -412,7 +441,12 @@ export function QuestionBody({
       // their own. md:overflow-hidden here (plus md:min-h-0, so this row
       // itself is bounded rather than growing to fit its tallest child) hands
       // scrolling to each pane individually below instead.
-      className={`exam-surface flex flex-1 flex-col overflow-y-auto ${
+      // overscroll-contain: when this scroller reaches its end, the leftover
+      // wheel/touch delta stops here instead of chaining out to <main> and the
+      // document behind it. On Android that chaining collapses the URL bar
+      // mid-gesture, 100dvh grows by ~56px, and the whole shell relayouts -
+      // which reads exactly as "it is being scrolled down too much".
+      className={`exam-surface flex flex-1 flex-col overflow-y-auto overscroll-contain ${
         isSplit
           ? `md:min-h-0 md:flex-row md:overflow-hidden ${
               resizable ? "" : "md:divide-x md:divide-divider"
@@ -425,7 +459,8 @@ export function QuestionBody({
     >
       {isSplit && (
         <div
-          className={`min-w-0 px-6 py-6 md:min-h-0 md:overflow-y-auto ${
+          data-question-scroll="passage"
+          className={`min-w-0 px-6 py-6 md:min-h-0 md:overflow-y-auto md:overscroll-contain ${
             resizable ? "split-pane-left" : "flex-1 md:w-1/2"
           }`}
         >
@@ -510,8 +545,9 @@ export function QuestionBody({
             put outside it, so only the stem/choices scroll, independently of
             the passage pane on the left. */}
         <div
+          data-question-scroll="answer"
           className={`min-w-0 flex-1 px-6 py-6 ${actionBar ? "" : "pb-24"} ${
-            isSplit ? "md:min-h-0 md:overflow-y-auto" : ""
+            isSplit ? "md:min-h-0 md:overflow-y-auto md:overscroll-contain" : ""
           }`}
         >
         {notesPanel}
