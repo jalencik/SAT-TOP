@@ -219,6 +219,41 @@ export function QuestionScreen({
   // pulling in the wall clock at all.
   const noteFocusNonceRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Put keyboard focus back on the question when a new one arrives.
+  //
+  // goTo sets question to null while the next one loads, which makes this
+  // component take its early return and render only "Loading...". That
+  // unmounts the entire question subtree - INCLUDING the Next button the
+  // student just pressed - so the browser resets focus to <body>. When the
+  // fetch lands (this screen budgets 15s for it on a slow connection) focus
+  // is at the top of the document.
+  //
+  // For a keyboard-only student that meant tabbing past the back link, Mark
+  // for review, the timer, the tools, the More menu, the ABC toggle and the
+  // navigator to reach the answer choices again - on every question of a 25-
+  // or 100-question drill. The mock exam never had this bug: ExamScreen's goTo
+  // only changes an index, nothing unmounts, and focus stays put.
+  //
+  // Deliberately skips the FIRST question. Moving focus on initial load would
+  // yank the caret before the student has done anything, which is its own
+  // accessibility problem.
+  const focusedQuestionRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = question?.id;
+    if (!id) return;
+    if (focusedQuestionRef.current === null) {
+      focusedQuestionRef.current = id;
+      return;
+    }
+    if (focusedQuestionRef.current === id) return;
+    focusedQuestionRef.current = id;
+    // Focuses the surface, whose accessible name is the visually-hidden
+    // "Question N of M" heading below - so a screen reader announces the new
+    // question instead of saying nothing at all, which is what happened
+    // before.
+    containerRef.current?.focus();
+  }, [question]);
   // Fullscreen is requested on the exam surface itself, not on <html>. Both
   // hide the browser's chrome, but only this one also takes the sidebar, the
   // mobile nav and the rest of the app off the screen - which is the part of
@@ -1014,10 +1049,26 @@ export function QuestionScreen({
     // I-beam and the I-beam stops meaning "this text is selectable".
     <div
       ref={containerRef}
-      className={`exam-surface flex h-full min-h-0 flex-1 flex-col bg-canvas ${
+      // tabIndex -1 makes this focusable by script but keeps it out of the
+      // Tab order. It is the landing point the effect above moves focus to
+      // when a new question arrives - see that comment for why focus was
+      // being lost in the first place.
+      tabIndex={-1}
+      className={`exam-surface flex h-full min-h-0 flex-1 flex-col bg-canvas outline-none ${
         focus.active ? "fixed inset-0 z-50" : "relative"
       }`}
     >
+      {/* The exam surface had NO heading at all - not one h1 or h2 across
+          QuestionScreen, QuestionBody, ExamTopBar or QuestionHeaderBar. Screen
+          reader users navigate by heading before anything else, so the core
+          screen of the product offered them nothing to navigate by.
+          It is visually hidden because the question itself is the visible
+          heading; a second one on screen would be noise. It doubles as the
+          accessible name for the focus move above, so a student who presses
+          Next hears "Question 4 of 25" instead of silence. */}
+      <h1 className="sr-only">
+        Question {index + 1} of {questionIds.length}
+      </h1>
       <ExamTopBar
         backHref={backHref ?? returnHref}
         moduleLabel={moduleLabel}
