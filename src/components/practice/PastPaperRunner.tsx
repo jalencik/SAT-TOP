@@ -369,6 +369,38 @@ export function PastPaperRunner({
   const containerRef = useRef<HTMLDivElement>(null);
   const focus = useFocusMode(containerRef);
 
+  // A past paper opens IN paper mode. The owner's ask: "when starting past
+  // paper or any past exams, it should actually turn into full screen focus
+  // mode... student should feel like they are solving past paper SATs".
+  //
+  // Sitting a paper is not the same act as browsing the app, and the sidebar,
+  // the mobile nav and the page banner are all app furniture that a student
+  // with a printed test in front of them does not have. Focus mode already
+  // removes every one of them, so the only thing wrong before was that it was
+  // opt-in, three taps deep in an overflow menu nobody opens.
+  //
+  // WHAT THIS DOES AND DOES NOT GET. useFocusMode.enter() asks for real
+  // fullscreen AND takes the surface to `fixed inset-0` regardless. The
+  // fullscreen half will usually be REFUSED here, because Chrome only grants
+  // requestFullscreen inside a transient user activation (~5 seconds from a
+  // real click) and the click that opened this section was consumed by the
+  // navigation before this component ever mounted. That rejection is caught
+  // and is not a failure: the `fixed inset-0` half is what removes the app
+  // shell, and it is the half that creates the paper. The browser's own
+  // chrome stays until the student uses Focus mode from the menu, which IS a
+  // fresh gesture and does get true fullscreen.
+  //
+  // Runs once, on mount, and deliberately does not depend on `focus` - it
+  // must not re-fire when the student exits, or leaving paper mode would be
+  // impossible.
+  const paperModeArmedRef = useRef(false);
+  useEffect(() => {
+    if (paperModeArmedRef.current) return;
+    paperModeArmedRef.current = true;
+    focus.enter();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function updateState(id: string, patch: Partial<PerQuestionState>) {
     setStates((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   }
@@ -510,6 +542,24 @@ export function PastPaperRunner({
           <span className="text-xs text-text-3">
             {answeredCount} / {questions.length} answered
           </span>
+          {/* An explicit way out, and it has to be explicit.
+              Paper mode is entered automatically on mount, and the fullscreen
+              request behind it is usually refused (no user gesture survives
+              the navigation) - which means Esc has nothing to exit, because
+              Esc only leaves REAL fullscreen. Without this button the only way
+              back to the app would be the overflow menu, and a student who did
+              not choose to enter paper mode should not have to hunt for the
+              way out of it. Shown only while it is active, so it adds nothing
+              to the normal screen. */}
+          {focus.active && (
+            <button
+              type="button"
+              onClick={focus.exit}
+              className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-xs font-medium text-text-2 hover:text-text"
+            >
+              Exit paper mode
+            </button>
+          )}
           {/* The same overflow menu the exam surface uses, unmodified: focus
               mode, the theme switch and a bug report. Past Papers passes no
               onContinueLater/onCloseMock - there is no timed session here to

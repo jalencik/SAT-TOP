@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { addWord, countWords, listWords, type DifficultyFilter } from "@/lib/vocabulary";
 import { WordCard } from "@/components/vocabulary/WordCard";
+import { AddWordButton } from "@/components/vocabulary/AddWordButton";
 
 const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: string }[] = [
   { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-green" },
@@ -38,6 +39,17 @@ export default async function VocabularyMyWordsPage({
       <p className="mt-1 text-sm text-text-2">
         {totalCount} word{totalCount === 1 ? "" : "s"} saved
       </p>
+
+      {/* The only visible way to add a word on this page. Before this, the
+          add form was the collapsed <details> at the BOTTOM, below the whole
+          word list - which on a phone with thirty words is thousands of
+          pixels down, so from a student's side there was no add button here
+          at all. This one uses the dictionary-backed path, so the word
+          arrives with a definition and is immediately practisable in
+          Flashcards and Activate. */}
+      <div className="mt-4">
+        <AddWordButton />
+      </div>
 
       <form className="mt-4 flex flex-col gap-3">
         <div className="flex flex-col gap-1">
@@ -109,7 +121,7 @@ export default async function VocabularyMyWordsPage({
           without another client component just to hold open/closed state */}
       <details className="mt-6 rounded-control border border-divider bg-surface">
         <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-medium text-text">
-          Add a word manually
+          Add one with my own definition
         </summary>
         <form action={addWord} className="flex flex-col gap-3 px-4 pb-4">
           <div className="flex flex-col gap-1">
