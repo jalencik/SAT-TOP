@@ -780,6 +780,18 @@ html {
   .split-pane-right {
     flex: 1 1 0%;
   }
+
+  /* The same trick for the Past Papers paper surface, and for the same reason.
+     PaperSectionView shipped with flexBasis set as an INLINE STYLE, which
+     cannot carry a media query - so it applied at every width. Below md that
+     row is flex-col, where flex-basis sets HEIGHT rather than width, and the
+     passage pane was pinned to 55% of the row's height with shrink-0 and no
+     scroller of its own. A 7,600-character passage then painted straight down
+     through the question column underneath it. Invisible on a desktop, which
+     is exactly why it shipped. */
+  .paper-pane-left {
+    flex: 0 0 var(--paper-split, 55%);
+  }
 }
 
 /* Phase 10: highlights.

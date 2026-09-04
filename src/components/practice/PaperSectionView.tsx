@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
 
 // THE PAPER SAT READING SURFACE.
@@ -223,9 +230,20 @@ export function PaperSectionView({
         ref={rowRef}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden"
       >
+        {/* The width is handed over as a CSS VARIABLE read by .paper-pane-left
+            behind a min-width:48rem media query, not as an inline flexBasis.
+            An inline style cannot carry a media query, so `flexBasis: 55%`
+            applied at every width - and below md this row is flex-col, where
+            flex-basis sets HEIGHT. The passage pane was pinned to 55% of the
+            row's height, could not shrink, and had no scroller of its own
+            below md, so a 7,600-character passage painted straight down over
+            the question column. The comment right above this claimed one
+            continuous scroll; that is now actually true.
+            QuestionBody solved the identical problem the identical way - see
+            .split-pane-left in globals.css. */}
         <div
-          className="min-h-0 shrink-0 border-b border-divider p-4 sm:p-5 md:shrink md:overflow-y-auto md:border-r md:border-b-0"
-          style={{ flexBasis: `${percent}%` }}
+          className="paper-pane-left min-h-0 border-b border-divider p-4 sm:p-5 md:overflow-y-auto md:border-r md:border-b-0"
+          style={{ "--paper-split": `${percent}%` } as CSSProperties}
         >
           <div className="mx-auto w-full max-w-2xl">{renderPassage(passageHtml!)}</div>
         </div>
