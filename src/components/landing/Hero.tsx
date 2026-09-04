@@ -24,7 +24,25 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
         alt=""
         fill
         priority
-        sizes="100vw"
+        // priority alone no longer sets fetchpriority in Next 16.3. Read
+        // get-img-props.js: `priority` disables lazy loading and triggers the
+        // preload, but fetchPriority is a separate pass-through prop and was
+        // undefined here - so the LCP image went out at Low priority and was
+        // only upgraded afterwards. Measured on a 375px phone at Slow 4G with
+        // 4x CPU throttling: 438ms of the 1,825ms LCP was load DELAY, and
+        // Chrome's own LCP checklist failed on exactly this.
+        fetchPriority="high"
+        // 100vw on a DPR-3 phone asks for the 1200px variant: 69,116 bytes to
+        // paint a decorative photograph that is then dimmed to 60% opacity
+        // under a bg-canvas/55 wash. Capping the phone request at the 828px
+        // variant costs nothing visible on a 375px screen and saves 30,656
+        // bytes on the single largest asset of the first visit.
+        sizes="(max-width: 768px) 828px, 100vw"
+        // Same reasoning: this is atmosphere behind a wash, not a subject
+        // anyone inspects. 60 over the default 75 takes another ~6 KB off and
+        // is invisible at 60% opacity. Needs images.qualities in
+        // next.config.ts - Next 16 rejects any quality not on that list.
+        quality={60}
         // Anchored high so the lit peak sits below the headline rather than
         // behind it. Dimmed because the photograph is atmosphere, not subject.
         className="object-cover object-[50%_30%] opacity-60"

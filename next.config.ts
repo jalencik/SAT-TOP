@@ -162,6 +162,16 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "img.clerk.com" },
       { protocol: "https", hostname: "oppisobicgggxeyhmfym.supabase.co" },
     ],
+    // Next 16 refuses any quality value that is not on this list, so the
+    // hero's quality={60} needs 60 declared here. 75 stays because it is the
+    // default every other <Image> on the site relies on.
+    qualities: [60, 75],
+    // Optimised images were being served with max-age=0, must-revalidate, so
+    // a returning student spent a full round trip on a 304 for every image -
+    // measured on production, and on Uzbek mobile data one RTT is 200-400ms.
+    // The source files are content-addressed by filename, so a long TTL is
+    // safe: changing a picture means changing its name, which changes the URL.
+    minimumCacheTTL: 2_678_400, // 31 days
   },
 
   // Security headers, emitted by Next itself rather than only by netlify.toml.
