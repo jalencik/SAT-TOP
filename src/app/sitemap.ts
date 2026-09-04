@@ -16,6 +16,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
     { url: `${BASE_URL}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${BASE_URL}/courses`, changeFrequency: "weekly", priority: 0.8 },
+    // Dates change a few times a year and the countdowns on it change daily,
+    // so it earns a higher priority than the legal pages and a shorter
+    // changeFrequency than the catalogue.
+    { url: `${BASE_URL}/sat-imtihon-sanalari`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${BASE_URL}/privacy`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE_URL}/dmca`, changeFrequency: "yearly", priority: 0.3 },
