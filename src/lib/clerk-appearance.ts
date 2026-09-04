@@ -39,33 +39,54 @@ export const clerkAppearance = {
     fontFamily: "var(--font-onest), Arial, Helvetica, sans-serif",
   },
   elements: {
-    card: "shadow-none border border-divider",
-    // NOT "footer: hidden" - that class was swallowing footerAction (the
-    // "Don't have an account? Sign up" / "Already have an account? Sign in"
-    // switch link) along with it, since both live inside Clerk's <footer>
-    // element. The "Secured by Clerk" badge it was presumably meant to hide
-    // is forced on dev-tier keys regardless of this override (verified live:
-    // it still renders with "footer: hidden" in place), so there was no
-    // upside to hiding the whole element - only the downside of losing the
-    // switch link every student needs to get from sign-in to sign-up.
+    // The card carries the screen now, so it gets real presence: a wider
+    // measure, generous padding, and the surface colour our own cards use.
+    // It read as a cramped default Clerk box floating on an empty page - the
+    // owner's word for it was harsher than that.
+    rootBox: "w-full flex justify-center",
+    cardBox: "w-full max-w-[26rem] shadow-none",
+    card: "shadow-none border border-divider bg-surface px-6 py-7 sm:px-8",
+
+    // Clerk's own heading said "Welcome back" on a screen that now also
+    // creates accounts, which is wrong half the time. The page above the card
+    // says where you are instead, so Clerk's header is dropped rather than
+    // left contradicting it.
+    header: "hidden",
+
+    // Google is the way in for most students (CLAUDE.md: Google OAuth first),
+    // so it leads and is sized like a primary control rather than the muted
+    // secondary Clerk defaults to.
+    socialButtonsBlockButton:
+      "border-input-border bg-canvas hover:bg-divider min-h-12 rounded-[2px] transition-colors",
+    socialButtonsBlockButtonText: "text-text font-medium text-[0.95rem]",
+    // Still NOT "footer: hidden" - that class swallows the whole <footer>,
+    // and Clerk's own "Secured by Clerk" badge is forced on regardless, so
+    // hiding it buys nothing and costs any footer content Clerk adds later.
     footerActionText: "text-text-2",
     footerActionLink: "text-blue hover:text-blue font-medium",
-    // Google is the primary way in (CLAUDE.md: Google OAuth primary), but
-    // Clerk styles social buttons with the muted foreground, leaving the most
-    // important control on the page dimmer than the heading above it.
-    // Clerk renders this form's DOM, and its defaults are 32px tall - measured
-    // at 375px, the email field, the password field and Continue all came in
-    // under the 44x44 minimum (CLAUDE.md non-negotiable #6) on the very first
-    // screen a student touches. We cannot change Clerk's markup, but every
-    // element below takes our classes, so the height is set here.
-    socialButtonsBlockButton: "border-divider hover:bg-canvas min-h-11",
-    socialButtonsBlockButtonText: "text-text font-medium",
+
     dividerLine: "bg-divider",
-    dividerText: "text-text-3",
-    formFieldLabel: "text-text",
-    formFieldInput: "border-input-border min-h-11",
-    formButtonPrimary: "min-h-11",
-    formFieldInputShowPasswordButton: "min-h-11 min-w-11",
-    otpCodeFieldInput: "min-h-11",
+    dividerText: "text-text-3 text-xs uppercase tracking-wide",
+
+    // Clerk's defaults are 32px tall. Measured at 375px, the email field, the
+    // password field and Continue all came in under the 44x44 minimum
+    // (CLAUDE.md non-negotiable #6) on the very first screen a student
+    // touches. Clerk renders this DOM, so the height has to be set here.
+    formFieldLabel: "text-text font-medium",
+    formFieldInput: "border-input-border bg-canvas min-h-12 rounded-[2px]",
+    formButtonPrimary:
+      "min-h-12 rounded-[2px] bg-blue-button hover:bg-blue text-on-accent font-medium text-[0.95rem] shadow-none",
+    formFieldInputShowPasswordButton: "min-h-11 min-w-11 text-text-2 hover:text-text",
+    otpCodeFieldInput: "min-h-12 border-input-border rounded-[2px]",
+
+    // Errors were the quietest text on the screen, which is backwards: a
+    // student who mistypes a password needs to SEE why nothing happened.
+    formFieldErrorText: "text-red text-sm",
+    formFieldSuccessText: "text-green text-sm",
+    alertText: "text-text",
+    identityPreviewText: "text-text",
+    identityPreviewEditButton: "text-blue min-h-11 min-w-11",
+    formResendCodeLink: "text-blue min-h-11",
+    backLink: "text-blue min-h-11",
   },
 } as const;
