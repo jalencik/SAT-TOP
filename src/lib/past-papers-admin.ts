@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
+import { requireRole } from "@/lib/require-role";
+import { mentorSubject, ROLE_LABELS } from "@/lib/roles";
 import type { PastPaperChoice } from "@/lib/past-papers";
 
 // Staff write path for past papers (Developer, Owner, Math Mentor, English
-// Mentor - past papers mix both sections in one sitting, so there's no
-// per-subject split to restrict a mentor to, same reasoning as mocks).
+// Mentor). Mentors are scoped to their OWN section - see
+// requireSectionAccess below.
 // Reuses the exact Phase 7 schema
 // (supabase/migrations/20260805210000_create_past_paper_tables.sql), the
 // same tables scripts/import-past-papers.ts writes to. No second content
@@ -16,6 +18,49 @@ import type { PastPaperChoice } from "@/lib/past-papers";
 // Kept separate from src/lib/past-papers.ts on the same principle as
 // courses.ts/courses-admin.ts - that file is imported by public/student
 // pages, and everything here is admin-only.
+
+// A mentor may only touch questions in their own section.
+//
+// This used to be requireStaffAdmin() alone, which has no subject dimension -
+// so a Math Mentor could rewrite the stem, choices, CORRECT ANSWER and
+// rationale of any Reading question, and delete it. The section id is on the
+// admin screen they can already open, so it needed no guessing. The file's own
+// comment justified it with "past papers mix both sections in one sitting, so
+// there's no per-subject split to restrict a mentor to" - that is true of a
+// PAPER, but not of a SECTION: past_paper_sections.section is 'math' or 'rw',
+// measured on the live database as 3 math and 23 rw sections.
+//
+// The owner's decision, asked and answered directly: a math mentor edits Math
+// only, an english mentor edits Reading only. Same shape as
+// requireCourseAccess in courses-admin.ts, which already scopes mentors on
+// courses - past papers were simply the place it had not been applied.
+//
+// mentorSubject() speaks in course subjects ('math' | 'english') and sections
+// are stored as ('math' | 'rw'), so the one mapping lives here rather than
+// being re-derived by each caller.
+async function requireSectionAccess(sectionId: string): Promise<void> {
+  const { role } = await requireRole(["developer", "owner", "math_mentor", "english_mentor"]);
+  const subject = mentorSubject(role);
+  // Developer and Owner are unrestricted, exactly as on courses.
+  if (!subject) return;
+
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("past_paper_sections")
+    .select("section")
+    .eq("id", sectionId)
+    .maybeSingle();
+  if (error) throw error;
+  // Fails closed: a section id that resolves to nothing is refused rather
+  // than allowed through on the grounds that there is nothing to protect.
+  if (!data) throw new Error("That past-paper section does not exist.");
+
+  const allowed = subject === "math" ? "math" : "rw";
+  if (data.section !== allowed) {
+    const label = allowed === "math" ? "Math" : "Reading";
+    throw new Error(`${ROLE_LABELS[role]} can only edit ${label} past-paper questions.`);
+  }
+}
 
 export type AdminPastPaperQuestion = {
   id: string;
@@ -228,8 +273,10 @@ function readChoicesFromForm(formData: FormData): PastPaperChoice[] | null {
 }
 
 export async function savePastPaperQuestion(formData: FormData): Promise<void> {
-  await requireStaffAdmin();
   const sectionId = String(formData.get("sectionId") ?? "");
+  // Before the field checks below, so a mentor probing another section is
+  // refused on authorization rather than told which fields it wanted.
+  await requireSectionAccess(sectionId);
   const position = Number(formData.get("position"));
   const stemHtml = String(formData.get("stemHtml") ?? "").trim();
   const correctAnswer = String(formData.get("correctAnswer") ?? "").trim();
@@ -265,7 +312,7 @@ export async function savePastPaperQuestion(formData: FormData): Promise<void> {
 }
 
 export async function deletePastPaperQuestion(id: string, sectionId: string): Promise<void> {
-  await requireStaffAdmin();
+  await requireSectionAccess(sectionId);
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("past_paper_questions").delete().eq("id", id);
   if (error) throw error;
