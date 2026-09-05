@@ -187,6 +187,7 @@ export function Sidebar({
         <Link
           href="/app/profile"
           title={`${profileName} · ${roleLabel}`}
+          aria-current={pathname === "/app/profile" ? "page" : undefined}
           className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[2px] px-2 transition-colors ${
             collapsed ? "justify-center" : ""
           } ${pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"}`}
@@ -206,6 +207,7 @@ export function Sidebar({
             href="/app/settings"
             aria-label="Settings"
             title="Settings"
+            aria-current={pathname === "/app/settings" ? "page" : undefined}
             className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] transition-colors ${
               pathname === "/app/settings" ? "bg-canvas text-text" : "text-text-3 hover:bg-canvas hover:text-text"
             }`}
@@ -293,8 +295,13 @@ function SidebarLink({
       </button>
     );
   }
+  // aria-current is the machine-readable half of `active`. The bg-canvas /
+  // text-text pairing above is the visual half, and it was the ONLY half: a
+  // screen reader walking this list heard nine identical links with no way to
+  // tell which page it was already on. Left undefined, not false, when
+  // inactive - aria-current="false" is valid but reads as noise.
   return (
-    <Link href={item.href!} title={item.label} className={className}>
+    <Link href={item.href!} title={item.label} className={className} aria-current={active ? "page" : undefined}>
       {content}
     </Link>
   );

@@ -89,6 +89,10 @@ function Flip({
             ? "Showing definition. Tap to show word."
             : "Showing word. Tap to reveal definition."
         }
+        // The 500ms flip is switched off under prefers-reduced-motion by the
+        // .transition-transform rule in globals.css; the rotateY below is an
+        // inline style, not part of the transition, so a reduced-motion
+        // student still gets the other side of the card - instantly.
         className="relative h-64 w-full cursor-pointer [transform-style:preserve-3d] transition-transform duration-500"
         style={{ transform: flipped ? "rotateY(180deg)" : undefined }}
       >
@@ -124,8 +128,12 @@ function Flip({
           className="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-y-auto rounded-control border border-divider bg-surface p-6 text-center [backface-visibility:hidden]"
           style={{ transform: "rotateY(180deg)" }}
         >
-          <p className="text-text">{word.definition}</p>
-          {word.example && <p className="text-sm italic text-text-2">{word.example}</p>}
+          {/* break-words: the definition and example are the student's own
+              typing (or pasted from a dictionary), and one long unbroken
+              token - a URL, a run of hyphen-less characters - would otherwise
+              push the back of a 375px card wider than the card. */}
+          <p className="break-words text-text">{word.definition}</p>
+          {word.example && <p className="break-words text-sm italic text-text-2">{word.example}</p>}
           {speechSupported && (
             <button
               type="button"

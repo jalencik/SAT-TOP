@@ -108,10 +108,12 @@ export function WordCard({ word }: { word: VocabularyWord }) {
               No meaning yet — add one so you can practise it.
             </p>
           ) : (
-            <p className="mt-1 text-sm text-text-2">{word.definition}</p>
+            // break-words on both: the student typed these, and one long
+            // unbroken token would otherwise stretch the card past 375px.
+            <p className="mt-1 break-words text-sm text-text-2">{word.definition}</p>
           )}
           {word.example && (
-            <p className="mt-1 text-sm text-text-3 italic">&ldquo;{word.example}&rdquo;</p>
+            <p className="mt-1 break-words text-sm text-text-3 italic">&ldquo;{word.example}&rdquo;</p>
           )}
         </div>
         <div className="flex shrink-0 gap-1">

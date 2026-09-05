@@ -1,21 +1,30 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getAccountsSummary, listBugReports } from "@/lib/admin";
 import { countUnreadThreadsForStaff, listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
 import { getCommunityAdminSummary } from "@/lib/community";
 import { syncCurrentProfile } from "@/lib/profile";
-import { isAdminLevel, mentorSubject } from "@/lib/roles";
+import { isAdminLevel, isStaffRole, mentorSubject } from "@/lib/roles";
 import { listPastPapersAdmin } from "@/lib/past-papers-admin";
 import { listMocksAdmin } from "@/lib/mocks-admin";
 
-// Every staff role lands here with the same dashboard - the /app/admin
-// layout already turned students away. The only two differences for Math
-// Mentor / English Mentor: no "Landing page" card (site content stays
-// Developer/Owner only, see site-content-admin.ts) and the Video courses
-// card is scoped to their own subject (mentorSubject), matching the same
-// scoping /app/admin/courses itself enforces server-side.
+// Every staff role lands here with the same dashboard. The /app/admin layout
+// turns students away with notFound(), and that is still what a student
+// SEES - but Next renders a layout and its page in parallel, not layout
+// first, so this page's data reads ran for every student who typed /app/admin
+// into the address bar, and listAllThreads() (which re-checks the role
+// itself) threw "Access denied" into the server log each time. The guard
+// below is the same one every other admin page carries, placed before the
+// reads so a student probe costs nothing and logs nothing.
+// The only two differences for Math Mentor / English Mentor: no "Landing
+// page" card (site content stays Developer/Owner only, see
+// site-content-admin.ts) and the Video courses card is scoped to their own
+// subject (mentorSubject), matching the same scoping /app/admin/courses
+// itself enforces server-side.
 export default async function AdminOverviewPage() {
   const profile = await syncCurrentProfile();
+  if (!isStaffRole(profile.role)) notFound();
   const admin = isAdminLevel(profile.role);
   const subject = mentorSubject(profile.role);
 

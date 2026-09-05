@@ -13,226 +13,262 @@ const base = {
   strokeLinejoin: "round" as const,
 };
 
-export function HomeIcon(props: SVGProps<SVGSVGElement>) {
+// `title` names the glyph when it stands alone. SVGProps has no title of its
+// own (that lives on HTMLAttributes), which is why it is declared here.
+type IconProps = SVGProps<SVGSVGElement> & { title?: string };
+
+// Every icon below renders through this, and it decides one thing: whether
+// the svg is part of the accessible tree. An outline glyph sitting next to
+// its own label ("Home", "Mocks", "Mark for review") is decoration, and an
+// unlabelled inline svg is not silent - VoiceOver and TalkBack read it as
+// "image" or "group", so a screen reader user tabbing the sidebar heard
+// "image, Home, image, Question Bank..." down the whole list. Of the ~49 call
+// sites only a handful passed aria-hidden themselves. So the default is
+// hidden, and an icon becomes an image only when the caller names it - with
+// `title` (rendered as the svg's own <title>, the way SVG expects), or with
+// aria-label / aria-labelledby. Same contract as MountainMark on the landing
+// page: role="img" when named, role="presentation" plus aria-hidden when not.
+// A caller's own props spread last, so an explicit aria-hidden="true" at a
+// call site still wins.
+// Nothing in the app loses its name to this: every button whose only content
+// is one of these icons already carries an aria-label (checked at the time of
+// writing: Sidebar's Settings/collapse, ThemeToggle, ExamTopBar's back and
+// mark, ExamActionBar's previous and vocab, PastPaperRunner's report).
+function Icon({ title, children, ...props }: IconProps) {
+  const labelled = Boolean(title || props["aria-label"] || props["aria-labelledby"]);
   return (
-    <svg {...base} {...props}>
+    <svg
+      {...base}
+      role={labelled ? "img" : "presentation"}
+      aria-hidden={labelled ? undefined : true}
+      {...props}
+    >
+      {title && <title>{title}</title>}
+      {children}
+    </svg>
+  );
+}
+
+export function HomeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
       <path d="M3 11.5 12 4l9 7.5" />
       <path d="M5.5 10v9a1 1 0 0 0 1 1H9a1 1 0 0 0 1-1v-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v4a1 1 0 0 0 1 1h2.5a1 1 0 0 0 1-1v-9" />
-    </svg>
+    </Icon>
   );
 }
 
-export function FlameIcon(props: SVGProps<SVGSVGElement>) {
+export function FlameIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M12 3c.6 3.2 2.4 4.3 3.9 6a7 7 0 1 1-11.2 5.6c0-2.6 1.3-4.3 2.8-5.8.4 1 1 1.7 1.9 2.1C9.2 8 10 5.4 12 3Z" />
-    </svg>
+    </Icon>
   );
 }
 
-export function SettingsIcon(props: SVGProps<SVGSVGElement>) {
+export function SettingsIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <circle cx="12" cy="12" r="3.25" />
       <path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-1 1.47V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 9 4.6a1.6 1.6 0 0 0 1-1.47V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9v.09a1.6 1.6 0 0 0 1.47 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" />
-    </svg>
+    </Icon>
   );
 }
 
-export function SunIcon(props: SVGProps<SVGSVGElement>) {
+export function SunIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <circle cx="12" cy="12" r="4" />
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </svg>
+    </Icon>
   );
 }
 
-export function MoonIcon(props: SVGProps<SVGSVGElement>) {
+export function MoonIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
-    </svg>
+    </Icon>
   );
 }
 
-export function ListIcon(props: SVGProps<SVGSVGElement>) {
+export function ListIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M4 6h16M4 12h16M4 18h16" />
-    </svg>
+    </Icon>
   );
 }
 
-export function ArrowLeftIcon(props: SVGProps<SVGSVGElement>) {
+export function ArrowLeftIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M19 12H5M11 18l-6-6 6-6" />
-    </svg>
+    </Icon>
   );
 }
 
-export function TargetIcon(props: SVGProps<SVGSVGElement>) {
+export function TargetIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <circle cx="12" cy="12" r="8.5" />
       <circle cx="12" cy="12" r="4.5" />
       <circle cx="12" cy="12" r="1" fill="currentColor" />
-    </svg>
+    </Icon>
   );
 }
 
-export function BookIcon(props: SVGProps<SVGSVGElement>) {
+export function BookIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H12v16H5.5A1.5 1.5 0 0 1 4 18.5v-13Z" />
       <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H12v16h6.5a1.5 1.5 0 0 0 1.5-1.5v-13Z" />
-    </svg>
+    </Icon>
   );
 }
 
-export function TimerIcon(props: SVGProps<SVGSVGElement>) {
+export function TimerIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <circle cx="12" cy="13" r="8" />
       <path d="M12 9v4l3 2" />
       <path d="M9 2h6M12 2v3" />
-    </svg>
+    </Icon>
   );
 }
 
-export function PastPapersIcon(props: SVGProps<SVGSVGElement>) {
+export function PastPapersIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
       <path d="M9 12h6M9 16h6" />
-    </svg>
+    </Icon>
   );
 }
 
-export function CoursesIcon(props: SVGProps<SVGSVGElement>) {
+export function CoursesIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M12 4 2 8l10 4 10-4-10-4Z" />
       <path d="M6 10.5V16c0 1.1 2.7 2.5 6 2.5s6-1.4 6-2.5v-5.5" />
-    </svg>
+    </Icon>
   );
 }
 
-export function VocabIcon(props: SVGProps<SVGSVGElement>) {
+export function VocabIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M4 4.8c2-.9 5-.9 8 0 3-.9 6-.9 8 0v13.4c-2-.9-5-.9-8 0-3-.9-6-.9-8 0V4.8Z" />
       <path d="M12 4.8v13.4" />
-    </svg>
+    </Icon>
   );
 }
 
-export function SavedIcon(props: SVGProps<SVGSVGElement>) {
+export function SavedIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4-7 4V4.5a1 1 0 0 1 1-1Z" />
-    </svg>
+    </Icon>
   );
 }
 
-export function MistakesIcon(props: SVGProps<SVGSVGElement>) {
+export function MistakesIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M12 3 2 20h20L12 3Z" />
       <path d="M12 10v4M12 17h.01" />
-    </svg>
+    </Icon>
   );
 }
 
-export function PerformanceIcon(props: SVGProps<SVGSVGElement>) {
+export function PerformanceIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M4 21V13M11 21V8M18 21V4" />
       <path d="M2.5 21h19" />
-    </svg>
+    </Icon>
   );
 }
 
-export function BugIcon(props: SVGProps<SVGSVGElement>) {
+export function BugIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <rect x="8" y="8" width="8" height="10" rx="4" />
       <path d="M9 8V6a3 3 0 0 1 6 0v2M4 12h4M16 12h4M5 8l3 2M19 8l-3 2M5 18l3-2M19 18l-3-2M12 18v3" />
-    </svg>
+    </Icon>
   );
 }
 
-export function MessageIcon(props: SVGProps<SVGSVGElement>) {
+export function MessageIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10A1.5 1.5 0 0 1 18.5 17H9l-5 4V5.5Z" />
-    </svg>
+    </Icon>
   );
 }
 
-export function ShieldIcon(props: SVGProps<SVGSVGElement>) {
+export function ShieldIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z" />
-    </svg>
+    </Icon>
   );
 }
 
-export function ProfileIcon(props: SVGProps<SVGSVGElement>) {
+export function ProfileIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <circle cx="12" cy="8" r="3.5" />
       <path d="M4.5 20c1.5-4 5-5.5 7.5-5.5s6 1.5 7.5 5.5" />
-    </svg>
+    </Icon>
   );
 }
 
 // Two-person silhouette - distinct from the single-speech-bubble MessageIcon
 // (1:1 support threads) and single-person ProfileIcon, since Community is
 // the one nav item that means "everyone, in one room."
-export function CommunityIcon(props: SVGProps<SVGSVGElement>) {
+export function CommunityIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <circle cx="9" cy="9" r="3.2" />
       <path d="M3.2 19.4c1.1-3.4 3.5-5 5.8-5s4.7 1.6 5.8 5" />
       <path d="M14.8 5.3a3 3 0 0 1 0 5.9" />
       <path d="M16.6 14.6c1.8.6 3 2.1 3.6 4.6" />
-    </svg>
+    </Icon>
   );
 }
 
-export function ChevronsLeftIcon(props: SVGProps<SVGSVGElement>) {
+export function ChevronsLeftIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M11 17 6 12l5-5M18 17l-5-5 5-5" />
-    </svg>
+    </Icon>
   );
 }
 
-export function InstagramIcon(props: SVGProps<SVGSVGElement>) {
+export function InstagramIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
       <circle cx="12" cy="12" r="4" />
       <circle cx="16.8" cy="7.2" r="0.6" fill="currentColor" stroke="none" />
-    </svg>
+    </Icon>
   );
 }
 
-export function TelegramIcon(props: SVGProps<SVGSVGElement>) {
+export function TelegramIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M20.5 4 3 11.2l5.3 1.9M20.5 4 17 20l-8.7-6.9M20.5 4 8.3 13.1v5.3l2.8-3" />
-    </svg>
+    </Icon>
   );
 }
 
-export function CheckIcon(props: SVGProps<SVGSVGElement>) {
+export function CheckIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M5 12.5 9.5 17 19 7" />
-    </svg>
+    </Icon>
   );
 }
 
@@ -240,21 +276,21 @@ export function CheckIcon(props: SVGProps<SVGSVGElement>) {
 // specifically - his words, "to show the symbol of leaving" - so this is a
 // door panel with its handle plus an arrow going out through the opening,
 // rather than the plain arrow the app already uses for "back".
-export function DoorIcon(props: SVGProps<SVGSVGElement>) {
+export function DoorIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="M12.5 21H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6.5" />
       <circle cx="10.5" cy="12" r="0.9" fill="currentColor" stroke="none" />
       <path d="M15 12h6M18 9l3 3-3 3" />
-    </svg>
+    </Icon>
   );
 }
 
-export function MountainIcon(props: SVGProps<SVGSVGElement>) {
+export function MountainIcon(props: IconProps) {
   return (
-    <svg {...base} {...props}>
+    <Icon {...props}>
       <path d="m3 19 6.5-11L13 13l2-3 6 9H3Z" />
       <circle cx="17" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
-    </svg>
+    </Icon>
   );
 }

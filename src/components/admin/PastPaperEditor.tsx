@@ -504,13 +504,27 @@ function QuestionForm({
           <div className="mt-1 flex flex-col gap-2">
             {choices.map((choice, i) => (
               <div key={i} className="flex gap-2">
+                {/* A placeholder is not a label: it vanishes the moment the
+                    field has a value, and a screen reader on a filled-in row
+                    heard two unnamed edit fields. The visible "Choices" text
+                    above stays as the group's heading; these are per-field,
+                    visually hidden, and keyed the same way the other ids in
+                    this form are (question id, or "new"). */}
+                <label className="sr-only" htmlFor={`choice-label-${question?.id ?? "new"}-${i}`}>
+                  Choice {i + 1} letter
+                </label>
                 <input
+                  id={`choice-label-${question?.id ?? "new"}-${i}`}
                   name="choiceLabel"
                   defaultValue={choice.label}
                   placeholder="A"
                   className={`${FIELD} w-14 shrink-0`}
                 />
+                <label className="sr-only" htmlFor={`choice-html-${question?.id ?? "new"}-${i}`}>
+                  Choice {i + 1} HTML
+                </label>
                 <input
+                  id={`choice-html-${question?.id ?? "new"}-${i}`}
                   name="choiceHtml"
                   defaultValue={choice.html}
                   placeholder="<p>...</p>"

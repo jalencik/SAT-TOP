@@ -243,11 +243,12 @@ function ActivateCard({
             <p className="text-sm text-text-3">{checkState.result.message}</p>
           )}
           <p className="mt-3 text-sm text-text-2">Definition</p>
-          <p className="text-text">{card.definition}</p>
+          {/* break-words: these came from the student's own word list. */}
+          <p className="break-words text-text">{card.definition}</p>
           {card.example && (
             <>
               <p className="mt-2 text-sm text-text-2">Example</p>
-              <p className="text-text">{card.example}</p>
+              <p className="break-words text-text">{card.example}</p>
             </>
           )}
         </div>
