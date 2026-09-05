@@ -99,6 +99,11 @@ export type ExamState = {
   // running module is never interrupted by it, and a finished attempt's
   // results are never withheld by it.
   withdrawn: boolean;
+  // Focus-mode strikes already charged against the LIVE module, read from the
+  // server. This is what makes a reload cost a student their strikes instead
+  // of clearing them: the browser renders this number, it does not own it.
+  // Zero when no module is live.
+  strikeCount: number;
 };
 
 export type SaveResult = { saved: boolean; reason?: "module_closed" | "not_in_module" };
@@ -175,6 +180,9 @@ type SessionModuleRow = {
   submitted_at: string | null;
   raw_score: number | null;
   ended_by: "student" | "timeout" | "violation" | null;
+  // Focus-mode strikes charged against this module, counted on the server.
+  // See migration 20260906140000 for why the browser cannot own this number.
+  violation_count: number;
 };
 
 const SESSION_COLUMNS = "id, user_id, mock_id, started_at, expires_at, current_module_id, status";
@@ -224,7 +232,7 @@ async function moduleQuestionIds(supabase: Supa, moduleId: string): Promise<stri
 async function readSessionModules(supabase: Supa, sessionId: string): Promise<SessionModuleRow[]> {
   const { data, error } = await supabase
     .from("mock_session_modules")
-    .select("seq, mock_module_id, submitted_at, raw_score, ended_by")
+    .select("seq, mock_module_id, submitted_at, raw_score, ended_by, violation_count")
     .eq("session_id", sessionId)
     .order("seq");
   if (error) throw error;
@@ -727,6 +735,11 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
     finished,
     scoreEstimate,
     withdrawn,
+    // From the live module's own row, so a reload, a second tab and a
+    // reopened browser all see the same number the server has.
+    strikeCount: liveModuleId
+      ? (sessionModules.find((m) => m.mock_module_id === liveModuleId)?.violation_count ?? 0)
+      : 0,
   };
 }
 
@@ -1034,6 +1047,43 @@ export async function submitCurrentModule(sessionId: string, expectedSeq?: numbe
 // module back as still "live" with time remaining. Before this function
 // existed, a strike-out only ever set component-local React state, so
 // reloading the page fully undid it while the timer kept running.
+/**
+ * Charges one focus-mode strike against the module the browser is showing and
+ * returns the server's new total.
+ *
+ * THIS IS WHERE THE THREE-STRIKE RULE ACTUALLY LIVES NOW. It used to live in a
+ * React ref, which meant the count died on reload: a student on their second
+ * strike pressed F5 and was back to zero, forever. Only the third strike ever
+ * reached the server, so the rule bound nobody who thought to refresh.
+ *
+ * The increment is a single UPDATE inside mock_charge_violation (migration
+ * 20260906140000), so two tabs - or one tab retrying after a dropped
+ * connection - cannot both read 1 and both write 2. The same statement does
+ * the ownership and liveness checks, closing the window between "is this the
+ * live module" and "charge it".
+ *
+ * Returns null when the charge did not apply: not the caller's session, not
+ * the live module, or already submitted. All three mean this browser is out of
+ * date rather than that something failed, so the caller refreshes instead of
+ * showing an error. Terminating at the limit stays where it was - the caller
+ * calls terminateModuleForViolations, which is race-safe on its own.
+ */
+export async function recordViolation(
+  sessionId: string,
+  expectedSeq: number
+): Promise<{ count: number } | null> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("mock_charge_violation", {
+    p_session_id: sessionId,
+    p_user_id: userId,
+    p_seq: expectedSeq,
+  });
+  if (error) throw error;
+  const row = ((data ?? []) as { violation_count: number }[])[0];
+  return row ? { count: Number(row.violation_count) } : null;
+}
+
 export async function terminateModuleForViolations(sessionId: string, expectedSeq?: number): Promise<ExamState> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();

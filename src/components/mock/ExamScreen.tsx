@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   getExamState,
   startCurrentModule,
+  recordViolation,
   submitCurrentModule,
   terminateModuleForViolations,
   type ExamState,
@@ -26,7 +27,7 @@ import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/An
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { useDialog } from "@/components/app/useDialog";
-import { INTERRUPTION_GRACE_MS, createStrikeTracker } from "@/lib/strike-policy";
+import { INTERRUPTION_GRACE_MS, STRIKE_LIMIT, createStrikeTracker } from "@/lib/strike-policy";
 import { ExamResults } from "@/components/mock/ExamResults";
 import {
   getMockAnnotations,
@@ -196,7 +197,11 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // "already fullscreen" from "asking right now" - which is why two overlapping
   // requests were being issued on every module start.
   const fsPendingRef = useRef(false);
-  const [strikeCount, setStrikeCount] = useState(0);
+  // Seeded from the server, not from zero. This one initialiser is what makes
+  // a reload keep a student's strikes: getExamState reads violation_count off
+  // the live module's row, so reopening the tab, opening a second one, or
+  // coming back after a crash all show the count the server holds.
+  const [strikeCount, setStrikeCount] = useState(initialState.strikeCount);
   const [strikeWarningVisible, setStrikeWarningVisible] = useState(false);
   // True from the instant the 3rd interruption is detected, forever after -
   // nothing ever sets this back to false. See registerDeparture for what it
@@ -266,7 +271,18 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
 
   const resync = useCallback(() => {
     getExamState(state.sessionId)
-      .then(setState)
+      .then((fresh) => {
+        setState(fresh);
+        // Strikes reconcile here too, which is how a second tab's strike
+        // reaches this one. Math.max, not assignment: violation_count only
+        // ever grows, and a resync that started BEFORE a charge landed would
+        // otherwise return the older number and undo it on screen.
+        setStrikeCount((current) => Math.max(current, fresh.strikeCount));
+        // Another tab may have taken the third strike. The server has already
+        // closed the module in that case; this tab should stop pretending it
+        // is live rather than let the student keep answering into nothing.
+        if (fresh.strikeCount >= STRIKE_LIMIT) setTerminated(true);
+      })
       .catch(() => {
         // Offline. The countdown keeps running from the last known anchor and
         // the next successful resync corrects any drift.
@@ -477,31 +493,53 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // need it - the return event, the grace timer, and the fullscreen handler -
   // and the consequences (React state, the server call) belong in exactly one
   // place while the RULE belongs in strike-policy.ts.
+  // Charges a strike ON THE SERVER and acts on the number the server returns.
+  //
+  // The tracker decides WHETHER a departure counts - that is the five-second
+  // grace, and it is pure and tested. It does NOT decide how many. That number
+  // lives on mock_session_modules.violation_count, because a count kept in a
+  // React ref died on reload: a student on their second strike pressed F5 and
+  // was back to zero, forever, and the rule bound nobody who thought to try.
+  //
+  // recordViolation returns null when the charge did not apply - not this
+  // student's session, not the live module, already submitted. That is a stale
+  // browser rather than a failure, so nothing is shown and the next resync
+  // corrects the screen.
   const applyStrikeOutcome = useCallback(
     (outcome: { strike: boolean; count: number; terminate: boolean }) => {
       if (!outcome.strike) return;
-      setStrikeCount(outcome.count);
-      if (!outcome.terminate) {
-        // Owed, not shown. A strike can be charged while the student is still
-        // in another app (the grace timer fires there), and a warning painted
-        // on a screen nobody is looking at is a warning nobody reads - the
-        // same reasoning useFocusMode's bannerVisible has always used.
-        // acknowledgeReturn pays this on the way back.
-        pendingWarningRef.current = true;
-        return;
-      }
-      setTerminated(true);
-      // Scoped to this tab's module for the same reason as Submit above: a
-      // stale tab's third strike must not terminate a module it never showed.
-      void terminateModuleForViolations(state.sessionId, liveModuleSeq).catch(() => {
-        // Best effort - if this specific call fails (a network blip at the
-        // exact terminating moment), the module stays "in_progress" on the
-        // server and could in principle still be resumed. There is no queue
-        // to retry into here (unlike exam-autosave.ts's answer writes) since
-        // there is nothing to retry FROM once the component believes it is
-        // terminated; accepted as a narrow residual risk rather than added
-        // complexity for an edge case this rare.
-      });
+      if (liveModuleSeq === undefined) return;
+      void recordViolation(state.sessionId, liveModuleSeq)
+        .then((result) => {
+          if (!result) return;
+          setStrikeCount(result.count);
+          if (result.count < STRIKE_LIMIT) {
+            // Owed, not shown. A strike can be charged while the student is
+            // still in another app (the grace timer fires there), and a
+            // warning painted on a screen nobody is looking at is a warning
+            // nobody reads - the same reasoning useFocusMode's bannerVisible
+            // has always used. acknowledgeReturn pays this on the way back.
+            pendingWarningRef.current = true;
+            return;
+          }
+          setTerminated(true);
+          // Scoped to this tab's module for the same reason as Submit above: a
+          // stale tab's third strike must not terminate a module it never
+          // showed.
+          void terminateModuleForViolations(state.sessionId, liveModuleSeq).catch(() => {
+            // Best effort - if this specific call fails (a network blip at the
+            // exact terminating moment), the module stays "in_progress" on the
+            // server. Unlike before, the COUNT is already durable by this
+            // point, so the next load sees three strikes and terminates then;
+            // the student cannot refresh their way out of it.
+          });
+        })
+        .catch(() => {
+          // The strike could not be recorded - offline, or the server refused.
+          // Deliberately silent and deliberately NOT counted locally: an
+          // invented local count is exactly the thing this change removes. The
+          // next successful charge, or the next resync, re-establishes truth.
+        });
     },
     [state.sessionId, liveModuleSeq]
   );

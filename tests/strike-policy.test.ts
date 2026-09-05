@@ -1,5 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   INTERRUPTION_GRACE_MS,
   createStrikeTracker,
@@ -158,5 +160,54 @@ describe("the grace window itself", () => {
     // Named so a future change is a deliberate one. A student cannot read a
     // question, look something up and return inside this.
     assert.ok(INTERRUPTION_GRACE_MS >= 3000 && INTERRUPTION_GRACE_MS <= 8000);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Server authority over the COUNT
+// ---------------------------------------------------------------------------
+// The tracker above decides WHETHER a departure counts. It deliberately does
+// not decide how many, because a count kept in the browser died on reload -
+// a student on their second strike pressed F5 and was back to zero, and the
+// three-strike rule bound nobody who thought to try it.
+//
+// These are source-text assertions rather than imports: ExamScreen is a client
+// component and cannot be imported under the react-server test condition (see
+// tests/seo.test.ts for the same pattern). They exist to stop the count
+// quietly moving back into the browser.
+describe("the strike COUNT is the server's, not the browser's", () => {
+  const read = (p: string) =>
+    readFileSync(path.join(path.resolve(__dirname, ".."), p), "utf8");
+  const strip = (src: string) =>
+    src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+  test("ExamScreen seeds the count from the server, never from zero", () => {
+    const src = strip(read("src/components/mock/ExamScreen.tsx"));
+    assert.match(src, /useState\(initialState\.strikeCount\)/);
+    assert.doesNotMatch(src, /const \[strikeCount, setStrikeCount\] = useState\(0\)/);
+  });
+
+  test("a real departure charges the server rather than incrementing locally", () => {
+    const src = strip(read("src/components/mock/ExamScreen.tsx"));
+    assert.match(src, /recordViolation\(state\.sessionId, liveModuleSeq\)/);
+    // The old code did `strikeCountRef.current += 1`. Nothing may increment a
+    // local counter again.
+    assert.doesNotMatch(src, /strikeCountRef/);
+    assert.doesNotMatch(src, /setStrikeCount\(\s*strikeCount\s*\+\s*1\s*\)/);
+  });
+
+  test("ExamState carries the count, so every load and resync re-establishes it", () => {
+    const src = strip(read("src/lib/mock-session.ts"));
+    assert.match(src, /strikeCount:\s*number;/);
+    assert.match(src, /violation_count/);
+    // The increment must go through the atomic function, not a read-then-write.
+    assert.match(src, /rpc\("mock_charge_violation"/);
+  });
+
+  test("the charge is scoped to the module the browser is showing", () => {
+    // A stale tab must not charge a strike against a module it never displayed
+    // - the same rule submit and terminate already follow.
+    const src = strip(read("src/lib/mock-session.ts"));
+    assert.match(src, /p_seq:\s*expectedSeq/);
   });
 });
