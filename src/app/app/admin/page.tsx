@@ -4,6 +4,7 @@ import { getAccountsSummary, listBugReports } from "@/lib/admin";
 import { countUnreadThreadsForStaff, listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
 import { getCommunityAdminSummary } from "@/lib/community";
+import { countUnresolvedClientErrors } from "@/lib/client-errors";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isAdminLevel, isStaffRole, mentorSubject } from "@/lib/roles";
 import { listPastPapersAdmin } from "@/lib/past-papers-admin";
@@ -30,7 +31,17 @@ export default async function AdminOverviewPage() {
 
   // Three counts from SQL, not the whole roster: see listAccounts in admin.ts
   // for why fetching every profile on the admin home page stopped being viable.
-  const [accounts, reports, threads, unreadThreads, courses, pastPapers, mocks, community] = await Promise.all([
+  const [
+    accounts,
+    reports,
+    threads,
+    unreadThreads,
+    courses,
+    pastPapers,
+    mocks,
+    community,
+    clientErrors,
+  ] = await Promise.all([
     getAccountsSummary(),
     listBugReports(),
     listAllThreads(),
@@ -39,6 +50,7 @@ export default async function AdminOverviewPage() {
     listPastPapersAdmin(),
     listMocksAdmin(),
     getCommunityAdminSummary(),
+    countUnresolvedClientErrors(),
   ]);
   const pastPaperQuestionCount = pastPapers.reduce(
     (sum, p) => sum + p.sections.reduce((s, sec) => s + sec.questions.length, 0),
@@ -131,6 +143,14 @@ export default async function AdminOverviewPage() {
         />
         <Card
           index={7}
+          href="/app/admin/errors"
+          title="Errors"
+          value={clientErrors}
+          note={clientErrors === 0 ? "nothing outstanding" : "pages that failed"}
+          highlight={clientErrors > 0}
+        />
+        <Card
+          index={8}
           href="/app/admin/vocabulary"
           title="Vocabulary"
           value="—"

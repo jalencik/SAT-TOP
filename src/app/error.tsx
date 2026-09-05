@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { MountainMark } from "@/components/landing/MountainMark";
+import { reportClientError } from "@/lib/client-errors";
 
 // The outermost catchable boundary. Two things reach it that src/app/app/
 // error.tsx cannot catch, and both are real:
@@ -26,6 +27,18 @@ export default function RootError({
 }) {
   useEffect(() => {
     console.error("Root route error:", error);
+    // Also record it where the owner can see it. Until this existed, the only
+    // way he learned a page was broken was if the student who hit it happened
+    // to fill in a bug report - and most people just close the tab.
+    //
+    // void, and reportClientError never throws: the student is already looking
+    // at an error screen and the one thing this must not do is make it worse.
+    void reportClientError({
+      path: window.location.pathname,
+      message: error.message,
+      digest: error.digest,
+      boundary: "root",
+    });
   }, [error]);
 
   return (

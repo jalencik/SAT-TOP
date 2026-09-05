@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/client-errors";
 import Link from "next/link";
 
 // The boundary ABOVE the root layout. src/app/error.tsx catches everything
@@ -33,6 +34,15 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error("Root layout error:", error);
+    // The most serious of the three boundaries - this one replaces the whole
+    // document, so the student sees nothing of the site at all. Worth knowing
+    // about above any other error. reportClientError never throws.
+    void reportClientError({
+      path: window.location.pathname,
+      message: error.message,
+      digest: error.digest,
+      boundary: "global",
+    });
   }, [error]);
 
   return (

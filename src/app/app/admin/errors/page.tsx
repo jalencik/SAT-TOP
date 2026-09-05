@@ -1,0 +1,138 @@
+import { notFound } from "next/navigation";
+import { listClientErrors } from "@/lib/client-errors";
+import { syncCurrentProfile } from "@/lib/profile";
+import { isStaffRole } from "@/lib/roles";
+import { ResolveErrorButton } from "@/components/admin/ResolveErrorButton";
+import { BackLink } from "@/components/app/BackLink";
+
+// What actually broke for a student, without waiting for one of them to write
+// a bug report about it. See src/lib/client-errors.ts and the migration for
+// why recording this is not the analytics CLAUDE.md forbids.
+//
+// Same guard as every other admin sub-page: the layout turns students away,
+// but a page must not rely on that alone (Next renders layout and page in
+// parallel). All four staff roles reach this - a broken page is not
+// subject-scoped.
+
+const BOUNDARY_LABEL: Record<string, string> = {
+  global: "Whole page",
+  root: "Public page",
+  app: "Signed-in app",
+};
+
+// The global boundary means the student saw nothing of the site at all, so it
+// is the one worth colouring.
+const BOUNDARY_COLOR: Record<string, string> = {
+  global: "text-red",
+  root: "text-orange",
+  app: "text-text-3",
+};
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export default async function AdminClientErrorsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ all?: string | string[] }>;
+}) {
+  const profile = await syncCurrentProfile();
+  if (!isStaffRole(profile.role)) notFound();
+
+  const params = await searchParams;
+  const includeResolved = (Array.isArray(params.all) ? params.all[0] : params.all) === "1";
+  const errors = await listClientErrors({ includeResolved });
+
+  // Same path failing repeatedly is one problem, not twenty. Grouping is what
+  // turns this list from noise into something the owner can act on.
+  const byPath = new Map<string, typeof errors>();
+  for (const e of errors) {
+    const list = byPath.get(e.path) ?? [];
+    list.push(e);
+    byPath.set(e.path, list);
+  }
+  const groups = [...byPath.entries()].sort((a, b) => b[1].length - a[1].length);
+
+  return (
+    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+      <BackLink href="/app/admin" label="Admin" />
+      <h1 className="mt-3 font-heading text-2xl text-text">Errors</h1>
+      <p className="mt-1 text-text-2">
+        Pages that failed for a student. Recorded automatically - nobody has to report them.
+      </p>
+      <p className="mt-3 text-sm">
+        <a
+          href={includeResolved ? "/app/admin/errors" : "/app/admin/errors?all=1"}
+          className="text-blue underline"
+        >
+          {includeResolved ? "Show unresolved only" : "Show resolved too"}
+        </a>
+      </p>
+
+      {errors.length === 0 ? (
+        <p className="mt-8 rounded-[2px] border border-divider bg-surface p-5 text-text-2">
+          {includeResolved
+            ? "Nothing recorded yet."
+            : "Nothing outstanding. Every recorded error has been marked resolved."}
+        </p>
+      ) : (
+        <div className="mt-6 flex flex-col gap-6">
+          {groups.map(([path, items]) => (
+            <section key={path}>
+              <h2 className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-divider pb-1">
+                <span className="font-heading text-base break-words text-text">{path}</span>
+                <span className="shrink-0 text-sm text-text-3">
+                  {items.length} time{items.length === 1 ? "" : "s"}
+                </span>
+              </h2>
+              <ul className="mt-2 flex flex-col gap-2">
+                {items.map((e) => (
+                  <li
+                    key={e.id}
+                    className={`rounded-[2px] border bg-surface p-4 ${
+                      e.resolvedAt ? "border-divider opacity-60" : "border-divider"
+                    }`}
+                  >
+                    <p className="flex flex-wrap items-center gap-x-3 text-xs text-text-3">
+                      <span className={BOUNDARY_COLOR[e.boundary] ?? "text-text-3"}>
+                        {BOUNDARY_LABEL[e.boundary] ?? e.boundary}
+                      </span>
+                      <span>{when(e.createdAt)}</span>
+                      {e.userId ? <span>signed in</span> : <span>not signed in</span>}
+                      {e.resolvedAt && <span className="text-green">resolved</span>}
+                    </p>
+                    {/* break-words: this is an exception message, which can be
+                        one very long unbroken token. */}
+                    <p className="mt-1 text-sm break-words text-text">{e.message}</p>
+                    {e.digest && (
+                      <p className="mt-1 text-xs text-text-3">
+                        {/* The digest is what ties this to the server log line
+                            for the same failure - the most useful field here
+                            when the throw happened during a server render. */}
+                        Reference: {e.digest}
+                      </p>
+                    )}
+                    {e.userAgent && (
+                      <p className="mt-1 text-xs break-words text-text-3">{e.userAgent}</p>
+                    )}
+                    {!e.resolvedAt && (
+                      <div className="mt-2">
+                        <ResolveErrorButton id={e.id} />
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

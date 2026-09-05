@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { MountainMark } from "@/components/landing/MountainMark";
+import { reportClientError } from "@/lib/client-errors";
 
 // The signed-in app had no error boundary at all. Anything a server component
 // or a server action under /app threw - a dropped database connection, a
@@ -30,6 +31,14 @@ export default function AppError({
     // React replaces the message with a digest anyway, which is the one piece
     // worth showing, and it is shown below.
     console.error("App route error:", error);
+    // And into the database, where the owner can see it without a student
+    // having to report it. See src/lib/client-errors.ts - it never throws.
+    void reportClientError({
+      path: window.location.pathname,
+      message: error.message,
+      digest: error.digest,
+      boundary: "app",
+    });
   }, [error]);
 
   return (
