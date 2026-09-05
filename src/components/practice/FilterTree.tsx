@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DEFAULT_TIMING_MODE, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 // Type-only: erased at compile time, so importing from practice.ts (a
 // server-only module - it talks to Supabase) here is safe.
@@ -101,6 +101,17 @@ function countLabel(n: number, singular: string, plural: string): string {
 
 export function FilterTree({ section, domains }: { section: Section; domains: DomainGroup[] }) {
   const router = useRouter();
+  // The practice route sends a student here with ?notice=finished when the
+  // sid in the URL they opened is a finished or retired run - a bookmark, the
+  // Back button after a summary, a tab the browser restored. Before that
+  // redirect existed, such a URL silently started a new unfiltered, untimed
+  // 25-question run. One line, so the student knows why they are looking at
+  // filters instead of a question. Read here rather than in the section page
+  // so the notice and the Start button it points at live in the same file.
+  // (This route is dynamic - it reads the signed-in user - so useSearchParams
+  // never hits the static-prerender Suspense requirement.)
+  const searchParams = useSearchParams();
+  const showFinishedNotice = searchParams.get("notice") === "finished";
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedSkills, setSelectedSkills] = useState<Set<string>>(new Set());
   const [difficulties, setDifficulties] = useState<Set<string>>(new Set());
@@ -279,6 +290,12 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
 
   return (
     <div>
+      {showFinishedNotice && (
+        <p role="status" className="mt-6 rounded-[2px] border border-divider bg-surface px-3 py-2 text-sm text-text-2">
+          That session is finished - pick filters to start a new one.
+        </p>
+      )}
+
       <div className="mt-6 flex flex-col gap-1">
         <p className="text-sm text-text-2">
           <span className="font-medium text-text">{summaryCount.toLocaleString("en-US")}</span>{" "}
@@ -501,7 +518,17 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-14 z-30 flex items-center justify-between border-t border-divider bg-surface px-4 py-3 md:bottom-0 md:left-64">
+      {/* Pinned to the viewport, so on desktop it has to be told where the
+          sidebar ends. Sidebar.tsx is w-64 expanded and w-20 collapsed, and
+          exposes the state as nothing but that width class - no attribute,
+          no CSS variable - so the collapsed offset is keyed off the class
+          itself: the shell renders <nav> then the main column <div>, and
+          `nav.w-20 ~ div &` matches this bar only while the nav is at w-20.
+          Both offsets and the selector name the same two widths as
+          Sidebar.tsx; change one there and all three here must follow.
+          The 200ms left transition matches the sidebar's own width
+          transition, so the bar slides with it instead of jumping. */}
+      <div className="fixed inset-x-0 bottom-14 z-30 flex items-center justify-between border-t border-divider bg-surface px-4 py-3 md:bottom-0 md:left-64 md:transition-[left] md:duration-200 md:[nav.w-20~div_&]:left-20">
         <button
           type="button"
           onClick={handleClear}

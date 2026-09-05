@@ -383,9 +383,17 @@ export async function createPracticeSession(
 }
 
 // Reads a run back to resume it. Returns null for anything that is not a
-// live, owned, in-progress run - an invalid, finished, or someone-else's id
-// must fall through to starting fresh (see the practice route), never throw
-// and dead-end the page.
+// live, owned, in-progress run - an invalid, finished, or someone-else's id -
+// and never throws, so a bad id cannot dead-end the page.
+//
+// Null no longer means "start fresh". The practice route used to fall through
+// to creating a new run, which meant reloading a FINISHED session's URL
+// silently started an unfiltered, untimed 25-question set - the student
+// pressed refresh and got a different exercise than the one they were
+// looking at. The route now redirects to the section's filter screen with
+// ?notice=finished instead. Only that route's own post-create redirect ever
+// puts a sid in the URL, so a sid that does not resolve is always a stale
+// one, never a legitimate request to begin something.
 export async function getResumableSession(sessionId: string, section: Section): Promise<ActiveSession | null> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();

@@ -155,7 +155,8 @@ export function QuestionScreen({
   // marked badge - opening the navigator mid-run used to show no sign of
   // which questions had already been marked, which is the owner's report.
   const [markedMap, setMarkedMap] = useState<Record<string, boolean>>({});
-  // Whether THIS batch's checkpoint write (Endless only) landed - read by
+  // Whether THIS batch's checkpoint write landed - every question-bank
+  // session writes one now, not only Endless (see handleAdvance) - read by
   // SessionSummary below to offer a link to the Performance page. Reset per
   // batch by handleAdvance itself (it only ever sets this, never clears it
   // between questions, but a batch that never reaches the summary never
@@ -762,9 +763,10 @@ export function QuestionScreen({
       if (finishingRef.current) return;
       finishingRef.current = true;
       // Closes the row out so the next Start or Continue does not have to
-      // wait for it to be retired, and so revisiting this run's own URL
-      // later (e.g. the browser's Back button) lands on the summary instead
-      // of the last question again.
+      // wait for it to be retired. Revisiting this run's own URL afterwards
+      // (the browser's Back button, a reload) now lands on the section's
+      // filter screen with a "that session is finished" notice - see the
+      // practice route - rather than silently drawing a fresh default set.
       if (session?.id) void finishSession(session.id, session.section);
       // Endless used to skip the summary screen entirely and roll straight
       // into the next batch - see isEndless's own comment on
