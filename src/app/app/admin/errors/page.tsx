@@ -107,9 +107,20 @@ export default async function AdminClientErrorsPage({
                       {e.userId ? <span>signed in</span> : <span>not signed in</span>}
                       {e.resolvedAt && <span className="text-green">resolved</span>}
                     </p>
-                    {/* break-words: this is an exception message, which can be
-                        one very long unbroken token. */}
-                    <p className="mt-1 text-sm break-words text-text">{e.message}</p>
+                    {/* server_message when we have it. In a production build
+                        React replaces a server-render error's real text with a
+                        fixed placeholder before the browser ever sees it, so
+                        e.message is that placeholder for exactly the failures
+                        that matter most - Supabase, Clerk, any server action.
+                        instrumentation.ts captures the real one and matches it
+                        by digest. break-words because an exception message can
+                        be one very long unbroken token. */}
+                    <p className="mt-1 text-sm break-words text-text">
+                      {e.serverMessage ?? e.message}
+                    </p>
+                    {e.serverMessage && (
+                      <p className="mt-1 text-xs text-text-3">Reported by the browser as: {e.message}</p>
+                    )}
                     {e.digest && (
                       <p className="mt-1 text-xs text-text-3">
                         {/* The digest is what ties this to the server log line

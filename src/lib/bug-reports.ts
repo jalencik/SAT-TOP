@@ -121,7 +121,12 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
     return { ok: true };
   }
 
-  await sendEmail({
+  // Not awaited. The report is already stored (above), which is what the
+  // student's "sent" actually depends on - the email is a notification on top
+  // of it, as the comment further up says. Awaiting it meant a slow Resend
+  // held the student's spinner open for the full timeout while their report
+  // sat safely in the database, which is the worst of both.
+  void sendEmail({
     to: BUG_REPORT_INBOX,
     subject: `[SAT TOP · ${urgency}] Bug report from ${reporterName}`,
     text: [
@@ -134,6 +139,10 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
       "",
       "Manage reports: /app/admin/bug-reports",
     ].join("\n"),
+  }).catch((error) => {
+    // void without a catch is an unhandled rejection. The report is stored
+    // and visible in the admin panel either way; this only loses the nudge.
+    console.error("[bug-reports] notification email failed:", error);
   });
 
   return { ok: true };

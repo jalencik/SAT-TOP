@@ -36,6 +36,13 @@ export async function sendEmail({
   try {
     const response = await fetch(RESEND_ENDPOINT, {
       method: "POST",
+      // The only outbound call in this codebase that had no timeout. groq.ts,
+      // dictionary.ts and datamuse.ts all carry one; this did not, and it sat
+      // on a student-facing path - a stalled api.resend.com held the bug-report
+      // submission open until the whole serverless invocation was killed, so
+      // the student watched a spinner and never learned their report had
+      // already been saved. Eight seconds is generous for a single API POST.
+      signal: AbortSignal.timeout(8000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
