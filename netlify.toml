@@ -45,6 +45,36 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
 
+# Image caching. next.config.ts sets minimumCacheTTL=31 days, but that setting
+# only ever reached the OLD Functions-based Next image optimizer. This site
+# builds on Next.js Runtime v5.15.13 (confirmed in the Netlify build log),
+# which pipes next/image through Netlify's own Image CDN instead. Per
+# Netlify's docs, the Image CDN takes its cache lifetime from the Cache-Control
+# header on the SOURCE file, set here via netlify.toml/_headers - NOT from
+# next.config.ts, and NOT overridable by fiddling with the optimizer's own
+# response headers (Netlify staff have said as much on their support forum).
+#
+# Scope, so nobody assumes this fixes more than it does: this only reaches
+# same-origin files under /public (hero-summit.webp, the teacher portraits
+# today). Clerk avatars and Supabase-hosted question images are fetched
+# cross-origin - there is no path on sattop.uz to attach a header to for
+# them, so they are NOT covered here and need a different approach if their
+# caching ever needs fixing.
+#
+# max-age chosen to match minimumCacheTTL's existing 31-day reasoning; not
+# marked immutable because these filenames are NOT content-hashed (unlike
+# /_next/static) - replacing hero-summit.webp in place would need a purge
+# or a renamed file, same as before this change.
+[[headers]]
+  for = "/*.webp"
+  [headers.values]
+    Cache-Control = "public, max-age=2678400"
+
+[[headers]]
+  for = "/*.png"
+  [headers.values]
+    Cache-Control = "public, max-age=2678400"
+
 # The default Netlify subdomain is a full, indexable duplicate of the brand
 # site. Measured 2026-09-03 by a complete GET header dump (not HEAD):
 # https://sat-top.netlify.app/ returned 200 with the identical
