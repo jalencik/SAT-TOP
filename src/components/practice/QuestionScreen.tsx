@@ -239,6 +239,13 @@ export function QuestionScreen({
   // yank the caret before the student has done anything, which is its own
   // accessibility problem.
   const focusedQuestionRef = useRef<string | null>(null);
+  // Set the first time the last question is advanced past, and never cleared
+  // for this run. Finish is a real server write (recordCheckpoint), and
+  // before this guard a second tap or a held Enter on the last question wrote
+  // a second, identical checkpoint row that the Performance page then summed
+  // - a student saw twice the questions they had answered. State would be
+  // too slow here: both taps land before a re-render.
+  const finishingRef = useRef(false);
   useEffect(() => {
     const id = question?.id;
     if (!id) return;
@@ -752,6 +759,8 @@ export function QuestionScreen({
   // the Performance page.
   async function handleAdvance() {
     if (isLast) {
+      if (finishingRef.current) return;
+      finishingRef.current = true;
       // Closes the row out so the next Start or Continue does not have to
       // wait for it to be retired, and so revisiting this run's own URL
       // later (e.g. the browser's Back button) lands on the summary instead
@@ -791,6 +800,7 @@ export function QuestionScreen({
   }
 
   function handleRestart() {
+    finishingRef.current = false;
     setResults([]);
     setFinished(false);
     setIndex(0);
@@ -870,7 +880,14 @@ export function QuestionScreen({
         // INPUT only: a textarea's Enter means "new line", never "advance" -
         // the Wave 1 notes field is the one place this fires now, and it is
         // multi-line by design (NotesPanel's rows={2}).
-        if (tag === "INPUT" && event.key === "Enter" && checked) handleAdvance();
+        if (tag === "INPUT" && event.key === "Enter") {
+          if (checked) handleAdvance();
+          // Enter in the answer box presses Check, the same as the button
+          // beside it. It used to do nothing until the answer was checked by
+          // mouse - on a phone keyboard that is a second reach for every one
+          // of the 407 typed-answer questions.
+          else if (question?.questionType === "spr" && sprValue.trim() !== "") handleCheck();
+        }
         return;
       }
       // A focused button or link owns its own Enter/Space - swallowing those
