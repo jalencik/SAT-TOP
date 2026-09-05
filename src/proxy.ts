@@ -10,8 +10,18 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 // This adds the outer gate. The per-action getCurrentUserId() checks stay
 // exactly as they are: a server action is a public endpoint, and defence in
 // depth means the gate and the check, not the gate instead of the check.
+//
+// Two patterns, not the "/app(.*)" shorthand this used to be. createRouteMatcher
+// turns that into a path pattern with nothing between "/app" and the wildcard,
+// so it also matched /apple, /application - any path that merely STARTS with
+// those three letters - and sent anonymous visitors to /sign-in for URLs that
+// should have 404'd. Confirmed on sattop.uz and reproduced locally
+// (GET /apple-foo -> 307 /sign-in?redirect_url=.../apple-foo). "/app" is the
+// bare dashboard, "/app/(.*)" is everything under a slash, and nothing else is
+// gated here. tests/proxy.test.ts holds this shape.
 const isProtectedRoute = createRouteMatcher([
-  "/app(.*)",
+  "/app",
+  "/app/(.*)",
 ]);
 
 // PRODUCTION BUG, found on sattop.uz: every signed-out hit on /app returned

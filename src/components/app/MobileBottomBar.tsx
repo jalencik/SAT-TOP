@@ -92,6 +92,10 @@ export function MobileBottomBar({
             <Link
               key={item.label}
               href={item.href}
+              // Same reason as Sidebar's: colour alone is not a state a
+              // screen reader can hear, and this bar is the ONLY navigation
+              // a phone gets.
+              aria-current={active ? "page" : undefined}
               className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
                 active ? "text-blue" : "text-text-3"
               }`}

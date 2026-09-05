@@ -26,6 +26,7 @@ import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/An
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { useDialog } from "@/components/app/useDialog";
+import { INTERRUPTION_GRACE_MS, createStrikeTracker } from "@/lib/strike-policy";
 import { ExamResults } from "@/components/mock/ExamResults";
 import {
   getMockAnnotations,
@@ -81,13 +82,17 @@ function toAnswerMap(answers: ExamAnswer[]): Map<string, AnswerState> {
   return new Map(answers.map((a) => [a.questionId, { choice: a.choice, marked: a.marked }]));
 }
 
-// How long the module's own startup is exempt from the strike detector, and
-// how close together two events can be before they are treated as one
-// departure. Both are deliberately generous: the cost of missing a real
-// tab-away is that a student gets away with it once, and the cost of a false
-// strike is a destroyed exam module. Those are not symmetric.
+// How long the module's own startup is exempt from the strike detector.
+// Deliberately generous: the cost of missing a real tab-away is that a
+// student gets away with it once, and the cost of a false strike is a
+// destroyed exam module. Those are not symmetric.
+//
+// The old STRIKE_COOLDOWN_MS that lived beside this is gone. It existed to
+// collapse the several events one app switch fires into a single strike;
+// strike-policy.ts's tracker does that by construction now (a depart() while
+// already away is ignored), and INTERRUPTION_GRACE_MS there is what decides
+// whether a departure counts at all.
 const START_GRACE_MS = 1500;
-const STRIKE_COOLDOWN_MS = 1000;
 
 function formatClock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -162,25 +167,30 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Mandatory 3-strike focus mode (owner's explicit spec - not a toggle, not
   // negotiable). strikeCount is state purely so the warning overlay can show
-  // "warning N of 2"; the decision logic itself runs off strikeCountRef, a
-  // plain ref, so it never has to wait on a React render to know its own
-  // current count - see registerDeparture below. awayRef mirrors the same
-  // dedupe useFocusMode.ts uses: one departure can fire blur AND
-  // visibilitychange on most browsers, and would double-count without it.
-  const awayRef = useRef(false);
-  const strikeCountRef = useRef(0);
-  // When the detector became live, and when we last counted a strike.
+  // "warning N of 2"; the decision itself lives in the tracker below, a plain
+  // object, so it never has to wait on a React render to know its own count.
   //
-  // awayRef alone was never a sufficient dedupe. It is cleared by
-  // acknowledgeReturn, and onFullscreenChange called BOTH registerDeparture
-  // and acknowledgeReturn in the same tick - so the guard that exists to
-  // collapse one departure into one strike was disarmed by the very handler
-  // that had just used it. Switching apps drops fullscreen AND hides the
-  // window, so a single switch was charged two strikes and two ordinary
-  // switches ended the module. A wall-clock cooldown cannot be disarmed that
-  // way, so it is the thing that actually holds.
+  // THE RULE MOVED OUT OF THIS FILE. src/lib/strike-policy.ts now owns when a
+  // departure counts, and it is tested there. The change it carries is the
+  // owner's, 2026-09-06: only a SUSTAINED departure is a strike. A student
+  // back inside INTERRUPTION_GRACE_MS was never gone - which is what stops an
+  // incoming call, a lock screen or a pulled-down notification shade from
+  // ending a phone student's module. The tracker also absorbs the multi-event
+  // dedupe the old awayRef/lastStrikeAtRef pair did by hand: one app switch
+  // fires blur AND visibilitychange AND often fullscreenchange, and repeated
+  // depart() calls while already away are ignored without restarting the
+  // grace clock.
+  const strikeTrackerRef = useRef(createStrikeTracker());
+  // When the detector became live. Everything within START_GRACE_MS of it is
+  // the module's own startup transition, not a student leaving.
   const guardArmedAtRef = useRef(0);
-  const lastStrikeAtRef = useRef(0);
+  // The pending "they have been away long enough" timer. Armed on departure,
+  // cleared on return. See commitDeparture for why its firing is not trusted
+  // on its own.
+  const strikeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A strike has been charged but its warning has not been shown yet, because
+  // it was charged while the student was still away. Paid on return.
+  const pendingWarningRef = useRef(false);
   // True while our own requestFullscreen() is in flight. document.fullscreenElement
   // is still null for the whole async transition, so it cannot be used to tell
   // "already fullscreen" from "asking right now" - which is why two overlapping
@@ -287,6 +297,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     };
   }, [resync, terminated]);
 
+  // The seq of the module this tab is showing, hoisted so the two callbacks
+  // below can list a plain value in their deps (the React Compiler lint
+  // refuses an optional chain there).
+  const liveModuleSeq = state.module?.seq;
   const finishModule = useCallback(async () => {
     // A third strike must never race a submit that was already in flight when
     // it landed into actually finalizing (scoring, saving) this module.
@@ -298,7 +312,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       // Push every queued answer before closing, so an answer given in the last
       // seconds still counts. The server rejects anything that arrives late.
       await flush();
-      setState(await submitCurrentModule(state.sessionId));
+      // The seq names the module THIS tab is showing. If the server has since
+      // moved the attempt on (a second device submitted, or a timeout landed),
+      // it refuses to close the newer module and just returns current state.
+      setState(await submitCurrentModule(state.sessionId, liveModuleSeq));
       setView("question");
       setNavOpen(false);
     } catch {
@@ -313,7 +330,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       setBusy(false);
       setSubmitting(false);
     }
-  }, [busy, terminated, flush, state.sessionId]);
+  }, [busy, terminated, flush, state.sessionId, liveModuleSeq]);
 
   // Walking out of a live module, on purpose, from the overflow menu.
   //
@@ -456,6 +473,49 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // screen this app cannot let them navigate away from. Individual answers
   // were already saved to the server the instant they were picked (CLAUDE.md
   // #5 - unrelated to this call, already done before any of this runs).
+  // Applies whatever the tracker decided. Split out because three callers
+  // need it - the return event, the grace timer, and the fullscreen handler -
+  // and the consequences (React state, the server call) belong in exactly one
+  // place while the RULE belongs in strike-policy.ts.
+  const applyStrikeOutcome = useCallback(
+    (outcome: { strike: boolean; count: number; terminate: boolean }) => {
+      if (!outcome.strike) return;
+      setStrikeCount(outcome.count);
+      if (!outcome.terminate) {
+        // Owed, not shown. A strike can be charged while the student is still
+        // in another app (the grace timer fires there), and a warning painted
+        // on a screen nobody is looking at is a warning nobody reads - the
+        // same reasoning useFocusMode's bannerVisible has always used.
+        // acknowledgeReturn pays this on the way back.
+        pendingWarningRef.current = true;
+        return;
+      }
+      setTerminated(true);
+      // Scoped to this tab's module for the same reason as Submit above: a
+      // stale tab's third strike must not terminate a module it never showed.
+      void terminateModuleForViolations(state.sessionId, liveModuleSeq).catch(() => {
+        // Best effort - if this specific call fails (a network blip at the
+        // exact terminating moment), the module stays "in_progress" on the
+        // server and could in principle still be resumed. There is no queue
+        // to retry into here (unlike exam-autosave.ts's answer writes) since
+        // there is nothing to retry FROM once the component believes it is
+        // terminated; accepted as a narrow residual risk rather than added
+        // complexity for an edge case this rare.
+      });
+    },
+    [state.sessionId, liveModuleSeq]
+  );
+
+  // Charge the current departure if the student has now been away long enough.
+  // Called from the grace timer AND from every return path, because a
+  // backgrounded tab's timers are throttled and on Android frozen outright -
+  // so the timer may simply not have run while they were away. The tracker is
+  // idempotent per departure, so calling it from both is safe and neither can
+  // double-charge.
+  const commitDeparture = useCallback(() => {
+    applyStrikeOutcome(strikeTrackerRef.current.commitIfOverdue(Date.now()));
+  }, [applyStrikeOutcome]);
+
   const registerDeparture = useCallback(() => {
     // A deliberate exit through the menu is not an interruption - see
     // leavingRef's own comment for why this has to be checked here.
@@ -467,31 +527,24 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // itself emits landed on an armed listener and a module could end within
     // two seconds of Start, before a single question was drawn.
     if (now - guardArmedAtRef.current < START_GRACE_MS) return;
-    // One departure is one strike however many events it produces. A blur, a
-    // visibilitychange and a fullscreenchange all fire for a single app
-    // switch; they arrive within milliseconds of each other and must not be
-    // charged three times.
-    if (now - lastStrikeAtRef.current < STRIKE_COOLDOWN_MS) return;
-    if (awayRef.current) return;
 
-    awayRef.current = true;
-    lastStrikeAtRef.current = now;
-    strikeCountRef.current += 1;
-    const count = strikeCountRef.current;
-    setStrikeCount(count);
-    if (count >= 3) {
-      setTerminated(true);
-      void terminateModuleForViolations(state.sessionId).catch(() => {
-        // Best effort - if this specific call fails (a network blip at the
-        // exact terminating moment), the module stays "in_progress" on the
-        // server and could in principle still be resumed. There is no queue
-        // to retry into here (unlike exam-autosave.ts's answer writes) since
-        // there is nothing to retry FROM once the component believes it is
-        // terminated; accepted as a narrow residual risk rather than added
-        // complexity for an edge case this rare.
-      });
-    }
-  }, [state.sessionId]);
+    const tracker = strikeTrackerRef.current;
+    const wasAway = tracker.isAway;
+    tracker.depart(now);
+    // Only the FIRST event of a departure arms the timer. Re-arming on the
+    // blur that follows a visibilitychange would push the deadline out on
+    // every event and a real departure could avoid being counted by firing
+    // events. The tracker ignores the repeat calls too; this stops the timer
+    // from being restarted by them.
+    if (wasAway || strikeTimerRef.current !== null) return;
+    strikeTimerRef.current = setTimeout(() => {
+      strikeTimerRef.current = null;
+      commitDeparture();
+      // If that was the third strike the screen has already swapped. If not,
+      // the student is still away and the warning waits for their return -
+      // acknowledgeReturn shows it.
+    }, INTERRUPTION_GRACE_MS);
+  }, [commitDeparture]);
 
   // Reveals the warning overlay on the way back - a warning shown while the
   // student is away from the tab is a warning nobody reads, same reasoning as
@@ -499,10 +552,28 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // render below already swapped to the academic-integrity screen by the time
   // this could possibly fire again.
   const acknowledgeReturn = useCallback(() => {
-    if (!awayRef.current) return;
-    awayRef.current = false;
-    setStrikeWarningVisible(true);
-  }, []);
+    const tracker = strikeTrackerRef.current;
+    if (!tracker.isAway) return;
+    if (strikeTimerRef.current !== null) {
+      clearTimeout(strikeTimerRef.current);
+      strikeTimerRef.current = null;
+    }
+    // The tracker decides, from how long they were actually gone - not from
+    // whether the timer happened to fire. A phone that froze our timer while
+    // the student was on a call still charges the strike here, and a student
+    // back inside the grace window is charged nothing even if the timer was
+    // late. Either way this closes the departure.
+    applyStrikeOutcome(tracker.return(Date.now()));
+    // Pay whatever warning is owed - whether this return charged the strike or
+    // the grace timer already did while they were away. A brief interruption
+    // owes nothing and passes in silence, which is the whole point of the
+    // owner's decision: a student who declined a call should not come back to
+    // a red screen telling them they are one step from losing the module.
+    if (pendingWarningRef.current) {
+      pendingWarningRef.current = false;
+      setStrikeWarningVisible(true);
+    }
+  }, [applyStrikeOutcome]);
 
   const dismissStrikeWarning = useCallback(() => {
     setStrikeWarningVisible(false);
@@ -538,15 +609,29 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       if (document.fullscreenElement) return;
       registerDeparture();
       // Esc-exiting fullscreen leaves the tab visible and the window focused,
-      // so there is no future blur/focus/visibilitychange pair coming to
-      // reveal the warning on "return" - the student never left. Show it now.
+      // so no blur/focus/visibilitychange pair is coming - the student never
+      // left the page. Two consequences, and they pull in opposite directions
+      // now that a departure has to be SUSTAINED to count:
       //
-      // Deliberately NOT acknowledgeReturn(): that clears awayRef, which is
-      // the flag stopping the blur and visibilitychange from the same app
-      // switch being counted again. Showing the warning is all that was
-      // wanted here; clearing the guard was an accident that made one
-      // departure cost two strikes.
-      setStrikeWarningVisible(true);
+      //   * nothing will call acknowledgeReturn, so the grace timer armed by
+      //     registerDeparture is the only thing that can ever charge this. It
+      //     runs in a foreground tab, so it is reliable here.
+      //   * the warning would then be owed with no return to pay it. This is
+      //     the one case where the student IS looking at the screen the whole
+      //     time, so the timer settles it directly.
+      //
+      // Which means Esc still costs a strike, but only if fullscreen stays
+      // dropped for the grace window - a student who Escs and immediately
+      // clicks back into fullscreen is not charged, exactly like the phone
+      // interruptions this rule was rewritten for.
+      window.setTimeout(() => {
+        if (document.fullscreenElement) return;
+        commitDeparture();
+        if (pendingWarningRef.current) {
+          pendingWarningRef.current = false;
+          setStrikeWarningVisible(true);
+        }
+      }, INTERRUPTION_GRACE_MS + 50);
     }
 
     window.addEventListener("blur", onBlur);
@@ -558,8 +643,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("fullscreenchange", onFullscreenChange);
+      // A pending grace timer must not outlive the live module - it would
+      // charge a strike against a module that has already ended.
+      if (strikeTimerRef.current !== null) {
+        clearTimeout(strikeTimerRef.current);
+        strikeTimerRef.current = null;
+      }
     };
-  }, [state.phase, terminated, registerDeparture, acknowledgeReturn]);
+  }, [state.phase, terminated, registerDeparture, acknowledgeReturn, commitDeparture]);
 
   // Covers the case a page load lands directly on a live module - refreshing
   // mid-module, or a link straight into an already-started session - where
@@ -768,6 +859,67 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     leavePrompt,
   ]);
 
+  // Put keyboard focus on the exam surface when a new question arrives, so a
+  // screen reader announces it.
+  //
+  // QuestionScreen has this move for a different reason - its goTo unmounts
+  // the whole question while the next one loads, and focus fell to <body>.
+  // Nothing unmounts here; goTo only changes an index, and focus stays on the
+  // Next button. That is exactly the problem: a screen reader user who presses
+  // Next hears... "Next, button". Nothing says the question changed, because
+  // nothing that changed had focus. Moving focus to the surface, whose
+  // accessible name is the visually-hidden "Question N of M" heading in the
+  // live branch below, is what makes the change audible. (For the same reason
+  // this reads the sighted student nothing: tabIndex -1 keeps the surface out
+  // of the Tab order and it draws no ring - see the container's own comment.)
+  //
+  // Same shape as QuestionScreen's: skip the first render, so opening the
+  // module does not yank the caret before the student has done anything; key
+  // on the question id, not `current`, because getExamState hands back a new
+  // object graph on every resync (see currentQuestionId's own comment) and a
+  // resync must not re-announce the question the student is already reading.
+  //
+  // Never while anything sits over the exam. The navigator closes in the same
+  // goTo that changes the index, so navOpen is already false by the time this
+  // runs and the move lands correctly after a pick from it; the rest are
+  // real holds - a student mid-expression in the calculator, or reading the
+  // strike warning, must not have focus pulled out from under them.
+  const focusedQuestionRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.phase !== "live" || view !== "question") return;
+    const id = currentQuestionId;
+    if (!id) return;
+    if (focusedQuestionRef.current === null) {
+      focusedQuestionRef.current = id;
+      return;
+    }
+    if (focusedQuestionRef.current === id) return;
+    focusedQuestionRef.current = id;
+    if (
+      navOpen ||
+      calculatorOpen ||
+      referenceOpen ||
+      strikeWarningVisible ||
+      leavePrompt ||
+      bugOpen ||
+      terminated
+    ) {
+      return;
+    }
+    containerRef.current?.focus();
+  }, [
+    state.phase,
+    view,
+    currentQuestionId,
+    navOpen,
+    calculatorOpen,
+    referenceOpen,
+    strikeWarningVisible,
+    leavePrompt,
+    bugOpen,
+    terminated,
+  ]);
+
   // ----------------------------------------------------------------- screens
 
   // The 3rd strike wins over every other phase, and stays won: this local
@@ -921,10 +1073,16 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             The clock starts when you press Start and does not pause. Take your break before you
             press it.
           </p>
+          {/* Says the grace out loud on purpose. A student who does not know
+              a quick interruption is forgiven will sit through a ringing
+              phone rather than risk the module - and a rule nobody is told
+              about cannot deter anything, which is the only thing this rule
+              is for. */}
           <p className="max-w-sm text-sm text-text-3">
             Focus mode is mandatory for this module. Leaving the exam window - another tab,
             another app, or exiting fullscreen - counts as an interruption, and three of them end
-            the module without saving it.
+            the module without saving it. A quick interruption is fine: if you are back within a
+            few seconds, nothing is counted.
           </p>
           <button
             onClick={async () => {
@@ -980,7 +1138,28 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // unconditionally. Focus mode being mandatory here adds real fullscreen,
     // interruption detection, and suppressed right-click/copy on top of that -
     // see the "mandatory focus mode" section above.
-    <div ref={containerRef} className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas">
+    <div
+      ref={containerRef}
+      // tabIndex -1: focusable by script, never a Tab stop. It is where the
+      // effect above lands focus on each new question. outline-none because
+      // the surface IS the viewport (fixed inset-0, and the fullscreen element
+      // in focus mode) - the app-wide :focus-visible ring would be a 2px line
+      // around the edge of the screen, outlining nothing. It is not a control
+      // a keyboard user could reach, so it gives up nothing; the same call
+      // QuestionScreen's surface makes.
+      tabIndex={-1}
+      className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas outline-none"
+    >
+      {/* The mock had NO heading at all, the same gap QuestionScreen closed
+          for practice: screen reader users navigate by heading first, and the
+          one screen a student spends 2h14m on offered none. Visually hidden
+          because the question is the visible heading; it doubles as the
+          accessible name for the focus move above, so Next is heard as
+          "Question 12 of 27" and not as silence. The review list has its own
+          visible title, so the heading follows it there. */}
+      <h1 className="sr-only">
+        {view === "review" ? "Check your work" : <>Question {index + 1} of {questions.length}</>}
+      </h1>
       {/* top bar: which module, how long is left, and the Math tools */}
       <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-divider px-2 sm:gap-2 sm:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">

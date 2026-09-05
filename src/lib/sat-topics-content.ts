@@ -24,6 +24,12 @@
 // not throw - it silently produces a page claiming zero questions. There is a
 // check for exactly that in getSatTopics().
 //
+// The prose NEVER states a number about the bank - not a count, not "more
+// than half are hard", not "the biggest topic". The page renders those live
+// from the database, and a copy typed in here is a hardcoded statistic that
+// rots on the next import while sitting right next to the live figure that
+// contradicts it. tests/sat-topics.test.ts fails the build on that vocabulary.
+//
 // NOT WRITTEN BY A NATIVE SPEAKER. Owner: you can read this. Please do.
 
 export type TopicContent = {
@@ -33,7 +39,8 @@ export type TopicContent = {
   skill: string;
   /** Uzbek heading for the page. */
   title: string;
-  /** What the skill actually asks a student to do. */
+  /** What the skill actually asks a student to do. Never how many, how hard
+   *  or how ranked it is in the bank - those figures render live. */
   what: string;
   /** How to approach it. Three or four concrete moves, not encouragement. */
   how: string[];
@@ -148,7 +155,7 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "circles",
     skill: "Circles",
     title: "Aylanalar",
-    what: "Aylana tenglamasi, radius va markaz, yoy uzunligi, sektor yuzasi hamda radian o'lchov. Bankdagi eng qiyin mavzulardan biri — savollarning yarmidan ko'pi qiyin darajada.",
+    what: "Aylana tenglamasi, radius va markaz, yoy uzunligi, sektor yuzasi hamda radian o'lchov. Savollar ko'pincha bir nechta bosqichni birlashtiradi: avval tenglamadan markaz va radiusni ajratib olish, keyingina asosiy hisobga o'tish kerak bo'ladi.",
     how: [
       "(x − h)² + (y − k)² = r² — markaz (h, k), radius r. Tenglama yoyilgan bo'lsa, to'liq kvadratga keltiring.",
       "Markaziy burchak yoyga proporsional: burchak/360° = yoy/aylana uzunligi = sektor/yuza.",
@@ -170,7 +177,7 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "right-triangles-trigonometry",
     skill: "Right triangles and trigonometry",
     title: "To'g'ri burchakli uchburchaklar va trigonometriya",
-    what: "Pifagor teoremasi, maxsus uchburchaklar va sinus, kosinus, tangens. Savollarning aksariyati qiyin darajada, chunki ko'pincha trigonometriya o'xshashlik bilan birga keladi.",
+    what: "Pifagor teoremasi, maxsus uchburchaklar va sinus, kosinus, tangens. Qiyinchilik ko'pincha trigonometriyaning o'zida emas — u o'xshashlik bilan birga kelganida, qaysi uchburchak haqida gap ketayotganini ajratishda.",
     how: [
       "30-60-90 va 45-45-90 nisbatlarini yoddan biling — hisoblashning yarmini tejaydi.",
       "sin, cos, tan ni tomonlarning nisbati sifatida yozing: qarama-qarshi, yondosh, gipotenuza.",
@@ -194,7 +201,7 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "percentages",
     skill: "Percentages",
     title: "Foizlar",
-    what: "Foizni topish, foizli o'zgarish, ketma-ket ortish va kamayish. Ko'rinishidan oson mavzu, lekin bankdagi savollarning uchdan biridan ko'pi qiyin darajada.",
+    what: "Foizni topish, foizli o'zgarish, ketma-ket ortish va kamayish. Ko'rinishidan oson mavzu, lekin ketma-ket o'zgarishlar va butun sifatida qaysi son olinishi ko'pchilikni adashtiradi.",
     how: [
       "20% ortish — 1.20 ga ko'paytirish; 20% kamayish — 0.80 ga. Ketma-ket bo'lsa ko'paytmani oling.",
       "20% ortib, keyin 20% kamaysa, boshlang'ich qiymat qaytmaydi — 0.96 chiqadi.",
@@ -249,7 +256,7 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "statistical-claims",
     skill: "Evaluating statistical claims: Observational studies and experiments",
     title: "Statistik da'volarni baholash",
-    what: "Kuzatuv tadqiqoti va eksperiment farqi, hamda tadqiqot natijasidan sabab-oqibat xulosasi chiqarish mumkinmi yoki yo'qmi. Bankdagi eng kichik mavzu, lekin qoidasi qat'iy.",
+    what: "Kuzatuv tadqiqoti va eksperiment farqi, hamda tadqiqot natijasidan sabab-oqibat xulosasi chiqarish mumkinmi yoki yo'qmi. Hisoblash yo'q — bu yerda ikkita qat'iy qoidani bilish va ularni matnga to'g'ri qo'llash yetarli.",
     how: [
       "Sabab-oqibat xulosasi faqat tasodifiy taqsimlangan eksperimentdan chiqadi.",
       "Kuzatuv tadqiqoti faqat bog'liqlikni ko'rsatadi, sababni emas.",
@@ -273,7 +280,7 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "command-of-evidence",
     skill: "Command of Evidence",
     title: "Dalillarni tanlash",
-    what: "Berilgan da'vo yoki farazni eng kuchli qo'llab-quvvatlaydigan matn yoki ma'lumotni tanlash. Bankdagi eng katta mavzu — va eng qiyinlaridan biri, savollarning katta qismi qiyin darajada.",
+    what: "Berilgan da'vo yoki farazni eng kuchli qo'llab-quvvatlaydigan matn yoki ma'lumotni tanlash. Matnli hamda jadval yoki grafikli ko'rinishlari bor; ikkalasida ham noto'g'ri variantlar rost, lekin da'voga aloqasiz bo'lib chiqadi — tuzoq shunda.",
     how: [
       "Avval da'voni o'z so'zingiz bilan aniq ayting, keyin variantlarga qarang.",
       "Variant rost bo'lishi yetarli emas — u aynan shu da'voni qo'llab-quvvatlashi kerak.",
@@ -356,7 +363,7 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "boundaries",
     skill: "Boundaries",
     title: "Gap chegaralari va tinish belgilari",
-    what: "Nuqta, vergul, nuqtali vergul, ikki nuqta va tire yordamida gap chegaralarini to'g'ri belgilash. Bankdagi savollarning katta qismi qiyin darajada.",
+    what: "Nuqta, vergul, nuqtali vergul, ikki nuqta va tire yordamida gap chegaralarini to'g'ri belgilash. Variantlar ko'pincha bir-biridan faqat bitta belgi bilan farq qiladi, shuning uchun har bir belgining qoidasini aniq bilish kerak.",
     how: [
       "Bo'sh joyning ikki tomonini alohida o'qing: ikkalasi ham mustaqil gapmi?",
       "Ikkita mustaqil gapni yolg'iz vergul birlashtira olmaydi — nuqta, nuqtali vergul yoki bog'lovchi kerak.",

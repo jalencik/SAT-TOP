@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { requireStaffAdmin } from "@/lib/require-admin";
 import { requireRole } from "@/lib/require-role";
 import { isAdminLevel, type Role } from "@/lib/roles";
@@ -36,44 +35,75 @@ export type AdminAccount = {
   lastActiveAt: string | null;
 };
 
-export async function listAccounts(): Promise<AdminAccount[]> {
+export type AccountsPage = {
+  accounts: AdminAccount[];
+  // Matching profiles across every page, for "showing 1-50 of 9,812".
+  total: number;
+  page: number;
+  pageSize: number;
+  query: string;
+};
+
+// Not exported: a "use server" module may only export async functions (the
+// build refuses anything else). The page reads pageSize off the result.
+const ACCOUNTS_PAGE_SIZE = 50;
+
+// One page of the roster, with per-student totals for THAT page only.
+//
+// This used to fetch every profile (which Supabase silently caps at 1,000
+// rows, so the roster would have simply stopped at the thousandth student)
+// and then page through EVERY attempt row in the database to fold totals in
+// JavaScript - on each load of the accounts page. Fine at 24 students; a
+// full-table read of a million rows at 10,000. Now: one page of profiles with
+// an exact count, and one GROUP BY (admin_account_stats, migration
+// 20260905120000) over just those students' attempts, on the user_id index.
+export async function listAccounts(options?: { page?: number; query?: string }): Promise<AccountsPage> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
+
+  const page = Math.max(1, Math.floor(Number(options?.page) || 1));
+  const query = (options?.query ?? "").trim().slice(0, 100);
+  const from = (page - 1) * ACCOUNTS_PAGE_SIZE;
+
+  let request = supabase
     .from("profiles")
-    .select("id, email, name, role, created_at, exam_date")
-    .order("created_at", { ascending: false });
+    .select("id, email, name, role, created_at, exam_date", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range(from, from + ACCOUNTS_PAGE_SIZE - 1);
+  if (query) {
+    // The search term is interpolated into a PostgREST filter string, so the
+    // characters that have meaning there (and the LIKE wildcards) are
+    // removed rather than escaped - a name search never needs them.
+    const safe = query.replace(/[%_,().\\]/g, " ").replace(/\s+/g, " ").trim();
+    if (safe) request = request.or(`email.ilike.%${safe}%,name.ilike.%${safe}%`);
+  }
+  const { data, error, count } = await request;
   if (error) throw error;
   const profiles = data ?? [];
-  if (profiles.length === 0) return [];
+  const total = count ?? profiles.length;
+  if (profiles.length === 0) return { accounts: [], total, page, pageSize: ACCOUNTS_PAGE_SIZE, query };
 
-  // One pass over every attempt, folded per user - cheaper and simpler than a
-  // per-student query, and paginated because this table grows without bound.
-  // The .order("id") is required, not cosmetic: fetchAllRows pages with
-  // .range(), which is OFFSET/LIMIT, and OFFSET without an ORDER BY has no
-  // defined row order in Postgres - a row can be returned on two pages while
-  // another is never returned at all, which here would silently inflate one
-  // student's answered/correct counts and drop another's. id is the primary
-  // key, so it is unique across every user's rows and the paging is stable.
-  const attempts = await fetchAllRows<{
-    user_id: string;
-    is_correct: boolean | null;
-    answered_at: string | null;
-  }>((from, to) =>
-    supabase.from("question_attempts").select("user_id, is_correct, answered_at").order("id").range(from, to)
-  );
+  const { data: statRows, error: statError } = await supabase.rpc("admin_account_stats", {
+    p_user_ids: profiles.map((p) => p.id),
+  });
+  if (statError) throw statError;
 
   const stats = new Map<string, { answered: number; correct: number; lastActiveAt: string | null }>();
-  for (const a of attempts) {
-    if (!a.answered_at) continue;
-    const row = stats.get(a.user_id) ?? { answered: 0, correct: 0, lastActiveAt: null };
-    row.answered++;
-    if (a.is_correct) row.correct++;
-    if (!row.lastActiveAt || a.answered_at > row.lastActiveAt) row.lastActiveAt = a.answered_at;
-    stats.set(a.user_id, row);
+  for (const row of (statRows ?? []) as {
+    user_id: string;
+    answered: number | string;
+    correct: number | string;
+    last_active_at: string | null;
+  }[]) {
+    // bigint arrives as a string through PostgREST.
+    stats.set(row.user_id, {
+      answered: Number(row.answered),
+      correct: Number(row.correct),
+      lastActiveAt: row.last_active_at,
+    });
   }
 
-  return profiles.map((p) => {
+  const accounts = profiles.map((p) => {
     const s = stats.get(p.id) ?? { answered: 0, correct: 0, lastActiveAt: null };
     return {
       id: p.id,
@@ -88,6 +118,24 @@ export async function listAccounts(): Promise<AdminAccount[]> {
       lastActiveAt: s.lastActiveAt,
     };
   });
+
+  return { accounts, total, page, pageSize: ACCOUNTS_PAGE_SIZE, query };
+}
+
+// The three numbers at the top of the accounts page (and on the admin home),
+// counted in SQL by admin_accounts_summary rather than by fetching every
+// profile row - see listAccounts for why that stopped being an option.
+export async function getAccountsSummary(): Promise<{ registered: number; staff: number; active: number }> {
+  await requireStaffAdmin();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("admin_accounts_summary");
+  if (error) throw error;
+  const row = ((data ?? []) as { registered: number | string; staff: number | string; active: number | string }[])[0];
+  return {
+    registered: Number(row?.registered ?? 0),
+    staff: Number(row?.staff ?? 0),
+    active: Number(row?.active ?? 0),
+  };
 }
 
 // Staff can correct a student's display name and target exam date from the

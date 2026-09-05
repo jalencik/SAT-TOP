@@ -4,10 +4,16 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import type { Section } from "@/lib/practice";
 
-// Backs the new Performance sidebar section. See the practice_checkpoints
-// migration's own header comment for why this exists and why Endless is the
-// only session length that writes one - the 10/25/50 checkpoints
-// (SessionSummary.tsx) stay purely in-memory, exactly as before.
+// Backs the Performance sidebar section. The practice_checkpoints migration's
+// header comment explains why the table exists, but its "Endless is the only
+// session length that writes one" is HISTORY, not the current rule. The owner
+// later asked for performance to be visible off a 10-question set too, so
+// QuestionScreen.tsx's handleAdvance now records a checkpoint when ANY
+// question-bank session reaches its last question - 10, 25, 50 or Endless -
+// sized to however many questions were actually answered in that batch. Saved
+// and Mistakes practice never pass a session, so they still write nothing. The
+// migration file is left as written because it has already run (CLAUDE.md
+// rule 2); this comment is where the current behaviour is stated.
 
 export type DomainBreakdown = Record<string, { correct: number; total: number }>;
 
@@ -25,7 +31,7 @@ export type CheckpointEntry = { questionId: string; correct: boolean };
 // a real failure is visible to whoever is watching server logs.
 //
 // Returns whether a row was actually written - false for an empty batch (a
-// student can reach the last question of an Endless batch having answered
+// student can reach the last question of a batch having answered
 // nothing, e.g. by paging through without checking any of them; the table's
 // own questions_answered > 0 check would reject that insert anyway). The
 // caller uses this to decide whether to offer a "saved" link, so an empty

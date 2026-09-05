@@ -383,9 +383,17 @@ export async function createPracticeSession(
 }
 
 // Reads a run back to resume it. Returns null for anything that is not a
-// live, owned, in-progress run - an invalid, finished, or someone-else's id
-// must fall through to starting fresh (see the practice route), never throw
-// and dead-end the page.
+// live, owned, in-progress run - an invalid, finished, or someone-else's id -
+// and never throws, so a bad id cannot dead-end the page.
+//
+// Null no longer means "start fresh". The practice route used to fall through
+// to creating a new run, which meant reloading a FINISHED session's URL
+// silently started an unfiltered, untimed 25-question set - the student
+// pressed refresh and got a different exercise than the one they were
+// looking at. The route now redirects to the section's filter screen with
+// ?notice=finished instead. Only that route's own post-create redirect ever
+// puts a sid in the URL, so a sid that does not resolve is always a stale
+// one, never a legitimate request to begin something.
 export async function getResumableSession(sessionId: string, section: Section): Promise<ActiveSession | null> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -1005,18 +1013,19 @@ export async function getMistakeQuestions(): Promise<QuestionListItem[]> {
 // in the bank. Only the threshold-enforcing getCommunityStats below is public.
 async function getChoiceStats(questionId: string): Promise<{ choice: string; count: number }[]> {
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("question_attempts")
-    .select("selected_choice")
-    .eq("question_id", questionId)
-    .not("selected_choice", "is", null);
+  // Counted in SQL (question_choice_counts, migration 20260905120000), not by
+  // selecting every attempt row and folding here. The old select was
+  // unbounded, and Supabase caps an unbounded select at 1,000 rows without
+  // saying so - so past 1,000 attempts on a question the percentages would
+  // have gone quietly wrong. At 10,000 students that is every popular
+  // question. One GROUP BY on question_attempts_question_idx instead.
+  const { data, error } = await supabase.rpc("question_choice_counts", { p_question_id: questionId });
   if (error) throw error;
-  const counts = new Map<string, number>();
-  for (const row of data ?? []) {
-    const c = row.selected_choice as string;
-    counts.set(c, (counts.get(c) ?? 0) + 1);
-  }
-  return [...counts.entries()].map(([choice, count]) => ({ choice, count }));
+  return ((data ?? []) as { choice: string; n: number | string }[]).map((row) => ({
+    choice: row.choice,
+    // bigint arrives as a string through PostgREST.
+    count: Number(row.n),
+  }));
 }
 
 // Phase 3, build spec: "the data is worthless until roughly 30 responses

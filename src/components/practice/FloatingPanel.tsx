@@ -128,6 +128,40 @@ export function FloatingPanel({
     };
   }, []);
 
+  // Put focus on the panel when it appears, and hand it back when it goes.
+  //
+  // Before this, pressing the Calculator or Reference button opened a
+  // role="dialog" that focus never entered: the button kept focus, and a
+  // keyboard student had to Tab through the rest of the top bar, the question
+  // and the answer choices to reach the tool they had just asked for - while
+  // a screen reader said nothing about a dialog having opened at all.
+  //
+  // The panel itself is the target (tabIndex -1 below), not its close button:
+  // landing on Close would make a reflexive Enter shut the panel that was just
+  // opened. From the panel, one Tab reaches the drag handle and the header
+  // controls, the next the tool. Because it lands on a dialog with an
+  // aria-label, a screen reader announces "Graphing Calculator, dialog".
+  //
+  // This is deliberately NOT useDialog. These panels are non-modal tools: a
+  // student reads the question underneath while the calculator is open, so
+  // there is no focus trap, no aria-modal, no scroll lock and no Escape.
+  // Mount is "open" here - the reference sheet is mounted per open, and the
+  // calculator is mounted on its first open (both screens keep it mounted,
+  // hidden, after that, to save the Desmos graph; a re-show of an already
+  // mounted calculator does not pass back through here).
+  //
+  // Restore only when focus was lost to <body>: that is what happens when the
+  // close button that had focus is removed with the panel. If focus is
+  // anywhere else, the student has already moved on and must not be yanked
+  // back.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    return () => {
+      if (document.activeElement === document.body && opener?.isConnected) opener.focus();
+    };
+  }, []);
+
   function beginDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     // The header carries real controls. Pressing the close button must close
@@ -218,6 +252,9 @@ export function FloatingPanel({
       data-exam-panel
       role="dialog"
       aria-label={title}
+      // Focusable by script only - the landing point for the focus move above.
+      // Not in the Tab order: the drag handle right below it already is.
+      tabIndex={-1}
       style={style}
       className={`absolute z-30 flex flex-col rounded-[2px] border border-divider bg-surface shadow-lg ${
         docked ? "top-0 left-0 h-full" : position ? "" : initialPositionClass

@@ -32,12 +32,26 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
         // 4x CPU throttling: 438ms of the 1,825ms LCP was load DELAY, and
         // Chrome's own LCP checklist failed on exactly this.
         fetchPriority="high"
-        // 100vw on a DPR-3 phone asks for the 1200px variant: 69,116 bytes to
-        // paint a decorative photograph that is then dimmed to 60% opacity
-        // under a bg-canvas/55 wash. Capping the phone request at the 828px
-        // variant costs nothing visible on a 375px screen and saves 30,656
-        // bytes on the single largest asset of the first visit.
-        sizes="(max-width: 768px) 828px, 100vw"
+        // sizes is in CSS pixels, and the browser multiplies it by
+        // devicePixelRatio before choosing a srcset candidate. This audience
+        // is on DPR-2 and DPR-3 phones, and the previous value here - 828px,
+        // meant to pin phones to the 828w variant - forgot that: 828 x 2 =
+        // 1656 selects the 1920w candidate and 828 x 3 = 2484 selects 3840w,
+        // and every candidate from 1920w up serves the full 1920-wide source.
+        // Measured on sattop.uz: 83,542 bytes, to paint a decorative
+        // photograph that is then dimmed to 60% opacity under a bg-canvas/55
+        // wash.
+        //
+        // Next builds the srcset for a `100vw` sizes value from its default
+        // deviceSizes, [640, 750, 828, 1080, 1200, 1920, 2048, 3840], and the
+        // browser takes the smallest candidate at or above sizes x DPR. At
+        // 276px: DPR 1 and 2 (276, 552 device px) take 640w = 19,718 bytes,
+        // DPR 3 (828) takes 828w = 32,400 bytes, and nothing above 828w is
+        // reachable below 768px wide. 828 device pixels stretched across a
+        // 1125-wide DPR-3 screen would be visible on a subject; behind the
+        // wash on this one it is not. tests/practice-page.test.ts runs this
+        // arithmetic against whatever value is written here.
+        sizes="(max-width: 768px) 276px, 100vw"
         // Same reasoning: this is atmosphere behind a wash, not a subject
         // anyone inspects. 60 over the default 75 takes another ~6 KB off and
         // is invisible at 60% opacity. Needs images.qualities in

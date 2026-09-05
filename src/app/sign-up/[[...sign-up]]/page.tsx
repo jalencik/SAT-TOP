@@ -5,7 +5,14 @@ import { redirect } from "next/navigation";
 import { MountainIcon } from "@/components/app/icons";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 
-export const metadata = { title: "Sign up" };
+export const metadata = {
+  title: "Sign up",
+  // Same as sign-in, for the same reason: nothing to index, and the page is
+  // reachable with query strings that would otherwise mint near-duplicate
+  // URLs. This was missing while sign-in had it - measured on production
+  // 2026-09-05 as `index, follow` - and tests/seo.test.ts now pins both.
+  robots: { index: false, follow: true },
+};
 
 // Mirrors src/app/sign-in/[[...sign-in]]/page.tsx exactly - see that file's
 // comment for why this is a separate route rather than <SignIn withSignUp>.

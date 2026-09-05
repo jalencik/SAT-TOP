@@ -1,7 +1,7 @@
 # SAT TOP
 
 Digital SAT practice platform for Uzbek students aged 13-18, most on phones
-on slow mobile connections. Built on 3,290 questions that already have
+on slow mobile connections. Built on 3,287 questions that already have
 official written explanations. The practice engine is the product.
 
 The owner cannot read code or debug. Optimise every decision for
@@ -11,6 +11,7 @@ The owner cannot read code or debug. Optimise every decision for
 
 - Next.js (App Router) + TypeScript + Tailwind. ONE app, UI and API together.
 - Supabase (Postgres + Storage). Clerk for auth, Google OAuth first.
+- Also live, server-side only: Groq (AI explain, src/lib/groq.ts) and Resend (bug-report email, src/lib/email.ts).
 - Netlify hosting. Deploy from `main`; work on `development`.
 - Math renders as native MathML. No MathJax, no KaTeX.
 - No new npm packages without asking me first and saying why.
@@ -48,6 +49,7 @@ After finishing any change, run these and paste the real output:
 
     npm run typecheck
     npm run lint
+    npm test
     npm run build
 
 Then state a verdict for each: PASS, FAIL, or NOT RUN.

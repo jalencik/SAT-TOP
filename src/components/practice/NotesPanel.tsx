@@ -132,10 +132,14 @@ export function NotesPanel({
           return (
             <li key={annotation.id} className="rounded-[2px] border border-divider bg-canvas p-2">
               {/* The quoted text is what makes a note findable later. Without
-                  it a card reads "check the tense here" against nothing. */}
+                  it a card reads "check the tense here" against nothing.
+                  break-words because a highlight can land on a long unbroken
+                  token in the passage (a URL, a chemical formula) and the
+                  panel is a third of a 375px screen; the note itself is a
+                  textarea below, which wraps on its own. */}
               <div className="mb-2 flex items-start justify-between gap-2">
                 <p
-                  className="min-w-0 flex-1 border-l-2 pl-2 text-xs text-text-2 italic"
+                  className="min-w-0 flex-1 break-words border-l-2 pl-2 text-xs text-text-2 italic"
                   style={{ borderColor: `var(--color-${annotation.colour})` }}
                 >
                   {preview(annotation.quotedText)}

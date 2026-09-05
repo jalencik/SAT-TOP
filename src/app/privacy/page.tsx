@@ -5,6 +5,12 @@ export const metadata = {
   // Just "Privacy Policy": the root layout's template appends " · SAT TOP",
   // so naming the brand here produced "Privacy Policy — SAT TOP · SAT TOP".
   title: "Privacy Policy",
+  // One sentence that says what the page actually covers, so a search result
+  // for it does not show the first paragraph of the homepage instead. Written
+  // from the page's own section headings.
+  description:
+    "What SAT TOP collects when you practise, why, who processes it, where it is stored, how long it is kept, and how to ask for it to be deleted.",
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPolicyPage() {

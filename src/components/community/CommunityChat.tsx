@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   blockUser,
   deleteMessage,
   getReadCounts,
   getReadReceiptDetail,
+  listMessagesSince,
   markMessagesRead,
   postMessage,
   type CommunityMessage,
@@ -33,8 +34,29 @@ const MARK_READ_INTERVAL_MS = 5000;
 // page reload.
 const READ_COUNT_POLL_MS = 8000;
 // Bursts of realtime events (several messages landing within the same
-// second) collapse into one router.refresh() instead of one each.
-const REFRESH_DEBOUNCE_MS = 400;
+// second) collapse into one pull instead of one each. The random jitter on
+// top is deliberate: every open tab in the room receives the same event at
+// the same instant, and without it they would all ask the server at the same
+// instant too. Spread over up to a second, a room of a few hundred viewers
+// becomes a trickle rather than a spike.
+const PULL_DEBOUNCE_MS = 400;
+const PULL_JITTER_MS = 800;
+// Soft-deletes and blocks arrive as UPDATEs. They are rare and they change
+// rows already on screen, so those still take the full refresh - just more
+// slowly and more spread out, because nothing about them is urgent.
+const REFRESH_DEBOUNCE_MS = 1500;
+const REFRESH_JITTER_MS = 2000;
+const EPOCH = "1970-01-01T00:00:00.000Z";
+
+// The server page's list plus whatever Realtime has pulled since, deduplicated
+// by id and kept in time order.
+function mergeMessages(base: CommunityMessage[], extra: CommunityMessage[]): CommunityMessage[] {
+  if (extra.length === 0) return base;
+  const seen = new Set(base.map((m) => m.id));
+  const fresh = extra.filter((m) => !seen.has(m.id));
+  if (fresh.length === 0) return base;
+  return [...base, ...fresh].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
 
 export function CommunityChat({
   messages,
@@ -67,15 +89,67 @@ export function CommunityChat({
 
   const markedRef = useRef<Set<string>>(new Set());
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pullTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listEndRef = useRef<HTMLDivElement | null>(null);
+
+  // Messages Realtime has pulled since the server rendered `messages`, tagged
+  // with the `messages` array they extend. When the server sends a fresh list
+  // (the viewer's own send calls router.refresh(), which re-renders this with
+  // new props) the tag no longer matches and the pulled extras are dropped -
+  // they are in the new base already. Same tagged-state idiom as
+  // reactiveBlockFor above; no effect needed to reset it.
+  const [pulled, setPulled] = useState<{ base: CommunityMessage[]; items: CommunityMessage[] }>({
+    base: messages,
+    items: [],
+  });
+  const visible = useMemo(
+    () => mergeMessages(messages, pulled.base === messages ? pulled.items : []),
+    [messages, pulled]
+  );
+
+  // The realtime handler below is created once per subscription and must not
+  // capture a stale list, so the newest timestamp lives in a ref that an
+  // effect keeps current.
+  const newestRef = useRef<string>(EPOCH);
+  useEffect(() => {
+    newestRef.current = visible.length > 0 ? visible[visible.length - 1].createdAt : EPOCH;
+  }, [visible]);
 
   useEffect(() => {
     listEndRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+  }, [visible.length]);
+
+  // A new message: pull just the rows newer than what is on screen. This used
+  // to be router.refresh(), which re-rendered the whole /app layout and page
+  // for every viewer on every message - a fan-out of full server renders. See
+  // listMessagesSince in src/lib/community.ts.
+  const pullNew = useCallback(() => {
+    if (pullTimerRef.current) clearTimeout(pullTimerRef.current);
+    pullTimerRef.current = setTimeout(
+      () => {
+        listMessagesSince(newestRef.current)
+          .then((fresh) => {
+            if (fresh.length === 0) return;
+            setPulled((prev) => ({
+              base: messages,
+              items: mergeMessages(prev.base === messages ? prev.items : [], fresh),
+            }));
+          })
+          .catch(() => {
+            // A dropped pull is not worth an error banner - the next event, or
+            // the viewer's own next send, brings the room up to date.
+          });
+      },
+      PULL_DEBOUNCE_MS + Math.random() * PULL_JITTER_MS
+    );
+  }, [messages]);
 
   const debouncedRefresh = useCallback(() => {
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-    refreshTimerRef.current = setTimeout(() => router.refresh(), REFRESH_DEBOUNCE_MS);
+    refreshTimerRef.current = setTimeout(
+      () => router.refresh(),
+      REFRESH_DEBOUNCE_MS + Math.random() * REFRESH_JITTER_MS
+    );
   }, [router]);
 
   // Realtime: someone else's new message, or a soft-delete, shows up without
@@ -89,27 +163,28 @@ export function CommunityChat({
 
     const channel = supabase
       .channel("community_messages_changes")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "community_messages" }, debouncedRefresh)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "community_messages" }, pullNew)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "community_messages" }, debouncedRefresh)
       .subscribe();
 
     return () => {
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      if (pullTimerRef.current) clearTimeout(pullTimerRef.current);
       supabase.removeChannel(channel);
     };
-  }, [debouncedRefresh]);
+  }, [pullNew, debouncedRefresh]);
 
   // Mark-as-read: batched into one call, never one request per message.
-  // Runs on mount, again whenever the loaded list changes (new messages via
-  // refresh), and on a periodic backstop below.
+  // Runs on mount, again whenever the visible list changes (new messages via
+  // refresh or pull), and on a periodic backstop below.
   const markVisible = useCallback(() => {
-    const unmarked = messages.filter((m) => !m.isMine && !m.deleted && !markedRef.current.has(m.id)).map((m) => m.id);
+    const unmarked = visible.filter((m) => !m.isMine && !m.deleted && !markedRef.current.has(m.id)).map((m) => m.id);
     if (unmarked.length === 0) return;
     for (const id of unmarked) markedRef.current.add(id);
     markMessagesRead(unmarked).catch(() => {
       for (const id of unmarked) markedRef.current.delete(id);
     });
-  }, [messages]);
+  }, [visible]);
 
   useEffect(() => {
     markVisible();
@@ -123,7 +198,7 @@ export function CommunityChat({
   // Read-count polling for the viewer's own messages only - matches
   // getReadCounts()'s sender-only boundary in src/lib/community.ts.
   useEffect(() => {
-    const myIds = messages.filter((m) => m.isMine).map((m) => m.id);
+    const myIds = visible.filter((m) => m.isMine).map((m) => m.id);
     if (myIds.length === 0) return;
     const interval = setInterval(() => {
       getReadCounts(myIds)
@@ -131,7 +206,7 @@ export function CommunityChat({
         .catch(() => {});
     }, READ_COUNT_POLL_MS);
     return () => clearInterval(interval);
-  }, [messages]);
+  }, [visible]);
 
   async function sendMessage() {
     if (!body.trim() || sending) return;
@@ -208,14 +283,14 @@ export function CommunityChat({
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        {messages.length === 0 ? (
+        {visible.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
             <p className="text-text">No messages yet.</p>
             <p className="text-sm text-text-2">Be the first to ask something.</p>
           </div>
         ) : (
           <ul className="flex flex-col gap-3">
-            {messages.map((m) => {
+            {visible.map((m) => {
               // Max, not a synced cache: read counts only ever increase, so
               // whichever source (the poll below, or a fresh router.refresh())
               // last saw the higher number is correct - no effect needed to
@@ -242,7 +317,11 @@ export function CommunityChat({
                         )}
                         <span>· {formatWhen(m.createdAt)}</span>
                       </p>
-                      <p className="mt-1 text-sm whitespace-pre-wrap text-text">
+                      {/* break-words: this is student-typed text. One long
+                          unbroken token - a URL, a keyboard-mash - used to
+                          push the bubble past a 375px column and give the
+                          whole room a horizontal scroll. */}
+                      <p className="mt-1 text-sm whitespace-pre-wrap break-words text-text">
                         {m.deleted ? <span className="text-text-3 italic">Message deleted</span> : m.body}
                       </p>
 

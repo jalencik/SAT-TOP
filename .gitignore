@@ -32,6 +32,11 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# ...except the template. .env.example holds every variable NAME with an
+# EMPTY value, so a new machine or a new engineer can be set up from it. Real
+# values live only in .env.local (still ignored by the line above) and in
+# Netlify's environment settings. Never put a real value in .env.example.
+!.env.example
 
 # vercel
 .vercel

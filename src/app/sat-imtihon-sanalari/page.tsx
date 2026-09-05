@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { listExamDates } from "@/lib/profile";
+import {
+  daysUntilDeadline,
+  daysUntilExam,
+  deadlineHasPassed,
+  examHasPassed,
+} from "@/lib/exam-countdown";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Footer } from "@/components/landing/Footer";
 
@@ -47,19 +53,28 @@ export const metadata = {
     description:
       "SAT imtihon sanalari va ro'yxatdan o'tish muddatlari, Toshkent vaqtida.",
     url: "https://sattop.uz/sat-imtihon-sanalari",
+    // Next does not deep-merge openGraph: this block replaces the root
+    // layout's wholesale, images included. Without this line the page had
+    // og:title and og:url and no og:image (production, 2026-09-05). Same
+    // asset as src/app/layout.tsx.
+    images: [
+      {
+        url: "/hero-summit.webp",
+        width: 1448,
+        height: 1086,
+        alt: "SAT TOP — Digital SAT practice platform",
+      },
+    ],
   },
 };
 
-// Uzbekistan has had no daylight saving since 1992, so the offset is a
-// constant +05:00 - the same reasoning as EXAM_START_LOCAL_TIME in
-// src/lib/profile.ts, kept in step with it deliberately.
-const TASHKENT_OFFSET = "+05:00";
-
-function daysUntil(isoDate: string): number {
-  const then = Date.parse(`${isoDate}T00:00:00${TASHKENT_OFFSET}`);
-  const now = Date.now();
-  return Math.ceil((then - now) / 86_400_000);
-}
+// The countdown rules - when an exam counts as past (08:00 Tashkent on the
+// day, not midnight), when a deadline counts as past (the END of its day),
+// and how many whole days remain - live in src/lib/exam-countdown.ts with
+// their own tests. They used to be an inline helper here that compared
+// against 00:00, which told students the exam had passed eight hours before
+// it started. Read the clock once per render so every row agrees on "now";
+// with revalidate at an hour, "bugun" can lag the calendar by up to that.
 
 function uzDate(isoDate: string): string {
   // Uzbek month names written out rather than pulled from Intl: Node's ICU
@@ -76,6 +91,14 @@ function uzDate(isoDate: string): string {
 
 export default async function SatExamDatesPage() {
   const dates = await listExamDates();
+  // react-hooks/purity flags Date.now() as reachable from render. Its concern
+  // is a client component re-rendering and getting a different value each
+  // time; this is an async Server Component rendered once per request (and
+  // cached for the hour above), and the wall clock is the one input a
+  // countdown cannot do without. Read it here, once, in the open - not
+  // through a wrapper that would satisfy the linter by hiding the call.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
 
   return (
     <div className="flex flex-1 flex-col">
@@ -99,9 +122,13 @@ export default async function SatExamDatesPage() {
           ) : (
             <ul className="mt-8 flex flex-col gap-3">
               {dates.map((d) => {
-                const left = daysUntil(d.examDate);
+                const passed = examHasPassed(d.examDate, now);
+                const left = daysUntilExam(d.examDate, now);
+                const deadlinePassed = d.registrationDeadline
+                  ? deadlineHasPassed(d.registrationDeadline, now)
+                  : null;
                 const deadlineLeft = d.registrationDeadline
-                  ? daysUntil(d.registrationDeadline)
+                  ? daysUntilDeadline(d.registrationDeadline, now)
                   : null;
                 return (
                   <li
@@ -110,8 +137,11 @@ export default async function SatExamDatesPage() {
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <h2 className="font-heading text-xl text-text">{uzDate(d.examDate)}</h2>
+                      {/* Three states, in the order they happen: counting
+                          down, exam day before 08:00 ("bugun" - today), and
+                          past. Exam day is 0 days, never "0 kun qoldi". */}
                       <span className="text-sm text-text-3">
-                        {left > 0 ? `${left} kun qoldi` : "o'tib ketdi"}
+                        {passed ? "o'tib ketdi" : left === 0 ? "bugun" : `${left} kun qoldi`}
                       </span>
                     </div>
                     <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -125,11 +155,19 @@ export default async function SatExamDatesPage() {
                           {d.registrationDeadline ? (
                             <>
                               {uzDate(d.registrationDeadline)}
-                              {deadlineLeft !== null && deadlineLeft > 0 && (
-                                <span className="text-text-3"> &middot; {deadlineLeft} kun qoldi</span>
-                              )}
-                              {deadlineLeft !== null && deadlineLeft <= 0 && (
+                              {/* A deadline day is still open until it ends in
+                                  Tashkent, so on the day itself it reads
+                                  "bugun oxirgi kun" (today is the last day),
+                                  not "muddat tugagan" - a student reading
+                                  this at breakfast can still register. */}
+                              {deadlinePassed && (
                                 <span className="text-red"> &middot; muddat tugagan</span>
+                              )}
+                              {deadlinePassed === false && deadlineLeft === 0 && (
+                                <span className="text-yellow"> &middot; bugun oxirgi kun</span>
+                              )}
+                              {deadlinePassed === false && deadlineLeft !== null && deadlineLeft > 0 && (
+                                <span className="text-text-3"> &middot; {deadlineLeft} kun qoldi</span>
                               )}
                             </>
                           ) : (

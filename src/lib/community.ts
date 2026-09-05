@@ -35,6 +35,14 @@ export type CommunityMessage = {
   readCount: number;
 };
 
+type MessageRow = {
+  id: string;
+  author_id: string;
+  body: string | null;
+  created_at: string;
+  deleted_at: string | null;
+};
+
 export async function listMessages(): Promise<CommunityMessage[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -45,7 +53,42 @@ export async function listMessages(): Promise<CommunityMessage[]> {
     .order("created_at", { ascending: false })
     .limit(MESSAGE_PAGE_SIZE);
   if (error) throw error;
-  const rows = (data ?? []).slice().reverse(); // oldest first for a chat reading top-to-bottom
+  // oldest first for a chat reading top-to-bottom
+  return hydrateMessages(supabase, ((data ?? []) as MessageRow[]).slice().reverse(), userId);
+}
+
+// Only what arrived after `afterIso`. This is what CommunityChat calls when
+// Realtime reports a new message - instead of router.refresh(), which
+// re-rendered the whole /app layout and page (profile sync, unread count,
+// the full message list with its author and read-receipt lookups) once per
+// viewer per message posted. In a busy room that is a fan-out of full page
+// renders, all landing on the same second; this is one small indexed read of
+// the handful of rows that are actually new.
+export async function listMessagesSince(afterIso: string): Promise<CommunityMessage[]> {
+  const userId = await getCurrentUserId();
+  // The cursor comes from the browser: it must be a real timestamp, not a
+  // filter expression. Anything else is refused rather than passed on.
+  if (!Number.isFinite(Date.parse(afterIso))) throw new Error("Bad cursor.");
+  const supabase = createServerSupabaseClient();
+
+  const { data, error } = await supabase
+    .from("community_messages")
+    .select("id, author_id, body, created_at, deleted_at")
+    .gt("created_at", new Date(afterIso).toISOString())
+    .order("created_at", { ascending: true })
+    .limit(MESSAGE_PAGE_SIZE);
+  if (error) throw error;
+  return hydrateMessages(supabase, (data ?? []) as MessageRow[], userId);
+}
+
+// Rows -> what the chat renders: author names and staff labels, plus read
+// counts for the viewer's own messages. Shared by both list functions so the
+// two can never disagree about how a message looks.
+async function hydrateMessages(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  rows: MessageRow[],
+  userId: string
+): Promise<CommunityMessage[]> {
   if (rows.length === 0) return [];
 
   // One extra query, not a join - same style as support.ts's staff-role

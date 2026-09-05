@@ -23,8 +23,14 @@ import { AppShellClient } from "@/components/app/AppShellClient";
 // this does not need its own <ClerkProvider>; /app/settings mounts one
 // fresh if the student follows the sidebar's Settings link there.
 export default async function CoursesLayout({ children }: { children: ReactNode }) {
+  // WHERE THE ONE <main> COMES FROM. Both course pages render a <div>, not a
+  // <main>, because signed in they sit inside AppShellClient's <main> below
+  // and a nested <main> is invalid HTML - two "main" landmarks for a screen
+  // reader to pick between, on a page that has one. Signed out there is no
+  // shell, so this branch supplies the landmark the pages no longer carry.
+  // Exactly one <main> either way.
   const { userId } = await auth();
-  if (!userId) return <>{children}</>;
+  if (!userId) return <main className="flex flex-1 flex-col">{children}</main>;
 
   const profile = await syncCurrentProfile();
   return (

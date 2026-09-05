@@ -69,7 +69,12 @@ export function MessageThread({
                   {label} · {formatWhen(m.createdAt)}
                   {showSeen && " · Seen"}
                 </p>
-                <p className="mt-1 text-sm whitespace-pre-wrap text-text">{m.body}</p>
+                {/* break-words alongside pre-wrap: pre-wrap keeps the
+                    student's line breaks, but on its own it lets one long
+                    unbroken token - a pasted link, a run of "!!!!" - push
+                    the bubble past the 85% cap and the whole thread wider
+                    than a 375px screen. */}
+                <p className="mt-1 text-sm whitespace-pre-wrap break-words text-text">{m.body}</p>
               </div>
             </li>
           );

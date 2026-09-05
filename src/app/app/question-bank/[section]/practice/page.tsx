@@ -98,16 +98,37 @@ export default async function PracticePage({
   // instead of re-derived from the filter params. Re-deriving is what made a
   // plain refresh re-sample a different 25 questions and reset the clock to
   // zero - see that table's own comment. An invalid, finished, or someone
-  // else's id falls straight through to starting fresh below rather than
-  // erroring the page.
+  // else's id resolves to null rather than erroring the page.
   const resumed = sid ? await getResumableSession(sid, sec) : null;
+
+  // A sid that did not resolve is NOT a request for a new run. The only URLs
+  // that carry a sid are the ones this route itself redirects to after
+  // creating a session (below), and they carry nothing else - no filters, no
+  // len, no mode. So when a student reopened a finished run's URL - a
+  // bookmark, the Back button after the summary, a tab the browser restored,
+  // or a tab whose run was retired because Start was pressed in another one -
+  // this used to fall through to the fresh-start branch and silently open a
+  // brand-new 25-question, unfiltered, untimed session that nobody chose. It
+  // now goes back to the section's filter screen, where Start lives, and
+  // FilterTree reads the notice param to say why. The filter screen rather
+  // than a summary because there is no route for a finished run's summary:
+  // it is client state on QuestionScreen and is gone with the tab.
+  //
+  // This cannot yank a student off the summary they are reading. finishSession
+  // is a server action that revalidates nothing, and Next 16.3 skips the page
+  // re-render after an action unless a path was revalidated (action-handler.js,
+  // executeActionAndPrepareForRender) - so this route never runs against its
+  // own just-finished sid in response to finishing.
+  if (sid && !resumed) {
+    redirect(`/app/question-bank/${section}?notice=finished`);
+  }
 
   const session: ActiveSession | null = resumed;
   if (!session) {
-    // No id, or the id did not resolve: this is a fresh start - Start on the
-    // filter screen, Continue off a summary, or a stale/missing link. Both
-    // draw a new sample and open a new row; retiring whatever else was
-    // active in this section is createPracticeSession's job, not this route's.
+    // No id at all: this is a fresh start - Start on the filter screen or
+    // Continue off a summary. Both draw a new sample and open a new row;
+    // retiring whatever else was active in this section is
+    // createPracticeSession's job, not this route's.
     const filters = { skills, difficulty, status };
     // The draw is sampled in Postgres now and comes back already the right
     // size, with the pool size alongside it - see question_filter_draw and

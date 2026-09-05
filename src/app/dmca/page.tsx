@@ -40,6 +40,12 @@ export const metadata = {
   // Just "Copyright and Takedowns": the root layout's template appends
   // " · SAT TOP", so naming the brand here would print it twice.
   title: "Copyright and Takedowns",
+  // Drawn from the page's own sections. This page is a process for rights
+  // holders, and the description says so - it is not a licence and must not
+  // read like one (see the header comment above).
+  description:
+    "How to send SAT TOP a copyright notice, what it has to contain, what happens after it arrives, and how to object if something of yours was removed by mistake.",
+  alternates: { canonical: "/dmca" },
 };
 
 export default function DmcaPage() {

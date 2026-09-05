@@ -71,7 +71,20 @@ export function QuestionNavigator({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
+          {/* Column count is chosen so every box stays a 44px target on the
+              narrowest phones. The dialog is w-full max-w-lg with a 1px
+              border each side and p-4, so the grid gets viewport - 34px, and
+              gap-2 is 8px between columns:
+                320px, 6 cols: (286 - 40) / 6 = 41px   - too small, the bug
+                320px, 5 cols: (286 - 32) / 5 = 50.8px
+                360px, 6 cols: (326 - 40) / 6 = 47.7px
+                375px, 6 cols: (341 - 40) / 6 = 50.2px
+                512px (max-w-lg, binding from sm), 8 cols: (478 - 56) / 8 = 52.8px
+              Six columns are safe from 338px; 360px is the round threshold
+              below that with margin. Fixed counts rather than auto-fill so a
+              question keeps the same row and column between a student's
+              phone and a laptop - the grid is something they learn. */}
+          <div className="grid grid-cols-5 gap-2 min-[360px]:grid-cols-6 sm:grid-cols-8">
             {Array.from({ length: total }, (_, i) => {
               const marked = markedIndexes?.has(i) ?? false;
               const answered = knowsAnswered ? answeredIndexes.has(i) : null;

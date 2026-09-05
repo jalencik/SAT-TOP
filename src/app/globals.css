@@ -257,6 +257,23 @@ html {
   }
 }
 
+/* The keyboard focus ring, for everything. Tailwind v4's preflight leaves the
+   browser default in place, which is a hairline that differs per browser and
+   is close to invisible against --color-surface in dark mode. Until this rule
+   the only element in the app with a deliberate ring was the zoomable figure
+   (its old rule sat next to the zoom cursor further down this file); every
+   button, link and input a keyboard-only student tabs across was on the
+   browser default. :focus-visible, not :focus, so a mouse tap never draws it.
+   2px of blue with 2px of offset is the same ring the figure had, so nothing
+   that already looked right changes. Components that set outline-none are
+   programmatic landing points with tabIndex -1 (the practice and mock exam
+   surfaces, the mobile More sheet) - not tab stops - so they lose nothing a
+   keyboard user could have reached. */
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+
 /* Motion is used only to draw the eye to a result the student just earned
    (session score ring, summary cards). Anyone who has asked their OS for
    less motion gets the end state immediately instead. */
@@ -381,6 +398,31 @@ html {
   .animate-scale-in,
   .animate-slide-in-right {
     animation: none;
+  }
+}
+
+/* The blocks above gate every keyframe animation this file defines, but three
+   CSS TRANSITIONS written straight onto components were never gated: the
+   vocabulary flashcard's 500ms flip (FlashcardSession, transition-transform),
+   the sidebar's 200ms collapse (Sidebar, transition-[width]) and the 500ms
+   score-bar growth on the mock results and the dashboard (ExamResults and
+   app/page, transition-[width]). Those are Tailwind utilities, not classes of
+   ours, so the gate is keyed on the utility names themselves rather than
+   adding a motion-reduce: variant at each site - one rule here covers a
+   fourth site the day someone reaches for the same utility. transition-opacity
+   is in the list for the sign-in toast's fade-out (AuthToast), whose timer
+   still removes it after LEAVE_MS whether or not it faded.
+   Meaning survives in every case: the flip's transform is an inline style, so
+   the other side of the card still appears, instantly; the sidebar still
+   changes width; a bar is simply already at its final width. transition-colors
+   is deliberately NOT here - a hover colour is not motion.
+   Unlayered CSS beats Tailwind's @layer utilities regardless of order, which
+   is why no !important is needed. */
+@media (prefers-reduced-motion: reduce) {
+  .transition-transform,
+  .transition-\[width\],
+  .transition-opacity {
+    transition: none;
   }
 }
 
@@ -702,12 +744,10 @@ html {
 .question-figures [data-figure-zoom][role="button"] {
   cursor: zoom-in;
 }
-/* A figure is a real tab stop now, so it needs a real focus ring. :focus-visible
-   keeps it off a mouse tap. */
-.question-figures [data-figure-zoom]:focus-visible {
-  outline: 2px solid var(--color-blue);
-  outline-offset: 2px;
-}
+/* A figure is a real tab stop, so it needs a real focus ring. It used to have
+   its own rule here; that ring is now the app-wide :focus-visible rule near
+   the top of this file, identical in every value, so a second copy would only
+   be a second place to keep in step. */
 
 /* THE ENLARGED FIGURE.
    The clone inside the dialog is NOT inside .prose-question, so none of the

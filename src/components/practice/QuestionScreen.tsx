@@ -155,7 +155,8 @@ export function QuestionScreen({
   // marked badge - opening the navigator mid-run used to show no sign of
   // which questions had already been marked, which is the owner's report.
   const [markedMap, setMarkedMap] = useState<Record<string, boolean>>({});
-  // Whether THIS batch's checkpoint write (Endless only) landed - read by
+  // Whether THIS batch's checkpoint write landed - every question-bank
+  // session writes one now, not only Endless (see handleAdvance) - read by
   // SessionSummary below to offer a link to the Performance page. Reset per
   // batch by handleAdvance itself (it only ever sets this, never clears it
   // between questions, but a batch that never reaches the summary never
@@ -239,6 +240,13 @@ export function QuestionScreen({
   // yank the caret before the student has done anything, which is its own
   // accessibility problem.
   const focusedQuestionRef = useRef<string | null>(null);
+  // Set the first time the last question is advanced past, and never cleared
+  // for this run. Finish is a real server write (recordCheckpoint), and
+  // before this guard a second tap or a held Enter on the last question wrote
+  // a second, identical checkpoint row that the Performance page then summed
+  // - a student saw twice the questions they had answered. State would be
+  // too slow here: both taps land before a re-render.
+  const finishingRef = useRef(false);
   useEffect(() => {
     const id = question?.id;
     if (!id) return;
@@ -752,10 +760,13 @@ export function QuestionScreen({
   // the Performance page.
   async function handleAdvance() {
     if (isLast) {
+      if (finishingRef.current) return;
+      finishingRef.current = true;
       // Closes the row out so the next Start or Continue does not have to
-      // wait for it to be retired, and so revisiting this run's own URL
-      // later (e.g. the browser's Back button) lands on the summary instead
-      // of the last question again.
+      // wait for it to be retired. Revisiting this run's own URL afterwards
+      // (the browser's Back button, a reload) now lands on the section's
+      // filter screen with a "that session is finished" notice - see the
+      // practice route - rather than silently drawing a fresh default set.
       if (session?.id) void finishSession(session.id, session.section);
       // Endless used to skip the summary screen entirely and roll straight
       // into the next batch - see isEndless's own comment on
@@ -791,6 +802,7 @@ export function QuestionScreen({
   }
 
   function handleRestart() {
+    finishingRef.current = false;
     setResults([]);
     setFinished(false);
     setIndex(0);
@@ -870,7 +882,14 @@ export function QuestionScreen({
         // INPUT only: a textarea's Enter means "new line", never "advance" -
         // the Wave 1 notes field is the one place this fires now, and it is
         // multi-line by design (NotesPanel's rows={2}).
-        if (tag === "INPUT" && event.key === "Enter" && checked) handleAdvance();
+        if (tag === "INPUT" && event.key === "Enter") {
+          if (checked) handleAdvance();
+          // Enter in the answer box presses Check, the same as the button
+          // beside it. It used to do nothing until the answer was checked by
+          // mouse - on a phone keyboard that is a second reach for every one
+          // of the 407 typed-answer questions.
+          else if (question?.questionType === "spr" && sprValue.trim() !== "") handleCheck();
+        }
         return;
       }
       // A focused button or link owns its own Enter/Space - swallowing those
