@@ -37,7 +37,10 @@ export default async function VocabularyMyWordsPage({
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
+    // Not <main>: AppShellClient already renders the page's one <main>
+    // landmark and this sits inside it. A nested <main> is invalid HTML and
+    // gives a screen reader two "main" landmarks to choose between.
+    <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
       <h1 className="font-heading text-2xl text-text">My library</h1>
       <p className="mt-1 text-sm text-text-2">
         {totalCount} word{totalCount === 1 ? "" : "s"} saved
@@ -167,6 +170,6 @@ export default async function VocabularyMyWordsPage({
           </button>
         </form>
       </details>
-    </main>
+    </div>
   );
 }
