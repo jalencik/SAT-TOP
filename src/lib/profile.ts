@@ -71,6 +71,45 @@ export async function syncCurrentProfile(): Promise<Profile> {
   const { userId } = await auth();
   if (!userId) throw new Error("syncCurrentProfile called with no signed-in user");
 
+  const supabase = createServerSupabaseClient();
+
+  // DATABASE FIRST, CLERK ONLY WHEN NEEDED.
+  //
+  // This used to call currentUser() - a round trip to Clerk's Backend API - on
+  // EVERY /app render, for every student, and only fell back to the stored
+  // row when that call failed. The 2026-09-05 launch audit did the arithmetic
+  // for a 10,000-student broadcast: Clerk's production ceiling is documented
+  // at 1,000 Backend API requests per 10 seconds, the dashboard and Community
+  // pages each made the call twice, and Community's live refresh re-ran the
+  // /app layout - and so this call - on every message posted, for every
+  // viewer. A busy evening would have hit the ceiling from this one function,
+  // and the students it failed were exactly the new ones, who had no stored
+  // row to fall back to.
+  //
+  // The stored row is the mirror of what Clerk would say, so read it first.
+  // Clerk is asked only when there is no row yet (first sign-in) or the mirror
+  // is older than PROFILE_REFRESH_MS, which keeps a changed name or avatar
+  // from going stale for long. A returning student therefore costs zero Clerk
+  // calls on a normal page load. Nothing here weakens the gate: identity is
+  // still auth()'s verified userId, and roles still only ever come from the
+  // stored row or the env lists below.
+  const { data: stored, error: storedError } = await supabase
+    .from("profiles")
+    .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme, updated_at")
+    .eq("id", userId)
+    .maybeSingle();
+  // NOT discardable - see the comment above the upsert for why a swallowed
+  // read error here could demote a staff role.
+  if (storedError) throw storedError;
+
+  // A placeholder row (see below) has an empty email and an epoch updated_at,
+  // so it is never "fresh" and is completed on the first load Clerk answers.
+  const isPlaceholder = stored !== null && stored.email === "";
+  const ageMs = stored?.updated_at ? Date.now() - Date.parse(stored.updated_at) : Infinity;
+  if (stored && !isPlaceholder && ageMs < PROFILE_REFRESH_MS) {
+    return toProfile(stored);
+  }
+
   let user: Awaited<ReturnType<typeof currentUser>> = null;
   try {
     user = await currentUser();
@@ -79,58 +118,47 @@ export async function syncCurrentProfile(): Promise<Profile> {
   }
 
   if (!user) {
-    const supabase = createServerSupabaseClient();
-    const { data: stored } = await supabase
+    // A stale mirror is still a correct identity - serve it and try Clerk
+    // again next load.
+    if (stored) return toProfile(stored);
+
+    // First-ever sign-in while Clerk's API is unreachable. This used to throw,
+    // which is a "Something went wrong" screen for precisely the students a
+    // launch wave brings. Their identity is already verified by auth(); what
+    // is missing is display data. So provision the row with what is known
+    // and let the next successful sync fill in email and name - and, because
+    // the row is recognisable as a placeholder, re-run the first-time role
+    // assignment then, so an ADMIN_EMAILS owner whose very first load hit an
+    // outage is not stuck as a student.
+    const { data: placeholder, error: placeholderError } = await supabase
       .from("profiles")
-      .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme")
-      .eq("id", userId)
-      .maybeSingle();
-    if (stored) {
-      return {
-        id: stored.id,
-        email: stored.email,
-        name: stored.name,
-        avatarUrl: stored.avatar_url,
-        role: stored.role,
-        examDate: stored.exam_date,
-        targetScore: stored.target_score,
-        figureTheme: stored.figure_theme === "dark" ? "dark" : "light",
-      };
-    }
-    // A first-ever sign-in during a Clerk outage has nothing to fall back to.
-    throw new Error("Could not load your profile. Please try again in a moment.");
+      .upsert(
+        { id: userId, email: "", name: null, avatar_url: null, role: "student", updated_at: PLACEHOLDER_UPDATED_AT },
+        { onConflict: "id" }
+      )
+      .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme, updated_at")
+      .single();
+    if (placeholderError) throw placeholderError;
+    return toProfile(placeholder);
   }
 
   const email = user.primaryEmailAddress?.emailAddress ?? "";
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || null;
   const avatarUrl = user.imageUrl ?? null;
 
-  const supabase = createServerSupabaseClient();
-  // This error is NOT discardable. A failed read returns data: null, which is
-  // indistinguishable from "this user has no profile row yet" - and the role
-  // computed just below then falls back to 'student' for anyone whose email is
-  // not in OWNER_EMAILS/ADMIN_EMAILS. The upsert underneath WRITES that over
-  // the stored role. So an owner, math_mentor or english_mentor who loads any
-  // /app page during a transient Supabase blip is silently and permanently
-  // demoted to student, and only a developer can put it back. (OWNER_EMAILS
-  // self-heals on the next load; the two mentor roles have nothing to heal
-  // from.) Failing loudly is the safe direction here - the upsert below
-  // already throws on error, so a caller that genuinely cannot reach the
-  // database ends up in the same place either way, just without corrupting a
-  // role on the way there.
-  const { data: existing, error: existingError } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (existingError) throw existingError;
-
+  // The role a returning user already holds wins, always - that is how the
+  // admin panel's role changes persist. The env lists only ever decide the
+  // FIRST assignment: a genuinely new row, or a placeholder that never got
+  // one. A failed read above would have thrown before reaching here, so
+  // `stored` being null really does mean "no row", and a transient database
+  // blip cannot demote an owner or a mentor to student by way of this upsert.
   const ownerEmails = parseEmailList(process.env.OWNER_EMAILS);
   const adminEmails = parseEmailList(process.env.ADMIN_EMAILS);
   const lowerEmail = email.toLowerCase();
+  const seededRole = stored && !isPlaceholder ? (stored.role as Role) : undefined;
   const role: Role = ownerEmails.includes(lowerEmail)
     ? "developer"
-    : (existing?.role as Role | undefined) ?? (adminEmails.includes(lowerEmail) ? "owner" : "student");
+    : seededRole ?? (adminEmails.includes(lowerEmail) ? "owner" : "student");
 
   const { data, error } = await supabase
     .from("profiles")
@@ -138,22 +166,43 @@ export async function syncCurrentProfile(): Promise<Profile> {
       { id: user.id, email, name, avatar_url: avatarUrl, role, updated_at: new Date().toISOString() },
       { onConflict: "id" }
     )
-    .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme")
+    .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme, updated_at")
     .single();
   if (error) throw error;
 
+  return toProfile(data);
+}
+
+// How long the stored mirror of a Clerk profile is trusted before Clerk is
+// asked again. Six hours: a student who changes their name in Clerk sees it
+// on the next page load after that, and a day of normal use costs a handful
+// of Clerk calls instead of hundreds.
+const PROFILE_REFRESH_MS = 6 * 60 * 60 * 1000;
+// Stamped on a placeholder row so it is always stale and always retried.
+const PLACEHOLDER_UPDATED_AT = "1970-01-01T00:00:00.000Z";
+
+function toProfile(row: {
+  id: string;
+  email: string;
+  name: string | null;
+  avatar_url: string | null;
+  role: Role;
+  exam_date: string | null;
+  target_score: number | null;
+  figure_theme: string | null;
+}): Profile {
   return {
-    id: data.id,
-    email: data.email,
-    name: data.name,
-    avatarUrl: data.avatar_url,
-    role: data.role,
-    examDate: data.exam_date,
-    targetScore: data.target_score,
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    avatarUrl: row.avatar_url,
+    role: row.role,
+    examDate: row.exam_date,
+    targetScore: row.target_score,
     // The column is NOT NULL DEFAULT 'light', so this can only ever be one of
     // the two. Narrowed rather than cast because the row arrives as a plain
     // string and the rest of the app switches on this value.
-    figureTheme: data.figure_theme === "dark" ? "dark" : "light",
+    figureTheme: row.figure_theme === "dark" ? "dark" : "light",
   };
 }
 
