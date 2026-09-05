@@ -6,6 +6,11 @@ export const metadata = {
   // spelling the brand out here produced "Terms — SAT TOP · SAT TOP" in the
   // browser tab and in every shared link.
   title: "Terms",
+  // Same reasoning as the privacy page: a description drawn from the page's
+  // own sections, and a self canonical so nothing upstream can claim it.
+  description:
+    "The terms for using SAT TOP: your account, why practice results are not guaranteed scores, lessons and courses, question content, and College Board's relationship to this site.",
+  alternates: { canonical: "/terms" },
 };
 
 export default function TermsPage() {
