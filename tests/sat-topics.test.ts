@@ -86,3 +86,34 @@ describe("groupByDomain", () => {
     assert.deepEqual(groups.map((g) => g.domain), ["Algebra", "Brand New Domain"]);
   });
 });
+
+describe("topic prose makes no statistical claim about the bank", () => {
+  // The topic page already renders the live question counts and a live
+  // "N% of this topic is hard" sentence straight from the database. A copy of
+  // any such number typed into the Uzbek prose is a hardcoded statistic
+  // (CLAUDE.md forbids exactly that) and it rots silently on the next bank
+  // import - the page would then show a live 31% next to prose still saying
+  // "more than half". So the prose may say what a skill tests and how to
+  // approach it, never how big, how hard, or how ranked it is in the bank.
+  //
+  // Two regexes, because the `how` steps legitimately TEACH percentages:
+  // "20% ortish — 1.20 ga ko'paytirish" and "45% ± 3%" are the lesson, not a
+  // claim about the bank. So the bare percent-sign rule applies to `what`
+  // only; the proportion/rank vocabulary applies to both.
+  const RANK_OR_SHARE =
+    /bankdagi|yarmidan|\byarmi\b|uchdan bir|aksariyat|katta qismi|eng (katta|kichik|qiyin) mavzu|qiyin darajada/i;
+  const PERCENT = /\d\s*%|\d\s*foiz|foizi/i;
+
+  test("no `what` states a count, share, percentage or rank of the bank", () => {
+    for (const t of TOPIC_CONTENT) {
+      assert.doesNotMatch(t.what, RANK_OR_SHARE, `${t.slug}: what`);
+      assert.doesNotMatch(t.what, PERCENT, `${t.slug}: what`);
+    }
+  });
+
+  test("no `how` step states a share or rank of the bank", () => {
+    for (const t of TOPIC_CONTENT) {
+      for (const step of t.how) assert.doesNotMatch(step, RANK_OR_SHARE, `${t.slug}: how`);
+    }
+  });
+});

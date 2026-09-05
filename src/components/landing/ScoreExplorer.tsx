@@ -111,7 +111,12 @@ export function ScoreExplorer({ students }: { students: StudentResult[] }) {
         <div className="flex flex-col gap-4">
           {selected.story !== "" && (
             <figure className="border-l-2 border-blue bg-surface px-5 py-4">
-              <blockquote className="text-sm leading-6 text-text-2">
+              {/* The stories are the students' own words, and they wrote them
+                  in Uzbek; the document is lang="en". Without this a screen
+                  reader pronounces the quote with English rules, and a
+                  translation tool skips it as already-English. The name in
+                  the figcaption stays under the document language. */}
+              <blockquote lang="uz" className="text-sm leading-6 text-text-2">
                 {selected.story}
               </blockquote>
               <figcaption className="mt-3 text-xs text-text-3">
