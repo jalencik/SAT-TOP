@@ -30,7 +30,35 @@
 // rots on the next import while sitting right next to the live figure that
 // contradicts it. tests/sat-topics.test.ts fails the build on that vocabulary.
 //
-// NOT WRITTEN BY A NATIVE SPEAKER. Owner: you can read this. Please do.
+// ---------------------------------------------------------------------------
+// HOW THIS IS WRITTEN, and why it was rewritten on 2026-09-06
+// ---------------------------------------------------------------------------
+// The first version was rejected by the owner - a native speaker - as reading
+// like machine translation. He was right, and the faults were specific rather
+// than a matter of taste:
+//
+//   * "talab qilinadi" in nearly every entry. That is the passive of an
+//     official form. No teacher explains anything to a teenager that way.
+//   * Verbless noun-phrase fragments - "Bo'sh joyga eng mos so'z tanlash,
+//     yoki matndagi so'z qanday ma'noda ishlatilganini aniqlash" - which read
+//     like a textbook's contents page rather than a sentence.
+//   * Forty-word sentences where three short ones belonged.
+//   * All 29 entries built to one template, so the SET read as generated even
+//     where an individual line was defensible.
+//
+// The rules this rewrite follows, and that a future edit should keep:
+//   1. Talk TO the student, in "siz". Not about an abstract test-taker.
+//   2. Short sentences. If a line needs a comma to stay upright, split it.
+//   3. Never "talab qilinadi", "amalga oshiriladi", "hisoblanadi". Say
+//      "kerak", "so'rashadi", "beriladi", "qarang".
+//   4. Something concrete in every entry - a real number, a real trap, a real
+//      thing to write down. Never advice that would fit any other topic.
+//   5. Vary the shape. Some entries open with what you are given, some with
+//      the trap, some with the one rule that settles it.
+//
+// STILL NOT WRITTEN BY A NATIVE SPEAKER. Owner: you can read this, and the
+// last version proved that reading it is worth doing. If a line still sounds
+// translated, it is one file and one edit.
 
 export type TopicContent = {
   /** URL segment. Short and searchable, not a slugified 70-character label. */
@@ -52,55 +80,55 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "linear-equations-one-variable",
     skill: "Linear equations in one variable",
     title: "Bir noma'lumli chiziqli tenglamalar",
-    what: "Bitta noma'lumi bo'lgan chiziqli tenglamani yechish yoki uning nechta yechimi borligini aniqlash talab qilinadi. Ba'zi savollar sonli javob emas, balki tenglama cheksiz ko'p yechimga ega bo'lishi yoki umuman yechimga ega bo'lmasligi uchun koeffitsient qanday bo'lishi kerakligini so'raydi.",
+    what: "Sizga bitta noma'lumli tenglama beriladi va uni yechasiz. Ba'zan son emas, yechimlar soni so'raladi: bitta, cheksiz ko'p yoki umuman yo'q. O'shanda koeffitsientlarga qaraysiz.",
     how: [
-      "Ikkala tomondagi qavslarni oching va o'xshash hadlarni yig'ing, keyingina noma'lumni ajrating.",
-      "Agar ikkala tomon bir xil ko'rinishga kelsa — cheksiz yechim; noma'lum yo'qolib, yolg'on tenglik qolsa — yechim yo'q.",
-      "Kasr koeffitsientlarni maxrajlarning eng kichik umumiy karralisiga ko'paytirib yo'qoting.",
+      "Avval qavslarni oching va o'xshash hadlarni yig'ing. Noma'lumni shundan keyin ajrating.",
+      "Ikkala tomon bir xil bo'lib qolsa — cheksiz yechim. Noma'lum yo'qolib, 3 = 5 kabi narsa qolsa — yechim yo'q.",
+      "Kasr ko'rsangiz, butun tenglamani umumiy maxrajga ko'paytiring. Kasr bilan ishlagandan tez.",
     ],
   },
   {
     slug: "linear-equations-two-variables",
     skill: "Linear equations in two variables",
     title: "Ikki noma'lumli chiziqli tenglamalar",
-    what: "Ikki o'zgaruvchi orasidagi chiziqli bog'liqlik so'z masalasi, jadval yoki grafik ko'rinishida beriladi. Odatda tenglamani tuzish, burchak koeffitsienti yoki o'q bilan kesishish nuqtasini topish, yoxud koeffitsientlar masalada nimani anglatishini aytish so'raladi.",
+    what: "Ikki kattalik orasidagi bog'liqlik so'z bilan, jadval bilan yoki grafik bilan beriladi. Tenglamasini tuzasiz yoki undagi sonlar masalada nimani anglatishini aytasiz.",
     how: [
-      "y = mx + b da m — har bir birlik uchun o'zgarish, b — boshlang'ich qiymat. So'z masalasida shu ikkitasini qidiring.",
-      "Ikki nuqta berilsa, burchak koeffitsienti (y₂ − y₁)/(x₂ − x₁).",
-      "Grafik savollarida bitta nuqtani tenglamaga qo'yib tekshirish ko'pincha uchta variantni darrov yo'qotadi.",
+      "y = mx + b da m — har bir birlikda qancha o'zgarishi, b — boshlang'ich qiymat. So'z masalasida shu ikkisini qidiring.",
+      "Ikki nuqta berilgan bo'lsa, burchak koeffitsienti (y₂ − y₁)/(x₂ − x₁).",
+      "Grafikli savolda bitta nuqtani har bir variantga qo'yib ko'ring. Ko'pincha uchtasi darrov tushib qoladi.",
     ],
   },
   {
     slug: "linear-functions",
     skill: "Linear functions",
     title: "Chiziqli funksiyalar",
-    what: "Chiziqli funksiya f(x) shaklida beriladi va uning qiymatlari, grafigi yoki modeli haqida savol beriladi. Bu yerda asosiy qiyinchilik hisoblashda emas — funksiya nimani modellashtirayotganini to'g'ri o'qishda.",
+    what: "Funksiya f(x) ko'rinishida yoziladi. Qiyinchilik hisobda emas, belgilashni o'qishda: f(3) = 7 degani grafikda (3, 7) nuqtasi bor degani, boshqa hech narsa emas.",
     how: [
-      "f(3) = 7 degani — grafikda (3, 7) nuqtasi bor. Belgilashni nuqtaga aylantiring.",
-      "O'zgarish tezligi doimiy bo'lsa, funksiya chiziqli. Jadvalda farqlarni tekshiring.",
-      "Modelda birliklarga e'tibor bering: javob so'm, kun yoki dona ekanini savol aytadi.",
+      "Belgilashni nuqtaga aylantiring. f(a) = b ni ko'rsangiz, chetiga (a, b) deb yozib qo'ying.",
+      "Jadvalda x bir xil qadam bilan o'ssa va y ham bir xil qadam bilan o'zgarsa, funksiya chiziqli.",
+      "Javob berishdan oldin birlikni tekshiring: savol so'mmi, kunmi yoki donami?",
     ],
   },
   {
     slug: "linear-inequalities",
     skill: "Linear inequalities in one or two variables",
     title: "Chiziqli tengsizliklar",
-    what: "Bir yoki ikki noma'lumli tengsizlik va uning yechimlar to'plami so'raladi. Ikki o'zgaruvchili holatda javob koordinata tekisligidagi soha bo'ladi, ba'zan tengsizliklar sistemasi bilan chegaralanadi.",
+    what: "Tengsizlikni yechasiz. Ikki noma'lumli bo'lsa, javob son emas — koordinata tekisligidagi soha bo'ladi.",
     how: [
-      "Manfiy songa ko'paytirganda yoki bo'lganda tengsizlik belgisi teskari aylanadi — eng ko'p yo'qotiladigan ball shu.",
-      "Grafik savolida sohadan bitta nuqta oling va uni har bir tengsizlikka qo'yib ko'ring.",
-      "Uzluksiz chiziq ⩽ va ⩾ ni, punktir chiziq < va > ni bildiradi.",
+      "Manfiy songa ko'paytirsangiz yoki bo'lsangiz, belgini teskari aylantiring. Eng ko'p ball shu yerda yo'qoladi.",
+      "Grafikli savolda sohadan bitta nuqtani oling va har bir tengsizlikka qo'yib ko'ring. (0, 0) odatda eng qulayi.",
+      "To'liq chiziq ⩽ va ⩾ ni bildiradi, punktir chiziq < va > ni.",
     ],
   },
   {
     slug: "systems-of-linear-equations",
     skill: "Systems of two linear equations in two variables",
     title: "Ikki chiziqli tenglamalar sistemasi",
-    what: "Ikkita chiziqli tenglama birgalikda beriladi. Yechimni topish yoki sistemaning nechta yechimi borligini aniqlash so'raladi — bu grafiklarning kesishishi, parallel bo'lishi yoki ustma-ust tushishiga bog'liq.",
+    what: "Ikkita tenglama birga beriladi. Yechimini topasiz yoki nechta yechim borligini aytasiz — bu ikki chiziq kesishishi, parallel bo'lishi yoki ustma-ust tushishiga bog'liq.",
     how: [
-      "Bir noma'lum oson ajralsa — o'rniga qo'yish; koeffitsientlar mos kelsa — qo'shish usuli tezroq.",
-      "Burchak koeffitsientlari teng, ozod hadlari har xil bo'lsa yechim yo'q; ikkalasi ham teng bo'lsa cheksiz yechim.",
-      "Savol ko'pincha x yoki y ni emas, x + y kabi ifodani so'raydi — oxirida savolni qayta o'qing.",
+      "Bir noma'lum oson ajralsa — o'rniga qo'ying. Koeffitsientlar mos kelsa — qo'shing yoki ayiring.",
+      "Burchak koeffitsientlari teng, ozod hadlari har xil bo'lsa — yechim yo'q. Ikkalasi ham teng bo'lsa — cheksiz yechim.",
+      "Oxirida savolni qayta o'qing. Ko'pincha x ham, y ham emas, x + y so'raladi.",
     ],
   },
 
@@ -109,33 +137,33 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "equivalent-expressions",
     skill: "Equivalent expressions",
     title: "Ekvivalent ifodalar",
-    what: "Berilgan ifodaga teng kuchli boshqa ifodani tanlash yoki ifodani soddalashtirish talab qilinadi. Ko'paytuvchilarga ajratish, darajalar qoidalari va ratsional ifodalar bilan ishlash shu yerga kiradi.",
+    what: "Berilgan ifodaga teng bo'lgan boshqa ifodani tanlaysiz yoki uni soddalashtirasiz. Ko'paytuvchilarga ajratish, daraja qoidalari va kasrli ifodalar shu yerda.",
     how: [
-      "Avval umumiy ko'paytuvchini qavsdan chiqaring — ko'pincha shundan keyin javob o'zi ko'rinadi.",
-      "a² − b² = (a − b)(a + b) va to'liq kvadrat formulalarini darrov taniy oling.",
-      "Ishonchingiz komil bo'lmasa, x = 2 kabi son qo'yib, ikkala ifodani solishtiring.",
+      "Birinchi harakat — umumiy ko'paytuvchini qavsdan chiqarish. Ko'pincha javob shundan keyin o'zi ko'rinadi.",
+      "a² − b² = (a − b)(a + b) ni ko'rishga o'rganing. Bu eng ko'p uchraydigan shakl.",
+      "Ishonchingiz komil bo'lmasa, x = 2 qo'ying va ikkala ifodani hisoblang. Teng chiqmasa, variant noto'g'ri.",
     ],
   },
   {
     slug: "nonlinear-equations",
     skill: "Nonlinear equations in one variable and systems of equations in two variables",
     title: "Chiziqli bo'lmagan tenglamalar va sistemalar",
-    what: "Kvadrat, ratsional, ildizli yoki ko'rsatkichli tenglamalar, hamda chiziqli tenglama bilan chiziqli bo'lmagan tenglamadan iborat sistemalar. Yechimlar soni haqidagi savollar bu yerda ayniqsa ko'p uchraydi.",
+    what: "Kvadrat, kasrli, ildizli yoki ko'rsatkichli tenglamalar. Sistemada esa bitta chiziqli va bitta chiziqli bo'lmagan tenglama birga keladi. Yechimlar soni haqidagi savollar ayniqsa ko'p.",
     how: [
-      "Kvadrat tenglamada diskriminant b² − 4ac ishorasi yechimlar sonini aytadi: musbat — ikkita, nol — bitta, manfiy — haqiqiy yechim yo'q.",
+      "Diskriminant b² − 4ac ishorasi yechimlar sonini aytadi: musbat — ikkita, nol — bitta, manfiy — haqiqiy yechim yo'q.",
       "Sistemada chiziqli tenglamadan bir noma'lumni ifodalab, ikkinchisiga qo'ying.",
-      "Ildizli va ratsional tenglamalarda topilgan ildizni asl tenglamaga qaytarib tekshiring — chet ildizlar chiqadi.",
+      "Ildizli va kasrli tenglamada topgan javobingizni asl tenglamaga qaytarib qo'ying. Ba'zilari mos kelmaydi — ularni tashlaysiz.",
     ],
   },
   {
     slug: "nonlinear-functions",
     skill: "Nonlinear functions",
     title: "Chiziqli bo'lmagan funksiyalar",
-    what: "Parabola, ko'rsatkichli o'sish va kamayish, ratsional funksiyalar va ularning grafiklari. Uchi, nollari, o'sish tezligi yoki funksiya ko'rinishlari orasidagi bog'liqlik so'raladi.",
+    what: "Parabola, ko'rsatkichli o'sish va kamayish, kasrli funksiyalar va ularning grafiklari. Uchi qayerda, nollari qayerda, qaysi biri tezroq o'sadi — shular so'raladi.",
     how: [
-      "Kvadrat funksiyaning uchta yozuvi uchta boshqa narsani darrov beradi: standart — kesishish, ko'paytuvchili — nollar, uch ko'rinishi — uchi.",
-      "Uch nuqtasining x koordinatasi — nollarning o'rtasi, yoki −b/(2a).",
-      "Ko'rsatkichli modelda asos 1 dan katta bo'lsa o'sish, 0 va 1 orasida bo'lsa kamayish.",
+      "Kvadrat funksiyaning uchta yozuvi uchta boshqa narsani beradi: standart ko'rinish — o'q bilan kesishishni, ko'paytuvchili — nollarni, uch ko'rinishi — uchini.",
+      "Uch nuqtasining x koordinatasi ikkita nolning o'rtasida turadi. Nollar bo'lmasa, −b/(2a).",
+      "Ko'rsatkichli funksiyada asos 1 dan katta bo'lsa o'sadi, 0 bilan 1 orasida bo'lsa kamayadi.",
     ],
   },
 
@@ -144,44 +172,44 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "area-and-volume",
     skill: "Area and volume",
     title: "Yuza va hajm",
-    what: "Tekis shakllarning yuzasi va fazoviy jismlarning hajmi. Ko'pincha shakl bo'laklarga bo'linadi yoki bir o'lcham o'zgarganda hajm qanday o'zgarishi so'raladi.",
+    what: "Yuza va hajm hisoblaysiz. Ko'pincha shakl bir nechta oddiy shaklga bo'linadi, yoki bir o'lcham o'zgarganda hajm qanday o'zgarishi so'raladi.",
     how: [
-      "Formulalar imtihonda beriladi — ularni yodlashga emas, qaysi biri kerakligini tanlashga vaqt sarflang.",
-      "Chiziqli o'lcham k marta ortsa, yuza k², hajm k³ marta ortadi.",
-      "Murakkab shaklni tanish bo'laklarga bo'ling va yuzalarni qo'shing yoki ayiring.",
+      "Formulalar imtihonning o'zida beriladi. Yodlashga emas, qaysi biri kerakligini tanlashga vaqt sarflang.",
+      "O'lcham k marta ortsa, yuza k² marta, hajm k³ marta ortadi. Radius ikki barobar bo'lsa, hajm sakkiz barobar.",
+      "Murakkab shaklni tanish bo'laklarga bo'ling, keyin qo'shing yoki ayiring.",
     ],
   },
   {
     slug: "circles",
     skill: "Circles",
     title: "Aylanalar",
-    what: "Aylana tenglamasi, radius va markaz, yoy uzunligi, sektor yuzasi hamda radian o'lchov. Savollar ko'pincha bir nechta bosqichni birlashtiradi: avval tenglamadan markaz va radiusni ajratib olish, keyingina asosiy hisobga o'tish kerak bo'ladi.",
+    what: "Aylana tenglamasi, radius va markaz, yoy, sektor va radian. Qiyin ko'rinadi, lekin qoidalari sanoqli.",
     how: [
-      "(x − h)² + (y − k)² = r² — markaz (h, k), radius r. Tenglama yoyilgan bo'lsa, to'liq kvadratga keltiring.",
-      "Markaziy burchak yoyga proporsional: burchak/360° = yoy/aylana uzunligi = sektor/yuza.",
-      "Radian va gradus almashinuvi: 180° = π radian.",
+      "(x − h)² + (y − k)² = r² — markaz (h, k), radius r. Tenglama yoyilgan holda berilsa, to'liq kvadratga keltiring.",
+      "Markaziy burchak, yoy va sektor bir xil nisbatda: burchak/360° = yoy/aylana = sektor/yuza.",
+      "180° = π radian. Bundan boshqa hech narsani yodlash shart emas.",
     ],
   },
   {
     slug: "lines-angles-triangles",
     skill: "Lines, angles, and triangles",
     title: "To'g'ri chiziqlar, burchaklar va uchburchaklar",
-    what: "Parallel chiziqlar va kesuvchi hosil qiladigan burchaklar, uchburchak burchaklari yig'indisi, o'xshash va teng uchburchaklar. Ko'p savol chizmadagi bitta munosabatni ko'ra bilishga bog'liq.",
+    what: "Parallel chiziqlar, ular hosil qilgan burchaklar, uchburchak burchaklari va o'xshash uchburchaklar. Ko'p savol chizmadagi bitta munosabatni ko'rishga bog'liq.",
     how: [
-      "O'xshash uchburchaklarda mos tomonlar nisbati teng — proporsiya tuzing, burchak hisoblamang.",
+      "O'xshash uchburchaklarda burchak hisoblamang — mos tomonlar nisbatini yozing va proporsiya tuzing.",
       "Uchburchakning tashqi burchagi qo'shni bo'lmagan ikki ichki burchak yig'indisiga teng.",
-      "Chizma masshtabda bo'lmasligi mumkin; berilgan sonlarga ishoning, ko'rinishga emas.",
+      "Chizma masshtabda bo'lmasligi mumkin. Yozilgan sonlarga ishoning, ko'zga emas.",
     ],
   },
   {
     slug: "right-triangles-trigonometry",
     skill: "Right triangles and trigonometry",
     title: "To'g'ri burchakli uchburchaklar va trigonometriya",
-    what: "Pifagor teoremasi, maxsus uchburchaklar va sinus, kosinus, tangens. Qiyinchilik ko'pincha trigonometriyaning o'zida emas — u o'xshashlik bilan birga kelganida, qaysi uchburchak haqida gap ketayotganini ajratishda.",
+    what: "Pifagor teoremasi, maxsus uchburchaklar va sinus, kosinus, tangens. Bu yerda trigonometriya ko'pincha o'xshashlik bilan birga keladi.",
     how: [
-      "30-60-90 va 45-45-90 nisbatlarini yoddan biling — hisoblashning yarmini tejaydi.",
-      "sin, cos, tan ni tomonlarning nisbati sifatida yozing: qarama-qarshi, yondosh, gipotenuza.",
-      "sin(x) = cos(90° − x) — burchaklar to'ldiruvchi bo'lgan savollarda shu kalit.",
+      "30-60-90 va 45-45-90 nisbatlarini yoddan biling. Hisoblashning yarmini shu tejaydi.",
+      "sin, cos, tan — bu tomonlar nisbati: qarshi/gipotenuza, yondosh/gipotenuza, qarshi/yondosh.",
+      "sin(x) = cos(90° − x). Burchaklar yig'indisi 90° bo'lgan savollarda kalit shu.",
     ],
   },
 
@@ -190,77 +218,77 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "ratios-rates-proportions",
     skill: "Ratios, rates, proportional relationships, and units",
     title: "Nisbatlar, tezliklar va birliklar",
-    what: "Nisbat va proporsiya masalalari, birlik tezliklari va o'lchov birliklarini almashtirish. Sof hisoblash emas — ko'p xato birliklarni chalkashtirishdan chiqadi.",
+    what: "Nisbat, proporsiya va birliklarni almashtirish. Hisob oson — xatolar deyarli har doim birlikdan chiqadi.",
     how: [
-      "Proporsiyani yozishda birliklarni ham yozing va ular qisqarishini tekshiring.",
-      "Birlikni almashtirishda kerakli birlik yuqorida qoladigan qilib ko'paytiring.",
-      "Javobni savol so'ragan birlikda bering — masala metrda bersa ham, javob kilometrda so'ralishi mumkin.",
+      "Proporsiya yozganda sonlar bilan birga birliklarni ham yozing va ular qisqarishini ko'ring.",
+      "Birlikni almashtirganda kerakli birlik yuqorida qoladigan qilib ko'paytiring.",
+      "Masala metrda bergan bo'lishi mumkin, javob esa kilometrda so'raladi. Oxirgi qadam — birlikni tekshirish.",
     ],
   },
   {
     slug: "percentages",
     skill: "Percentages",
     title: "Foizlar",
-    what: "Foizni topish, foizli o'zgarish, ketma-ket ortish va kamayish. Ko'rinishidan oson mavzu, lekin ketma-ket o'zgarishlar va butun sifatida qaysi son olinishi ko'pchilikni adashtiradi.",
+    what: "Foiz topish, foizli o'zgarish, ketma-ket ortish va kamayish. Ko'rinishidan oson, lekin imtihon bu yerda ataylab chalg'itadi.",
     how: [
-      "20% ortish — 1.20 ga ko'paytirish; 20% kamayish — 0.80 ga. Ketma-ket bo'lsa ko'paytmani oling.",
-      "20% ortib, keyin 20% kamaysa, boshlang'ich qiymat qaytmaydi — 0.96 chiqadi.",
-      "\"Nimaning foizi\" degan savolni aniqlang: butun har doim ham birinchi son emas.",
+      "20% ortish — 1.20 ga ko'paytirish. 20% kamayish — 0.80 ga. Ketma-ket bo'lsa ikkalasini ko'paytiring.",
+      "20% ortib keyin 20% kamaysa, boshlang'ich qiymat qaytmaydi: 1.20 × 0.80 = 0.96.",
+      "\"Nimaning foizi?\" degan savolni o'zingizga bering. Butun har doim ham birinchi son emas.",
     ],
   },
   {
     slug: "one-variable-data",
     skill: "One-variable data: Distributions and measures of center and spread",
     title: "Bir o'zgaruvchili ma'lumot: markaz va tarqoqlik",
-    what: "O'rtacha arifmetik, mediana, moda, oraliq va standart og'ish; gistogramma va nuqtali diagrammalarni o'qish. Ko'pincha hisoblash emas, taqqoslash so'raladi.",
+    what: "O'rtacha, mediana, moda, oraliq va standart og'ish. Diagrammalarni o'qiysiz. Ko'pincha hisoblash emas, ikki to'plamni taqqoslash so'raladi.",
     how: [
-      "Chetdagi katta qiymat o'rtachani suradi, medianani deyarli qimirlatmaydi.",
-      "Standart og'ishni hisoblamang — qaysi to'plam markazga zichroq yig'ilganini ko'ring.",
-      "Jadvaldagi chastotalarni unutmang: har bir qiymat necha marta uchraganini hisobga oling.",
+      "Chetdagi bitta katta son o'rtachani suradi, medianani deyarli qimirlatmaydi. Savol aynan shuni tekshiradi.",
+      "Standart og'ishni hisoblamang. Qaysi to'plam markazga zichroq yig'ilganiga qarang — javob shu.",
+      "Jadvalda chastota bo'lsa, har bir qiymat necha marta uchraganini hisobga oling.",
     ],
   },
   {
     slug: "two-variable-data",
     skill: "Two-variable data: Models and scatterplots",
     title: "Ikki o'zgaruvchili ma'lumot: modellar va sochilish diagrammalari",
-    what: "Sochilish diagrammasi, unga mos keluvchi chiziqli yoki ko'rsatkichli model va modeldan bashorat qilish. Model koeffitsientining kontekstdagi ma'nosi tez-tez so'raladi.",
+    what: "Nuqtalar tarqalgan diagramma va unga mos model beriladi. Model bo'yicha bashorat qilasiz yoki modeldagi sonlar masalada nimani anglatishini aytasiz.",
     how: [
-      "Modelning burchak koeffitsienti — x bir birlikka ortganda y qancha o'zgarishi. Shu jumlani tuzing.",
-      "Bashorat qiymati bilan haqiqiy nuqta orasidagi farqni diagrammadan o'qing.",
-      "Ma'lumot oralig'idan tashqariga bashorat qilish ishonchli emas — savol shuni tekshirishi mumkin.",
+      "Modelning burchak koeffitsienti — x bir birlikka ortganda y qancha o'zgarishi. Shu jumlani og'zaki tuzib ko'ring.",
+      "Bashorat bilan haqiqiy nuqta orasidagi farqni diagrammadan o'qing, hisoblamang.",
+      "Ma'lumot oralig'idan tashqariga bashorat qilib bo'lmaydi. Savol ba'zan aynan shuni tekshiradi.",
     ],
   },
   {
     slug: "probability",
     skill: "Probability and conditional probability",
     title: "Ehtimollik va shartli ehtimollik",
-    what: "Ehtimollikni hisoblash, ko'pincha ikki tomonlama jadval asosida. Shartli ehtimollikda hisob butun to'plamdan emas, jadvalning bitta satri yoki ustunidan olinadi.",
+    what: "Ehtimollik hisoblaysiz, odatda ikki tomonlama jadval bo'yicha. Shartli ehtimollikda hisob butun jadvaldan emas, bitta satr yoki ustundan olinadi.",
     how: [
-      "Avval maxrajni aniqlang: butun jadvalmi, bitta satrmi yoki bitta ustunmi?",
-      "\"Ayollar orasida\" degan ibora maxrajni ayollar satriga cheklaydi.",
-      "Javob 0 va 1 orasida bo'lishi kerak — chiqmasa, maxraj noto'g'ri.",
+      "Birinchi ish — maxrajni aniqlash. Butun jadvalmi, bitta satrmi yoki bitta ustunmi?",
+      "\"Qizlar orasida\" degan ibora maxrajni faqat qizlar satriga cheklaydi. Shunday so'zlarni qidiring.",
+      "Javob 0 bilan 1 orasida chiqishi kerak. Chiqmasa, maxrajni noto'g'ri olgansiz.",
     ],
   },
   {
     slug: "margin-of-error",
     skill: "Inference from sample statistics and margin of error",
     title: "Tanlanma statistikasi va xatolik chegarasi",
-    what: "Tanlanma natijasidan butun aholi haqida qanday xulosa chiqarish mumkinligi va xatolik chegarasi nimani anglatishi. Savollar odatda hisoblash emas, to'g'ri talqinni tanlash haqida.",
+    what: "Kichik guruhdan olingan natija bo'yicha katta guruh haqida xulosa chiqarasiz. Hisob deyarli yo'q — to'g'ri talqinni tanlaysiz.",
     how: [
       "Xatolik chegarasi oraliq beradi: 45% ± 3% degani 42% dan 48% gacha.",
-      "Tanlanma kattalashsa, xatolik chegarasi kichrayadi.",
-      "Xulosa faqat tanlanma olingan guruhga tegishli — boshqa aholiga ko'chirib bo'lmaydi.",
+      "Tanlanma qancha katta bo'lsa, xatolik chegarasi shuncha kichik bo'ladi.",
+      "Xulosa faqat tanlanma olingan guruhga tegishli. Boshqa maktabga yoki boshqa shaharga ko'chirib bo'lmaydi.",
     ],
   },
   {
     slug: "statistical-claims",
     skill: "Evaluating statistical claims: Observational studies and experiments",
     title: "Statistik da'volarni baholash",
-    what: "Kuzatuv tadqiqoti va eksperiment farqi, hamda tadqiqot natijasidan sabab-oqibat xulosasi chiqarish mumkinmi yoki yo'qmi. Hisoblash yo'q — bu yerda ikkita qat'iy qoidani bilish va ularni matnga to'g'ri qo'llash yetarli.",
+    what: "Tadqiqot tasvirlanadi va undan qanday xulosa chiqarish mumkinligini aytasiz. Qoidasi kam, lekin qat'iy.",
     how: [
       "Sabab-oqibat xulosasi faqat tasodifiy taqsimlangan eksperimentdan chiqadi.",
-      "Kuzatuv tadqiqoti faqat bog'liqlikni ko'rsatadi, sababni emas.",
-      "Xulosani tanlanma olingan guruhdan tashqariga kengaytirish mumkin emas.",
+      "Kuzatuv tadqiqoti faqat bog'liqlikni ko'rsatadi. \"A B ga sabab bo'ladi\" degan variant bunda noto'g'ri.",
+      "Natijani tanlanma olingan guruhdan tashqariga kengaytirgan variantni tashlang.",
     ],
   },
 
@@ -269,33 +297,33 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "central-ideas-and-details",
     skill: "Central Ideas and Details",
     title: "Asosiy g'oya va tafsilotlar",
-    what: "Parchaning asosiy fikrini aniqlash yoki matnda aniq aytilgan tafsilotni topish. Javob har doim matnda bor — xotiradan yoki umumiy bilimdan emas.",
+    what: "Parchaning asosiy fikrini topasiz yoki unda aniq aytilgan tafsilotni ko'rsatasiz. Javob har doim matnning ichida — xotiradan yoki umumiy bilimdan emas.",
     how: [
-      "Asosiy g'oya butun parchani qamrashi kerak; faqat bitta jumlaga tegishli variant — tuzoq.",
-      "Tafsilot savollarida matndagi aniq joyni toping va variantni shu bilan solishtiring.",
-      "\"Har doim\", \"hech qachon\" kabi keskin so'zli variantlar odatda matndan kuchliroq.",
+      "Asosiy g'oya butun parchani qamrashi kerak. Faqat bitta jumlaga to'g'ri keladigan variant — tuzoq.",
+      "Tafsilot savolida matndagi aniq joyni toping va variantni o'sha jumla bilan solishtiring.",
+      "\"Har doim\", \"hech qachon\", \"barcha\" degan variantlar odatda matndan kuchliroq gapiradi. Ehtiyot bo'ling.",
     ],
   },
   {
     slug: "command-of-evidence",
     skill: "Command of Evidence",
     title: "Dalillarni tanlash",
-    what: "Berilgan da'vo yoki farazni eng kuchli qo'llab-quvvatlaydigan matn yoki ma'lumotni tanlash. Matnli hamda jadval yoki grafikli ko'rinishlari bor; ikkalasida ham noto'g'ri variantlar rost, lekin da'voga aloqasiz bo'lib chiqadi — tuzoq shunda.",
+    what: "Da'vo beriladi va uni eng kuchli qo'llab-quvvatlaydigan dalilni tanlaysiz. Ba'zan dalil matndan, ba'zan jadval yoki grafikdan keladi.",
     how: [
-      "Avval da'voni o'z so'zingiz bilan aniq ayting, keyin variantlarga qarang.",
-      "Variant rost bo'lishi yetarli emas — u aynan shu da'voni qo'llab-quvvatlashi kerak.",
-      "Jadval yoki grafikli savolda ma'lumotni o'qing, keyin qaysi variant undan kelib chiqishini tekshiring.",
+      "Avval da'voni o'z so'zingiz bilan ayting. Nimani isbotlash kerakligini bilmasangiz, variantlar bir xil ko'rinadi.",
+      "Variant rost bo'lishi yetarli emas. U aynan shu da'voni qo'llab-quvvatlashi kerak — bu ikki xil narsa.",
+      "Grafikli savolda avval ma'lumotni o'qing, keyin qaysi variant undan kelib chiqishini tekshiring.",
     ],
   },
   {
     slug: "inferences",
     skill: "Inferences",
     title: "Xulosa chiqarish",
-    what: "Parchani mantiqan yakunlaydigan jumlani tanlash. Yangi ma'lumot qo'shmaydigan, faqat aytilganidan kelib chiqadigan xulosa kerak.",
+    what: "Parchani mantiqan yakunlaydigan jumlani tanlaysiz. Yangi ma'lumot qo'shmaysiz — faqat aytilganidan kelib chiqadigan xulosani olasiz.",
     how: [
-      "Parchaning oxirgi jumlasidan oldingi mantiqiy yo'nalishni aniqlang — qarama-qarshilikmi, natijami?",
-      "Matnda asosi yo'q har qanday variantni tashlang, qanchalik mantiqli tuyulmasin.",
-      "Bo'sh joydan oldingi bog'lovchi so'z ko'pincha javob yo'nalishini aytadi.",
+      "Bo'sh joydan oldingi bog'lovchi so'zga qarang. \"Lekin\" bir yo'nalishni, \"shuning uchun\" boshqasini ko'rsatadi.",
+      "Parchaning mantiqi qayoqqa ketayotganini ayting: qarama-qarshilikkami yoki natijagami?",
+      "Matnda asosi bo'lmagan variantni tashlang, qanchalik to'g'ri tuyulmasin.",
     ],
   },
 
@@ -304,31 +332,31 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "words-in-context",
     skill: "Words in Context",
     title: "Kontekstdagi so'zlar",
-    what: "Bo'sh joyga eng mos so'z yoki iborani tanlash, yoki matndagi so'z shu o'rinda qanday ma'noda ishlatilganini aniqlash. Lug'atdagi asosiy ma'no emas, parcha talab qilayotgan ma'no hal qiladi.",
+    what: "Parchada bo'sh joy bo'ladi va unga eng mos so'zni qo'yasiz. Ba'zan aksincha: matndagi so'z shu yerda qaysi ma'noda kelganini so'rashadi. Lug'atdagi birinchi ma'no bu yerda ishlamaydi.",
     how: [
-      "Variantlarga qaramasdan turib, bo'sh joyga o'zingizning so'zingizni qo'ying, keyin eng yaqinini tanlang.",
-      "Ohangga e'tibor bering: parcha maqtayaptimi, tanqid qilyaptimi yoki betarafmi?",
-      "Tanish so'zning kamdan-kam uchraydigan ma'nosi ko'pincha to'g'ri javob bo'ladi.",
+      "Variantlarga qaramang. Avval bo'sh joyga o'z so'zingizni qo'ying, keyin unga eng yaqinini tanlang.",
+      "Ohangni ushlang: muallif maqtayaptimi, tanqid qilyaptimi yoki betarafmi?",
+      "Tanish so'zning kutilmagan ma'nosi ko'pincha to'g'ri javob bo'ladi.",
     ],
   },
   {
     slug: "text-structure-and-purpose",
     skill: "Text Structure and Purpose",
     title: "Matn tuzilishi va maqsadi",
-    what: "Parcha nima uchun yozilganini yoki uning bir qismi umumiy tuzilishda qanday vazifa bajarayotganini aniqlash. Savol matn nima deyayotgani haqida emas, u nima qilayotgani haqida.",
+    what: "Parcha nima uchun yozilgani yoki uning bir qismi umumiy tuzilishda qanday vazifa bajarayotgani so'raladi. Savol matn nima deyayotgani haqida emas — u nima qilayotgani haqida.",
     how: [
-      "Maqsad savolida fe'lga qarang: tushuntiradimi, taqqoslaydimi, e'tiroz bildiradimi?",
-      "Ajratilgan jumlaning vazifasini undan oldingi va keyingi jumlaga qarab aniqlang.",
-      "Parchani to'g'ri, lekin maqsadni noto'g'ri aytgan variantlar eng ko'p uchraydigan tuzoq.",
+      "Maqsad savolida fe'lga qarang: tushuntiryaptimi, taqqoslayaptimi, e'tiroz bildiryaptimi?",
+      "Ajratilgan jumlaning vazifasini bilish uchun undan oldingi va keyingi jumlani o'qing.",
+      "Parchani to'g'ri takrorlagan, lekin maqsadni noto'g'ri aytgan variant — bu yerdagi eng ko'p uchraydigan tuzoq.",
     ],
   },
   {
     slug: "cross-text-connections",
     skill: "Cross-Text Connections",
     title: "Ikki matn o'rtasidagi bog'liqlik",
-    what: "Ikkita qisqa parcha beriladi va ikkinchi matn muallifi birinchisiga qanday munosabatda bo'lishi so'raladi. Ikkala matnning nuqtai nazarini alohida tushunish shart.",
+    what: "Ikkita qisqa parcha beriladi. Ikkinchi matn muallifi birinchisiga qanday qarashini aytasiz. Ikkalasining fikrini alohida tushunmasangiz, savolga javob berib bo'lmaydi.",
     how: [
-      "Har bir matnni o'qib bo'lgach, muallifning fikrini bir jumlada o'zingizga ayting.",
+      "Har bir matnni o'qib bo'lgach, muallifning fikrini o'zingizga bir jumlada ayting.",
       "Ular kelishadimi, qisman kelishadimi yoki qarama-qarshimi — shuni aniqlang.",
       "Javob ikkinchi muallifning fikri bo'lishi kerak, sizniki emas.",
     ],
@@ -339,22 +367,22 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "transitions",
     skill: "Transitions",
     title: "Bog'lovchi so'zlar",
-    what: "Ikki jumla o'rtasidagi mantiqiy bog'lanishni to'g'ri ifodalaydigan so'z yoki iborani tanlash. Grammatika emas — mantiq savoli.",
+    what: "Ikki gap orasiga bog'lovchi qo'yasiz. Bu grammatika savoli emas — mantiq savoli. Gaplar bir-biriga qanday bog'langanini topsangiz, javob o'zi chiqadi.",
     how: [
-      "Bog'lovchini yopib, ikki jumla orasidagi munosabatni o'zingiz ayting: qarama-qarshilikmi, natijami, misolmi?",
-      "Keyin shu munosabatga mos variantni tanlang. Ikki variant bir xil ma'noda bo'lsa, ikkalasi ham noto'g'ri.",
-      "\"However\" qarama-qarshilik, \"therefore\" natija, \"for example\" misol — guruhlab yodlang.",
+      "Bog'lovchini yoping va ikki gapni o'qing. Munosabatni o'zingiz ayting: qarama-qarshimi, natijami, misolmi?",
+      "Endi shu munosabatga mos variantni oling. Ikki variant bir xil ma'noni bersa, ikkalasi ham noto'g'ri — javob bitta bo'ladi.",
+      "Guruhlab yodlang: however va but — qarama-qarshilik, therefore va thus — natija, for example — misol.",
     ],
   },
   {
     slug: "rhetorical-synthesis",
     skill: "Rhetorical Synthesis",
     title: "Ritorik sintez",
-    what: "Talabaning qaydlari ro'yxati beriladi va aniq maqsadga eng mos keladigan jumlani tuzish so'raladi. Maqsad savolda aniq yozilgan bo'ladi.",
+    what: "Talabaning qaydlari ro'yxati beriladi va aniq maqsadga mos jumlani tuzasiz. Maqsad savolning o'zida yozilgan bo'ladi — o'ylab topish shart emas.",
     how: [
-      "Avval maqsadni o'qing, qaydlarni emas — nima talab qilinayotganini bilib olib o'qish tezroq.",
-      "Barcha qaydlarni ishlatish shart emas; faqat maqsadga xizmat qilganini oling.",
-      "Grammatik to'g'ri, lekin maqsadni bajarmagan variant — noto'g'ri javob.",
+      "Avval maqsadni o'qing, keyin qaydlarni. Nimani qidirayotganingizni bilib o'qish ancha tez.",
+      "Hamma qaydni ishlatish shart emas. Faqat maqsadga xizmat qilganini oling.",
+      "Grammatik jihatdan to'g'ri, lekin maqsadni bajarmagan variant — noto'g'ri javob.",
     ],
   },
 
@@ -363,22 +391,22 @@ export const TOPIC_CONTENT: TopicContent[] = [
     slug: "boundaries",
     skill: "Boundaries",
     title: "Gap chegaralari va tinish belgilari",
-    what: "Nuqta, vergul, nuqtali vergul, ikki nuqta va tire yordamida gap chegaralarini to'g'ri belgilash. Variantlar ko'pincha bir-biridan faqat bitta belgi bilan farq qiladi, shuning uchun har bir belgining qoidasini aniq bilish kerak.",
+    what: "Nuqta, vergul, nuqtali vergul, ikki nuqta va tire. Gap qayerda tugashini belgilaysiz. Qoidalari sanoqli, shuning uchun tez o'rganiladi.",
     how: [
-      "Bo'sh joyning ikki tomonini alohida o'qing: ikkalasi ham mustaqil gapmi?",
-      "Ikkita mustaqil gapni yolg'iz vergul birlashtira olmaydi — nuqta, nuqtali vergul yoki bog'lovchi kerak.",
-      "Ikki nuqtadan oldin har doim to'liq mustaqil gap turishi kerak.",
+      "Bo'sh joyning ikki tomonini alohida o'qing. Har ikkisi ham mustaqil gapmi?",
+      "Ikkita mustaqil gapni yolg'iz vergul birlashtira olmaydi. Nuqta, nuqtali vergul yoki bog'lovchi kerak.",
+      "Ikki nuqtadan oldin har doim to'liq gap turadi. Shu bitta qoida ko'p savolni hal qiladi.",
     ],
   },
   {
     slug: "form-structure-and-sense",
     skill: "Form, Structure, and Sense",
     title: "Shakl, tuzilish va ma'no",
-    what: "Fe'l zamoni va shakli, ega bilan kesim mosligi, olmoshlar va aniqlovchilarning o'rni. Qoidalar aniq, shuning uchun bu eng tez o'rganiladigan mavzulardan biri.",
+    what: "Fe'l zamoni, ega bilan kesim mosligi, olmoshlar va aniqlovchilar. Qoidalar aniq va o'zgarmaydi, shuning uchun mashq qilgan sari ball tez ko'tariladi.",
     how: [
-      "Egani toping — u ko'pincha kesimdan uzoqda va oraliqdagi iboralar chalg'itish uchun qo'yilgan.",
-      "Zamonni parchadagi boshqa fe'llarga qarab tanlang, bitta jumlaga qarab emas.",
-      "Vergul bilan boshlangan aniqlovchi ibora undan keyingi so'zga tegishli bo'lishi kerak.",
+      "Egani toping. U ko'pincha kesimdan uzoqda turadi va oradagi iboralar ataylab chalg'itish uchun qo'yilgan.",
+      "Zamonni bitta jumlaga emas, butun parchaga qarab tanlang.",
+      "Vergul bilan boshlangan ibora undan keyingi so'zga tegishli bo'lishi kerak. Aks holda gap kulgili chiqadi.",
     ],
   },
 ];
