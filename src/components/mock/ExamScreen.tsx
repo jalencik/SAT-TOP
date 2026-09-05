@@ -25,6 +25,7 @@ import { ExamProgressDashes } from "@/components/practice/ExamProgressDashes";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { BugReportModal } from "@/components/app/BugReportModal";
+import { useDialog } from "@/components/app/useDialog";
 import { ExamResults } from "@/components/mock/ExamResults";
 import {
   getMockAnnotations,
@@ -1253,21 +1254,30 @@ function LeaveExamDialog({
   onConfirm: () => void;
 }) {
   const later = kind === "later";
+  // Escape maps to Cancel, never Confirm: the destructive choice here costs
+  // exam time, so the key a student mashes to get out of a popup must be the
+  // one that keeps them in the exam.
+  const { ref, dialogProps } = useDialog({
+    open: true,
+    onClose: onCancel,
+    labelledBy: "leave-exam-heading",
+    describedBy: "leave-exam-detail leave-exam-warning",
+    role: "alertdialog",
+  });
   return (
     <div
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="leave-exam-heading"
+      ref={ref}
+      {...dialogProps}
       className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
     >
       <p id="leave-exam-heading" className="font-heading text-xl text-text">
         {later ? "Continue later?" : "Close the mock?"}
       </p>
-      <p className="max-w-sm text-sm text-text-2">
+      <p id="leave-exam-detail" className="max-w-sm text-sm text-text-2">
         Every answer you have given is already saved, and this attempt stays open - it will say
         Resume on the mock list and reopen on your first unanswered question.
       </p>
-      <p className="max-w-sm text-sm text-red">
+      <p id="leave-exam-warning" className="max-w-sm text-sm text-red">
         This module&apos;s clock keeps running while you are away. It does not pause. If it runs out
         before you come back, the module is closed and scored as it stands.
       </p>
@@ -1286,6 +1296,10 @@ function LeaveExamDialog({
         <button
           type="button"
           onClick={onCancel}
+          // Focus opens here, not on the button above it. The dialog reads
+          // top-down as it looks, but a student who opened this by accident
+          // and hits Enter stays in the exam instead of leaving it.
+          data-dialog-autofocus
           className="flex min-h-11 items-center justify-center rounded-[2px] border border-divider px-6 text-sm text-text-2 hover:text-text"
         >
           Stay in the exam
@@ -1308,11 +1322,20 @@ function StrikeWarningOverlay({
   strikeCount: number;
   onContinue: () => void;
 }) {
+  // Escape is wired to Continue, which is what the only button does anyway -
+  // there is no dismissal here that costs anything, and the alternative is a
+  // keyboard user trapped on a screen whose sole control they cannot reach.
+  const { ref, dialogProps } = useDialog({
+    open: true,
+    onClose: onContinue,
+    labelledBy: "strike-warning-heading",
+    describedBy: "strike-warning-detail",
+    role: "alertdialog",
+  });
   return (
     <div
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="strike-warning-heading"
+      ref={ref}
+      {...dialogProps}
       className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
     >
       <p className="font-heading text-3xl text-red" aria-hidden="true">
@@ -1321,7 +1344,7 @@ function StrikeWarningOverlay({
       <p id="strike-warning-heading" className="font-heading text-xl text-text">
         Please stay focused until your time ends.
       </p>
-      <p className="max-w-sm text-sm text-text-2">
+      <p id="strike-warning-detail" className="max-w-sm text-sm text-text-2">
         You left the exam. This is warning {strikeCount} of 2 - one more interruption ends this
         module immediately, and nothing from it will be saved.
       </p>

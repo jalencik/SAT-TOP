@@ -11,14 +11,46 @@ import { useEffect, useRef } from "react";
 //
 // Returns a ref to put on the dialog panel, plus the ARIA props to spread onto
 // it. The caller supplies the id of its own heading for aria-labelledby.
+// The page behind an overlay must not scroll, but the lock is a single global
+// property and more than one dialog can be open at once - the mock exam can
+// have "Continue later?" on screen when a third-strike warning lands on top of
+// it. Each instance saving and restoring its OWN previous value meant the
+// second one captured "hidden" and restored "hidden", so whichever order they
+// unmounted in, the body could end up scroll-locked for the rest of the
+// session. One counter, one saved value: the first dialog locks, the last one
+// out restores what was really there.
+let scrollLockCount = 0;
+let scrollLockPrevious = "";
+
+function lockBodyScroll() {
+  if (scrollLockCount === 0) {
+    scrollLockPrevious = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  scrollLockCount += 1;
+}
+
+function unlockBodyScroll() {
+  scrollLockCount = Math.max(0, scrollLockCount - 1);
+  if (scrollLockCount === 0) document.body.style.overflow = scrollLockPrevious;
+}
+
 export function useDialog({
   open,
   onClose,
   labelledBy,
+  describedBy,
+  role = "dialog",
 }: {
   open: boolean;
   onClose: () => void;
   labelledBy?: string;
+  describedBy?: string;
+  // "alertdialog" for the two overlays that interrupt a running exam. It is
+  // not decoration: a screen reader announces an alertdialog immediately and
+  // reads its description, where a plain dialog waits to be explored. The
+  // strike warning is the one screen in this product a student must not miss.
+  role?: "dialog" | "alertdialog";
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -58,8 +90,15 @@ export function useDialog({
 
     // Move focus into the panel. Prefer the first real control; fall back to
     // the panel itself so focus is at least inside the dialog.
+    //
+    // data-dialog-autofocus overrides that, and it exists for one reason: in a
+    // dialog whose first button is the destructive one, landing focus there
+    // means Enter costs the student something. Marking the safe control keeps
+    // reading order visual and focus order safe at the same time.
+    const preferred = ref.current?.querySelector<HTMLElement>("[data-dialog-autofocus]");
     const items = focusables();
-    if (items.length > 0) items[0].focus();
+    if (preferred) preferred.focus();
+    else if (items.length > 0) items[0].focus();
     else ref.current?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
@@ -92,12 +131,11 @@ export function useDialog({
     document.addEventListener("keydown", onKeyDown, true);
 
     // The page behind must not scroll under the overlay on touch devices.
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lockBodyScroll();
 
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
-      document.body.style.overflow = previousOverflow;
+      unlockBodyScroll();
       previouslyFocused?.focus?.();
     };
   }, [open]);
@@ -105,9 +143,10 @@ export function useDialog({
   return {
     ref,
     dialogProps: {
-      role: "dialog" as const,
+      role,
       "aria-modal": true,
       "aria-labelledby": labelledBy,
+      "aria-describedby": describedBy,
       tabIndex: -1,
     },
   };
