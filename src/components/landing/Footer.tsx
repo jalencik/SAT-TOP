@@ -13,6 +13,14 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
       { label: "Features", href: "/#features" },
       { label: "Mocks", href: "/#mocks" },
       { label: "Pricing", href: "/#courses" },
+      // The only two real ROUTES in this column - everything above is an
+      // on-page anchor. Both were reachable only by typing the URL, which is
+      // the exact problem the sitemap comment describes about /courses, and a
+      // sitemap entry is not an inbound link. Labelled in Uzbek deliberately:
+      // anchor text is a ranking signal, and "SAT mavzulari" is the query
+      // these pages are trying to win, not "SAT topics".
+      { label: "SAT mavzulari", href: "/sat-mavzulari" },
+      { label: "Imtihon sanalari", href: "/sat-imtihon-sanalari" },
     ],
   },
   {

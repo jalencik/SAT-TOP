@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getCourses } from "@/lib/courses";
+import { allTopicSlugs } from "@/lib/sat-topics";
 
 // https://sattop.uz/sitemap.xml returned 404 before this file existed
 // (measured 2026-09-03), and /courses has ZERO inbound internal links from the
@@ -20,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // so it earns a higher priority than the legal pages and a shorter
     // changeFrequency than the catalogue.
     { url: `${BASE_URL}/sat-imtihon-sanalari`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${BASE_URL}/sat-mavzulari`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${BASE_URL}/privacy`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE_URL}/dmca`, changeFrequency: "yearly", priority: 0.3 },
@@ -46,9 +48,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("[sitemap] course fetch failed, serving static URLs only:", error);
   }
 
+  // The 29 topic pages. allTopicSlugs() reads the static content file rather
+  // than the database on purpose: these URLs are prerendered from that same
+  // list at build time, so they exist whether or not Supabase answers, and a
+  // sitemap that shrinks during an outage would ask Google to drop them.
+  const topicEntries: MetadataRoute.Sitemap = allTopicSlugs().map((slug) => ({
+    url: `${BASE_URL}/sat-mavzulari/${slug}`,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
   // No lastModified anywhere. COURSE_COLUMNS selects no updated_at, so the
   // only honest options were a real timestamp we do not have or new Date() on
   // every build - and a file that claims everything changed at build time
   // trains crawlers to ignore the field.
-  return [...staticEntries, ...courseEntries];
+  return [...staticEntries, ...topicEntries, ...courseEntries];
 }
