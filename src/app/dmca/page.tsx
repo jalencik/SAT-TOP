@@ -10,11 +10,11 @@
 //
 // TWO THINGS YOU MUST DO:
 //
-//   1. Put a REAL email address in DMCA_AGENT_EMAIL below - one that you or
-//      someone you trust actually reads, every day. A takedown notice sent to
-//      an address nobody opens is legally the same as no process at all, and
-//      the whole protection this page buys you disappears. Do not leave the
-//      placeholder.
+//   1. DONE 2026-09-06 - DMCA_AGENT_EMAIL below is a real inbox the owner
+//      reads. It had been the copyright@sattop.uz placeholder, an address
+//      that was never created, while this page publicly promised a reply to
+//      it within ten days. A takedown notice sent to an address nobody opens
+//      is legally the same as no process at all.
 //
 //   2. When a notice arrives, ACT on it inside the window this page promises
 //      (10 business days, stated below). Take the material down first and argue
@@ -29,8 +29,12 @@
 import Link from "next/link";
 import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
 
-// >>> OWNER: REPLACE THIS WITH A REAL, MONITORED INBOX. See the note above. <<<
-const DMCA_AGENT_EMAIL = "copyright@sattop.uz";
+// Set by the owner on 2026-09-06, replacing the copyright@sattop.uz
+// placeholder that had never been created. This is a real Gmail account he
+// reads. Point 1 of the note above is therefore satisfied - point 2, ACTING
+// inside the ten days this page promises, is still on him every time a notice
+// arrives.
+const DMCA_AGENT_EMAIL = "copyrightsattop.uz@gmail.com";
 
 // What this page promises. If you change it here, you are changing a commitment
 // you have made in public - shorten it, never lengthen it quietly.

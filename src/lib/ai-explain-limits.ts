@@ -27,12 +27,17 @@ export const AI_PER_USER_PER_MINUTE = 4;
 // every student is in one timezone, and rolling the allowance over at 5am
 // local would be confusing for no benefit.
 //
-// Generous on purpose. Explanations are cached per question, so re-reading one
-// costs nothing and never touches this; 20 means 20 questions a student was the
-// FIRST person ever to ask about, in a single day. It also caps a single
-// account at a tenth of the platform's daily allowance, so no one student - or
-// one stolen session - can starve the other nine.
-export const AI_PER_USER_PER_DAY = 20;
+// Explanations are cached per question, so re-reading one costs nothing and
+// never touches this; 12 means 12 questions a student was the FIRST person
+// ever to ask about, in a single day. Nobody studying honestly meets that.
+//
+// Lowered from 20 when the global ceiling was raised for a 300-student
+// launch. The two numbers are a ratio, not two independent knobs: at 20 of
+// 200 a single account could take a TENTH of the platform's day, so ten
+// students - or one person with ten sign-ups - could switch the feature off
+// for everybody before lunch. At 12 of 1,500 the worst one account can do is
+// 0.8%, which is the property that actually matters.
+export const AI_PER_USER_PER_DAY = 12;
 
 // Every student, together, per day. THIS is the number that protects the owner.
 //
@@ -42,9 +47,34 @@ export const AI_PER_USER_PER_DAY = 20;
 // written rationale, which exists for 100% of questions. Nothing a student
 // needs in order to learn sits behind this.
 //
-// 200 is far above real demand (10 launch students, and most questions are
-// already cached) and far below Groq's free daily quota, so the app refuses
-// long before the provider has to. As a sanity check on the worst case: if the
-// account were ever moved off the free tier by accident, 200 requests of this
-// size is under $0.30 of usage in a day, not the $1,000 the owner is afraid of.
-export const AI_GLOBAL_PER_DAY = 200;
+// RAISED FROM 200 TO 1,500 on 2026-09-06, for the first real intake.
+//
+// 200 was sized for the sentence that used to sit here: "10 launch students".
+// The owner is about to invite up to 300. The arithmetic that number now has
+// to survive: if a quarter of 300 students touch the AI on a given day and
+// each spends five calls, that is 375 - so 200 would be gone by mid-morning
+// and the feature would read as broken to everyone who arrived after it,
+// every single day. 1,500 carries 300 students comfortably and leaves room to
+// roughly triple the intake before this needs looking at again.
+//
+// WHY RAISING IT DOES NOT PUT THE OWNER AT RISK, which is the only reason the
+// old number was defensible:
+//
+//   * The Groq account is on the free tier with NO CARD ATTACHED. Exceeding a
+//     free-tier quota returns HTTP 429. It cannot produce an invoice. That is
+//     a property of the account, not of this constant.
+//   * There is no retry anywhere in ai-budget.ts or any caller (see its
+//     header). One attempt, then fall back. A refused call is not re-sent.
+//   * When this ceiling IS hit, the AI path switches off for the rest of the
+//     day and every screen falls back to the official written rationale,
+//     which exists for 100% of questions. Nothing a student needs in order to
+//     learn has ever been behind this.
+//   * Worst case if the account were ever moved to a paid tier by accident:
+//     at the same per-request size the old comment costed at under $0.30 for
+//     200, 1,500 is roughly $2.25 in a day. Still nowhere near the runaway
+//     bill this cap exists to make impossible.
+//
+// HOW TO CHANGE IT: this one line. It is the only place the ceiling is
+// written, the server enforces it and the client panels describe it from the
+// same constant, so they cannot drift.
+export const AI_GLOBAL_PER_DAY = 1500;
