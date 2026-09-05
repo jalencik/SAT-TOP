@@ -162,7 +162,13 @@ export function ReferenceSheet({
             </svg>
           }
         >
-          <p className="text-text-2">Special right triangle</p>
+          {/* Two rows on this sheet read "Special right triangle", and the
+              angles that tell them apart are drawn INSIDE the figure - which
+              is aria-hidden, because it is line art. So to anything that is
+              not looking at the picture these two rows were the same row
+              twice. The visible text stays as the printed sheet has it; the
+              qualifier is hidden. */}
+          <p className="text-text-2">Special right triangle<span className="sr-only">, 30, 60 and 90 degrees</span></p>
           <Formula mathml="<math><mi>x</mi><mo>,</mo><mspace width='4px'/><mi>x</mi><msqrt><mn>3</mn></msqrt><mo>,</mo><mspace width='4px'/><mn>2</mn><mi>x</mi></math>" />
         </Row>
 
@@ -181,7 +187,7 @@ export function ReferenceSheet({
             </svg>
           }
         >
-          <p className="text-text-2">Special right triangle</p>
+          <p className="text-text-2">Special right triangle<span className="sr-only">, 45, 45 and 90 degrees</span></p>
           <Formula mathml="<math><mi>s</mi><mo>,</mo><mspace width='4px'/><mi>s</mi><mo>,</mo><mspace width='4px'/><mi>s</mi><msqrt><mn>2</mn></msqrt></math>" />
         </Row>
 

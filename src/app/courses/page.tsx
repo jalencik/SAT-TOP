@@ -22,15 +22,44 @@ import { CourseCover } from "@/components/app/CourseCover";
 // so without repeating the image here the page ships og:title and og:url and
 // NO og:image - measured on production 2026-09-05 on 32 of 37 sitemap pages.
 // Same asset as src/app/layout.tsx, never a second copy.
+//
+// THE DESCRIPTION IS CHECKED AGAINST THE CATALOGUE, NOT WRITTEN FROM HOPE.
+// The previous one read "Live SAT courses taught in Uzbek by mentors who have
+// sat the exam - Math and Reading & Writing, with recorded lessons you can
+// rewatch and a quiz after each chapter." Three of its clauses were false.
+// Queried live 2026-09-06: the catalogue holds ONE published course
+// ("Desmos lesson", subject 'math', price 0), one chapter and one quiz.
+//
+//   "Live"                  - every course is a recorded video embed. The
+//                             page's own <p> below says so in the same breath.
+//   "Reading & Writing"     - zero courses with subject 'english'. Promising a
+//                             subject that is not there is the clause a
+//                             student notices, and it is the one Google shows.
+//   "a quiz after each chapter" - course_quizzes is keyed on course_id, not
+//                             chapter_id. One quiz per course, whatever its
+//                             chapter count.
+//
+// What replaced them is what the schema guarantees rather than what today's
+// single row happens to be, so the text does not go stale the moment a second
+// course is published: video lessons (courses.video_id), by our own mentors
+// (courses.teacher_name), free (courses.price - see the caveat below), chapter
+// links into the video (course_chapters.start_time_sec, which the detail page
+// turns into ?t=), and a quiz (course_quizzes).
+//
+// ONE THING TO RECHECK: "free" is true because every published course has
+// price 0 and the owner's decision was that courses stay open with no
+// enrolment gate. The schema still carries price and currency, and the cards
+// below still render a price. If a paid course is ever published, this word
+// has to go.
 export const metadata = {
   title: "SAT Courses with Uzbek Mentors",
   description:
-    "Live SAT courses taught in Uzbek by mentors who have sat the exam - Math and Reading & Writing, with recorded lessons you can rewatch and a quiz after each chapter.",
+    "SAT TOP's course catalogue: video lessons recorded by our own mentors, free to watch on the site, with chapter links into the video and a quiz to check what stuck.",
   alternates: { canonical: "/courses" },
   openGraph: {
     title: "SAT Courses with Uzbek Mentors · SAT TOP",
     description:
-      "Live SAT courses taught in Uzbek by mentors who have sat the exam - Math and Reading & Writing, with recorded lessons and a quiz after each chapter.",
+      "Video lessons recorded by SAT TOP's own mentors, free to watch on the site, with chapter links into the video and a quiz to check what stuck.",
     url: "https://sattop.uz/courses",
     images: [
       {

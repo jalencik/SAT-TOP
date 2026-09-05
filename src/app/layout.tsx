@@ -139,6 +139,27 @@ export const metadata: Metadata = {
 // The appearance config those two share lives in src/lib/clerk-appearance.ts.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // lang="en" IS A DECISION, not a leftover from create-next-app.
+    //
+    // 30 of the 37 public URLs are written in Uzbek, so "en" looks wrong at
+    // first glance. It is not, because the document language is the language
+    // of the SHELL, and the shell is English everywhere: this header, the
+    // landing nav, the footer, the Privacy/Terms/Copyright pages, and the
+    // entire signed-in app under /app. What is Uzbek is a block INSIDE those
+    // pages, and every one of those blocks already declares lang="uz" - the
+    // wrapper <div> on /sat-mavzulari, on each of the 29 topic pages and on
+    // /sat-imtihon-sanalari, the student quotes in ScoreExplorer, and the
+    // bilingual runs on the 404 page.
+    //
+    // Flipping this to "uz" would mislabel more text than it fixes: every
+    // English page would then need a lang="en" wrapper of its own, so the same
+    // number of per-block markers, on more files, with the app itself - the
+    // largest English surface on the site - reading as Uzbek until each screen
+    // was wrapped. Per-block markers on an English document is the smaller,
+    // already mostly-shipped half of that trade, so it is the one we finish.
+    //
+    // The rule for anything added later: if a run of Uzbek text sits inside
+    // English chrome, it carries lang="uz". Nothing else is needed.
     <html
       lang="en"
       data-theme="dark"

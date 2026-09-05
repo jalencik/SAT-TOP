@@ -56,7 +56,7 @@ export default async function MistakesPage() {
             href="/app/question-bank"
             className="mt-2 flex min-h-11 items-center rounded-[2px] border border-divider px-5 text-sm text-text transition-colors hover:border-blue"
           >
-            Start practicing
+            Start practising
           </Link>
         </div>
       ) : (

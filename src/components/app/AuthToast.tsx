@@ -24,9 +24,17 @@ import { DailySocialPrompt } from "@/components/app/DailySocialPrompt";
 // sits at the correct end of the scale in both themes - near-black in dark
 // mode, near-white in light mode - so text-canvas gives the right ink for
 // free without a new token: ~11:1 in dark mode, ~4.7:1 in light mode.
+// The words themselves are deliberately flat. These two were the only
+// exclamation marks in the entire product, and "Welcome to our platform" is
+// the voice of a landing page written for whoever is buying, not of a study
+// tool talking to a 15-year-old who has just made an account to do maths on
+// their phone. Everywhere else the app confirms things the way it confirms an
+// answer: it says what happened and stops. The green bar and the tick already
+// carry the good news; the sentence does not need to carry it twice.
+// "SAT TOP", not "our platform" - a student joins a named thing.
 const MESSAGES = {
-  login: "Login successful! Welcome back.",
-  signup: "Sign up successful! Welcome to our platform.",
+  login: "Signed in. Welcome back.",
+  signup: "Account created. Welcome to SAT TOP.",
 } as const;
 
 const VISIBLE_MS = 4500;

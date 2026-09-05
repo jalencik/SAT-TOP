@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listExamDates } from "@/lib/profile";
+import { getQuestionCount } from "@/lib/site-content";
 import {
   daysUntilDeadline,
   daysUntilExam,
@@ -89,8 +90,29 @@ function uzDate(isoDate: string): string {
   return `${d}-${MONTHS[m - 1]} ${y}`;
 }
 
+// Thousands grouped with a non-breaking space - "3 287" - which is how Uzbek
+// writes them and what this page already had typed into it by hand. Grouped
+// from the en-US result and then substituted rather than asked of an uz-Latn
+// locale, for the same reason the month names above are written out: the
+// deploy target's ICU data cannot be assumed to carry uz-Latn, and a page
+// about numbers must not group them one way on one deploy and another way on
+// the next.
+function uzNumber(n: number): string {
+  return n.toLocaleString("en-US").replace(/,/g, "\u00A0");
+}
+
 export default async function SatExamDatesPage() {
-  const dates = await listExamDates();
+  // Two reads, in parallel, both cached by `revalidate` above - so in
+  // production this page asks the database twice an hour, not twice a visit.
+  //
+  // The question count is READ, not typed. This page used to state the size of
+  // the bank from memory while its two sibling public pages (/sat-mavzulari
+  // and the landing hero) both counted it live, which is CLAUDE.md's "never
+  // hardcode student statistics in the UI" applied to the one number a
+  // competitor would check first. getQuestionCount returns null rather than a
+  // guess when the bank cannot be read, and the sentence below then does
+  // without the figure entirely - the same degrade Hero.tsx makes.
+  const [dates, questionCount] = await Promise.all([listExamDates(), getQuestionCount()]);
   // react-hooks/purity flags Date.now() as reachable from render. Its concern
   // is a client component re-rendering and getting a different value each
   // time; this is an async Server Component rendered once per request (and
@@ -200,11 +222,18 @@ export default async function SatExamDatesPage() {
 
           <section className="mt-8">
             <h2 className="font-heading text-xl text-text">Imtihonga qanday tayyorlanasiz</h2>
+            {/* Uzbek counts with a singular noun after a number ("3 287 ta
+                savol"), so the two branches are not the same sentence with a
+                number dropped out of it - the noun changes with it. Both say
+                the same true thing; only one of them makes a countable claim. */}
             <p className="mt-2 text-text-2">
-              SAT TOP&apos;da 3&nbsp;287 ta haqiqiy Digital SAT savoli bor va har birining
-              rasmiy yozma izohi mavjud &mdash; javobingiz noto&apos;g&apos;ri bo&apos;lsa, nima
-              uchun noto&apos;g&apos;ri ekanini o&apos;qiysiz. To&apos;liq mock imtihonlar haqiqiy
-              imtihon tartibida o&apos;tadi.
+              {questionCount === null
+                ? "SAT TOP'da haqiqiy Digital SAT savollari bor va har birining rasmiy yozma izohi mavjud"
+                : `SAT TOP'da ${uzNumber(questionCount)} ta haqiqiy Digital SAT savoli bor va har birining rasmiy yozma izohi mavjud`}
+              {" "}
+              &mdash; javobingiz noto&apos;g&apos;ri bo&apos;lsa, nima uchun noto&apos;g&apos;ri
+              ekanini o&apos;qiysiz. To&apos;liq mock imtihonlar haqiqiy imtihon tartibida
+              o&apos;tadi.
             </p>
             {/* Internal links, because the research found /courses had ZERO
                 inbound links from anywhere on the site - it was reachable only

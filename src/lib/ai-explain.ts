@@ -224,7 +224,7 @@ function blockedByBudget(reason: "user_minute" | "user_day" | "global_day"): {
   return {
     status: "blocked",
     kind: "platform_cap",
-    message: "AI help is resting for today. The written explanation below is the full one.",
+    message: "AI help is resting for today. The written explanation is the full one.",
   };
 }
 
@@ -405,7 +405,7 @@ export async function askAboutQuestion(questionId: string, asked: string): Promi
 // and "this is switched off" ask completely different things of the student.
 function providerMessage(reason: "not_configured" | "rate_limited" | "upstream" | "network" | "empty"): string {
   const MESSAGES: Record<typeof reason, string> = {
-    not_configured: "AI help is not switched on yet. The written explanation below is complete.",
+    not_configured: "AI help is not switched on yet. The written explanation is complete.",
     rate_limited: "Too many students are asking right now. Try again in a moment.",
     upstream: "The AI service had a problem. The written explanation below is complete.",
     network: "Could not reach the AI service. Check your connection and try again.",

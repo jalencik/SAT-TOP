@@ -2,25 +2,59 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { MountainMark } from "@/components/landing/MountainMark";
 
+// ROOT-RELATIVE, not bare fragments. "#features" resolves against whatever
+// path the visitor is on, so on /sat-mavzulari, /sat-imtihon-sanalari, the 29
+// topic pages and /courses it meant "the element with id=features on THIS
+// page" - which does not exist, so all four links scrolled nowhere. On a phone
+// those four ARE the menu, so the entire navigation was dead on 31 of the 32
+// pages that render this bar. Footer.tsx has always used this form; measured
+// broken on production 2026-09-06.
+//
+// next/link rather than a plain <a>, matching the footer: on the homepage the
+// href differs from the current URL only by fragment, so the browser scrolls
+// without a reload; anywhere else Next does a client navigation to "/" and
+// then scrolls, instead of the full document load a bare <a> would cost a
+// student on a slow mobile connection.
 const LINKS = [
-  { href: "#features", label: "Features" },
-  { href: "#results", label: "Results" },
-  { href: "#mocks", label: "Mocks" },
-  { href: "#courses", label: "Pricing" },
+  { href: "/#features", label: "Features" },
+  { href: "/#results", label: "Results" },
+  { href: "/#mocks", label: "Mocks" },
+  { href: "/#courses", label: "Pricing" },
 ];
 
 export function LandingNav() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
 
-  // At the top of the page the bar floats over the summit photograph, so it
-  // stays transparent and forces the dark palette on itself. Past the fold it
-  // becomes a solid bar in whichever theme the student chose. Listener is
-  // passive and rAF-coalesced - this runs on mid-range Android phones.
+  // IS THERE A PHOTOGRAPH BEHIND THIS BAR? Only on "/" - the summit hero is
+  // the homepage's alone. Everywhere else the bar sits on the plain canvas.
+  //
+  // This used to be assumed rather than asked, and the bar forced
+  // data-theme="dark" on itself unconditionally. Over the hero that is right:
+  // the photograph is dark whatever theme the student picked, so the wordmark
+  // and links have to be light. On the other 31 pages it meant dark-theme text
+  // on the light canvas, and a light-mode student saw the SAT TOP wordmark and
+  // every link in the bar disappear into the background.
+  //
+  // Derived from the route rather than taken as a prop on purpose. A prop puts
+  // the answer at five call sites, and a public page added next month gets it
+  // wrong by omission - which is exactly how this shipped. The component knows
+  // its own route; that is one place to look when it breaks.
+  const onHero = pathname === "/";
+
+  // Over the hero the bar starts transparent and turns solid past the fold.
+  // Off it there is nothing to float over and page content would otherwise
+  // scroll visibly UNDER a transparent sticky bar, so it is opaque from the
+  // first pixel - and the scroll listener below never has to run at all.
+  // Where it does run it is passive and rAF-coalesced: this is a mid-range
+  // Android phone.
   useEffect(() => {
+    if (!onHero) return;
     let frame = 0;
     function onScroll() {
       if (frame) return;
@@ -35,7 +69,7 @@ export function LandingNav() {
       window.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [onHero]);
 
   // A left-open menu over a scrolled page is disorienting on a phone; close it
   // as soon as the student picks a destination.
@@ -48,7 +82,10 @@ export function LandingNav() {
     return () => window.removeEventListener("resize", onResize);
   }, [menuOpen]);
 
-  const solid = scrolled || menuOpen;
+  // "solid" means both things at once: an opaque bar, and no forced palette.
+  // The two always travel together - the dark override exists only to survive
+  // the photograph, and there is no photograph behind a solid bar.
+  const solid = !onHero || scrolled || menuOpen;
 
   return (
     <header
@@ -73,13 +110,13 @@ export function LandingNav() {
 
         <nav className="ml-6 hidden flex-1 items-center gap-1 md:flex">
           {LINKS.map((link) => (
-            <a
+            <Link
               key={link.href}
               href={link.href}
               className="flex min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:text-text"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -142,14 +179,14 @@ export function LandingNav() {
           className="border-t border-divider bg-canvas px-4 pb-3 md:hidden"
         >
           {LINKS.map((link) => (
-            <a
+            <Link
               key={link.href}
               href={link.href}
               onClick={() => setMenuOpen(false)}
               className="flex min-h-12 items-center border-b border-divider text-base text-text-2 last:border-b-0 hover:text-text"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
           <Link
             href="/sign-in"

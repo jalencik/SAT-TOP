@@ -17,6 +17,16 @@ import { MountainMark } from "@/components/landing/MountainMark";
 //
 // It renders inside the root layout, so the fonts, tokens and theme script
 // are all present; nothing here is special-cased.
+//
+// WHY EVERY UZBEK RUN BELOW CARRIES lang="uz". The document is lang="en" (see
+// the note on <html> in src/app/layout.tsx), which is the right call for a
+// site whose chrome, legal pages and app are English. This is the one page
+// that mixes both languages inside single sentences, so without the markers a
+// screen reader reads "Sahifa topilmadi" and "Bosh sahifa" with English
+// pronunciation rules, and a translation tool skips them as already-English.
+// Same convention as ScoreExplorer's Uzbek quotes and the lang="uz" wrappers
+// on the topic pages. The <title> is Uzbek and cannot be marked - HTML has no
+// per-title language - which is a limitation, not an oversight.
 
 export const metadata: Metadata = {
   title: "Sahifa topilmadi",
@@ -30,10 +40,15 @@ export default function NotFound() {
       <MountainMark className="h-16 w-16 text-divider" />
       <div className="max-w-sm">
         <p className="font-heading text-sm text-text-3">404</p>
-        <h1 className="mt-2 font-heading text-xl text-text">Sahifa topilmadi</h1>
+        <h1 lang="uz" className="mt-2 font-heading text-xl text-text">
+          Sahifa topilmadi
+        </h1>
         <p className="mt-2 text-sm text-text-2">
-          Page not found. Bu havola eskirgan yoki noto&lsquo;g&lsquo;ri bo&lsquo;lishi mumkin - the link
-          may be old or mistyped.
+          Page not found.{" "}
+          <span lang="uz">
+            Bu havola eskirgan yoki noto&lsquo;g&lsquo;ri bo&lsquo;lishi mumkin
+          </span>{" "}
+          - the link may be old or mistyped.
         </p>
       </div>
       <nav
@@ -44,19 +59,19 @@ export default function NotFound() {
           href="/"
           className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
         >
-          Bosh sahifa &middot; Home
+          <span lang="uz">Bosh sahifa</span>&nbsp;&middot;&nbsp;Home
         </Link>
         <Link
           href="/sat-mavzulari"
           className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
         >
-          SAT mavzulari &middot; Topics
+          <span lang="uz">SAT mavzulari</span>&nbsp;&middot;&nbsp;Topics
         </Link>
         <Link
           href="/sign-in"
           className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
         >
-          Kirish &middot; Sign in
+          <span lang="uz">Kirish</span>&nbsp;&middot;&nbsp;Sign in
         </Link>
       </nav>
     </div>

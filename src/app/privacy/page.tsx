@@ -11,6 +11,29 @@ export const metadata = {
   description:
     "What SAT TOP collects when you practise, why, who processes it, where it is stored, how long it is kept, and how to ask for it to be deleted.",
   alternates: { canonical: "/privacy" },
+  // Without a block of its own this page inherited the root layout's openGraph
+  // WHOLESALE - og:url included - so a link to /privacy pasted into Telegram
+  // previewed as the homepage: homepage title, homepage blurb, and a URL
+  // pointing at "/". Anyone following the preview landed somewhere other than
+  // the page they were sent, which for a legal page is the whole point of it.
+  //
+  // The images entry is not optional here either: Next does not deep-merge
+  // openGraph, so naming this block drops the root images unless they are
+  // repeated. Same asset as src/app/layout.tsx, never a second copy.
+  openGraph: {
+    title: "Privacy Policy · SAT TOP",
+    description:
+      "What SAT TOP collects when you practise, why, who processes it, where it is stored, how long it is kept, and how to ask for it to be deleted.",
+    url: "https://sattop.uz/privacy",
+    images: [
+      {
+        url: "/hero-summit.webp",
+        width: 1448,
+        height: 1086,
+        alt: "SAT TOP — Digital SAT practice platform",
+      },
+    ],
+  },
 };
 
 export default function PrivacyPolicyPage() {

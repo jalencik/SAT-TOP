@@ -280,6 +280,19 @@ export function CommunityChat({
   const isBlocked = status.blocked || reactiveBlockFor === status;
   const remaining = COMMUNITY_MAX_MESSAGE_LENGTH - body.length;
 
+  // What the live region says. A COUNT, and deliberately not the messages
+  // themselves: a room of a few hundred students would otherwise read every
+  // arrival out loud over whatever the listener was doing, and a live region
+  // nobody can bear to leave on is worse than no live region at all.
+  //
+  // Derived, not tracked in an effect - same tagged-state idiom as `pulled`
+  // itself. pulled.items is exactly "what Realtime has brought in since the
+  // server rendered this list", so this counts one batch per debounced pull
+  // (a burst of five messages is one announcement, not five) and falls back
+  // to nothing the moment a refresh folds those into the server list.
+  const arrivedFromOthers =
+    pulled.base === messages ? pulled.items.filter((m) => !m.isMine && !m.deleted).length : 0;
+
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-4 py-4">
@@ -377,6 +390,17 @@ export function CommunityChat({
         <div ref={listEndRef} />
       </div>
 
+      {/* The room's only voice for a screen reader. It sits OUTSIDE the
+          scrolling list on purpose: a live region wrapped around the messages
+          would treat every re-render of the list as a change and read the
+          whole room back. aria-atomic so "2 new messages" replaces "1 new
+          message" instead of being diffed into the word "2". */}
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {arrivedFromOthers > 0
+          ? `${arrivedFromOthers} new message${arrivedFromOthers === 1 ? "" : "s"} in Community`
+          : ""}
+      </p>
+
       <div className="border-t border-divider p-4">
         {isBlocked ? (
           <p className="rounded-[2px] border border-divider bg-surface p-3 text-sm text-text-2">
@@ -398,7 +422,17 @@ export function CommunityChat({
               className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
             />
             <span className={`text-xs ${remaining < 40 ? "text-orange" : "text-text-3"}`}>{remaining} left</span>
-            {errorMsg && <p className="text-sm text-red">{errorMsg}</p>}
+            {/* role="alert" (assertive) because a send that failed is the one
+                thing here the student is actually waiting on, and silence
+                looks identical to success - the composer keeps the text
+                either way. Always mounted rather than rendered on demand: a
+                live region that appears at the same instant it gains content
+                is announced unreliably, since some screen readers only watch
+                regions that were already in the DOM. empty:hidden keeps it
+                out of the layout until it has something to say. */}
+            <p role="alert" className="text-sm text-red empty:hidden">
+              {errorMsg}
+            </p>
             <button
               type="submit"
               disabled={sending || !body.trim()}

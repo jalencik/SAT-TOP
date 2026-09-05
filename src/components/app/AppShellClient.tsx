@@ -48,6 +48,18 @@ export function AppShellClient({
     // The refusal now lives on .exam-surface in globals.css - the question
     // itself, which is the only place the owner asked for it.
     <div className="flex h-dvh overflow-hidden">
+      {/* Skip link. A keyboard or screen-reader student otherwise tabs through
+          the whole sidebar - eleven destinations, the profile block and two
+          support buttons - before reaching the question they came for, on
+          every single page load. Invisible until focused, then a real
+          44px-tall target in the top-left, which is where every browser's
+          "skip to content" convention puts it. */}
+      <a
+        href="#main"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:flex focus-visible:min-h-11 focus-visible:items-center focus-visible:rounded-[2px] focus-visible:bg-blue-button focus-visible:px-4 focus-visible:text-sm focus-visible:font-medium focus-visible:text-on-accent"
+      >
+        Skip to content
+      </a>
       <Sidebar
         isStaff={isStaff}
         profileName={profileName}
@@ -63,7 +75,13 @@ export function AppShellClient({
           silently clipped by this shell's own overflow-hidden rather than
           scrolling, cutting question text off on any narrow viewport. */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-14 md:pb-0">
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
+        {/* tabIndex -1 so the skip link above can actually move focus here.
+            Without it the browser scrolls to the landmark but leaves focus
+            where it was, and the next Tab carries on through the sidebar -
+            which is the failure mode that makes most skip links useless. */}
+        <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {children}
+        </main>
       </div>
       <MobileBottomBar
         isStaff={isStaff}

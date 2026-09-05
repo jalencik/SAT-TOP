@@ -56,6 +56,10 @@ export type PaperQuestionSlot = {
 
 const MIN_PERCENT = 25;
 const MAX_PERCENT = 75;
+// Per arrow-key press. QuestionBody's identical handle steps 4; this one has
+// always stepped 2, and a smaller step on the wider paper surface is the one
+// difference between the two that is deliberate.
+const KEYBOARD_STEP = 2;
 
 export function PaperSectionView({
   passageHtml,
@@ -251,7 +255,18 @@ export function PaperSectionView({
         {/* role="separator", not a button: it is a resize handle, and giving it
             a button role would make every keyboard-nav audit ask what it
             submits. Hidden below md, where there is nothing to resize.
-            Arrow keys move it too, so it is not mouse-only. */}
+            Arrow keys move it too, so it is not mouse-only.
+
+            THE SAME CONTROL AS THE PRACTICE SCREEN'S, deliberately - this was
+            a 12px-wide tab stop while QuestionBody's identical handle was
+            already a 44px grab zone. 12px fails CLAUDE.md's 44x44 minimum
+            outright, and it made the two screens behave differently under the
+            same finger for no reason a student could learn from. So the
+            markup below is QuestionBody's, down to the tokens: a 44px-wide
+            zone whose visible line is the 1px child, which is also how the
+            real Bluebook divider behaves. Full height rather than a hairline
+            plus a negative margin, because a negative margin would put the
+            grab zone on top of the passage text and eat its selections. */}
         <div
           role="separator"
           aria-orientation="vertical"
@@ -266,12 +281,28 @@ export function PaperSectionView({
             document.body.style.setProperty("user-select", "none");
           }}
           onKeyDown={(event) => {
-            if (event.key === "ArrowLeft") setPercent((p) => Math.max(MIN_PERCENT, p - 2));
-            if (event.key === "ArrowRight") setPercent((p) => Math.min(MAX_PERCENT, p + 2));
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home") return;
+            event.preventDefault();
+            // The screen this is embedded in may run its own window-level
+            // arrow-key listener for moving between questions, and this
+            // handle is a <div role="separator"> rather than a <button>, so
+            // it slips past the tag-name check those use. Stop here - see
+            // QuestionBody's `nudge`, which learned this the hard way.
+            event.stopPropagation();
+            if (event.key === "ArrowLeft") {
+              setPercent((p) => Math.max(MIN_PERCENT, p - KEYBOARD_STEP));
+            } else if (event.key === "ArrowRight") {
+              setPercent((p) => Math.min(MAX_PERCENT, p + KEYBOARD_STEP));
+            } else {
+              // Home resets to where THIS surface opens, not to a hardcoded
+              // 50 - the paper surface starts at 55.
+              setPercent(defaultSplitPercent);
+            }
           }}
-          className="hidden w-3 shrink-0 cursor-col-resize items-center justify-center border-r border-divider bg-surface hover:bg-divider md:flex"
+          className="group relative hidden w-11 shrink-0 cursor-col-resize touch-none select-none md:block"
         >
-          <span className="h-8 w-0.5 rounded-full bg-text-3" aria-hidden="true" />
+          <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-divider group-hover:bg-blue group-focus-visible:bg-blue" />
+          <span className="pointer-events-none absolute top-1/2 left-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-[2px] bg-divider group-hover:bg-blue group-focus-visible:bg-blue" />
         </div>
 
         <div className="min-h-0 flex-1 p-4 sm:p-5 md:overflow-y-auto">

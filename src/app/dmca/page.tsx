@@ -50,6 +50,27 @@ export const metadata = {
   description:
     "How to send SAT TOP a copyright notice, what it has to contain, what happens after it arrives, and how to object if something of yours was removed by mistake.",
   alternates: { canonical: "/dmca" },
+  // See the same block on /privacy for why this exists: with no openGraph of
+  // its own the page inherited the root layout's wholesale, og:url included,
+  // so a link to the takedown process previewed as the homepage and pointed
+  // there too. That matters more here than anywhere else on the site - the
+  // reader of this page is a rights holder deciding whether SAT TOP has a
+  // process at all, and the link they were sent has to open the process. The
+  // images entry is repeated because Next does not deep-merge openGraph.
+  openGraph: {
+    title: "Copyright and Takedowns · SAT TOP",
+    description:
+      "How to send SAT TOP a copyright notice, what it has to contain, what happens after it arrives, and how to object if something of yours was removed by mistake.",
+    url: "https://sattop.uz/dmca",
+    images: [
+      {
+        url: "/hero-summit.webp",
+        width: 1448,
+        height: 1086,
+        alt: "SAT TOP — Digital SAT practice platform",
+      },
+    ],
+  },
 };
 
 export default function DmcaPage() {

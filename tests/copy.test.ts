@@ -1,0 +1,194 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// Copy that can go WRONG, pinned.
+//
+// Most copy is a matter of taste and does not belong in a test suite. These
+// six do, because each one is a place where the words and the code can drift
+// apart and the site ends up telling a student something that is false, or
+// telling them the same thing two different ways in two places. A human
+// reading one file can't see either failure; a test that reads both can.
+//
+// Client components and page modules cannot be imported under
+// `node --conditions=react-server`, so these assert against SOURCE TEXT, the
+// same way tests/seo.test.ts and tests/strike-policy.test.ts do.
+
+const ROOT = path.resolve(__dirname, "..");
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+
+// Comments in this codebase quote old copy while explaining why it changed,
+// so every assertion below runs against the source with comments removed -
+// otherwise a comment saying "this used to say Coming soon" would fail the
+// test that checks nothing says Coming soon.
+const stripComments = (src: string) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+describe("the landing page does not call shipped features Coming soon", () => {
+  // Both of these ship. Desmos is src/components/practice/DesmosCalculator.tsx,
+  // mounted by ExamScreen.tsx and QuestionScreen.tsx; adaptive Module 2 is the
+  // variant routing in src/lib/mock-session.ts (hardModuleThreshold ->
+  // "hard" | "easy"). The landing page carried "Coming soon" pills on both
+  // while /app/mocks told a signed-in student the opposite in the same breath.
+  test("Desmos really is in the codebase, so the pill would be a lie", () => {
+    const exam = read("src/components/mock/ExamScreen.tsx");
+    assert.match(exam, /<DesmosCalculator\b/);
+  });
+
+  test("adaptive Module 2 routing really is in the codebase", () => {
+    const session = stripComments(read("src/lib/mock-session.ts"));
+    assert.match(session, /hardModuleThreshold/);
+    assert.match(session, /"hard"[\s\S]{0,40}"easy"/);
+  });
+
+  function mocksChecklist(): string {
+    const src = stripComments(read("src/components/landing/Mocks.tsx"));
+    return src.slice(src.indexOf("CHECKLIST"), src.indexOf("];", src.indexOf("CHECKLIST")));
+  }
+
+  test("neither shipped feature carries a Coming soon pill", () => {
+    const checklist = mocksChecklist();
+    for (const shipped of [/Desmos/, /Module 2 adapts/]) {
+      const line = checklist.split("\n").find((l) => shipped.test(l));
+      assert.ok(line, `no checklist line matching ${shipped}`);
+      assert.match(line, /live:\s*true/);
+    }
+  });
+
+  test("the two landing sections agree with each other about Desmos", () => {
+    const features = stripComments(read("src/components/landing/Features.tsx"));
+    const calculator = features.slice(features.indexOf('id: "calculator"'));
+    // Features has always said the calculator is live. The bug was Mocks
+    // saying the opposite two screens further down the same page.
+    assert.match(calculator.slice(0, 400), /status:\s*"live"/);
+    const mocks = stripComments(read("src/components/landing/Mocks.tsx"));
+    assert.doesNotMatch(mocks, /Desmos[^\n]*live:\s*false/);
+  });
+
+  // The same section was wrong in the other direction too, which is the more
+  // damaging kind: it promised things about a MOCK that only the question bank
+  // does. A mock's answers land in mock_answers and stop there - mock-session
+  // never writes question_attempts, which is the table the Mistakes board
+  // reads - and there is no post-mock review screen, so no explanation opens
+  // on a mock question after the exam.
+  //
+  // These two assertions are joined on purpose: if a later change DOES feed
+  // mock answers into question_attempts, the first fails and tells whoever
+  // made it that the landing copy is now allowed to say so.
+  test("mock answers still do not reach the Mistakes board", () => {
+    const session = read("src/lib/mock-session.ts");
+    assert.doesNotMatch(session, /question_attempts/);
+  });
+
+  test("so the mocks section does not promise the Mistakes board", () => {
+    const mocks = stripComments(read("src/components/landing/Mocks.tsx"));
+    assert.doesNotMatch(mocks, /Mistakes board/i);
+  });
+
+  test("and does not promise explanations on every mock question as live", () => {
+    const checklist = mocksChecklist();
+    const explanation = checklist.split("\n").find((l) => /official explanation/i.test(l));
+    assert.ok(explanation, "expected the checklist to address explanations at all");
+    // Honest while there is no post-mock review: ExamScreen's own "complete"
+    // branch says the same thing to the student who has just finished.
+    assert.match(explanation, /live:\s*false/);
+  });
+});
+
+describe("the results screen never shows a student a database enum", () => {
+  // "Reading and Writing - Module 2 (easy)" told a student, in the app's own
+  // voice, that the exam had decided they were the easy case. `variant` is a
+  // column value ('base' | 'easy' | 'hard'), not copy.
+  test("the module breakdown does not print m.variant", () => {
+    const src = stripComments(read("src/components/mock/ExamResults.tsx"));
+    assert.doesNotMatch(src, /\{\s*m\.variant\s*\}/);
+  });
+});
+
+describe("public pages count the question bank rather than quoting it", () => {
+  // src/lib/sat-topics.ts and src/lib/site-content.ts both read the real count
+  // and drop the figure entirely when the database cannot be reached, because
+  // a number typed into a page is a checkable claim that rots (CLAUDE.md:
+  // never hardcode statistics in the UI). The exam-dates page was the one
+  // public page still quoting 3,287 from memory.
+  test("the Uzbek exam-dates page reads the count live", () => {
+    const src = read("src/app/sat-imtihon-sanalari/page.tsx");
+    assert.match(src, /getQuestionCount/);
+    assert.doesNotMatch(stripComments(src), /3[\s,. ]*(&nbsp;|&#160;)?\s*287/);
+  });
+});
+
+describe("the sign-up toast speaks in the app's voice", () => {
+  test("no exclamation mark, no 'our platform'", () => {
+    const src = stripComments(read("src/components/app/AuthToast.tsx"));
+    const messages = src.slice(src.indexOf("const MESSAGES"), src.indexOf("} as const"));
+    assert.doesNotMatch(messages, /!/);
+    assert.doesNotMatch(messages, /our platform/i);
+  });
+});
+
+describe("one destination, one name", () => {
+  // A student who uses the app on a laptop and a phone sees the same places
+  // through two different navigations. When the two disagree - "Practice" on
+  // the phone, "Question Bank" on the sidebar, for the same route - they read
+  // as two different features.
+  const ITEM = /\{\s*label:\s*"([^"]+)",\s*href:\s*"([^"]+)"/g;
+
+  function navLabels(file: string): Map<string, string> {
+    const src = stripComments(read(file));
+    const out = new Map<string, string>();
+    for (const [, label, href] of src.matchAll(ITEM)) out.set(href, label);
+    return out;
+  }
+
+  // Divergences that can only be closed in src/components/app/Sidebar.tsx,
+  // which the change that added this test did not own. Both are the SIDEBAR's
+  // to fix: every other sidebar entry spells its destination out in full
+  // ("Question Bank", "Past Papers", "Available Courses"), so "Vocab" is the
+  // outlier, and the vocabulary shell's own nav is labelled "Vocabulary
+  // sections". Delete the entry once the sidebar says "Vocabulary".
+  const PENDING_ON_SIDEBAR = new Set(["/app/vocabulary"]);
+
+  test("every route both navigations offer is called the same thing in both", () => {
+    const sidebar = navLabels("src/components/app/Sidebar.tsx");
+    const phone = navLabels("src/components/app/MobileBottomBar.tsx");
+    const shared = [...phone.keys()].filter((href) => sidebar.has(href));
+
+    // Guards the parser itself: if either file stops using the
+    // `{ label, href }` shape this test would silently pass on nothing.
+    assert.ok(shared.length >= 8, `expected the two navs to share routes, found ${shared.length}`);
+
+    const mismatched = shared
+      .filter((href) => !PENDING_ON_SIDEBAR.has(href))
+      .filter((href) => sidebar.get(href) !== phone.get(href))
+      .map((href) => `${href}: sidebar "${sidebar.get(href)}" vs phone "${phone.get(href)}"`);
+    assert.deepEqual(mismatched, []);
+  });
+});
+
+describe("one dialect", () => {
+  // The product is British-leaning by a wide margin (colour: 119 occurrences
+  // to color's 3; -ise verbs 20 to -ize's 11), so "practise"/"practising" are
+  // the house forms. "practice" as a NOUN is identical in both dialects and is
+  // not what this checks - only the verb spellings differ.
+  //
+  // Scoped to the files the change that added this test owned. The known
+  // remaining American verb forms elsewhere are listed in that change's
+  // report; widen this list as they are fixed rather than loosening it.
+  const OWNED = [
+    "src/components/landing/Mocks.tsx",
+    "src/components/landing/Features.tsx",
+    "src/components/mock/ExamResults.tsx",
+    "src/app/app/mocks/page.tsx",
+    "src/components/app/MobileBottomBar.tsx",
+    "src/components/practice/AiExplainPanel.tsx",
+    "src/components/app/AuthToast.tsx",
+  ];
+
+  for (const file of OWNED) {
+    test(`${file} uses practise/practising, not practicing/practiced`, () => {
+      assert.doesNotMatch(read(file), /\bpracticing\b|\bpracticed\b/i);
+    });
+  }
+});

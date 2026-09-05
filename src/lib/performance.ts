@@ -30,12 +30,13 @@ export type CheckpointEntry = { questionId: string; correct: boolean };
 // practice. It still throws here rather than swallowing the error itself, so
 // a real failure is visible to whoever is watching server logs.
 //
-// Returns whether a row was actually written - false for an empty batch (a
-// student can reach the last question of a batch having answered
-// nothing, e.g. by paging through without checking any of them; the table's
-// own questions_answered > 0 check would reject that insert anyway). The
-// caller uses this to decide whether to offer a "saved" link, so an empty
-// batch is never claimed as saved.
+// Returns whether this run now HAS a checkpoint - true whether the row was
+// inserted here, updated here, or written a moment earlier by another tab that
+// won the race. False only for an empty batch (a student can reach the last
+// question of a batch having answered nothing, e.g. by paging through without
+// checking any of them; the table's own questions_answered > 0 check would
+// reject that insert anyway). The caller uses this to decide whether to offer
+// a "saved" link, so an empty batch is never claimed as saved.
 // What the SERVER knows this run answered, which is the only trustworthy
 // account of it.
 //
@@ -122,15 +123,75 @@ export async function recordCheckpoint(
     }
   }
 
-  const { error } = await supabase.from("practice_checkpoints").insert({
-    user_id: userId,
+  const payload = {
     section,
-    session_id: sessionId,
     questions_answered: resolved.length,
     correct_count: correctCount,
     domain_breakdown: breakdown,
-  });
-  if (error) throw error;
+  };
+
+  // ONE checkpoint per session, decided here rather than in the browser.
+  //
+  // The Performance page ADDS these rows up, so a second row for the same run
+  // tells a student they did work they did not do. It has already happened:
+  // six byte-identical rows for one ten-question session sat on the live table
+  // (session 6c72bfa9-..., written 12 seconds apart, each 10 answered / 7
+  // correct), and that student's Performance page totalled 60 questions for a
+  // session of 10. Migration 20260906184000 removes those and adds the unique
+  // index; this is the half that stops new ones being attempted at all.
+  //
+  // finishingRef in QuestionScreen already guards the double-tap that caused
+  // those six, and it is not enough on its own: it lives in one tab's memory,
+  // Restart on the summary clears it (handleRestart), and a second tab has its
+  // own. A run's identity is its session id, and that is on the server.
+  //
+  // Why UPDATE rather than "first write wins". `resolved` is the SERVER's
+  // account of the run (entriesFromSession), and it only grows as the student
+  // answers more of the batch - so a later finish is a fuller record of the
+  // same work, and refusing it would freeze a checkpoint at whatever the first
+  // (possibly remount-truncated) write happened to say. It never shrinks one:
+  // a client-array fallback arriving after a good server-derived row must not
+  // overwrite it with less.
+  if (sessionId) {
+    const { data: existing, error: existingError } = await supabase
+      .from("practice_checkpoints")
+      .select("id, questions_answered")
+      .eq("user_id", userId)
+      .eq("session_id", sessionId)
+      .order("created_at")
+      .limit(1)
+      .maybeSingle();
+    // A FAILED read is not "no row yet", but it must not swallow a checkpoint
+    // either: a student who finishes their first ten questions while this read
+    // has a bad moment should still get the row. So it falls through to the
+    // insert and lets the unique index be the judge - if a row for this
+    // session is already there, the insert comes back 23505 and is read below
+    // as "the row I wanted exists". Errors are only skipped here, never
+    // treated as an answer.
+    if (existing && !existingError) {
+      if (resolved.length >= (existing.questions_answered as number)) {
+        const { error: updateError } = await supabase
+          .from("practice_checkpoints")
+          .update(payload)
+          .eq("id", existing.id as string)
+          .eq("user_id", userId);
+        if (updateError) throw updateError;
+      }
+      return true;
+    }
+  }
+
+  const { error } = await supabase
+    .from("practice_checkpoints")
+    .insert({ user_id: userId, session_id: sessionId, ...payload });
+  if (error) {
+    // Two tabs finishing the same run at the same instant: the unique index
+    // turns the loser's insert into a 23505. The winner wrote this same batch
+    // a moment ago, so the row the student needs is there - the same reading
+    // createPracticeSession gives its own 23505.
+    if (error.code === "23505" && sessionId) return true;
+    throw error;
+  }
   return true;
 }
 

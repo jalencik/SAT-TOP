@@ -1182,6 +1182,7 @@ export function QuestionScreen({
                 // the same button twice did not undo the first press, which is
                 // exactly the "it does not understand the command" complaint.
                 onOpenNavigator={() => setNavOpen((v) => !v)}
+                navigatorOpen={navOpen}
                 onAddVocab={question.section === "rw" ? () => setVocabOpen(true) : undefined}
                 // Explanation is one state now, explanationExpanded: below lg
                 // it is literally "is the sheet open"; at lg+ ExplanationPanel

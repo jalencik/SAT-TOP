@@ -75,6 +75,20 @@ const COLOURS: AnnotationColour[] = ["yellow", "blue", "pink"];
 const UNDERLINES: AnnotationUnderline[] = ["solid", "dashed", "dotted"];
 const DEFAULT_COLOUR: AnnotationColour = "yellow";
 
+// The keys that MOVE a text selection. See the keyup effect below: these are
+// the keyboard's equivalent of the mouseup this toolbar has always listened
+// for, and nothing else on this list can open it.
+const SELECTION_KEYS = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
+
 // Walks every text node under root, recording where each one starts in the
 // flattened text. Called fresh on every paint: wrapping a node splits it, so
 // a list captured before the first wrap goes stale for anything overlapping.
@@ -300,6 +314,20 @@ function paintAnnotation(root: HTMLElement, annotation: Annotation): boolean {
   if (annotation.note && drawn.length > 0) {
     drawn[drawn.length - 1].setAttribute("data-note-marker", "true");
   }
+
+  // Keyboard reach, and the same "one per highlight" rule as the note dot:
+  // the tab stop goes on the FIRST fragment only. Three tab stops for one
+  // highlight is worse than none.
+  //
+  // tabindex is the only thing added here, on purpose. No role, no
+  // aria-label: <mark> has no name-from-content role, so a label would
+  // REPLACE the passage words it wraps in the accessibility tree - a student
+  // tabbing through would hear "highlight, edit or delete" where the sentence
+  // used to be. And nothing may add a text node inside the host, ever: the
+  // whole offset space is counted over text nodes, so one word of hidden
+  // instruction here would shift every highlight saved after it. What the
+  // stop is FOR is said once, outside the host, above.
+  if (drawn.length > 0) drawn[0].setAttribute("tabindex", "0");
   return true;
 }
 
@@ -342,6 +370,9 @@ export function AnnotatableHtml({
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [popover, setPopover] = useState<Popover | null>(null);
   const [underlineMenu, setUnderlineMenu] = useState(false);
+  // Whether the toolbar now on screen was opened by a key rather than a
+  // pointer. Only that case moves focus into it - see the effect below.
+  const openedByKeyboardRef = useRef(false);
 
   // Repaint from the original html every time, so this is idempotent.
   useEffect(() => {
@@ -391,6 +422,13 @@ export function AnnotatableHtml({
     const rect = range.getBoundingClientRect();
     const hostRect = host.getBoundingClientRect();
     setUnderlineMenu(false);
+    // Never, on this path. A selection is still being MADE - every extra
+    // Shift+Arrow re-runs this - so pulling focus into the toolbar would
+    // freeze the selection at its first character and leave the student
+    // unable to extend it. Focus stays at the caret; the toolbar is rendered
+    // straight after the passage, so Tab reaches it, which is what the
+    // instructions above the passage say.
+    openedByKeyboardRef.current = false;
     setPopover({
       kind: "new",
       span,
@@ -405,18 +443,39 @@ export function AnnotatableHtml({
     window.setTimeout(captureSelection, 0);
   }, [captureSelection]);
 
-  const handleClick = useCallback(
-    (event: React.MouseEvent) => {
+  // ---------------------------------------------------------------------
+  // The keyboard path (A11Y-03).
+  // ---------------------------------------------------------------------
+  // Until this, highlighting was pointer-only in the literal sense: the only
+  // two things that could open this toolbar were mouseup and touchend, so a
+  // student who cannot use a mouse could not create, restyle or delete a
+  // highlight at all. The toolbar's own buttons were already fine; there was
+  // simply no way to reach it.
+  //
+  // Two entry points, and neither is a new feature - both re-use exactly the
+  // code the pointer already runs:
+  //
+  //   CREATE   a selection made with the keyboard. Caret browsing (F7 in
+  //            Chrome and Firefox) and every screen reader's own text cursor
+  //            produce a real DOM Selection and fire no pointer event, so the
+  //            keys that move a selection re-run captureSelection. That
+  //            function already ignores a collapsed selection and anything
+  //            outside this block, so ordinary reading and Tab navigation
+  //            cannot open the toolbar by accident.
+  //
+  //   EDIT     Enter or Space on a highlight. paintAnnotation gives each
+  //   DELETE   highlight one tab stop; this is what pressing it does, and it
+  //            opens the same toolbar a click on it opens.
+  const openForMark = useCallback(
+    (marked: HTMLElement, viaKeyboard: boolean) => {
       const host = hostRef.current;
       if (!host) return;
-      const target = event.target as HTMLElement | null;
-      const marked = target?.closest?.("[data-annotation-id]") as HTMLElement | null;
-      if (!marked) return;
       const id = marked.getAttribute("data-annotation-id");
       const annotation = annotations.find((a) => a.id === id);
       if (!annotation) return;
 
       setUnderlineMenu(false);
+      openedByKeyboardRef.current = viaKeyboard;
       setPopover({
         kind: "existing",
         annotation,
@@ -425,6 +484,63 @@ export function AnnotatableHtml({
     },
     [annotations]
   );
+
+  const handleClick = useCallback(
+    (event: React.MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const marked = target?.closest?.("[data-annotation-id]") as HTMLElement | null;
+      if (marked) openForMark(marked, false);
+    },
+    [openForMark]
+  );
+
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const target = event.target as HTMLElement | null;
+      const marked = target?.closest?.("[data-annotation-id]") as HTMLElement | null;
+      if (!marked) return;
+      // Space on a focusable element scrolls the passage otherwise, which is
+      // the opposite of what the student just asked for.
+      event.preventDefault();
+      openForMark(marked, true);
+    },
+    [openForMark]
+  );
+
+  // Listened for on the document rather than on the host: with caret browsing
+  // the key event's target is wherever the caret sits, which is inside the
+  // injected HTML and not always on a path React's delegated handlers see.
+  // captureSelection does the containment check itself.
+  useEffect(() => {
+    function onSelectionKeyUp(event: KeyboardEvent) {
+      const movedASelection =
+        (event.shiftKey && SELECTION_KEYS.has(event.key)) ||
+        ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a");
+      if (!movedASelection) return;
+      captureSelection();
+    }
+    document.addEventListener("keyup", onSelectionKeyUp);
+    return () => document.removeEventListener("keyup", onSelectionKeyUp);
+  }, [captureSelection]);
+
+  // The one case that MOVES focus: Enter on an existing highlight. That press
+  // was a request to act on the thing the toolbar opens, and there is nothing
+  // left to extend or adjust, so landing on the first control is what the
+  // student asked for. Every other way of opening this - pointer, or a
+  // selection still being made - leaves focus where it is and relies on Tab,
+  // because the toolbar is rendered straight after the passage. Escape closes
+  // it again (see the dismiss effect below).
+  //
+  // What this does NOT do is put focus back afterwards: acting on a highlight
+  // repaints the host from the original html, so the element that had focus
+  // is gone by then and focus falls to the body. Restoring it would mean
+  // re-finding the mark by annotation id after the repaint, and there is no
+  // mark at all after a delete.
+  useEffect(() => {
+    if (!popover || !openedByKeyboardRef.current) return;
+    toolbarRef.current?.querySelector("button")?.focus();
+  }, [popover]);
 
   // A toolbar that will not go away is worse than one that is hard to open.
   useEffect(() => {
@@ -502,12 +618,28 @@ export function AnnotatableHtml({
 
   return (
     <div className="relative">
+      {/* Said once, before the passage, because none of it is discoverable:
+          the highlighter has no visible keyboard entry point a student could
+          stumble into, and the tab stops the paint puts on existing
+          highlights are silent by design (a label on a <mark> would eat the
+          passage words it wraps - see paintAnnotation).
+
+          It sits OUTSIDE hostRef, which is not a formatting choice: every
+          offset in this file is counted over the text nodes inside the host,
+          so one sentence in there would shift every highlight in the
+          database. One sentence, kept short - it is read on every question. */}
+      <p className="sr-only">
+        Highlighting: select text with the keyboard to open the highlight toolbar, then Tab to
+        reach it. Existing highlights are focus stops - press Enter on one to restyle, annotate
+        or delete it.
+      </p>
       <div
         ref={hostRef}
         className={className}
         onMouseUp={deferredCapture}
         onTouchEnd={deferredCapture}
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
         // The html is written by the effect above too; this keeps the first
         // paint (and the server render) from being an empty box.
         dangerouslySetInnerHTML={{ __html: html }}

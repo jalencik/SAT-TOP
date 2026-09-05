@@ -17,6 +17,7 @@ import {
   CommunityIcon,
   SettingsIcon,
   ProfileIcon,
+  PastPapersIcon,
   BugIcon,
   ShieldIcon,
   ListIcon,
@@ -25,8 +26,21 @@ import { ThemeToggle } from "@/components/app/ThemeToggle";
 
 // Five tabs at 375px is 75px each - comfortably past the 44px minimum
 // (CLAUDE.md non-negotiable #6), and mocks are too central to bury in a menu.
+//
+// LABELS MATCH THE SIDEBAR, EXACTLY. This tab used to read "Practice" while
+// the desktop sidebar called the same route "Question Bank" and the page it
+// opens titles itself "Question Bank" - so the phone was the only surface
+// using a name the destination never uses, and "Practice" is additionally the
+// sidebar's GROUP heading (the category that contains Question Bank, Mocks,
+// Past Papers and Vocab). A student who uses the app on both reads that as
+// two different features. tests/copy.test.ts compares the two files and fails
+// on any new divergence.
+//
+// "Question Bank" wraps to two lines in a 75px tab where every other label
+// fits on one; the label box below reserves both lines for every tab so the
+// icons stay on one baseline across the bar.
 const ITEMS = [
-  { label: "Practice", href: "/app/question-bank", icon: BookIcon },
+  { label: "Question Bank", href: "/app/question-bank", icon: BookIcon },
   { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
   { label: "Home", href: "/app", icon: HomeIcon },
   { label: "Saved", href: "/app/saved", icon: SavedIcon },
@@ -37,11 +51,19 @@ const ITEMS = [
 // and support had no entry point at all below the `md` breakpoint - finished
 // features a phone-only student could never open, on a product whose audience
 // is "mostly on phones".
+//
+// Past Papers was still one of those: it sits in the sidebar's first group on
+// desktop and appeared nowhere on a phone, so the audience this product was
+// built for could not reach it at all. Same reason the rest of this list
+// exists.
 const MORE_LINKS = [
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
   { label: "Performance", href: "/app/performance", icon: PerformanceIcon },
+  { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
   { label: "Vocabulary", href: "/app/vocabulary", icon: VocabIcon },
-  { label: "Available courses", href: "/courses", icon: CoursesIcon },
+  // Capitalised to match the sidebar. The route is /courses either way; two
+  // spellings of one name is one more thing for a student to wonder about.
+  { label: "Available Courses", href: "/courses", icon: CoursesIcon },
   { label: "Messages", href: "/app/messages", icon: MessageIcon },
   { label: "Community", href: "/app/community", icon: CommunityIcon },
   { label: "Profile", href: "/app/profile", icon: ProfileIcon },
@@ -96,12 +118,23 @@ export function MobileBottomBar({
               // screen reader can hear, and this bar is the ONLY navigation
               // a phone gets.
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
+              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] ${
                 active ? "text-blue" : "text-text-3"
               }`}
             >
               <Icon />
-              {item.label}
+              {/* A fixed two-line box, not a bare text node. At 375px each tab
+                  is 75px wide and "Question Bank" is the one label that needs
+                  two lines; letting it grow while the others stay one line
+                  would push its icon ~7px higher than the four beside it, on
+                  the only navigation a phone gets. h-[26px] is two lines at
+                  leading-[13px], and items-start keeps single-line labels
+                  hard under their icon rather than floating in the middle of
+                  the reserved space. 20px icon + 2px gap + 26px = 48px, still
+                  inside the 56px bar. */}
+              <span className="flex h-[26px] w-full items-start justify-center text-center leading-[13px]">
+                {item.label}
+              </span>
             </Link>
           );
         })}
@@ -110,10 +143,14 @@ export function MobileBottomBar({
           onClick={() => setMoreOpen(true)}
           aria-expanded={moreOpen}
           aria-haspopup="dialog"
-          className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-text-3"
+          className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] text-text-3"
         >
           <ListIcon />
-          More
+          {/* Same reserved label box as the four tabs, so this one's icon sits
+              on the same baseline as theirs. */}
+          <span className="flex h-[26px] w-full items-start justify-center text-center leading-[13px]">
+            More
+          </span>
         </button>
       </nav>
 

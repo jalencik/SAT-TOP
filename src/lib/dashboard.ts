@@ -15,14 +15,22 @@ export type SectionProgress = {
 export type DashboardStats = {
   sections: SectionProgress[];
   totalAnswered: number;
+  // "Right, and never wrong" - NOT "the answer standing now is right". See the
+  // long note on the counting loop below; these two and mistakeCount are a
+  // partition of totalAnswered, and they match the Incorrect/Correct chips on
+  // the filter screen and the Mistakes page rather than contradicting them.
   totalCorrect: number;
   accuracyPercent: number | null; // null with no attempts yet
   savedCount: number;
+  // "Questions I have EVER got wrong", which is exactly what the Mistakes page
+  // this number links to lists.
   mistakeCount: number;
   streakDays: number;
   practicedToday: boolean;
+  // Question-bank questions only. A mock exam counts towards the streak and
+  // the strip below, but its answers are not question-bank answers.
   answeredLast7Days: number;
-  last7Days: { day: string; practiced: boolean }[]; // oldest first
+  last7Days: { day: string; practiced: boolean }[]; // oldest first, mock days included
   // The section of the most recently answered question, so the dashboard can
   // offer one tap back into practice instead of making a returning student
   // walk the section screen and the filter screen again. null before the
@@ -63,7 +71,17 @@ function computeStreak(dayKeys: Set<string>, today: string): number {
 // plus the section of the question it belongs to, resolved by Postgres.
 type AttemptRow = {
   is_correct: boolean | null;
+  // The one column that survives a correct re-pick. is_correct only ever holds
+  // the answer STANDING now, so a question missed and then re-picked correctly
+  // has is_correct = true and wrong_count = 1. Every other screen in the app
+  // keys "incorrect" on this column - see the rule written down once in
+  // src/lib/practice-filters.ts - and until now the dashboard did not.
+  wrong_count: number | null;
   answered_at: string | null;
+  // When this question was FIRST answered, pinned by a trigger so it can never
+  // move (migration 20260906183000). Optional in the type because the column
+  // arrives with a hand-applied migration: a build can be live before it is.
+  first_answered_at?: string | null;
   saved: boolean;
   // question_attempts.question_id is a NOT NULL foreign key to questions.id,
   // so PostgREST resolves this embed as a to-one object. It is typed to allow
@@ -78,6 +96,104 @@ function sectionOf(row: AttemptRow): Section | null {
   const q = row.questions;
   if (!q) return null;
   return Array.isArray(q) ? (q[0]?.section ?? null) : q.section;
+}
+
+// What the attempts read asks for, and what it falls back to.
+//
+// first_answered_at arrives with migration 20260906183000, which is applied by
+// hand and therefore does NOT land at the same instant as this code. Asking
+// Postgres for a column it does not have yet fails the WHOLE select, and this
+// select is the dashboard - so the read degrades instead of dying: ask for the
+// column, and if Postgres says it does not exist (42703), ask again without it
+// and carry on with a heatmap that is exactly as wrong as it was yesterday.
+// Same shape as the retry in getResumableSession, and for the same reason.
+const ATTEMPT_COLUMNS = "is_correct, wrong_count, answered_at, first_answered_at, saved, questions(section)";
+const ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED = "is_correct, wrong_count, answered_at, saved, questions(section)";
+
+// fetchAllRows throws a plain Error carrying PostgREST's message and not its
+// code, so the fallback matches on the message. It is deliberately narrow: any
+// other failure still propagates, because a dashboard that quietly shows the
+// wrong totals is worse than one that errors.
+const MISSING_FIRST_ANSWERED = /first_answered_at/;
+
+// The two column lists are spelled out at both call sites rather than passed
+// in as a string: supabase-js parses the select list from its LITERAL type to
+// type the rows it hands back, and a `string` variable throws that away and
+// types every row as an error placeholder.
+//
+// The .order("id") is load-bearing, not tidiness. fetchAllRows pages with
+// .range(), which is OFFSET/LIMIT, and OFFSET without an ORDER BY has no
+// defined row order in Postgres: the same row can come back on two pages while
+// another never appears at all. Without it the section totals drifted between
+// loads of unchanged data - "Math 11 of 1697" became "Math 12 of 1697" on a
+// reload with nothing answered in between. id is the primary key, so it is
+// unique and the paging is stable.
+function readAttempts(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string,
+  withFirstAnswered: boolean
+): Promise<AttemptRow[]> {
+  return fetchAllRows<AttemptRow>((from, to) =>
+    withFirstAnswered
+      ? supabase
+          .from("question_attempts")
+          .select(ATTEMPT_COLUMNS)
+          .eq("user_id", userId)
+          .order("id")
+          .range(from, to)
+      : supabase
+          .from("question_attempts")
+          .select(ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED)
+          .eq("user_id", userId)
+          .order("id")
+          .range(from, to)
+  );
+}
+
+// Which days this student sat a mock exam, in Tashkent days.
+//
+// Sitting a full 2h14m mock earned NO streak credit and did not count as
+// practising today, because activity was derived from question_attempts alone
+// and a mock writes to mock_answers instead. Two hours of the hardest work the
+// app asks for, and the home screen said the student had done nothing.
+//
+// The timestamps come from mock_session_modules rather than from
+// mock_sessions: mock_sessions.started_at exists but is null on all 28 live
+// rows - nothing ever writes it - while mock_session_modules.started_at is set
+// the moment a module begins (54 of 61 live rows have one). Both ends of each
+// module are read, so an exam that starts at 23:50 and is submitted after
+// midnight credits both days the student was actually sitting it.
+//
+// Two reads rather than an embed: mock_answers carries no user_id and the
+// modules table reaches its owner only through mock_sessions, so the ids are
+// fetched first (CLAUDE.md non-negotiable #3 - this is the filter by the
+// signed-in user's id, and the second read can only see rows under those ids).
+// A student has tens of sessions, not thousands, so neither read pages.
+//
+// Any failure yields an empty list rather than throwing: a mock table having a
+// bad moment must cost the streak a day, never the whole home screen.
+async function mockPracticeDays(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string
+): Promise<string[]> {
+  const { data: sessions, error } = await supabase.from("mock_sessions").select("id").eq("user_id", userId);
+  if (error || !sessions || sessions.length === 0) return [];
+
+  const { data: modules, error: moduleError } = await supabase
+    .from("mock_session_modules")
+    .select("started_at, submitted_at")
+    .in(
+      "session_id",
+      sessions.map((s) => s.id as string)
+    );
+  if (moduleError || !modules) return [];
+
+  const days = new Set<string>();
+  for (const m of modules) {
+    if (m.started_at) days.add(tashkentDayKey(m.started_at as string));
+    if (m.submitted_at) days.add(tashkentDayKey(m.submitted_at as string));
+  }
+  return [...days];
 }
 
 // Counts one section in Postgres and ships back an integer, not rows.
@@ -105,24 +221,18 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   // on the attempts read makes Postgres do the join, so the only rows that
   // cross the wire are the student's own attempts (tens, not thousands).
   //
-  // The .order("id") on the attempts read is load-bearing, not tidiness.
-  // fetchAllRows pages with .range(), which is OFFSET/LIMIT, and OFFSET
-  // without an ORDER BY has no defined row order in Postgres: the same row can
-  // come back on two pages while another never appears at all. Without it the
-  // section totals drifted between loads of unchanged data - "Math 11 of 1697"
-  // became "Math 12 of 1697" on a reload with nothing answered in between.
-  // id is the primary key, so it is unique and the paging is stable.
-  const [mathTotal, rwTotal, attempts] = await Promise.all([
+  // The mock read is a fourth arm of the same Promise.all rather than a step
+  // after it: it is two dependent round trips of its own, and running them
+  // beside the others costs the dashboard nothing on the mobile connections
+  // this app is built for.
+  const [mathTotal, rwTotal, attempts, mockDays] = await Promise.all([
     countSection(supabase, "math"),
     countSection(supabase, "rw"),
-    fetchAllRows<AttemptRow>((from, to) =>
-      supabase
-        .from("question_attempts")
-        .select("is_correct, answered_at, saved, questions(section)")
-        .eq("user_id", userId)
-        .order("id")
-        .range(from, to)
-    ),
+    readAttempts(supabase, userId, true).catch((err: unknown) => {
+      if (!MISSING_FIRST_ANSWERED.test(String((err as Error)?.message ?? ""))) throw err;
+      return readAttempts(supabase, userId, false);
+    }),
+    mockPracticeDays(supabase, userId),
   ]);
 
   const totals = new Map<Section, { total: number; solved: number }>([
@@ -148,8 +258,38 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     if (a.saved) savedCount++;
     if (!a.answered_at) continue;
     totalAnswered++;
-    if (a.is_correct) totalCorrect++;
-    else mistakeCount++;
+    // THE RULE, and it is the same rule everywhere else in the app.
+    //
+    // This used to be `is_correct ? correct : mistake`, i.e. "the answer
+    // standing right now". Every other screen had already moved on: the
+    // Mistakes page (getAttemptQuestionList), the Incorrect chip on the filter
+    // screen, question_filter_tree, question_filter_draw and question_item_stats
+    // all mean "I have EVER got this wrong", because is_correct is overwritten
+    // by a re-pick and wrong_count is not. src/lib/practice-filters.ts is where
+    // that rule is written down; this file was the one place still disagreeing.
+    //
+    // What the student saw. Measured on the live table on 2026-09-06:
+    // user_3IuINjdyr8LE9PF9Y1PLWOBA2vd - tile 3, Mistakes list 8.
+    // user_3HfTDHNJvCJwNrTOjAPJhJ63gXz - tile 13, list 17.
+    // user_3HVmobYp7PKarJgL8JFufiU67tQ - tile 15, list 18. And the same wrong
+    // number was printed twice on the home screen, once on the tile and once
+    // in the orange "You have N questions to review" banner that links
+    // straight to the list that disagrees with it.
+    //
+    // totalCorrect moved WITH it, deliberately. The home screen prints
+    // "N of M correct" beside the mistakes tile, and leaving accuracy on
+    // "standing now" while mistakes counts "ever wrong" makes the two
+    // arithmetically incompatible: user_3Is6R77jC272Iz04MHHuTlNVqW1 has 5
+    // answered, 4 standing correct and 4 ever wrong, so the screen would have
+    // read "4 of 5 correct" directly above "4 mistakes". The three numbers now
+    // partition - correct + ever-wrong = answered - and "correct" means what
+    // practice-filters.ts and question_item_stats already made it mean: right,
+    // and never wrong. It is also the more honest reading of accuracy, because
+    // the old one rose every time a student clicked another option until the
+    // banner turned green.
+    const everWrong = a.is_correct === false || (a.wrong_count ?? 0) > 0;
+    if (everWrong) mistakeCount++;
+    else if (a.is_correct) totalCorrect++;
     const section = sectionOf(a);
     // Guarded even though the foreign key makes a sectionless attempt
     // impossible: an unknown section must not throw on the totals lookup.
@@ -161,10 +301,28 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         resumeSection = section;
       }
     }
-    const day = tashkentDayKey(a.answered_at);
+    // first_answered_at, not answered_at, because answered_at MOVES. submitAnswer
+    // upserts it on every re-pick, so re-answering an old question drags that
+    // attempt's day forward - and if it was the only attempt on the original
+    // day, a day the student really practised goes dark and a streak they
+    // really earned shortens after the fact. One live row already does this
+    // (see migration 20260906183000). first_answered_at is pinned by a trigger
+    // and cannot move; ?? answered_at covers rows the backfill has not reached
+    // and databases where the migration has not been applied yet.
+    const day = tashkentDayKey(a.first_answered_at ?? a.answered_at);
     practiceDays.add(day);
-    if (day >= sevenDaysAgo) answeredLast7Days++;
+    // Counted off answered_at on purpose, unlike the day above: this is
+    // "N questions in the last 7 days" (StreakCard.tsx), a measure of recent
+    // work, so a question answered again this week is work done this week.
+    if (tashkentDayKey(a.answered_at) >= sevenDaysAgo) answeredLast7Days++;
   }
+
+  // A mock exam is practice. Added to the same Set, so a day carrying both a
+  // mock module and a practice answer stays ONE day - the streak and the strip
+  // read days, never a count of things done. answeredLast7Days is deliberately
+  // untouched here: it counts question-bank questions, and a mock's answers
+  // live in mock_answers and are not among them.
+  for (const day of mockDays) practiceDays.add(day);
 
   const sections: SectionProgress[] = (["math", "rw"] as const).map((section) => {
     const t = totals.get(section)!;

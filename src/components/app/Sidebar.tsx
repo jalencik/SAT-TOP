@@ -48,7 +48,7 @@ function buildGroups(opts: {
         { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
         { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
         { label: "Available Courses", href: "/courses", icon: CoursesIcon },
-        { label: "Vocab", href: "/app/vocabulary", icon: VocabIcon },
+        { label: "Vocabulary", href: "/app/vocabulary", icon: VocabIcon },
       ],
     },
     {
@@ -120,7 +120,13 @@ export function Sidebar({
   }
 
   return (
+    // Named, because a page can hold more than one <nav> and an unnamed one
+    // is announced as just "navigation" in a screen reader's landmark list -
+    // useless for choosing between them. This is the app's primary
+    // navigation; MobileBottomBar is the same navigation at phone width, and
+    // the two never render together (md:flex here, md:hidden there).
     <nav
+      aria-label="Main"
       className={`hidden h-full shrink-0 flex-col border-r border-divider bg-surface transition-[width] duration-200 md:flex ${
         collapsed ? "w-20" : "w-64"
       }`}
@@ -263,17 +269,37 @@ function SidebarLink({
           <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red" aria-hidden="true" />
         )}
       </span>
-      {!collapsed && <span className="flex-1">{item.label}</span>}
+      {/* Always in the DOM, only hidden VISUALLY when the rail is collapsed.
+          Before, collapsing removed the label outright and left `title` as
+          the link's only accessible name - and title is the last resort of
+          the name computation, ignored by several screen readers, so a
+          collapsed rail was nine unlabelled icons. */}
+      <span className={collapsed ? "sr-only" : "flex-1"}>{item.label}</span>
       {!collapsed && item.comingSoon && (
         <span className="rounded-[2px] border border-divider px-1.5 py-0.5 text-[10px] text-text-3">Soon</span>
       )}
-      {!collapsed && !!item.badge && (
-        <span
-          className="flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] font-medium text-canvas"
-          aria-label={`${item.badge} unread`}
-        >
-          {item.badge > 9 ? "9+" : item.badge}
-        </span>
+      {!!item.badge && (
+        // Collapsing the sidebar used to DROP the unread count: expanded, the
+        // chip reads "3" (or "9+" past nine); collapsed, all that was left
+        // was a red dot marked aria-hidden, so a student on a collapsed rail
+        // was never told there were unread messages at all.
+        //
+        // The number now lives in sr-only text that is present at BOTH
+        // widths, and the visible chip is aria-hidden. That also fixes the
+        // expanded case, which carried aria-label on a plain <span>: with no
+        // role to attach to, that label is ignored by half the screen readers
+        // that meet it, and the ones that read it read "9+" or "3" instead.
+        <>
+          {!collapsed && (
+            <span
+              aria-hidden="true"
+              className="flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] font-medium text-canvas"
+            >
+              {item.badge > 9 ? "9+" : item.badge}
+            </span>
+          )}
+          <span className="sr-only">{item.badge} unread</span>
+        </>
       )}
     </>
   );

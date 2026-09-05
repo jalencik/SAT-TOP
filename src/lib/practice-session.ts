@@ -299,6 +299,15 @@ export type ActiveSession = {
   // to a live measurement for exactly those.
   poolSize: number | null;
   reusingAnswered: boolean | null;
+  // The run's own start instant, straight off the row. elapsedSeconds above is
+  // derived from it, but the raw value is needed too: it is what scopes "which
+  // answers belong to THIS run" in getSessionAnsweredResults.
+  //
+  // practice_sessions.started_at is `not null default now()` and set on all 84
+  // live rows, so this is in practice always a string. The nullable type is
+  // defensive only - it lets that scoping fall back to an unscoped read rather
+  // than to no results if the value ever fails to arrive.
+  startedAt: string | null;
   // Which per-question clock this run was started under. Never null: a run
   // that predates the column, or one carrying a value this build does not
   // recognise, resolves to "without" (untimed) rather than dropping the
@@ -441,6 +450,7 @@ export async function getResumableSession(sessionId: string, section: Section): 
     currentIndex,
     eliminated: (data.eliminated as Record<string, string[]>) ?? {},
     elapsedSeconds: elapsedSecondsSince(data.started_at as string, (data.paused_ms as number) ?? 0),
+    startedAt: (data.started_at as string | null) ?? null,
     filters: (data.filters as FilterParams) ?? {},
     sessionLength: (data.session_length as string) ?? "25",
     // Deliberately passed through as null rather than defaulted to 0 - the
@@ -455,12 +465,89 @@ export async function getResumableSession(sessionId: string, section: Section): 
   };
 }
 
+// The run this student left open in this section, if there is one.
+//
+// WHY THIS EXISTS. An in-progress run can only be reopened from its exact
+// ?sid= URL. Every other way back into practice - the section card, Start on
+// the filter screen, the home screen's "Continue Math" button - arrives with
+// no sid, which is the fresh-start branch of the practice route: it draws a
+// new sample and createPracticeSession retires whatever was open. So a
+// student who is 18 questions into 25 and closes the tab (or taps the app's
+// own back arrow, or opens the dashboard for a second) has no route back to
+// those 18 questions. Their ANSWERS are safe - every one of them is in
+// question_attempts the instant it is given - but the run, its remaining
+// questions, its clock and its cross-outs are gone.
+//
+// This is the server half of a "Continue where you left off" affordance: the
+// one read a screen needs to offer that link. It deliberately does NOT change
+// what Start does. Pressing Start is a deliberate "begin a new run" action and
+// silently resuming instead would be its own surprise - see
+// createPracticeSession's comment. The choice belongs to the student, which
+// means it belongs on screen, next to Start.
+//
+// The position is read straight off current_index, so it is "the question you
+// were last looking at" - the same number the run reopens on. It is not a
+// count of answers and must not be labelled as one.
+export type ResumableRun = {
+  id: string;
+  href: string;
+  position: number; // 1-based, for "Question 12 of 25"
+  total: number;
+};
+
+export async function getActiveSession(section: Section): Promise<ResumableRun | null> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("practice_sessions")
+    .select("id, question_ids, current_index")
+    .eq("user_id", userId)
+    .eq("section", section)
+    .eq("status", "active")
+    // practice_sessions_one_active_idx allows only one per (user, section), so
+    // this is belt and braces - and it makes the newest one win if that index
+    // is ever relaxed.
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+
+  const questionIds = (data.question_ids as string[] | null) ?? [];
+  const currentIndex = (data.current_index as number) ?? 0;
+  // The same staleness guard getResumableSession applies: a row whose index
+  // has run past its own question array cannot be reopened, so it must not be
+  // advertised either.
+  if (questionIds.length === 0 || currentIndex < 0 || currentIndex >= questionIds.length) return null;
+
+  return {
+    id: data.id as string,
+    // Built here rather than in the component, so the one URL shape that
+    // resumes a run instead of drawing a new one lives beside the code that
+    // reads it. `s` is the session counter the summary shows; a resumed run
+    // has no way to know which number it was, and 1 is what the practice route
+    // already falls back to.
+    href: `/app/question-bank/${section}/practice?sid=${data.id as string}&s=1`,
+    position: currentIndex + 1,
+    total: questionIds.length,
+  };
+}
+
 // Position sync, fired on every question change. Best-effort: this is what
 // lets a refresh land back on the right question instead of question one,
 // but it is not itself a student answer (CLAUDE.md non-negotiable #5 already
 // covers those, via submitAnswer above) - so a transient failure here stays
 // silent rather than breaking navigation over a sync that fires again on the
 // very next move anyway.
+//
+// current_index is LAST VISITED, not a high-water mark, and that is on
+// purpose: a backwards move writes the lower number because reopening the run
+// has to land the student where they actually were. Nothing may read it as
+// "how far through the run this student got". The practice route did exactly
+// that - it seeded the summary from questionIds.slice(0, current_index + 1) -
+// so a student who checked question 3 again near the end of a 25-question run
+// reached a summary scored on three questions, while the Performance
+// checkpoint (which asks the server) reported all 25. Two screens, one run,
+// two answers. That route now seeds from the whole run; see its comment.
 export async function advanceSessionIndex(sessionId: string, section: Section, newIndex: number): Promise<void> {
   try {
     const userId = await getCurrentUserId();
@@ -549,18 +636,32 @@ export async function finishSession(sessionId: string, section: Section): Promis
 // practice_checkpoints - a permanent row on the Performance page. Anything
 // this function gets wrong becomes a scoring record the student cannot see is
 // wrong.
+//
+// SCOPED TO THE RUN. `startedAt` is the session's own started_at, and without
+// it this read answers "has this student ever answered these questions",
+// not "did they answer them in this run". A filter that reuses answered
+// questions (or a Mistakes-style status filter, where every drawn question is
+// answered by definition) would sweep a month-old attempt into a run the
+// student has barely begun - and that number becomes the summary AND a
+// permanent checkpoint row. recordCheckpoint's entriesFromSession already
+// scopes exactly this way; this is the same rule on the other read.
+// Null startedAt means the row was never formally started, and there is
+// nothing to scope by - the unscoped read is then better than no results.
 export async function getSessionAnsweredResults(
-  questionIds: string[]
+  questionIds: string[],
+  startedAt: string | null
 ): Promise<{ questionId: string; skill: string; correct: boolean; seconds: number }[]> {
   if (questionIds.length === 0) return [];
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
+  let attemptQuery = supabase
+    .from("question_attempts")
+    .select("question_id, is_correct, selected_choice")
+    .eq("user_id", userId)
+    .in("question_id", questionIds);
+  if (startedAt) attemptQuery = attemptQuery.gte("answered_at", startedAt);
   const [{ data: attempts, error: aErr }, { data: questions, error: qErr }] = await Promise.all([
-    supabase
-      .from("question_attempts")
-      .select("question_id, is_correct, selected_choice")
-      .eq("user_id", userId)
-      .in("question_id", questionIds),
+    attemptQuery,
     supabase.from("questions").select("id, skill").in("id", questionIds),
   ]);
   // A failed ATTEMPTS read used to be folded in with the rest and returned as

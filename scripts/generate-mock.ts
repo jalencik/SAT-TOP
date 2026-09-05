@@ -137,7 +137,7 @@ async function main() {
 
   // count already-existing mocks for a readable title
   const { count: existingCount } = await supabase.from("mocks").select("*", { count: "exact", head: true });
-  const title = `Generated Mock ${(existingCount ?? 0) + 1}`;
+  const title = `Practice Test ${(existingCount ?? 0) + 1}`;
 
   const { data: mockRow, error: mockErr } = await supabase
     .from("mocks")

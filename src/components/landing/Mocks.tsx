@@ -1,17 +1,53 @@
 // The spec's third section, reached from "Mocks" in the nav. Its reference
-// screenshot claims four things; two of them are real today (official written
-// explanations on every question, automatic filing of wrong answers into the
-// Mistakes board) and two are not (adaptive Module 2, the Desmos panel), so
-// those two carry the same Coming soon pill the Features grid uses.
+// screenshot claims four things, and every one of the four was wrong about
+// this product - two of them understated it, two of them oversold it.
+//
+// Two of them were marked "Coming soon" here long after they shipped, which
+// made this the only page on the site that lied about the product - and it
+// contradicted itself while doing it, because the Features grid two sections
+// above already lists the Desmos calculator as live. A signed-in student read
+// the opposite again on /app/mocks ("Module 2 of each section adapts to how
+// you did on Module 1"). Both claims are checked in tests/copy.test.ts
+// against the code that implements them, so this cannot drift back:
+//
+//   Desmos            src/components/practice/DesmosCalculator.tsx, mounted
+//                     by ExamScreen.tsx (mocks) and QuestionScreen.tsx
+//                     (practice)
+//   Adaptive Module 2 src/lib/mock-session.ts - hardModuleThreshold() routes
+//                     the student to the 'hard' or 'easy' Module 2 from their
+//                     Module 1 raw score
+//
+// The other two bullets were wrong in the OPPOSITE direction, and that is the
+// worse half of this fix. This section is about MOCKS specifically, and it
+// claimed the official written explanation opens on every question and that
+// wrong answers file themselves into the Mistakes board. Both are true of the
+// question bank. NEITHER is true of a mock:
+//
+//   * a finished mock's answers live in `mock_answers` and go nowhere else -
+//     src/lib/mock-session.ts touches mocks, mock_modules, mock_questions,
+//     mock_answers, mock_sessions and mock_session_modules, and never
+//     question_attempts, which is the table the Mistakes board reads
+//     (getMistakeQuestions in src/lib/practice-session.ts). There is no
+//     trigger doing it either: information_schema.triggers on the production
+//     database is EMPTY.
+//   * there is no post-mock review screen at all - /app/mocks has only the
+//     list and [sessionId], and ExamScreen's own "complete" branch tells the
+//     student a breakdown and the explanations are still to come.
+//
+// So the promise a student was sold before signing up was one they would go
+// looking for after 2h14m and not find. The list below now says what a mock
+// actually gives back today, and keeps ONE Coming soon pill on the thing that
+// genuinely has not shipped - the same thing ExamScreen already admits to at
+// the end of the exam. When per-question review lands for mocks, flip it.
 //
 // The spec's fourth bullet named a competitor's product as a style reference.
 // That is theirs, not ours, so the bullet says what we actually do instead.
 
 const CHECKLIST: { label: string; live: boolean }[] = [
-  { label: "The official written explanation on every question", live: true },
-  { label: "Wrong answers file themselves into your Mistakes board", live: true },
-  { label: "Adaptive Module 2 difficulty", live: false },
-  { label: "Desmos graphing calculator built in", live: false },
+  { label: "Module 2 adapts to how you did on Module 1", live: true },
+  { label: "Desmos graphing calculator, reference sheet and mark for review", live: true },
+  { label: "An estimated 400-1600 score and a module-by-module breakdown", live: true },
+  { label: "The official explanation for every question you missed", live: false },
 ];
 
 const CHOICES = [
@@ -35,11 +71,17 @@ export function Mocks() {
           <h2 className="mt-3 font-heading text-2xl leading-tight font-semibold tracking-tight text-text sm:text-4xl">
             The Bluebook experience, without the surprises.
           </h2>
+          {/* Word for word the shape of what /app/mocks tells a signed-in
+              student, so the page that sells the mock and the page that starts
+              it describe the same thing. The sentence it replaced described
+              the question bank's behaviour - explanations on every question,
+              wrong answers filed away - under a Mocks heading; see the note
+              above the checklist for why that was not true of a mock. */}
           <p className="mt-4 max-w-lg text-base leading-7 text-text-2">
-            Same layout, same timer, same pacing. The difference is what
-            happens after you answer: every question opens the official written
-            explanation, and anything you got wrong files itself away for you
-            to come back to.
+            Same layout, same timer, same pacing: four timed modules, 98
+            questions, 2 hours 14 minutes. You choose when each module starts,
+            so you can rest in between &mdash; once a module is running its
+            clock does not pause.
           </p>
 
           <ul className="mt-8 space-y-3">

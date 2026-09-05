@@ -104,7 +104,7 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
             href="/sign-in"
             className="flex min-h-12 items-center justify-center gap-2 rounded-[2px] bg-yellow px-6 text-base font-semibold text-canvas transition-[filter] hover:brightness-105"
           >
-            Start practicing free
+            Start practising free
             <span aria-hidden>&rarr;</span>
           </Link>
           {/* The spec's second button is "See a sample mock". There is no mock
@@ -139,16 +139,21 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
   );
 }
 
+// One term, one description, said once. This used to carry the label TWICE -
+// an sr-only <dt> for the term, and then the same words again as a visible
+// span inside the <dd> - so all three figures read out as "students, 1,240
+// students". The visible label simply becomes the <dt> it always was.
+//
+// flex-col-reverse is what keeps the picture identical: a definition list
+// needs its <dt> before its <dd> in the DOM, and the design puts the number
+// above the word. The margin still reads correctly, because in a reversed
+// column an item's margin-top is still on its own top edge - which here is
+// the gap under the number.
 function ProofFigure({ value, label }: { value: string; label: string }) {
   return (
-    <div>
-      <dt className="sr-only">{label}</dt>
-      <dd>
-        <span className="block font-heading text-2xl font-semibold text-text sm:text-3xl">
-          {value}
-        </span>
-        <span className="mt-1 block text-xs text-text-3 sm:text-sm">{label}</span>
-      </dd>
+    <div className="flex flex-col-reverse">
+      <dt className="mt-1 text-xs text-text-3 sm:text-sm">{label}</dt>
+      <dd className="font-heading text-2xl font-semibold text-text sm:text-3xl">{value}</dd>
     </div>
   );
 }

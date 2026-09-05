@@ -145,6 +145,29 @@ async function main() {
     }
     if (!row.correct_answer || !row.correct_answer.trim()) {
       problems.push({ id: row.id, type: "empty_correct_answer", detail: "correct_answer is empty" });
+    } else if (row.question_type === "mcq") {
+      // The key has to name a choice that exists on THIS question. An mcq is
+      // graded by src/lib/answer-check.ts as
+      // `given.trim().toUpperCase() === correctAnswer.trim().toUpperCase()`,
+      // where `given` is the label of the choice the student tapped - so a key
+      // that is not one of this question's own labels ("E" on a four-choice
+      // question, a stray "1", the answer text instead of its letter) can
+      // never be matched by any tap. The question is unwinnable, silently:
+      // nothing on screen looks wrong, the student simply cannot be right.
+      //
+      // Compared exactly the way the grader compares, so this catches what the
+      // grader would actually reject and nothing else. Choices with no label
+      // at all are already a broken question; they are folded into the same
+      // report rather than crashing the run.
+      const labels = (row.choices ?? []).map((c) => (c?.label ?? "").trim().toUpperCase()).filter(Boolean);
+      const key = row.correct_answer.trim().toUpperCase();
+      if (labels.length > 0 && !labels.includes(key)) {
+        problems.push({
+          id: row.id,
+          type: "mcq_answer_not_a_choice",
+          detail: `correct_answer "${row.correct_answer}" is not one of [${labels.join(", ")}]`,
+        });
+      }
     } else if (row.question_type === "spr") {
       // SPR answers are graded numerically (src/lib/answer-check.ts). Eleven
       // rows in the 2026-09-05 bank were English words - "five sevenths",

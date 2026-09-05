@@ -17,11 +17,40 @@
 
 // Per student, per minute.
 //
-// Nobody reads an explanation in fifteen seconds, so 4 is already faster than
+// Nobody reads an explanation in thirty seconds, so 2 is still faster than
 // genuine use; it exists to make a held-down button or a fetch loop useless.
-// It also keeps the account under Groq's own per-minute request limit: seven
-// students all going flat out at once still sit inside it.
-export const AI_PER_USER_PER_MINUTE = 4;
+//
+// LOWERED FROM 4 TO 2 on 2026-09-06. The old number was chosen against Groq's
+// per-minute REQUEST limit, and the comment here said so. That was the wrong
+// limit to size against: the free tier's binding ceiling is 6,000 TOKENS per
+// minute, account-wide (recorded in src/lib/groq.ts, which caps every
+// completion at MAX_OUTPUT_TOKENS = 400 for the same reason). Tokens, not
+// requests, is what one student can exhaust for everybody.
+//
+// The arithmetic, from the caps in src/lib/ai-explain.ts rather than a guess.
+// One call sends, at most: a 1,200-character passage, an 800-character
+// question, a 4,000-character official rationale and a ~700-character system
+// prompt. That is ~6,700 characters, and English runs about four characters to
+// the token, so ~1,700 tokens in - plus up to 400 out. Call it 2,100 tokens
+// for a worst-case call on a long Reading passage.
+//
+//   at 4/minute   one student = up to 8,400 tokens = MORE than the entire
+//                 account's minute. One person on one phone could 429 every
+//                 other student on the platform, by hand, without trying.
+//   at 2/minute   one student = up to 4,200, which fits inside 6,000 with
+//                 room left. Two is the largest allowance with that property,
+//                 which is why it is 2 and not 3.
+//
+// Typical calls are far smaller than the worst case (~800 tokens all in), so
+// in ordinary use several students still run side by side inside one minute.
+// And a 429 is a handled outcome, not a crash: the student is told to try
+// again in a moment and keeps the official written rationale they already had.
+//
+// What this does NOT cost a student: explanations are cached per question, and
+// the cache is checked BEFORE the budget (see ai-explain.ts), so re-reading
+// one, or reading one another student already unlocked, is free and never
+// touches this number.
+export const AI_PER_USER_PER_MINUTE = 2;
 
 // Per student, per day. Resets at midnight in Tashkent (see ai-budget.ts) -
 // every student is in one timezone, and rolling the allowance over at 5am

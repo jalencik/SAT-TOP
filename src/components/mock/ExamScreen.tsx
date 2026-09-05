@@ -1042,9 +1042,12 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             <ExamResults finished={state.finished} estimate={state.scoreEstimate} />
           </div>
 
+          {/* What a student can do NOW, not what the team plans to build. A
+              person who has just sat two hours fourteen minutes should never
+              be handed a roadmap. */}
           <p className="mt-6 max-w-sm text-center text-xs text-text-3">
-            A domain/skill breakdown and the official explanation for every question are coming in a
-            later step.
+            Per-question review for mocks is not here yet. Until it is, the question bank has the
+            official written explanation for every question you have just seen.
           </p>
 
           <Link
@@ -1330,6 +1333,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                   </>
                 }
                 onOpenNavigator={() => setNavOpen(true)}
+                navigatorOpen={navOpen}
                 // explanationOpen is typed as required on ExamActionBar even
                 // though it only does anything inside the onToggleExplanation
                 // block below it - and onToggleExplanation is never passed

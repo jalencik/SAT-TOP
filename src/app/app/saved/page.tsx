@@ -17,7 +17,7 @@ export default async function SavedPage() {
           <h1 className="font-heading text-2xl text-text">Saved</h1>
           <p className="mt-1 text-text-2">
             {items.length === 0
-              ? "Questions you bookmark while practicing land here."
+              ? "Questions you bookmark while practising land here."
               : `${items.length} question${items.length === 1 ? "" : "s"} saved, across ${topicCount} topic${topicCount === 1 ? "" : "s"}.`}
           </p>
         </div>
@@ -36,7 +36,7 @@ export default async function SavedPage() {
           <SavedIcon className="text-text-3" />
           <p className="text-text">Nothing saved yet</p>
           <p className="max-w-xs text-sm text-text-2">
-            Tap the bookmark icon on any question while practicing to add it here, so you can find it again fast.
+            Tap the bookmark icon on any question while practising to add it here, so you can find it again fast.
           </p>
           <Link
             href="/app/question-bank"

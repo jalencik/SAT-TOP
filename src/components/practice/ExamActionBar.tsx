@@ -45,6 +45,7 @@ export function ExamActionBar({
   nextLabel,
   positionLabel,
   onOpenNavigator,
+  navigatorOpen,
   onAddVocab,
   explanationOpen,
   onToggleExplanation,
@@ -56,6 +57,12 @@ export function ExamActionBar({
   nextLabel: string;
   positionLabel: React.ReactNode;
   onOpenNavigator: () => void;
+  // Whether the navigator sheet this button opens is on screen right now.
+  // Optional, and deliberately NOT defaulted to false: a caller that has not
+  // wired its state through yet leaves the attribute off the button entirely,
+  // which is honest, rather than announcing a confident "collapsed" over an
+  // open sheet. Pass it and the button becomes a proper disclosure.
+  navigatorOpen?: boolean;
   // Reading & Writing only - collecting unknown words is not a Math habit.
   onAddVocab?: () => void;
   explanationOpen: boolean;
@@ -106,12 +113,26 @@ export function ExamActionBar({
             the row wraps when space runs out, which is the outcome that keeps
             every control clickable. */}
         <div className="flex items-center gap-1.5 @sm:gap-2">
+          {/* This is the opener for the question navigator, and for a screen
+              reader it used to be nothing of the kind: its whole accessible
+              name was "4 of 25" - a position readout, with the chevron marked
+              aria-hidden and no hint that pressing it does anything at all.
+              The action is added as hidden text INSIDE the button rather than
+              as an aria-label, because positionLabel is a ReactNode the
+              callers assemble ("4 of 25" with its own markup) and an
+              aria-label would have to re-state a number this component cannot
+              read. Name from contents, so the two stay in step for free.
+              haspopup + expanded are the same pair MobileBottomBar's More
+              button uses for its sheet. */}
           <button
             type="button"
             onClick={onOpenNavigator}
+            aria-haspopup="dialog"
+            aria-expanded={navigatorOpen}
             className="flex min-h-11 items-center gap-1.5 rounded-full border border-divider bg-surface px-4 text-sm font-medium text-text"
           >
             <span className="whitespace-nowrap">{positionLabel}</span>
+            <span className="sr-only">Open the question navigator</span>
             <ChevronDownGlyph />
           </button>
 

@@ -6,7 +6,10 @@ import { TELEGRAM_ADMIN_USERNAME, INSTAGRAM_URL } from "@/lib/landing-data";
 // sit there. "Acceptable use" points at the clause in the Terms that covers
 // it, because a separate page saying the same thing would be one more
 // document to keep in sync.
-const COLUMNS: { title: string; links: { label: string; href: string; external?: boolean }[] }[] = [
+const COLUMNS: {
+  title: string;
+  links: { label: string; href: string; external?: boolean; lang?: string }[];
+}[] = [
   {
     title: "Product",
     links: [
@@ -19,8 +22,11 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
       // sitemap entry is not an inbound link. Labelled in Uzbek deliberately:
       // anchor text is a ranking signal, and "SAT mavzulari" is the query
       // these pages are trying to win, not "SAT topics".
-      { label: "SAT mavzulari", href: "/sat-mavzulari" },
-      { label: "Imtihon sanalari", href: "/sat-imtihon-sanalari" },
+      // lang: these two labels are Uzbek inside an English document. Every
+      // other label in this footer is English, so the flag rides on the item
+      // rather than on the column - the renderer passes it through.
+      { label: "SAT mavzulari", href: "/sat-mavzulari", lang: "uz" },
+      { label: "Imtihon sanalari", href: "/sat-imtihon-sanalari", lang: "uz" },
     ],
   },
   {
@@ -92,6 +98,7 @@ export function Footer() {
                     ) : (
                       <Link
                         href={link.href}
+                        lang={link.lang}
                         className="flex min-h-11 items-center text-sm text-text-2 transition-colors hover:text-text"
                       >
                         {link.label}

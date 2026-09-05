@@ -218,23 +218,32 @@ export default async function PracticePage({
   nextParams.set("mode", session.timingMode);
   nextParams.set("s", String(sessionNumber + 1));
 
-  // A resume that lands mid-run (current_index > 0) needs the summary to
-  // already know about the questions answered before this load - otherwise
-  // refreshing on question 15 of 25 would score the summary on 10 questions,
-  // not 25, even though the student answered all of them honestly.
-  const initialResults =
-    session.currentIndex > 0
-      ? // +1 because current_index is only ever written by goTo, with the index
-        // being navigated TO - so a student who answers the question they are
-        // standing on and then closes the tab leaves current_index pointing AT
-        // that question, not past it. Slicing to current_index dropped it from
-        // the resumed summary: 25 questions answered honestly were scored as 24,
-        // and the checkpoint written to Performance was short one question.
-        // Including it is safe because getSessionAnsweredResults returns rows
-        // only for questions that actually have an attempt, and recordResult
-        // dedupes by question id.
-        await getSessionAnsweredResults(session.questionIds.slice(0, session.currentIndex + 1))
-      : [];
+  // The summary has to already know about every question answered before this
+  // load - otherwise refreshing on question 15 of 25 would score the summary on
+  // 10 questions, not 25, even though the student answered all of them honestly.
+  //
+  // THE WHOLE RUN, not a prefix of it. This used to slice to
+  // current_index + 1, on the assumption that current_index is how far the
+  // student had got. It is not: advanceSessionIndex writes it on EVERY move,
+  // backwards ones included, so it is "the question last looked at" (see its
+  // comment). Tap back to question 3 near the end of a 25-question run, and
+  // the seed became three questions - the summary and the navigator badges
+  // under-reported while the Performance checkpoint, which asks the server,
+  // reported all 25. Two screens contradicting each other about one run.
+  //
+  // Unconditional for the same reason: `currentIndex > 0` was the same
+  // assumption in miniature, and a student standing on question 1 after
+  // paging back has answered plenty. The read is scoped to this run's ids and
+  // costs one round trip on a route that already makes several; a run that
+  // genuinely has no answers yet gets an empty array back, which is what the
+  // old branch produced anyway.
+  //
+  // Passing startedAt is what keeps "the whole run" from meaning "everything
+  // this student has ever answered". Without it a filter that reuses answered
+  // questions would seed the summary with attempts from a month ago and write
+  // them into a permanent checkpoint row. Widening the slice and scoping the
+  // read are one change, not two.
+  const initialResults = await getSessionAnsweredResults(session.questionIds, session.startedAt);
 
   return (
     <QuestionScreen

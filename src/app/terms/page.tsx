@@ -11,6 +11,25 @@ export const metadata = {
   description:
     "The terms for using SAT TOP: your account, why practice results are not guaranteed scores, lessons and courses, question content, and College Board's relationship to this site.",
   alternates: { canonical: "/terms" },
+  // See the same block on /privacy for why this exists: with no openGraph of
+  // its own the page inherited the root layout's wholesale, og:url included,
+  // so every shared link to the Terms previewed as - and pointed at - the
+  // homepage. The images entry is repeated because Next does not deep-merge
+  // openGraph; naming this block would otherwise drop the site image.
+  openGraph: {
+    title: "Terms · SAT TOP",
+    description:
+      "The terms for using SAT TOP: your account, why practice results are not guaranteed scores, lessons and courses, question content, and College Board's relationship to this site.",
+    url: "https://sattop.uz/terms",
+    images: [
+      {
+        url: "/hero-summit.webp",
+        width: 1448,
+        height: 1086,
+        alt: "SAT TOP — Digital SAT practice platform",
+      },
+    ],
+  },
 };
 
 export default function TermsPage() {

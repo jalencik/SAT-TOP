@@ -73,22 +73,19 @@ function Flip({
 
   return (
     <div className="mt-4 [perspective:1000px]">
+      {/* NOT role="button" any more. This wrapper contained two real buttons
+          (Pronounce, on each face), and a button inside a button is invalid:
+          browsers and screen readers resolve the nesting differently, so the
+          card announced itself as one control on some and as three on others,
+          and the pronounce buttons only worked at all because they stop the
+          click from reaching the wrapper.
+
+          Tapping anywhere on the card still flips it - that gesture is what a
+          phone expects - but it is now a plain pointer affordance on a plain
+          div, which is allowed precisely because the same action also has a
+          real <button> on whichever face is showing. */}
       <div
-        role="button"
-        tabIndex={0}
         onClick={() => setFlipped((f) => !f)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setFlipped((f) => !f);
-          }
-        }}
-        aria-pressed={flipped}
-        aria-label={
-          flipped
-            ? "Showing definition. Tap to show word."
-            : "Showing word. Tap to reveal definition."
-        }
         // The 500ms flip is switched off under prefers-reduced-motion by the
         // .transition-transform rule in globals.css; the rotateY below is an
         // inline style, not part of the transition, so a reduced-motion
@@ -96,7 +93,25 @@ function Flip({
         className="relative h-64 w-full cursor-pointer [transform-style:preserve-3d] transition-transform duration-500"
         style={{ transform: flipped ? "rotateY(180deg)" : undefined }}
       >
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-control border border-divider bg-surface p-6 [backface-visibility:hidden]">
+        {/* inert, not just backface-visibility. The face turned away from the
+            student is invisible but was still in the tab order and still in
+            the accessibility tree, so tabbing through a flashcard session hit
+            a pronounce button for a definition nobody could see, and a screen
+            reader read both sides of the card as one run of text - which is
+            the whole answer given away. inert takes the hidden face out of
+            both at once.
+
+            overflow-y-auto is the back face's, which this one never had. A
+            card with an image was already taller than the 256px it is drawn
+            in - 112px of picture, the word, the pronounce button and the
+            padding come to about 300 - and the "Tap to flip" line growing
+            from a 16px <p> into a 44px button (the minimum every control on
+            this site owes a finger) adds 28 more. Without a scroller the
+            surplus paints outside the card. */}
+        <div
+          inert={flipped}
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-control border border-divider bg-surface p-6 [backface-visibility:hidden]"
+        >
           {word.imageUrl && (
             // vocab images are pre-compressed .webp in Supabase Storage, not
             // something to run through next/image optimization.
@@ -121,10 +136,26 @@ function Flip({
               🔊
             </button>
           )}
-          <p className="text-xs text-text-3">Tap to flip</p>
+          {/* Was a <p>. It is the only thing on this face that described the
+              flip, so it becomes the real control that performs it - which is
+              what gives a keyboard student a way to turn the card now that
+              the wrapper is not a button. stopPropagation for the same reason
+              the pronounce buttons do it: without it the click would also
+              reach the wrapper above and flip the card straight back. */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setFlipped(true);
+            }}
+            className="flex min-h-11 items-center px-3 text-xs text-text-3 hover:text-text"
+          >
+            Tap to flip
+          </button>
         </div>
 
         <div
+          inert={!flipped}
           className="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-y-auto rounded-control border border-divider bg-surface p-6 text-center [backface-visibility:hidden]"
           style={{ transform: "rotateY(180deg)" }}
         >
@@ -147,6 +178,20 @@ function Flip({
               🔊
             </button>
           )}
+          {/* The back face's own flip control. Worded differently from the
+              front's so the two are distinguishable in a screen reader's list
+              of controls, and worded to CONTAIN its visible text so voice
+              control ("click tap to flip back") still hits it. */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setFlipped(false);
+            }}
+            className="flex min-h-11 items-center px-3 text-xs text-text-3 hover:text-text"
+          >
+            Tap to flip back
+          </button>
         </div>
       </div>
     </div>

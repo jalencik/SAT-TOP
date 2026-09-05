@@ -188,9 +188,22 @@ export function ExamResults({
             return (
               <div key={m.seq} className="flex flex-col gap-1.5 rounded-[2px] border border-divider bg-surface px-4 py-2.5">
                 <div className="flex items-center justify-between text-sm">
+                  {/* The module's name, and nothing else. This used to append
+                      the `variant` column straight from the database, so a
+                      student who had just sat 2h14m read "Reading and Writing
+                      · Module 2 (easy)" - the app telling them, in a
+                      parenthesis, that the exam had decided they were the easy
+                      case. 'base' | 'easy' | 'hard' are routing values for
+                      mock_modules (src/lib/mock-session.ts), not copy, and
+                      Bluebook itself never tells a student which Module 2 it
+                      gave them either.
+                      What the student is owed instead is the RULE, said once
+                      and neutrally, below this list - not a verdict stamped on
+                      the row. The estimate's own disclosure already explains
+                      that a harder Module 2 counts for more, so the number
+                      above stays fully accounted for. */}
                   <span className="text-text-2">
                     {SECTION_LABEL[m.section]} · Module {m.moduleNo}
-                    {m.moduleNo === 2 && <span className="ml-1 text-xs text-text-3">({m.variant})</span>}
                   </span>
                   <span className={`font-medium ${rawPercentColorClass(percent)}`}>
                     {m.rawScore}/{m.questionCount}
@@ -216,6 +229,27 @@ export function ExamResults({
               </div>
             );
           })}
+        {/* The adaptivity, explained once and about the EXAM rather than about
+            this student. Every Module 1 is identical for everyone, and the
+            Module 2 a student is routed to follows from their Module 1 score
+            (hardModuleThreshold in src/lib/mock-session.ts) - which is exactly
+            how the real Digital SAT works and why a raw count out of 98 is not
+            comparable between two students. Saying that here is the honest
+            half of removing the "(easy)" tag above: the student learns the
+            rule, not a label for themselves.
+            Only rendered when a Module 2 was actually reached - after a single
+            module, or an attempt ended early on Module 1, it would be talking
+            about something that never happened. */}
+        {finished.some((m) => m.moduleNo === 2) && (
+          <p className="mt-1 text-xs text-text-3">
+            As on the real exam, each section&apos;s Module 2 is set from how Module 1 went, so raw
+            counts are not directly comparable between one attempt and another.
+            {/* Only claimed when there IS an estimate on this screen. The
+                estimate is what accounts for the difference; with no estimate
+                rendered above, this sentence would point at nothing. */}
+            {estimate && " The estimated score above takes that into account."}
+          </p>
+        )}
       </div>
     </div>
   );

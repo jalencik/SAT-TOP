@@ -66,10 +66,16 @@ export default async function AdminClientErrorsPage({
       <p className="mt-1 text-text-2">
         Pages that failed for a student. Recorded automatically - nobody has to report them.
       </p>
-      <p className="mt-3 text-sm">
+      {/* The one filter on this page, and it was a bare underlined line of
+          text: a ~20px tap target, which fails CLAUDE.md's 44x44 minimum and
+          is genuinely hard to hit on the phone the owner reads this on. It
+          stays a LINK - it changes the URL, and ?all=1 has to survive a
+          reload and a shared address - but it is now shaped like the control
+          it is. inline-flex so the box is only as wide as its label. */}
+      <p className="mt-3">
         <a
           href={includeResolved ? "/app/admin/errors" : "/app/admin/errors?all=1"}
-          className="text-blue underline"
+          className="inline-flex min-h-11 items-center rounded-[2px] border border-divider bg-surface px-4 text-sm text-blue"
         >
           {includeResolved ? "Show unresolved only" : "Show resolved too"}
         </a>

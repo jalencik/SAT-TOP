@@ -102,20 +102,16 @@ async function hydrateMessages(
   const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
 
   // Read counts for the viewer's own messages only (spec: "the sender can
-  // see 'Read by 3'"). Bounded to this page's messages, so this is a small
-  // read even on a busy room.
+  // see 'Read by 3'").
+  //
+  // A failure here is swallowed, as it was before this used an aggregate: the
+  // count under a message is a nicety, and a room that refuses to render
+  // because one optional number could not be fetched is far worse than a room
+  // that shows no counts. getReadCounts() below is the opposite - it exists
+  // only to fetch counts, so there it is an error worth reporting.
   const myIds = rows.filter((m) => m.author_id === userId).map((m) => m.id as string);
-  const readCounts: Record<string, number> = {};
-  if (myIds.length > 0) {
-    const { data: reads } = await supabase
-      .from("community_message_reads")
-      .select("message_id")
-      .in("message_id", myIds);
-    for (const r of reads ?? []) {
-      const id = r.message_id as string;
-      readCounts[id] = (readCounts[id] ?? 0) + 1;
-    }
-  }
+  const readCounts: Record<string, number> =
+    myIds.length > 0 ? await readCountsFor(supabase, myIds).catch(() => ({})) : {};
 
   return rows.map((m) => {
     const profile = profileById.get(m.author_id as string);
@@ -133,6 +129,34 @@ async function hydrateMessages(
       readCount: readCounts[m.id as string] ?? 0,
     };
   });
+}
+
+// "Read by N" for a set of messages the caller has ALREADY proved belong to
+// the viewer. One GROUP BY in Postgres, not a fold in Node.
+//
+// This used to select every read-receipt row for those messages and count them
+// here. That looked bounded - it is filtered to one page of the viewer's own
+// messages - but a receipt row exists per message PER READER, so at 300
+// students one page of 100 messages is up to 30,000 rows. Supabase caps an
+// unbounded select at 1,000 without saying so, which means the fold did not
+// fail past that point, it quietly under-counted; and hydrateMessages runs on
+// every render while getReadCounts is polled every 8 seconds per open tab.
+// See migration 20260906170000 and, for the identical fix on answer counts,
+// question_choice_counts in 20260905120000.
+async function readCountsFor(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  messageIds: string[]
+): Promise<Record<string, number>> {
+  const { data, error } = await supabase.rpc("community_message_read_counts", {
+    p_message_ids: messageIds,
+  });
+  if (error) throw error;
+  const counts: Record<string, number> = {};
+  for (const row of (data ?? []) as { message_id: string; n: number | string }[]) {
+    // bigint arrives as a string through PostgREST.
+    counts[row.message_id] = Number(row.n);
+  }
+  return counts;
 }
 
 export type CommunityStatus = { blocked: boolean; reason: string | null };
@@ -253,18 +277,7 @@ export async function getReadCounts(messageIds: string[]): Promise<Record<string
   const myIds = (mine ?? []).map((m) => m.id as string);
   if (myIds.length === 0) return {};
 
-  const { data, error } = await supabase
-    .from("community_message_reads")
-    .select("message_id")
-    .in("message_id", myIds);
-  if (error) throw error;
-
-  const counts: Record<string, number> = {};
-  for (const row of data ?? []) {
-    const id = row.message_id as string;
-    counts[id] = (counts[id] ?? 0) + 1;
-  }
-  return counts;
+  return readCountsFor(supabase, myIds);
 }
 
 export type ReadReceipt = { userId: string; name: string; readAt: string };
