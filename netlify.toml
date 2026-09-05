@@ -99,3 +99,23 @@
   to = "https://sattop.uz/:splat"
   status = 301
   force = true
+
+# The production branch's own branch subdomain is the same problem again.
+# Netlify publishes every branch at <branch>--sat-top.netlify.app, and because
+# `main` IS the production branch, main--sat-top.netlify.app serves the
+# production deploy itself - built with CONTEXT=production - so the noindex
+# header next.config.ts stamps on branch deploys (keyed on CONTEXT not being
+# "production") never applies to it. Measured 2026-09-06 by a GET header dump:
+# https://main--sat-top.netlify.app/ returned 200 with no X-Robots-Tag and no
+# redirect, while sat-top.netlify.app already 301'd. Same fix, same reasons as
+# the block above: a forced 301 to the brand domain.
+#
+# development--sat-top.netlify.app is deliberately NOT listed. It builds as a
+# branch deploy, so it already carries X-Robots-Tag: noindex, nofollow
+# (measured the same day), and it must stay reachable because it is where the
+# owner previews work before it reaches main.
+[[redirects]]
+  from = "https://main--sat-top.netlify.app/*"
+  to = "https://sattop.uz/:splat"
+  status = 301
+  force = true

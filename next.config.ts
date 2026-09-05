@@ -31,7 +31,7 @@ const buildWorkers = Number(process.env.SAT_BUILD_WORKERS) || 1;
 // modules, so they are Node-side fetches and CSP does not apply to them.
 // Fonts are next/font and self-hosted, so font-src needs no external origin.
 //
-// THREE THINGS THAT LOOK WRONG AND ARE NOT:
+// THREE THINGS THAT LOOK WRONG. THE FIRST TWO ARE NOT; THE THIRD IS ON PROBATION:
 //
 // 'unsafe-inline' in script-src. The built HTML carries 12 inline scripts:
 // the pre-paint theme script, React 19's fizz runtime, and nine
@@ -49,10 +49,15 @@ const buildWorkers = Number(process.env.SAT_BUILD_WORKERS) || 1;
 // 'unsafe-inline' in style-src. Inline style ATTRIBUTES cannot be nonced or
 // hashed at all, and there are 12 in the shell plus 244 in the question HTML.
 //
-// data: in img-src. 8,196 questions in the bank carry their formula as an
-// <img src="data:image/png;base64,...">. Without data: roughly 437 questions
-// render blank. (That base64-in-the-bank is its own problem - the CSP is just
-// what makes it visible.)
+// data: in img-src. This was added on the belief that thousands of questions
+// carried their formulas as <img src="data:image/png;base64,...">. A live SQL
+// count on 2026-09-05 found ZERO questions with data:image anywhere in stem,
+// stimulus or rationale - the bank's images are Supabase Storage URLs, as
+// CLAUDE.md's data rules require. So data: is not load-bearing today. It stays
+// for now only because img-src is in the REPORT-ONLY header, where it cannot
+// break anything, and it is the first candidate for removal once report-only
+// has run in production without a single img-src violation. Dropping it
+// before that measurement would be guessing, which is what got it added.
 //
 // WHY TWO HEADERS. The four directives that can actually black out a screen -
 // script-src, connect-src, frame-src, img-src - depend on third-party
