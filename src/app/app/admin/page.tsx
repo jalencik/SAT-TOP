@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listAccounts, listBugReports } from "@/lib/admin";
+import { getAccountsSummary, listBugReports } from "@/lib/admin";
 import { countUnreadThreadsForStaff, listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
 import { getCommunityAdminSummary } from "@/lib/community";
@@ -19,8 +19,10 @@ export default async function AdminOverviewPage() {
   const admin = isAdminLevel(profile.role);
   const subject = mentorSubject(profile.role);
 
+  // Three counts from SQL, not the whole roster: see listAccounts in admin.ts
+  // for why fetching every profile on the admin home page stopped being viable.
   const [accounts, reports, threads, unreadThreads, courses, pastPapers, mocks, community] = await Promise.all([
-    listAccounts(),
+    getAccountsSummary(),
     listBugReports(),
     listAllThreads(),
     countUnreadThreadsForStaff(),
@@ -34,7 +36,7 @@ export default async function AdminOverviewPage() {
     0
   );
   const openReports = reports.filter((r) => r.status === "open").length;
-  const activeStudents = accounts.filter((a) => a.answered > 0).length;
+  const activeStudents = accounts.active;
   const publishedMocks = mocks.filter((m) => m.status === "published").length;
 
   return (
@@ -67,7 +69,7 @@ export default async function AdminOverviewPage() {
           index={0}
           href="/app/admin/accounts"
           title="Accounts"
-          value={accounts.length}
+          value={accounts.registered}
           note={`${activeStudents} practicing`}
         />
         <Card
