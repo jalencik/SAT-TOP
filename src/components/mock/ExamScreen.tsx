@@ -287,6 +287,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     };
   }, [resync, terminated]);
 
+  // The seq of the module this tab is showing, hoisted so the two callbacks
+  // below can list a plain value in their deps (the React Compiler lint
+  // refuses an optional chain there).
+  const liveModuleSeq = state.module?.seq;
   const finishModule = useCallback(async () => {
     // A third strike must never race a submit that was already in flight when
     // it landed into actually finalizing (scoring, saving) this module.
@@ -298,7 +302,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       // Push every queued answer before closing, so an answer given in the last
       // seconds still counts. The server rejects anything that arrives late.
       await flush();
-      setState(await submitCurrentModule(state.sessionId));
+      // The seq names the module THIS tab is showing. If the server has since
+      // moved the attempt on (a second device submitted, or a timeout landed),
+      // it refuses to close the newer module and just returns current state.
+      setState(await submitCurrentModule(state.sessionId, liveModuleSeq));
       setView("question");
       setNavOpen(false);
     } catch {
@@ -313,7 +320,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       setBusy(false);
       setSubmitting(false);
     }
-  }, [busy, terminated, flush, state.sessionId]);
+  }, [busy, terminated, flush, state.sessionId, liveModuleSeq]);
 
   // Walking out of a live module, on purpose, from the overflow menu.
   //
@@ -481,7 +488,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     setStrikeCount(count);
     if (count >= 3) {
       setTerminated(true);
-      void terminateModuleForViolations(state.sessionId).catch(() => {
+      // Scoped to this tab's module for the same reason as Submit above: a
+      // stale tab's third strike must not terminate a module it never showed.
+      void terminateModuleForViolations(state.sessionId, liveModuleSeq).catch(() => {
         // Best effort - if this specific call fails (a network blip at the
         // exact terminating moment), the module stays "in_progress" on the
         // server and could in principle still be resumed. There is no queue
@@ -491,7 +500,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         // complexity for an edge case this rare.
       });
     }
-  }, [state.sessionId]);
+  }, [state.sessionId, liveModuleSeq]);
 
   // Reveals the warning overlay on the way back - a warning shown while the
   // student is away from the tab is a warning nobody reads, same reasoning as

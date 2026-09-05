@@ -993,15 +993,35 @@ export async function setExamMarked(
   return writeToOpenModule(sessionId, questionId, { marked_for_review: marked });
 }
 
+// Which module the browser believes it is closing, checked against which one
+// is actually live. Both closing actions below took only a sessionId, so any
+// tab that reached "close" closed WHATEVER module the session was on at that
+// moment. Two real ways that goes wrong: a second device (phone + laptop is
+// common in this audience) whose old countdown hits zero after the student
+// has already moved on, closes the module they just started; and a stale
+// tab's strike counter reaching three terminates a module that tab has never
+// shown. seq is the module's position in the attempt (1-4), unique within a
+// session and already on the ExamModule the client holds. A mismatch is not
+// an error - the module that tab wanted closed is already closed - so the
+// caller simply gets the current state back and re-renders it.
+async function currentModuleSeq(supabase: Supa, session: SessionRow): Promise<number | null> {
+  if (!session.current_module_id) return null;
+  const modules = await readSessionModules(supabase, session.id);
+  return modules.find((m) => m.mock_module_id === session.current_module_id)?.seq ?? null;
+}
+
 // The student pressing Submit. Identical to running out of time except for
 // what gets recorded in ended_by.
-export async function submitCurrentModule(sessionId: string): Promise<ExamState> {
+export async function submitCurrentModule(sessionId: string, expectedSeq?: number): Promise<ExamState> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
   const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
 
   if (session.status === "in_progress" && session.current_module_id && session.expires_at) {
-    await finalizeCurrentModule(supabase, session, "student");
+    const liveSeq = await currentModuleSeq(supabase, session);
+    if (expectedSeq === undefined || liveSeq === expectedSeq) {
+      await finalizeCurrentModule(supabase, session, "student");
+    }
   }
   return getExamState(sessionId);
 }
@@ -1014,13 +1034,18 @@ export async function submitCurrentModule(sessionId: string): Promise<ExamState>
 // module back as still "live" with time remaining. Before this function
 // existed, a strike-out only ever set component-local React state, so
 // reloading the page fully undid it while the timer kept running.
-export async function terminateModuleForViolations(sessionId: string): Promise<ExamState> {
+export async function terminateModuleForViolations(sessionId: string, expectedSeq?: number): Promise<ExamState> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
   const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
 
   if (session.status === "in_progress" && session.current_module_id && session.expires_at) {
-    await finalizeCurrentModule(supabase, session, "violation");
+    // See currentModuleSeq: a stale tab's third strike must not end a module
+    // that tab has never displayed.
+    const liveSeq = await currentModuleSeq(supabase, session);
+    if (expectedSeq === undefined || liveSeq === expectedSeq) {
+      await finalizeCurrentModule(supabase, session, "violation");
+    }
   }
   return getExamState(sessionId);
 }
