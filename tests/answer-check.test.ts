@@ -1,0 +1,194 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { isAnswerCorrect } from "@/lib/answer-check";
+
+// isAnswerCorrect is the ONE function that decides whether a student is right,
+// for practice, mock exams and past papers alike. These tests pin the rules
+// of the real Digital SAT's student-produced response (SPR) box - the rules
+// printed in the exam's own directions - because the bank stores every answer
+// as text and a text comparison is not how the SAT grades:
+//
+//   * fractions need not be reduced        2/8 is 1/4
+//   * a leading zero is optional            .5 is 0.5
+//   * trailing zeros are fine               7.50 is 7.5
+//   * a non-terminating decimal must be truncated OR rounded at the fourth
+//     digit                                 3/17 accepts .1764 and .1765, not .18
+//   * no symbols                            but a student typing $12 meant 12
+//
+// The bank sample that motivated this (all 407 SPR rows read on 2026-09-05):
+// 83 rows list several forms joined by " or "; the leading zero is
+// inconsistent between rows (".5 or 1/2" beside "0.25 or 1/4"); and eleven
+// rows are English words - "five sevenths", "7 over 6", "3,540",
+// "7, 8, or 13" - which no typed answer could ever match.
+
+describe("multiple choice", () => {
+  test("compares the letter case-insensitively", () => {
+    assert.equal(isAnswerCorrect("mcq", "b", "B"), true);
+  });
+  test("ignores surrounding whitespace", () => {
+    assert.equal(isAnswerCorrect("mcq", " C ", "C"), true);
+  });
+  test("a different letter is wrong", () => {
+    assert.equal(isAnswerCorrect("mcq", "A", "B"), false);
+  });
+});
+
+describe("SPR: forms the bank already lists", () => {
+  test("the fraction alternative", () => {
+    assert.equal(isAnswerCorrect("spr", "1/2", ".5 or 1/2"), true);
+  });
+  test("the decimal alternative exactly as stored", () => {
+    assert.equal(isAnswerCorrect("spr", "0.25", "0.25 or 1/4"), true);
+  });
+  test("a plain integer", () => {
+    assert.equal(isAnswerCorrect("spr", "403", "403"), true);
+  });
+  test("a negative alternative", () => {
+    assert.equal(isAnswerCorrect("spr", "-30", "30 or -30"), true);
+  });
+  test("a wrong integer is wrong", () => {
+    assert.equal(isAnswerCorrect("spr", "404", "403"), false);
+  });
+});
+
+describe("SPR: equivalent forms the SAT accepts", () => {
+  test("leading zero omitted when the bank has it", () => {
+    assert.equal(isAnswerCorrect("spr", ".25", "0.25 or 1/4"), true);
+  });
+  test("leading zero present when the bank omits it", () => {
+    assert.equal(isAnswerCorrect("spr", "0.5", ".5 or 1/2"), true);
+  });
+  test("an unreduced fraction", () => {
+    assert.equal(isAnswerCorrect("spr", "2/8", "0.25 or 1/4"), true);
+  });
+  test("a trailing zero", () => {
+    assert.equal(isAnswerCorrect("spr", "7.50", "7.5 or 15/2"), true);
+  });
+  test("an integer written with a decimal point", () => {
+    assert.equal(isAnswerCorrect("spr", "5.0", "5"), true);
+  });
+  test("a negative decimal without a leading zero", () => {
+    assert.equal(isAnswerCorrect("spr", "-.5", "-0.5"), true);
+  });
+  test("spaces around the fraction bar", () => {
+    assert.equal(isAnswerCorrect("spr", "1 / 2", ".5 or 1/2"), true);
+  });
+  test("a leading zero on a four-digit truncation the bank stores without one", () => {
+    assert.equal(isAnswerCorrect("spr", "0.1764", ".1764 or .1765 or 3/17"), true);
+  });
+  test("a dollar sign the student typed by habit", () => {
+    assert.equal(isAnswerCorrect("spr", "$12", "12"), true);
+  });
+  test("a thousands comma the student typed", () => {
+    assert.equal(isAnswerCorrect("spr", "3,540", "3540"), true);
+  });
+});
+
+describe("SPR: truncating or rounding at the fourth digit", () => {
+  test("truncated at four digits", () => {
+    assert.equal(isAnswerCorrect("spr", ".1764", "3/17"), true);
+  });
+  test("rounded at four digits", () => {
+    assert.equal(isAnswerCorrect("spr", ".1765", "3/17"), true);
+  });
+  test("five digits of truncation is still right", () => {
+    assert.equal(isAnswerCorrect("spr", ".17647", "3/17"), true);
+  });
+  test("three digits is not enough", () => {
+    assert.equal(isAnswerCorrect("spr", ".176", "3/17"), false);
+  });
+  test("two digits is not enough", () => {
+    assert.equal(isAnswerCorrect("spr", ".18", "3/17"), false);
+  });
+  test("two thirds rounded", () => {
+    assert.equal(isAnswerCorrect("spr", "0.6667", "2/3"), true);
+  });
+  test("two thirds truncated", () => {
+    assert.equal(isAnswerCorrect("spr", ".6666", "2/3"), true);
+  });
+  test("two thirds to three places is wrong", () => {
+    assert.equal(isAnswerCorrect("spr", ".666", "2/3"), false);
+  });
+  test("a terminating decimal needs no padding", () => {
+    // 1/4 is exactly .25; the four-digit rule is for answers that do not fit.
+    assert.equal(isAnswerCorrect("spr", ".25", "1/4"), true);
+  });
+  test("a negative repeating decimal truncates toward zero", () => {
+    assert.equal(isAnswerCorrect("spr", "-.6666", "-2/3"), true);
+  });
+});
+
+describe("SPR: answers the bank stores as English words", () => {
+  test("number word over ordinal", () => {
+    assert.equal(isAnswerCorrect("spr", "5/7", "five sevenths"), true);
+  });
+  test("halves", () => {
+    assert.equal(isAnswerCorrect("spr", "3/2", "three halves"), true);
+    assert.equal(isAnswerCorrect("spr", "1.5", "three halves"), true);
+  });
+  test("one half", () => {
+    assert.equal(isAnswerCorrect("spr", "1/2", "one half"), true);
+    assert.equal(isAnswerCorrect("spr", ".5", "one half"), true);
+  });
+  test("one third needs four digits as a decimal", () => {
+    assert.equal(isAnswerCorrect("spr", "1/3", "one third"), true);
+    assert.equal(isAnswerCorrect("spr", ".3333", "one third"), true);
+    assert.equal(isAnswerCorrect("spr", ".33", "one third"), false);
+  });
+  test("one sixth", () => {
+    assert.equal(isAnswerCorrect("spr", "0.1666", "one sixth"), true);
+    assert.equal(isAnswerCorrect("spr", "0.1667", "one sixth"), true);
+  });
+  test("one fifth", () => {
+    assert.equal(isAnswerCorrect("spr", "0.2", "one fifth"), true);
+  });
+  test("five halves", () => {
+    assert.equal(isAnswerCorrect("spr", "2.5", "five halves"), true);
+  });
+  test("digits over digits", () => {
+    assert.equal(isAnswerCorrect("spr", "7/6", "7 over 6"), true);
+  });
+  test("'the fraction N over M' with several alternatives", () => {
+    const key = "the fraction 10 over 3 or the fraction 15 over 4 or the fraction 25 over 6";
+    assert.equal(isAnswerCorrect("spr", "10/3", key), true);
+    assert.equal(isAnswerCorrect("spr", "15/4", key), true);
+    assert.equal(isAnswerCorrect("spr", "3.75", key), true);
+    assert.equal(isAnswerCorrect("spr", "25/6", key), true);
+    assert.equal(isAnswerCorrect("spr", "4", key), false);
+  });
+  test("a comma list of alternatives", () => {
+    assert.equal(isAnswerCorrect("spr", "7", "7, 8, or 13"), true);
+    assert.equal(isAnswerCorrect("spr", "8", "7, 8, or 13"), true);
+    assert.equal(isAnswerCorrect("spr", "13", "7, 8, or 13"), true);
+    assert.equal(isAnswerCorrect("spr", "9", "7, 8, or 13"), false);
+  });
+  test("a thousands comma in the stored answer", () => {
+    assert.equal(isAnswerCorrect("spr", "3540", "3,540"), true);
+  });
+});
+
+describe("SPR: things that are not answers", () => {
+  test("empty", () => {
+    assert.equal(isAnswerCorrect("spr", "", "5"), false);
+    assert.equal(isAnswerCorrect("spr", "   ", "5"), false);
+  });
+  test("letters", () => {
+    assert.equal(isAnswerCorrect("spr", "abc", "5"), false);
+  });
+  test("division by zero", () => {
+    assert.equal(isAnswerCorrect("spr", "1/0", "5"), false);
+  });
+  test("a bare fraction bar", () => {
+    assert.equal(isAnswerCorrect("spr", "/", "5"), false);
+    assert.equal(isAnswerCorrect("spr", "5/", "5"), false);
+  });
+  test("a mixed number typed with a space reads as one fraction, as on the SAT", () => {
+    // The exam directions say to enter 3½ as 7/2 or 3.5; "3 1/2" is read as 31/2.
+    assert.equal(isAnswerCorrect("spr", "3 1/2", "7/2"), false);
+    assert.equal(isAnswerCorrect("spr", "3 1/2", "31/2"), true);
+  });
+  test("an unparseable stored answer falls back to exact text so nothing regresses", () => {
+    assert.equal(isAnswerCorrect("spr", "see diagram", "see diagram"), true);
+    assert.equal(isAnswerCorrect("spr", "5", "see diagram"), false);
+  });
+});

@@ -6,6 +6,7 @@
 // Usage: npm run verify-bank
 
 import { createClient } from "@supabase/supabase-js";
+import { unreadableAnswerForms } from "../src/lib/answer-check";
 
 process.loadEnvFile(".env.local");
 
@@ -144,6 +145,21 @@ async function main() {
     }
     if (!row.correct_answer || !row.correct_answer.trim()) {
       problems.push({ id: row.id, type: "empty_correct_answer", detail: "correct_answer is empty" });
+    } else if (row.question_type === "spr") {
+      // SPR answers are graded numerically (src/lib/answer-check.ts). Eleven
+      // rows in the 2026-09-05 bank were English words - "five sevenths",
+      // "7 over 6", "3,540" - and the grader was taught every one of them. A
+      // form it has NOT been taught falls back to exact text, which a typed
+      // answer can never match, so the question would be unwinnable. Catch
+      // that here, after the import, not from a student.
+      const unreadable = unreadableAnswerForms(row.correct_answer);
+      if (unreadable.length > 0) {
+        problems.push({
+          id: row.id,
+          type: "unreadable_spr_answer",
+          detail: `grader cannot read "${unreadable.join('" / "')}" in "${row.correct_answer}"`,
+        });
+      }
     }
     for (const url of extractImageUrls(row)) allImageUrls.add(url);
   }
