@@ -120,6 +120,13 @@ export const metadata: Metadata = {
   },
 
   icons: { icon: "/favicon.ico", shortcut: "/favicon.ico", apple: "/favicon.ico" },
+
+  // Google Search Console ownership verification for the sattop.uz URL-prefix
+  // property, so the sitemap can be submitted and the 30 public pages get
+  // crawled. Do not remove - Google re-checks this tag to keep verification.
+  verification: {
+    google: "XkDpG8G1HCFzNBVQBPFANj2MAd9LY5wvbOozYP7N3wc",
+  },
 };
 
 // <ClerkProvider> deliberately does NOT wrap this layout. It is a client
