@@ -7,7 +7,11 @@ export type Difficulty = "E" | "M" | "H";
 // hard easy". One place defines that language so the question screen, the
 // Mistakes list and the Saved list can never drift apart.
 const SECTION_STYLE: Record<Section, { label: string; className: string }> = {
-  math: { label: "Math", className: "border-blue/50 bg-blue/15 text-blue" },
+  // text-blue-on-wash, not text-blue: blue label on a blue/15 wash measures
+  // 4.38:1 on canvas and 3.88:1 on surface, both under the 4.5:1 AA minimum
+  // for 14px text. The wash and border stay brand blue; only the letters lift.
+  // English needs no equivalent - yellow on yellow/15 is already 8.09:1.
+  math: { label: "Math", className: "border-blue/50 bg-blue/15 text-blue-on-wash" },
   rw: { label: "English", className: "border-yellow/50 bg-yellow/15 text-yellow" },
 };
 

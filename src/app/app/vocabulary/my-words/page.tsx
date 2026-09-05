@@ -7,7 +7,10 @@ const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: s
   { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-green" },
   { value: "medium", label: "Medium", className: "has-[:checked]:border-orange has-[:checked]:bg-orange/15 has-[:checked]:text-orange" },
   { value: "hard", label: "Hard", className: "has-[:checked]:border-red has-[:checked]:bg-red/15 has-[:checked]:text-red" },
-  { value: "unrated", label: "Unrated", className: "has-[:checked]:border-blue has-[:checked]:bg-blue/15 has-[:checked]:text-blue" },
+  // text-blue-on-wash for the same reason as the Math chip: blue on blue/15 is
+  // the one accent pairing in this palette that misses AA. Its three siblings
+  // above are all 5.2-8.1:1 on their own washes and need nothing.
+  { value: "unrated", label: "Unrated", className: "has-[:checked]:border-blue has-[:checked]:bg-blue/15 has-[:checked]:text-blue-on-wash" },
 ];
 
 export default async function VocabularyMyWordsPage({

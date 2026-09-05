@@ -14,6 +14,17 @@
   --color-text-3: #8792a6;
 
   --color-blue: #3d7bff;
+  /* Blue TEXT drawn on a wash of blue, which is a case the dark palette was
+     never checked against the way the light one was (see light's --color-blue,
+     annotated "4.84:1 on its own 15% wash"). Measured: #3d7bff is 4.38:1 on
+     blue/15 over canvas and 3.88:1 over surface - both under AA - so the Math
+     chip and the explanation step numbers were failing. Blue is the only
+     accent that does: yellow, green, red and orange sit at 5.2-8.1:1 on their
+     own washes because they are far lighter to begin with. This one is 4.88:1
+     in the worst of those cases and 5.51:1 in the other. --color-blue itself
+     is untouched - on plain canvas or surface it is fine, and it is the
+     brand blue everywhere else. */
+  --color-blue-on-wash: #5c90ff;
   --color-blue-button: #2450c7;
   --color-yellow: #ffc53d;
   --color-green: #3dd68c;
@@ -119,6 +130,10 @@
   --color-text-3: #5f6a80;
 
   --color-blue: #1d4ed8; /* 6.09:1 on canvas, 4.84:1 on its own 15% wash */
+  /* Light's blue already clears AA on its own wash - that ratio is the note
+     above - so there is nothing to lift here. Declared anyway so the token
+     resolves in both themes rather than leaking dark's #5c90ff into light. */
+  --color-blue-on-wash: #1d4ed8;
   --color-blue-button: #2450c7; /* same in both themes; white on it is 6.89:1 */
   /* 5.74:1 on canvas, 4.64:1 on its own 15% wash; the old #a16207 was 3.70:1
      on that wash. Still an amber rather than a brown, which matters because
@@ -167,6 +182,17 @@
   --color-text-3: #8792a6;
 
   --color-blue: #3d7bff;
+  /* Blue TEXT drawn on a wash of blue, which is a case the dark palette was
+     never checked against the way the light one was (see light's --color-blue,
+     annotated "4.84:1 on its own 15% wash"). Measured: #3d7bff is 4.38:1 on
+     blue/15 over canvas and 3.88:1 over surface - both under AA - so the Math
+     chip and the explanation step numbers were failing. Blue is the only
+     accent that does: yellow, green, red and orange sit at 5.2-8.1:1 on their
+     own washes because they are far lighter to begin with. This one is 4.88:1
+     in the worst of those cases and 5.51:1 in the other. --color-blue itself
+     is untouched - on plain canvas or surface it is fine, and it is the
+     brand blue everywhere else. */
+  --color-blue-on-wash: #5c90ff;
   --color-blue-button: #2450c7;
   --color-yellow: #ffc53d;
   --color-green: #3dd68c;

@@ -230,7 +230,7 @@ export function ExplanationPanel({
                   <li key={step.number} className="flex gap-3">
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue/40 bg-blue/10 font-heading text-sm text-blue"
+                      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue/40 bg-blue/10 font-heading text-sm text-blue-on-wash"
                     >
                       {step.number}
                     </span>
