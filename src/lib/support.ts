@@ -14,6 +14,36 @@ import { ROLE_LABELS, type Role } from "@/lib/roles";
 // thread; only Developer/Owner get the rest of the admin panel.
 const STAFF_ROLES: Role[] = ["developer", "owner", "math_mentor", "english_mentor"];
 
+// Neither the code nor the table put any bound on a support message: no
+// length cap, no spacing between posts. Community has both (see
+// community-constants.ts and community_claim_post_slot); these are the same
+// two guards for the private inbox. 4,000 characters is a long letter;
+// three seconds between posts is imperceptible to a person and fatal to a
+// loop. Checked in code here - a DB constraint would be the belt to this
+// suspender and is queued as a migration.
+const MAX_SUPPORT_MESSAGE_CHARS = 4000;
+const SUPPORT_POST_SPACING_MS = 3000;
+
+function checkMessageLength(body: string): void {
+  if (body.length > MAX_SUPPORT_MESSAGE_CHARS) {
+    throw new Error(`Messages are limited to ${MAX_SUPPORT_MESSAGE_CHARS.toLocaleString("en-US")} characters.`);
+  }
+}
+
+async function checkPostSpacing(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string
+): Promise<void> {
+  const since = new Date(Date.now() - SUPPORT_POST_SPACING_MS).toISOString();
+  const { count, error } = await supabase
+    .from("support_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("author_id", userId)
+    .gt("created_at", since);
+  if (error) throw error;
+  if ((count ?? 0) > 0) throw new Error("You're sending messages too fast. Wait a few seconds and try again.");
+}
+
 export type SupportMessage = {
   id: string;
   body: string;
@@ -45,7 +75,9 @@ export async function startThread(topic: string, body: string): Promise<{ thread
   if (!(SUPPORT_TOPICS as readonly string[]).includes(topic)) {
     throw new Error("Pick one of the listed topics.");
   }
+  checkMessageLength(trimmed);
   const supabase = createServerSupabaseClient();
+  await checkPostSpacing(supabase, userId);
 
   const { data: thread, error: tErr } = await supabase
     .from("support_threads")
@@ -67,7 +99,9 @@ export async function replyToThread(threadId: string, body: string): Promise<voi
   const userId = await getCurrentUserId();
   const trimmed = body.trim();
   if (!trimmed) return;
+  checkMessageLength(trimmed);
   const supabase = createServerSupabaseClient();
+  await checkPostSpacing(supabase, userId);
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
   const isStaff = STAFF_ROLES.includes(profile?.role as Role);

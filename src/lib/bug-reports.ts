@@ -7,6 +7,11 @@ import { sendEmail } from "@/lib/email";
 
 const BUCKET = "bug-report-attachments";
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+// A thorough report is a few hundred characters; 4,000 is room for a long one
+// and a hard stop for a script storing megabytes under "description".
+const MAX_DESCRIPTION_CHARS = 4000;
+const REPORT_SPACING_MS = 60 * 1000;
+const MAX_REPORTS_PER_DAY = 20;
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 // No personal-address fallback, on purpose. This used to default to the
 // owner's own Gmail, which meant that the moment BUG_REPORT_EMAIL was missing
@@ -24,12 +29,36 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
   const file = formData.get("attachment");
 
   if (!description) return { ok: false, error: "Describe the problem first." };
+  if (description.length > MAX_DESCRIPTION_CHARS) {
+    return { ok: false, error: `Please keep the description under ${MAX_DESCRIPTION_CHARS.toLocaleString("en-US")} characters.` };
+  }
   if (!["urgent", "important", "annoying"].includes(urgency)) {
     return { ok: false, error: "Choose how urgent this is." };
   }
 
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
+
+  // Every accepted report sends one email through Resend. With no spacing
+  // between reports, one signed-in account holding the button down was a
+  // paid-email flood and an inbox nobody could read. Two limits, both per
+  // account: a minute between reports, and a daily ceiling. A real student
+  // never meets either; the message tells them what happened rather than
+  // failing quietly.
+  const since = new Date(Date.now() - REPORT_SPACING_MS).toISOString();
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const [{ count: recent, error: recentError }, { count: today, error: todayError }] = await Promise.all([
+    supabase.from("bug_reports").select("id", { count: "exact", head: true }).eq("user_id", userId).gt("created_at", since),
+    supabase.from("bug_reports").select("id", { count: "exact", head: true }).eq("user_id", userId).gt("created_at", dayAgo),
+  ]);
+  if (recentError) throw recentError;
+  if (todayError) throw todayError;
+  if ((recent ?? 0) > 0) {
+    return { ok: false, error: "You sent a report less than a minute ago. Give it a moment, then try again if there is more to add." };
+  }
+  if ((today ?? 0) >= MAX_REPORTS_PER_DAY) {
+    return { ok: false, error: "You have reached today's limit for bug reports. Thank you - we have what you sent." };
+  }
 
   let attachmentUrl: string | null = null;
   if (file instanceof File && file.size > 0) {
