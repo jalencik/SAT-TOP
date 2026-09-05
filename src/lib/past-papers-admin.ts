@@ -214,9 +214,20 @@ export async function deletePastPaper(id: string): Promise<void> {
 // -- Sections ------------------------------------------------------------
 
 export async function createPastPaperSection(formData: FormData): Promise<void> {
-  await requireStaffAdmin();
   const pastPaperId = String(formData.get("pastPaperId") ?? "");
   const section = String(formData.get("section") ?? "math") === "rw" ? "rw" : "math";
+  // Subject-scoped like every other write here: a mentor adds sections for
+  // their own subject only. Paper-level create/delete stays staff-wide on
+  // purpose - a paper is just the container for one math and one rw section,
+  // creating one is harmless, and deleting one is refused below until it is
+  // empty - so the subject line is drawn at the section, where the content is.
+  const { role } = await requireRole(["developer", "owner", "math_mentor", "english_mentor"]);
+  const subject = mentorSubject(role);
+  if (subject && (subject === "math" ? "math" : "rw") !== section) {
+    throw new Error(
+      `${ROLE_LABELS[role]} accounts can only add ${subject === "math" ? "Math" : "Reading"} sections.`
+    );
+  }
   const sourcePageStart = Number(formData.get("sourcePageStart"));
   const sourcePageEnd = Number(formData.get("sourcePageEnd"));
   if (!pastPaperId) throw new Error("Missing paper.");
@@ -240,7 +251,9 @@ export async function createPastPaperSection(formData: FormData): Promise<void> 
 }
 
 export async function deletePastPaperSection(id: string): Promise<void> {
-  await requireStaffAdmin();
+  // Looks the section up and checks its subject against the caller's - the
+  // same gate the question actions use. Fails closed on an unknown id.
+  await requireSectionAccess(id);
   const supabase = createServerSupabaseClient();
   const { count } = await supabase
     .from("past_paper_questions")
@@ -272,6 +285,34 @@ function readChoicesFromForm(formData: FormData): PastPaperChoice[] | null {
   return choices.length > 0 ? choices : null;
 }
 
+// The section a question ACTUALLY belongs to, checked against the caller's
+// subject - not the section id the form happened to send.
+//
+// Both question actions used to authorise on a caller-supplied sectionId and
+// then act on a separate caller-supplied question id, never checking the two
+// were related. So a Math Mentor could pass any Math section id (which they
+// legitimately have) alongside the id of any Reading question, and delete it -
+// or, through the edit form's hidden `id` field, overwrite its stem, choices,
+// correct answer and rationale and re-home it into a Math section. The exact
+// class of bug courses-admin.ts already closed for chapters, resources and
+// quiz questions. Found by the 2026-09-05 launch audit.
+//
+// Fails closed: an id that resolves to no question is refused. Returns the
+// real section id so callers revalidate the right page.
+async function requireQuestionAccess(questionId: string): Promise<string> {
+  if (!questionId) throw new Error("Missing question.");
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("past_paper_questions")
+    .select("section_id")
+    .eq("id", questionId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("That question does not exist.");
+  await requireSectionAccess(data.section_id);
+  return data.section_id as string;
+}
+
 export async function savePastPaperQuestion(formData: FormData): Promise<void> {
   const sectionId = String(formData.get("sectionId") ?? "");
   // Before the field checks below, so a mentor probing another section is
@@ -282,6 +323,17 @@ export async function savePastPaperQuestion(formData: FormData): Promise<void> {
   const correctAnswer = String(formData.get("correctAnswer") ?? "").trim();
   const rationaleHtml = String(formData.get("rationaleHtml") ?? "").trim();
   const existingId = String(formData.get("id") ?? "").trim();
+
+  // Editing: the question being overwritten must be one the caller may touch,
+  // AND must already live in the section the form names. A question never
+  // changes section through this form - that would be exactly the re-homing
+  // described above, and there is no legitimate edit that needs it.
+  if (existingId) {
+    const ownerSection = await requireQuestionAccess(existingId);
+    if (ownerSection !== sectionId) {
+      throw new Error("That question belongs to a different section.");
+    }
+  }
 
   if (!sectionId || !Number.isFinite(position) || position < 1) {
     throw new Error("A valid section and position are required.");
@@ -312,11 +364,20 @@ export async function savePastPaperQuestion(formData: FormData): Promise<void> {
 }
 
 export async function deletePastPaperQuestion(id: string, sectionId: string): Promise<void> {
-  await requireSectionAccess(sectionId);
+  // Authorised on the section the question is REALLY in, looked up from the
+  // id being deleted - not on the sectionId argument, which the caller chose.
+  // The argument is kept only so the client's revalidation hint still lands
+  // if it happens to be right; the delete itself is scoped to the real one.
+  const realSectionId = await requireQuestionAccess(id);
   const supabase = createServerSupabaseClient();
-  const { error } = await supabase.from("past_paper_questions").delete().eq("id", id);
+  const { error } = await supabase
+    .from("past_paper_questions")
+    .delete()
+    .eq("id", id)
+    .eq("section_id", realSectionId);
   if (error) throw error;
 
   revalidatePath("/app/admin/past-papers");
-  revalidatePath(`/app/past-papers/${sectionId}`);
+  revalidatePath(`/app/past-papers/${realSectionId}`);
+  if (sectionId && sectionId !== realSectionId) revalidatePath(`/app/past-papers/${sectionId}`);
 }
