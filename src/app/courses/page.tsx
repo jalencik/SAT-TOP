@@ -16,6 +16,12 @@ import { CourseCover } from "@/components/app/CourseCover";
 // layout fallback, so Google saw four different pages describing themselves
 // identically - which is exactly the signal that gets a page treated as a
 // near-duplicate of another.
+//
+// The images entry is not optional. Next does not deep-merge openGraph
+// between layout and page: this block replaces the root layout's wholesale,
+// so without repeating the image here the page ships og:title and og:url and
+// NO og:image - measured on production 2026-09-05 on 32 of 37 sitemap pages.
+// Same asset as src/app/layout.tsx, never a second copy.
 export const metadata = {
   title: "SAT Courses with Uzbek Mentors",
   description:
@@ -26,6 +32,14 @@ export const metadata = {
     description:
       "Live SAT courses taught in Uzbek by mentors who have sat the exam - Math and Reading & Writing, with recorded lessons and a quiz after each chapter.",
     url: "https://sattop.uz/courses",
+    images: [
+      {
+        url: "/hero-summit.webp",
+        width: 1448,
+        height: 1086,
+        alt: "SAT TOP — Digital SAT practice platform",
+      },
+    ],
   },
 };
 
@@ -56,7 +70,11 @@ export default async function CoursesPage({
     activeTab === "all" ? allCourses : allCourses.filter((c) => c.subject === activeTab);
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
+    // A <div>, not a <main>: signed in, this page renders inside
+    // AppShellClient's <main> (see courses/layout.tsx), and a nested <main> is
+    // invalid HTML that hands a screen reader two "main" landmarks to choose
+    // between. The layout supplies the single <main> for signed-out visitors.
+    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
       <h1 className="font-heading text-2xl text-text">Courses</h1>
       <p className="mt-1 text-sm text-text-2">
         Recorded lessons from real SAT TOP teachers. Watch right here on the site.
@@ -92,7 +110,7 @@ export default async function CoursesPage({
       ) : (
         <EmptyState tab={activeTab} />
       )}
-    </main>
+    </div>
   );
 }
 
