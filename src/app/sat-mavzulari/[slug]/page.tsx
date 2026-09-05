@@ -16,21 +16,68 @@ export function generateStaticParams() {
   return allTopicSlugs().map((slug) => ({ slug }));
 }
 
+// Every slug that exists is in generateStaticParams, so anything else is a
+// real 404. Without this, an unknown slug was rendered on demand, notFound()
+// fired inside the stream, and the response went out as HTTP 200 with a 404
+// body - a soft 404 - which the CDN then cached for the day above. Search
+// engines treat a 200 with "not found" text as a thin page, not as absent.
+export const dynamicParams = false;
+
+// Google shows roughly the first 160 characters of a description; past that
+// it is cut mid-word with no say in where. Trim on our own terms instead.
+const DESCRIPTION_MAX = 160;
+
+// <title> for a topic page. Previously "<Uzbek title> — SAT <skill>", which
+// for "Nonlinear equations in one variable and systems of equations in two
+// variables" reached 138 characters before the site suffix - nothing but the
+// Uzbek title survived in a search result. Short labels still fit and are
+// worth having (they are what a student types into Google); long ones are
+// dropped from the title and left to the visible <p> under the <h1>, which
+// carries the full English label on every page regardless.
+function topicTitle(title: string, skill: string): string {
+  return skill.length > 45 ? `${title} — SAT` : `${title} — ${skill}`;
+}
+
+// The description is the first sentence of prose written for this topic
+// rather than a template with the name slotted in, so each of the 29 pages
+// says something different in a search result. The count sentence after it is
+// the one fact that only SAT TOP can state about the topic. When the two
+// together run past the cap, the prose gives way - cut at a word boundary,
+// never mid-word - and the count sentence is kept whole.
+function topicDescription(what: string, total: number): string {
+  const count = ` SAT TOP bankida ${total} ta shunday savol bor, har biri rasmiy izoh bilan.`;
+  const lead = what.split(". ")[0].replace(/\.$/, "");
+  const budget = DESCRIPTION_MAX - count.length - 1; // the full stop or ellipsis
+  if (lead.length <= budget) return `${lead}.${count}`;
+  const cut = lead.slice(0, budget);
+  const atWord = cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]+$/, "");
+  return `${atWord}…${count}`;
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const topic = await getSatTopic(slug);
   if (!topic) return {};
   return {
-    title: `${topic.title} — SAT ${topic.skill}`,
-    // The description is the first sentence of prose written for this topic
-    // rather than a template with the name slotted in, so each of the 29
-    // pages says something different in a search result.
-    description: `${topic.what.split(". ")[0]}. SAT TOP bankida ${topic.total} ta shunday savol bor, har biri rasmiy izoh bilan.`,
+    title: topicTitle(topic.title, topic.skill),
+    description: topicDescription(topic.what, topic.total),
     alternates: { canonical: `/sat-mavzulari/${topic.slug}` },
     openGraph: {
       title: `${topic.title} · SAT TOP`,
       description: topic.what,
       url: `https://sattop.uz/sat-mavzulari/${topic.slug}`,
+      // Next does not deep-merge openGraph: this block replaces the root
+      // layout's wholesale, images included. Without this line all 29 topic
+      // pages shipped no og:image (production, 2026-09-05). Same asset as
+      // src/app/layout.tsx.
+      images: [
+        {
+          url: "/hero-summit.webp",
+          width: 1448,
+          height: 1086,
+          alt: "SAT TOP — Digital SAT practice platform",
+        },
+      ],
     },
   };
 }
@@ -58,8 +105,11 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
             </Link>
             <span className="text-text-3"> / </span>
             {/* The domain is not a link because there is no per-domain page.
-                Saying so with plain text beats a link that goes nowhere. */}
-            <span className="text-text-3">{topic.domain}</span>
+                Saying so with plain text beats a link that goes nowhere.
+                lang="en" because it is College Board's English label sitting
+                inside the lang="uz" wrapper - a screen reader would otherwise
+                read it with Uzbek pronunciation rules. */}
+            <span lang="en" className="text-text-3">{topic.domain}</span>
           </nav>
 
           <h1 className="mt-3 font-heading text-3xl text-text sm:text-4xl">{topic.title}</h1>
@@ -71,7 +121,12 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
             <span lang="en">{topic.skill}</span>
             <span className="text-text-3">
               {" "}
-              &middot; {topic.section === "math" ? "Math" : "Reading and Writing"}
+              &middot;{" "}
+              {/* Section names stay in English everywhere on the site (see the
+                  exam-dates page for why), so they are marked as English. */}
+              <span lang="en">
+                {topic.section === "math" ? "Math" : "Reading and Writing"}
+              </span>
             </span>
           </p>
 

@@ -35,6 +35,18 @@ export const metadata = {
     description:
       "Digital SAT'ning barcha mavzulari, o'zbek tilida tushuntirilgan. Har bir mavzu bo'yicha nechta savol borligi bilan.",
     url: "https://sattop.uz/sat-mavzulari",
+    // Next does not deep-merge openGraph: this block replaces the root
+    // layout's wholesale, images included. Without this line the page had
+    // og:title and og:url and no og:image (production, 2026-09-05). Same
+    // asset as src/app/layout.tsx.
+    images: [
+      {
+        url: "/hero-summit.webp",
+        width: 1448,
+        height: 1086,
+        alt: "SAT TOP — Digital SAT practice platform",
+      },
+    ],
   },
 };
 
