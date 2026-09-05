@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useDialog } from "@/components/app/useDialog";
 import {
   HomeIcon,
   BookIcon,
@@ -59,6 +60,28 @@ export function MobileBottomBar({
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
 
+  // This sheet declared role="dialog" aria-modal="true" by hand and did none
+  // of the work those attributes promise: no focus move-in, no trap, no
+  // Escape, no focus restore, no scroll lock.
+  //
+  // aria-modal="true" tells assistive tech to hide everything OUTSIDE this
+  // node. Focus was still on the More button, which is outside it - so a
+  // screen-reader user who opened this sheet had their cursor parked in a
+  // region that had just been hidden from them, could read nothing, and Tab
+  // walked straight into the page behind.
+  //
+  // That matters more here than anywhere else in the app: on a phone this
+  // sheet is the ONLY route to Vocabulary, Mistakes, Messages, Community,
+  // Courses and Settings.
+  //
+  // useDialog already does all of it and is used correctly by seven other
+  // overlays. This is the one that hand-rolled it.
+  const { ref: sheetRef, dialogProps } = useDialog({
+    open: moreOpen,
+    onClose: () => setMoreOpen(false),
+    labelledBy: "more-sheet-title",
+  });
+
   return (
     <>
       <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-divider bg-surface md:hidden">
@@ -96,14 +119,13 @@ export function MobileBottomBar({
           onClick={() => setMoreOpen(false)}
         >
           <div
+            ref={sheetRef}
             onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label="More options"
-            className="animate-rise max-h-[80vh] w-full overflow-y-auto rounded-t-[2px] border-t border-divider bg-surface pb-6"
+            {...dialogProps}
+            className="animate-rise max-h-[80vh] w-full overflow-y-auto overscroll-contain rounded-t-[2px] border-t border-divider bg-surface pb-6 outline-none"
           >
             <div className="flex items-center justify-between border-b border-divider px-5 py-4">
-              <p className="font-heading text-lg text-text">More</p>
+              <p id="more-sheet-title" className="font-heading text-lg text-text">More</p>
               <button
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close"

@@ -352,6 +352,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               <button
                 type="button"
                 onClick={() => toggleDomain(group.domain)}
+                aria-expanded={isOpen}
                 className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2 text-left"
               >
                 <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -360,7 +361,9 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                     {countLabel(domainCount, isDefaultView ? "unanswered" : "match", isDefaultView ? "unanswered" : "matches")}
                   </span>
                 </span>
-                <span className={`shrink-0 text-text-3 transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
+                <span aria-hidden="true" className={`shrink-0 text-text-3 transition-transform ${isOpen ? "rotate-90" : ""}`}>
+                  ›
+                </span>
               </button>
               {isOpen && (
                 <ul className="flex flex-col gap-1 border-t border-divider px-2 py-2">
@@ -378,6 +381,15 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                         <button
                           type="button"
                           onClick={() => toggleSkill(skill.skill)}
+                          // The tick below is drawn as a styled <span>, so
+                          // without this a screen reader announced "Linear
+                          // equations, 214 unanswered, button" identically
+                          // whether the skill was selected or not - on the
+                          // screen where a student chooses what to practise.
+                          // aria-pressed rather than role="checkbox" to match
+                          // the sort and timing chips in this same file, which
+                          // already do it this way.
+                          aria-pressed={checked}
                           className={`flex min-h-11 w-full items-center gap-2 rounded-[2px] px-2 text-left hover:bg-canvas ${
                             skillEmpty ? "opacity-50" : ""
                           }`}
@@ -387,7 +399,11 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                               checked ? "border-blue bg-blue" : "border-input-border"
                             }`}
                           >
-                            {checked && <span className="text-xs text-text">✓</span>}
+                            {checked && (
+                              <span aria-hidden="true" className="text-xs text-text">
+                                ✓
+                              </span>
+                            )}
                           </span>
                           <span className="min-w-0 flex-1 text-sm text-text">{skill.skill}</span>
                           {sortMode === "missed" && skill.incorrectCount > 0 && (
@@ -529,6 +545,10 @@ function FilterChip({ label, active, onClick }: { label: string; active: boolean
     <button
       type="button"
       onClick={onClick}
+      // Used for both the Difficulty and Status rows. Selection was conveyed
+      // by border and background colour alone, which is invisible to a screen
+      // reader and to anyone who cannot distinguish the two states by hue.
+      aria-pressed={active}
       className={`flex min-h-11 items-center rounded-[2px] border px-3 text-sm ${
         active ? "border-blue bg-blue/10 text-text" : "border-divider text-text-2"
       }`}
