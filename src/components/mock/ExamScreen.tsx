@@ -1419,11 +1419,30 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         </div>
       </div>
 
-      <SaveIndicator
-        pendingCount={status.pendingCount}
-        online={status.online}
-        lastError={status.lastError}
-      />
+      {/* OUT OF THE COLUMN'S FLOW, on purpose, and this is the fix for "when I
+          actually choose the option, the whole website is gonna tremble go up
+          and down".
+          This was an ordinary flex item in the exam column. enqueue() sets
+          pendingCount SYNCHRONOUSLY on the click (lib/exam-autosave.ts), so
+          every single answer pick mounted a bar here and unmounted it again
+          the moment the write landed - a mount/unmount pair on the exact
+          gesture the student is making, with the whole question below it.
+          Measured at 375px against the built stylesheet: the choice list moved
+          from y=179.4 to y=212.4 and the scrolling body shrank from 591px to
+          558px, then both snapped straight back. 33px down and 33px up, twice
+          a question, under the student's finger.
+          A zero-height slot with the bar drawn absolutely inside it puts the
+          message exactly where it has always been and takes its effect on
+          everything below it to nothing. h-0 is the whole point - do not give
+          this wrapper a height. z-20 clears the dash strip it now floats over
+          and stays under every z-50 dialog on this screen. */}
+      <div className="relative z-20 h-0 shrink-0">
+        <SaveIndicator
+          pendingCount={status.pendingCount}
+          online={status.online}
+          lastError={status.lastError}
+        />
+      </div>
 
       {view === "review" ? (
         <ReviewScreen
@@ -1856,8 +1875,26 @@ function Countdown({
   );
 }
 
+// How long a queued write is allowed to be in flight before this says so.
+//
+// The second half of the tremble fix. Taking the bar out of the flow (see its
+// call site) already means it cannot move the question - but a strip of chrome
+// that blinks on for ~200ms on every pick is still the app flinching at the
+// student mid-question, and it says nothing they can act on: the write is
+// already on its way and CLAUDE.md rule 5 is already satisfied by the enqueue
+// itself. So it holds its tongue until the queue has actually been stuck long
+// enough to be worth reading. Being OFFLINE gets no grace period at all - that
+// one is news immediately, and it is a state that persists rather than a
+// flicker.
+const SAVE_GRACE_MS = 1500;
+
 // Silent while everything is saved, which is almost always. It only speaks up
 // when there is something the student needs to know.
+//
+// ABSOLUTELY POSITIONED, and its call site hands it a zero-height slot to be
+// absolute inside. Nothing in here may ever occupy a row of the exam column
+// again - that is what made picking an answer shove the whole question down
+// and pull it back up.
 function SaveIndicator({
   pendingCount,
   online,
@@ -1867,16 +1904,44 @@ function SaveIndicator({
   online: boolean;
   lastError: "network" | "module_closed" | null;
 }) {
+  // Keyed on "is anything queued at all", NOT on pendingCount: a student
+  // answering quickly changes the count with every tap, and a timer restarted
+  // on the count would never reach the end. The clock starts when the queue
+  // first stops being empty and only stops when it drains.
+  const pending = pendingCount > 0;
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setStuck(true), SAVE_GRACE_MS);
+    // The reset lives in the cleanup, not in the effect body: the body would
+    // be a synchronous setState in an effect (react-hooks/set-state-in-effect,
+    // and a cascading render), while the cleanup is exactly the moment the
+    // queue drained. Without a reset the flag would stay true for the rest of
+    // the module and every later pick would flash the bar again.
+    return () => {
+      clearTimeout(timer);
+      setStuck(false);
+    };
+  }, [pending]);
+
   if (lastError === "module_closed") {
     return (
-      <div className="border-b border-red/40 bg-red/10 px-4 py-2 text-xs text-red" role="status">
+      <div
+        className="absolute inset-x-0 top-0 border-b border-red/40 bg-red/10 px-4 py-2 text-xs text-red"
+        role="status"
+      >
         Time ran out before your last answer reached us, so it was not counted.
       </div>
     );
   }
-  if (pendingCount === 0) return null;
+  if (!pending) return null;
+  // A save that is online and still inside its grace period is not news.
+  if (online && !stuck) return null;
   return (
-    <div className="border-b border-divider bg-surface px-4 py-2 text-xs text-text-2" role="status">
+    <div
+      className="absolute inset-x-0 top-0 border-b border-divider bg-surface px-4 py-2 text-xs text-text-2"
+      role="status"
+    >
       {online
         ? `Saving ${pendingCount} answer${pendingCount === 1 ? "" : "s"}…`
         : `Offline. ${pendingCount} answer${pendingCount === 1 ? "" : "s"} saved on this device and will be sent when you reconnect.`}
