@@ -78,6 +78,14 @@ type AttemptRow = {
   // src/lib/practice-filters.ts - and until now the dashboard did not.
   wrong_count: number | null;
   answered_at: string | null;
+  // Every Tashkent day this attempt was answered on, appended by a trigger
+  // (migration 20260906200000). Append-only, so it holds the days BETWEEN the
+  // first and the last - which is exactly what answered_at cannot, because a
+  // re-pick overwrites it. Optional in the type for the same reason
+  // first_answered_at is: the column arrives with a hand-applied migration, so
+  // the code can be live before it is, and the fallback select below must keep
+  // working in the meantime.
+  answered_days?: string[] | null;
   // When this question was FIRST answered, pinned by a trigger so it can never
   // move (migration 20260906183000). Optional in the type because the column
   // arrives with a hand-applied migration: a build can be live before it is.
@@ -107,7 +115,8 @@ function sectionOf(row: AttemptRow): Section | null {
 // column, and if Postgres says it does not exist (42703), ask again without it
 // and carry on with a heatmap that is exactly as wrong as it was yesterday.
 // Same shape as the retry in getResumableSession, and for the same reason.
-const ATTEMPT_COLUMNS = "is_correct, wrong_count, answered_at, first_answered_at, saved, questions(section)";
+const ATTEMPT_COLUMNS =
+  "is_correct, wrong_count, answered_at, first_answered_at, answered_days, saved, questions(section)";
 const ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED = "is_correct, wrong_count, answered_at, saved, questions(section)";
 
 // fetchAllRows throws a plain Error carrying PostgREST's message and not its
@@ -334,6 +343,20 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     // back by a later re-answer - and adding answered_at restores credit for
     // the day the work actually happened. It is a Set: a row whose two dates
     // fall on one day still contributes one day.
+    // EVERY day, not only the first and the last.
+    //
+    // The two lines below record exactly two days per row, because that is all
+    // the row itself remembers: answered_at is overwritten on every re-pick.
+    // A student who answered a question on Monday, again on Wednesday and
+    // again on Friday left Monday and Friday - so Wednesday vanished from the
+    // heatmap and broke a streak they had genuinely earned, with nothing on
+    // screen to explain it.
+    //
+    // answered_days (migration 20260906200000) is append-only and written by a
+    // database trigger, so it holds the middle days too. The two lines are
+    // kept beneath it deliberately: the column is backfilled only as far back
+    // as the row could prove, and a Set makes the overlap free.
+    for (const day of a.answered_days ?? []) practiceDays.add(day);
     practiceDays.add(tashkentDayKey(a.first_answered_at ?? a.answered_at));
     practiceDays.add(tashkentDayKey(a.answered_at));
     // Counted off answered_at on purpose, unlike the day above: this is

@@ -155,3 +155,66 @@ describe("a mock exam counts as practising", () => {
     );
   });
 });
+
+describe("every day a student practised is kept, not only the first and the last", () => {
+  // question_attempts holds ONE row per (student, question) and submitAnswer
+  // overwrites answered_at on every re-pick, so the row itself remembers only
+  // two days. Answer a question on Monday, again on Wednesday, again on
+  // Friday, and the row says Monday and Friday - Wednesday is gone. If
+  // Wednesday's whole day of work was re-answered later, the day vanished from
+  // the heatmap and broke a streak the student had genuinely earned, with
+  // nothing on screen to explain it.
+  //
+  // Live proof the two-day shape is real, from the row this file already
+  // documents: answered_days for that attempt backfilled to
+  // {2026-08-06, 2026-09-03} - a created date and a much later re-answer, with
+  // everything between unrecorded.
+
+  test("the read asks for answered_days", () => {
+    assert.match(dashboard, /answered_days/);
+  });
+
+  test("every recorded day joins the streak set", () => {
+    assert.match(
+      dashboard,
+      /for \(const day of a\.answered_days \?\? \[\]\) practiceDays\.add\(day\)/,
+      "the append-only day list must feed the same Set the streak is counted from"
+    );
+  });
+
+  test("the first/last pair is kept alongside it, not replaced", () => {
+    // answered_days is backfilled only as far back as each row could prove, so
+    // the two derived days stay as the floor. A Set makes the overlap free.
+    assert.match(dashboard, /practiceDays\.add\(tashkentDayKey\(a\.first_answered_at \?\? a\.answered_at\)\)/);
+    assert.match(dashboard, /practiceDays\.add\(tashkentDayKey\(a\.answered_at\)\)/);
+  });
+
+  test("the read still degrades if the column is not there yet", () => {
+    // Same hazard as first_answered_at: the column arrives with a hand-applied
+    // migration, so the code can be live before it is, and asking for a column
+    // that does not exist fails the WHOLE select - a dead dashboard is far
+    // worse than a heatmap that is briefly as wrong as it was yesterday.
+    assert.match(dashboard, /ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED/);
+    const fallback = dashboard.match(/const ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED = "([^"]*)"/);
+    assert.ok(fallback);
+    assert.doesNotMatch(fallback[1], /answered_days/, "the fallback list must not ask for the new column");
+  });
+
+  test("a migration records the days in the database, by trigger", () => {
+    const dir = path.join(ROOT, "supabase/migrations");
+    const sql = readdirSync(dir)
+      .filter((f) => f.includes("record_every_practice_day"))
+      .map((f) => readFileSync(path.join(dir, f), "utf8"))
+      .join("\n");
+    assert.ok(sql.length > 0, "expected a migration adding question_attempts.answered_days");
+    assert.match(sql, /add column if not exists answered_days/i);
+    // A trigger, not application code: every write path has to be covered,
+    // including ones this repo does not own yet.
+    assert.match(sql, /create trigger/i);
+    assert.match(sql, /before insert or update/i);
+    // Tashkent, not UTC - a student answering at 01:00 is practising today.
+    assert.match(sql, /Asia\/Tashkent/);
+    // Append-only: a day already recorded is never removed.
+    assert.match(sql, /not \(today = any \(new\.answered_days\)\)/);
+  });
+});
