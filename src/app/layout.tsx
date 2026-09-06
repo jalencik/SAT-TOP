@@ -140,7 +140,32 @@ export const metadata: Metadata = {
     },
   },
 
-  icons: { icon: "/favicon.ico", shortcut: "/favicon.ico", apple: "/favicon.ico" },
+  // THE MOST-SEEN BRAND SURFACE THERE IS, and until 2026-09-07 it was
+  // create-next-app's white triangle in a black circle - the stock scaffold
+  // favicon, never once touched since the initial commit. It survived this
+  // long because a filled triangle reads as vaguely mountain-ish at 16px.
+  //
+  // Deliberately NOT left to Next's file convention alone: an explicit
+  // `icons` entry here overrides src/app/icon.svg, so listing the wrong file
+  // in this object is exactly how the stock mark stayed on every tab. Kept
+  // explicit and pointed at the real mark, so the two cannot disagree.
+  //
+  // SVG rather than ICO: it is the same path as MountainMark, so the tab, the
+  // nav and the loading screen are one mark rather than three, and it stays
+  // sharp on a high-DPI phone at a fraction of the bytes.
+  // Both, deliberately. A browser that understands SVG gets a mark that stays
+  // sharp at any density; everything else, and any client that just asks for
+  // /favicon.ico without reading the HTML, gets the ICO - which now carries
+  // 16/32/48 PNG frames of the same path instead of the scaffold triangle.
+  // Apple wants a PNG and will silently ignore an ICO or an SVG.
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "48x48" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon.png",
+  },
 
   // Google Search Console ownership verification for the sattop.uz URL-prefix
   // property, so the sitemap can be submitted and the 30 public pages get

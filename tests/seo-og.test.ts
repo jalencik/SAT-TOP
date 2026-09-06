@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 // Open Graph regressions, measured on production 2026-09-05: 32 of the 37
@@ -94,5 +94,58 @@ describe("topic page titles and descriptions", () => {
   test("the two English labels inside the lang=\"uz\" block declare lang=\"en\"", () => {
     assert.match(src, /<span lang="en" className="text-text-3">\{topic\.domain\}<\/span>/);
     assert.match(src, /<span lang="en">\s*\{topic\.section === "math" \? "Math" : "Reading and Writing"\}/);
+  });
+});
+
+// THE BROWSER TAB IS THE MOST-SEEN BRAND SURFACE THERE IS.
+//
+// It carried create-next-app's white triangle in a black circle from the
+// initial commit until 2026-09-07 - the stock scaffold favicon, wired to the
+// icon, the shortcut AND the apple slot at once. It survived a whole commit
+// spent unifying the two in-app mountains ("two marks is not a brand"),
+// because a filled triangle reads as vaguely mountain-ish at 16px and nobody
+// looked closely.
+//
+// An explicit `icons` entry in metadata OVERRIDES Next's src/app/icon.svg file
+// convention, so naming the wrong file there is exactly how this persisted.
+describe("the tab icon is the SAT TOP mountain, not the scaffold", () => {
+  const layout = readFileSync(path.join(ROOT, "src/app/layout.tsx"), "utf8");
+
+  test("no icon slot points at the stock favicon alone", () => {
+    assert.doesNotMatch(
+      layout,
+      /icon: "\/favicon\.ico", shortcut: "\/favicon\.ico", apple: "\/favicon\.ico"/,
+      "all three icon slots point at one ICO again",
+    );
+    assert.match(layout, /url: "\/icon\.svg"/, "the SVG mark is not wired up");
+    assert.match(layout, /apple: "\/apple-icon\.png"/, "Apple ignores ICO and SVG; it needs a PNG");
+  });
+
+  test("the icon draws the same path as MountainMark", () => {
+    // One mark, not three. If the mark is ever redrawn, this fails and the
+    // icon has to be redrawn with it - which is the point.
+    const mark = readFileSync(path.join(ROOT, "src/components/landing/MountainMark.tsx"), "utf8");
+    const icon = readFileSync(path.join(ROOT, "src/app/icon.svg"), "utf8");
+    const d = mark.match(/d="([^"]+)"/)?.[1];
+    assert.ok(d, "MountainMark has no path");
+    assert.ok(icon.includes(d!), "the tab icon is not the same silhouette as the nav mark");
+  });
+
+  test("the favicon is a real multi-frame ICO of that mark, not the scaffold", () => {
+    const ico = readFileSync(path.join(ROOT, "src/app/favicon.ico"));
+    assert.equal(ico.readUInt16LE(0), 0, "not an ICO");
+    assert.equal(ico.readUInt16LE(2), 1, "not an icon-type ICO");
+    const frames = ico.readUInt16LE(4);
+    assert.ok(frames >= 3, `expected at least 3 sizes, found ${frames}`);
+    // The scaffold file is ~25KB with a 256px frame; ours is a few KB.
+    assert.ok(ico.length < 12_000, "suspiciously large - is this the scaffold file again?");
+  });
+
+  test("the create-next-app leftovers are gone from public/", () => {
+    const dead = ["next.svg", "vercel.svg", "file.svg", "globe.svg", "window.svg"];
+    const present = readdirSync(path.join(ROOT, "public"));
+    for (const f of dead) {
+      assert.ok(!present.includes(f), `public/${f} is scaffold litter served on the live domain`);
+    }
   });
 });
