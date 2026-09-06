@@ -409,6 +409,15 @@ export async function deletePastPaperQuestion(id: string, sectionId: string): Pr
     .delete()
     .eq("id", id)
     .eq("section_id", realSectionId);
+  // 23503 is Postgres's foreign-key violation: past_paper_attempts references
+  // this question, so a student has already answered it. Raw, that reaches the
+  // owner as 'update or delete on table "past_paper_questions" violates
+  // foreign key constraint "past_paper_attempts_question_id_fkey"' - which
+  // tells someone who cannot read code nothing except that the panel is
+  // broken. mocks-admin.ts already translates this one.
+  if (error?.code === "23503") {
+    throw new Error("Can't delete this question - students have already answered it.");
+  }
   if (error) throw error;
 
   revalidatePath("/app/admin/past-papers");

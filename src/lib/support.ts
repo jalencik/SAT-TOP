@@ -25,6 +25,10 @@ const STAFF_ROLES: Role[] = ["developer", "owner", "math_mentor", "english_mento
 // suspender and is queued as a migration.
 const MAX_SUPPORT_MESSAGE_CHARS = 4000;
 const SUPPORT_POST_SPACING_MS = 3000;
+// Generous for a real student - nobody with a genuine question needs a ninth
+// separate conversation in one day - and low enough that the admin inbox
+// cannot be filled by one account.
+const MAX_NEW_THREADS_PER_DAY = 8;
 
 // RETURNS the refusal, never throws it. React strips the message off anything
 // thrown out of a server action in a production build, so these sentences -
@@ -93,6 +97,29 @@ export async function startThread(topic: string, body: string): Promise<SupportS
   const tooFast = await postSpacingRefusal(supabase, userId);
   if (tooFast) return { ok: false, message: tooFast };
 
+  // A CEILING ON NEW CONVERSATIONS, not just on how fast they arrive.
+  //
+  // The 3-second spacing above is the right guard for replies inside a thread
+  // and no guard at all on thread COUNT: one student could open twenty
+  // conversations a minute, and both admin reads fetch every thread row, so
+  // the inbox the owner depends on is also the thing that degrades first.
+  // submitBugReport already has a daily cap; this is the same idea for the
+  // other write students can make.
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count: todayCount, error: countErr } = await supabase
+    .from("support_threads")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gt("created_at", dayAgo);
+  if (countErr) throw countErr;
+  if ((todayCount ?? 0) >= MAX_NEW_THREADS_PER_DAY) {
+    return {
+      ok: false,
+      message:
+        "You've opened several conversations today. Reply in one of your existing ones, and we'll answer there.",
+    };
+  }
+
   const { data: thread, error: tErr } = await supabase
     .from("support_threads")
     .insert({ user_id: userId, topic })
@@ -103,7 +130,15 @@ export async function startThread(topic: string, body: string): Promise<SupportS
   const { error: mErr } = await supabase
     .from("support_messages")
     .insert({ thread_id: thread.id, author_id: userId, from_admin: false, body: trimmed, read_by_user: true });
-  if (mErr) throw mErr;
+  if (mErr) {
+    // These are two separate inserts with no transaction between them. The
+    // thread row is already committed by the time this runs, so a failure here
+    // used to leave the student looking at a conversation with nothing in it
+    // and the owner at a blank row in the admin inbox - with no way for either
+    // to tell that a message had been lost rather than never written.
+    await supabase.from("support_threads").delete().eq("id", thread.id).eq("user_id", userId);
+    throw mErr;
+  }
 
   revalidatePath("/app/messages");
   notifyStaff(topic, "a new conversation");
