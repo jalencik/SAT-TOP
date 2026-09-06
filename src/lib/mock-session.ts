@@ -5,7 +5,7 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { STRIKE_LIMIT } from "@/lib/strike-policy";
-import { expandMfenced } from "@/lib/mathml";
+import { renderableHtml } from "@/lib/mathml";
 import {
   estimateScore,
   type Difficulty,
@@ -285,9 +285,9 @@ async function readExamQuestions(supabase: Supa, questionIds: string[]): Promise
       // question actually asks. This matters more here than anywhere else -
       // a mock is scored, and a student cannot be marked wrong for correctly
       // solving what was on their screen.
-      stimulusHtml: expandMfenced(r.stimulus_html),
-      stemHtml: expandMfenced(r.stem_html),
-      choices: r.choices?.map((c) => ({ ...c, html: expandMfenced(c.html) })) ?? null,
+      stimulusHtml: renderableHtml(r.stimulus_html),
+      stemHtml: renderableHtml(r.stem_html),
+      choices: r.choices?.map((c) => ({ ...c, html: renderableHtml(c.html) })) ?? null,
     }));
 }
 

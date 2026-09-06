@@ -6,7 +6,7 @@ import { getAnnotations, type Annotation } from "@/lib/annotations";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
-import { expandMfenced } from "@/lib/mathml";
+import { renderableHtml } from "@/lib/mathml";
 import type { Section } from "@/lib/practice";
 import { assertNotInLiveExam } from "@/lib/exam-containment";
 
@@ -767,16 +767,25 @@ export async function getQuestionWithAttempt(
       skill: q.skill,
       difficulty: q.difficulty,
       questionType: q.question_type,
-      // expandMfenced on the way out, never in the database. A quarter of
-      // this bank uses <mfenced>, which browsers no longer render at all, so
-      // "f(x)" reached the student as "fx" and an absolute value vanished
-      // entirely - a different equation from the one being graded. CLAUDE.md
-      // #8: fix the renderer, not the question data. See src/lib/mathml.ts.
-      stimulusHtml: expandMfenced(q.stimulus_html),
-      stemHtml: expandMfenced(q.stem_html),
-      choices: (q.choices as Choice[] | null)?.map((c) => ({ ...c, html: expandMfenced(c.html) })) ?? null,
+      // Repaired on the way out, never in the database. Two repairs, both in
+      // src/lib/mathml.ts and both CLAUDE.md #8 - fix the renderer, not the
+      // question data:
+      //
+      //   expandMfenced      a quarter of this bank uses <mfenced>, which
+      //                      browsers no longer render at all, so "f(x)"
+      //                      reached the student as "fx" and an absolute value
+      //                      vanished entirely - a different equation from the
+      //                      one being graded.
+      //   stripEmbeddedStyles 137 questions carry a <style> block inside their
+      //                      figure's <defs>. A <style> in an HTML document is
+      //                      never scoped to the SVG it sits in, so its
+      //                      `*{stroke-linecap:butt}` restyled every icon in
+      //                      the app for as long as that question was open.
+      stimulusHtml: renderableHtml(q.stimulus_html),
+      stemHtml: renderableHtml(q.stem_html),
+      choices: (q.choices as Choice[] | null)?.map((c) => ({ ...c, html: renderableHtml(c.html) })) ?? null,
       correctAnswer: q.correct_answer,
-      rationaleHtml: expandMfenced(q.rationale_html),
+      rationaleHtml: renderableHtml(q.rationale_html),
     },
     attempt: {
       selectedChoice: a?.selected_choice ?? null,

@@ -165,3 +165,42 @@ export function expandMfenced<T extends string | null | undefined>(html: T): T {
 
   return out as T;
 }
+
+// A <style> block inside a question's inline SVG is NOT scoped to that SVG.
+//
+// 137 questions in the bank carry, inside their figure's <defs>:
+//
+//     <style type="text/css">*{stroke-linecap:butt;stroke-linejoin:round;}</style>
+//
+// In an HTML document a <style> element applies to the WHOLE document no
+// matter where it sits, so while one of those questions is on screen that `*`
+// rule restyles every SVG in the app. The nav icons, the exam top bar and the
+// highlighter toolbar set their caps as presentation attributes
+// (src/components/app/icons.tsx), and a presentation attribute loses to any
+// author CSS rule - even a specificity-0 one. So the icons silently switched
+// from round to butt caps on those questions and switched back on the next
+// one, which reads as flicker rather than as a bug anyone can name.
+//
+// Deleting the block rather than trying to scope it: scoping needs a CSS
+// parser, and there is nothing here worth one. `butt` is already the SVG
+// initial value for stroke-linecap, so that half is a no-op; only
+// stroke-linejoin falls back from round to the miter default, which is a
+// slightly sharper corner on a graph and nothing a student would notice.
+//
+// CLAUDE.md rule 8: fix the renderer, never the question data. The rows are
+// untouched - this runs on the way to the screen.
+export function stripEmbeddedStyles<T extends string | null | undefined>(html: T): T {
+  if (!html || !html.includes("<style")) return html;
+  return html.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "") as T;
+}
+
+// The one seam every question surface uses to turn stored HTML into HTML that
+// is safe and correct to render: practice, mocks and past papers all call this
+// on every stem, stimulus, choice and rationale.
+//
+// expandMfenced stays separate and pure because scripts/verify-mathml.ts
+// asserts it rewrites nothing when there is no <mfenced> - a property worth
+// keeping, and one that style-stripping would break for 137 questions.
+export function renderableHtml<T extends string | null | undefined>(html: T): T {
+  return stripEmbeddedStyles(expandMfenced(html));
+}

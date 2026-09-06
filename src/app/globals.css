@@ -438,6 +438,67 @@ html {
 .prose-question p {
   margin-bottom: 0.75em;
 }
+/* LISTS INSIDE QUESTION HTML, which had no styling at all until now.
+   429 questions in the bank carry a <ul> or an <ol>. Tailwind's Preflight
+   (node_modules/tailwindcss/preflight.css) sets `ol, ul, menu { list-style:
+   none }` and zeroes every element's padding, and nothing in this file put
+   either back - so every one of those lists rendered as flush-left body text
+   with no marker and no indent.
+
+   It is worst on Rhetorical Synthesis, the Digital SAT type whose entire
+   premise is "a student has taken the following notes" followed by four to six
+   discrete bullets. Those notes appeared as plain lines at the same indent as
+   the sentence introducing them; on a 375px phone, where each note wraps to
+   two or three lines, there was no visual boundary between one note and the
+   next at all.
+
+   Four questions were not merely ugly but unanswerable. They use
+   <ol class="list_upper_roman"> for three statements and then offer choices
+   like "III only", "I and III only", "II and III only", "I, II, and III" -
+   labels that were nowhere on screen. Measured: uIds 51ccf03e, a247ffbc,
+   7fe82974, dfd8c207. A student could only guess, and nothing looked broken,
+   so they would assume they had misread the question.
+
+   CLAUDE.md rule 8: if a question renders wrong, fix the renderer - never edit
+   question data to suit it. This is the renderer.
+
+   Unlayered on purpose: Preflight lives in @layer base, and unlayered CSS
+   outranks any layer regardless of specificity, so none of this needs
+   !important. */
+.prose-question ul,
+.prose-question ol {
+  padding-inline-start: 1.6em;
+  margin-bottom: 0.75em;
+}
+.prose-question ul {
+  list-style: disc;
+}
+.prose-question ol {
+  list-style: decimal;
+}
+/* The class the export itself writes. Without this the numerals the answer
+   choices refer to do not exist. */
+.prose-question ol.list_upper_roman {
+  list-style: upper-roman;
+}
+.prose-question ol.list_lower_roman {
+  list-style: lower-roman;
+}
+.prose-question ol.list_upper_alpha {
+  list-style: upper-alpha;
+}
+.prose-question ol.list_lower_alpha {
+  list-style: lower-alpha;
+}
+.prose-question li {
+  margin-bottom: 0.35em;
+}
+/* Bank HTML nests a <p class="list_paragraph"> inside many <li>. Left with the
+   0.75em bottom margin above, every bullet gained a blank line under it and a
+   six-note list grew a whole screen taller on a phone. */
+.prose-question li > p {
+  margin-bottom: 0;
+}
 /* 373 questions wrap their table or figure in a bare <figure> - 109 as
    <figure class="table">, the rest as <figure class="image"> and variants. The
    HTML spec's default stylesheet gives <figure> `margin: 1em 40px`, so every
