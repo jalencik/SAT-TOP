@@ -132,11 +132,30 @@ export function useExamAutosave(sessionId: string) {
           queueRef.current.delete(key);
           persist();
         }
-        setStatus((s) => ({ ...s, lastError: null, pendingCount: queueRef.current.size }));
+        // RETURN THE SAME OBJECT WHEN NOTHING CHANGED.
+        //
+        // These two updaters built a fresh object on every call - even when
+        // lastError was already null and pendingCount was already the same
+        // number - so React could never bail out and the whole exam screen
+        // re-rendered. ExamScreen wires onSprChange straight to pick(), so
+        // typing a grid-in answer fires enqueue (one update) then the resolve
+        // (another) then the finally (a third) PER KEYSTROKE. Typing "3.75"
+        // cost roughly a dozen full re-renders of a 2,189-line component,
+        // mid-exam, on a phone.
+        //
+        // status is read in exactly one place - the save indicator - so
+        // returning `s` unchanged is invisible except in the frames it saves.
+        setStatus((s) =>
+          s.lastError === null && s.pendingCount === queueRef.current.size
+            ? s
+            : { ...s, lastError: null, pendingCount: queueRef.current.size }
+        );
       }
       } finally {
         flushingRef.current = false;
-        setStatus((s) => ({ ...s, pendingCount: queueRef.current.size }));
+        setStatus((s) =>
+          s.pendingCount === queueRef.current.size ? s : { ...s, pendingCount: queueRef.current.size }
+        );
       }
     })();
     activeFlushRef.current = run;

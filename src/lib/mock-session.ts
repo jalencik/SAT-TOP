@@ -692,6 +692,22 @@ export type ExamClock = {
 export async function getExamClock(sessionId: string): Promise<ExamClock> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
+  // DELIBERATELY SEQUENTIAL, and this is the one place in the codebase where
+  // that is the right answer.
+  //
+  // readSessionModules needs only the session id, so it LOOKS like a free
+  // parallelisation - one hop saved, ~134 times per exam. It is not free.
+  // reconcile can MUTATE what the second read is about to fetch: when a module
+  // has timed out or struck out while the tab was in the background, it closes
+  // that module and inserts the next one. Read in parallel, this function can
+  // see the module list from before that write, find no row for the new
+  // current_module_id, and report a null module seq.
+  //
+  // The client happens to survive it - a seq mismatch is exactly what makes it
+  // fetch the full state - so the bug would be invisible in testing and would
+  // sit in the exam clock waiting for a worse day. One round trip per MINUTE
+  // is not worth a stale read on the surface that decides whether a student's
+  // module is still running.
   const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
   const modules = await readSessionModules(supabase, session.id);
   const live = modules.find((m) => m.mock_module_id === session.current_module_id);
