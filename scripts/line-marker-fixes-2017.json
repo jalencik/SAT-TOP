@@ -1,0 +1,112 @@
+[
+  {
+    "file": "2017-06-usa-reading-p1.json",
+    "fixes": [
+      {
+        "marker": 85,
+        "current": "of this <span class=\"line-num\">85</span> opportunity to inquire into the condition of her nieces. There was no need of writing,",
+        "corrected": "of this opportunity to inquire into the condition of her <span class=\"line-num\">85</span> nieces. There was no need of writing,"
+      }
+    ]
+  },
+  {
+    "file": "2017-06-usa-reading-p2.json",
+    "fixes": [
+      {
+        "marker": 45,
+        "current": "the genius of the British <span class=\"line-num\">45</span> constitution, and our charters, afford us; or whether we shall resign",
+        "corrected": "the genius of the British constitution, and our charters, afford us; or whether <span class=\"line-num\">45</span> we shall resign"
+      },
+      {
+        "marker": 55,
+        "current": "And that slavery under a republican <span class=\"line-num\">55</span> Congress is as bad, at least, as slavery under a King, Lords and Commons: And upon the whole, that",
+        "corrected": "And that slavery under a republican Congress is as bad, at least, as slavery under a King, <span class=\"line-num\">55</span> Lords and Commons: And upon the whole, that"
+      },
+      {
+        "marker": 85,
+        "current": "to which we have not consented, either by ourselves, or <span class=\"line-num\">85</span> our representatives",
+        "corrected": "to <span class=\"line-num\">85</span> which we have not consented, either by ourselves, or our representatives"
+      }
+    ]
+  },
+  {
+    "file": "2017-06-usa-reading-p3.json",
+    "fixes": [
+      {
+        "marker": 15,
+        "current": "idea of dinosaurs as <span class=\"line-num\">15</span> endotherms [animals able to internally regulate their body te",
+        "corrected": "idea of dinosaurs as endotherms [animals able to internally regulate their <span class=\"line-num\">15</span> body te"
+      },
+      {
+        "marker": 20,
+        "current": "ted their respiratory <span class=\"line-num\">20</span> efficiency, suggesting rapid movements. And isotopic data fro",
+        "corrected": "ted their respiratory efficiency, suggesting rapid movements. And isotopic <span class=\"line-num\">20</span> data fro"
+      },
+      {
+        "marker": 25,
+        "current": "mic Tyrannosaurus rex <span class=\"line-num\">25</span> “would probably have starved to death,” says John Grady, an e",
+        "corrected": "mic Tyrannosaurus rex “would probably have starved to death,” says John <span class=\"line-num\">25</span> Grady, an e"
+      },
+      {
+        "marker": 30,
+        "current": "p between an animal’s <span class=\"line-num\">30</span> growth rate—how fast it becomes a full-sized adult—and its re",
+        "corrected": "p between an animal’s growth rate—how fast it becomes a full-sized <span class=\"line-num\">30</span> adult—and its re"
+      },
+      {
+        "marker": 35,
+        "current": "s, the more energy an <span class=\"line-num\">35</span> animal can expend, the faster it can grow and the bigger it c",
+        "corrected": "s, the more energy an animal can expend, the faster it can grow and the <span class=\"line-num\">35</span> bigger it c"
+      },
+      {
+        "marker": 40,
+        "current": "relationship between <span class=\"line-num\">40</span> metabolic rate, growth rate, and body size in living animals.",
+        "corrected": "relationship between metabolic rate, growth rate, and body size in living <span class=\"line-num\">40</span> animals."
+      },
+      {
+        "marker": 45,
+        "current": "lic rate. High-energy <span class=\"line-num\">45</span> endotherms grow fast and have high metabolic rates, whereas e",
+        "corrected": "lic rate. High-energy endotherms grow fast and have high metabolic rates, <span class=\"line-num\">45</span> whereas e"
+      },
+      {
+        "marker": 50,
+        "current": "ge sea turtles, and a <span class=\"line-num\">50</span> few odd mammals like the echidna, fall into an in-between sta",
+        "corrected": "ge sea turtles, and a few odd mammals like the echidna, fall into an <span class=\"line-num\">50</span> in-between sta"
+      },
+      {
+        "marker": 55,
+        "current": "e team calculated the <span class=\"line-num\">55</span> dinosaur RMRs, plugging in reliable published data on these e",
+        "corrected": "e team calculated the dinosaur RMRs, plugging in reliable published data <span class=\"line-num\">55</span> on these e"
+      },
+      {
+        "marker": 60,
+        "current": "one size. The results <span class=\"line-num\">60</span> placed dinosaurs squarely among the mesotherms. The earliest",
+        "corrected": "one size. The results placed dinosaurs squarely among the mesotherms. <span class=\"line-num\">60</span> The earliest"
+      },
+      {
+        "marker": 65,
+        "current": "large and active with <span class=\"line-num\">65</span> lower energy costs. Geochemist Robert Eagle of the California",
+        "corrected": "large and active with lower energy costs. Geochemist Robert Eagle of the <span class=\"line-num\">65</span> California"
+      },
+      {
+        "marker": 70,
+        "current": "s have suggested that <span class=\"line-num\">70</span> during the Mesozoic period, even mammalian endotherms kept th",
+        "corrected": "s have suggested that during the Mesozoic period, even mammalian <span class=\"line-num\">70</span> endotherms kept th"
+      },
+      {
+        "marker": 75,
+        "current": "the Earth: They could <span class=\"line-num\">75</span> easily outcompete other reptiles, which were lethargic ectoth",
+        "corrected": "the Earth: They could easily outcompete other reptiles, which were <span class=\"line-num\">75</span> lethargic ectoth"
+      }
+    ]
+  },
+  {
+    "file": "2017-08-usa-reading-p3.json",
+    "fixes": [
+      {
+        "marker": 70,
+        "current": "brains or neural tissue—learn and remember. Calcium-<span class=\"line-num\">70</span>based cellular signalling",
+        "corrected": "brains <span class=\"line-num\">70</span>or neural tissue—learn and remember. Calcium-based cellular signalling"
+      }
+    ]
+  }
+]

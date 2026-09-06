@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { breakAtLineNumbers, expandMfenced, stripEmbeddedStyles, renderableHtml } from "../src/lib/mathml";
 
@@ -191,5 +191,89 @@ describe("past-paper line numbers mark the line they say they mark", () => {
     assert.match(pastPapers, /breakAtLineNumbers\(renderableHtml\(q\.stimulus_html\)\)/);
     const practice = readFileSync(path.join(ROOT, "src/lib/practice-session.ts"), "utf8");
     assert.doesNotMatch(practice, /breakAtLineNumbers/);
+  });
+});
+
+// THE NUMBER BESIDE A LINE HAS TO BE THE NUMBER THE PAPER PRINTED.
+//
+// The owner's words: "if the question is saying word 'audacion' in the line
+// 67, student should be able to find that in between 65 and 70 ... it should
+// be identical with the official ones, THIS IS ABSOLUTE NECESSITY MAN, IT
+// SHOULD NOT MISLEAD STUDENT."
+//
+// All 129 markers on the eight scanned 2017 passages were checked against the
+// scanned PDF pages rendered as images, twice, by readers working from
+// separately rendered crops. Eighteen were wrong: 2017-06-p3 had a uniform
+// one-line lag running from marker 15 to marker 75, and three other passages
+// each had isolated slips. scripts/fix-line-markers-2017.ts moved them; this
+// pins the result so a re-extraction cannot quietly undo it.
+describe("the 2017 line markers stay where the scan puts them", () => {
+  const fixes = JSON.parse(
+    readFileSync(path.join(ROOT, "scripts/line-marker-fixes-2017.json"), "utf8"),
+  ) as { file: string; fixes: { marker: number; current: string; corrected: string }[] }[];
+
+  test("the repair set is the one that was verified against the scans", () => {
+    // A silently emptied fix list would make every assertion below vacuous.
+    assert.equal(fixes.length, 4, "four passages needed corrections");
+    assert.equal(
+      fixes.reduce((n, f) => n + f.fixes.length, 0),
+      18,
+      "eighteen markers were confirmed wrong against the rendered pages",
+    );
+  });
+
+  for (const { file, fixes: perFile } of fixes) {
+    test(`${file} carries the corrected markers, on every question`, () => {
+      const doc = JSON.parse(
+        readFileSync(path.join(ROOT, "scripts/data", file), "utf8"),
+      ) as { questions: { stimulus_html: string }[] };
+
+      // A reading set repeats one passage on every question it draws. Fixing
+      // only questions[0] was the live hazard here, so this checks the lot.
+      assert.ok(doc.questions.length > 1, "a reading set has several questions");
+      for (const q of doc.questions) {
+        for (const fix of perFile) {
+          assert.ok(
+            q.stimulus_html.includes(fix.corrected),
+            `marker ${fix.marker} is not in its corrected position`,
+          );
+          assert.ok(
+            !q.stimulus_html.includes(fix.current),
+            `marker ${fix.marker} is back in its old, wrong position`,
+          );
+        }
+      }
+    });
+  }
+});
+
+describe("every past-paper passage numbers its lines the way a paper does", () => {
+  // Printed SAT reading passages number every fifth line, ascending, starting
+  // at 5. A marker set that breaks that shape is corrupt whatever the words
+  // around it say - and this catches a whole class of drift the eighteen
+  // hand-verified fixes above cannot, because it covers all 24 sittings.
+  const dir = path.join(ROOT, "scripts/data");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+
+  test("markers run 5, 10, 15 ... with none missing, doubled or out of order", () => {
+    let checked = 0;
+    const broken: string[] = [];
+    for (const file of files) {
+      const doc = JSON.parse(readFileSync(path.join(dir, file), "utf8")) as {
+        questions: { stimulus_html?: string | null }[];
+      };
+      for (const q of doc.questions) {
+        const html = q.stimulus_html;
+        if (!html || !html.includes("line-num")) continue;
+        const seq = [...html.matchAll(/<span class="line-num">(\d+)<\/span>/g)].map((m) =>
+          Number(m[1]),
+        );
+        checked += 1;
+        const expected = seq.map((_, i) => (i + 1) * 5);
+        if (seq.join() !== expected.join()) broken.push(`${file}: ${seq.join(",")}`);
+      }
+    }
+    assert.ok(checked > 100, `expected the whole past-paper bank, saw ${checked} passages`);
+    assert.deepEqual(broken, [], "these passages have a broken line-number sequence");
   });
 });
