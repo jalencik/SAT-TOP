@@ -259,7 +259,7 @@ describe("an answer survives tapping Next", () => {
     );
     // A failed write must say so rather than let the student walk away
     // believing it was stored - CLAUDE.md non-negotiable #5.
-    assert.match(flush, /setSaveFailure\(\{ questionId: q\.id \}\)/);
+    assert.match(flush, /setSaveFailure\(\{ questionId: q\.id, number: index \+ 1 \}\)/);
   });
 
   test("the recorded time belongs to the question that was answered", () => {
@@ -290,9 +290,50 @@ describe("an answer survives tapping Next", () => {
     // fine, and could even overwrite a successful save there with a false
     // alarm. Tagged with the question id, exactly like loadFailure above it,
     // so the warning cannot outlive the thing it describes.
-    assert.match(screen, /const \[saveFailure, setSaveFailure\] = useState<\{ questionId: string \} \| null>/);
-    assert.match(screen, /saveFailure\?\.questionId === currentId &&/);
+    assert.match(
+      screen,
+      /useState<\{ questionId: string; number: number \} \| null>/,
+      "the failure has to carry WHICH question, and the number to call it by"
+    );
     assert.doesNotMatch(screen, /\bsaveFailed\b/, "the untagged boolean must be gone entirely");
+  });
+
+  test("and it is still visible after the student has moved on", () => {
+    // The opposite mistake, which the first version of this fix made.
+    // Rendering the banner ONLY when it matched the current question made it
+    // unreachable: goTo advances the index before the fire-and-forget flush
+    // can reject, so a dropped answer went completely silent. Correct
+    // attribution and invisibility are both wrong - it has to name the
+    // question, wherever the student happens to be standing.
+    assert.doesNotMatch(
+      screen,
+      /\{saveFailure\?\.questionId === currentId && \(/,
+      "gating the render on the current question hides every navigation-time failure"
+    );
+    assert.match(screen, /\{saveFailure && \(/);
+    assert.match(screen, /Question \$\{saveFailure\.number\}: that answer did not save/);
+  });
+
+  test("Past Papers flushes its grid-ins too", () => {
+    // The bug this whole describe is about existed in TWO components, and was
+    // fixed in one. PastPaperRunner has the identical shape: handleCheck is
+    // the only place that submits an SPR value, typing only touches a local
+    // sprDrafts map, and goToGroup navigates between passages without
+    // flushing. Multiple choice was never affected there either, for the same
+    // reason - a pick submits immediately - which is exactly what makes the
+    // gap easy to miss.
+    const runner = readFileSync(
+      path.join(path.resolve(__dirname, ".."), "src/components/practice/PastPaperRunner.tsx"),
+      "utf8"
+    );
+    assert.match(runner, /async function flushGroupDrafts\(fromIndex: number\)/);
+    assert.match(runner, /void flushGroupDrafts\(groupIndex\);/);
+    // A whole passage's questions are on screen at once, so one is not enough.
+    assert.match(runner, /for \(const q of leaving\.questions\)/);
+    // Recording the answer must not reveal the rationale for a question the
+    // student never asked to be shown.
+    const fn = runner.slice(runner.indexOf("async function flushGroupDrafts"));
+    assert.doesNotMatch(fn.slice(0, 1600), /checked: true/);
   });
 
   test("an already-answered question is not re-recorded", () => {

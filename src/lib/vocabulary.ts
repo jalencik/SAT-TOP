@@ -810,6 +810,9 @@ export async function checkDefinitionMatch(wordId: string, guess: string): Promi
       user_minute: "That was quick. Wait a moment and check again.",
       user_day: "You have used today's AI matching. It comes back tomorrow.",
       global_day: "Match scoring is resting for today.",
+      // The platform is busy, not this student. Never phrased as something
+      // they did - they may not have used it at all today.
+      global_minute: "A lot of students are using this right now. Try again in a moment.",
     };
     return { status: "unavailable", message: MESSAGES[grant.reason] };
   }

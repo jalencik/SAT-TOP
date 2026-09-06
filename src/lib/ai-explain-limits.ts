@@ -107,3 +107,29 @@ export const AI_PER_USER_PER_DAY = 12;
 // written, the server enforces it and the client panels describe it from the
 // same constant, so they cannot drift.
 export const AI_GLOBAL_PER_DAY = 1500;
+
+// THE CEILING THAT MATTERS ON LAUNCH NIGHT, and the one that was missing.
+//
+// The three limits above are a daily budget and a per-student burst guard.
+// None of them is a PLATFORM burst guard, so nothing bounded how many students
+// could ask at the same instant. 1,500 a day is 1,500 in one minute as far as
+// this module was concerned.
+//
+// Groq's rate limit is account-wide, not per-user - src/lib/groq.ts's own note
+// puts the free tier at roughly two concurrent students. Inviting 300 students
+// at once is precisely the event that produces fifty taps of "Explain more
+// simply" inside one minute. Without this, they do not get refused by us; they
+// get refused by Groq, all at once, unpredictably, and the damage spreads:
+// Vocabulary's Activate grading shares the same account and starts failing too,
+// for students who were nowhere near the explain button.
+//
+// 30 a minute is deliberately generous against a 1,500 day (50 minutes of
+// sustained peak) and deliberately far above the free tier's real concurrency.
+// It is not sized to Groq's capacity - it is a circuit breaker that keeps a
+// spike from taking the whole AI surface down, and turns an unpredictable
+// provider failure into the same graceful refusal a student already sees, with
+// the official rationale still on screen underneath it.
+//
+// This adds no capacity. Actual capacity is a paid Groq tier, which is the
+// owner's call.
+export const AI_GLOBAL_PER_MINUTE = 30;

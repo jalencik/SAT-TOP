@@ -203,7 +203,7 @@ function htmlToModelText(html: string, maxChars: number): string {
 // One place that turns a refused budget into words a 15-year-old can act on.
 // The wording never blames the student for the platform-wide case, and it never
 // implies anything is broken - the official explanation is right there.
-function blockedByBudget(reason: "user_minute" | "user_day" | "global_day"): {
+function blockedByBudget(reason: "user_minute" | "user_day" | "global_day" | "global_minute"): {
   status: "blocked";
   kind: AiBlockedKind;
   message: string;
@@ -220,6 +220,21 @@ function blockedByBudget(reason: "user_minute" | "user_day" | "global_day"): {
       status: "blocked",
       kind: "daily_cap",
       message: "You have used today's AI help. It comes back tomorrow.",
+    };
+  }
+  if (reason === "global_minute") {
+    // Explicit, because without it this fell through to the line below and
+    // told a student to come back TOMORROW when thirty seconds would have
+    // done. The platform is busy for a moment, not out for the day.
+    //
+    // "too_fast" rather than "platform_cap" is deliberate: AiExplainPanel
+    // treats only too_fast and provider as retryable, and this is the most
+    // retryable refusal there is. The wording still does not blame the
+    // student, who may not have asked for anything else all day.
+    return {
+      status: "blocked",
+      kind: "too_fast",
+      message: "A lot of students are asking right now. Try again in a moment.",
     };
   }
   return {

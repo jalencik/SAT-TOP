@@ -724,7 +724,7 @@ export function QuestionScreen({
       } catch {
         // Same honesty as handleCheck: say the save failed rather than let the
         // student walk away believing an answer was stored.
-        setSaveFailure({ questionId: q.id });
+        setSaveFailure({ questionId: q.id, number: index + 1 });
         return null;
       }
     }
@@ -781,7 +781,9 @@ export function QuestionScreen({
   // Tagging means the warning cannot outlive the thing it describes: it shows
   // on the question it is about, and if the student has already moved on it
   // waits there for them instead of lying about where they are now.
-  const [saveFailure, setSaveFailure] = useState<{ questionId: string } | null>(null);
+  const [saveFailure, setSaveFailure] = useState<{ questionId: string; number: number } | null>(
+    null
+  );
 
   // How many times this question has been checked and got it wrong. Drives
   // when the correct answer is finally disclosed.
@@ -838,7 +840,7 @@ export function QuestionScreen({
       // Roll the selection back so the screen cannot claim an answer the
       // server never accepted. The student can simply pick again.
       setPendingChoice(null);
-      setSaveFailure({ questionId: question.id });
+      setSaveFailure({ questionId: question.id, number: index + 1 });
     }
   }
 
@@ -853,7 +855,7 @@ export function QuestionScreen({
       } catch {
         // Previously this threw out of an un-caught await, so pressing Check
         // did nothing at all, forever, with no message on screen.
-        setSaveFailure({ questionId: question.id });
+        setSaveFailure({ questionId: question.id, number: index + 1 });
         return;
       }
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
@@ -1455,9 +1457,21 @@ export function QuestionScreen({
             // stem. That was the duplicate: the only bookmark on the question
             // is now the one in the header row above.
           >
-            {saveFailure?.questionId === currentId && (
+            {/* Shown wherever the student is now, and NAMING the question it
+                is about when that is not the one on screen.
+
+                Tagging it fixed the first bug - a late failure from question N
+                claiming that question N+1 had failed. But rendering it only on
+                the matching question created the opposite one: goTo advances
+                the index before the fire-and-forget flush can reject, so the
+                banner had nowhere to appear and a dropped answer went
+                completely silent. Both are wrong. This says the true thing:
+                which answer was lost, and that it needs giving again. */}
+            {saveFailure && (
               <p role="alert" className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
-                That answer did not save - check your connection and choose again.
+                {saveFailure.questionId === currentId
+                  ? "That answer did not save - check your connection and choose again."
+                  : `Question ${saveFailure.number}: that answer did not save. Go back to it and answer again.`}
               </p>
             )}
             {checked && (

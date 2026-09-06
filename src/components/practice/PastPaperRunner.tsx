@@ -580,8 +580,53 @@ export function PastPaperRunner({
     }
   }
 
+  // LEAVING A PASSAGE DOES NOT UN-ANSWER ITS GRID-INS.
+  //
+  // The same bug QuestionScreen had, in the same shape, and it was fixed there
+  // today and not here. handleCheck is the only place that submits an SPR
+  // value, and typing into the box only ever touches the local sprDrafts map -
+  // so a student who solved a grid-in, typed the number and tapped "Next
+  // passage" without pressing Check had it written nowhere. Not a race, not a
+  // slow connection: every time.
+  //
+  // Multiple choice was never affected here - a pick submits immediately (see
+  // onPick above) - which is exactly the inconsistency that makes this easy to
+  // miss and easy for a student to fall into: the answer type with no tap to
+  // make is the one that silently lost the answer.
+  //
+  // A whole passage's questions are on screen at once, so this flushes all of
+  // them rather than one.
+  async function flushGroupDrafts(fromIndex: number) {
+    const leaving = groups[fromIndex];
+    if (!leaving) return;
+    for (const q of leaving.questions) {
+      // Multiple choice already saved on the pick.
+      if (q.choices) continue;
+      const st = states[q.id];
+      // `checked` means solved or shown - handleCheck already wrote it.
+      if (st?.checked) continue;
+      const draft = (sprDrafts[q.id] ?? "").trim();
+      if (!draft) continue;
+      // Already the stored answer; nothing to write.
+      if (st?.selectedChoice === draft) continue;
+      try {
+        const { isCorrect } = await submitSequenced(q.id, draft);
+        // Deliberately does NOT set `checked`. The answer is recorded, but the
+        // rationale stays closed - revealing it because they navigated away
+        // would hand over the answer to a question they never asked to be
+        // shown, which is the exact rule the reveal logic above protects.
+        updateState(q.id, { selectedChoice: draft, isCorrect, saveFailed: false });
+      } catch {
+        updateState(q.id, { saveFailed: true });
+      }
+    }
+  }
+
   function goToGroup(newIndex: number) {
     if (newIndex < 0 || newIndex >= groups.length) return;
+    // Fire-and-forget: navigation between passages must not wait on a round
+    // trip. submitSequenced queues the writes, so they still land in order.
+    void flushGroupDrafts(groupIndex);
     setGroupIndex(newIndex);
     // Without this, a note card the student opened but never wrote in stays
     // "focused" - see NotesPanel's visibility rule - so coming back to this

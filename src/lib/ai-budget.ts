@@ -3,6 +3,7 @@ import "server-only";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   AI_GLOBAL_PER_DAY,
+  AI_GLOBAL_PER_MINUTE,
   AI_PER_USER_PER_DAY,
   AI_PER_USER_PER_MINUTE,
 } from "@/lib/ai-explain-limits";
@@ -30,7 +31,7 @@ import {
 // When the provider says no, the student still has the official written
 // rationale, which was on the screen the whole time.
 
-export type BudgetReason = "user_minute" | "user_day" | "global_day";
+export type BudgetReason = "user_minute" | "user_day" | "global_day" | "global_minute";
 
 export type BudgetGrant =
   | {
@@ -177,12 +178,14 @@ export async function consumeAiBudget(args: {
   };
 
   let globalDay: number;
+  let globalMinute: number;
   let userDay: number;
   let userMinute: number;
   try {
-    // In parallel: three independent counts, one round trip's worth of waiting.
-    [globalDay, userDay, userMinute] = await Promise.all([
+    // In parallel: four independent counts, one round trip's worth of waiting.
+    [globalDay, globalMinute, userDay, userMinute] = await Promise.all([
       countSince({ userId: null, since: dayStart, through: requestedAt }),
+      countSince({ userId: null, since: minuteStart, through: requestedAt }),
       countSince({ userId: args.userId, since: dayStart, through: requestedAt }),
       countSince({ userId: args.userId, since: minuteStart, through: requestedAt }),
     ]);
@@ -201,17 +204,22 @@ export async function consumeAiBudget(args: {
   const reason: BudgetReason | null =
     globalDay > AI_GLOBAL_PER_DAY
       ? "global_day"
-      : userDay > AI_PER_USER_PER_DAY
-        ? "user_day"
-        : userMinute > AI_PER_USER_PER_MINUTE
-          ? "user_minute"
-          : null;
+      : // The platform burst guard. Above the per-student limits on purpose:
+        // when the whole platform is at its ceiling, telling one student they
+        // personally asked too often would be a lie.
+        globalMinute > AI_GLOBAL_PER_MINUTE
+        ? "global_minute"
+        : userDay > AI_PER_USER_PER_DAY
+          ? "user_day"
+          : userMinute > AI_PER_USER_PER_MINUTE
+            ? "user_minute"
+            : null;
 
   if (reason) {
     console.warn(
       `[ai-budget] REFUSED (${reason}) - user ${userDay}/${AI_PER_USER_PER_DAY} today, ` +
         `${userMinute}/${AI_PER_USER_PER_MINUTE} this minute, ` +
-        `platform ${globalDay}/${AI_GLOBAL_PER_DAY} today`
+        `platform ${globalDay}/${AI_GLOBAL_PER_DAY} today, ${globalMinute}/${AI_GLOBAL_PER_MINUTE} this minute`
     );
     await release();
     await logAiRefusal({ ...args, reason });
