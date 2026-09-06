@@ -172,3 +172,31 @@ describe("SEO-04 / A11Y-09: Uzbek text declares itself under a lang=en document"
     }
   });
 });
+
+describe("the running build says which commit it is", () => {
+  // WHY THIS EXISTS. Netlify puts no build identifier in its response headers,
+  // and the owner cannot read code - so after a push, nobody has a way to tell
+  // whether the deploy landed, is still building, or was skipped. That gap has
+  // already cost a day: production sat on an old build for hours because
+  // deploys were being skipped for a billing reason, and nothing on the site
+  // said so. The only external signal was guessing from changed asset hashes,
+  // which proves that A build happened but never WHICH.
+  const layout = stripComments(read("src/app/layout.tsx"));
+
+  test("the commit is published as a plain meta tag", () => {
+    assert.match(layout, /"sat-top-build": process\.env\.COMMIT_REF\?\.slice\(0, 7\) \?\? "dev"/);
+  });
+
+  test("it degrades to a readable value off Netlify", () => {
+    // A missing COMMIT_REF must not render "undefined" into every page.
+    assert.match(layout, /\?\? "dev"/);
+  });
+
+  test("it is a static string and sends nothing anywhere", () => {
+    // CLAUDE.md: never add analytics, tracking or third-party scripts. This is
+    // a value in the document head - no request, no script, no identifier
+    // about the visitor.
+    const block = layout.slice(layout.indexOf('"sat-top-build"') - 200, layout.indexOf('"sat-top-build"') + 200);
+    assert.doesNotMatch(block, /fetch\(|<script|navigator\.|document\.cookie/);
+  });
+});

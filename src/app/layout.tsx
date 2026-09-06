@@ -33,6 +33,27 @@ export const metadata: Metadata = {
   // Must be an absolute origin with no trailing path.
   metadataBase: new URL("https://sattop.uz"),
 
+  // WHICH COMMIT IS ACTUALLY LIVE.
+  //
+  // Netlify puts no build identifier in its response headers, and the owner
+  // cannot read code - so after a push, neither he nor anyone helping him has
+  // any way to tell whether the deploy landed, is still building, or was
+  // skipped. That gap has already cost a day once: production sat on an old
+  // build for hours because deploys were being skipped for a billing reason
+  // and nothing on the site said so. The only signal available was guessing
+  // from changed asset hashes, which proves a build happened but not WHICH.
+  //
+  // COMMIT_REF is set by Netlify at build time. Seven characters is the usual
+  // short SHA - enough to match against `git log`, and nothing an attacker
+  // gains from: the repository is private and a version string is not a
+  // vulnerability. Falls back to "dev" locally.
+  //
+  // This is not analytics. It sends nothing anywhere; it is a static string in
+  // the page that answers one question: is what I pushed what is running.
+  other: {
+    "sat-top-build": process.env.COMMIT_REF?.slice(0, 7) ?? "dev",
+  },
+
   title: {
     // Brand first, then what the product actually is. "Reach your Summit" is
     // the tagline and still owns the <h1> on the landing page; a <title> has
