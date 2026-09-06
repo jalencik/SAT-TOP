@@ -145,6 +145,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [navOpen, setNavOpen] = useState(false);
   const [timerVisible, setTimerVisible] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState(false);
   // Separate from `busy`, which also covers starting a module. Only submitting
   // takes over the whole screen - see the SubmittingScreen return below.
@@ -1256,7 +1257,24 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                 // at all, which is the worst of both: the slowest connections
                 // got all of the enforcement and none of the protection.
                 requestMockFullscreen();
+                setStartError(null);
                 setState(await startCurrentModule(state.sessionId));
+              } catch {
+                // There was no catch here, only try/finally - so a dropped
+                // connection left the student on the instructions card with
+                // the button snapping back to "Start module" and no message
+                // at all, as though nothing had happened.
+                //
+                // Nothing is the one thing that may NOT have happened. The
+                // clock is stamped server-side by startCurrentModule, so the
+                // request can succeed on the server and still fail to reach
+                // the browser - the student then sits reading the card while
+                // their 32 minutes runs. The wording says so, and pressing
+                // Start again is safe: startCurrentModule resumes an already
+                // started module rather than restarting the clock.
+                setStartError(
+                  "Could not start the module. Check your connection and press Start again - if the clock has already started, this will pick it up where it is."
+                );
               } finally {
                 setBusy(false);
               }
@@ -1266,6 +1284,11 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           >
             {busy ? "Starting…" : "Start module"}
           </button>
+          {startError && (
+            <p role="alert" className="mt-3 max-w-sm rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
+              {startError}
+            </p>
+          )}
           <Link href="/app/mocks" className="mt-1 flex min-h-11 items-center text-sm text-text-3">
             Leave for now
           </Link>

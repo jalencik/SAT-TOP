@@ -102,7 +102,24 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
   // The report is already safely stored above. Email is a notification on top
   // of that, so a failure here is logged inside sendEmail and deliberately not
   // surfaced to the student as a failed submission.
-  const reporter = await currentUser();
+  //
+  // Which is exactly why this call is wrapped. currentUser() is a network call
+  // to Clerk, and it was the ONE unguarded await after the insert had already
+  // succeeded: a Clerk blip here threw out of the action, so the student was
+  // told their report had failed - for a report that was sitting safely in the
+  // database - and the 60-second spacing guard then refused their retry. They
+  // would reasonably conclude the bug-report button is broken, which is the
+  // worst possible thing for the one channel that reports broken things.
+  //
+  // Guarded the same way src/lib/profile.ts guards its own Clerk read. Both
+  // fallbacks below already handle a null reporter ("unknown" / "Unnamed
+  // student"), so the notification simply goes out slightly less specific.
+  let reporter: Awaited<ReturnType<typeof currentUser>> = null;
+  try {
+    reporter = await currentUser();
+  } catch (clerkError) {
+    console.warn("[bug-reports] could not read the reporter's Clerk profile:", clerkError);
+  }
   const reporterEmail = reporter?.primaryEmailAddress?.emailAddress ?? "unknown";
   // Collapse any CR/LF before this reaches a mail header. The name comes from
   // the student's own Clerk profile, so it is user-controlled text being

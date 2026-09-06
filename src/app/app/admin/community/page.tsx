@@ -4,14 +4,12 @@ import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { CommunityUnblockButton } from "@/components/admin/CommunityUnblockButton";
 import { BackLink } from "@/components/app/BackLink";
+import { formatTashkentDateTime } from "@/lib/tashkent-time";
 
 function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  // Server component: without a timeZone this rendered in the Netlify
+  // function's UTC clock, five hours behind the student it is about.
+  return formatTashkentDateTime(iso);
 }
 
 // Staff-wide, same set as community.ts's own STAFF_ROLES - all four staff

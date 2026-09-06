@@ -10,6 +10,12 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   const [word, setWord] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "done">("idle");
   const [invalid, setInvalid] = useState<Invalid | null>(null);
+  // The modal had no error state at all, and neither call to quickAddWord was
+  // wrapped. A dropped connection - the normal case on Uzbek mobile data -
+  // left the button reading "Adding…" for ever, disabled, with the word
+  // unsaved and nothing on screen to say so. The student's only way out was
+  // to close the modal and lose what they had typed.
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [addedWord, setAddedWord] = useState<string | null>(null);
   const { ref: dialogRef, dialogProps } = useDialog({
     open,
@@ -37,7 +43,15 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   async function addAnyway(rawWord: string) {
     setInvalid(null);
     setState("saving");
-    const result = await quickAddWord(rawWord, true);
+    setErrorMsg(null);
+    let result: Awaited<ReturnType<typeof quickAddWord>>;
+    try {
+      result = await quickAddWord(rawWord, true);
+    } catch {
+      setState("idle");
+      setErrorMsg("Could not add that word - check your connection and try again.");
+      return;
+    }
     if (result.status === "invalid") {
       // Unreachable now that quickAddWord genuinely skips the lookup, and
       // deliberately NOT treated as success any more. It used to call
@@ -58,7 +72,15 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
     if (!trimmed) return;
     setInvalid(null);
     setState("saving");
-    const result = await quickAddWord(trimmed);
+    setErrorMsg(null);
+    let result: Awaited<ReturnType<typeof quickAddWord>>;
+    try {
+      result = await quickAddWord(trimmed);
+    } catch {
+      setState("idle");
+      setErrorMsg("Could not add that word - check your connection and try again.");
+      return;
+    }
     if (result.status === "invalid") {
       setState("idle");
       setInvalid({ word: result.word, suggestions: result.suggestions });
@@ -117,6 +139,16 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
               className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
             />
 
+            {errorMsg && (
+              // Distinct from the "not a real word" panel below: that one is a
+              // judgement about the word, this one is the network. Telling a
+              // student their word looks fake when the request simply never
+              // left the phone would be a lie, and would send them off editing
+              // a spelling that was right.
+              <p role="alert" className="rounded-[2px] border border-red/40 bg-red/10 p-3 text-sm text-red">
+                {errorMsg}
+              </p>
+            )}
             {invalid && (
               <div role="alert" className="rounded-[2px] border border-red/40 bg-red/10 p-3 text-sm">
                 <p className="flex items-start gap-2 text-red">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listMyThreads } from "@/lib/support";
 import { MessageIcon } from "@/components/app/icons";
+import { formatTashkentDate } from "@/lib/tashkent-time";
 
 export default async function MessagesPage() {
   const threads = await listMyThreads();
@@ -36,7 +37,7 @@ export default async function MessagesPage() {
                   <p className="text-sm text-text">{t.topic}</p>
                   <p className="mt-0.5 text-xs text-text-3">
                     Last activity{" "}
-                    {new Date(t.lastMessageAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    {formatTashkentDate(t.lastMessageAt)}
                   </p>
                 </div>
                 <span

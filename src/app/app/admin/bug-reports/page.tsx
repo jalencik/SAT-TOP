@@ -4,6 +4,7 @@ import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { BugReportStatusSelect } from "@/components/admin/BugReportStatusSelect";
 import { BackLink } from "@/components/app/BackLink";
+import { formatTashkentDateTime } from "@/lib/tashkent-time";
 
 const URGENCY_LABEL: Record<BugReportUrgency, string> = {
   urgent: "Urgent",
@@ -48,7 +49,7 @@ export default async function AdminBugReportsPage() {
               </div>
               <p className="mt-1 text-xs text-text-3">
                 {r.reporterName ?? r.reporterEmail} ·{" "}
-                {new Date(r.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                {formatTashkentDateTime(r.createdAt)}
               </p>
               {r.attachmentUrl && (
                 <a

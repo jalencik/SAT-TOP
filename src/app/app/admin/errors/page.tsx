@@ -4,6 +4,7 @@ import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { ResolveErrorButton } from "@/components/admin/ResolveErrorButton";
 import { BackLink } from "@/components/app/BackLink";
+import { formatTashkentDateTime } from "@/lib/tashkent-time";
 
 // What actually broke for a student, without waiting for one of them to write
 // a bug report about it. See src/lib/client-errors.ts and the migration for
@@ -29,12 +30,9 @@ const BOUNDARY_COLOR: Record<string, string> = {
 };
 
 function when(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  // Server component - see the note in src/lib/tashkent-time.ts. An error's
+  // timestamp is the first thing anyone reads when working out what broke.
+  return formatTashkentDateTime(iso, "en-GB");
 }
 
 export default async function AdminClientErrorsPage({
