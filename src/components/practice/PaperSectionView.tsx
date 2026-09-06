@@ -52,6 +52,9 @@ export type PaperQuestionSlot = {
   isCorrect: boolean | null;
   checked: boolean;
   eliminated: Set<string>;
+  // Set when an answer did not reach the server. Per question, because a
+  // whole passage group is on screen here at once.
+  saveFailed: boolean;
 };
 
 const MIN_PERCENT = 25;
@@ -188,6 +191,16 @@ export function PaperSectionView({
                 </button>
               )}
             </div>
+          )}
+
+          {q.saveFailed && (
+            // CLAUDE.md rule 5: the answer goes to the server the moment it
+            // is given. When it does not, say so - the alternative, which is
+            // what shipped, is a highlighted choice the server never received
+            // and a summary that counts it wrong later.
+            <p role="alert" className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
+              That answer did not save - check your connection and choose again.
+            </p>
           )}
 
           {q.checked && (

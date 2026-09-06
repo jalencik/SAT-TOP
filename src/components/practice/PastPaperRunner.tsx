@@ -62,6 +62,9 @@ type PerQuestionState = {
   selectedChoice: string | null;
   isCorrect: boolean | null;
   checked: boolean;
+  // Per question, not per screen: an entire group is on display at once here,
+  // so a failure has to point at the question it belongs to.
+  saveFailed: boolean;
 };
 
 export function PastPaperRunner({
@@ -134,6 +137,7 @@ export function PastPaperRunner({
         // An answer already saved from a previous visit counts as checked -
         // resuming should not un-reveal a question the student already saw.
         checked: a != null && a.selectedChoice != null,
+        saveFailed: false,
       };
     }
     return map;
@@ -432,9 +436,26 @@ export function PastPaperRunner({
   async function handlePick(id: string, label: string) {
     const st = states[id];
     if (st?.checked || (eliminatedMapRef.current[id] ?? []).includes(label)) return;
-    updateState(id, { selectedChoice: label });
-    const { isCorrect } = await submitSequenced(id, label);
-    updateState(id, { isCorrect });
+    updateState(id, { selectedChoice: label, saveFailed: false });
+    try {
+      const { isCorrect } = await submitSequenced(id, label);
+      updateState(id, { isCorrect });
+    } catch {
+      // CLAUDE.md rule 5: a student's answer goes to the server the moment it
+      // is given. When it cannot, the screen must not pretend otherwise.
+      //
+      // There was no catch here at all, and submitPastPaperAnswer throws
+      // (past-papers-answer.ts). On a dropped connection - which is the normal
+      // case on Uzbek mobile data - the choice stayed highlighted because
+      // updateState had already run, the rejection went nowhere, isCorrect was
+      // never set, and no past_paper_attempts row existed. The student then
+      // pressed Check, which for a multiple-choice question only sets a local
+      // flag, so the question looked answered; the end-of-section summary
+      // counted it wrong, and the answer was simply absent from the server.
+      //
+      // Rolled back and said out loud instead, exactly as QuestionScreen does.
+      updateState(id, { selectedChoice: null, saveFailed: true });
+    }
   }
 
   function toggleEliminate(id: string, label: string) {
@@ -467,7 +488,17 @@ export function PastPaperRunner({
     } else {
       const draft = sprDrafts[id] ?? "";
       if (!draft.trim()) return;
-      const { isCorrect } = await submitSequenced(id, draft);
+      updateState(id, { saveFailed: false });
+      let isCorrect: boolean;
+      try {
+        ({ isCorrect } = await submitSequenced(id, draft));
+      } catch {
+        // Worse than the multiple-choice path before this: the throw escaped
+        // an uncaught await, so `checked` was never set and pressing Check did
+        // nothing at all, for ever, with nothing on screen to explain it.
+        updateState(id, { saveFailed: true });
+        return;
+      }
       updateState(id, { selectedChoice: draft, isCorrect, checked: true });
     }
   }
@@ -663,6 +694,7 @@ export function PastPaperRunner({
             selectedChoice: states[q.id]?.selectedChoice ?? null,
             isCorrect: states[q.id]?.isCorrect ?? null,
             checked: states[q.id]?.checked ?? false,
+            saveFailed: states[q.id]?.saveFailed ?? false,
             eliminated: new Set(eliminatedMap[q.id] ?? []),
           }))}
           onPick={handlePick}
