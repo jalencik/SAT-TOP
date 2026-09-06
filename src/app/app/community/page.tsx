@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { getMyCommunityStatus, listMessages } from "@/lib/community";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
+import { BackLink } from "@/components/app/BackLink";
 import { CommunityChat } from "@/components/community/CommunityChat";
 
 // One shared room for every signed-in role - students and staff alike (a
@@ -14,22 +14,49 @@ export default async function CommunityPage() {
   const canModerate = isStaffRole(profile.role);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
-      <Link href="/app" className="inline-flex min-h-11 shrink-0 items-center text-sm text-text-2 hover:text-text">
-        ← Back
-      </Link>
+    // THE WHOLE SCREEN IS ONE FIXED-HEIGHT COLUMN, and only the message list
+    // inside it scrolls.
+    //
+    // This page used to be an ordinary document: heading, then messages, then
+    // composer, all of it growing downwards until the app shell's <main>
+    // (`flex-1 overflow-y-auto`) scrolled the lot. So scrolling the room
+    // scrolled the title and the Back link off the top - the owner's report.
+    // A chat never does that.
+    //
+    // min-h-0 + flex-1 is what makes the difference: <main> has a definite
+    // height, flex-1 hands all of it to this column, and min-h-0 lets the
+    // column shrink below its own content so the scroll region is the list
+    // rather than the page. Without min-h-0 a flex item refuses to go below
+    // its content height and the overflow escapes upwards to <main> again.
+    //
+    // No py- here on purpose: <main>'s box already stops at the top of the
+    // fixed mobile tab bar (the shell's `pb-14 md:pb-0`), so filling this
+    // column exactly is what keeps the composer clear of that bar without
+    // this screen having to know the bar's height.
+    <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+      {/* shrink-0 so the header keeps its height when the list below it is
+          asked to give room back - a flex item shrinks before it scrolls,
+          and a squashed 30px header is the same bug as a header that scrolls
+          away. Opaque bg-canvas because messages pass directly under it. */}
+      {/* gap-3 rather than gap-2: BackLink carries -mx-2, so 8px of any gap is
+          swallowed cancelling its own tap-target padding. */}
+      <header className="flex shrink-0 items-center gap-3 border-b border-divider bg-canvas px-2 py-1.5 sm:px-4 sm:py-2">
+        <BackLink href="/app" />
+        {/* min-w-0 is what lets the two truncates below actually truncate:
+            a flex item's default min-width is its content, so a long name or
+            sentence would otherwise widen the header instead of clipping. */}
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-heading text-base text-text sm:text-lg">Community</h1>
+          {/* Shortened from a full sentence to a channel subtitle. At 375px,
+              minus the Back control, this line has ~290px - the old copy
+              ("One shared room for every SAT TOP student and staff member.")
+              needed roughly 370px and would have been cut mid-word on every
+              phone in the audience. */}
+          <p className="truncate text-[11px] text-text-3">One shared room for students and staff.</p>
+        </div>
+      </header>
 
-      <div className="mt-2 shrink-0">
-        <h1 className="font-heading text-2xl text-text">Community</h1>
-        <p className="mt-1 text-text-2">One shared room for every SAT TOP student and staff member.</p>
-      </div>
-
-      {/* min-h-0 lets this shrink below its content height so CommunityChat's
-          own internal scroll region (not the whole page) is what scrolls,
-          keeping the composer pinned at the bottom of the visible area. */}
-      <div className="mt-4 flex min-h-0 flex-1 flex-col">
-        <CommunityChat messages={messages} status={status} canModerate={canModerate} />
-      </div>
+      <CommunityChat messages={messages} status={status} canModerate={canModerate} />
     </div>
   );
 }

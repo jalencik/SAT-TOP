@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   blockUser,
@@ -24,6 +24,37 @@ function formatWhen(iso: string): string {
     minute: "2-digit",
   });
 }
+
+// The clock only. The DAY is carried once per day by the separator row below
+// instead of being repeated on all 40 of a day's messages, which is what
+// bought the room back the vertical space it now spends on message text.
+function formatClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+}
+
+function formatDay(iso: string): string {
+  const when = new Date(iso);
+  const showYear = when.getFullYear() !== new Date().getFullYear();
+  return when.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    ...(showYear ? { year: "numeric" } : {}),
+  });
+}
+
+function isSameDay(a: string, b: string): boolean {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}
+
+// Consecutive messages from one person inside this window are drawn as one
+// block with a single author line, the way a channel does. Anything longer is
+// a new turn in the conversation and gets its own header again.
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
+// How close to the end still counts as "watching the room" rather than
+// "reading history". Deliberately loose: a phone's momentum scroll almost
+// never settles on the exact last pixel, and a reader one line short of the
+// bottom is still following along.
+const AT_BOTTOM_SLACK_PX = 72;
 
 // Backstop pass, on top of the mount/on-change marking below - covers a
 // student who opens Community and then just leaves it open on screen
@@ -99,7 +130,17 @@ export function CommunityChat({
   const markedRef = useRef<Set<string>>(new Set());
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pullTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const listEndRef = useRef<HTMLDivElement | null>(null);
+
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  // Whether the reader is parked at the newest message. It is a REF because
+  // the append effect below has to read it without depending on it - a state
+  // dependency there would re-run the effect (and re-scroll) every time the
+  // student's own scrolling changed the answer. The state beside it exists
+  // only to draw the jump button, and is written from the scroll handler.
+  const atBottomRef = useRef(true);
+  const [atBottom, setAtBottom] = useState(true);
+  const didInitialScrollRef = useRef(false);
 
   // Messages Realtime has pulled since the server rendered `messages`, tagged
   // with the `messages` array they extend. When the server sends a fresh list
@@ -124,9 +165,77 @@ export function CommunityChat({
     newestRef.current = visible.length > 0 ? visible[visible.length - 1].createdAt : EPOCH;
   }, [visible]);
 
+  // Attached as a ref CALLBACK rather than jumped to from an effect: a ref
+  // callback runs during commit, before the browser paints, so the room never
+  // shows its oldest message for a frame on the way down to the newest one.
+  // (useLayoutEffect would also be pre-paint, but this component is server
+  // rendered and React warns about useLayoutEffect during SSR.) The effect
+  // below repeats the jump once, which covers the case where a late-arriving
+  // webfont changes the list's height after this ran.
+  const attachList = useCallback((el: HTMLDivElement | null) => {
+    listRef.current = el;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, []);
+
+  const handleListScroll = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const next = el.scrollHeight - el.scrollTop - el.clientHeight <= AT_BOTTOM_SLACK_PX;
+    // Scroll fires once per frame while a finger is moving. Only a CHANGE of
+    // answer is worth a render - on the low-end phones this product is built
+    // for, a setState per frame is the difference between a smooth flick and
+    // a stuttering one.
+    if (next === atBottomRef.current) return;
+    atBottomRef.current = next;
+    setAtBottom(next);
+  }, []);
+
+  const scrollToNewest = useCallback((behavior: ScrollBehavior) => {
+    const el = listRef.current;
+    if (!el) return;
+    // No setAtBottom here: this scroll fires the scroll event like any other,
+    // and handleListScroll above is the single place that decides the answer.
+    el.scrollTo({ top: el.scrollHeight, behavior });
+  }, []);
+
+  const newestCount = visible.length;
+  const newestIsMine = newestCount > 0 && visible[newestCount - 1].isMine;
+
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ block: "end" });
-  }, [visible.length]);
+    if (!didInitialScrollRef.current) {
+      didInitialScrollRef.current = true;
+      scrollToNewest("auto");
+      return;
+    }
+    // THE RULE THAT DECIDES WHETHER THIS ROOM FIGHTS ITS READER.
+    //
+    // A student scrolled up is reading history. Dragging them to the bottom
+    // because someone else posted loses their place mid-sentence, and in a
+    // room that polls every ten seconds it would happen over and over. So a
+    // new message only moves the view if they were already watching the end.
+    //
+    // Their OWN message is the exception - nobody sends something and then
+    // wants to stay looking at last week - and it is detected here, from the
+    // list, rather than by reaching into the send path.
+    if (atBottomRef.current || newestIsMine) scrollToNewest("smooth");
+  }, [newestCount, newestIsMine, scrollToNewest]);
+
+  // The composer grows with what is typed instead of sitting at a fixed two
+  // rows, so at 375px the room keeps that space for messages until a student
+  // actually needs it. Height is reset to auto first or the box could only
+  // ever grow, never shrink back after a deletion; scrollHeight excludes the
+  // border, which box-sizing: border-box would then eat, hence the offset.
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    // Growing the composer shrinks the list under it, which would otherwise
+    // slide the newest message out of sight while the student is still typing
+    // their reply to it.
+    const list = listRef.current;
+    if (list && atBottomRef.current) list.scrollTop = list.scrollHeight;
+  }, [body]);
 
   // A new message: pull just the rows newer than what is on screen. This used
   // to be router.refresh(), which re-rendered the whole /app layout and page
@@ -356,100 +465,182 @@ export function CommunityChat({
     pulled.base === messages ? pulled.items.filter((m) => !m.isMine && !m.deleted).length : 0;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto px-4 py-4">
-        {visible.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
-            <p className="text-text">No messages yet.</p>
-            <p className="text-sm text-text-2">Be the first to ask something.</p>
-          </div>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {visible.map((m) => {
-              // Max, not a synced cache: read counts only ever increase, so
-              // whichever source (the poll below, or a fresh router.refresh())
-              // last saw the higher number is correct - no effect needed to
-              // reconcile them.
-              const readCount = Math.max(liveReadCounts[m.id] ?? 0, m.readCount);
-              return (
-                <li key={m.id} className={`flex ${m.isMine ? "justify-end" : "justify-start"}`}>
-                  <div className="max-w-[85%]">
-                    <div
-                      className={`rounded-[2px] border px-4 py-3 ${
-                        m.deleted
-                          ? "border-divider bg-surface opacity-60"
-                          : m.isMine
-                            ? "border-blue/40 bg-blue/10"
-                            : "border-divider bg-surface"
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* `relative` wraps the scroller instead of being the scroller: the jump
+          button inside it has to stay pinned to the bottom-right of the window
+          onto the room, not scroll away with the messages it points at. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={attachList}
+          onScroll={handleListScroll}
+          // overscroll-contain: a flick past the newest message must not hand
+          // the gesture on to the page behind and trigger Android's
+          // pull-to-refresh, which reloads the room out from under the reader.
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
+        >
+          {visible.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
+              <p className="text-text">No messages yet.</p>
+              <p className="text-sm text-text-2">Be the first to ask something.</p>
+            </div>
+          ) : (
+            // mt-auto, not justify-end. Both hang a short room off the bottom
+            // the way a chat does, but when the list DOES overflow an auto
+            // margin collapses to zero, where justify-content: flex-end pushes
+            // the oldest messages above the top of the scroll box, out of
+            // reach of any scrollbar.
+            <ul className="mt-auto flex shrink-0 flex-col">
+              {visible.map((m, i) => {
+                // Max, not a synced cache: read counts only ever increase, so
+                // whichever source (the poll below, or a fresh router.refresh())
+                // last saw the higher number is correct - no effect needed to
+                // reconcile them.
+                const readCount = Math.max(liveReadCounts[m.id] ?? 0, m.readCount);
+                const prev = i > 0 ? visible[i - 1] : null;
+                const startsDay = !prev || !isSameDay(prev.createdAt, m.createdAt);
+                // A fresh block whenever the speaker changes, the day changes,
+                // or enough silence passed that this reads as a new turn.
+                const startsGroup =
+                  startsDay ||
+                  !prev ||
+                  prev.authorId !== m.authorId ||
+                  Date.parse(m.createdAt) - Date.parse(prev.createdAt) > GROUP_WINDOW_MS;
+                return (
+                  <Fragment key={m.id}>
+                    {startsDay && (
+                      <li className="flex justify-center py-2">
+                        <span className="rounded-[2px] border border-divider bg-surface px-2 py-0.5 text-[11px] text-text-3">
+                          {formatDay(m.createdAt)}
+                        </span>
+                      </li>
+                    )}
+                    <li
+                      className={`flex ${startsGroup ? "mt-2 first:mt-0" : "mt-0.5"} ${
+                        m.isMine ? "justify-end" : "justify-start"
                       }`}
                     >
-                      <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-3">
-                        <span>{m.isMine ? "You" : m.authorName}</span>
-                        {m.authorRoleLabel && (
-                          <span className="rounded-[2px] border border-blue/40 px-1.5 py-0.5 text-[10px] text-blue">
-                            {m.authorRoleLabel}
-                          </span>
-                        )}
-                        <span>· {formatWhen(m.createdAt)}</span>
-                      </p>
-                      {/* break-words: this is student-typed text. One long
-                          unbroken token - a URL, a keyboard-mash - used to
-                          push the bubble past a 375px column and give the
-                          whole room a horizontal scroll. */}
-                      <p className="mt-1 text-sm whitespace-pre-wrap break-words text-text">
-                        {m.deleted ? <span className="text-text-3 italic">Message deleted</span> : m.body}
-                      </p>
-
-                      {canModerate && !m.deleted && (
-                        <div className="mt-1 flex flex-wrap items-center gap-4 border-t border-divider pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(m.id)}
-                            className="flex min-h-11 items-center text-xs text-red hover:underline"
+                      {/* min-w-0 as well as the cap: the cap alone still lets a
+                          single unbreakable token set this box's intrinsic
+                          width and shove the whole column sideways. */}
+                      <div className="min-w-0 max-w-[85%]">
+                        <div
+                          className={`rounded-[2px] border px-3 py-1.5 ${
+                            m.deleted
+                              ? "border-divider bg-surface opacity-60"
+                              : m.isMine
+                                ? "border-blue/40 bg-blue/10"
+                                : "border-divider bg-surface"
+                          }`}
+                        >
+                          {/* The author line is drawn once per block, not once
+                              per message. A mentor answering five questions in
+                              a row used to print five identical headers, which
+                              is most of what made this read as a form rather
+                              than a channel. break-words because the name comes
+                              from a profile and can be one long token. */}
+                          {startsGroup && (
+                            <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-tight break-words text-text-3">
+                              <span className="font-medium text-text-2">{m.isMine ? "You" : m.authorName}</span>
+                              {m.authorRoleLabel && (
+                                <span className="rounded-[2px] border border-blue/40 px-1 text-[10px] text-blue">
+                                  {m.authorRoleLabel}
+                                </span>
+                              )}
+                            </p>
+                          )}
+                          {/* break-words: this is student-typed text. One long
+                              unbroken token - a URL, a keyboard-mash - used to
+                              push the bubble past a 375px column and give the
+                              whole room a horizontal scroll. */}
+                          <p
+                            className={`text-sm break-words whitespace-pre-wrap text-text ${
+                              startsGroup ? "mt-0.5" : ""
+                            }`}
                           >
-                            Delete
-                          </button>
-                          {!m.authorRoleLabel && !m.isMine && (
-                            <button
-                              type="button"
-                              onClick={() => handleBlock(m.authorId, m.authorName)}
-                              disabled={blockActionId === m.authorId}
-                              className="flex min-h-11 items-center text-xs text-text-2 hover:text-text disabled:opacity-50"
-                            >
-                              Block {m.authorName}
-                            </button>
+                            {m.deleted ? <span className="text-text-3 italic">Message deleted</span> : m.body}
+                            {/* The clock rides the end of the message the way
+                                every chat client puts it, so it costs a line of
+                                its own only when the text happens to fill the
+                                last one. The DAY is carried once by the
+                                separator above instead of on every row. */}
+                            <span className="ml-2 align-baseline text-[10px] text-text-3">
+                              {formatClock(m.createdAt)}
+                            </span>
+                          </p>
+
+                          {canModerate && !m.deleted && (
+                            <div className="mt-1 flex flex-wrap items-center gap-4 border-t border-divider pt-1">
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(m.id)}
+                                className="flex min-h-11 items-center text-xs text-red hover:underline"
+                              >
+                                Delete
+                              </button>
+                              {!m.authorRoleLabel && !m.isMine && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleBlock(m.authorId, m.authorName)}
+                                  disabled={blockActionId === m.authorId}
+                                  className="flex min-h-11 items-center text-xs text-text-2 hover:text-text disabled:opacity-50"
+                                >
+                                  Block {m.authorName}
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
-                      )}
-                    </div>
 
-                    {m.isMine && !m.deleted && readCount > 0 && (
-                      <div className="text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleExpand(m.id)}
-                          className="flex min-h-11 items-center justify-end text-xs text-text-3 hover:text-text-2"
-                        >
-                          Read by {readCount}
-                        </button>
-                        {expandedId === m.id && (
-                          <ul className="flex flex-col gap-0.5 pb-2 text-right">
-                            {(receiptDetail[m.id] ?? []).map((r) => (
-                              <li key={r.userId} className="text-[11px] text-text-3">
-                                {r.name} · {formatWhen(r.readAt)}
-                              </li>
-                            ))}
-                          </ul>
+                        {m.isMine && !m.deleted && readCount > 0 && (
+                          <div className="text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleExpand(m.id)}
+                              className="flex min-h-11 items-center justify-end text-[11px] text-text-3 hover:text-text-2"
+                            >
+                              Read by {readCount}
+                            </button>
+                            {expandedId === m.id && (
+                              <ul className="flex flex-col gap-0.5 pb-2 text-right">
+                                {(receiptDetail[m.id] ?? []).map((r) => (
+                                  <li key={r.userId} className="text-[11px] text-text-3">
+                                    {r.name} · {formatWhen(r.readAt)}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                    </li>
+                  </Fragment>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* The way back. It is the other half of "do not yank a reader to the
+            bottom": having refused to move them, the room owes them one tap to
+            return to the live end rather than a long flick. The dot says
+            something arrived while they were reading, which is the honest
+            claim - the same "there is something here" dot the mobile tab bar
+            uses, rather than a count a full refresh would silently reset. */}
+        {!atBottom && (
+          <button
+            type="button"
+            onClick={() => scrollToNewest("smooth")}
+            aria-label="Jump to the newest message"
+            className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-[2px] border border-divider bg-surface text-text-2 hover:text-text sm:right-4"
+          >
+            <span aria-hidden="true" className="text-lg leading-none">
+              ↓
+            </span>
+            {arrivedFromOthers > 0 && (
+              <span aria-hidden="true" className="absolute top-1 right-1 h-2 w-2 rounded-full bg-blue" />
+            )}
+          </button>
         )}
-        <div ref={listEndRef} />
       </div>
 
       {/* The room's only voice for a screen reader. It sits OUTSIDE the
@@ -463,27 +654,22 @@ export function CommunityChat({
           : ""}
       </p>
 
-      <div className="border-t border-divider p-4">
+      {/* shrink-0 so the composer keeps its height when the list asks for
+          room - a flex item shrinks before it scrolls, and a composer squashed
+          to 20px is the same bug as one that scrolls off the bottom. It needs
+          no allowance of its own for the fixed mobile tab bar: the app shell
+          already stops <main> above it (`pb-14 md:pb-0` in AppShellClient) and
+          this column fills <main> exactly. */}
+      <div className="shrink-0 border-t border-divider px-3 py-2 sm:px-4">
         {isBlocked ? (
           <p className="rounded-[2px] border border-divider bg-surface p-3 text-sm text-text-2">
             {status.reason ? `${COMMUNITY_BLOCKED_MESSAGE} Reason given: “${status.reason}”` : COMMUNITY_BLOCKED_MESSAGE}
           </p>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-1">
             <label htmlFor="community-body" className="sr-only">
               Message Community
             </label>
-            <textarea
-              id="community-body"
-              value={body}
-              onChange={(e) => setBody(e.target.value.slice(0, COMMUNITY_MAX_MESSAGE_LENGTH))}
-              onKeyDown={handleKeyDown}
-              enterKeyHint="send"
-              rows={2}
-              placeholder="Ask a question the group can see…"
-              className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
-            />
-            <span className={`text-xs ${remaining < 40 ? "text-orange" : "text-text-3"}`}>{remaining} left</span>
             {/* role="alert" (assertive) because a send that failed is the one
                 thing here the student is actually waiting on, and silence
                 looks identical to success - the composer keeps the text
@@ -495,13 +681,39 @@ export function CommunityChat({
             <p role="alert" className="text-sm text-red empty:hidden">
               {errorMsg}
             </p>
-            <button
-              type="submit"
-              disabled={sending || !body.trim()}
-              className="flex min-h-11 items-center justify-center self-end rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-60"
-            >
-              {sending ? "Sending…" : "Send"}
-            </button>
+            <div className="flex items-end gap-2">
+              <textarea
+                id="community-body"
+                ref={composerRef}
+                value={body}
+                onChange={(e) => setBody(e.target.value.slice(0, COMMUNITY_MAX_MESSAGE_LENGTH))}
+                onKeyDown={handleKeyDown}
+                enterKeyHint="send"
+                rows={1}
+                placeholder="Ask a question the group can see…"
+                // One row that grows with what is typed (the effect above),
+                // capped at max-h-32 and scrolling past that. Two fixed rows
+                // spent 44px of a 375px phone's room on every screen whether
+                // or not anyone was typing. min-h-11 keeps the tap target at
+                // 44px while it is empty.
+                className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[2px] border border-input-border bg-canvas px-3 py-3 text-sm text-text placeholder:text-text-3"
+              />
+              <button
+                type="submit"
+                disabled={sending || !body.trim()}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+              >
+                {sending ? "Sending…" : "Send"}
+              </button>
+            </div>
+            {/* Only once it is close. A permanent "487 left" under a 500
+                character limit is a line of chrome earning nothing on a phone;
+                the number matters when it is nearly spent. */}
+            {remaining <= 100 && (
+              <span className={`self-end text-[11px] ${remaining < 40 ? "text-orange" : "text-text-3"}`}>
+                {remaining} left
+              </span>
+            )}
           </form>
         )}
       </div>
