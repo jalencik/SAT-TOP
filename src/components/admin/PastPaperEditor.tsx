@@ -53,9 +53,22 @@ function ConfirmDelete({
     );
   }
 
+  // w-full, and every caller's row is flex-wrap, so the armed state drops onto
+  // a line of its own instead of trying to fit beside what is already there.
+  //
+  // It did not, at first, and that was the dangerous version: inline inside a
+  // shrink-0 span, the confirmation overflowed a 360px row by roughly 60px -
+  // and AppShellClient wraps the app in overflow-hidden, so the overflow is
+  // CLIPPED, not scrollable. The element pushed off the edge is the last one:
+  // "Keep". A confirmation whose cancel button is unreachable on a phone is
+  // worse than no confirmation at all.
+  //
+  // text-sm text-text, not text-xs text-text-2, for the same reason WordCard's
+  // equivalent does: this sentence names the thing about to be destroyed and
+  // is the one thing here that must actually be read.
   return (
-    <span className="inline-flex flex-wrap items-center justify-end gap-2">
-      <span className="text-xs text-text-2">{confirm}</span>
+    <span className="flex w-full flex-wrap items-center justify-end gap-2">
+      <span className="mr-auto text-sm text-text">{confirm}</span>
       <button
         type="button"
         disabled={disabled}
@@ -237,7 +250,7 @@ function PaperCard({ paper }: { paper: AdminPastPaper }) {
           <AddSectionForm pastPaperId={paper.id} />
 
           {paper.sections.length === 0 && (
-            <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-text-3">No sections yet - this sitting can be deleted.</p>
               <ConfirmDelete
                 label="Delete sitting"
@@ -382,7 +395,7 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
           )}
 
           {section.questions.length === 0 && !addingQuestion && (
-            <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-text-3">No questions yet - this section can be deleted.</p>
               <ConfirmDelete
                 label="Delete section"
@@ -435,13 +448,13 @@ function QuestionRow({
   }
 
   return (
-    <li className="flex items-center justify-between gap-3 border-b border-divider py-2 text-sm last:border-b-0">
+    <li className="flex flex-wrap items-center justify-between gap-3 border-b border-divider py-2 text-sm last:border-b-0">
       <span className="min-w-0 flex-1 truncate text-text-2">
         <span className="mr-2 text-text-3">Q{question.position}</span>
         <span dangerouslySetInnerHTML={{ __html: question.stemHtml.replace(/<[^>]+>/g, " ").slice(0, 90) }} />
       </span>
       <span className="shrink-0 text-xs text-text-3">Ans: {question.correctAnswer}</span>
-      <span className="flex shrink-0 gap-2">
+      <span className="flex min-w-0 flex-wrap justify-end gap-2">
         <button
           type="button"
           onClick={() => setEditing(true)}

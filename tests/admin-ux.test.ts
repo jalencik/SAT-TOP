@@ -221,3 +221,54 @@ describe("a wrong role is a refusal, not a system failure", () => {
     assert.doesNotMatch(guard, /return \{ ok: false/);
   });
 });
+
+describe("the confirmation fits on a phone, including its cancel button", () => {
+  // REGRESSION IN THE FIX ITSELF, found by a hostile mobile sweep of today's
+  // own changes. The first version rendered the armed state inline inside a
+  // shrink-0 flex span in a row that could not wrap. Computed at 360px the
+  // content came to roughly 380px against 336px available - and
+  // AppShellClient wraps the app in overflow-hidden precisely because
+  // overflow here is CLIPPED rather than scrollable. The element pushed off
+  // the edge is the last one in the row: "Keep".
+  //
+  // A confirmation whose cancel button cannot be reached on a phone is worse
+  // than no confirmation, because the only reachable option is the
+  // destructive one.
+  const editor = read("src/components/admin/PastPaperEditor.tsx");
+  // Bounded to the component, not to a fixed number of characters: a 3000-char
+  // window from ConfirmDelete runs past its closing brace into the FIELD
+  // constant, which also contains min-h-11 - so the touch-target count below
+  // was counting a text input.
+  const confirmDelete = editor.slice(
+    editor.indexOf("function ConfirmDelete("),
+    editor.indexOf("const FIELD =")
+  );
+
+  test("the armed state takes a line of its own", () => {
+    assert.match(confirmDelete, /className="flex w-full flex-wrap items-center justify-end gap-2"/);
+  });
+
+  test("every row that holds one can wrap", () => {
+    // w-full only drops to its own line if the parent is allowed to wrap.
+    // All three call sites, or the fix works nowhere.
+    assert.doesNotMatch(
+      editor,
+      /<span className="flex shrink-0 gap-2">/,
+      "the question row's action group must be able to shrink and wrap"
+    );
+    const wrapRows = (editor.match(/flex flex-wrap items-center justify-between gap-3/g) ?? []).length;
+    assert.ok(wrapRows >= 2, `expected the two can-be-deleted rows to wrap, found ${wrapRows}`);
+    assert.match(editor, /<li className="flex flex-wrap items-center justify-between gap-3/);
+  });
+
+  test("the sentence naming what dies is full size and full contrast", () => {
+    // It was text-xs text-text-2 - 12px, dimmed - for the one sentence that
+    // has to be read before an irreversible tap. WordCard's equivalent, which
+    // this is modelled on, uses text-sm text-text.
+    assert.match(confirmDelete, /className="mr-auto text-sm text-text">\{confirm\}/);
+  });
+
+  test("both buttons in the armed state are real touch targets", () => {
+    assert.equal((confirmDelete.match(/min-h-11/g) ?? []).length, 2);
+  });
+});
