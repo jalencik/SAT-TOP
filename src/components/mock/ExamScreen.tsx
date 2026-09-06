@@ -1356,23 +1356,28 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           </div>
         </div>
 
-        {timerVisible ? (
-          // Remounted whenever the server hands back a new expiry, which is how
-          // the countdown re-anchors after a refresh, a resync or a new module.
-          <Countdown
-            key={state.expiresAtMs ?? "none"}
-            remainingAtLoadMs={remainingAtLoadMs}
-            onHide={() => setTimerVisible(false)}
-            onExpire={finishModule}
-          />
-        ) : (
-          <button
-            onClick={() => setTimerVisible(true)}
-            className="min-h-11 shrink-0 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
-          >
-            Show timer
-          </button>
-        )}
+        {/* ALWAYS MOUNTED, even when the student has hidden the timer.
+            This used to be a ternary that swapped Countdown out for a "Show
+            timer" button - and Countdown owns the only client-side expiry
+            watch, so hiding the timer unmounted the one thing that submits a
+            module when the clock reaches zero. A student who found the
+            countdown stressful and turned it off - exactly the student least
+            likely to be watching the time - could sit past the end of their
+            module with the screen still accepting answers.
+            The server is the backstop and does close the module, but only on
+            the next read: reconcile() runs inside the 60-second poll, so the
+            screen could stay wrong for up to a minute. The clock should not
+            depend on whether it is being looked at.
+            Remounted whenever the server hands back a new expiry, which is how
+            the countdown re-anchors after a refresh, a resync or a new module. */}
+        <Countdown
+          key={state.expiresAtMs ?? "none"}
+          remainingAtLoadMs={remainingAtLoadMs}
+          visible={timerVisible}
+          onHide={() => setTimerVisible(false)}
+          onShow={() => setTimerVisible(true)}
+          onExpire={finishModule}
+        />
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
           {mathTools && (
@@ -1775,11 +1780,18 @@ function ToolButton({
 // countdown).
 function Countdown({
   remainingAtLoadMs,
+  visible,
   onHide,
+  onShow,
   onExpire,
 }: {
   remainingAtLoadMs: number | null;
+  // Whether to DRAW the clock. Never whether to RUN it: the expiry watch below
+  // runs either way, which is the whole point of this prop existing rather
+  // than the caller swapping this component out for a button.
+  visible: boolean;
   onHide: () => void;
+  onShow: () => void;
   onExpire: () => void;
 }) {
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -1811,16 +1823,29 @@ function Countdown({
   if (remainingAtLoadMs === null) return null;
   const remaining = Math.max(0, remainingAtLoadMs - elapsedMs);
 
+  // Hidden: draw the way back, but the interval above keeps running and will
+  // still fire onExpire at zero.
+  if (!visible) {
+    return (
+      <button
+        onClick={onShow}
+        className="min-h-11 shrink-0 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
+      >
+        Show timer
+      </button>
+    );
+  }
+
   return (
     <button
       onClick={onHide}
       title="Hide the timer"
-            // NOT role="timer". This control HIDES the timer; announcing it as a
-            // timer told a screen-reader student the clock was a readout and gave
-            // them no hint it could be pressed, so the one control that removes a
-            // stressful countdown was invisible to the students most likely to
-            // want it. ExamTimer.tsx keeps the timer role on the readout itself.
-            aria-label={`Hide the timer, ${formatClock(remaining)} remaining`}
+      // NOT role="timer". This control HIDES the timer; announcing it as a
+      // timer told a screen-reader student the clock was a readout and gave no
+      // hint it could be pressed, so the one control that removes a stressful
+      // countdown was invisible to the students most likely to want it.
+      // ExamTimer.tsx keeps the timer role on the readout itself.
+      aria-label={`Hide the timer, ${formatClock(remaining)} remaining`}
       className={`flex min-h-11 shrink-0 items-center gap-1.5 font-heading text-lg tabular-nums ${
         remaining <= LOW_TIME_MS ? "text-red" : "text-text"
       }`}

@@ -72,9 +72,24 @@ export async function listAccounts(options?: { page?: number; query?: string }):
     .range(from, from + ACCOUNTS_PAGE_SIZE - 1);
   if (query) {
     // The search term is interpolated into a PostgREST filter string, so the
-    // characters that have meaning there (and the LIKE wildcards) are
-    // removed rather than escaped - a name search never needs them.
-    const safe = query.replace(/[%_,().\\]/g, " ").replace(/\s+/g, " ").trim();
+    // characters that actually have meaning there are removed. The set used to
+    // include `.` and `_`, which is what stopped this box finding anybody by
+    // email - and email is the only thing that reliably identifies a student,
+    // because 9 of 24 profiles have no name at all.
+    //
+    // Searching "aziz.karimov@gmail.com" became "aziz karimov gmail com" and
+    // matched nothing. So the one search on the accounts screen could not find
+    // the one field every account definitely has.
+    //
+    // Why each is safe to keep:
+    //   .  PostgREST splits `column.operator.value` on the FIRST two dots only,
+    //      so any dot inside the value is ordinary text.
+    //   _  is a single-character LIKE wildcard, so it matches slightly more
+    //      than typed - including the literal underscore. For a staff search
+    //      box that is a wider net, not a wrong one.
+    // What still goes: % (multi-character wildcard), , ( ) which end or nest
+    // the or=(...) list, and the backslash.
+    const safe = query.replace(/[%,()\\]/g, " ").replace(/\s+/g, " ").trim();
     if (safe) request = request.or(`email.ilike.%${safe}%,name.ilike.%${safe}%`);
   }
   const { data, error, count } = await request;

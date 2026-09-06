@@ -143,7 +143,22 @@ export async function syncCurrentProfile(): Promise<Profile> {
   }
 
   const email = user.primaryEmailAddress?.emailAddress ?? "";
-  const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || null;
+  // A stored name survives a Clerk profile that has none - the same rule the
+  // role uses directly below, and for the same reason.
+  //
+  // This upsert runs on a schedule, so whatever it writes is the last word
+  // within a few hours. A student who signed up with Google but has no
+  // first/last name on their Clerk profile produces null here, and null was
+  // being written straight over whatever a mentor had typed into the admin
+  // accounts table. The correction survived exactly until the next sync and
+  // then silently reverted, with nothing to show a staff member why - so the
+  // obvious conclusion is that the admin panel does not save, and the obvious
+  // response is to type it again.
+  //
+  // Clerk still wins whenever Clerk actually knows the name; it just no longer
+  // wins by knowing nothing.
+  const name =
+    [user.firstName, user.lastName].filter(Boolean).join(" ") || stored?.name || null;
   const avatarUrl = user.imageUrl ?? null;
 
   // The role a returning user already holds wins, always - that is how the

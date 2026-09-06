@@ -32,10 +32,14 @@ export function CourseQuiz({
       try {
         const graded = await gradeQuizAttempt(quizId, answers);
         setResult(graded);
-      } catch (e) {
-        setError(
-          e instanceof Error ? e.message : "Couldn't submit the quiz. Check your connection and try again."
-        );
+      } catch {
+        // NOT e.message. React strips the message off anything a server action
+        // throws in a production build, so `e.message` here was never the
+        // sentence gradeQuizAttempt wrote - it was "Minified React error #xxx",
+        // and the honest fallback beside it was the branch that never ran.
+        // Showing a student an error code tells them nothing and makes the
+        // quiz look broken rather than the connection.
+        setError("Couldn't submit the quiz. Check your connection and try again.");
       }
     });
   }

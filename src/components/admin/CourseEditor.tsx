@@ -529,6 +529,12 @@ function QuizEditor({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [addingQuestion, setAddingQuestion] = useState(false);
+  // "Delete quiz" ran on a single tap. deleteQuiz cascades - the quiz's
+  // questions and their answer keys go with it (see the ON DELETE CASCADE in
+  // 20260809110000_create_course_quiz_tables.sql) - so one mis-tap destroyed
+  // work that has to be retyped question by question, with no undo and no
+  // warning. MockEditor already has this two-step; this is the same one.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   if (!quiz) {
     return (
@@ -584,23 +590,47 @@ function QuizEditor({
     <div className="mt-4 border-t border-divider pt-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-text-2">Quiz — {quiz.title}</p>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() =>
-            startTransition(async () => {
-              setError(null);
-              try {
-                await deleteQuiz(quiz.id);
-              } catch (err) {
-                setError(err instanceof Error ? err.message : "Could not delete quiz.");
+        {confirmingDelete ? (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-text-2">
+              Delete this quiz and all {questions.length} question
+              {questions.length === 1 ? "" : "s"}?
+            </span>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  setError(null);
+                  try {
+                    await deleteQuiz(quiz.id);
+                  } catch {
+                    setError("Could not delete quiz. Check your connection and try again.");
+                  }
+                })
               }
-            })
-          }
-          className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
-        >
-          Delete quiz
-        </button>
+              className="min-h-11 rounded-[2px] border border-red px-3 text-xs text-red"
+            >
+              {pending ? "Deleting…" : "Delete"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(false)}
+              className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setConfirmingDelete(true)}
+            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+          >
+            Delete quiz
+          </button>
+        )}
       </div>
 
       {questions.length === 0 ? (
