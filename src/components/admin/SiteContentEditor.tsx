@@ -6,7 +6,7 @@ import {
   saveResultsSection,
   saveCoursesSection,
 } from "@/lib/site-content-admin";
-import { formatUzs } from "@/lib/site-content-format";
+import { formatUzs, isSafePhotoUrl } from "@/lib/site-content-format";
 import type {
   Course,
   CoursesSection,
@@ -62,22 +62,11 @@ function replaceAt<T>(items: T[], index: number, patch: Partial<T>): T[] {
   return items.map((item, i) => (i === index ? { ...item, ...patch } : item));
 }
 
-// Mirrors next.config.ts's images.remotePatterns. The Photo field below is a
-// free-text URL with no other check on it, and next/image throws - taking
-// down the WHOLE landing page render, not just this card, since there is no
-// error boundary anywhere in src/app - the instant it is asked to render a
-// src on a host that is not in this list. A relative /teachers/... path is
-// always safe; a full link only survives if its host is one of these two.
-const ALLOWED_PHOTO_HOSTS = ["img.clerk.com", "oppisobicgggxeyhmfym.supabase.co"];
-
-function isSafePhotoUrl(url: string): boolean {
-  if (url === "" || url.startsWith("/")) return true;
-  try {
-    return ALLOWED_PHOTO_HOSTS.includes(new URL(url).hostname);
-  } catch {
-    return false;
-  }
-}
+// ALLOWED_PHOTO_HOSTS and isSafePhotoUrl now live in site-content-format.ts,
+// so the editor and parseTeachers enforce one list rather than two copies of
+// it. The editor half refuses the save; the parseTeachers half drops an
+// unrenderable URL on the way out of the database, which is what actually
+// keeps the landing page up.
 
 // Features is deliberately not editable here - "admins should not touch
 // features section, features should stay inherent in the website" (the
@@ -104,13 +93,30 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
     setSection({ ...section, items: next });
   }
 
+  // A photo URL next/image cannot render used to be a hint and nothing more:
+  // an 11px red line appeared beside the field and the Save button stayed
+  // fully enabled. Saving one took the whole landing page down for every
+  // visitor, with no error the owner could read.
+  //
+  // parseTeachers now drops such a URL on the way out of the database, so the
+  // page survives either way. This half exists so the owner is told BEFORE he
+  // saves, by name, rather than quietly losing the photo he just pasted.
+  const badPhoto = items.find((t) => !isSafePhotoUrl(t.photoUrl));
+
   return (
     <SectionShell
       title="Teachers"
       description="The Meet our teachers cards. Photos live at /teachers/… in the site files, or paste a full image link."
-      status={status}
+      status={
+        badPhoto
+          ? `${badPhoto.name || "This teacher"}'s photo link is not one this site can display, so it has not been saved. Upload the photo to the site files and use its /teachers/… path instead.`
+          : status
+      }
       pending={pending}
-      onSave={() => run(section)}
+      onSave={() => {
+        if (badPhoto) return;
+        run(section);
+      }}
       addLabel="Add a teacher"
       onAdd={() =>
         setItems([

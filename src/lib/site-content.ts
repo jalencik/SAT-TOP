@@ -11,6 +11,7 @@
 // section or throwing a 500.
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isSafePhotoUrl } from "@/lib/site-content-format";
 
 export type Teacher = {
   id: string;
@@ -510,7 +511,18 @@ function parseTeachers(data: unknown): TeachersSection {
           name,
           role: str(row.role, ""),
           scoreLabel: str(row.scoreLabel, ""),
-          photoUrl: str(row.photoUrl, ""),
+          // Dropped to "" unless next/image can actually render it. This is
+          // the half of the check that protects the page: next/image THROWS on
+          // a host outside images.remotePatterns, and with no error boundary
+          // anywhere in src/app that takes down the WHOLE landing page render
+          // for every visitor - not just the one teacher card. Teachers.tsx
+          // already skips the <Image> entirely when this is "", so a rejected
+          // URL costs one photo instead of the site.
+          //
+          // Enforced here, on the way OUT of the database, rather than only in
+          // the editor, so it also holds for a row written before this check
+          // existed or edited by hand in Supabase.
+          photoUrl: isSafePhotoUrl(str(row.photoUrl, "")) ? str(row.photoUrl, "") : "",
           blurb: str(row.blurb, ""),
           highlight: str(row.highlight, ""),
         };
