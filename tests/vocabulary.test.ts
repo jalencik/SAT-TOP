@@ -151,3 +151,84 @@ describe('"Never show again" does not destroy the word', () => {
     assert.match(vocab, /export async function deleteWordForever/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// One active card per word, per student (2026-09-06).
+//
+// FOUND IN PRODUCTION, NOT IN REVIEW. On the live database:
+//
+//   "lucid"     x3 for one student, created 17:02:36.797, :37.934, :39.534
+//   "ephemeral" x6 for another,     created 19:13:16.856 through :21.336
+//
+// 7 of the 23 active rows in the entire table were duplicates. All three add
+// paths did a read-then-write with nothing behind them, so two taps that land
+// inside one round trip both read "not there" and both insert.
+//
+// Two things broke. The student's practice history split across the copies -
+// that first student rated one copy "hard" and another "medium", so the word
+// kept coming back and the ratings never stuck. And findActiveWordId ended in
+// .maybeSingle(), which PostgREST answers with an ERROR when the filter
+// matches two rows, so from the second duplicate on, that word could never be
+// added, found or collected again. Ever.
+
+describe("a word cannot become two cards", () => {
+  test("findActiveWordId cannot throw just because a duplicate exists", () => {
+    const fn = vocab.slice(
+      vocab.indexOf("async function findActiveWordId"),
+      vocab.indexOf("export type InsertOutcome")
+    );
+    // The bug in one line. .maybeSingle() is an error, not an empty result,
+    // when two rows match - so the one function every add path calls first
+    // threw for exactly the students who already had the problem.
+    assert.doesNotMatch(
+      fn,
+      /maybeSingle/,
+      "maybeSingle() errors on multiple rows; this read must survive a duplicate"
+    );
+    assert.match(fn, /\.limit\(/, "the read must be a bounded list, not a single-row demand");
+  });
+
+  test("the insert treats a lost race as a duplicate, not as an error", () => {
+    const fn = vocab.slice(vocab.indexOf("async function insertWord"), vocab.indexOf("export async function quickAddWord"));
+    // This is the line that actually stops the double-tap. The read above it
+    // cannot: both requests read before either commits.
+    assert.match(fn, /23505/, "the unique_violation from the index must be handled");
+    assert.match(
+      fn,
+      /return "duplicate"/,
+      "losing the race is not an error to show a student - they asked for the word to be saved, and it is"
+    );
+  });
+
+  test("renaming onto an existing word answers, instead of throwing", () => {
+    const fn = vocab.slice(vocab.indexOf("export async function updateWord"), vocab.indexOf("export type DifficultyFilter"));
+    assert.match(fn, /23505/);
+    assert.match(fn, /status: "duplicate"/);
+    // A thrown server action reaches the browser as React's masked digest, so
+    // the form must never print the thrown message as if it were a sentence.
+    const wordCard = read("src/components/vocabulary/WordCard.tsx");
+    assert.doesNotMatch(
+      wordCard.slice(wordCard.indexOf("updateWord(formData)")),
+      /e instanceof Error \? e\.message/,
+      "a thrown server action has no readable message in production"
+    );
+  });
+
+  test("the database is what actually enforces it", () => {
+    const migration = read(
+      "supabase/migrations/20260906230000_one_active_vocabulary_word_per_student.sql"
+    );
+    assert.match(migration, /create unique index/i);
+    assert.match(migration, /\(user_id, lower\(word\)\)/i, "case-insensitive, as the app always meant");
+    assert.match(
+      migration,
+      /where status = 'active'/i,
+      "partial - archiving is how a word is removed, so an archived copy must not block re-adding it"
+    );
+    // The index cannot be created while duplicates exist, so the migration has
+    // to resolve the live ones. Archiving, never deleting: the rows and their
+    // vocabulary_progress history survive and the choice stays reversible.
+    assert.match(migration, /set status = 'archived'/i);
+    assert.doesNotMatch(migration, /delete from public\.vocabulary_words/i);
+  });
+});

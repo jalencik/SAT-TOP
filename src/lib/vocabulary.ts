@@ -7,6 +7,7 @@ import { lookupWord, type DictionaryEntry } from "@/lib/dictionary";
 import { suggestSpelling } from "@/lib/datamuse";
 import { groqChat } from "@/lib/groq";
 import { consumeAiBudget, logAiRefusal } from "@/lib/ai-budget";
+import { isSameWord, likePatternForWord } from "@/lib/vocabulary-identity";
 
 const VOCAB_PATHS = [
   "/app/vocabulary",
@@ -57,17 +58,40 @@ function mapWordRow(row: WordRow): VocabularyWord {
 // a student adding "Ubiquitous" after already saving "ubiquitous" should get
 // their existing card back, not a second one that silently splits its
 // practice history in two.
+//
+// This used to end in .maybeSingle(), and that was the single most damaging
+// line in the file. PostgREST answers .maybeSingle() with an ERROR (PGRST116)
+// when the filter matches more than one row, so the moment a student had two
+// copies of a word - which the missing unique index let happen, and which had
+// already happened to two students on the live database - every add, every
+// Bank "already saved?" check and every mid-practice collect of that word
+// threw. Permanently. On that word. With nothing they could do about it.
+//
+// So the rows come back as a LIST and the decision is made here. A student
+// carrying a duplicate from before the constraint landed gets their card back
+// instead of a wall.
+//
+// ilike is also a PATTERN match, where % and _ are wildcards - a word
+// containing one would quietly match rows it is not. The pattern is escaped
+// and then the match is confirmed in JS: the database filter narrows the
+// search, the comparison decides. If the escape ever fails to narrow
+// correctly this returns null and the unique index catches the insert, which
+// is the right way round - the constraint is authoritative and this is the
+// nicer answer, never the only guard.
 async function findActiveWordId(userId: string, word: string): Promise<string | null> {
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("vocabulary_words")
-    .select("id")
+    .select("id, word")
     .eq("user_id", userId)
     .eq("status", "active")
-    .ilike("word", word)
-    .maybeSingle();
+    .ilike("word", likePatternForWord(word))
+    .order("created_at")
+    .limit(20);
   if (error) throw error;
-  return data?.id ?? null;
+
+  const rows = (data ?? []) as { id: string; word: string }[];
+  return rows.find((row) => isSameWord(row.word, word))?.id ?? null;
 }
 
 export type InsertOutcome = "added" | "duplicate";
@@ -97,7 +121,11 @@ async function insertWord(
 ): Promise<InsertOutcome> {
   // Capped before the duplicate check, not after, so the row that gets looked
   // up is the same string that gets stored.
-  const word = fields.word.slice(0, MAX_STORED_WORD_CHARS);
+  // Trimmed here as well as capped, because this is the one place all three
+  // add paths pass through and the unique index is on lower(word): a stored
+  // leading space would make " lucid" and "lucid" two different words to the
+  // database and the same word to the student.
+  const word = fields.word.trim().slice(0, MAX_STORED_WORD_CHARS).trim();
   const definition = fields.definition.slice(0, MAX_STORED_DEFINITION_CHARS);
   const example = fields.example?.slice(0, MAX_STORED_EXAMPLE_CHARS) ?? null;
 
@@ -111,7 +139,19 @@ async function insertWord(
     definition,
     example,
   });
-  if (error) throw error;
+  if (error) {
+    // 23505 is unique_violation, and here it means the partial unique index
+    // from 20260906230000 refused a second active card for this word.
+    //
+    // THIS is the line that actually stops the double-tap, not the read
+    // above. Two taps inside one round trip both read "not there" and both
+    // arrive here; the index lets exactly one through. Losing that race is
+    // not an error to show a student - they asked for the word to be in their
+    // library and it is - so it returns the same "duplicate" the read would
+    // have given, and the two paths become indistinguishable from outside.
+    if (error.code === "23505") return "duplicate";
+    throw error;
+  }
 
   revalidateVocabPaths();
   return "added";
@@ -280,13 +320,22 @@ export async function searchDictionary(word: string): Promise<BankResult> {
 
 // The other half of quickAddWord: a word collected mid-practice arrives with a
 // blank definition, and without this there was no way to ever fill it in.
-export async function updateWord(formData: FormData): Promise<void> {
+// Renaming is the second way two cards can end up being the same word: a
+// student with "lucid" and "lucent" who fixes a typo on the second one lands
+// on a word they already have. The unique index refuses that, and an
+// unhandled refusal here would reach them as a thrown server action - which
+// in production is not a message, it is React's masked "an error occurred"
+// digest. So this returns an outcome instead of throwing, and the form says
+// what happened in words a 14-year-old can act on.
+export type UpdateWordResult = { status: "saved" } | { status: "duplicate"; word: string };
+
+export async function updateWord(formData: FormData): Promise<UpdateWordResult> {
   const userId = await getCurrentUserId();
   const id = String(formData.get("id") ?? "");
   const word = String(formData.get("word") ?? "").trim();
   const definition = String(formData.get("definition") ?? "").trim();
   const example = String(formData.get("example") ?? "").trim();
-  if (!id || !word) return;
+  if (!id || !word) return { status: "saved" };
 
   const supabase = createServerSupabaseClient();
   // Scoped to the signed-in student: an id from someone else's library
@@ -296,9 +345,13 @@ export async function updateWord(formData: FormData): Promise<void> {
     .update({ word, definition, example: example || null })
     .eq("id", id)
     .eq("user_id", userId);
-  if (error) throw error;
+  if (error) {
+    if (error.code === "23505") return { status: "duplicate", word };
+    throw error;
+  }
 
   revalidateVocabPaths();
+  return { status: "saved" };
 }
 
 // "unrated" covers a word that hasn't been through Flashcards or Activate

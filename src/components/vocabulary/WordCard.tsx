@@ -32,11 +32,24 @@ export function WordCard({ word }: { word: VocabularyWord }) {
         <form
           action={(formData) =>
             startTransition(async () => {
+              setError(null);
               try {
-                await updateWord(formData);
+                const result = await updateWord(formData);
+                // Renaming a word onto one the student already has is refused
+                // by the database (the partial unique index added in
+                // 20260906230000), not by this form. Say so in a sentence and
+                // keep the editor open with their text still in it, rather
+                // than closing on a failure or throwing.
+                if (result.status === "duplicate") {
+                  setError(`You already have "${result.word}" in your words.`);
+                  return;
+                }
                 setEditing(false);
-              } catch (e) {
-                setError(e instanceof Error ? e.message : "Could not save this word.");
+              } catch {
+                // Deliberately not the thrown message: a server action that
+                // throws reaches the browser as React's masked digest, so
+                // e.message here is framework noise, never a sentence.
+                setError("Could not save this word. Check your connection and try again.");
               }
             })
           }
