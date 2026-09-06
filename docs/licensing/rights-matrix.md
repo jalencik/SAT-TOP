@@ -175,10 +175,54 @@ would change that answer.
 
 | # | Question | Who can answer | Status |
 |---|---|---|---|
-| 1 | Does a written permission covering **public display** of the questions *and* rationales exist? | **Owner only** | **Open.** Blocks any public question page, permanently, until produced |
+| 1 | Does a written permission covering **public display** of the questions *and* rationales exist? | **Owner only** | **Open.** A request was sent and never answered — see §7a. Blocks any public question page, permanently, until a GRANT is produced |
 | 2 | If consent exists, what exactly does it cover — use, display, or redistribution? | Owner + the document | Open |
 | 3 | Do Desmos' current terms permit this use? (`DesmosCalculator.tsx`) | Desmos — their terms page is client-rendered; email them | Open, low urgency |
 | 4 | Are the 23 vocabulary definitions cleared for display? | Owner | Open, low volume |
+
+### 7a. A permission request was sent, and has not been answered
+
+**Established 2026-09-06 from a screenshot of the sent message.**
+
+On **Sunday 21 June 2026, 14:52**, the owner emailed College Board's
+`permissions` address from `jaloliddin2009applicant@gmail.com`, subject
+*"Permission to extend College Board organization's reach and to integrate
+resources to our non-profit platform"*. The operative sentence:
+
+> "I will kindly ask the college board to give me permission to use its
+> resources, specifically related to SAT, on my platform and channel"
+
+**What this establishes, and it is worth something:**
+
+- A dated, written, specific request exists, naming the intended use.
+- It shows good faith, and that the owner understood permission was needed
+  rather than assuming it. In a dispute this is the difference between
+  innocent and wilful infringement, and that distinction drives the damages
+  range. It is real, and it is worth keeping.
+- It gives a named contact and a thread to follow up on.
+
+**What it does NOT establish:**
+
+- **Permission.** No response is on record. Eleven weeks passed between the
+  request and this entry. Silence is not consent in copyright: an unanswered
+  request grants nothing, and a rights-holder is under no obligation to reply.
+- It does not narrow what would be permitted even if granted. The request asks
+  for "resources, specifically related to SAT" — which does not distinguish
+  the free published materials (practice tests, Khan Academy links, official
+  guidance) from Question Bank items and their rationales, which is precisely
+  the distinction that matters here.
+
+**So the containment posture does not change.** Questions and rationales stay
+behind sign-in, one at a time, with no bulk route. That was already the correct
+posture for an unanswered request, and it remains the correct posture until a
+grant exists.
+
+**What would change it:** a reply from College Board granting the use. If one
+arrives — or if one already exists in that thread and simply has not been
+produced here — it belongs in this document verbatim, and item 1 above should
+be re-decided against its actual wording rather than its gist.
+
+---
 
 **Item 1 is the only one that gates anything.** Everything else in this product
 ships without it — which is the whole point of the containment design.

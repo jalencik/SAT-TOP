@@ -23,7 +23,9 @@ differently, and item R-01 is the reason to ask one.
 ## R-01 — The question bank has no established right to be used
 
 **Severity: HIGH · Status: Open — owner (mitigated in effect, unresolved in
-principle)**
+principle). A permission request was sent 2026-06-21 and remains unanswered
+after eleven weeks; see rights-matrix.md §7a. That improves the good-faith
+position and changes nothing about the right.**
 
 3,287 questions and 3,287 rationales carry College Board Question Bank field
 names. No permission document has ever been produced. Three inconsistent
@@ -41,9 +43,16 @@ SAT materials are not available for commercial license.
 - The database is closed in two independent layers (see R-02).
 - SAT TOP's own Terms forbid users from redistributing the questions.
 - A DMCA process exists at `/dmca` with a monitored inbox (R-06).
+- A written permission request was sent to College Board's `permissions`
+  address on 2026-06-21, naming the intended use. It has not been answered.
+  Kept because it evidences good faith, which is what separates innocent from
+  wilful infringement if this is ever tested — not because it grants anything.
 
 **What has NOT been done, and cannot be.** Establish the right. That requires a
-document only the owner can produce.
+document only the owner can produce — and specifically a GRANT, not a request.
+An unanswered request is not a licence, however reasonably it was made, and
+treating it as one is the single most likely way this risk turns into an actual
+problem.
 
 **What would make this worse — do none of these:**
 
