@@ -922,8 +922,11 @@ export async function startOrResumeSession(mockId: string): Promise<string> {
       .eq("user_id", userId)
       .eq("mock_id", mockId)
       .eq("status", "in_progress")
-      // Ordering by id is arbitrary but deterministic: if two tabs ever manage
-      // to create a session at the same instant, both settle on the same one.
+      // There can only be one, since 20260906240000 added a partial unique
+      // index on (user_id, mock_id) where status = 'in_progress'. The ordering
+      // stays as a tiebreak of last resort: it costs nothing, and it means
+      // this read still behaves deterministically rather than arbitrarily if
+      // that index is ever dropped.
       .order("id")
       .limit(1),
     // !inner joins through to the mock so an UNPUBLISHED one cannot be
@@ -983,12 +986,44 @@ export async function startOrResumeSession(mockId: string): Promise<string> {
     .insert({ user_id: userId, mock_id: mockId, current_module_id: firstModuleId, status: "in_progress" })
     .select("id")
     .single();
-  if (createErr) throw createErr;
-  const sessionId = (created as { id: string }).id;
 
+  let sessionId: string;
+  if (createErr) {
+    // 23505 is the partial unique index from 20260906240000 refusing a SECOND
+    // live attempt at this mock. That is not a failure to report: the other
+    // request created the session this one was about to create, so read it
+    // back and hand it over. Both taps then land on one attempt, which is the
+    // entire point - the read at the top of this function cannot achieve it,
+    // because neither request has committed when the other reads.
+    if (createErr.code !== "23505") throw createErr;
+    const { data: winner, error: winnerErr } = await supabase
+      .from("mock_sessions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("mock_id", mockId)
+      .eq("status", "in_progress")
+      .limit(1);
+    if (winnerErr) throw winnerErr;
+    const winnerId = (winner?.[0] as { id: string } | undefined)?.id;
+    // No winner means the constraint fired for a reason this code does not
+    // understand. Do not invent a session; surface the original error.
+    if (!winnerId) throw createErr;
+    sessionId = winnerId;
+  } else {
+    sessionId = (created as { id: string }).id;
+  }
+
+  // An ignore-duplicates upsert rather than a plain insert, because both taps
+  // reach this line: the one that lost the race above is now holding the
+  // winner's session id, and the winner may not have written seq 1 yet.
+  // Whichever order they land in, the session ends with exactly one first
+  // module instead of a duplicate-key error thrown at whoever came second.
   const { error: seqErr } = await supabase
     .from("mock_session_modules")
-    .insert({ session_id: sessionId, mock_module_id: firstModuleId, seq: 1 });
+    .upsert(
+      { session_id: sessionId, mock_module_id: firstModuleId, seq: 1 },
+      { onConflict: "session_id,seq", ignoreDuplicates: true }
+    );
   if (seqErr) throw seqErr;
 
   return sessionId;

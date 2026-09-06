@@ -182,3 +182,109 @@ describe("error frames", () => {
     assert.match(code, /#2450C7/i);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Leaving a question must not un-answer it (2026-09-06).
+//
+// Two defects, one cause: Next has never been gated on having pressed Check,
+// and both the submit and the tally lived only inside handleCheck.
+//
+//   1. A typed grid-in answer was NEVER SENT. handleCheck is the only place
+//      that submitted an SPR value, so a student who typed 3/4 and tapped
+//      Next had it wiped by goTo and no question_attempts row was ever
+//      written. Tapping an MCQ choice saves immediately, so the two question
+//      types disagreed about what counts as answering - and the one that lost
+//      the answer is the one with no tap to make.
+//
+//   2. An MCQ answer was SAVED BUT NOT COUNTED. handlePick wrote the attempt,
+//      but only handleCheck called recordResult, so a student who picked and
+//      moved on had the answer in the database and nowhere in the session
+//      tally. The summary undercounted, the navigator drew the question as
+//      unanswered, and recordCheckpoint wrote that undercount to the
+//      Performance page permanently.
+//
+// Gating Next would have been the wrong fix: coming back to a question later
+// is something students are meant to do. The answer is flushed on the way out
+// instead.
+
+describe("an answer survives tapping Next", () => {
+  const screen = readFileSync(
+    path.join(path.resolve(__dirname, ".."), "src/components/practice/QuestionScreen.tsx"),
+    "utf8"
+  );
+  // Sliced to the MATCHING closing brace, not to a fixed number of characters.
+  // A fixed window is how a source-text test quietly stops testing anything:
+  // 3000 characters from the start of goTo runs past its end and into
+  // handleAdvance, which also calls flushPendingAnswer - so "goTo flushes"
+  // would have passed with the call deleted from goTo entirely.
+  const fn = (name: string) => {
+    const at = screen.search(new RegExp(`(async )?function ${name}\\(`));
+    assert.notEqual(at, -1, `${name} not found`);
+    const open = screen.indexOf("{", at);
+    let depth = 0;
+    for (let i = open; i < screen.length; i += 1) {
+      if (screen[i] === "{") depth += 1;
+      else if (screen[i] === "}") {
+        depth -= 1;
+        if (depth === 0) return screen.slice(at, i + 1);
+      }
+    }
+    throw new Error(`${name} has no closing brace`);
+  };
+
+  test("each function body stops where the function does", () => {
+    // Guards the guard. If this ever fails, every assertion below is reading
+    // some other function's code and proving nothing about its own.
+    assert.doesNotMatch(fn("goTo"), /function handleAdvance/);
+    assert.doesNotMatch(fn("flushPendingAnswer"), /function goTo/);
+    assert.doesNotMatch(fn("handleAdvance"), /function handleRestart/);
+  });
+
+  test("navigating away flushes whatever the student had entered", () => {
+    // Delete this one line and a grid-in answer is silently discarded again.
+    assert.match(
+      fn("goTo"),
+      /flushPendingAnswer\(\)/,
+      "goTo backs Next, Previous and the question navigator - all three lose the answer without this"
+    );
+  });
+
+  test("the grid-in path actually submits, not just records", () => {
+    const flush = fn("flushPendingAnswer");
+    assert.match(flush, /questionType === "spr"/);
+    assert.match(
+      flush,
+      /submitSequenced\(q\.id, value\)/,
+      "an SPR answer has never been written anywhere else; recording it locally would fix the tally and still lose the answer"
+    );
+    // A failed write must say so rather than let the student walk away
+    // believing it was stored - CLAUDE.md non-negotiable #5.
+    assert.match(flush, /setSaveFailed\(true\)/);
+  });
+
+  test("an already-answered question is not re-recorded", () => {
+    const flush = fn("flushPendingAnswer");
+    // A question opened from Mistakes or Saved loads with checked = true (see
+    // the bundle effect: setChecked(attempt.selectedChoice !== null)). Without
+    // this guard, merely scrolling through them would write results for
+    // attempts the student never touched in this session.
+    assert.match(flush, /if \(!q \|\| checked\) return null/);
+    // A choice the student crossed out themselves was never their answer.
+    assert.match(flush, /eliminated\.has\(pendingChoice\)/);
+  });
+
+  test("the last question makes it into the permanent checkpoint", () => {
+    const advance = fn("handleAdvance");
+    // Fire-and-forget here would race: recordCheckpoint writes the row the
+    // Performance page shows forever, and it reads the tally immediately.
+    assert.match(advance, /await flushPendingAnswer\(\)/);
+    // `results` in that closure is pre-flush state, so the row has to be
+    // merged in explicitly rather than read back out of state.
+    assert.match(advance, /const finalResults = flushed \? mergeResult\(results, flushed\) : results/);
+    assert.match(
+      advance,
+      /finalResults\.map\(\(r\) => \(\{ questionId: r\.questionId, correct: r\.correct \}\)\)/,
+      "the checkpoint must be written from the merged tally, not the stale one"
+    );
+  });
+});

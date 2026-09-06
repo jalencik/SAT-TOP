@@ -612,15 +612,85 @@ export function QuestionScreen({
 
   // One row per question. Re-answering after "Try again" replaces the earlier
   // row so the summary reflects where the student actually ended up.
+  function mergeResult(rows: SessionResult[], row: SessionResult): SessionResult[] {
+    const existing = rows.findIndex((r) => r.questionId === row.questionId);
+    if (existing === -1) return [...rows, row];
+    const next = [...rows];
+    next[existing] = row;
+    return next;
+  }
+
   function recordResult(q: QuestionData, correct: boolean) {
-    setResults((prev) => {
-      const row = { questionId: q.id, skill: q.skill, correct, seconds };
-      const existing = prev.findIndex((r) => r.questionId === q.id);
-      if (existing === -1) return [...prev, row];
-      const next = [...prev];
-      next[existing] = row;
-      return next;
-    });
+    setResults((prev) => mergeResult(prev, { questionId: q.id, skill: q.skill, correct, seconds }));
+  }
+
+  // LEAVING A QUESTION DOES NOT UN-ANSWER IT.
+  //
+  // Two ways a student's answer went missing on the way out of a question,
+  // both ending at the Next button, which has never been gated on having
+  // pressed Check - and should not be, because coming back to a question later
+  // is a legitimate thing to do.
+  //
+  // 1. A GRID-IN ANSWER WAS NEVER SENT AT ALL. handleCheck is the only place
+  //    that submits an SPR value, so a student who typed 3/4 and tapped Next
+  //    had it wiped by goTo below and no row was ever written to
+  //    question_attempts. Meanwhile tapping an MCQ choice saves immediately
+  //    (handlePick). So the two question types disagreed about what counts as
+  //    answering, and the type that silently lost the answer is the one where
+  //    there is no tap to make - a student types the number and moves on.
+  //    CLAUDE.md non-negotiable #5 says answers save the moment they are given;
+  //    typing a number and navigating away is giving one.
+  //
+  // 2. AN MCQ ANSWER WAS SAVED BUT NOT COUNTED. handlePick writes the attempt
+  //    to the server, but only handleCheck called recordResult - so a student
+  //    who picked and moved straight on had the answer in the database and
+  //    nowhere in this session's own tally. The summary undercounted, the
+  //    navigator drew the question as unanswered, and recordCheckpoint wrote
+  //    that undercount to the Performance page permanently. Two screens
+  //    disagreeing about the same answers.
+  //
+  // Returns the row it recorded so a caller that has to act on the tally in
+  // the same tick - handleAdvance's checkpoint write - does not have to wait
+  // for React state to catch up.
+  async function flushPendingAnswer(): Promise<SessionResult | null> {
+    const q = question;
+    // `checked` means handleCheck has already submitted and recorded this
+    // exact answer. It is also what a question loaded already-answered starts
+    // as (see the bundle effect above), so this is what stops a Mistakes
+    // review from re-recording an attempt the student has not touched.
+    if (!q || checked) return null;
+
+    if (q.questionType === "spr") {
+      const value = sprValue.trim();
+      if (!value) return null;
+      try {
+        const { isCorrect } = await submitSequenced(q.id, value);
+        const row = { questionId: q.id, skill: q.skill, correct: isCorrect, seconds };
+        setResults((prev) => mergeResult(prev, row));
+        return row;
+      } catch {
+        // Same honesty as handleCheck: say the save failed rather than let the
+        // student walk away believing an answer was stored.
+        setSaveFailed(true);
+        return null;
+      }
+    }
+
+    // Crossed out by the student themselves, so it was never their answer -
+    // mirrors handleCheck's own guard.
+    if (!pendingChoice || eliminated.has(pendingChoice)) return null;
+    // No submit here: handlePick already sent this one. What was missing is
+    // this session's record of it. This also covers the case where a student
+    // checked, saw "not quite", picked a different choice (which resets
+    // `checked`) and moved on - the newer verdict replaces the older row.
+    const row = {
+      questionId: q.id,
+      skill: q.skill,
+      correct: isAnswerCorrect("mcq", pendingChoice, q.correctAnswer),
+      seconds,
+    };
+    setResults((prev) => mergeResult(prev, row));
+    return row;
   }
 
   // Questions reached from Mistakes/Saved load already answered, which would
@@ -744,6 +814,12 @@ export function QuestionScreen({
 
   function goTo(newIndex: number) {
     if (newIndex < 0 || newIndex >= questionIds.length) return;
+    // Deliberately not awaited: navigation must not sit behind a round trip on
+    // a phone (the same reasoning as advanceSessionIndex at the end of this
+    // function). It is still ordered correctly - submitSequenced queues this
+    // write behind any earlier one, so the database ends up agreeing with the
+    // order the student actually answered in.
+    void flushPendingAnswer();
     setIndex(newIndex);
     setSeconds(0);
     setWrongChoices([]);
@@ -781,6 +857,14 @@ export function QuestionScreen({
     if (isLast) {
       if (finishingRef.current) return;
       finishingRef.current = true;
+      // AWAITED here, unlike in goTo. The checkpoint written below is the
+      // permanent record on the Performance page, so the last question's
+      // answer has to be in the tally before it is written - and `results` in
+      // this closure is the state as it was when this handler was created, so
+      // the row comes back from the flush rather than being read back out of
+      // state that has not re-rendered yet.
+      const flushed = await flushPendingAnswer();
+      const finalResults = flushed ? mergeResult(results, flushed) : results;
       // Closes the row out so the next Start or Continue does not have to
       // wait for it to be retired. Revisiting this run's own URL afterwards
       // (the browser's Back button, a reload) now lands on the section's
@@ -816,7 +900,7 @@ export function QuestionScreen({
           const saved = await recordCheckpoint(
             session.section,
             session.id,
-            results.map((r) => ({ questionId: r.questionId, correct: r.correct }))
+            finalResults.map((r) => ({ questionId: r.questionId, correct: r.correct }))
           );
           setCheckpointSaved(saved);
         } catch {

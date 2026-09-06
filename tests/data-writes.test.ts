@@ -177,3 +177,66 @@ describe("annotation upserts name the columns their unique index actually has", 
     });
   }
 });
+
+describe("two taps on Start cannot become two live mock attempts", () => {
+  // WHY THIS MATTERS MORE THAN A SPARE ROW. startOrResumeSession read "does
+  // this student already have a live attempt?" and inserted if not, with no
+  // constraint behind it. Two taps inside one round trip both read "no".
+  //
+  // The two halves of the app then disagreed about which attempt was real:
+  // startOrResumeSession took the lower uuid (.order("id")), while listMocks
+  // kept the last in_progress session it walked past. uuids are random, so
+  // those are two independent coin flips - a student could answer a whole
+  // module, press Start again from the mocks list, and be handed the OTHER
+  // attempt: an empty Module 1, with their work nowhere on screen.
+  //
+  // Verified against the live database on 2026-09-06: the index refuses a
+  // second live attempt with unique_violation (probed inside a transaction
+  // that always rolls back; 29 sessions before and after).
+
+  const mockSession = readFileSync(path.join(LIB, "mock-session.ts"), "utf8");
+  const migration = readFileSync(
+    path.join(ROOT, "supabase/migrations/20260906240000_one_live_mock_attempt_per_student.sql"),
+    "utf8"
+  );
+
+  test("the database refuses the second attempt", () => {
+    assert.match(migration, /create unique index/i);
+    assert.match(migration, /\(user_id, mock_id\)/i);
+    assert.match(
+      migration,
+      /where status = 'in_progress'/i,
+      "partial - a student must be able to finish a mock and sit it again"
+    );
+  });
+
+  test("losing the race resumes the winner instead of failing", () => {
+    const fn = mockSession.slice(
+      mockSession.indexOf("export async function startOrResumeSession"),
+      mockSession.indexOf("export async function startCurrentModule")
+    );
+    assert.match(fn, /23505/, "the unique_violation has to be recognised");
+    // The point of the whole fix: both taps end up on ONE attempt. A 23505
+    // that threw would just move the bug from "two sessions" to "Start is
+    // broken when you tap it twice".
+    assert.match(
+      fn,
+      /winnerId/,
+      "the request that lost must read back and return the session that won"
+    );
+    // An unexplained 23505 must still surface. Swallowing every error here
+    // would hide a genuinely broken insert behind a made-up session id.
+    assert.match(fn, /if \(!winnerId\) throw createErr/);
+  });
+
+  test("the first module row tolerates both taps arriving", () => {
+    const fn = mockSession.slice(
+      mockSession.indexOf("export async function startOrResumeSession"),
+      mockSession.indexOf("export async function startCurrentModule")
+    );
+    // The loser now holds the winner's session id, and the winner may not
+    // have written seq 1 yet. A plain insert would throw at whoever is second.
+    assert.match(fn, /ignoreDuplicates: true/);
+    assert.match(fn, /onConflict: "session_id,seq"/);
+  });
+});
