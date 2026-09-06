@@ -192,3 +192,42 @@ describe("one dialect", () => {
     });
   }
 });
+
+// A SHARED ROOM CANNOT BE RENDERED IN TWO TIMEZONES.
+//
+// CommunityChat and the support thread are client components that are ALSO
+// server-rendered, so the Netlify function writes the first HTML in UTC and
+// the phone re-renders it in Tashkent five hours later. The clock text differs
+// on every row; worse, day grouping comes off the same dates, so a message
+// posted between 00:00 and 05:00 Tashkent sits on the previous UTC day and the
+// two trees disagree about how many separator rows exist. React resolves a
+// structural mismatch by discarding the server HTML and rebuilding the tree -
+// a hundred-message room rebuilt on load, on a cheap Android phone.
+describe("shared rooms format time in one timezone", () => {
+  const chat = readFileSync(
+    path.join(ROOT, "src/components/community/CommunityChat.tsx"),
+    "utf8",
+  );
+  const thread = readFileSync(
+    path.join(ROOT, "src/components/support/MessageThread.tsx"),
+    "utf8",
+  );
+
+  test("the chat clock and day grouping are pinned", () => {
+    assert.match(chat, /formatTashkentClock|tashkentDayKey/, "the chat still formats in the ambient timezone");
+    assert.doesNotMatch(
+      chat,
+      /new Date\(iso\)\.toLocaleTimeString\("en-US", \{ hour: "numeric", minute: "2-digit" \}\)/,
+      "the unpinned clock formatter is back",
+    );
+    assert.doesNotMatch(
+      chat,
+      /new Date\(a\)\.toDateString\(\) === new Date\(b\)\.toDateString\(\)/,
+      "day grouping is back on the ambient timezone, which is a structural mismatch",
+    );
+  });
+
+  test("the support thread is pinned too", () => {
+    assert.match(thread, /formatTashkentDateTime/, "the support thread still formats in the ambient timezone");
+  });
+});

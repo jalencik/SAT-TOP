@@ -44,3 +44,45 @@ export function formatTashkentDate(iso: string, locale = "en-US"): string {
     timeZone: TASHKENT,
   }).format(new Date(iso));
 }
+
+// THE EXCEPTION TO THE NOTE ABOVE, and it is a narrow one.
+//
+// The rule "client components use the device clock" holds for anything that is
+// the STUDENT'S OWN timeline - their countdown, their performance history. It
+// breaks down for a SHARED ROOM.
+//
+// CommunityChat and the support thread are client components that are also
+// SERVER-RENDERED (no ssr:false, no dynamic import), so the Netlify function
+// produces the first HTML in UTC and the phone re-renders it in Tashkent five
+// hours later. That is not just a wrong number for one paint. Day grouping is
+// derived from the same dates, so a message posted between 00:00 and 05:00
+// Tashkent falls on the previous UTC day and the two trees disagree about how
+// many separator rows exist - a STRUCTURAL hydration mismatch, which React
+// resolves by throwing the server HTML away and rebuilding the whole
+// scrollback on the client. On the cheap Android phones this product is built
+// for, that is the worst possible thing to do to a hundred-message room.
+//
+// Pinning both passes to Tashkent removes the mismatch outright, and for a
+// shared room it is also the more correct answer: everyone in the room should
+// see the same day separators, and the room is an Uzbek one. A student abroad
+// sees Tashkent time in the community, which is the room's time, while their
+// own countdown and performance stay on their device clock.
+
+/** e.g. "2:32 PM" - the clock alone, for a shared room's message rows. */
+export function formatTashkentClock(iso: string, locale = "en-US"): string {
+  return new Intl.DateTimeFormat(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TASHKENT,
+  }).format(new Date(iso));
+}
+
+/**
+ * A stable calendar-day key, e.g. "2026-09-07". Server and client compute the
+ * same string for the same instant, which is what keeps day separators from
+ * becoming a structural hydration mismatch.
+ */
+export function tashkentDayKey(iso: string): string {
+  // en-CA formats as YYYY-MM-DD, which sorts and compares as a plain string.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TASHKENT }).format(new Date(iso));
+}

@@ -2,16 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { formatTashkentDateTime } from "@/lib/tashkent-time";
 import { markThreadReadByUser, replyToThread, type SupportMessage } from "@/lib/support";
 
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+// Pinned, because this is a client component that is also server-rendered:
+// unpinned it wrote UTC into the first HTML and the device timezone after
+// hydration. See src/lib/tashkent-time.ts.
+const formatWhen = formatTashkentDateTime;
 
 export function MessageThread({
   threadId,

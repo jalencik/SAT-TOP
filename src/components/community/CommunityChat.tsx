@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { formatTashkentClock, tashkentDayKey, TASHKENT } from "@/lib/tashkent-time";
 import {
   blockUser,
   deleteMessage,
@@ -29,22 +30,28 @@ function formatWhen(iso: string): string {
 // The clock only. The DAY is carried once per day by the separator row below
 // instead of being repeated on all 40 of a day's messages, which is what
 // bought the room back the vertical space it now spends on message text.
+// ALL THREE ARE PINNED TO TASHKENT, and this component is why the helpers
+// exist. It is a client component that is also SERVER-RENDERED, so an
+// unpinned formatter produced UTC in the first HTML and Tashkent after
+// hydration - five hours apart on every row, and a structural mismatch in the
+// day separators. See src/lib/tashkent-time.ts.
 function formatClock(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return formatTashkentClock(iso);
 }
 
 function formatDay(iso: string): string {
-  const when = new Date(iso);
-  const showYear = when.getFullYear() !== new Date().getFullYear();
-  return when.toLocaleDateString("en-US", {
+  const key = tashkentDayKey(iso);
+  const showYear = key.slice(0, 4) !== tashkentDayKey(new Date().toISOString()).slice(0, 4);
+  return new Intl.DateTimeFormat("en-US", {
     month: "long",
     day: "numeric",
+    timeZone: TASHKENT,
     ...(showYear ? { year: "numeric" } : {}),
-  });
+  }).format(new Date(iso));
 }
 
 function isSameDay(a: string, b: string): boolean {
-  return new Date(a).toDateString() === new Date(b).toDateString();
+  return tashkentDayKey(a) === tashkentDayKey(b);
 }
 
 // Consecutive messages from one person inside this window are drawn as one
