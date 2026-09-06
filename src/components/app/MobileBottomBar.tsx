@@ -74,10 +74,25 @@ export function MobileBottomBar({
   isStaff = false,
   onBugReport,
   onContactSupport,
+  // THE UNREAD COUNT HAD NOWHERE TO APPEAR ON A PHONE.
+  //
+  // The badge existed only in Sidebar.tsx, whose root is `hidden ... md:flex`
+  // - so below 768px it does not render at all. CLAUDE.md says most of these
+  // students are on phones at 375px. On theirs, the four tabs are Question
+  // Bank / Mocks / Home / Saved and Messages is two taps deep inside this
+  // sheet with no count on it anywhere.
+  //
+  // So a mentor answered a student's question and the student had no way to
+  // find out, other than remembering to go and look - which, together with
+  // support messages notifying nobody on the other side (src/lib/support.ts),
+  // meant a conversation could stall indefinitely with neither person aware
+  // there was anything to read.
+  unreadMessages = 0,
 }: {
   isStaff?: boolean;
   onBugReport?: () => void;
   onContactSupport?: () => void;
+  unreadMessages?: number;
 }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -143,14 +158,32 @@ export function MobileBottomBar({
           onClick={() => setMoreOpen(true)}
           aria-expanded={moreOpen}
           aria-haspopup="dialog"
-          className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] text-text-3"
+          className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] text-text-3"
         >
           <ListIcon />
+          {/* Messages lives inside this sheet, so an unread reply has to be
+              visible on the sheet's own tab or it is invisible on a phone.
+              A dot rather than a number: this tab stands for six destinations,
+              so the honest claim is "there is something in here", and the
+              exact count is on the Messages row once the sheet is open.
+              aria-hidden with the count in the button's accessible name
+              instead - a bare dot says nothing out loud. */}
+          {unreadMessages > 0 && (
+            <span
+              aria-hidden
+              className="absolute top-2 right-[calc(50%-14px)] h-2 w-2 rounded-full bg-blue"
+            />
+          )}
           {/* Same reserved label box as the four tabs, so this one's icon sits
               on the same baseline as theirs. */}
           <span className="flex h-[26px] w-full items-start justify-center text-center leading-[13px]">
             More
           </span>
+          {unreadMessages > 0 && (
+            <span className="sr-only">
+              {unreadMessages} unread {unreadMessages === 1 ? "message" : "messages"}
+            </span>
+          )}
         </button>
       </nav>
 
@@ -188,6 +221,11 @@ export function MobileBottomBar({
                     >
                       <Icon className="text-text-3" />
                       {item.label}
+                      {item.href === "/app/messages" && unreadMessages > 0 && (
+                        <span className="ml-auto min-w-5 rounded-full bg-blue px-1.5 text-center text-[11px] font-medium text-on-accent">
+                          {unreadMessages > 99 ? "99+" : unreadMessages}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

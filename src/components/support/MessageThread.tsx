@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { replyToThread, type SupportMessage } from "@/lib/support";
+import { markThreadReadByUser, replyToThread, type SupportMessage } from "@/lib/support";
 
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
@@ -26,6 +26,30 @@ export function MessageThread({
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // CLEAR THE UNREAD BADGE THE STUDENT JUST EARNED BY READING THIS.
+  //
+  // markThreadReadByUser was written for exactly this and had no caller
+  // anywhere in the app - a repo-wide grep found only its own definition and
+  // the comment pointing at it. getThreadMessages does mark the rows read,
+  // but that write happens inside a page render, where revalidatePath is
+  // illegal; and countUnreadForUser is read once in the /app layout, which
+  // Next's partial rendering never re-runs on a client navigation.
+  //
+  // So a student saw "2" beside Messages, opened and read both replies, and
+  // the badge stayed on "2" for the rest of their session. The action is what
+  // revalidates the "/app" layout, which is the only thing that can take the
+  // number down.
+  //
+  // Staff excluded: this marks the row read BY THE STUDENT, and a mentor
+  // opening the thread must not clear the student's own unread state.
+  useEffect(() => {
+    if (viewerIsStaff) return;
+    void markThreadReadByUser(threadId).catch(() => {
+      // A badge that fails to clear is not worth an error in front of a
+      // student who is here to read a reply. The next page load fixes it.
+    });
+  }, [threadId, viewerIsStaff]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();

@@ -175,6 +175,11 @@ export function AppShellClient({
       <div inert={chromeInert} className="contents">
         <MobileBottomBar
           isStaff={isStaff}
+          // The same count the Sidebar above already gets. It was passed only
+          // to the sidebar, which is `hidden ... md:flex` - so on a phone,
+          // which is what most of these students use, an unread reply had
+          // nowhere at all to appear.
+          unreadMessages={unreadMessages}
           onBugReport={() => setBugOpen(true)}
           onContactSupport={() => setContactOpen(true)}
         />
