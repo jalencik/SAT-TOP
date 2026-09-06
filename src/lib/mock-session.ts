@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import { STRIKE_LIMIT } from "@/lib/strike-policy";
 import { expandMfenced } from "@/lib/mathml";
 import {
   estimateScore,
@@ -504,8 +505,43 @@ async function finalizeCurrentModule(
 async function reconcile(supabase: Supa, session: SessionRow): Promise<SessionRow> {
   if (session.status !== "in_progress") return session;
   if (!session.expires_at) return session;
+
+  // THE STRIKE LIMIT IS ENFORCED HERE, not by the browser asking nicely.
+  //
+  // Making violation_count durable was only half the job, and the half that
+  // does not bind on its own. Until this check existed the count survived a
+  // reload but nothing on the server ever read it: the decision to end a
+  // module lived entirely in one client-initiated call to
+  // terminateModuleForViolations, so a student who blocked that single POST -
+  // devtools, an offline blip, a content blocker - kept the whole module. The
+  // durable count made that no harder.
+  //
+  // reconcile runs at the top of every read and every write of a live module,
+  // so a struck-out module is now closed by the next thing the student does,
+  // whatever their browser believes or was prevented from sending.
+  const struckOut = await liveModuleIsStruckOut(supabase, session);
+  if (struckOut) return finalizeCurrentModule(supabase, session, "violation");
+
   if (Date.now() <= Date.parse(session.expires_at)) return session;
   return finalizeCurrentModule(supabase, session, "timeout");
+}
+
+// Has the live module already collected the full three strikes?
+//
+// Reads the same row mock_charge_violation increments. Failing OPEN on a read
+// error is deliberate: a transient database hiccup must not end a student's
+// exam. The count does not go away, so the next read enforces it.
+async function liveModuleIsStruckOut(supabase: Supa, session: SessionRow): Promise<boolean> {
+  if (!session.current_module_id) return false;
+  const { data, error } = await supabase
+    .from("mock_session_modules")
+    .select("violation_count")
+    .eq("session_id", session.id)
+    .eq("mock_module_id", session.current_module_id)
+    .is("submitted_at", null)
+    .maybeSingle();
+  if (error || !data) return false;
+  return (data.violation_count ?? 0) >= STRIKE_LIMIT;
 }
 
 // The mock was taken back to draft while this attempt was under way.

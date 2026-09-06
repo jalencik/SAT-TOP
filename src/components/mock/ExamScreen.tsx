@@ -212,8 +212,17 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // was gated purely on this local flag - was replaced by a bare results page
   // showing an unexplained 0. A student who reloaded lost the only explanation
   // they were ever given.
-  const [terminated, setTerminated] = useState(() =>
-    state.finished.some((m) => m.endedBy === "violation")
+  // Also seeded from the server's strike count, not only from a module the
+  // server has already closed. A student who took their third strike and then
+  // prevented the terminate call from landing would otherwise reload into a
+  // module that looks live to them - the count was durable but nothing on
+  // this screen read it. The server refuses their writes either way now (see
+  // reconcile in mock-session.ts); this is what makes the SCREEN honest about
+  // it rather than letting them answer into a module that will not save.
+  const [terminated, setTerminated] = useState(
+    () =>
+      state.finished.some((m) => m.endedBy === "violation") ||
+      state.strikeCount >= STRIKE_LIMIT
   );
   // The owner's two new overflow-menu rows: "Continue later" and "Close the
   // mock". Which one was picked decides where the student lands, nothing

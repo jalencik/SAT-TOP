@@ -46,24 +46,55 @@ describe("the Mistakes tile counts what the Mistakes page counts", () => {
     );
   });
 
-  test("mistakeCount keys on wrong_count, not only on is_correct", () => {
+  test("mistakeCount uses the ever-wrong rule, so it matches the page it links to", () => {
     // The rule, written once in src/lib/practice-filters.ts:
     //   incorrect = answered AND (is_correct is not true OR wrong_count > 0)
-    const everWrong = dashboard.match(/const\s+everWrong\s*=\s*([^;]+);/);
-    assert.ok(everWrong, "expected an explicit `everWrong` predicate in the attempts loop");
-    assert.match(everWrong[1], /wrong_count/);
-    assert.match(everWrong[1], /is_correct/);
+    // Asserted on the increment itself rather than on a named variable: the
+    // first version of this test pinned `const everWrong = ...` and an
+    // `else if`, which made it a test of the SHAPE of the code. It passed
+    // while the numbers were wrong and failed when they were fixed, which is
+    // the wrong way round.
+    // Greedy up to the last ")" on the line: the predicate itself contains
+    // parentheses - `(a.wrong_count ?? 0) > 0` - so a [^)]* class stops short.
+    const line = dashboard.match(/if\s*\((.*)\)\s*mistakeCount\+\+/);
+    assert.ok(line, "expected a single predicate that increments mistakeCount");
+    assert.match(line[1], /wrong_count/, "must consider wrong_count - it is what survives a correct re-pick");
+    assert.match(line[1], /is_correct/);
   });
 
-  test("mistakeCount is incremented from that predicate", () => {
-    assert.match(dashboard, /if\s*\(\s*everWrong\s*\)\s*mistakeCount\+\+/);
-  });
-
-  test("totalCorrect means right AND never wrong, so the two tiles partition", () => {
-    // Deliberate: with mistakeCount on the ever-wrong rule and totalCorrect
-    // still on "standing now", the home screen could print "4 of 5 correct"
-    // beside "4 mistakes" for the same five questions.
-    assert.match(dashboard, /else\s+if\s*\(\s*a\.is_correct\s*\)\s*totalCorrect\+\+/);
+  // THE TEST THAT WOULD HAVE CAUGHT BOTH BUGS.
+  //
+  // "Correct" is computed in three places and a student is shown two of them
+  // one tap apart. First the dashboard used a different rule from the Mistakes
+  // list (tile said 3, page listed 8). Then the fix moved the dashboard's
+  // totalCorrect too, and the SAME student's home read "2 of 10 correct, 20%"
+  // while Performance read "7 of 10, 70%" off the same ten rows.
+  //
+  // So this asserts across files: whatever "correct" means on the dashboard
+  // must be what it means to the checkpoint writer feeding the Performance
+  // page. Both are "the answer standing now".
+  test("`correct` means the same thing on the dashboard as on the Performance page", () => {
+    const performance = read("src/lib/performance.ts");
+    // performance.ts: correct: Boolean(a.is_correct) - standing now, no wrong_count.
+    assert.match(
+      performance,
+      /correct:\s*Boolean\(\s*a\.is_correct\s*\)/,
+      "performance.ts is expected to define correct as the answer standing now"
+    );
+    // dashboard.ts must therefore NOT qualify totalCorrect with wrong_count.
+    const totalCorrect = dashboard.match(/if\s*\((.*)\)\s*totalCorrect\+\+/);
+    assert.ok(totalCorrect, "expected a single predicate that increments totalCorrect");
+    assert.doesNotMatch(
+      totalCorrect[1],
+      /wrong_count/,
+      "totalCorrect must stay on `standing now` unless performance.ts and admin_account_stats move with it - otherwise the Accuracy tile and the page it links to disagree"
+    );
+    // And they are deliberately not a partition, which is worth stating.
+    assert.doesNotMatch(
+      dashboard,
+      /else\s+if\s*\(.*\)\s*totalCorrect\+\+/,
+      "mistakeCount and totalCorrect are independent questions, not two halves of one"
+    );
   });
 });
 

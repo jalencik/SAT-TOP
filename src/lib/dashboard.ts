@@ -287,9 +287,23 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     // and never wrong. It is also the more honest reading of accuracy, because
     // the old one rose every time a student clicked another option until the
     // banner turned green.
-    const everWrong = a.is_correct === false || (a.wrong_count ?? 0) > 0;
-    if (everWrong) mistakeCount++;
-    else if (a.is_correct) totalCorrect++;
+    // TWO SEPARATE QUESTIONS, DELIBERATELY NOT A PARTITION.
+    //
+    // "Is this a mistake?" is the ever-wrong rule, because that is what the
+    // Mistakes list this tile links to actually contains (getAttemptQuestionList,
+    // question_filter_draw) and the two disagreeing is the bug that was fixed.
+    //
+    // "Is this correct?" stays the answer STANDING NOW, because that is what
+    // both other readers of the word mean: performance.ts builds every
+    // checkpoint entry as Boolean(a.is_correct), and admin_account_stats
+    // filters on is_correct is true. Making them partition moved accuracy and
+    // left those two behind - one live student's home read "2 of 10 correct,
+    // 20%" while the Performance page one tap away read "7 of 10, 70%", off
+    // the same ten rows. A student who gets a question wrong and then right
+    // has both a mistake to review AND a question they can now do; the tile
+    // prints the two numbers separately and they were never required to sum.
+    if (a.is_correct === false || (a.wrong_count ?? 0) > 0) mistakeCount++;
+    if (a.is_correct) totalCorrect++;
     const section = sectionOf(a);
     // Guarded even though the foreign key makes a sectionless attempt
     // impossible: an unknown section must not throw on the totals lookup.
@@ -309,8 +323,19 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     // (see migration 20260906183000). first_answered_at is pinned by a trigger
     // and cannot move; ?? answered_at covers rows the backfill has not reached
     // and databases where the migration has not been applied yet.
-    const day = tashkentDayKey(a.first_answered_at ?? a.answered_at);
-    practiceDays.add(day);
+    // BOTH days, not one of them. question_attempts holds one row per
+    // (student, question), so a re-answer never creates a new row - it moves
+    // answered_at on the existing one. Keying the day off first_answered_at
+    // alone therefore gave a student who spent today entirely on Mistakes
+    // practice NO credit for today, which is precisely the work this product
+    // exists to encourage. A live account had 2026-09-03 disappear from its
+    // day set that way. Adding first_answered_at keeps what migration
+    // 20260906183000 was written for - a day once earned can never be taken
+    // back by a later re-answer - and adding answered_at restores credit for
+    // the day the work actually happened. It is a Set: a row whose two dates
+    // fall on one day still contributes one day.
+    practiceDays.add(tashkentDayKey(a.first_answered_at ?? a.answered_at));
+    practiceDays.add(tashkentDayKey(a.answered_at));
     // Counted off answered_at on purpose, unlike the day above: this is
     // "N questions in the last 7 days" (StreakCard.tsx), a measure of recent
     // work, so a question answered again this week is work done this week.
