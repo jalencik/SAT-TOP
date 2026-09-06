@@ -474,8 +474,20 @@ export function PastPaperRunner({
     if (st?.checked || (eliminatedMapRef.current[id] ?? []).includes(label)) return;
     updateState(id, { selectedChoice: label, saveFailed: false });
     try {
-      const { isCorrect } = await submitSequenced(id, label);
-      updateState(id, { isCorrect });
+      // The answer is SAVED here and judged nowhere.
+      //
+      // This used to write isCorrect straight into state, and `solved` is
+      // derived from it - so tapping the right option turned the choice green,
+      // revealed the answer and locked the list BEFORE Check was ever pressed.
+      // The Check pill then vanished, because AnswerChoiceList only shows it
+      // while the row is unlocked. The owner saw the consequence on a resumed
+      // section: "why you are making first question as inherent correct and
+      // showing me its explanation man, it should be concealed".
+      //
+      // handleCheck already contained the correct branch for this and it was
+      // effectively dead code for multiple choice. Judging now belongs there,
+      // and only there.
+      await submitSequenced(id, label);
     } catch {
       // CLAUDE.md rule 5: a student's answer goes to the server the moment it
       // is given. When it cannot, the screen must not pretend otherwise.
@@ -544,10 +556,14 @@ export function PastPaperRunner({
       // stuck - a door, not a trapdoor they fall through on their first try.
       const correct = st.selectedChoice === q.correctAnswer;
       if (correct) {
-        updateState(id, { checked: true });
+        // isCorrect is set HERE now, not on the pick. It is what `solved` is
+        // derived from, so this is the single line that reveals the answer -
+        // and it fires only when the student asked to be checked.
+        updateState(id, { isCorrect: true, checked: true });
       } else {
         const already = st.wrongChoices ?? [];
         updateState(id, {
+          isCorrect: false,
           wrongChoices: already.includes(st.selectedChoice) ? already : [...already, st.selectedChoice],
           selectedChoice: null,
         });

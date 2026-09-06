@@ -45,10 +45,20 @@ function SortSelect({
     <label className="flex min-w-0 flex-1 items-center gap-2">
       <span className="sr-only">{label}</span>
       <span className="relative flex min-w-0 flex-1 items-center">
+        {/* Pill-shaped, and a deliberate exception to CLAUDE.md's "radius 2px
+            on controls" - the owner asked for these specific filters to be
+            oval. The rule still holds everywhere else, including the exam
+            action bar, whose three pill buttons were squared off to match
+            their neighbours in the same row.
+
+            Scoped to the filter row on purpose: a rounded FILTER reads as a
+            chip you can flick through, which is what a sort control is. A
+            rounded ACTION button reads as a different design language, which
+            is why that row went the other way. */}
         <select
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="min-h-11 w-full appearance-none rounded-[2px] border border-divider bg-canvas py-2 pr-9 pl-3 text-sm text-text"
+          className="min-h-11 w-full appearance-none rounded-full border border-divider bg-canvas py-2 pr-9 pl-4 text-sm text-text transition-colors hover:border-input-border focus-visible:border-blue"
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>

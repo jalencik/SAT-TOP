@@ -519,3 +519,58 @@ describe("a wrong grid-in can actually be tried again", () => {
     );
   });
 });
+
+describe("in Past Papers, only Check reveals the answer", () => {
+  const runner = stripComments(read("src/components/practice/PastPaperRunner.tsx"));
+
+  test("picking an option saves it and judges nothing", () => {
+    // handlePick wrote isCorrect straight into state, and `solved` is derived
+    // from it - so tapping the right option turned the choice green, revealed
+    // the answer and locked the list BEFORE Check was ever pressed. The Check
+    // pill then vanished, because AnswerChoiceList only shows it while the row
+    // is unlocked. The owner saw the consequence: "why you are making first
+    // question as inherent correct and showing me its explanation man, it
+    // should be concealed".
+    const fn = runner.slice(runner.indexOf("async function handlePick"), runner.indexOf("async function handleCheck"));
+    assert.match(fn, /await submitSequenced\(id, label\);/);
+    assert.doesNotMatch(
+      fn,
+      /updateState\(id, \{ isCorrect \}\)/,
+      "a bare pick must not decide whether the answer is right"
+    );
+  });
+
+  test("Check is what sets it, for both outcomes", () => {
+    const fn = runner.slice(runner.indexOf("async function handleCheck"));
+    assert.match(fn.slice(0, 2500), /updateState\(id, \{ isCorrect: true, checked: true \}\)/);
+    assert.match(fn.slice(0, 2500), /isCorrect: false,/);
+  });
+});
+
+describe("switching subject in Past Papers costs two round trips, not four", () => {
+  const lib = stripComments(read("src/lib/past-papers.ts"));
+
+  test("the three reads that only need the sections run together", () => {
+    // The owner: "when I am actually moving in between Math and English, it is
+    // kinda lagging... no matter how many times I am clicking it is being
+    // unclickable". Switching subject is a full server navigation into
+    // listPastPaperSections, which waited for sections, THEN papers, THEN a
+    // question count, THEN the score reads. Everything after the first depends
+    // only on the sections and none of them writes anything.
+    const fn = lib.slice(lib.indexOf("export async function listPastPaperSections"));
+    const parallel = fn.indexOf("await Promise.all([");
+    assert.notEqual(parallel, -1, "the independent reads must be issued together");
+    const block = fn.slice(parallel, parallel + 900);
+    assert.match(block, /from\("past_papers"\)/);
+    assert.match(block, /readPaperScoreAverages/);
+    assert.match(block, /readMyPaperScores/);
+  });
+
+  test("the question count is paged, not capped at 1000", () => {
+    // It asked for one row per question purely to count them. PostgREST caps
+    // an unbounded select at 1000 with no error, so a growing bank would
+    // quietly start reporting fewer questions than a section holds.
+    const fn = lib.slice(lib.indexOf("export async function listPastPaperSections"));
+    assert.match(fn.slice(0, 2500), /fetchAllRows<\{ section_id: string \}>/);
+  });
+});

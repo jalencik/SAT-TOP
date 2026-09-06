@@ -1133,7 +1133,26 @@ html {
      the two are the same #ffc53d, so this changes nothing there; in light it
      is the difference between a highlighter and a coffee stain. */
   --annotation-ink: var(--color-marker-yellow);
-  background: color-mix(in srgb, var(--annotation-ink) 26%, transparent);
+  /* 40%, up from 26%. The owner asked for the marks to be "a little more
+     shinier", and at 26% a highlight over the near-black canvas read as a
+     faint smudge rather than a pen stroke.
+
+     Checked before raising it, not after: --color-marker-yellow #FFC53D at 40%
+     over canvas #0A0C10 composites to rgb(108,86,34), which against body text
+     #F2F4F7 is 6.36:1 - comfortably past WCAG AA's 4.5:1. The wash got louder
+     and the passage stayed readable, which is the only trade that was
+     acceptable here. */
+  background: color-mix(in srgb, var(--annotation-ink) 40%, transparent);
+  /* The shine. A tight ring of the same ink at full-ish strength plus a soft
+     bloom just outside it, so the stroke has an edge and a glow instead of
+     fading into the paragraph.
+
+     box-shadow, deliberately - CLAUDE.md forbids gradients and glassmorphism,
+     and this is neither: no background-image, no backdrop-filter, no blur of
+     what is behind it. It is the same ink, spread. */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--annotation-ink) 55%, transparent),
+    0 0 6px color-mix(in srgb, var(--annotation-ink) 35%, transparent);
   color: inherit;
   border-radius: 2px;
   padding: 0;
@@ -1143,7 +1162,13 @@ html {
   cursor: text;
 }
 :root[data-theme="light"] .annotation-highlight {
-  background: color-mix(in srgb, var(--annotation-ink) 22%, transparent);
+  /* Light needs less: the wash sits on white, so the same percentage reads
+     far stronger and tips into unreadable. 34% is the matched step up from
+     22%. */
+  background: color-mix(in srgb, var(--annotation-ink) 34%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--annotation-ink) 60%, transparent),
+    0 0 5px color-mix(in srgb, var(--annotation-ink) 30%, transparent);
 }
 .annotation-highlight[data-colour="yellow"] {
   --annotation-ink: var(--color-marker-yellow);

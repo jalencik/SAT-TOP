@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { breakAtLineNumbers, renderableHtml } from "@/lib/mathml";
 
 // Phase 7 schema (supabase/migrations/20260805210000_create_past_paper_tables.sql),
@@ -280,32 +281,49 @@ export async function listPastPaperSections(
   if (!sections || sections.length === 0) return [];
 
   const paperIds = [...new Set(sections.map((s) => s.past_paper_id))];
-  const { data: papers, error: paperError } = await supabase
-    .from("past_papers")
-    .select(PAPER_COLUMNS)
-    .in("id", paperIds);
-  if (paperError) throw paperError;
-  const paperById = new Map((papers ?? []).map((p) => [p.id, mapPaper(p)]));
+  const sectionIds = sections.map((s) => s.id);
 
-  const { data: countRows, error: countError } = await supabase
-    .from("past_paper_questions")
-    .select("section_id")
-    .in(
-      "section_id",
-      sections.map((s) => s.id)
-    );
-  if (countError) throw countError;
-  const countBySection = new Map<string, number>();
-  for (const row of countRows ?? []) {
-    countBySection.set(row.section_id, (countBySection.get(row.section_id) ?? 0) + 1);
-  }
-
-  // Both reads hit the same table; issued together so the list costs one
-  // round trip's worth of latency rather than two.
-  const [averages, myScores] = await Promise.all([
+  // FOUR SEQUENTIAL ROUND TRIPS BECAME TWO.
+  //
+  // The owner: "when I am actually moving in between Math and English, it is
+  // kinda lagging... no matter how many times I am clicking it is being
+  // unclickable". Switching subject is a full server navigation into this
+  // function, and it used to wait for the sections, THEN the papers, THEN the
+  // question counts, THEN (in parallel) the two score reads. Every one of
+  // those after the first depends only on the sections - none of them depends
+  // on each other, and none of them writes anything - so waiting for them one
+  // at a time was three round trips of pure latency on the mobile connections
+  // this product is built for.
+  //
+  // Checked before parallelising, because this codebase has one place where
+  // that would be a real bug: getExamClock's reconcile MUTATES rows the second
+  // read fetches, so those two must stay ordered. These four are all pure
+  // reads of different tables. Nothing here can race.
+  const [
+    { data: papers, error: paperError },
+    countRows,
+    averages,
+    myScores,
+  ] = await Promise.all([
+    supabase.from("past_papers").select(PAPER_COLUMNS).in("id", paperIds),
+    // Paged. This asked for one row per question purely to count them - 424
+    // rows today across the two subjects - and PostgREST silently caps an
+    // unbounded select at 1000. The bank is growing, and the day it passes
+    // that cap some sections would quietly start reporting fewer questions
+    // than they hold, with no error anywhere.
+    fetchAllRows<{ section_id: string }>((from, to) =>
+      supabase.from("past_paper_questions").select("section_id").in("section_id", sectionIds).range(from, to)
+    ),
     readPaperScoreAverages(supabase, paperIds),
     readMyPaperScores(supabase, paperIds),
   ]);
+  if (paperError) throw paperError;
+  const paperById = new Map((papers ?? []).map((p) => [p.id, mapPaper(p)]));
+
+  const countBySection = new Map<string, number>();
+  for (const row of countRows) {
+    countBySection.set(row.section_id, (countBySection.get(row.section_id) ?? 0) + 1);
+  }
 
   const ordered = sections
     .map((s) => {
