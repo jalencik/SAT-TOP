@@ -1,0 +1,56 @@
+-- Every table in `public` gets the treatment community_messages just got.
+--
+-- WHAT THE AUDIT FOUND. On 2026-09-06, after 20260906192000, the schema stood
+-- at: 39 tables, RLS enabled on all 39, ZERO policies on any of them - and the
+-- `anon` SELECT grant still present on 38. Only community_messages had been
+-- revoked.
+--
+-- Zero policies means anon already reads nothing: PostgREST hands it an empty
+-- array. So this is not fixing a leak. It is removing the ability of ONE
+-- mistake to create one.
+--
+-- With the grant in place, `create policy ... using (true)` - a single line,
+-- the exact line that was on community_messages, the line a future feature
+-- like "show recent activity on the homepage" invites - publishes a table
+-- immediately. With the grant revoked, that same line does nothing, because a
+-- role has to be able to reach a table before a policy can let it read rows.
+-- Two independent mistakes are then required instead of one.
+--
+-- WHY IT MATTERS MORE HERE THAN ANYWHERE ELSE. `questions` holds 3,287 items
+-- and 3,287 rationales whose provenance is College Board's Question Bank and
+-- for which NO written permission has ever been produced (docs/licensing/
+-- rights-matrix.md). Publishing that table is not a privacy incident, it is
+-- the single largest legal exposure this product has, and it is the thing the
+-- owner was explicitly warned not to assume was safe. `profiles`,
+-- `question_attempts`, `support_messages` and `community_*` hold the personal
+-- data of minors. Neither category should be one line from public.
+--
+-- WHY THIS IS SAFE. There is exactly one database reader in the application:
+-- src/lib/supabase/server.ts, built with SUPABASE_SERVICE_ROLE_KEY, which
+-- bypasses both grants and RLS. Verified the same day: zero route handlers
+-- under src/app, no browser Supabase client at all
+-- (src/lib/supabase/browser.ts is a documented stub), and 626 KB of the
+-- chunks production actually serves contain no Supabase key, URL, or even the
+-- string "supabase". service_role is untouched by everything below.
+--
+-- `authenticated` goes too, and that is not an oversight: this app
+-- authenticates with Clerk, not Supabase Auth, so no visitor ever holds a
+-- Supabase JWT and the `authenticated` role never matches a real person. If
+-- Supabase Auth is ever adopted, grant it back deliberately, per table.
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+
+-- The same rule for tables that do not exist yet.
+--
+-- Supabase ships default privileges that grant every NEW table in `public` to
+-- anon and authenticated automatically, so without this the next migration
+-- silently re-opens whatever it creates. After this, access is deny-by-default
+-- and a table that genuinely needs to be public must say so in one explicit
+-- line - which is a line a reviewer can see, unlike an inherited default.
+--
+-- IF A FUTURE READ COMES BACK EMPTY OR SAYS "permission denied for table X",
+-- THIS IS WHY. That is the intended failure: loud, in one place, and fixed by
+-- granting deliberately rather than by discovering months later that a table
+-- was readable all along.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
