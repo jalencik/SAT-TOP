@@ -487,3 +487,35 @@ describe("a grid-in is written once, and is not lost when the phone takes over",
     assert.match(runner, /document\.removeEventListener\("visibilitychange", onVisibilityChange\)/);
   });
 });
+
+describe("a wrong grid-in can actually be tried again", () => {
+  const runner = stripComments(read("src/components/practice/PastPaperRunner.tsx"));
+
+  test("the live draft wins over the stored answer", () => {
+    // sprValueFor read selectedChoice FIRST, and ?? only falls through on
+    // null/undefined - so the moment anything wrote that field, the controlled
+    // input stopped accepting keystrokes: React reverted every character back
+    // to the stored value on re-render. The student could not type a second
+    // attempt at all, and their only way forward was "Show the answer" - which
+    // defeats the whole "Not quite - try another" rule.
+    assert.match(
+      runner,
+      /sprValueFor=\{\(id\) => sprDrafts\[id\] \?\? states\[id\]\?\.selectedChoice \?\? ""\}/
+    );
+  });
+
+  test("a missed grid-in does not write selectedChoice", () => {
+    // Same contract handleCheck already keeps: a grid-in has no option to
+    // strike through, so a miss must leave the box open for another value.
+    const fn = runner.slice(
+      runner.indexOf("async function flushDraft"),
+      runner.indexOf("const flushAllDraftsRef")
+    );
+    assert.match(fn, /\?\s*\{ selectedChoice: draft \}/);
+    assert.doesNotMatch(
+      fn,
+      /updateState\(questionId, \{\s*selectedChoice: draft,/,
+      "writing selectedChoice unconditionally is what froze the input"
+    );
+  });
+});

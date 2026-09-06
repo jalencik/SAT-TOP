@@ -672,11 +672,15 @@ export function PastPaperRunner({
       // student had earned a way out they could not see.
       const already = st?.wrongChoices ?? [];
       updateState(questionId, {
-        selectedChoice: draft,
         isCorrect,
         saveFailed: false,
+        // selectedChoice is written ONLY when the answer is right - which is
+        // exactly what handleCheck's own wrong branch does, and for the same
+        // reason: a grid-in has no option to strike through, so the box has to
+        // stay open for another value. Writing it on a miss is what froze the
+        // input.
         ...(isCorrect
-          ? {}
+          ? { selectedChoice: draft }
           : { wrongChoices: already.includes(draft) ? already : [...already, draft] }),
       });
     } catch {
@@ -950,7 +954,15 @@ export function PastPaperRunner({
           onToggleEliminate={toggleEliminate}
           onCheck={handleCheck}
           onShowAnswer={showAnswer}
-          sprValueFor={(id) => states[id]?.selectedChoice ?? sprDrafts[id] ?? ""}
+          // The DRAFT wins. This used to read selectedChoice first, and once
+          // anything wrote that field the controlled input stopped accepting
+          // keystrokes - React reverted every character back to the stored
+          // value on re-render. A student who checked a wrong grid-in could
+          // not type a second attempt at all; their only way forward was
+          // "Show the answer", which defeats the entire "Not quite - try
+          // another" rule this screen is built on. On first load sprDrafts is
+          // empty, so a resumed answer still shows.
+          sprValueFor={(id) => sprDrafts[id] ?? states[id]?.selectedChoice ?? ""}
           onSprChange={(id, value) => setSprDrafts((prev) => ({ ...prev, [id]: value }))}
           onSprBlur={(id) => void flushDraft(id)}
           // The same three-pen toolbar the question bank and the mock exam
