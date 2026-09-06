@@ -82,3 +82,63 @@ describe("recordCheckpoint is idempotent for a session", () => {
     assert.match(performance, /resolved\.length\s*>=\s*\(?\s*existing\.questions_answered/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Round trips and repaints a student on mobile data actually pays for.
+
+describe("the answer-key guard runs alongside the read it protects", () => {
+  const aiExplain = stripComments(read("src/lib/ai-explain.ts"));
+  const practiceSession = stripComments(read("src/lib/practice-session.ts"));
+
+  test("getSimplerExplanation no longer waits a full round trip to start", () => {
+    // The guard and the cache read depend only on (userId, questionId) and
+    // neither mutates what the other reads, so the sequential await was one
+    // whole Netlify-to-Supabase hop on every tap of "Simpler explanation" -
+    // the more used of the two AI features.
+    // Anchored on the FUNCTION, not on the first mention of the guard: the
+    // first mention is the import at the top of the file, and a slice from
+    // there proves nothing about this function.
+    const fn = aiExplain.slice(aiExplain.indexOf("export async function getSimplerExplanation"));
+    assert.match(fn.slice(0, 2500), /Promise\.all\(\[\s*assertNotInLiveExam/);
+  });
+
+  test("it is the same shape practice-session.ts already proved safe", () => {
+    // Promise.all rejects as soon as either does, so a live-exam question
+    // still never reaches a return with an explanation attached. That
+    // reasoning is written out at the precedent; this asserts the precedent is
+    // still there, so the two cannot drift apart silently.
+    assert.match(practiceSession, /Promise\.all\(\[\s*\n?\s*assertNotInLiveExam/);
+  });
+
+  test("the guard still runs before anything is spent", () => {
+    // Its ordering requirement was never "first", it was "before the budget is
+    // charged" - a guard after the cache would be skipped in exactly the
+    // cheapest, most repeatable case. consumeAiBudget must still come after.
+    const fn = aiExplain.slice(aiExplain.indexOf("export async function getSimplerExplanation"));
+    assert.ok(
+      fn.indexOf("consumeAiBudget") > fn.indexOf("Promise.all"),
+      "the budget must still be charged after the guard has run"
+    );
+  });
+});
+
+describe("a poll that changes nothing repaints nothing", () => {
+  const chat = stripComments(read("src/components/community/CommunityChat.tsx"));
+
+  test("the read-count poll returns the same object when no count moved", () => {
+    // `{ ...prev, ...counts }` is a new object every tick even when every
+    // count is identical, and liveReadCounts is read inline while rendering
+    // the message list - so the whole scrollback, with its per-row date
+    // formatting, re-rendered every 8 seconds for any student who had posted,
+    // on top of the 5s and 10s polls already running. Read counts barely
+    // change; almost every tick was a no-op costing a full list render.
+    const fn = chat.slice(chat.indexOf("getReadCounts(myIds)"));
+    assert.match(fn.slice(0, 900), /return changed \? \{ \.\.\.prev, \.\.\.counts \} : prev;/);
+  });
+
+  test("the poll still stops while the tab is hidden", () => {
+    // The guard that was already there must survive this change.
+    const fn = chat.slice(chat.indexOf("getReadCounts(myIds)") - 600);
+    assert.match(fn.slice(0, 900), /document\.visibilityState !== "visible"/);
+  });
+});

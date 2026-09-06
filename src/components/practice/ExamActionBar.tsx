@@ -38,6 +38,15 @@ import { VocabIcon, ArrowLeftIcon } from "@/components/app/icons";
 // changes, to the bordered-surface treatment the rest of this bar uses. It
 // still reads as "not blue" without shouting louder than the question.
 
+// Radii here are 2px, like every other control in the app.
+//
+// Back, the question-navigator opener and Next were rounded-full while the
+// two buttons sitting BETWEEN them in the same row - add-to-vocabulary and
+// the explanation toggle - were rounded-[2px]. One toolbar, five controls,
+// two corner styles, on the highest-traffic row in the product. CLAUDE.md is
+// explicit ("Radius: 2px on controls") and the codebase agrees with it 400+
+// times over; these three were the exception, and on a 375px phone the
+// mismatch is the first thing the eye lands on.
 export function ExamActionBar({
   onPrevious,
   previousDisabled,
@@ -99,7 +108,7 @@ export function ExamActionBar({
           onClick={onPrevious}
           disabled={previousDisabled}
           aria-label="Back to the previous question"
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-blue px-3 text-sm font-medium text-blue enabled:hover:bg-blue/10 disabled:opacity-40 @sm:px-5"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border border-blue px-3 text-sm font-medium text-blue enabled:hover:bg-blue/10 disabled:opacity-40 @sm:px-5"
         >
           <ArrowLeftIcon className="h-4 w-4 @sm:hidden" />
           <span className="hidden @sm:inline">Back</span>
@@ -129,7 +138,7 @@ export function ExamActionBar({
             onClick={onOpenNavigator}
             aria-haspopup="dialog"
             aria-expanded={navigatorOpen}
-            className="flex min-h-11 items-center gap-1.5 rounded-full border border-divider bg-surface px-4 text-sm font-medium text-text"
+            className="flex min-h-11 items-center gap-1.5 rounded-[2px] border border-divider bg-surface px-4 text-sm font-medium text-text"
           >
             <span className="whitespace-nowrap">{positionLabel}</span>
             <span className="sr-only">Open the question navigator</span>
@@ -177,7 +186,7 @@ export function ExamActionBar({
         <button
           type="button"
           onClick={onNext}
-          className="flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-button px-5 text-sm font-medium text-on-accent @sm:px-6"
+          className="flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent @sm:px-6"
         >
           <span>{nextLabel}</span>
           <ArrowRightGlyph />

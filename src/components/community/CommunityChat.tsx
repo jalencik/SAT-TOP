@@ -361,7 +361,27 @@ export function CommunityChat({
       // product is built around.
       if (document.visibilityState !== "visible") return;
       getReadCounts(myIds)
-        .then((counts) => setLiveReadCounts((prev) => ({ ...prev, ...counts })))
+        .then((counts) =>
+          setLiveReadCounts((prev) => {
+            // Returning `prev` unchanged when nothing moved is what stops this
+            // poll repainting the room. `{ ...prev, ...counts }` is a NEW
+            // object every time, even when every count is identical, and
+            // liveReadCounts is read inline while rendering the message list -
+            // so the whole scrollback, with its per-row date formatting, was
+            // re-rendering every 8 seconds for any student who had posted,
+            // on top of the 5s and 10s polls already running. Read counts
+            // barely change; almost every tick is a no-op that was costing a
+            // full list render.
+            let changed = false;
+            for (const [id, count] of Object.entries(counts)) {
+              if (prev[id] !== count) {
+                changed = true;
+                break;
+              }
+            }
+            return changed ? { ...prev, ...counts } : prev;
+          })
+        )
         .catch(() => {});
     }, READ_COUNT_POLL_MS);
     return () => clearInterval(interval);

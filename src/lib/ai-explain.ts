@@ -268,16 +268,27 @@ export async function getSimplerExplanation(questionId: string): Promise<Explain
   //    practice came back instantly, for free, and the per-student daily
   //    ceiling did not bound it at all. A guard placed after the cache would
   //    have been skipped in exactly the cheapest and most repeatable case.
-  await assertNotInLiveExam(supabase, userId, questionId);
-
   // 1. Cache first, before anything is spent. A cached row costs the provider
   //    nothing, so charging a student for it would be punishing them for
   //    arriving second.
-  const { data: cached, error: cacheErr } = await supabase
-    .from("ai_explanations")
-    .select("simplified_text")
-    .eq("question_id", questionId)
-    .maybeSingle();
+  //
+  //    Run ALONGSIDE the guard above, not after it, exactly as
+  //    practice-session.ts's getQuestionWithAttempt does with the same guard
+  //    and for the same documented reason: Promise.all rejects as soon as
+  //    either does, so a live-exam question still never reaches the return
+  //    below with an explanation attached. The guard's ordering requirement is
+  //    "before the budget is charged", and it still is - what changes is that
+  //    the student stops paying a second full round trip on the slow mobile
+  //    connections this product is built for, on the more-used of the two AI
+  //    features. This is the one place that pattern had not been applied.
+  const [, { data: cached, error: cacheErr }] = await Promise.all([
+    assertNotInLiveExam(supabase, userId, questionId),
+    supabase
+      .from("ai_explanations")
+      .select("simplified_text")
+      .eq("question_id", questionId)
+      .maybeSingle(),
+  ]);
   if (cacheErr) throw cacheErr;
 
   if (cached?.simplified_text) {
