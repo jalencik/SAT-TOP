@@ -14,6 +14,70 @@ import {
 } from "@/lib/past-papers-admin";
 import type { PastPaperChoice } from "@/lib/past-papers";
 
+
+// TWO TAPS, NOT ONE.
+//
+// These three controls delete a whole sitting, a whole section, or a question
+// outright, and each of them sat one tap away from a button the owner presses
+// constantly - the question delete is a bare X pill directly beside Edit. On a
+// phone, at 44px, those are the same gesture with a few pixels between them.
+//
+// Deliberately NOT window.confirm: it is unstyled, it is easy to dismiss by
+// reflex, and it does not name the thing being destroyed. This is the same
+// two-step WordCard already uses for the one real delete on the student side -
+// the second tap is a different button, in a different place, saying exactly
+// what is about to happen.
+//
+// Only genuinely destructive actions get this. Confirming everything teaches
+// people to tap through confirmations, which is worse than having none.
+function ConfirmDelete({
+  label,
+  confirm,
+  onConfirm,
+  disabled,
+  className,
+}: {
+  label: string;
+  confirm: string;
+  onConfirm: () => void;
+  disabled?: boolean;
+  className: string;
+}) {
+  const [armed, setArmed] = useState(false);
+
+  if (!armed) {
+    return (
+      <button type="button" disabled={disabled} onClick={() => setArmed(true)} className={className}>
+        {label}
+      </button>
+    );
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-2">
+      <span className="text-xs text-text-2">{confirm}</span>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          setArmed(false);
+          onConfirm();
+        }}
+        className="min-h-11 rounded-[2px] border border-red px-3 text-xs text-red disabled:opacity-50"
+      >
+        Delete
+      </button>
+      <button
+        type="button"
+        onClick={() => setArmed(false)}
+        className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text"
+      >
+        Keep
+      </button>
+    </span>
+  );
+}
+
 const FIELD =
   "min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3";
 const TEXTAREA =
@@ -80,11 +144,15 @@ export function PastPaperEditor({ papers }: { papers: AdminPastPaper[] }) {
               startTransition(async () => {
                 setError(null);
                 try {
-                  await createPastPaper(formData);
+                  const result = await createPastPaper(formData);
+                  if (!result.ok) {
+                    setError(result.message);
+                    return;
+                  }
                   formEl.reset();
                   setAddingPaper(papers.length === 0);
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "Could not add sitting.");
+                } catch {
+                  setError("Could not reach the server. Nothing was changed.");
                 }
               });
             }}
@@ -171,23 +239,23 @@ function PaperCard({ paper }: { paper: AdminPastPaper }) {
           {paper.sections.length === 0 && (
             <div className="mt-3 flex items-center justify-between gap-3">
               <p className="text-xs text-text-3">No sections yet - this sitting can be deleted.</p>
-              <button
-                type="button"
+              <ConfirmDelete
+                label="Delete sitting"
+                confirm={`Delete "${paper.title}"?`}
                 disabled={pending}
-                onClick={() =>
+                className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+                onConfirm={() =>
                   startTransition(async () => {
                     setError(null);
                     try {
-                      await deletePastPaper(paper.id);
-                    } catch (e) {
-                      setError(e instanceof Error ? e.message : "Could not delete sitting.");
+                      const result = await deletePastPaper(paper.id);
+                      if (!result.ok) setError(result.message);
+                    } catch {
+                      setError("Could not reach the server. Nothing was changed.");
                     }
                   })
                 }
-                className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
-              >
-                Delete sitting
-              </button>
+              />
             </div>
           )}
           {error && <p className="mt-2 text-sm text-red">{error}</p>}
@@ -209,10 +277,14 @@ function AddSectionForm({ pastPaperId }: { pastPaperId: string }) {
         startTransition(async () => {
           setError(null);
           try {
-            await createPastPaperSection(formData);
+            const result = await createPastPaperSection(formData);
+            if (!result.ok) {
+              setError(result.message);
+              return;
+            }
             formEl.reset();
-          } catch (e) {
-            setError(e instanceof Error ? e.message : "Could not add section.");
+          } catch {
+            setError("Could not reach the server. Nothing was changed.");
           }
         });
       }}
@@ -312,23 +384,23 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
           {section.questions.length === 0 && !addingQuestion && (
             <div className="mt-3 flex items-center justify-between gap-3">
               <p className="text-xs text-text-3">No questions yet - this section can be deleted.</p>
-              <button
-                type="button"
+              <ConfirmDelete
+                label="Delete section"
+                confirm={`Delete the ${section.section === "math" ? "Math" : "Reading"} section?`}
                 disabled={pending}
-                onClick={() =>
+                onConfirm={() =>
                   startTransition(async () => {
                     setError(null);
                     try {
-                      await deletePastPaperSection(section.id);
-                    } catch (e) {
-                      setError(e instanceof Error ? e.message : "Could not delete section.");
+                      const result = await deletePastPaperSection(section.id);
+                      if (!result.ok) setError(result.message);
+                    } catch {
+                      setError("Could not reach the server. Nothing was changed.");
                     }
                   })
                 }
                 className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
-              >
-                Delete section
-              </button>
+              />
             </div>
           )}
           {error && <p className="mt-2 text-sm text-red">{error}</p>}
@@ -377,23 +449,26 @@ function QuestionRow({
         >
           Edit
         </button>
-        <button
-          type="button"
+        {/* The X sat directly beside Edit, same size, same row. On a phone
+            those are one gesture apart, and this one destroys a question
+            outright. */}
+        <ConfirmDelete
+          label="✕"
+          confirm={`Delete question ${question.position}?`}
           disabled={pending}
-          onClick={() =>
+          onConfirm={() =>
             startTransition(async () => {
               setError(null);
               try {
-                await deletePastPaperQuestion(question.id, sectionId);
-              } catch (e) {
-                setError(e instanceof Error ? e.message : "Could not delete question.");
+                const result = await deletePastPaperQuestion(question.id, sectionId);
+                if (!result.ok) setError(result.message);
+              } catch {
+                setError("Could not reach the server. Nothing was changed.");
               }
             })
           }
           className="min-h-11 min-w-11 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
-        >
-          ✕
-        </button>
+        />
       </span>
       {error && <p className="w-full text-xs text-red">{error}</p>}
     </li>
@@ -436,11 +511,15 @@ function QuestionForm({
         startTransition(async () => {
           setError(null);
           try {
-            await savePastPaperQuestion(formData);
+            const result = await savePastPaperQuestion(formData);
+            if (!result.ok) {
+              setError(result.message);
+              return;
+            }
             formEl.reset();
             onDone();
-          } catch (e) {
-            setError(e instanceof Error ? e.message : "Could not save question.");
+          } catch {
+            setError("Could not reach the server. Nothing was changed.");
           }
         });
       }}

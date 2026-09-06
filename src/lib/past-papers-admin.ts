@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
 import { requireRole } from "@/lib/require-role";
@@ -53,12 +54,12 @@ async function requireSectionAccess(sectionId: string): Promise<void> {
   if (error) throw error;
   // Fails closed: a section id that resolves to nothing is refused rather
   // than allowed through on the grounds that there is nothing to protect.
-  if (!data) throw new Error("That past-paper section does not exist.");
+  if (!data) throw new AdminRefusal("That past-paper section does not exist.");
 
   const allowed = subject === "math" ? "math" : "rw";
   if (data.section !== allowed) {
     const label = allowed === "math" ? "Math" : "Reading";
-    throw new Error(`${ROLE_LABELS[role]} can only edit ${label} past-paper questions.`);
+    throw new AdminRefusal(`${ROLE_LABELS[role]} can only edit ${label} past-paper questions.`);
   }
 }
 
@@ -164,19 +165,23 @@ function slugify(value: string): string {
 
 // -- Papers ------------------------------------------------------------
 
-export async function createPastPaper(formData: FormData): Promise<void> {
+export async function createPastPaper(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => createPastPaperImpl(formData));
+}
+
+async function createPastPaperImpl(formData: FormData): Promise<void> {
   await requireStaffAdmin();
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
   const region = String(formData.get("region") ?? "USA");
   const title = String(formData.get("title") ?? "").trim();
   if (!title || !Number.isFinite(year) || !Number.isFinite(month)) {
-    throw new Error("Title, year and month are required.");
+    throw new AdminRefusal("Title, year and month are required.");
   }
-  if (year < 2017 || year > 2020) throw new Error("Year must be between 2017 and 2020.");
-  if (month < 1 || month > 12) throw new Error("Month must be between 1 and 12.");
+  if (year < 2017 || year > 2020) throw new AdminRefusal("Year must be between 2017 and 2020.");
+  if (month < 1 || month > 12) throw new AdminRefusal("Month must be between 1 and 12.");
   if (region !== "USA" && region !== "INT" && region !== "other") {
-    throw new Error("Region must be USA, INT or other.");
+    throw new AdminRefusal("Region must be USA, INT or other.");
   }
 
   const id = `${year}-${String(month).padStart(2, "0")}-${slugify(region === "other" ? "intl" : region)}`;
@@ -190,7 +195,11 @@ export async function createPastPaper(formData: FormData): Promise<void> {
   revalidatePath("/app/past-papers");
 }
 
-export async function deletePastPaper(id: string): Promise<void> {
+export async function deletePastPaper(id: string): Promise<AdminResult> {
+  return runAdminAction(() => deletePastPaperImpl(id));
+}
+
+async function deletePastPaperImpl(id: string): Promise<void> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   // Sections and their questions have no ON DELETE CASCADE onto past_papers,
@@ -202,7 +211,7 @@ export async function deletePastPaper(id: string): Promise<void> {
     .select("id", { count: "exact", head: true })
     .eq("past_paper_id", id);
   if ((count ?? 0) > 0) {
-    throw new Error("Delete this paper's sections first.");
+    throw new AdminRefusal("Delete this paper's sections first.");
   }
   const { error } = await supabase.from("past_papers").delete().eq("id", id);
   if (error) throw error;
@@ -213,7 +222,11 @@ export async function deletePastPaper(id: string): Promise<void> {
 
 // -- Sections ------------------------------------------------------------
 
-export async function createPastPaperSection(formData: FormData): Promise<void> {
+export async function createPastPaperSection(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => createPastPaperSectionImpl(formData));
+}
+
+async function createPastPaperSectionImpl(formData: FormData): Promise<void> {
   const pastPaperId = String(formData.get("pastPaperId") ?? "");
   const section = String(formData.get("section") ?? "math") === "rw" ? "rw" : "math";
   // Subject-scoped like every other write here: a mentor adds sections for
@@ -224,15 +237,15 @@ export async function createPastPaperSection(formData: FormData): Promise<void> 
   const { role } = await requireRole(["developer", "owner", "math_mentor", "english_mentor"]);
   const subject = mentorSubject(role);
   if (subject && (subject === "math" ? "math" : "rw") !== section) {
-    throw new Error(
+    throw new AdminRefusal(
       `${ROLE_LABELS[role]} accounts can only add ${subject === "math" ? "Math" : "Reading"} sections.`
     );
   }
   const sourcePageStart = Number(formData.get("sourcePageStart"));
   const sourcePageEnd = Number(formData.get("sourcePageEnd"));
-  if (!pastPaperId) throw new Error("Missing paper.");
+  if (!pastPaperId) throw new AdminRefusal("Missing paper.");
   if (!Number.isFinite(sourcePageStart) || !Number.isFinite(sourcePageEnd)) {
-    throw new Error("Source page range is required.");
+    throw new AdminRefusal("Source page range is required.");
   }
 
   const id = `${pastPaperId}-${section}`;
@@ -250,7 +263,11 @@ export async function createPastPaperSection(formData: FormData): Promise<void> 
   revalidatePath("/app/past-papers");
 }
 
-export async function deletePastPaperSection(id: string): Promise<void> {
+export async function deletePastPaperSection(id: string): Promise<AdminResult> {
+  return runAdminAction(() => deletePastPaperSectionImpl(id));
+}
+
+async function deletePastPaperSectionImpl(id: string): Promise<void> {
   // Looks the section up and checks its subject against the caller's - the
   // same gate the question actions use. Fails closed on an unknown id.
   await requireSectionAccess(id);
@@ -260,7 +277,7 @@ export async function deletePastPaperSection(id: string): Promise<void> {
     .select("id", { count: "exact", head: true })
     .eq("section_id", id);
   if ((count ?? 0) > 0) {
-    throw new Error("Delete this section's questions first.");
+    throw new AdminRefusal("Delete this section's questions first.");
   }
   const { error } = await supabase.from("past_paper_sections").delete().eq("id", id);
   if (error) throw error;
@@ -300,7 +317,7 @@ function readChoicesFromForm(formData: FormData): PastPaperChoice[] | null {
 // Fails closed: an id that resolves to no question is refused. Returns the
 // real section id so callers revalidate the right page.
 async function requireQuestionAccess(questionId: string): Promise<string> {
-  if (!questionId) throw new Error("Missing question.");
+  if (!questionId) throw new AdminRefusal("Missing question.");
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("past_paper_questions")
@@ -308,12 +325,16 @@ async function requireQuestionAccess(questionId: string): Promise<string> {
     .eq("id", questionId)
     .maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error("That question does not exist.");
+  if (!data) throw new AdminRefusal("That question does not exist.");
   await requireSectionAccess(data.section_id);
   return data.section_id as string;
 }
 
-export async function savePastPaperQuestion(formData: FormData): Promise<void> {
+export async function savePastPaperQuestion(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => savePastPaperQuestionImpl(formData));
+}
+
+async function savePastPaperQuestionImpl(formData: FormData): Promise<void> {
   const sectionId = String(formData.get("sectionId") ?? "");
   // Before the field checks below, so a mentor probing another section is
   // refused on authorization rather than told which fields it wanted.
@@ -331,15 +352,15 @@ export async function savePastPaperQuestion(formData: FormData): Promise<void> {
   if (existingId) {
     const ownerSection = await requireQuestionAccess(existingId);
     if (ownerSection !== sectionId) {
-      throw new Error("That question belongs to a different section.");
+      throw new AdminRefusal("That question belongs to a different section.");
     }
   }
 
   if (!sectionId || !Number.isFinite(position) || position < 1) {
-    throw new Error("A valid section and position are required.");
+    throw new AdminRefusal("A valid section and position are required.");
   }
   if (!stemHtml || !correctAnswer || !rationaleHtml) {
-    throw new Error("Question text, correct answer and rationale are all required.");
+    throw new AdminRefusal("Question text, correct answer and rationale are all required.");
   }
   const choices = readChoicesFromForm(formData);
 
@@ -373,7 +394,7 @@ export async function savePastPaperQuestion(formData: FormData): Promise<void> {
       .maybeSingle();
     if (occupantError) throw occupantError;
     if (occupant) {
-      throw new Error(
+      throw new AdminRefusal(
         `Position ${position} is already used by another question in this section. ` +
           `Open that question to edit it, or choose a different position.`
       );
@@ -397,7 +418,11 @@ export async function savePastPaperQuestion(formData: FormData): Promise<void> {
   revalidatePath(`/app/past-papers/${sectionId}`);
 }
 
-export async function deletePastPaperQuestion(id: string, sectionId: string): Promise<void> {
+export async function deletePastPaperQuestion(id: string, sectionId: string): Promise<AdminResult> {
+  return runAdminAction(() => deletePastPaperQuestionImpl(id, sectionId));
+}
+
+async function deletePastPaperQuestionImpl(id: string, sectionId: string): Promise<void> {
   // Authorised on the section the question is REALLY in, looked up from the
   // id being deleted - not on the sectionId argument, which the caller chose.
   // The argument is kept only so the client's revalidation hint still lands
@@ -416,7 +441,7 @@ export async function deletePastPaperQuestion(id: string, sectionId: string): Pr
   // tells someone who cannot read code nothing except that the panel is
   // broken. mocks-admin.ts already translates this one.
   if (error?.code === "23503") {
-    throw new Error("Can't delete this question - students have already answered it.");
+    throw new AdminRefusal("Can't delete this question - students have already answered it.");
   }
   if (error) throw error;
 

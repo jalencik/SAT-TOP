@@ -1,0 +1,151 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { AdminRefusal, runAdminAction } from "../src/lib/admin-result";
+
+// THE OWNER CANNOT READ CODE, AND THE APP KEPT SPEAKING TO HIM IN CODE.
+//
+// The admin modules are full of sentences written for him:
+//
+//     throw new Error("That question belongs to a different section.");
+//     throw new Error("Can't delete this question - students have already answered it.");
+//
+// and every admin screen catches them with `e instanceof Error ? e.message`.
+// In development that reads perfectly. In production none of it arrives: Next
+// strips the message from an error thrown out of a server action before it
+// reaches the browser, on purpose, so an app cannot leak internals by
+// accident. What the owner saw instead was a masked placeholder or a minified
+// React error - which, to someone who cannot read code, says only "broken".
+//
+// Next's own guidance is the fix, and it is the whole design here: "model
+// expected errors as return values rather than using try/catch blocks or
+// throwing errors". A returned value always survives the round trip.
+
+const ROOT = path.resolve(__dirname, "..");
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+
+describe("a refusal reaches the owner; a bug does not reach him as jargon", () => {
+  test("a refusal comes back as its own words", () => {
+    // This is the case the owner actually hit.
+    return runAdminAction(async () => {
+      throw new AdminRefusal("That question belongs to a different section.");
+    }).then((result) => {
+      assert.equal(result.ok, false);
+      assert.equal(
+        result.ok === false && result.message,
+        "That question belongs to a different section."
+      );
+    });
+  });
+
+  test("success is a value too, not the absence of an exception", async () => {
+    let ran = false;
+    const result = await runAdminAction(async () => {
+      ran = true;
+    });
+    assert.equal(ran, true);
+    assert.deepEqual(result, { ok: true });
+  });
+
+  test("a raw database error never reaches the screen", async () => {
+    // The exact string Postgres produces for a foreign-key violation. It names
+    // a table and a constraint and tells the owner nothing except that the
+    // panel is broken - past-papers-admin.ts's own comment says so.
+    const result = await runAdminAction(async () => {
+      throw new Error(
+        'update or delete on table "past_paper_questions" violates foreign key constraint "past_paper_attempts_question_id_fkey"'
+      );
+    });
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.doesNotMatch(result.message, /foreign key|constraint|past_paper_attempts/);
+    // And it still says something a person can act on.
+    assert.match(result.message, /nothing was changed/i);
+    assert.match(result.message, /bug report/i);
+  });
+
+  test("a thrown non-Error is handled rather than crashing the handler", async () => {
+    // Supabase rejects with a plain object, not an Error instance.
+    const result = await runAdminAction(async () => {
+      throw { code: "23505", message: "duplicate key value violates unique constraint" };
+    });
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.doesNotMatch(result.message, /23505|unique constraint/);
+  });
+});
+
+describe("the past-paper actions return their refusals instead of throwing them", () => {
+  const lib = read("src/lib/past-papers-admin.ts");
+  const editor = read("src/components/admin/PastPaperEditor.tsx");
+
+  test("every deliberate refusal is an AdminRefusal", () => {
+    // A plain `throw new Error` here is a message that will not arrive.
+    assert.doesNotMatch(lib, /throw new Error\(/);
+    assert.ok(
+      (lib.match(/throw new AdminRefusal\(/g) ?? []).length >= 15,
+      "the module's authored refusals must all be the kind that survives"
+    );
+  });
+
+  test("all six mutating actions hand back a result", () => {
+    for (const name of [
+      "createPastPaper",
+      "deletePastPaper",
+      "createPastPaperSection",
+      "deletePastPaperSection",
+      "savePastPaperQuestion",
+      "deletePastPaperQuestion",
+    ]) {
+      assert.match(
+        lib,
+        new RegExp(`export async function ${name}\\([^)]*\\): Promise<AdminResult>`),
+        `${name} must return a result the browser can read`
+      );
+    }
+  });
+
+  test("the editor reads the message instead of the exception", () => {
+    // The old shape. Leaving even one of these behind means one screen in the
+    // panel still shows framework text.
+    assert.doesNotMatch(editor, /e instanceof Error \? e\.message/);
+    assert.ok(
+      (editor.match(/if \(!result\.ok\)/g) ?? []).length >= 6,
+      "every call site has to look at the outcome"
+    );
+  });
+});
+
+describe("the three destructive controls need a second tap", () => {
+  const editor = read("src/components/admin/PastPaperEditor.tsx");
+
+  test("delete sitting, delete section and delete question are all confirmed", () => {
+    assert.match(editor, /function ConfirmDelete\(/);
+    assert.equal(
+      (editor.match(/<ConfirmDelete/g) ?? []).length,
+      3,
+      "a sitting, a section and a question are the three things that vanish outright"
+    );
+  });
+
+  test("the confirmation names what is about to be destroyed", () => {
+    // "Are you sure?" is a question nobody reads. The paper's title, the
+    // section and the question number are what make the second tap a decision
+    // rather than a reflex.
+    assert.match(editor, /Delete "\$\{paper\.title\}"\?/);
+    assert.match(editor, /Delete the \$\{section\.section === "math" \? "Math" : "Reading"\} section\?/);
+    assert.match(editor, /Delete question \$\{question\.position\}\?/);
+  });
+
+  test("the confirm step is a different button, not the same one twice", () => {
+    // Re-tapping the same pixel is not a confirmation, it is a double tap -
+    // which on a phone is exactly what the student-side WordCard fix was
+    // about. The armed state offers Delete and Keep as new controls.
+    const fn = editor.slice(editor.indexOf("function ConfirmDelete("));
+    assert.match(fn.slice(0, 2000), /Keep/);
+    assert.match(fn.slice(0, 2000), /setArmed\(false\)/);
+    // Still a real touch target in both states.
+    assert.ok((fn.slice(0, 2000).match(/min-h-11/g) ?? []).length >= 2);
+  });
+});
