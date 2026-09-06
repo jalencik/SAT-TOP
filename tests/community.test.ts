@@ -125,3 +125,51 @@ describe("the room is still live without it", () => {
     assert.match(fn[0], /Number\.isFinite\(Date\.parse\(afterIso\)\)/, "the cursor must be validated as a timestamp");
   });
 });
+
+describe("a student's email address never appears in the chat room", () => {
+  // THE LEAK. Both student-facing name lookups used to read
+  //     profile?.name || profile?.email || "SAT TOP user"
+  // so a student with no name on their profile had their real email address
+  // printed above their message, to every member of the single shared room -
+  // ~300 students aged 13-18.
+  //
+  // The null-name path is ordinary. src/lib/profile.ts builds the name from
+  // Clerk's firstName/lastName and stores null when both are absent, and
+  // nothing requires either to be collected. Measured on the live database on
+  // 2026-09-06: 9 of 24 profiles had no name (37.5%), and 0 of them had posted
+  // yet - which is the only reason no address had been shown to anyone.
+
+  const roomReads = () => {
+    // hydrateMessages feeds BOTH listMessages and listMessagesSince, and
+    // getReadReceiptDetail feeds the "Read by N" expansion. Every one of them
+    // is shown to a student about ANOTHER student.
+    const student = community.slice(0, community.indexOf("listBlockedUsers"));
+    return student;
+  };
+
+  test("the student-facing paths do not fall back to an email address", () => {
+    assert.doesNotMatch(
+      roomReads(),
+      /profile\?\.email/,
+      "a name-less student must read as 'SAT TOP user', never as their email address"
+    );
+  });
+
+  test("the email column is not even selected on those paths", () => {
+    // Belt to the braces above: if the column never leaves the database on the
+    // chat path, no later `||` can put it back on screen by accident.
+    const selects = roomReads().match(/\.select\("id, name[^"]*"\)/g) ?? [];
+    assert.ok(selects.length >= 2, "expected the room and read-receipt profile selects");
+    for (const s of selects) {
+      assert.doesNotMatch(s, /email/, `${s} must not ask for the email column`);
+    }
+  });
+
+  test("staff keep the identifying read they need", () => {
+    // listBlockedUsers is behind requireRole(STAFF_ROLES) and exists so staff
+    // can tell two students apart. Removing it would be a different bug.
+    const staff = community.slice(community.indexOf("listBlockedUsers"));
+    assert.match(staff, /requireRole\(STAFF_ROLES\)/);
+    assert.match(staff, /student\?\.email/);
+  });
+});

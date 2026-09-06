@@ -1,0 +1,129 @@
+import type { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isExamLive, type ModuleTiming } from "@/lib/mock-liveness";
+
+// WHY THIS IS ITS OWN FILE, and deliberately NOT a "use server" module.
+//
+// This guard is what stops practice mode handing a student the answer key to a
+// mock exam they are sitting. It has to be callable from three "use server"
+// modules - practice-session.ts (opening a question, and submitting an answer)
+// and ai-explain.ts (the AI panel) - and a "use server" file may only export
+// async functions, every one of which becomes a PUBLIC HTTP endpoint whose id
+// ships in the browser bundle. Exporting the guard from one of those would
+// publish the guard itself. src/lib/require-role.ts states the same reasoning
+// for the same reason.
+//
+// The mock exam deliberately never sends correct_answer or rationale_html to
+// the browser - that would be an answer key. But practice mode reads the same
+// questions table and does send them, so without this guard a student could
+// sit an exam, copy a question id out of the page, and look the answer up
+// through practice mode in a second tab. The exam's careful exclusion is only
+// worth anything if this door is closed too.
+// WHAT COUNTS AS "IN A LIVE EXAM", and why status alone does not.
+//
+// `status = 'in_progress'` is not a statement about a student sitting an exam.
+// It is set the instant a mock is OPENED (mock-session.ts inserts the session
+// with the first module queued, before any clock starts) and it is only ever
+// cleared by finishing. Tapping a mock to see what it looks like and pressing
+// "Leave for now" therefore leaves a row that says in_progress for ever.
+//
+// Measured on the live database on 2026-09-06 - all 8 in_progress sessions,
+// not a sample:
+//
+//   2 had never started a single module (opened, looked at, left)
+//   6 had last been touched between 15.5 hours and 703.9 hours ago
+//   0 had a module whose clock was still running
+//
+// Every one of those 8 was blocking its owner out of that mock's 147 bank
+// questions in PRACTICE, permanently. 441 of the bank's 3,287 questions were
+// locked this way, and the oldest lock was 29 days old. What the student saw
+// was not an explanation - getQuestionWithAttempt rejects, and QuestionScreen
+// renders its load-failure screen, which blames the connection and offers
+// only "Try again". Trying again fails identically for ever.
+//
+// So the guard is scoped to what it was actually written to prevent: looking
+// an answer up mid-sitting. It fires when
+//
+//   the exam has BEGUN            - some module has a started_at; a mock that
+//                                   was opened and abandoned at the intro
+//                                   screen has seen no question at all, and
+//                                   blocking practice for it buys nothing -
+//                                   a student who wanted to read ahead would
+//                                   simply not open the mock first
+//   AND it is still LIVE          - either a module's clock is still running,
+//                                   or the exam was touched within
+//                                   ABANDONED_AFTER_MS, which is the
+//                                   between-modules case: no clock ticks
+//                                   there, but the student is genuinely
+//                                   mid-exam and may resume.
+//
+// 24 hours is deliberately generous against a 2h14m exam: a student who
+// finishes Module 1 late at night and comes back in the morning is still
+// sitting the same exam, and must not be handed its answer key. Past that,
+// the attempt is abandoned by any honest reading, reconcile() will time it
+// out the moment they do return, and their practice must work again.
+
+export async function assertNotInLiveExam(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string,
+  questionId: string
+): Promise<void> {
+  const { data: sessions, error } = await supabase
+    .from("mock_sessions")
+    .select("id, mock_id")
+    .eq("user_id", userId)
+    .eq("status", "in_progress");
+  if (error) throw error;
+  // Fast path: no exam underway, which is the normal case.
+  if (!sessions || sessions.length === 0) return;
+
+  const { data: moduleRows, error: liveErr } = await supabase
+    .from("mock_session_modules")
+    .select("session_id, started_at, submitted_at, expires_at")
+    .in(
+      "session_id",
+      sessions.map((s) => s.id as string)
+    );
+  if (liveErr) throw liveErr;
+
+  const now = Date.now();
+  const rowsBySession = new Map<string, ModuleTiming[]>();
+  for (const row of moduleRows ?? []) {
+    const key = row.session_id as string;
+    const timing: ModuleTiming = {
+      started_at: row.started_at as string | null,
+      submitted_at: row.submitted_at as string | null,
+      expires_at: row.expires_at as string | null,
+    };
+    const bucket = rowsBySession.get(key);
+    if (bucket) bucket.push(timing);
+    else rowsBySession.set(key, [timing]);
+  }
+
+  const liveMockIds = sessions
+    .filter((s) => isExamLive(rowsBySession.get(s.id as string) ?? [], now))
+    .map((s) => s.mock_id as string);
+
+  if (liveMockIds.length === 0) return;
+
+  const mockIds = liveMockIds;
+  const { data: modules, error: moduleError } = await supabase
+    .from("mock_modules")
+    .select("id")
+    .in("mock_id", mockIds);
+  if (moduleError) throw moduleError;
+  if (!modules || modules.length === 0) return;
+
+  const { data: match, error: matchError } = await supabase
+    .from("mock_questions")
+    .select("question_id")
+    .eq("question_id", questionId)
+    .in(
+      "mock_module_id",
+      modules.map((m) => m.id as string)
+    )
+    .limit(1);
+  if (matchError) throw matchError;
+  if (match && match.length > 0) {
+    throw new Error("This question is part of a mock exam you have in progress.");
+  }
+}

@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { groqChat } from "@/lib/groq";
 import { consumeAiBudget, logAiRefusal } from "@/lib/ai-budget";
+import { assertNotInLiveExam } from "@/lib/exam-containment";
 
 // The two AI features on the exam surface: "explain this more simply" and
 // "ask a follow-up about this question".
@@ -254,6 +255,21 @@ export async function getSimplerExplanation(questionId: string): Promise<Explain
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
+  // 0. Not for a question in an exam this student is sitting.
+  //
+  //    This is a server action, so its id is in the JS bundle (AiExplainPanel
+  //    imports it), and it accepts any question id. What it returns is a
+  //    plain-English rewrite of the official rationale - which states the
+  //    answer. Without this, a student mid-module could call it with a live
+  //    question id and be handed the answer in prose while the clock ran.
+  //
+  //    ABOVE the cache read on purpose. The cache is consulted before the
+  //    budget is charged, so a question any student had already explained in
+  //    practice came back instantly, for free, and the per-student daily
+  //    ceiling did not bound it at all. A guard placed after the cache would
+  //    have been skipped in exactly the cheapest and most repeatable case.
+  await assertNotInLiveExam(supabase, userId, questionId);
+
   // 1. Cache first, before anything is spent. A cached row costs the provider
   //    nothing, so charging a student for it would be punishing them for
   //    arriving second.
@@ -350,6 +366,16 @@ export async function askAboutQuestion(questionId: string, asked: string): Promi
   if (!studentQuestion) {
     return { status: "blocked", kind: "no_rationale", message: "Type a question first." };
   }
+
+  // Not for a question in an exam this student is sitting - the same door
+  // getSimplerExplanation closes just above, and for the same reason: this is a
+  // public server action taking any question id, and it answers FROM the
+  // official rationale, so "why is the answer 5 and not 6" hands over the
+  // answer mid-module just as plainly as the rationale itself would.
+  //
+  // Before consumeAiBudget so a refused call costs the student nothing from
+  // their twelve-a-day allowance.
+  await assertNotInLiveExam(createServerSupabaseClient(), userId, questionId);
 
   // Deliberately NOT cached. Two students asking "why is it 5 and not 6" mean
   // different things by it, and serving one the other's answer would be worse

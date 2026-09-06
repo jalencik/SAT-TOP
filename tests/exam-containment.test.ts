@@ -1,0 +1,147 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// EVERY DOOR INTO A MOCK EXAM'S ANSWER KEY, in one list.
+//
+// The exam surface deliberately never sends correct_answer or rationale_html
+// to the browser. That care is worth nothing if some OTHER endpoint will hand
+// the same thing over for the same question id, and on 2026-09-06 two would.
+//
+// The thing that makes this class of bug easy to ship: in Next's App Router
+// every exported async function in a "use server" file is a PUBLIC HTTP
+// endpoint whose id is in the JavaScript bundle every student downloads. It
+// does not matter that the UI only calls it from the practice screen - the
+// student can call it from devtools with any argument they like. A student
+// sitting a mock already holds every live question id in the browser, because
+// getExamState returns them so the exam can render.
+//
+// What was open:
+//
+//   submitAnswer(questionId, choice) -> { isCorrect }
+//       Not the answer, but an oracle for it: at most three calls settle any
+//       multiple-choice question, one confirms a grid-in.
+//
+//   getSimplerExplanation(questionId) -> plain-English rewrite of the official
+//       rationale, which states the answer. Worse, it read its cache BEFORE
+//       charging the AI budget, so any question another student had already
+//       explained came back instantly and for free - the per-student daily
+//       ceiling did not bound it at all.
+//
+//   askAboutQuestion(questionId, asked) -> answers FROM the official rationale.
+//
+// getQuestionWithAttempt had the guard all along, which is what makes this a
+// list rather than a single fix: the rule was known and applied in one place.
+
+const ROOT = path.resolve(__dirname, "..");
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+const stripComments = (src: string) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+const practice = stripComments(read("src/lib/practice-session.ts"));
+const aiExplain = stripComments(read("src/lib/ai-explain.ts"));
+const containment = stripComments(read("src/lib/exam-containment.ts"));
+
+// The body of one exported server action, from its signature to the next
+// top-level `export ` at column 0.
+function actionBody(src: string, name: string): string {
+  const start = src.indexOf(`export async function ${name}(`);
+  assert.notEqual(start, -1, `${name} not found`);
+  const rest = src.slice(start + 10);
+  const nextExport = rest.indexOf("\nexport ");
+  return nextExport === -1 ? rest : rest.slice(0, nextExport);
+}
+
+describe("the guard is shared, not copied", () => {
+  test("it lives outside every \"use server\" module", () => {
+    // A "use server" file may only export async functions, and each one it
+    // exports becomes a public endpoint. Exporting the guard from one of them
+    // would publish the guard itself, so it cannot live in practice-session.ts
+    // however convenient that would be. src/lib/require-role.ts states the
+    // same reasoning for the same reason.
+    assert.doesNotMatch(
+      containment.split("\n").slice(0, 3).join("\n"),
+      /"use server"/,
+      "exam-containment.ts must NOT be a \"use server\" module"
+    );
+    assert.match(containment, /export async function assertNotInLiveExam\(/);
+  });
+
+  test("both callers import it rather than reimplementing it", () => {
+    assert.match(practice, /import \{ assertNotInLiveExam \} from "@\/lib\/exam-containment"/);
+    assert.match(aiExplain, /import \{ assertNotInLiveExam \} from "@\/lib\/exam-containment"/);
+  });
+});
+
+describe("every action that can reveal an answer calls the guard", () => {
+  const doors: { file: string; src: string; action: string; why: string }[] = [
+    {
+      file: "src/lib/practice-session.ts",
+      src: practice,
+      action: "getQuestionWithAttempt",
+      why: "returns correct_answer and rationale_html outright",
+    },
+    {
+      file: "src/lib/practice-session.ts",
+      src: practice,
+      action: "submitAnswer",
+      why: "returns { isCorrect }, which is an answer key in three calls",
+    },
+    {
+      file: "src/lib/ai-explain.ts",
+      src: aiExplain,
+      action: "getSimplerExplanation",
+      why: "returns a rewrite of the rationale, which states the answer",
+    },
+    {
+      file: "src/lib/ai-explain.ts",
+      src: aiExplain,
+      action: "askAboutQuestion",
+      why: "answers from the rationale",
+    },
+  ];
+
+  for (const door of doors) {
+    test(`${door.action} - ${door.why}`, () => {
+      assert.match(
+        actionBody(door.src, door.action),
+        /assertNotInLiveExam\(/,
+        `${door.file}: ${door.action} is a public endpoint taking a question id and ${door.why}`
+      );
+    });
+  }
+});
+
+describe("the guard runs before the thing it protects", () => {
+  test("getSimplerExplanation checks BEFORE reading its cache", () => {
+    // The ordering is the whole point here. The cache is consulted before the
+    // budget is charged, so a cached question returns instantly and for free -
+    // precisely the case a guard placed after it would never run for.
+    const body = actionBody(aiExplain, "getSimplerExplanation");
+    const guard = body.indexOf("assertNotInLiveExam(");
+    const cache = body.indexOf('from("ai_explanations")');
+    assert.ok(guard !== -1 && cache !== -1, "expected both the guard and the cache read");
+    assert.ok(guard < cache, "the guard must run before the cache read, or a cache hit skips it");
+  });
+
+  test("askAboutQuestion checks before spending the student's daily allowance", () => {
+    const body = actionBody(aiExplain, "askAboutQuestion");
+    const guard = body.indexOf("assertNotInLiveExam(");
+    const budget = body.indexOf("consumeAiBudget(");
+    assert.ok(guard !== -1 && budget !== -1);
+    assert.ok(guard < budget, "a refused call must not cost one of the student's twelve a day");
+  });
+
+  test("submitAnswer cannot return isCorrect before the guard settles", () => {
+    // Deliberately inside the same Promise.all as the key read rather than
+    // awaited ahead of it: Promise.all rejects as soon as either does, so the
+    // guard still completes first in effect, without making a student on a
+    // slow phone pay for two sequential round trips on every answer.
+    const body = actionBody(practice, "submitAnswer");
+    const guard = body.indexOf("assertNotInLiveExam(");
+    const computed = body.indexOf("isAnswerCorrect(");
+    assert.ok(guard !== -1 && computed !== -1);
+    assert.ok(guard < computed, "the guard must be settled before correctness is computed");
+  });
+});

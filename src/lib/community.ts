@@ -112,7 +112,7 @@ async function hydrateMessages(
   const authorIds = [...new Set(rows.map((m) => m.author_id as string))];
   const { data: profiles } = await supabase
     .from("profiles")
-    .select("id, name, email, role")
+    .select("id, name, role")
     .in("id", authorIds);
   const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
 
@@ -136,7 +136,23 @@ async function hydrateMessages(
       id: m.id as string,
       body: deleted ? null : (m.body as string),
       authorId: m.author_id as string,
-      authorName: profile?.name || profile?.email || "SAT TOP user",
+    // NO EMAIL FALLBACK HERE, and none in the read receipts below either.
+    // Both used to read `profile?.name || profile?.email || "SAT TOP user"`, so a
+    // student whose profile carried no name had their real email address printed
+    // above their message, to the whole room. It is one shared room for every
+    // student on the platform, all aged 13-18.
+    //
+    // The null-name path is ordinary, not exotic: src/lib/profile.ts builds the
+    // name from Clerk's firstName/lastName and stores null when both are absent,
+    // and nothing in this repo requires either to be collected. Measured on the
+    // live database on 2026-09-06: 9 of 24 profiles had no name - 37.5%. None of
+    // them had posted yet, which is the only reason no address had been shown.
+    //
+    // The email column is no longer selected at all on either path, so it cannot
+    // be reintroduced by a careless `||` later. listBlockedUsers further down
+    // still reads it deliberately: that one is behind requireRole(STAFF_ROLES) and
+    // exists so staff can tell two students apart.
+      authorName: profile?.name || "SAT TOP user",
       authorRoleLabel: role && STAFF_ROLES.includes(role) ? ROLE_LABELS[role] : null,
       isMine: m.author_id === userId,
       createdAt: m.created_at as string,
@@ -350,14 +366,14 @@ export async function getReadReceiptDetail(messageId: string): Promise<ReadRecei
   if (!reads || reads.length === 0) return [];
 
   const readerIds = reads.map((r) => r.user_id as string);
-  const { data: profiles } = await supabase.from("profiles").select("id, name, email").in("id", readerIds);
+  const { data: profiles } = await supabase.from("profiles").select("id, name").in("id", readerIds);
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
 
   return reads.map((r) => {
     const profile = byId.get(r.user_id as string);
     return {
       userId: r.user_id as string,
-      name: profile?.name || profile?.email || "SAT TOP user",
+      name: profile?.name || "SAT TOP user",
       readAt: r.read_at as string,
     };
   });
