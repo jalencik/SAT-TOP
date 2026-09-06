@@ -147,14 +147,30 @@ export function PastPaperRunner({
     const map: Record<string, PerQuestionState> = {};
     for (const q of questions) {
       const a = initialAttempts[q.id];
+      // RESUMING MUST NOT GIVE THE ANSWER AWAY.
+      //
+      // This used to be `checked: a != null && a.selectedChoice != null` -
+      // any saved attempt counted as checked. That was harmless when checked
+      // meant only "locked", and became a real bug the moment checked also
+      // drove the explanation: a student returning to a section saw the
+      // answer and the full rationale on every question they had ever tried,
+      // including ones they got WRONG and had not asked to see. The owner hit
+      // exactly that - "explanation has been inherent attached and I cannot
+      // check the first question".
+      //
+      // So resume restores what actually happened:
+      //   got it right  -> solved, revealed, locked. Nothing to re-do.
+      //   got it wrong  -> that option comes back STRUCK and the question is
+      //                    still open. Their earlier miss is remembered, the
+      //                    answer is not disclosed, and Check still works.
+      const solvedBefore = a?.isCorrect === true;
+      const missedBefore = a?.selectedChoice != null && a.isCorrect === false;
       map[q.id] = {
-        selectedChoice: a?.selectedChoice ?? null,
+        selectedChoice: solvedBefore ? a!.selectedChoice : null,
         isCorrect: a?.isCorrect ?? null,
-        // An answer already saved from a previous visit counts as checked -
-        // resuming should not un-reveal a question the student already saw.
-        checked: a != null && a.selectedChoice != null,
+        checked: solvedBefore,
         saveFailed: false,
-        wrongChoices: [],
+        wrongChoices: missedBefore ? [a!.selectedChoice as string] : [],
         gaveUp: false,
       };
     }
@@ -844,6 +860,53 @@ export function PastPaperRunner({
           }
         />
       </div>
+
+      {/* PASSAGE NAVIGATION, ALWAYS ON SCREEN.
+          This was buried in the section-complete block, so it only appeared
+          after all ten questions were answered. The owner hit exactly that:
+          "I am solving 10 questions only and how can I move on to the next
+          passages to actually solve the whole thing" - four questions in, with
+          no way forward except back to a catalogue.
+          A printed Reading Test is five passages in ONE booklet (2017-01-usa is
+          reading-p1..p5, 10+11+10+10+11 = 52 questions, exactly the real
+          65-minute test), and a student turning a page does not have to finish
+          it first. So it sits under the paper at all times, and the end-of-
+          section block keeps its own copy for the moment it is most wanted. */}
+      {sectionTotal > 1 && (
+        <nav
+          aria-label="Passages in this paper"
+          className="mt-3 flex flex-wrap items-center gap-2"
+        >
+          {previousSection ? (
+            <Link
+              href={`/app/past-papers/${previousSection.id}`}
+              className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:border-input-border hover:text-text"
+            >
+              ← {previousSection.label}
+            </Link>
+          ) : (
+            // A disabled-looking placeholder rather than nothing, so the Next
+            // control does not slide across the screen between passages.
+            <span
+              aria-hidden
+              className="inline-flex min-h-11 items-center rounded-[2px] border border-transparent px-4 text-sm text-transparent select-none"
+            >
+              ←
+            </span>
+          )}
+          <span className="text-xs text-text-3">
+            Passage {sectionPosition} of {sectionTotal}
+          </span>
+          {nextSection && (
+            <Link
+              href={`/app/past-papers/${nextSection.id}`}
+              className="ml-auto inline-flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
+            >
+              {nextSection.label} →
+            </Link>
+          )}
+        </nav>
+      )}
 
       {/* Move between passages. Only drawn when there is more than one. */}
       {groups.length > 1 && (

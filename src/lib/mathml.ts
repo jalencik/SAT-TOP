@@ -204,3 +204,42 @@ export function stripEmbeddedStyles<T extends string | null | undefined>(html: T
 export function renderableHtml<T extends string | null | undefined>(html: T): T {
   return stripEmbeddedStyles(expandMfenced(html));
 }
+
+
+// A NUMBERED LINE HAS TO ACTUALLY START WHERE THE NUMBER SAYS.
+//
+// Past-paper passages carry <span class="line-num">5</span> at the exact word
+// where printed line 5 began - the extraction got that right. What it did not
+// keep is the printed line BREAKS: the text arrives as one continuous flow.
+//
+// So when the browser re-wraps that flow into a wider column, five printed
+// lines become three of ours, and the marker floats to whatever visual line
+// its word happens to land on. The owner's report, and he is right: "there is
+// 3 lines and next one is basically line 5, which is inaccurate". A gutter of
+// numbers that do not mark the lines beside them is worse than no gutter -
+// it looks authoritative and is wrong, and questions say things like
+// "as used in line 68".
+//
+// This forces a break immediately before every marker, so the marked word
+// begins a new rendered line and the number sits in the margin beside exactly
+// the text that started that printed line. Every fifth line is then exactly
+// right, which is precisely the set of lines the paper numbers.
+//
+// WHAT THIS STILL CANNOT DO, stated plainly: the four unnumbered lines between
+// two markers are not recoverable - nobody recorded where they broke - so they
+// wrap to the column's own width. A student looking for "line 68" finds line
+// 65 exactly and reads on, which is what the numbers are for.
+//
+// <br> carries no text, so annotation offsets - which AnnotatableHtml stores
+// as character positions - are unchanged by this. That is the reason it is a
+// <br> and not a wrapper element or an injected newline.
+export function breakAtLineNumbers<T extends string | null | undefined>(html: T): T {
+  if (!html || !html.includes("line-num")) return html;
+  // Only a <br> is inserted; not one character of the passage is touched. The
+  // space before the marker is deliberately LEFT ALONE - trimming it would
+  // change the text, and AnnotatableHtml stores highlights as character
+  // offsets into exactly this string, so a removed space would silently slide
+  // every saved highlight after it one place to the left. A trailing space at
+  // the end of a line is invisible; a shifted highlight is not.
+  return html.replace(/(<span class="line-num">)/g, "<br>$1") as T;
+}

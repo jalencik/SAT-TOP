@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expandMfenced, stripEmbeddedStyles, renderableHtml } from "../src/lib/mathml";
+import { breakAtLineNumbers, expandMfenced, stripEmbeddedStyles, renderableHtml } from "../src/lib/mathml";
 
 // HOW QUESTION HTML REACHES THE SCREEN.
 //
@@ -117,5 +117,79 @@ describe("lists in question HTML have markers and indentation", () => {
     const block = css.slice(css.indexOf(".prose-question ul"), css.indexOf(".prose-question figure"));
     assert.doesNotMatch(block, /@layer/);
     assert.doesNotMatch(block, /!important/);
+  });
+});
+
+describe("past-paper line numbers mark the line they say they mark", () => {
+  // THE BUG. Passages carry <span class="line-num">5</span> at the exact word
+  // where printed line 5 began - the extraction got that right. What it did
+  // not keep is the printed line BREAKS: the text arrives as one continuous
+  // flow. Re-wrapped into a wider column, five printed lines became three of
+  // ours and the number floated to whatever visual line its word landed on.
+  //
+  // The owner, correctly: "there is 3 lines and next one is basically line 5,
+  // which is inaccurate". A gutter of numbers that do not mark the lines beside
+  // them is worse than no gutter - it looks authoritative and is wrong, and
+  // questions say things like "as used in line 68".
+
+  test("a break is forced before every marker, so the marked word starts the line", () => {
+    const html = '<p>incomprehensible <span class="line-num">5</span> pages, I saw light.</p>';
+    const out = breakAtLineNumbers(html);
+    assert.match(out, /<br><span class="line-num">5<\/span>/);
+    assert.equal((out.match(/<br>/g) ?? []).length, 1);
+  });
+
+  test("every marker gets one, and only one, break", () => {
+    const html =
+      '<p>a <span class="line-num">5</span> b <span class="line-num">10</span> c <span class="line-num">15</span> d</p>';
+    const out = breakAtLineNumbers(html);
+    assert.equal((out.match(/<br>/g) ?? []).length, 3);
+  });
+
+  // THE PROPERTY THAT MATTERS MOST, and the one an earlier version of this
+  // transform broke. A stray unescaped regex (`s*` instead of `\s*`) would
+  // have eaten the trailing "s" of any word sitting directly against a
+  // marker - silently corrupting the passage a student reads. And because
+  // AnnotatableHtml stores highlights as character offsets into this exact
+  // string, removing even one character slides every saved highlight after it.
+  test("NOT ONE CHARACTER of the passage text is altered", () => {
+    const cases = [
+      '<p>pages<span class="line-num">5</span>more</p>',
+      '<p>incomprehensible <span class="line-num">5</span> pages</p>',
+      '<p>a<span class="line-num">10</span>b<span class="line-num">15</span>c</p>',
+    ];
+    const text = (h: string) => h.replace(/<[^>]+>/g, "");
+    for (const html of cases) {
+      assert.equal(text(breakAtLineNumbers(html)), text(html), html);
+    }
+  });
+
+  test("html with no markers is returned untouched", () => {
+    const plain = "<p>A passage with no line numbers at all.</p>";
+    assert.equal(breakAtLineNumbers(plain), plain);
+    assert.equal(breakAtLineNumbers(null), null);
+    assert.equal(breakAtLineNumbers(undefined), undefined);
+  });
+
+  test("the passage column is held near the printed measure", () => {
+    // breakAtLineNumbers pins every FIFTH line exactly. The four in between
+    // are not recoverable - nobody recorded where they broke - so the measure
+    // is brought close to the printed column (~45-50 characters) to keep them
+    // near where they were. Without this, .prose-question's 72ch re-wraps five
+    // printed lines into three and counting forward from a marked line lands
+    // in the wrong place.
+    const css = readFileSync(path.join(ROOT, "src/app/globals.css"), "utf8");
+    const block = css.slice(css.indexOf(".paper-passage {"), css.indexOf(".paper-passage .line-num"));
+    assert.match(block, /max-width:\s*5[0-9]ch/, "the paper passage needs a printed-column measure");
+  });
+
+  test("only past papers get the treatment", () => {
+    // The digital bank's questions have no printed line breaks to restore, so
+    // renderableHtml stays untouched and only past-papers.ts composes this on
+    // top of it.
+    const pastPapers = readFileSync(path.join(ROOT, "src/lib/past-papers.ts"), "utf8");
+    assert.match(pastPapers, /breakAtLineNumbers\(renderableHtml\(q\.stimulus_html\)\)/);
+    const practice = readFileSync(path.join(ROOT, "src/lib/practice-session.ts"), "utf8");
+    assert.doesNotMatch(practice, /breakAtLineNumbers/);
   });
 });

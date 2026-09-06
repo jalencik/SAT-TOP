@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
-import { renderableHtml } from "@/lib/mathml";
+import { breakAtLineNumbers, renderableHtml } from "@/lib/mathml";
 
 // Phase 7 schema (supabase/migrations/20260805210000_create_past_paper_tables.sql),
 // read-only helpers. Deliberately separate from src/lib/practice-session.ts's
@@ -408,7 +408,9 @@ export async function getSectionQuestions(sectionId: string): Promise<PastPaperQ
     // Applied here too because this table is loaded from the same College
     // Board exports and carries the same markup, and a paper question showing
     // "fx" where it means "f(x)" is wrong for identical reasons.
-    stimulusHtml: renderableHtml(q.stimulus_html),
+    // Past papers only: the printed line breaks have to be put back before
+    // the line-number gutter means anything. See breakAtLineNumbers.
+    stimulusHtml: breakAtLineNumbers(renderableHtml(q.stimulus_html)),
     stemHtml: renderableHtml(q.stem_html),
     choices: (q.choices as { label: string; html: string }[] | null)?.map((c) => ({
       ...c,

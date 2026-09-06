@@ -640,6 +640,13 @@ html {
 .paper-passage {
   position: relative;
   padding-left: 3rem;
+  /* A printed SAT reading column is around 45-50 characters wide, and that
+     width is why five printed lines were five lines. .prose-question's own
+     72ch measure re-wrapped them into three, which is what put the numbers
+     beside the wrong text. breakAtLineNumbers pins every FIFTH line exactly;
+     this brings the four in between close to where they were, so counting
+     forward from a marked line lands roughly where the paper does. */
+  max-width: 52ch;
 }
 .paper-passage .line-num {
   position: absolute;
