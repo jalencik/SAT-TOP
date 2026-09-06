@@ -240,3 +240,31 @@ describe("two taps on Start cannot become two live mock attempts", () => {
     assert.match(fn, /onConflict: "session_id,seq"/);
   });
 });
+
+describe("one module per slot in a mock", () => {
+  // mock_modules is keyed in the app by (mock_id, section, module_no, variant)
+  // and BOTH reads of it end in .single() - startOrResumeSession's first-module
+  // lookup and the adaptive routing to the next one. PostgREST answers
+  // .single() with an error when the filter matches two rows, so a duplicate
+  // slot does not degrade a mock, it breaks it outright for every student who
+  // tries to start or advance through it, with no self-heal path.
+  //
+  // Nothing prevented one: scripts/generate-mock.ts writes these rows, and
+  // re-running a generator or patching content by hand are ordinary
+  // operations. Checked before writing: 30 modules live, 0 duplicate tuples.
+  const migration = readFileSync(
+    path.join(ROOT, "supabase/migrations/20260906260000_one_module_per_slot_in_a_mock.sql"),
+    "utf8"
+  );
+
+  test("the slot is unique in the database", () => {
+    assert.match(migration, /create unique index/i);
+    assert.match(migration, /\(mock_id, section, module_no, variant\)/);
+  });
+
+  test("it is not partial - every module occupies a real slot", () => {
+    // Unlike the session indexes, there is no status here that makes an older
+    // row stop counting. Two rows for one slot are always wrong.
+    assert.doesNotMatch(migration, /\bwhere\b/i);
+  });
+});

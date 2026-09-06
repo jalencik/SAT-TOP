@@ -626,3 +626,89 @@ describe("R6-10: a new flashcard announces itself", () => {
     assert.match(region.slice(0, 400), /sr-only">: \{word\.word\}/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A FAILED SEND HAS TO BE HEARD, NOT JUST SEEN (2026-09-06).
+//
+// Four student-facing surfaces rendered their error paragraph for the FIRST
+// time in the same paint that gave it content. Most screen readers do not
+// announce that: a node appearing with text already in it is not a change to
+// an existing region, it is new content nobody was asked to watch. So a
+// student who cannot see the screen submitted a bug report, a support reply or
+// a word edit, it failed, and nothing was ever said.
+//
+// role="alert" is announced even on first mount, which is exactly the
+// difference. The same fix was already applied elsewhere in this app
+// (CommunityChat, AddVocabWordModal, TargetScoreCard, PastPapersList,
+// ExamCountdown); these four were missed.
+
+describe("a failed send is announced, not only coloured red", () => {
+  const surfaces = [
+    "src/components/app/BugReportModal.tsx",
+    "src/components/app/ContactSupportPanel.tsx",
+    "src/components/support/MessageThread.tsx",
+    "src/components/vocabulary/WordCard.tsx",
+  ];
+
+  for (const file of surfaces) {
+    test(`${file.split("/").pop()} announces its failure`, () => {
+      const src = read(file);
+      // Every red error paragraph in these files must carry the role. Counting
+      // rather than spot-checking, because WordCard has two of them and the
+      // second one was the easier to miss.
+      const errorParagraphs = (src.match(/<p[^>]*className="[^"]*text-red[^"]*"/g) ?? []).length;
+      const announced = (src.match(/<p\s+role="alert"/g) ?? []).length;
+      assert.ok(
+        announced >= errorParagraphs && announced > 0,
+        `${file} has ${errorParagraphs} red error paragraph(s) and ${announced} announced`
+      );
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// WHY THE ANSWER CHOICES ARE NOT A RADIOGROUP, deliberately.
+//
+// A pre-launch audit proposed converting AnswerChoice from aria-pressed
+// buttons to role="radiogroup" + role="radio", on the grounds that a screen
+// reader "never hears 2 of 4". Checked against the markup, that is not what
+// happens, and the change would have cost more than it bought:
+//
+//   * Position IS announced. The options are real <li> elements inside a real
+//     <ul>, which is what conveys "list, 4 items" and each item's place in it.
+//     role="radiogroup" on that <ul> would REPLACE list semantics, not add to
+//     them.
+//   * Selection IS announced, by aria-pressed, which this file's own comments
+//     say was chosen deliberately.
+//   * The outcome IS announced: "Correct" and "Incorrect" are real text nodes
+//     inside the button, not colour and not an aria-hidden icon.
+//   * An eliminated option is a disabled button, which screen readers announce
+//     as unavailable, and the cross-out control beside it carries its own
+//     aria-label.
+//
+// And role="radio" sets an expectation this component does not meet: arrow
+// keys moving within the group and a single tab stop. Declaring the role
+// without the roving tabindex would leave a screen-reader user pressing arrows
+// that do nothing - a worse experience than the one being replaced.
+//
+// This test pins what is actually there, so the proposal is not re-made from
+// the same reasoning. If roving tabindex is ever implemented, change both.
+
+describe("the answer choices keep list-and-toggle semantics on purpose", () => {
+  const list = read("src/components/practice/AnswerChoiceList.tsx");
+  const choice = read("src/components/practice/AnswerChoice.tsx");
+
+  test("options are real list items in a real list", () => {
+    assert.match(list, /<ul className="exam-choice-region/);
+    assert.match(choice, /<li className="flex items-stretch gap-2">/);
+    assert.doesNotMatch(list, /role="radiogroup"/);
+  });
+
+  test("selection state is on the control itself", () => {
+    assert.match(choice, /aria-pressed=\{selected\}/);
+  });
+
+  test("the result is a word, never only a colour", () => {
+    assert.match(choice, /boxState === "correct" \? "Correct" : "Incorrect"/);
+  });
+});

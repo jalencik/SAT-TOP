@@ -116,7 +116,11 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
             />
           </div>
 
-          {state === "error" && <p className="text-sm text-red">{errorMsg}</p>}
+          {state === "error" && (
+            <p role="alert" className="text-sm text-red">
+              {errorMsg}
+            </p>
+          )}
 
           <button
             type="submit"

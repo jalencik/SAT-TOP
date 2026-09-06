@@ -266,3 +266,58 @@ describe("the Performance screen says what it is measuring", () => {
     assert.match(fn, /\.range\(from, to\)/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A DAY A STUDENT DID NOT PRACTISE MUST NOT EXTEND THEIR STREAK.
+//
+// 20260906200000 added answered_days to fix the mirror-image bug - a day a
+// student really practised being dropped out of the middle of a streak. That
+// fix is right. What it got wrong was WHEN the day gets appended: the trigger
+// fired on every insert or update and appended today unconditionally, and
+// answering is not the only thing that writes to question_attempts.
+// setSaved() and setMarkedForReview() both upsert the same row and neither
+// touches answered_at. So a student who answered a question on Monday and then
+// merely BOOKMARKED that old question on Thursday - without answering anything
+// - had Thursday added to their streak and heatmap.
+//
+// The streak is the one number in this product whose whole value is that it is
+// true. One a student did not earn teaches them the number means nothing.
+//
+// Proven against the live database on 2026-09-06, inside a transaction that
+// was rolled back: a bookmark-shaped update added today = FALSE, an
+// answered_at update added today = TRUE.
+
+describe("only an answer marks a practice day", () => {
+  const migration = read(
+    "supabase/migrations/20260906250000_only_an_answer_marks_a_practice_day.sql"
+  );
+
+  test("the trigger asks whether this write was actually an answer", () => {
+    assert.match(migration, /is_an_answer/);
+    // An upsert that omits answered_at leaves the stored value alone, so it
+    // arrives here unchanged - that is exactly what the two bookmark paths do,
+    // and exactly what this comparison catches.
+    assert.match(migration, /new\.answered_at is distinct from old\.answered_at/);
+    assert.match(migration, /if not is_an_answer then\s*\n\s*return new;/);
+  });
+
+  test("a first answer on a row created by a bookmark still counts", () => {
+    // `is distinct from` rather than <> so null -> a timestamp counts. A row
+    // can exist before it is ever answered, and that answer is a real
+    // practice day.
+    assert.match(migration, /tg_op = 'INSERT'/);
+    assert.match(migration, /new\.answered_at is not null/);
+  });
+
+  test("it cleans up only the days that cannot possibly be real", () => {
+    // A row that has NEVER been answered has no practice day, by definition,
+    // and 20260906200000's backfill was scoped to answered rows - so anything
+    // there came from the unconditional trigger.
+    assert.match(migration, /where answered_at is null/);
+    // And deliberately does NOT guess at rows that HAVE been answered: a
+    // bookmark day and a practice day are indistinguishable in what was
+    // stored, and deleting a real one is the very bug 20260906200000 exists to
+    // prevent.
+    assert.doesNotMatch(migration, /where answered_at is not null[\s\S]{0,200}answered_days = '\{\}'/);
+  });
+});

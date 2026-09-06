@@ -170,7 +170,11 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
               />
             </label>
 
-            {state === "error" && <p className="text-sm text-red">{errorMsg}</p>}
+            {state === "error" && (
+              <p role="alert" className="text-sm text-red">
+                {errorMsg}
+              </p>
+            )}
 
             <button
               type="submit"

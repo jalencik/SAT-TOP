@@ -123,7 +123,11 @@ export function MessageThread({
           placeholder={viewerIsStaff ? "Write your reply…" : "Write a message…"}
           className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
         />
-        {errorMsg && <p className="text-sm text-red">{errorMsg}</p>}
+        {errorMsg && (
+          <p role="alert" className="text-sm text-red">
+            {errorMsg}
+          </p>
+        )}
         <button
           type="submit"
           disabled={sending || !body.trim()}

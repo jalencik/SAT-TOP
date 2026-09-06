@@ -86,7 +86,11 @@ export function WordCard({ word }: { word: VocabularyWord }) {
             defaultValue={word.example ?? ""}
             className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text"
           />
-          {error && <p className="text-sm text-red">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-red">
+              {error}
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               type="submit"
@@ -173,7 +177,11 @@ export function WordCard({ word }: { word: VocabularyWord }) {
         </div>
       )}
 
-      {error && !confirmingDelete && <p className="mt-2 text-sm text-red">{error}</p>}
+      {error && !confirmingDelete && (
+        <p role="alert" className="mt-2 text-sm text-red">
+          {error}
+        </p>
+      )}
     </li>
   );
 }
