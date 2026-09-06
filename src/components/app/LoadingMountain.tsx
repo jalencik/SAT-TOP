@@ -12,7 +12,7 @@ import { MountainMark } from "@/components/landing/MountainMark";
 // SAT TOP instead of a blank canvas.
 export function LoadingMountain({ label = "Loading" }: { label?: string }) {
   return (
-    <div className="flex min-h-[60vh] w-full flex-1 flex-col items-center justify-center gap-4 bg-canvas px-4 py-16">
+    <div className="animate-loader-appear flex min-h-[60vh] w-full flex-1 flex-col items-center justify-center gap-4 bg-canvas px-4 py-16">
       <p className="font-heading text-lg tracking-wide text-text">SAT TOP</p>
       <div className="relative h-28 w-28 sm:h-36 sm:w-36">
         <MountainMark className="absolute inset-0 h-full w-full text-divider" />

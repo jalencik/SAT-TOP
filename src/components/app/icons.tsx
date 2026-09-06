@@ -286,11 +286,31 @@ export function DoorIcon(props: IconProps) {
   );
 }
 
+// THE SAT TOP MARK, and the same one everywhere.
+//
+// This used to be a DIFFERENT mountain: `m3 19 6.5-11L13 13l2-3 6 9H3Z` plus a
+// small filled circle. Its shape did not match MountainMark - the founder's
+// own glyph, traced from LANDING-PAGE-SPEC.pdf - and the split ran straight
+// down the middle of the product:
+//
+//   MountainMark  landing nav, hero, footer, final CTA, error, 404, every
+//                 loading screen
+//   this one      sign-in, sign-up, the app sidebar on every signed-in page,
+//                 the mock exam screen, the practice top bar
+//
+// So a student saw the real mark before they signed in and a different
+// mountain for the whole of the time they were actually using the product,
+// including on both exam screens. Two marks is not a brand.
+//
+// The geometry below is MountainMark's path exactly - tall left peak, inward
+// notch, shorter right peak, open centre, flat base. Nothing is reinterpreted;
+// the wrong one was simply replaced by the right one. Stroke weight stays at
+// the Icon wrapper's 1.75, which is the app-chrome weight these call sites are
+// built around, rather than the mark's own 2.
 export function MountainIcon(props: IconProps) {
   return (
     <Icon {...props}>
-      <path d="m3 19 6.5-11L13 13l2-3 6 9H3Z" />
-      <circle cx="17" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M4 19 9.4 6l3.1 6.1L16 8.4 20 19Z" />
     </Icon>
   );
 }

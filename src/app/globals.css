@@ -341,6 +341,37 @@ html {
   }
 }
 
+/* A loading screen that appears instantly is a flash, not information.
+   Most /app routes resolve in a few hundred milliseconds; painting a
+   full-height branded mark for 200ms and tearing it away again reads as the
+   page glitching, not as the page loading.
+   So the loader waits before showing itself. A page that was going to be
+   quick finishes first and the student never sees a loader at all; a page
+   that is genuinely slow shows one, and by then it is telling them something
+   true.
+   Pure CSS with no JS on purpose: loading.tsx paints before any client
+   JavaScript has hydrated, so a timer in React would arrive too late to be
+   the thing that decides this. */
+@keyframes loader-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-loader-appear {
+  opacity: 0;
+  animation: loader-appear 200ms ease-out 300ms forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The DELAY is kept - it is not motion, it is timing, and it is the part
+     that stops the flash. Only the fade is removed. */
+  .animate-loader-appear {
+    animation-duration: 1ms;
+  }
+}
+
 /* wave3-animation: the app's four overlays (SocialModal, AddVocabWordModal,
    ContactSupportPanel, the mobile "More" sheet) were an instant `if (!open)
    return null` with no transition at all - a plain flash to the black backdrop

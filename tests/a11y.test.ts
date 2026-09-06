@@ -712,3 +712,74 @@ describe("the answer choices keep list-and-toggle semantics on purpose", () => {
     assert.match(choice, /boxState === "correct" \? "Correct" : "Incorrect"/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// ONE PRODUCT, ONE MOUNTAIN (2026-09-07).
+//
+// SAT TOP had two different mountains, and the split ran down the middle of
+// the product. MountainMark - the founder's own glyph, traced from
+// LANDING-PAGE-SPEC.pdf - was on the landing nav, hero, footer, final CTA,
+// the error and 404 frames, and every loading screen. A DIFFERENT shape
+// (`m3 19 6.5-11L13 13l2-3 6 9H3Z` plus a filled circle) was on sign-in,
+// sign-up, the app sidebar of every signed-in page, the mock exam screen and
+// the practice top bar.
+//
+// So a student saw the real mark before signing in, and a different mountain
+// for the entire time they were actually using the product - including on both
+// exam screens. The fix was not a redesign: the wrong shape was replaced by
+// the right one, unchanged.
+
+describe("the SAT TOP mark is one shape, everywhere", () => {
+  const CANONICAL = 'd="M4 19 9.4 6l3.1 6.1L16 8.4 20 19Z"';
+  const mark = read("src/components/landing/MountainMark.tsx");
+  const icons = read("src/components/app/icons.tsx");
+
+  test("MountainMark still carries the founder's silhouette", () => {
+    // Tall left peak (9.4,6) -> inward notch (12.5,12.1) -> shorter right peak
+    // (16,8.4) -> flat base. If this line ever changes, the brand changed.
+    assert.ok(mark.includes(CANONICAL), "the canonical path must not be reinterpreted");
+    assert.match(mark, /fill="none"/, "the centre is hollow - it is an outline, not a solid");
+  });
+
+  test("MountainIcon renders the same silhouette, not a second one", () => {
+    const fn = icons.slice(icons.indexOf("export function MountainIcon"));
+    assert.ok(fn.slice(0, 900).includes(CANONICAL), "the app chrome must use the real mark");
+  });
+
+  test("the old divergent mountain is gone entirely", () => {
+    // Comment-stripped: the comment above MountainIcon quotes the old path
+    // verbatim to explain what was replaced, so a raw-source check fails on
+    // the explanation rather than on the thing it explains.
+    const code = stripComments(icons);
+    assert.doesNotMatch(code, /m3 19 6\.5-11L13 13l2-3 6 9H3Z/, "the second shape must not come back");
+    // The little filled circle belonged to that other mark and to nothing else.
+    const fn = code.slice(code.indexOf("export function MountainIcon"));
+    assert.doesNotMatch(fn.slice(0, 400), /<circle/);
+  });
+});
+
+describe("a fast page does not flash a loading screen", () => {
+  const css = read("src/app/globals.css");
+  const loader = read("src/components/app/LoadingMountain.tsx");
+
+  test("the branded loader waits before showing itself", () => {
+    // Most /app routes resolve in a few hundred milliseconds. Painting a
+    // full-height branded mark for 200ms and tearing it away reads as the page
+    // glitching, not loading.
+    assert.match(css, /animation: loader-appear 200ms ease-out 300ms forwards/);
+    assert.match(loader, /animate-loader-appear/);
+  });
+
+  test("reduced motion keeps the delay and drops only the fade", () => {
+    // The delay is timing, not motion, and it is the part that stops the
+    // flash - so it stays for everyone.
+    const block = css.slice(css.indexOf(".animate-loader-appear"));
+    assert.match(block.slice(0, 700), /prefers-reduced-motion: reduce/);
+    assert.match(block.slice(0, 700), /animation-duration: 1ms/);
+    assert.doesNotMatch(
+      block.slice(0, 700),
+      /\.animate-loader-appear \{\s*animation: none/,
+      "killing the animation outright would show the loader instantly again"
+    );
+  });
+});
