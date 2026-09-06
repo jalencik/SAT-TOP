@@ -211,3 +211,59 @@ describe("the strike COUNT is the server's, not the browser's", () => {
     assert.match(src, /p_seq:\s*expectedSeq/);
   });
 });
+
+describe("the phone's own screen timeout must not cost a strike", () => {
+  // WHY THIS SITS BESIDE THE STRIKE RULE. The detector cannot tell a student
+  // leaving from a student's phone locking itself: both arrive as
+  // visibilitychange with document.hidden true. The grace window below covers
+  // declining a call or pushing the notification shade back. It does not cover
+  // noticing a dark screen, finding the power button and unlocking with a PIN
+  // or a thumb, which is five to fifteen seconds.
+  //
+  // A Reading and Writing module is 32 minutes of reading long passages, so a
+  // student can genuinely go minutes without touching the glass - exactly when
+  // a 30-second display timeout fires. Three of those closed the module at
+  // raw_score 0 with ended_by 'violation', which ends the whole attempt. The
+  // student was looking at their own screen the entire time.
+  //
+  // The fix removes the cause instead of widening the forgiveness, so the
+  // grace window above is deliberately unchanged.
+  const examScreen = readFileSync(
+    path.join(__dirname, "..", "src/components/mock/ExamScreen.tsx"),
+    "utf8"
+  );
+
+  test("a live module holds a screen wake lock", () => {
+    assert.match(examScreen, /navigator\.wakeLock\.request\("screen"\)/);
+  });
+
+  test("it is feature-detected, because older iOS Safari has no Wake Lock API", () => {
+    assert.match(examScreen, /"wakeLock" in navigator/);
+  });
+
+  test("it is re-taken when the student comes back", () => {
+    // The browser drops the lock whenever the page is hidden. Without this the
+    // lock protects only until the first real interruption, which is the point
+    // at which it is needed most.
+    assert.match(examScreen, /addEventListener\("visibilitychange", retake\)/);
+    assert.match(examScreen, /removeEventListener\("visibilitychange", retake\)/);
+  });
+
+  test("it is released when the module ends", () => {
+    assert.match(examScreen, /sentinel\?\.release\(\)/);
+  });
+
+  test("a failed wake lock never interrupts the exam", () => {
+    // request() rejects routinely here - it throws whenever the document is
+    // not visible, which is exactly when the student is away.
+    const effect = examScreen.slice(examScreen.indexOf("KEEP THE PHONE AWAKE"));
+    const body = effect.slice(0, effect.indexOf("}, [state.phase, terminated]);"));
+    assert.match(body, /catch\s*\{/, "the request must be wrapped in a catch");
+  });
+
+  test("the grace window was NOT widened to paper over it", () => {
+    // Removing the cause is the fix. Widening the forgiveness would have made
+    // the three-strike rule weaker for everyone in order to fix an accident.
+    assert.equal(INTERRUPTION_GRACE_MS, 5000);
+  });
+});

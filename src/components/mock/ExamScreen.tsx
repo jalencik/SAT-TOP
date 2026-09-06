@@ -729,6 +729,67 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     requestMockFullscreen();
   }, [state.phase, terminated, requestMockFullscreen]);
 
+  // KEEP THE PHONE AWAKE FOR THE LENGTH OF A MODULE.
+  //
+  // The strike detector above cannot tell the difference between a student
+  // leaving the exam and a student's own phone locking itself. Both arrive as
+  // visibilitychange with document.hidden true, and the grace window in
+  // strike-policy.ts is five seconds - which covers declining a call or
+  // pushing the notification shade back, but does NOT cover noticing a dark
+  // screen, finding the power button and unlocking with a PIN or a thumb.
+  // That is comfortably five to fifteen seconds.
+  //
+  // A Reading and Writing module is 32 minutes of reading long passages. A
+  // student can genuinely go two or three minutes without touching the glass,
+  // which is exactly when a 30- or 60-second display timeout fires. Three of
+  // those and the module was closed server-side at raw_score 0, ended_by
+  // 'violation' - and a violation ends the whole attempt, not just the module.
+  // The student was looking at their own screen the entire time.
+  //
+  // So this removes the cause rather than widening the forgiveness. The grace
+  // window stays where the owner set it; there is simply no accidental
+  // departure left to forgive on any browser that implements this.
+  //
+  // The lock is dropped by the browser whenever the page is hidden, so it has
+  // to be re-taken on the way back or it protects only until the first real
+  // interruption. Feature-detected because older iOS Safari has no Wake Lock
+  // API at all: on those devices nothing changes and the grace window remains
+  // the only defence, which is why this is an improvement to the odds rather
+  // than a guarantee, and why the grace window is not being reduced to suit it.
+  useEffect(() => {
+    if (state.phase !== "live" || terminated) return;
+    if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+
+    let sentinel: WakeLockSentinel | null = null;
+    let released = false;
+
+    const take = async () => {
+      // request() rejects if the document is not visible, which is routine
+      // here rather than exceptional - it is precisely what happens when the
+      // student is away. Swallowed: a failed wake lock must never interrupt
+      // an exam, and the next return will try again.
+      try {
+        if (released || document.visibilityState !== "visible") return;
+        sentinel = await navigator.wakeLock.request("screen");
+      } catch {
+        sentinel = null;
+      }
+    };
+
+    const retake = () => {
+      if (document.visibilityState === "visible") void take();
+    };
+
+    void take();
+    document.addEventListener("visibilitychange", retake);
+
+    return () => {
+      released = true;
+      document.removeEventListener("visibilitychange", retake);
+      void sentinel?.release().catch(() => {});
+    };
+  }, [state.phase, terminated]);
+
   // Right-click and copy are suppressed for the whole live module, not just
   // inside one ref - mandatory focus mode has no "off" state to scope around.
   // The exam's own floating panels (calculator, reference sheet) stay exempt:
