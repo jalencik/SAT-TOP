@@ -31,6 +31,16 @@ import path from "node:path";
 //
 //   askAboutQuestion(questionId, asked) -> answers FROM the official rationale.
 //
+//   getCommunityStats(questionId) -> the platform-wide choice distribution.
+//       Found 2026-09-07, and it had been missing from THIS LIST, which is the
+//       point: the rule was written down and the enumeration was still short
+//       one door. submitAnswer upserts selected_choice on every call and a
+//       re-pick overwrites until it is correct, so the stored choice for most
+//       students is the right one - a question over the 30-response threshold
+//       typically returns one choice at 70-90%. For a grid-in it is worse than
+//       a hint: handleCheck submits the typed string as the choice, so the
+//       modal value IS the answer, verbatim.
+//
 // getQuestionWithAttempt had the guard all along, which is what makes this a
 // list rather than a single fix: the rule was known and applied in one place.
 
@@ -99,6 +109,12 @@ describe("every action that can reveal an answer calls the guard", () => {
       src: aiExplain,
       action: "askAboutQuestion",
       why: "answers from the rationale",
+    },
+    {
+      file: "src/lib/practice-session.ts",
+      src: practice,
+      action: "getCommunityStats",
+      why: "returns the platform-wide choice distribution, whose modal choice is the answer",
     },
   ];
 

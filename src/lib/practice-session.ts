@@ -1159,8 +1159,30 @@ const COMMUNITY_STAT_THRESHOLD = 30;
 export type CommunityChoiceStat = { choice: string; percent: number };
 
 export async function getCommunityStats(questionId: string): Promise<CommunityChoiceStat[] | null> {
-  await getCurrentUserId();
-  const rows = await getChoiceStats(questionId);
+  const userId = await getCurrentUserId();
+  // THE FIFTH DOOR INTO A LIVE EXAM'S ANSWER KEY, and the one that was left
+  // open. getChoiceStats below is deliberately private because it would let a
+  // caller harvest the modal answer for the whole bank - but the reasoning
+  // beside it treats the 30-response threshold as the entire mitigation and
+  // never considers a student sitting a mock, who already holds every live
+  // question id in the browser because getExamState has to return them.
+  //
+  // The distribution is not a vague hint. submitAnswer upserts selected_choice
+  // on every call and a student re-picks until they are right, so the stored
+  // choice for most of them IS the correct one; a question over the threshold
+  // typically returns one choice at 70-90%. For a grid-in it is not even
+  // probabilistic - handleCheck submits the typed string as the choice, so the
+  // modal value is the answer spelled out.
+  //
+  // Runs alongside the read rather than before it, the same shape as
+  // getQuestionWithAttempt and submitAnswer: Promise.all rejects as soon as
+  // either does, so the guard still completes before anything is returned, and
+  // a student on slow mobile data does not pay for two sequential round trips.
+  const supabase = createServerSupabaseClient();
+  const [, rows] = await Promise.all([
+    assertNotInLiveExam(supabase, userId, questionId),
+    getChoiceStats(questionId),
+  ]);
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   if (total < COMMUNITY_STAT_THRESHOLD) return null;
   return rows
