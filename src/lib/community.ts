@@ -208,12 +208,39 @@ export async function getMyCommunityStatus(): Promise<CommunityStatus> {
 // inserts { author_id, body }. There is no attachment/image field on
 // community_messages (see the migration) for a client to smuggle data
 // through even if it bypassed CommunityChat.tsx and called this directly.
-export async function postMessage(body: string): Promise<void> {
+// RETURNS the refusal instead of throwing it, and that distinction is the
+// whole point of this shape.
+//
+// React STRIPS the message off any error thrown out of a server action in a
+// production build - the client receives "An error occurred in the Server
+// Components render" or a bare "Minified React error #xxx" with a digest.
+// So every carefully worded sentence below - "Write a message first",
+// "You're sending messages too fast", the blocked-from-Community
+// explanation - was written for a student and then thrown away before it
+// reached one. What they actually saw was a React error code.
+//
+// It is not a bug in the catch on the other side: CommunityChat reads
+// err.message correctly and always did. The text simply never survives the
+// wire. Returning it as a value is the only way it can, which is the shape
+// src/lib/ai-explain.ts already uses for the same reason.
+//
+// Genuine faults - a dead database, a failed insert - still throw. Those are
+// not messages for a student, and the error boundary and
+// src/instrumentation.ts should keep seeing them.
+export type PostMessageResult =
+  | { ok: true }
+  | { ok: false; kind: "empty" | "too_long" | "blocked" | "rate_limited"; message: string };
+
+export async function postMessage(body: string): Promise<PostMessageResult> {
   const userId = await getCurrentUserId();
   const trimmed = body.trim();
-  if (!trimmed) throw new Error("Write a message first.");
+  if (!trimmed) return { ok: false, kind: "empty", message: "Write a message first." };
   if (trimmed.length > COMMUNITY_MAX_MESSAGE_LENGTH) {
-    throw new Error(`Messages are limited to ${COMMUNITY_MAX_MESSAGE_LENGTH} characters.`);
+    return {
+      ok: false,
+      kind: "too_long",
+      message: `Messages are limited to ${COMMUNITY_MAX_MESSAGE_LENGTH} characters.`,
+    };
   }
 
   const supabase = createServerSupabaseClient();
@@ -224,7 +251,7 @@ export async function postMessage(body: string): Promise<void> {
     .eq("user_id", userId)
     .maybeSingle();
   if (blockErr) throw blockErr;
-  if (block) throw new Error(COMMUNITY_BLOCKED_MESSAGE);
+  if (block) return { ok: false, kind: "blocked", message: COMMUNITY_BLOCKED_MESSAGE };
 
   // Atomic, server-timestamped rate limit - see community_claim_post_slot()
   // in the migration for why this is a DB function and not a
@@ -234,13 +261,20 @@ export async function postMessage(body: string): Promise<void> {
     p_interval_seconds: COMMUNITY_RATE_LIMIT_SECONDS,
   });
   if (rateErr) throw rateErr;
-  if (!allowed) throw new Error("You're sending messages too fast. Wait a few seconds and try again.");
+  if (!allowed) {
+    return {
+      ok: false,
+      kind: "rate_limited",
+      message: "You're sending messages too fast. Wait a few seconds and try again.",
+    };
+  }
 
   const { error } = await supabase.from("community_messages").insert({ author_id: userId, body: trimmed });
   if (error) throw error;
 
   revalidatePath("/app/community");
   revalidatePath("/app/admin/community");
+  return { ok: true };
 }
 
 // Soft delete - keeps the row (read receipts and community_blocks never

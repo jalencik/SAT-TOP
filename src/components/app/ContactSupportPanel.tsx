@@ -28,14 +28,26 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
     if (!body.trim()) return;
     setState("sending");
     try {
-      const { threadId } = await startThread(topic, body);
+      // A refusal comes back as a value now. React strips the message off
+      // anything thrown out of a server action in production, so "Write a
+      // message first" and "You're sending messages too fast" used to reach
+      // the student as "Minified React error #xxx" - on the screen they had
+      // opened specifically to ask for help.
+      const result = await startThread(topic, body);
+      if (!result.ok) {
+        setState("error");
+        setErrorMsg(result.message);
+        return;
+      }
       setBody("");
       setState("idle");
       onClose();
-      router.push(`/app/messages/${threadId}`);
-    } catch (err) {
+      router.push(`/app/messages/${result.threadId}`);
+    } catch {
+      // Still reached for a genuine fault, where there is no written message
+      // to show and this is the one true thing that can be said.
       setState("error");
-      setErrorMsg(err instanceof Error ? err.message : "Could not send your message.");
+      setErrorMsg("Could not send your message. Check your connection and try again.");
     }
   }
 

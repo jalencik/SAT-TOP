@@ -57,11 +57,17 @@ export function MessageThread({
     setSending(true);
     setErrorMsg(null);
     try {
-      await replyToThread(threadId, body);
+      // See ContactSupportPanel: refusals arrive as values because React
+      // strips the message off anything a server action throws in production.
+      const result = await replyToThread(threadId, body);
+      if (!result.ok) {
+        setErrorMsg(result.message);
+        return;
+      }
       setBody("");
       router.refresh();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not send.");
+    } catch {
+      setErrorMsg("Could not send. Check your connection and try again.");
     } finally {
       setSending(false);
     }

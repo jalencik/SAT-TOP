@@ -262,13 +262,26 @@ export function CommunityChat({
     setSending(true);
     setErrorMsg(null);
     try {
-      await postMessage(body);
+      // The refusal arrives as a VALUE now, not as a thrown Error. React strips
+      // the message off anything thrown out of a server action in a production
+      // build, so every sentence postMessage writes for a student - "Write a
+      // message first", "You're sending messages too fast", the blocked-from-
+      // Community explanation - used to be replaced by "Minified React error"
+      // before it reached one. This catch was never wrong; the text simply
+      // never survived the wire.
+      const result = await postMessage(body);
+      if (!result.ok) {
+        setErrorMsg(result.message);
+        if (result.kind === "blocked") setReactiveBlockFor(status);
+        return;
+      }
       setBody("");
       router.refresh();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not send.";
-      setErrorMsg(message);
-      if (message === COMMUNITY_BLOCKED_MESSAGE) setReactiveBlockFor(status);
+    } catch {
+      // Still reached for a genuine fault - a dead database, a failed insert.
+      // Those are not messages written for a student, so this says the one
+      // true thing it can.
+      setErrorMsg("Could not send. Check your connection and try again.");
     } finally {
       setSending(false);
     }

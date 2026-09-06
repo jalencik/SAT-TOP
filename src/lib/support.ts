@@ -26,24 +26,32 @@ const STAFF_ROLES: Role[] = ["developer", "owner", "math_mentor", "english_mento
 const MAX_SUPPORT_MESSAGE_CHARS = 4000;
 const SUPPORT_POST_SPACING_MS = 3000;
 
-function checkMessageLength(body: string): void {
+// RETURNS the refusal, never throws it. React strips the message off anything
+// thrown out of a server action in a production build, so these sentences -
+// written for a 13-18 year old asking for help - reached the student as
+// "Minified React error #xxx" instead. Returning them as values is the only
+// way the words survive the wire; src/lib/ai-explain.ts uses the same shape.
+function messageLengthRefusal(body: string): string | null {
   if (body.length > MAX_SUPPORT_MESSAGE_CHARS) {
-    throw new Error(`Messages are limited to ${MAX_SUPPORT_MESSAGE_CHARS.toLocaleString("en-US")} characters.`);
+    return `Messages are limited to ${MAX_SUPPORT_MESSAGE_CHARS.toLocaleString("en-US")} characters.`;
   }
+  return null;
 }
 
-async function checkPostSpacing(
+async function postSpacingRefusal(
   supabase: ReturnType<typeof createServerSupabaseClient>,
   userId: string
-): Promise<void> {
+): Promise<string | null> {
   const since = new Date(Date.now() - SUPPORT_POST_SPACING_MS).toISOString();
   const { count, error } = await supabase
     .from("support_messages")
     .select("id", { count: "exact", head: true })
     .eq("author_id", userId)
     .gt("created_at", since);
+  // A broken read is a genuine fault, not a message for a student: still throws.
   if (error) throw error;
-  if ((count ?? 0) > 0) throw new Error("You're sending messages too fast. Wait a few seconds and try again.");
+  if ((count ?? 0) > 0) return "You're sending messages too fast. Wait a few seconds and try again.";
+  return null;
 }
 
 export type SupportMessage = {
@@ -68,18 +76,22 @@ export type SupportThread = {
   createdAt: string;
 };
 
-export async function startThread(topic: string, body: string): Promise<{ threadId: string }> {
+export type SupportSendResult = { ok: true; threadId: string } | { ok: false; message: string };
+
+export async function startThread(topic: string, body: string): Promise<SupportSendResult> {
   const userId = await getCurrentUserId();
   const trimmed = body.trim();
-  if (!trimmed) throw new Error("Write a message first.");
+  if (!trimmed) return { ok: false, message: "Write a message first." };
   // topic comes from the client, so it is checked against the real list rather
   // than written straight into the admin inbox.
   if (!(SUPPORT_TOPICS as readonly string[]).includes(topic)) {
-    throw new Error("Pick one of the listed topics.");
+    return { ok: false, message: "Pick one of the listed topics." };
   }
-  checkMessageLength(trimmed);
+  const tooLong = messageLengthRefusal(trimmed);
+  if (tooLong) return { ok: false, message: tooLong };
   const supabase = createServerSupabaseClient();
-  await checkPostSpacing(supabase, userId);
+  const tooFast = await postSpacingRefusal(supabase, userId);
+  if (tooFast) return { ok: false, message: tooFast };
 
   const { data: thread, error: tErr } = await supabase
     .from("support_threads")
@@ -95,7 +107,7 @@ export async function startThread(topic: string, body: string): Promise<{ thread
 
   revalidatePath("/app/messages");
   notifyStaff(topic, "a new conversation");
-  return { threadId: thread.id };
+  return { ok: true, threadId: thread.id };
 }
 
 // The inbox falls back to the bug-report address so the owner has one env var
@@ -150,13 +162,17 @@ function notifyStaff(topic: string, what: string): void {
   });
 }
 
-export async function replyToThread(threadId: string, body: string): Promise<void> {
+export type SupportReplyResult = { ok: true } | { ok: false; message: string };
+
+export async function replyToThread(threadId: string, body: string): Promise<SupportReplyResult> {
   const userId = await getCurrentUserId();
   const trimmed = body.trim();
-  if (!trimmed) return;
-  checkMessageLength(trimmed);
+  if (!trimmed) return { ok: false, message: "Write a message first." };
+  const tooLong = messageLengthRefusal(trimmed);
+  if (tooLong) return { ok: false, message: tooLong };
   const supabase = createServerSupabaseClient();
-  await checkPostSpacing(supabase, userId);
+  const tooFast = await postSpacingRefusal(supabase, userId);
+  if (tooFast) return { ok: false, message: tooFast };
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
   const isStaff = STAFF_ROLES.includes(profile?.role as Role);
@@ -170,8 +186,10 @@ export async function replyToThread(threadId: string, body: string): Promise<voi
     .eq("id", threadId)
     .maybeSingle();
   if (tErr) throw tErr;
-  if (!thread) throw new Error("Conversation not found");
-  if (!isStaff && thread.user_id !== userId) throw new Error("Conversation not found");
+  // Deliberately the same words for "does not exist" and "is not yours" - a
+  // different message would tell a prober which thread ids are real.
+  if (!thread) return { ok: false, message: "Conversation not found." };
+  if (!isStaff && thread.user_id !== userId) return { ok: false, message: "Conversation not found." };
 
   // from_admin predates the mentor roles and is now shorthand for "posted by
   // staff, not the student" - renaming the column would touch every reader
@@ -210,6 +228,7 @@ export async function replyToThread(threadId: string, body: string): Promise<voi
   // Only a student's reply. A staff member answering must not email the
   // staff inbox about their own message.
   if (!isStaff) notifyStaff(thread.topic ?? "support", "a reply");
+  return { ok: true };
 }
 
 export async function listMyThreads(): Promise<SupportThread[]> {
