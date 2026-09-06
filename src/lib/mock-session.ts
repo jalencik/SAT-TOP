@@ -380,7 +380,7 @@ async function finalizeCurrentModule(
     .eq("session_id", session.id)
     .eq("mock_module_id", moduleId)
     .is("submitted_at", null)
-    .select("seq, ended_by");
+    .select("seq, ended_by, raw_score");
   if (closeErr) throw closeErr;
 
   let seq: number;
@@ -390,9 +390,21 @@ async function finalizeCurrentModule(
   // relabel an ejection as a clean time-out and resume the routing this whole
   // change exists to prevent.
   let rowEndedBy: string | null;
+  // AND THE PERSISTED SCORE, for exactly the same reason.
+  //
+  // rawScore above is this call's local value, forced to 0 for a violation.
+  // On the already-closed branch the module was scored and banked by an
+  // earlier call, and that stored number - not this one - is what the next
+  // module has to be chosen from. Without this, a Module 1 closed at 24/27 by
+  // a call that then died before advancing routes the student onto the EASY
+  // Module 2 on a phantom 0, capping the section. ExamResults shows the true
+  // 24, so nothing on screen reveals the mis-route.
+  let routingScore: number;
+  type ClosedRow = { seq: number; ended_by: string | null; raw_score: number | null };
   if (closed && closed.length > 0) {
-    seq = (closed[0] as { seq: number; ended_by: string | null }).seq;
-    rowEndedBy = (closed[0] as { seq: number; ended_by: string | null }).ended_by;
+    seq = (closed[0] as ClosedRow).seq;
+    rowEndedBy = (closed[0] as ClosedRow).ended_by;
+    routingScore = rawScore;
   } else {
     const fresh = await readSession(supabase, session.id, session.user_id);
     // The session already moved on (or ended) - a concurrent caller really
@@ -403,13 +415,14 @@ async function finalizeCurrentModule(
     // its seq instead of leaving the exam stuck here.
     const { data: existing, error: existingErr } = await supabase
       .from("mock_session_modules")
-      .select("seq, ended_by")
+      .select("seq, ended_by, raw_score")
       .eq("session_id", session.id)
       .eq("mock_module_id", moduleId)
       .single();
     if (existingErr) throw existingErr;
-    seq = (existing as { seq: number; ended_by: string | null }).seq;
-    rowEndedBy = (existing as { seq: number; ended_by: string | null }).ended_by;
+    seq = (existing as ClosedRow).seq;
+    rowEndedBy = (existing as ClosedRow).ended_by;
+    routingScore = (existing as ClosedRow).raw_score ?? 0;
   }
 
   // MODULE_ORDER is 0-based and seq is 1-based, so MODULE_ORDER[seq] is the
@@ -455,7 +468,7 @@ async function finalizeCurrentModule(
   const variant: ExamVariant =
     next.moduleNo === 1
       ? "base"
-      : rawScore >= hardModuleThreshold(questionIds.length)
+      : routingScore >= hardModuleThreshold(questionIds.length)
         ? "hard"
         : "easy";
 

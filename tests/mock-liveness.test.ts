@@ -1,6 +1,10 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { isExamLive, ABANDONED_AFTER_MS, type ModuleTiming } from "../src/lib/mock-liveness";
+
+const ROOT_DIR = path.resolve(__dirname, "..");
 
 // The rule that decides whether practice mode will hand a student the answer
 // key to a mock exam they are sitting.
@@ -171,5 +175,57 @@ describe("malformed timestamps never open the door", () => {
       isExamLive([{ started_at: ago(40 * HOUR), submitted_at: null, expires_at: "soon" }], NOW),
       false
     );
+  });
+});
+
+// ADAPTIVE ROUTING MUST USE THE SCORE THAT WAS ACTUALLY BANKED.
+//
+// finalizeCurrentModule computes rawScore locally at the top and forces it to
+// 0 for a violation. The close is a conditional UPDATE ... is("submitted_at",
+// null), so when the module was already closed by an earlier call that died
+// before it could advance the session, that update matches no rows and the
+// else branch takes over.
+//
+// That branch already knew not to trust its own arguments: it deliberately
+// re-reads the PERSISTED ended_by, with a comment saying why - branching on
+// the argument would relabel an ejection as a clean timeout. It just never did
+// the same for the score. So a student whose Module 1 closed at 24/27 and
+// whose server invocation then died before advancing gets routed on the local
+// rawScore of 0 - onto the EASY Module 2, which caps the section score. The
+// results screen shows the true 24, so the mis-route is invisible.
+//
+// ceil(27 * 2/3) = 18: 24 routes hard, 0 routes easy. Not a near miss.
+describe("a module already closed routes on the score that was stored", () => {
+  const src = readFileSync(
+    path.join(ROOT_DIR, "src/lib/mock-session.ts"),
+    "utf8",
+  );
+  const fn = src.slice(src.indexOf("async function finalizeCurrentModule"));
+  const body = fn.slice(0, fn.indexOf("\nasync function ", 10));
+
+  test("the already-closed read fetches the stored score, not just the seq", () => {
+    assert.match(
+      body,
+      /\.select\("seq, ended_by, raw_score"\)/,
+      "the else branch re-reads ended_by but not raw_score, so it routes on a phantom 0",
+    );
+  });
+
+  test("routing uses that stored score", () => {
+    assert.match(
+      body,
+      /routingScore >= hardModuleThreshold\(/,
+      "routing still reads the local rawScore, which is 0 for a violation",
+    );
+    assert.match(
+      body,
+      /routingScore/,
+      "there is no separate routing score",
+    );
+  });
+
+  test("the conditional close still fills it from the row it just wrote", () => {
+    // Both branches have to set it, or the ordinary path routes on undefined.
+    assert.match(body, /\.select\("seq, ended_by, raw_score"\)\s*;/, "the close must return it too");
   });
 });
