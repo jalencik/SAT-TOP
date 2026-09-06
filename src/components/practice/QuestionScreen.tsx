@@ -359,6 +359,35 @@ export function QuestionScreen({
     return run;
   }
 
+  // ONE WRITE PER (QUESTION, VALUE), however many callers ask for it.
+  //
+  // blur fires BEFORE a button's click - a mousedown moves focus off the
+  // still-focused input - so typing a grid-in and tapping Check would submit
+  // the same value twice. That is not just a wasted round trip on a slow
+  // phone: submitAnswer increments wrong_count on every wrong submission, so
+  // one miss would be recorded as two, and wrong_count is the only column
+  // that still remembers a miss after the student re-picks correctly.
+  //
+  // The other half is that two calls can split - the blur's write succeeding
+  // and the Check's failing would tell the student their answer did not save
+  // while it sat correctly on the server. Sharing one promise means one
+  // request and, more importantly, one outcome. Same shape as
+  // PastPaperRunner.saveAnswer, for the same reasons.
+  const pendingSaveRef = useRef<Record<string, { value: string; run: Promise<{ isCorrect: boolean }> }>>({});
+
+  function saveAnswer(questionId: string, value: string): Promise<{ isCorrect: boolean }> {
+    const existing = pendingSaveRef.current[questionId];
+    if (existing && existing.value === value) return existing.run;
+    const run = submitSequenced(questionId, value);
+    pendingSaveRef.current[questionId] = { value, run };
+    // A failed write must not be remembered as done, or a retry with the same
+    // value would hand back the old rejection instead of trying again.
+    void run.catch(() => {
+      if (pendingSaveRef.current[questionId]?.run === run) delete pendingSaveRef.current[questionId];
+    });
+    return run;
+  }
+
   const currentId = questionIds[index];
   const eliminated = useMemo(() => new Set(eliminatedMap[currentId] ?? []), [eliminatedMap, currentId]);
   // Mirrors eliminatedMap so a rapid second click sees the first one's result.
@@ -712,7 +741,7 @@ export function QuestionScreen({
       const value = sprValue.trim();
       if (!value) return null;
       try {
-        const { isCorrect } = await submitSequenced(q.id, value);
+        const { isCorrect } = await saveAnswer(q.id, value);
         const row = {
           questionId: q.id,
           skill: q.skill,
@@ -784,6 +813,35 @@ export function QuestionScreen({
   const [saveFailure, setSaveFailure] = useState<{ questionId: string; number: number } | null>(
     null
   );
+
+  // LEAVING IS NOT ALWAYS PRESSING NEXT.
+  //
+  // flushPendingAnswer used to run from goTo and handleAdvance only, so a
+  // typed grid-in survived the navigator and the Next button and nothing
+  // else. The exam top bar's back arrow, the sidebar, the phone's bottom bar
+  // and backgrounding the app all discarded it, and the question still read
+  // unanswered on the dashboard, in Mistakes and in the status filter.
+  //
+  // Unmount is the wrong hook for this (CLAUDE.md non-negotiable #5 says so in
+  // as many words, and a discarded tab never runs one). visibilitychange is
+  // something the student actually did, and it fires while the page is still
+  // alive and can still make the request.
+  //
+  // The ref indirection registers the listener once instead of on every
+  // render while still calling the CURRENT flush. Written in an effect, which
+  // React 19 requires.
+  const flushRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    flushRef.current = () => void flushPendingAnswer();
+  });
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flushRef.current();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
+
 
   // Clears the warning ONLY for the question it is about.
   //
@@ -861,20 +919,26 @@ export function QuestionScreen({
   async function handleCheck() {
     if (!question || checked) return;
     if (question.questionType === "spr") {
-      if (!sprValue.trim()) return;
+      // Trimmed once, and used everywhere below. Check used to submit the raw
+      // value while flushPendingAnswer submitted the trimmed one, so the same
+      // answer typed with a trailing space was two different values to the
+      // de-duplicating save - which is exactly the double write it exists to
+      // prevent.
+      const typed = sprValue.trim();
+      if (!typed) return;
       clearSaveFailureFor(question.id);
       let isCorrect: boolean;
       try {
-        ({ isCorrect } = await submitSequenced(question.id, sprValue));
+        ({ isCorrect } = await saveAnswer(question.id, typed));
       } catch {
         // Previously this threw out of an un-caught await, so pressing Check
         // did nothing at all, forever, with no message on screen.
         setSaveFailure({ questionId: question.id, number: index + 1 });
         return;
       }
-      setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
+      setAttempt((prev) => (prev ? { ...prev, selectedChoice: typed, isCorrect } : prev));
       recordResult(question, isCorrect);
-      if (!isCorrect) setWrongChoices((prev) => (prev.includes(sprValue) ? prev : [...prev, sprValue]));
+      if (!isCorrect) setWrongChoices((prev) => (prev.includes(typed) ? prev : [...prev, typed]));
     } else {
       // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
       // requires !isElim) - a student who crossed out their own pending pick
@@ -1347,6 +1411,10 @@ export function QuestionScreen({
             wrongChoices={wrongChoiceSet}
             onPick={handlePick}
             onSprChange={setSprValue}
+            // Blur is the invariant that holds: a draft can only exist if the
+            // student focused the box, and every way out of it blurs it first.
+            // saveAnswer de-duplicates, so blur-then-Check is still one write.
+            onSprBlur={() => void flushPendingAnswer()}
             onToggleEliminate={toggleEliminate}
             eliminateVisible={eliminateVisible}
             onCheck={handleCheck}

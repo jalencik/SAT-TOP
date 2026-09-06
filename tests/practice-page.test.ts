@@ -254,7 +254,7 @@ describe("an answer survives tapping Next", () => {
     assert.match(flush, /questionType === "spr"/);
     assert.match(
       flush,
-      /submitSequenced\(q\.id, value\)/,
+      /saveAnswer\(q\.id, value\)/,
       "an SPR answer has never been written anywhere else; recording it locally would fix the tally and still lose the answer"
     );
     // A failed write must say so rather than let the student walk away
@@ -272,8 +272,9 @@ describe("an answer survives tapping Next", () => {
     // `seconds` state was frozen per render and got this right by accident.
     const flush = fn("flushPendingAnswer");
     const readAt = flush.indexOf("const elapsed = clock.questionSeconds()");
-    const awaitAt = flush.indexOf("await submitSequenced");
+    const awaitAt = flush.indexOf("await saveAnswer");
     assert.notEqual(readAt, -1, "the elapsed time must be captured, not read live");
+    assert.notEqual(awaitAt, -1, "the write must still be awaited here, or this test proves nothing");
     assert.ok(readAt < awaitAt, "it must be captured BEFORE the write is awaited");
     assert.doesNotMatch(
       flush,

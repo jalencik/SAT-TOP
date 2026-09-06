@@ -75,6 +75,7 @@ export function QuestionBody({
   wrongChoices,
   onPick,
   onSprChange,
+  onSprBlur,
   onToggleEliminate,
   eliminateVisible = true,
   onCheck,
@@ -102,6 +103,9 @@ export function QuestionBody({
   wrongChoices?: ReadonlySet<string>;
   onPick: (label: string) => void;
   onSprChange: (value: string) => void;
+  // Fired when the answer box loses focus, so the typed value reaches the
+  // server even when the student leaves by a route that is not Next.
+  onSprBlur?: () => void;
   onToggleEliminate: (label: string) => void;
   // The ABC toggle in the question header row. False hides every cross-out
   // circle and lets the option boxes reclaim that horizontal space. Defaults to
@@ -596,6 +600,7 @@ export function QuestionBody({
                 value={sprValue}
                 disabled={locked}
                 onChange={(e) => onSprChange(e.target.value)}
+                onBlur={() => onSprBlur?.()}
                 className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-surface px-3 text-text placeholder:text-text-3"
               />
               {onCheck && !locked && (

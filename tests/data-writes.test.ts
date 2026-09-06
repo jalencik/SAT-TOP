@@ -268,3 +268,65 @@ describe("one module per slot in a mock", () => {
     assert.doesNotMatch(migration, /\bwhere\b/i);
   });
 });
+
+// A TYPED GRID-IN ANSWER HAS TO REACH THE SERVER WHEN IT IS GIVEN.
+//
+// CLAUDE.md non-negotiable #5: "All student answers save to the server the
+// moment they are given, never on unmount."
+//
+// PastPaperRunner obeys this - it flushes a grid-in draft on blur and on
+// visibilitychange, and its own comment says why: "a backgrounded tab is
+// routinely discarded to reclaim memory; the component then remounts with
+// sprDrafts empty and a typed grid-in is gone with no trace and no warning."
+// The mock exam obeys it too, enqueueing on every keystroke.
+//
+// The question bank did not. flushPendingAnswer() was called from exactly two
+// places, goTo() and handleAdvance(), so a student who typed into one of the
+// bank's 407 grid-ins and then left by the exam top bar's back arrow, the
+// sidebar, the mobile bottom bar, or by backgrounding the phone, lost it. The
+// question still read unanswered everywhere afterwards.
+describe("a grid-in typed in the question bank is not lost on the way out", () => {
+  const screen = readFileSync(
+    path.join(ROOT, "src/components/practice/QuestionScreen.tsx"),
+    "utf8",
+  );
+  const body = readFileSync(path.join(ROOT, "src/components/practice/QuestionBody.tsx"), "utf8");
+
+  test("the answer box flushes when it loses focus", () => {
+    assert.match(
+      body,
+      /onBlur=\{[^}]*onSprBlur/,
+      "the grid-in input does not flush on blur, so leaving the box loses the answer",
+    );
+    assert.match(screen, /onSprBlur=\{/, "QuestionScreen never passes a blur handler down");
+  });
+
+  test("leaving the page flushes it too", () => {
+    // Blur alone does not cover backgrounding a phone: the input keeps focus
+    // and the tab can be discarded from under it.
+    assert.match(
+      screen,
+      /addEventListener\("visibilitychange"/,
+      "nothing flushes when the tab is hidden",
+    );
+  });
+
+  test("one write per (question, value), however many callers ask", () => {
+    // blur fires BEFORE a button's click, so typing an answer and tapping
+    // Check would otherwise submit the same value twice - and submitAnswer
+    // increments wrong_count on every wrong submission, so a single miss
+    // would be counted as two.
+    assert.match(
+      screen,
+      /function saveAnswer\(/,
+      "there is no de-duplicating save, so blur-then-Check double-counts a miss",
+    );
+    // Both grid-in writers - Check and the flush - go through it. The one
+    // remaining direct submit is the multiple-choice pick, which has no blur
+    // to race against: every tap is a genuinely new answer.
+    const viaSave = screen.match(/await saveAnswer\(/g) ?? [];
+    const direct = screen.match(/await submitSequenced\(/g) ?? [];
+    assert.equal(viaSave.length, 2, "both grid-in writers should share one de-duplicated save");
+    assert.equal(direct.length, 1, "only the multiple-choice pick may submit directly");
+  });
+});
