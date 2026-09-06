@@ -62,12 +62,15 @@ function CourseForm({
         startTransition(async () => {
           setError(null);
           try {
-            if (course) await updateCourse(formData);
-            else await createCourse(formData);
+            const result = course ? await updateCourse(formData) : await createCourse(formData);
+            if (!result.ok) {
+              setError(result.message);
+              return;
+            }
             formEl.reset();
             onDone?.();
-          } catch (e) {
-            setError(e instanceof Error ? e.message : "Could not save this course.");
+          } catch {
+            setError("Could not reach the server. Nothing was changed.");
           }
         });
       }}
@@ -266,10 +269,14 @@ function CoverImageUpload({ course }: { course: Course }) {
             startTransition(async () => {
               setError(null);
               try {
-                await uploadCourseCover(formData);
+                const result = await uploadCourseCover(formData);
+                if (!result.ok) {
+                  setError(result.message);
+                  return;
+                }
                 formEl.reset();
-              } catch (err) {
-                setError(err instanceof Error ? err.message : "Could not upload that image.");
+              } catch {
+                setError("Could not reach the server. Nothing was changed.");
               }
             });
           }}
@@ -330,9 +337,13 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
                     startTransition(async () => {
                       setError(null);
                       try {
-                        await deleteChapter(chapter.id);
-                      } catch (e) {
-                        setError(e instanceof Error ? e.message : "Could not delete chapter.");
+                        const result = await deleteChapter(chapter.id);
+                        if (!result.ok) {
+                          setError(result.message);
+                          return;
+                        }
+                      } catch {
+                        setError("Could not reach the server. Nothing was changed.");
                       }
                     })
                   }
@@ -354,10 +365,14 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
           startTransition(async () => {
             setError(null);
             try {
-              await addChapter(formData);
+              const result = await addChapter(formData);
+              if (!result.ok) {
+                setError(result.message);
+                return;
+              }
               formEl.reset();
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "Could not add chapter.");
+            } catch {
+              setError("Could not reach the server. Nothing was changed.");
             }
           });
         }}
@@ -432,9 +447,13 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
                   startTransition(async () => {
                     setError(null);
                     try {
-                      await deleteResource(resource.id);
-                    } catch (e) {
-                      setError(e instanceof Error ? e.message : "Could not delete resource.");
+                      const result = await deleteResource(resource.id);
+                      if (!result.ok) {
+                        setError(result.message);
+                        return;
+                      }
+                    } catch {
+                      setError("Could not reach the server. Nothing was changed.");
                     }
                   })
                 }
@@ -455,10 +474,14 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
           startTransition(async () => {
             setError(null);
             try {
-              await addResource(formData);
+              const result = await addResource(formData);
+              if (!result.ok) {
+                setError(result.message);
+                return;
+              }
               formEl.reset();
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "Could not add resource.");
+            } catch {
+              setError("Could not reach the server. Nothing was changed.");
             }
           });
         }}
@@ -551,10 +574,14 @@ function QuizEditor({
             startTransition(async () => {
               setError(null);
               try {
-                await createQuiz(formData);
+                const result = await createQuiz(formData);
+                if (!result.ok) {
+                  setError(result.message);
+                  return;
+                }
                 formEl.reset();
-              } catch (err) {
-                setError(err instanceof Error ? err.message : "Could not add quiz.");
+              } catch {
+                setError("Could not reach the server. Nothing was changed.");
               }
             });
           }}
@@ -603,7 +630,11 @@ function QuizEditor({
                 startTransition(async () => {
                   setError(null);
                   try {
-                    await deleteQuiz(quiz.id);
+                    const result = await deleteQuiz(quiz.id);
+                    if (!result.ok) {
+                      setError(result.message);
+                      return;
+                    }
                   } catch {
                     setError("Could not delete quiz. Check your connection and try again.");
                   }
@@ -651,9 +682,13 @@ function QuizEditor({
                     startTransition(async () => {
                       setError(null);
                       try {
-                        await deleteQuizQuestion(question.id);
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : "Could not delete question.");
+                        const result = await deleteQuizQuestion(question.id);
+                        if (!result.ok) {
+                          setError(result.message);
+                          return;
+                        }
+                      } catch {
+                        setError("Could not reach the server. Nothing was changed.");
                       }
                     })
                   }
@@ -718,11 +753,15 @@ function QuizQuestionForm({
         startTransition(async () => {
           setError(null);
           try {
-            await addQuizQuestion(formData);
+            const result = await addQuizQuestion(formData);
+            if (!result.ok) {
+              setError(result.message);
+              return;
+            }
             formEl.reset();
             onDone();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not add question.");
+          } catch {
+            setError("Could not reach the server. Nothing was changed.");
           }
         });
       }}
@@ -883,9 +922,13 @@ export function CourseEditor({
                         startTransition(async () => {
                           setError(null);
                           try {
-                            await setCourseStatus(course.id, course.status === "published" ? "draft" : "published");
-                          } catch (e) {
-                            setError(e instanceof Error ? e.message : "Could not change status.");
+                            const result = await setCourseStatus(course.id, course.status === "published" ? "draft" : "published");
+                            if (!result.ok) {
+                              setError(result.message);
+                              return;
+                            }
+                          } catch {
+                            setError("Could not reach the server. Nothing was changed.");
                           }
                         })
                       }
@@ -924,10 +967,14 @@ export function CourseEditor({
                           startTransition(async () => {
                             setError(null);
                             try {
-                              await deleteCourse(course.id);
+                              const result = await deleteCourse(course.id);
+                              if (!result.ok) {
+                                setError(result.message);
+                                return;
+                              }
                               setConfirmingDeleteId(null);
-                            } catch (e) {
-                              setError(e instanceof Error ? e.message : "Could not delete course.");
+                            } catch {
+                              setError("Could not reach the server. Nothing was changed.");
                             }
                           })
                         }

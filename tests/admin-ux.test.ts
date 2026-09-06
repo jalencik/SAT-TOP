@@ -149,3 +149,42 @@ describe("the three destructive controls need a second tap", () => {
     assert.ok((fn.slice(0, 2000).match(/min-h-11/g) ?? []).length >= 2);
   });
 });
+
+describe("the whole admin panel speaks in sentences now, not just past papers", () => {
+  // The same failure existed in all three admin modules. Fixing one and
+  // leaving the others means the owner learns that SOME screens explain
+  // themselves and some do not, which is worse than a consistent failure.
+  const modules = ["past-papers-admin.ts", "courses-admin.ts", "mocks-admin.ts"];
+  const editors = ["PastPaperEditor.tsx", "CourseEditor.tsx", "MockEditor.tsx"];
+
+  for (const module of modules) {
+    test(`${module} has no un-survivable throws left`, () => {
+      const src = read(`src/lib/${module}`);
+      assert.doesNotMatch(
+        src,
+        /throw new Error\(/,
+        "a plain Error thrown from a server action loses its message in production"
+      );
+      assert.match(src, /runAdminAction/);
+    });
+  }
+
+  for (const editor of editors) {
+    test(`${editor} reads outcomes instead of exceptions`, () => {
+      const src = read(`src/components/admin/${editor}`);
+      assert.doesNotMatch(src, /instanceof Error \? (?:e|err)\.message/);
+      assert.match(src, /if \(!result\.ok\)/);
+    });
+  }
+
+  test("a double-tapped Add quiz says what happened", () => {
+    // course_quizzes has unique (course_id), and the form only re-renders
+    // after revalidation - so the second tap violated it and the owner saw
+    // 'duplicate key value violates unique constraint
+    // "course_quizzes_course_id_key"'.
+    const src = read("src/lib/courses-admin.ts");
+    const fn = src.slice(src.indexOf("async function createQuizImpl"));
+    assert.match(fn.slice(0, 1400), /error\?\.code === "23505"/);
+    assert.match(fn.slice(0, 1400), /This course already has a quiz\./);
+  });
+});

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/require-role";
 import { mentorSubject, ROLE_LABELS } from "@/lib/roles";
@@ -21,7 +22,7 @@ async function requireCourseAccess(subject: CourseSubject): Promise<string> {
   const { userId, role } = await requireRole(["developer", "owner", "math_mentor", "english_mentor"]);
   const restrictedTo = mentorSubject(role);
   if (restrictedTo && restrictedTo !== subject) {
-    throw new Error(`${ROLE_LABELS[role]} can only manage ${restrictedTo} courses.`);
+    throw new AdminRefusal(`${ROLE_LABELS[role]} can only manage ${restrictedTo} courses.`);
   }
   return userId;
 }
@@ -82,13 +83,17 @@ function readCourseForm(formData: FormData): CourseInput {
   };
 }
 
-export async function createCourse(formData: FormData): Promise<void> {
+export async function createCourse(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => createCourseImpl(formData));
+}
+
+async function createCourseImpl(formData: FormData): Promise<void> {
   const input = readCourseForm(formData);
-  if (!input.title || !input.teacherName) throw new Error("Title and teacher are required.");
+  if (!input.title || !input.teacherName) throw new AdminRefusal("Title and teacher are required.");
   await requireCourseAccess(input.subject);
 
   const videoId = await extractYouTubeId(input.videoUrlOrId);
-  if (!videoId) throw new Error("Enter a valid YouTube link or 11-character video id.");
+  if (!videoId) throw new AdminRefusal("Enter a valid YouTube link or 11-character video id.");
 
   const supabase = createServerSupabaseClient();
   // Starts as a draft - see 20260809100000_add_status_to_courses.sql. An
@@ -117,9 +122,13 @@ export async function createCourse(formData: FormData): Promise<void> {
 // no completeness gate: title, teacher, and video are already required by
 // createCourse/updateCourse, so there is no way for a course to exist
 // half-filled the way a mock can exist with missing modules.
-export async function setCourseStatus(id: string, status: "draft" | "published"): Promise<void> {
+export async function setCourseStatus(id: string, status: "draft" | "published"): Promise<AdminResult> {
+  return runAdminAction(() => setCourseStatusImpl(id, status));
+}
+
+async function setCourseStatusImpl(id: string, status: "draft" | "published"): Promise<void> {
   const existing = await getCourseById(id);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
 
   const supabase = createServerSupabaseClient();
@@ -139,19 +148,23 @@ const ALLOWED_COVER_TYPES = ["image/png", "image/jpeg", "image/webp"];
 // on /courses to signed-out visitors, unlike bug-reports.ts's private
 // attachments bucket. Same file-size/type validation shape as that file:
 // file.type and file.name come from the browser and cannot be trusted.
-export async function uploadCourseCover(formData: FormData): Promise<void> {
+export async function uploadCourseCover(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => uploadCourseCoverImpl(formData));
+}
+
+async function uploadCourseCoverImpl(formData: FormData): Promise<void> {
   const id = String(formData.get("courseId") ?? "");
   const file = formData.get("cover");
-  if (!id) throw new Error("Course not found.");
-  if (!(file instanceof File) || file.size === 0) throw new Error("Choose an image first.");
+  if (!id) throw new AdminRefusal("Course not found.");
+  if (!(file instanceof File) || file.size === 0) throw new AdminRefusal("Choose an image first.");
 
   const existing = await getCourseById(id);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
 
-  if (file.size > MAX_COVER_BYTES) throw new Error("That image is larger than 5 MB. Please use a smaller one.");
+  if (file.size > MAX_COVER_BYTES) throw new AdminRefusal("That image is larger than 5 MB. Please use a smaller one.");
   const contentType = ALLOWED_COVER_TYPES.includes(file.type) ? file.type : null;
-  if (!contentType) throw new Error("Covers must be a PNG, JPEG or WebP image.");
+  if (!contentType) throw new AdminRefusal("Covers must be a PNG, JPEG or WebP image.");
 
   const supabase = createServerSupabaseClient();
   // A generated name, not the admin's original filename - same reasoning as
@@ -164,7 +177,7 @@ export async function uploadCourseCover(formData: FormData): Promise<void> {
   const { error: uploadError } = await supabase.storage
     .from(COVER_BUCKET)
     .upload(path, buffer, { contentType, upsert: true });
-  if (uploadError) throw new Error(`Upload failed: ${uploadError.message}`);
+  if (uploadError) throw new AdminRefusal(`Upload failed: ${uploadError.message}`);
 
   const { data: publicUrlData } = supabase.storage.from(COVER_BUCKET).getPublicUrl(path);
   // Cache-bust: the path is stable per course, so an unchanged URL string
@@ -180,22 +193,26 @@ export async function uploadCourseCover(formData: FormData): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function updateCourse(formData: FormData): Promise<void> {
+export async function updateCourse(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => updateCourseImpl(formData));
+}
+
+async function updateCourseImpl(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
-  if (!id) throw new Error("Missing course id.");
+  if (!id) throw new AdminRefusal("Missing course id.");
   const input = readCourseForm(formData);
-  if (!input.title || !input.teacherName) throw new Error("Title and teacher are required.");
+  if (!input.title || !input.teacherName) throw new AdminRefusal("Title and teacher are required.");
 
   // Check both ends of the change: a mentor may not reach into the other
   // subject to edit an existing course, and may not use this form to move a
   // course they DO own into the subject they don't.
   const existing = await getCourseById(id);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
   await requireCourseAccess(input.subject);
 
   const videoId = await extractYouTubeId(input.videoUrlOrId);
-  if (!videoId) throw new Error("Enter a valid YouTube link or 11-character video id.");
+  if (!videoId) throw new AdminRefusal("Enter a valid YouTube link or 11-character video id.");
 
   const supabase = createServerSupabaseClient();
   const { error } = await supabase
@@ -219,9 +236,13 @@ export async function updateCourse(formData: FormData): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function deleteCourse(id: string): Promise<void> {
+export async function deleteCourse(id: string): Promise<AdminResult> {
+  return runAdminAction(() => deleteCourseImpl(id));
+}
+
+async function deleteCourseImpl(id: string): Promise<void> {
   const existing = await getCourseById(id);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
 
   const supabase = createServerSupabaseClient();
@@ -236,14 +257,18 @@ export async function deleteCourse(id: string): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function addChapter(formData: FormData): Promise<void> {
+export async function addChapter(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => addChapterImpl(formData));
+}
+
+async function addChapterImpl(formData: FormData): Promise<void> {
   const courseId = String(formData.get("courseId") ?? "");
   const label = String(formData.get("label") ?? "").trim();
   const startTime = String(formData.get("startTime") ?? "0").trim();
-  if (!courseId || !label) throw new Error("Chapter needs a course and a label.");
+  if (!courseId || !label) throw new AdminRefusal("Chapter needs a course and a label.");
 
   const existing = await getCourseById(courseId);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
 
   const supabase = createServerSupabaseClient();
@@ -263,7 +288,11 @@ export async function addChapter(formData: FormData): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function deleteChapter(id: string): Promise<void> {
+export async function deleteChapter(id: string): Promise<AdminResult> {
+  return runAdminAction(() => deleteChapterImpl(id));
+}
+
+async function deleteChapterImpl(id: string): Promise<void> {
   const supabase = createServerSupabaseClient();
   // Same class of fix as requireQuizCourseAccess above: authorize against
   // the chapter's REAL owning course (resolved from the chapter id itself),
@@ -275,9 +304,9 @@ export async function deleteChapter(id: string): Promise<void> {
     .eq("id", id)
     .maybeSingle();
   if (chapterError) throw chapterError;
-  if (!chapterRow) throw new Error("Chapter not found.");
+  if (!chapterRow) throw new AdminRefusal("Chapter not found.");
   const existing = await getCourseById((chapterRow as { course_id: string }).course_id);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
 
   const { error } = await supabase.from("course_chapters").delete().eq("id", id);
@@ -298,16 +327,20 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-export async function addResource(formData: FormData): Promise<void> {
+export async function addResource(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => addResourceImpl(formData));
+}
+
+async function addResourceImpl(formData: FormData): Promise<void> {
   const courseId = String(formData.get("courseId") ?? "");
   const title = String(formData.get("title") ?? "").trim();
   const url = String(formData.get("url") ?? "").trim();
   const kind = String(formData.get("kind") ?? "pdf") === "link" ? "link" : "pdf";
-  if (!courseId || !title || !url) throw new Error("A resource needs a course, a title and a URL.");
-  if (!isHttpUrl(url)) throw new Error("Enter a valid http(s) URL.");
+  if (!courseId || !title || !url) throw new AdminRefusal("A resource needs a course, a title and a URL.");
+  if (!isHttpUrl(url)) throw new AdminRefusal("Enter a valid http(s) URL.");
 
   const existing = await getCourseById(courseId);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
 
   const supabase = createServerSupabaseClient();
@@ -329,7 +362,11 @@ export async function addResource(formData: FormData): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function deleteResource(id: string): Promise<void> {
+export async function deleteResource(id: string): Promise<AdminResult> {
+  return runAdminAction(() => deleteResourceImpl(id));
+}
+
+async function deleteResourceImpl(id: string): Promise<void> {
   const supabase = createServerSupabaseClient();
   const { data: resourceRow, error: resourceError } = await supabase
     .from("course_resources")
@@ -337,9 +374,9 @@ export async function deleteResource(id: string): Promise<void> {
     .eq("id", id)
     .maybeSingle();
   if (resourceError) throw resourceError;
-  if (!resourceRow) throw new Error("Resource not found.");
+  if (!resourceRow) throw new AdminRefusal("Resource not found.");
   const existing = await getCourseById((resourceRow as { course_id: string }).course_id);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
 
   const { error } = await supabase.from("course_resources").delete().eq("id", id);
@@ -431,13 +468,17 @@ export async function getQuizQuestionsAdmin(quizId: string): Promise<CourseQuizQ
   }));
 }
 
-export async function createQuiz(formData: FormData): Promise<void> {
+export async function createQuiz(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => createQuizImpl(formData));
+}
+
+async function createQuizImpl(formData: FormData): Promise<void> {
   const courseId = String(formData.get("courseId") ?? "");
   const title = String(formData.get("title") ?? "").trim() || "Quiz";
-  if (!courseId) throw new Error("A quiz needs a course.");
+  if (!courseId) throw new AdminRefusal("A quiz needs a course.");
 
   const existing = await getCourseById(courseId);
-  if (!existing) throw new Error("Course not found.");
+  if (!existing) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(existing.subject);
 
   const supabase = createServerSupabaseClient();
@@ -445,6 +486,15 @@ export async function createQuiz(formData: FormData): Promise<void> {
     course_id: courseId,
     title,
   });
+  // course_quizzes has `unique (course_id)` (20260809110000), and the form
+  // only re-renders after revalidation - so a double-tap on "Add quiz" sends
+  // two of these and the second one violates it. Raw, that reached the owner
+  // as 'duplicate key value violates unique constraint
+  // "course_quizzes_course_id_key"', which names a constraint and tells him
+  // nothing. It is also not really a failure: the quiz he asked for exists.
+  if (error?.code === "23505") {
+    throw new AdminRefusal("This course already has a quiz.");
+  }
   if (error) throw error;
 
   revalidatePath(`/courses/${courseId}`);
@@ -471,14 +521,18 @@ async function requireQuizCourseAccess(
     .eq("id", quizId)
     .maybeSingle();
   if (error) throw error;
-  if (!quizRow) throw new Error("Quiz not found.");
+  if (!quizRow) throw new AdminRefusal("Quiz not found.");
   const course = await getCourseById((quizRow as { course_id: string }).course_id);
-  if (!course) throw new Error("Course not found.");
+  if (!course) throw new AdminRefusal("Course not found.");
   await requireCourseAccess(course.subject);
   return course;
 }
 
-export async function deleteQuiz(id: string): Promise<void> {
+export async function deleteQuiz(id: string): Promise<AdminResult> {
+  return runAdminAction(() => deleteQuizImpl(id));
+}
+
+async function deleteQuizImpl(id: string): Promise<void> {
   const supabase = createServerSupabaseClient();
   const course = await requireQuizCourseAccess(supabase, id);
 
@@ -495,16 +549,20 @@ export async function deleteQuiz(id: string): Promise<void> {
 // check constraint on course_quiz_questions - validated here for a friendly
 // error message, but the constraint is what actually can't be bypassed by a
 // future caller of this action.
-export async function addQuizQuestion(formData: FormData): Promise<void> {
+export async function addQuizQuestion(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => addQuizQuestionImpl(formData));
+}
+
+async function addQuizQuestionImpl(formData: FormData): Promise<void> {
   const quizId = String(formData.get("quizId") ?? "");
   const prompt = String(formData.get("prompt") ?? "").trim();
   const choices = [0, 1, 2, 3].map((i) => String(formData.get(`choice${i}`) ?? "").trim());
   const correctChoiceIndex = Number(formData.get("correctChoiceIndex") ?? "-1");
 
-  if (!quizId || !prompt) throw new Error("A question needs a quiz and prompt.");
-  if (choices.some((c) => !c)) throw new Error("All four choices are required.");
+  if (!quizId || !prompt) throw new AdminRefusal("A question needs a quiz and prompt.");
+  if (choices.some((c) => !c)) throw new AdminRefusal("All four choices are required.");
   if (!Number.isInteger(correctChoiceIndex) || correctChoiceIndex < 0 || correctChoiceIndex > 3) {
-    throw new Error("Mark one choice as correct.");
+    throw new AdminRefusal("Mark one choice as correct.");
   }
 
   const supabase = createServerSupabaseClient();
@@ -528,7 +586,11 @@ export async function addQuizQuestion(formData: FormData): Promise<void> {
   revalidatePath("/app/admin/courses");
 }
 
-export async function deleteQuizQuestion(id: string): Promise<void> {
+export async function deleteQuizQuestion(id: string): Promise<AdminResult> {
+  return runAdminAction(() => deleteQuizQuestionImpl(id));
+}
+
+async function deleteQuizQuestionImpl(id: string): Promise<void> {
   const supabase = createServerSupabaseClient();
   const { data: questionRow, error: questionError } = await supabase
     .from("course_quiz_questions")
@@ -536,7 +598,7 @@ export async function deleteQuizQuestion(id: string): Promise<void> {
     .eq("id", id)
     .maybeSingle();
   if (questionError) throw questionError;
-  if (!questionRow) throw new Error("Question not found.");
+  if (!questionRow) throw new AdminRefusal("Question not found.");
   const course = await requireQuizCourseAccess(supabase, (questionRow as { quiz_id: string }).quiz_id);
 
   const { error } = await supabase.from("course_quiz_questions").delete().eq("id", id);

@@ -77,9 +77,13 @@ function MockCard({ mock }: { mock: AdminMock }) {
               startTransition(async () => {
                 setError(null);
                 try {
-                  await setMockStatus(mock.id, mock.status === "published" ? "draft" : "published");
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "Could not change status.");
+                  const result = await setMockStatus(
+                    mock.id,
+                    mock.status === "published" ? "draft" : "published"
+                  );
+                  if (!result.ok) setError(result.message);
+                } catch {
+                  setError("Could not reach the server. Nothing was changed.");
                 }
               })
             }
@@ -112,10 +116,14 @@ function MockCard({ mock }: { mock: AdminMock }) {
                 startTransition(async () => {
                   setError(null);
                   try {
-                    await deleteMock(mock.id);
+                    const result = await deleteMock(mock.id);
+                    if (!result.ok) {
+                      setError(result.message);
+                      return;
+                    }
                     setConfirmingDelete(false);
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : "Could not delete this mock.");
+                  } catch {
+                    setError("Could not reach the server. Nothing was changed.");
                   }
                 })
               }
@@ -169,11 +177,15 @@ export function MockEditor({ mocks }: { mocks: AdminMock[] }) {
               startTransition(async () => {
                 setError(null);
                 try {
-                  await createMockStub(formData);
+                  const result = await createMockStub(formData);
+                  if (!result.ok) {
+                    setError(result.message);
+                    return;
+                  }
                   formEl.reset();
                   setAddingNew(mocks.length === 0);
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : "Could not create this mock.");
+                } catch {
+                  setError("Could not reach the server. Nothing was changed.");
                 }
               });
             }}

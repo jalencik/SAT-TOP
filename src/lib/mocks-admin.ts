@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
 
@@ -94,10 +95,14 @@ export async function listMocksAdmin(): Promise<AdminMock[]> {
 }
 
 // Title-only stub, kind 'manual'. Has no modules yet - see the file comment.
-export async function createMockStub(formData: FormData): Promise<void> {
+export async function createMockStub(formData: FormData): Promise<AdminResult> {
+  return runAdminAction(() => createMockStubImpl(formData));
+}
+
+async function createMockStubImpl(formData: FormData): Promise<void> {
   await requireStaffAdmin();
   const title = String(formData.get("title") ?? "").trim();
-  if (!title) throw new Error("Give the mock a title.");
+  if (!title) throw new AdminRefusal("Give the mock a title.");
 
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("mocks").insert({ title, kind: "manual", status: "draft" });
@@ -107,10 +112,14 @@ export async function createMockStub(formData: FormData): Promise<void> {
   revalidatePath("/app/admin");
 }
 
-export async function renameMock(id: string, title: string): Promise<void> {
+export async function renameMock(id: string, title: string): Promise<AdminResult> {
+  return runAdminAction(() => renameMockImpl(id, title));
+}
+
+async function renameMockImpl(id: string, title: string): Promise<void> {
   await requireStaffAdmin();
   const trimmed = title.trim();
-  if (!trimmed) throw new Error("Title can't be empty.");
+  if (!trimmed) throw new AdminRefusal("Title can't be empty.");
 
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("mocks").update({ title: trimmed }).eq("id", id);
@@ -143,7 +152,11 @@ export async function renameMock(id: string, title: string): Promise<void> {
 // Publishing is guarded: a mock missing any of the six required module slots
 // would 500 the exam screen the moment a real student's routing decision
 // needed the missing one, so this refuses rather than trusting the caller.
-export async function setMockStatus(id: string, status: "draft" | "published"): Promise<void> {
+export async function setMockStatus(id: string, status: "draft" | "published"): Promise<AdminResult> {
+  return runAdminAction(() => setMockStatusImpl(id, status));
+}
+
+async function setMockStatusImpl(id: string, status: "draft" | "published"): Promise<void> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
 
@@ -160,7 +173,7 @@ export async function setMockStatus(id: string, status: "draft" | "published"): 
       const names = missing
         .map((s) => `${s.section === "rw" ? "R&W" : "Math"} module ${s.moduleNo} (${s.variant})`)
         .join(", ");
-      throw new Error(
+      throw new AdminRefusal(
         `Can't publish - missing modules: ${names}. Run scripts/generate-mock.ts or add them directly before publishing.`
       );
     }
@@ -174,7 +187,11 @@ export async function setMockStatus(id: string, status: "draft" | "published"): 
   revalidatePath("/app/mocks");
 }
 
-export async function deleteMock(id: string): Promise<void> {
+export async function deleteMock(id: string): Promise<AdminResult> {
+  return runAdminAction(() => deleteMockImpl(id));
+}
+
+async function deleteMockImpl(id: string): Promise<void> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("mocks").delete().eq("id", id);
@@ -184,7 +201,7 @@ export async function deleteMock(id: string): Promise<void> {
     // design: a finished attempt's record must outlive the mock it was
     // taken from). That is a normal, expected block, not a server error.
     if (error.code === "23503") {
-      throw new Error("Can't delete - students have already taken this mock.");
+      throw new AdminRefusal("Can't delete - students have already taken this mock.");
     }
     throw error;
   }
