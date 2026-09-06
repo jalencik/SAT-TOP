@@ -55,6 +55,23 @@ function countOf(haystack: string, needle: string): number {
   return n;
 }
 
+// EDIT THE RAW FILE TEXT, NOT A REPARSED OBJECT.
+//
+// These data files are hand-maintained and each is formatted its own way -
+// 2017-06-p1 keeps its small objects on one line. Round-tripping through
+// JSON.parse/stringify reflows the whole file, turning a one-marker fix into a
+// 235-line diff that nobody can review. So the passage strings are rewritten
+// in the raw text, in their JSON-escaped form, and the file's formatting comes
+// out untouched. The parsed guards below still run on the result.
+function jsonEscape(s: string): string {
+  const encoded = JSON.stringify(s);
+  return encoded.slice(1, -1);
+}
+
+function replaceEverywhere(raw: string, from: string, to: string): string {
+  return raw.split(from).join(to);
+}
+
 // A PARAGRAPH THE PRINTED PAGE DOES NOT HAVE.
 //
 // 2017-08-p5 stores a paragraph break before "The second problem" on line 42.
@@ -85,7 +102,8 @@ let movedTotal = 0;
 
 for (const { file, fixes } of CORRECTIONS) {
   const path = join(DATA_DIR, file);
-  const doc = JSON.parse(readFileSync(path, "utf8")) as {
+  const raw = readFileSync(path, "utf8");
+  const doc = JSON.parse(raw) as {
     questions: { stimulus_html: string }[];
   };
 
@@ -156,8 +174,22 @@ for (const { file, fixes } of CORRECTIONS) {
   }
 
   if (moved > 0) {
-    for (const q of doc.questions) q.stimulus_html = html;
-    writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
+    // One raw substitution per file: the whole old passage for the whole new
+    // one, which lands on every question's copy at once.
+    const nextRaw = replaceEverywhere(raw, jsonEscape(before), jsonEscape(html));
+    const copies = countOf(raw, jsonEscape(before));
+    if (copies !== doc.questions.length) {
+      console.error(`FAIL ${file}: passage appears ${copies} times in the raw file, expected ${doc.questions.length}`);
+      failed += 1;
+      continue;
+    }
+    const reparsed = JSON.parse(nextRaw) as { questions: { stimulus_html: string }[] };
+    if (reparsed.questions.some((q) => q.stimulus_html !== html)) {
+      console.error(`FAIL ${file}: a question copy did not take the corrected passage`);
+      failed += 1;
+      continue;
+    }
+    writeFileSync(path, nextRaw, "utf8");
   }
   console.log(
     `OK   ${file}: ${moved} moved, ${already} already correct, ${doc.questions.length} copies written, passage text unchanged`,
@@ -167,7 +199,8 @@ for (const { file, fixes } of CORRECTIONS) {
 
 for (const { file, before, after } of PARAGRAPH_MERGES) {
   const path = join(DATA_DIR, file);
-  const doc = JSON.parse(readFileSync(path, "utf8")) as {
+  const raw = readFileSync(path, "utf8");
+  const doc = JSON.parse(raw) as {
     questions: { stimulus_html: string }[];
   };
   const html = doc.questions[0].stimulus_html;
@@ -197,8 +230,14 @@ for (const { file, before, after } of PARAGRAPH_MERGES) {
     continue;
   }
 
-  for (const q of doc.questions) q.stimulus_html = merged;
-  writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
+  const nextRaw = replaceEverywhere(raw, jsonEscape(before), jsonEscape(after));
+  const reparsed = JSON.parse(nextRaw) as { questions: { stimulus_html: string }[] };
+  if (reparsed.questions.some((q) => q.stimulus_html !== merged)) {
+    console.error(`FAIL ${file}: a question copy did not take the merged paragraph`);
+    failed += 1;
+    continue;
+  }
+  writeFileSync(path, nextRaw, "utf8");
   console.log(
     `OK   ${file}: 1 spurious paragraph break removed, ${paras(merged)} paragraphs, ${doc.questions.length} copies written, passage text unchanged`,
   );
