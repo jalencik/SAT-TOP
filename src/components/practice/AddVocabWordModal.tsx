@@ -37,12 +37,16 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   async function addAnyway(rawWord: string) {
     setInvalid(null);
     setState("saving");
-    const result = await quickAddWord(rawWord);
+    const result = await quickAddWord(rawWord, true);
     if (result.status === "invalid") {
-      // Still not found even bypassing the normal check would be a bug
-      // in quickAddWord's own fallback path, not something to show the
-      // student - treat it as a plain save so they are never stuck here.
-      finishAdded(rawWord);
+      // Unreachable now that quickAddWord genuinely skips the lookup, and
+      // deliberately NOT treated as success any more. It used to call
+      // finishAdded() here, which is what made this button report "Added"
+      // while writing nothing: the bypass did not exist, so every press
+      // landed in this branch. If it is ever reached again something in
+      // quickAddWord has changed and the student must be told, not thanked.
+      setState("idle");
+      setInvalid({ word: rawWord, suggestions: [] });
       return;
     }
     finishAdded(result.status === "empty" ? rawWord : result.word);

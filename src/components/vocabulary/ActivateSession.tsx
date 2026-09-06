@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import {
   checkDefinitionMatch,
-  deleteWordForever,
+  archiveWord,
   rateWord,
   type MatchBand,
   type MatchResult,
@@ -80,7 +80,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
     setError(null);
     startTransition(async () => {
       try {
-        await deleteWordForever(wordId);
+        await archiveWord(wordId);
         setCards((prev) => prev.filter((c) => c.id !== wordId));
         setIndex(newIndex);
       } catch {

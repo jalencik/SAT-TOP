@@ -131,10 +131,31 @@ export type QuickAddResult =
   | { status: "invalid"; word: string; suggestions: string[] }
   | { status: "empty" };
 
-export async function quickAddWord(word: string): Promise<QuickAddResult> {
+export async function quickAddWord(word: string, skipLookup = false): Promise<QuickAddResult> {
   const trimmed = word.trim();
   if (!trimmed) return { status: "empty" };
   const userId = await getCurrentUserId();
+
+  // "It's a real word - add it anyway", and until now it was a lie.
+  //
+  // The modal offers that button precisely when the dictionary has no headword
+  // - a proper noun, an archaic or British form, an SAT coinage. Pressing it
+  // called this same function again, which ran the same lookup, got the same
+  // not-found, and returned "invalid" WITHOUT inserting anything. The modal
+  // then treated that as success: green tick, "Added 'X' - defining it now",
+  // auto-close after 1.4s. The word was never written. The student had no way
+  // to know, and the word simply was not in their library afterwards.
+  //
+  // So the bypass now actually exists. It takes the same blind insert the
+  // dictionary-outage branch below already uses, which is the honest shape:
+  // in both cases we do not have a definition and are storing the word on the
+  // student's word. insertWord caps the length and rejects a duplicate, so
+  // accepting an unvalidated string here is no more exposure than the manual
+  // "Add one with my own definition" form on the My library page already is.
+  if (skipLookup) {
+    const outcome = await insertWord(userId, { word: trimmed, definition: "" });
+    return { status: outcome, word: trimmed };
+  }
 
   const lookup = await lookupWord(trimmed);
   if (lookup.status === "not-found") {
@@ -358,24 +379,48 @@ export async function getPracticeQueue(limit = 20): Promise<PracticeCard[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
+  // THE ELIGIBLE WORDS FIRST, THEN THE WINDOW - not the other way round.
+  //
+  // This used to take the 20 oldest-due progress rows and only then drop the
+  // ones whose word has no definition yet. Those blank words are ordinary:
+  // quickAddWord's outage branch stores `definition: ""` whenever
+  // dictionaryapi.dev is down, and this repo's own comment in dictionary.ts
+  // says "it is a free third-party service and it does" hang.
+  //
+  // A blank word is a permanent squatter at the head of that window. Its
+  // next_review_at is its creation time and can never move forward, because
+  // only rateWord advances it, rateWord is reachable only from Activate, and
+  // Activate is exactly what skips it. Every word the student DOES rate gets
+  // pushed into the future, so the blanks stay oldest for ever. With k of
+  // them the session is capped at 20 - k cards, and at k >= 20 Activate is
+  // empty for good while My library shows a full shelf of words.
+  //
+  // Filtering at the source instead means the limit is applied to rows that
+  // can actually become cards.
+  const { data: eligibleRows, error: eligibleError } = await supabase
+    .from("vocabulary_words")
+    .select("id, word, definition, example, image_url")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .neq("definition", "");
+  if (eligibleError) throw eligibleError;
+  if (!eligibleRows || eligibleRows.length === 0) return [];
+
   const { data: progressRows, error: progressError } = await supabase
     .from("vocabulary_progress")
     .select("word_id, rating, next_review_at")
     .eq("user_id", userId)
     .lte("next_review_at", new Date().toISOString())
+    .in(
+      "word_id",
+      (eligibleRows as WordRow[]).map((row) => row.id)
+    )
     .order("next_review_at", { ascending: true })
     .limit(limit);
   if (progressError) throw progressError;
   if (!progressRows || progressRows.length === 0) return [];
 
-  const wordIds = (progressRows as ProgressRow[]).map((row) => row.word_id);
-  const { data: wordRows, error: wordsError } = await supabase
-    .from("vocabulary_words")
-    .select("id, word, definition, example, image_url")
-    .eq("user_id", userId)
-    .eq("status", "active")
-    .in("id", wordIds);
-  if (wordsError) throw wordsError;
+  const wordRows = eligibleRows;
 
   const wordsById = new Map(
     (wordRows as WordRow[]).map((row) => [row.id, mapWordRow(row)])
@@ -419,6 +464,43 @@ export async function rateWord(wordId: string, rating: Rating): Promise<void> {
   if (error) throw error;
 
   revalidatePath("/app/vocabulary/activate");
+}
+
+// "Never show again", implemented as what those words actually say.
+//
+// Activate's fourth rating button used to call deleteWordForever straight from
+// the onClick, with no confirmation step. The four buttons sit in one
+// `flex flex-wrap` row at basis-[45%], so on a 375px phone - the width this
+// product is built for first - they lay out two by two:
+//
+//     [ Hard   ] [ Medium           ]
+//     [ Easy   ] [ Never show again ]
+//
+// which puts an irreversible hard delete immediately beside "Easy", the button
+// a student presses most. A mis-tap destroyed the word, its definition, its
+// example and its entire rating history instantly, with no confirm and no
+// undo; vocabulary_progress cascades, so the spaced-repetition history went
+// with it. Their word count in My library simply dropped by one.
+//
+// vocabulary_words already carries `status text not null default 'active'
+// check (status in ('active','archived'))` and every read in this file filters
+// on 'active', so archiving is both the honest reading of the label and
+// entirely non-destructive: the row and its history survive and a mis-tap can
+// be undone in the database rather than being unrecoverable.
+//
+// deleteWordForever stays for WordCard, which is a real delete the student
+// asks for behind a two-step "Delete 'X' for good?" confirmation.
+export async function archiveWord(wordId: string): Promise<void> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase
+    .from("vocabulary_words")
+    .update({ status: "archived" })
+    .eq("id", wordId)
+    .eq("user_id", userId);
+  if (error) throw error;
+
+  revalidateVocabPaths();
 }
 
 export async function deleteWordForever(wordId: string): Promise<void> {
