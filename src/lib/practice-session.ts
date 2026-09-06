@@ -858,6 +858,13 @@ export async function submitAnswer(
   // in getQuestionWithAttempt: Promise.all rejects as soon as either does, so
   // the guard still completes before isCorrect can be returned, and a student
   // on a slow phone does not pay for two sequential round trips on every tap.
+  const existingAttemptRead = supabase
+    .from("question_attempts")
+    .select("wrong_count")
+    .eq("user_id", userId)
+    .eq("question_id", questionId)
+    .maybeSingle();
+
   const [, { data: key, error: keyError }] = await Promise.all([
     assertNotInLiveExam(supabase, userId, questionId),
     supabase
@@ -893,12 +900,13 @@ export async function submitAnswer(
   // re-pick that lands correct, that reset is unrecoverable - is_correct is
   // true and wrong_count is 0, so nothing anywhere still records that the
   // question was ever missed.
-  const { data: existing, error: existingError } = await supabase
-    .from("question_attempts")
-    .select("wrong_count")
-    .eq("user_id", userId)
-    .eq("question_id", questionId)
-    .maybeSingle();
+  // Read in the SAME wave as the guard and the answer key above, not after
+  // them. It depends on nothing either of them returns - only on userId and
+  // questionId, both arguments - and only the arithmetic below needs
+  // isCorrect, which is plain JavaScript. Awaiting it separately cost one
+  // Supabase round trip on every single answer a student gives, anywhere in
+  // practice, which is the hottest write in the product.
+  const { data: existing, error: existingError } = await existingAttemptRead;
 
   // A failed read must not abort the write: the answer itself has to reach the
   // server the moment it is given (CLAUDE.md non-negotiable #5). The column is

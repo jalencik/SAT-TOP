@@ -54,12 +54,29 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
     setState("submitting");
     formData.set("urgency", urgency);
     if (file) formData.set("attachment", file);
-    const result = await submitBugReport(formData);
-    if (result.ok) {
-      setState("done");
-    } else {
+    // WHY THIS try/catch IS NOT OPTIONAL.
+    //
+    // submitBugReport throws on a failed storage upload and on a failed
+    // insert. This is a React 19 <form action>, so an uncaught throw here goes
+    // to the nearest error boundary - and this modal is mounted INSIDE the
+    // mock exam surface (ExamScreen renders it deliberately, so the dialog is
+    // painted while the exam is fullscreen).
+    //
+    // So one Supabase blip while a student reported a problem would replace a
+    // running 2h14m mock exam with an error page. The one control whose entire
+    // job is "something is broken, tell someone" was the control most able to
+    // destroy an attempt.
+    try {
+      const result = await submitBugReport(formData);
+      if (result.ok) {
+        setState("done");
+      } else {
+        setState("error");
+        setErrorMsg(result.error);
+      }
+    } catch {
       setState("error");
-      setErrorMsg(result.error);
+      setErrorMsg("Could not send the report. Check your connection and try again.");
     }
   }
 

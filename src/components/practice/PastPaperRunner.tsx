@@ -593,7 +593,18 @@ export function PastPaperRunner({
     containerRef.current?.scrollTo({ top: 0 });
   }
 
-  const answeredCount = questions.filter((q) => states[q.id]?.checked).length;
+  // ATTEMPTED, not solved.
+  //
+  // This counted `checked`, which used to mean "the student pressed Check".
+  // Since the reveal rule changed, checked means "solved, or asked to be
+  // shown" - so a student who had genuinely worked through ten questions and
+  // missed them read "0 / 11 answered" and could never reach the
+  // end-of-section summary. Their own effort was invisible to the only
+  // progress number on the screen.
+  const answeredCount = questions.filter((q) => {
+    const st = states[q.id];
+    return Boolean(st?.checked || st?.selectedChoice || (st?.wrongChoices?.length ?? 0) > 0);
+  }).length;
   const allAnswered = answeredCount === questions.length;
   // Raw count only, same reasoning as ExamResults for mocks: no scaled score,
   // and no domain/skill breakdown - PastPaperQuestion carries neither field

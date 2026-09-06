@@ -1,5 +1,6 @@
 "use server";
 
+import { cache } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -56,7 +57,25 @@ function parseEmailList(envVar: string | undefined): string[] {
 //                 assigning roles) on the first sync only, same timing as
 //                 before. After that, role changes only happen through the
 //                 admin accounts table, gated to Developer only.
-export async function syncCurrentProfile(): Promise<Profile> {
+// WRAPPED IN cache(), because this runs two or three times per render.
+//
+// The /app layout calls it, and so does almost every page inside that layout -
+// the dashboard, Community, profile and settings each make it TWO calls, and
+// every admin page makes it THREE (admin layout plus the page). Each call is at
+// minimum one profiles select; on the stale path it is a select plus a Clerk
+// Backend API call plus an upsert, so a stale render fired three Clerk calls
+// and three writes of the same row.
+//
+// The comment further down already did the 10,000-student arithmetic and noted
+// that "the dashboard and Community pages each made the call twice" - and the
+// fix applied then was to stop calling Clerk, not to stop calling twice. This
+// is the other half.
+//
+// cache() is per-REQUEST, so nothing is ever shared between two users; it only
+// stops one render asking the same question three times. The same pattern is
+// already used by src/lib/sat-topics.ts and src/app/courses/[id]/page.tsx for
+// exactly this reason.
+export const syncCurrentProfile = cache(async function syncCurrentProfile(): Promise<Profile> {
   // auth() verifies the session token locally - no network. currentUser()
   // fetches the profile from Clerk's API, which is a round trip on EVERY /app
   // page load. Found by hammering the app: when those calls fail, the entire
@@ -194,7 +213,7 @@ export async function syncCurrentProfile(): Promise<Profile> {
   if (error) throw error;
 
   return toProfile(data);
-}
+});
 
 // How long the stored mirror of a Clerk profile is trusted before Clerk is
 // asked again. Six hours: a student who changes their name in Clerk sees it
