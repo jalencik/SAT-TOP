@@ -411,3 +411,78 @@ describe("the feature grid describes the code, not the ambition", () => {
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE LANDING PAGE'S HEADLINE NUMBERS ARE ITS OWN DATA, AND MUST STAY SO.
+//
+// site-content.ts states five aggregate claims - 15 students, an average of
+// 1,399, an average gain of 111, a range of 70 to 150 - and its own comment
+// says these are "these 15 rows' own average and range, not a separate claim".
+// That is true today: every one of the five was recomputed from the listed
+// students and matched exactly.
+//
+// It is also exactly the kind of thing that silently stops being true. The
+// founder edits one alumnus's score, or adds a sixteenth, and the headline
+// figure above keeps saying what it always said - and this is the most
+// scrutinised claim on the site, made to parents about their children's exam
+// results. CLAUDE.md: never hardcode student statistics. These are verified
+// named alumni rather than invented platform stats, which is the honest form -
+// but only while the arithmetic holds.
+
+describe("the advertised results are the arithmetic of the students listed", () => {
+  const source = readFileSync(path.join(ROOT, "src/lib/site-content.ts"), "utf8");
+  const block = source.slice(source.indexOf("students: ["));
+  const totals = [...block.matchAll(/total:\s*(\d+)/g)].map((m) => Number(m[1]));
+  const fromScores = [...block.matchAll(/fromScore:\s*(\d+)/g)].map((m) => Number(m[1]));
+  // Literal patterns, not a dynamic RegExp built from a template literal:
+  // `${key}:\s*(\d+)` inside a template string loses its backslashes, so the
+  // pattern silently becomes `key:s*(d+)`, matches nothing, and every
+  // comparison below reads NaN. A test that quietly compares NaN is worse than
+  // no test - it never fails, so it never tells you anything.
+  const CLAIMS = {
+    studentCount: /studentCount:\s*(\d+)/,
+    averageScore: /averageScore:\s*(\d+)/,
+    averageImprovement: /averageImprovement:\s*(\d+)/,
+    minImprovement: /minImprovement:\s*(\d+)/,
+    maxImprovement: /maxImprovement:\s*(\d+)/,
+  } as const;
+  const claim = (key: keyof typeof CLAIMS) => {
+    const found = source.match(CLAIMS[key]);
+    assert.ok(found, `${key} is not stated in site-content.ts at all`);
+    return Number(found[1]);
+  };
+  const mean = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
+
+  test("every listed student has both a total and a starting score", () => {
+    // Guards the guard: a mismatch here would make every average below wrong
+    // in a way that still looked like it passed.
+    assert.ok(totals.length > 0, "no students parsed");
+    assert.equal(totals.length, fromScores.length);
+    assert.equal(totals.length, claim("studentCount"));
+  });
+
+  test("the advertised average score is their average score", () => {
+    assert.equal(mean(totals), claim("averageScore"));
+  });
+
+  test("the advertised average gain is their average gain", () => {
+    const gains = totals.map((t, i) => t - fromScores[i]);
+    assert.equal(mean(gains), claim("averageImprovement"));
+  });
+
+  test("the advertised range is their real range", () => {
+    const gains = totals.map((t, i) => t - fromScores[i]);
+    assert.equal(Math.min(...gains), claim("minImprovement"));
+    assert.equal(Math.max(...gains), claim("maxImprovement"));
+  });
+
+  test("each student's total is their own two sections added up", () => {
+    // The comment says "every total below is ebrw + math". If that drifts, a
+    // student's card contradicts itself on screen.
+    const rows = [...block.matchAll(/total:\s*(\d+),\s*ebrw:\s*(\d+),\s*math:\s*(\d+)/g)];
+    assert.ok(rows.length > 0, "no ebrw/math rows parsed - check the field order");
+    for (const [, total, ebrw, math] of rows) {
+      assert.equal(Number(ebrw) + Number(math), Number(total));
+    }
+  });
+});
