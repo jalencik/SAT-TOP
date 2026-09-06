@@ -284,3 +284,38 @@ describe("a voided module does not quietly count towards the estimate", () => {
     );
   });
 });
+
+// AN EJECTED STUDENT STILL COMPLETED THE MODULES THEY COMPLETED.
+//
+// The academic-integrity screen exists to stop someone answering into a module
+// that will not save, and it says so: the finished modules are "still scored
+// as normal". But `terminated` seeds true from state.finished and is never set
+// back, and its early return sits ABOVE the phase === "complete" branch. So
+// once the attempt is over, tapping "View results" on the mocks card rendered
+// the ejection notice again - for ever. The three modules they did finish, and
+// which that same screen promised were scored, had no route in the UI at all.
+//
+// ExamResults' own "ended early - interruptions" branch was unreachable for
+// the same reason: ExamResults is only rendered below the terminated return.
+describe("an ejected attempt can still show the modules that were scored", () => {
+  const src = readFileSync(path.join(ROOT_DIR, "src/components/mock/ExamScreen.tsx"), "utf8");
+
+  test("the ejection notice does not outlive the exam", () => {
+    assert.match(
+      src,
+      /if \(terminated && state\.phase !== "complete"\)/,
+      "the terminated screen still preempts the results screen once the attempt is over",
+    );
+  });
+
+  test("the results screen still says the attempt ended early", () => {
+    // Making the results reachable must not quietly drop the fact that they
+    // were ejected - that would be the opposite mistake.
+    const complete = src.slice(src.indexOf('if (state.phase === "complete")'));
+    assert.match(
+      complete.slice(0, 3000),
+      /endedBy === "violation"/,
+      "nothing on the results screen records that the attempt ended on integrity",
+    );
+  });
+});

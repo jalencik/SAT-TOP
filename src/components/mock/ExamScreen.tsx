@@ -1083,7 +1083,15 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // fire-and-forget server call actually closing the module - so the
   // student never gets this exam back regardless of what state.phase or the
   // next resync says, or whether they reload.
-  if (terminated) {
+  // NOT once the attempt is over. This screen exists to stop a student
+  // answering into a module that will not save, and it tells them the modules
+  // they finished are "still scored as normal" - but it sits above the
+  // complete branch and `terminated` is never set back to false, so tapping
+  // "View results" on the mocks card rendered the ejection notice again, for
+  // ever. The work it promised had been scored had no route in the UI at all,
+  // and ExamResults' own "ended early" branch was unreachable for the same
+  // reason.
+  if (terminated && state.phase !== "complete") {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
@@ -1155,6 +1163,15 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             You finished {state.mockTitle}.
             {state.status === "expired" && " Time ran out on the final module."}
           </p>
+          {/* Reaching these results must not quietly drop the fact of the
+              ejection - that would be the opposite mistake. Said once, plainly,
+              above the per-module rows that each carry their own label. */}
+          {state.finished.some((m) => m.endedBy === "violation") && (
+            <p className="mt-3 max-w-sm text-center text-sm text-red">
+              This attempt ended early on academic integrity. The module it ended
+              on scores zero; the modules you finished are scored as normal.
+            </p>
+          )}
 
           <div className="mt-6">
             <ExamResults finished={state.finished} estimate={state.scoreEstimate} />
