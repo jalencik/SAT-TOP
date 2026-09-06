@@ -616,11 +616,36 @@ async function readScoreInputs(
   const submittedModuleIds = sessionModules.filter((m) => m.submitted_at !== null).map((m) => m.mock_module_id);
   if (submittedModuleIds.length === 0) return null;
 
-  const questionRows = await fetchAllRows<{ question_id: string }>((from, to) =>
-    supabase.from("mock_questions").select("question_id").in("mock_module_id", submittedModuleIds).range(from, to)
+  // A VIOLATION-ENDED MODULE SCORED 0, AND THE ESTIMATE HAS TO SAY SO TOO.
+  //
+  // finalizeCurrentModule forces raw_score to 0 for a violation, and the
+  // academic-integrity screen tells the student "none of its progress was
+  // recorded". This function used to re-grade every saved answer out of
+  // mock_answers without consulting ended_by, so those answers counted in
+  // full towards the estimated score - the module row read 0/22 with an
+  // estimate beside it computed as though 20 of them were right.
+  //
+  // Only reachable when the ejection lands on the LAST module: any earlier
+  // violation ends the attempt with modules missing, and estimateScore
+  // returns null rather than guessing. That is why it survived - it needs the
+  // one ordering where both numbers are on screen at once to contradict
+  // each other.
+  const voidedModuleIds = new Set(
+    sessionModules.filter((m) => m.ended_by === "violation").map((m) => m.mock_module_id)
+  );
+
+  const questionRows = await fetchAllRows<{ question_id: string; mock_module_id: string }>((from, to) =>
+    supabase
+      .from("mock_questions")
+      .select("question_id, mock_module_id")
+      .in("mock_module_id", submittedModuleIds)
+      .range(from, to)
   );
   const questionIds = [...new Set(questionRows.map((r) => r.question_id))];
   if (questionIds.length === 0) return null;
+  const voidedQuestions = new Set(
+    questionRows.filter((r) => voidedModuleIds.has(r.mock_module_id)).map((r) => r.question_id)
+  );
 
   const [meta, answered, statRows] = await Promise.all([
     fetchAllRows<{
@@ -655,8 +680,14 @@ async function readScoreInputs(
       questionId: q.id,
       section: q.section,
       difficulty: q.difficulty,
-      // Graded exactly the way the module was graded when it was submitted.
-      correct: choice !== null && isAnswerCorrect(q.question_type, choice, q.correct_answer),
+      // Graded exactly the way the module was graded when it was submitted -
+      // which for a voided module means wrong, whatever they typed. The
+      // question stays in the response set rather than being dropped: an
+      // unanswered question is wrong on the real test too, and removing it
+      // would shorten the exam and flatter the ability fit.
+      correct: !voidedQuestions.has(q.id) &&
+        choice !== null &&
+        isAnswerCorrect(q.question_type, choice, q.correct_answer),
     };
   });
 

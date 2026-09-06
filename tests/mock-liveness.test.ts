@@ -229,3 +229,58 @@ describe("a module already closed routes on the score that was stored", () => {
     assert.match(body, /\.select\("seq, ended_by, raw_score"\)\s*;/, "the close must return it too");
   });
 });
+
+// THE TWO NUMBERS ON THE RESULTS SCREEN HAVE TO AGREE.
+//
+// A violation-ended module scores 0 - the academic-integrity screen tells the
+// student "none of its progress was recorded", and finalizeCurrentModule
+// forces raw_score to 0 regardless of what was answered.
+//
+// readScoreInputs never learned that. It re-grades every saved answer straight
+// out of mock_answers and consults neither ended_by nor the persisted
+// raw_score, and its comment claims answers are "graded exactly the way the
+// module was graded when it was submitted" - which is the one thing that is
+// not true for a voided module.
+//
+// It only shows when the ejection lands on the LAST module, because any
+// earlier violation ends the attempt with modules missing and estimateScore
+// returns null. Eject on Math Module 2 having answered 20 of 22 and the screen
+// reads "Math - Module 2 - 0/22 - ended early", with an estimated score
+// computed as though those 20 counted. One screen, two numbers, opposite
+// stories, and the penalty silently missing from the headline one.
+describe("a voided module does not quietly count towards the estimate", () => {
+  const src = readFileSync(path.join(ROOT_DIR, "src/lib/mock-session.ts"), "utf8");
+  const fn = src.slice(src.indexOf("async function readScoreInputs"));
+  const body = fn.slice(0, fn.indexOf("\nasync function ", 10));
+
+  test("it knows which modules were voided", () => {
+    assert.match(
+      body,
+      /ended_by === "violation"/,
+      "readScoreInputs never looks at ended_by, so it regrades a voided module as if it counted",
+    );
+  });
+
+  test("questions are mapped back to their module", () => {
+    // Without mock_module_id on the read there is no way to tell which
+    // questions belong to the voided module.
+    assert.match(
+      body,
+      /select\("question_id, mock_module_id"\)/,
+      "the question read cannot attribute a question to its module",
+    );
+  });
+
+  test("their answers are scored wrong, the same as the raw score says", () => {
+    assert.match(
+      body,
+      /voided(Questions|ModuleIds)/,
+      "nothing zeroes the voided module's answers",
+    );
+    assert.match(
+      body,
+      /correct: !voidedQuestions\.has\(q\.id\) &&/,
+      "the grading line still counts a voided module's answers as correct",
+    );
+  });
+});
