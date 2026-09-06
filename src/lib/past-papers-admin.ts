@@ -386,33 +386,50 @@ async function savePastPaperQuestionImpl(formData: FormData): Promise<void> {
   //
   // Editing keeps working: it arrives with a hidden `id`, which is checked by
   // requireQuestionAccess above, so it never reaches this branch.
+  const row = {
+    id,
+    section_id: sectionId,
+    position,
+    stem_html: stemHtml,
+    choices,
+    correct_answer: correctAnswer,
+    rationale_html: rationaleHtml,
+  };
+  const positionTaken =
+    `Position ${position} is already used by another question in this section. ` +
+    `Open that question to edit it, or choose a different position.`;
+
   if (!existingId) {
+    // The friendly answer in the ordinary case: say which position is taken
+    // and what to do instead, before touching anything.
     const { data: occupant, error: occupantError } = await supabase
       .from("past_paper_questions")
       .select("id")
       .eq("id", id)
       .maybeSingle();
     if (occupantError) throw occupantError;
-    if (occupant) {
-      throw new AdminRefusal(
-        `Position ${position} is already used by another question in this section. ` +
-          `Open that question to edit it, or choose a different position.`
-      );
-    }
+    if (occupant) throw new AdminRefusal(positionTaken);
+
+    // INSERT, not upsert, and that is the load-bearing word. The check above
+    // is a read-then-write: two saves racing for the same new position - a
+    // double-submit, or two mentors working the same section - both read
+    // "free" before either writes, and an upsert would let the second one
+    // SILENTLY CLOBBER the first's stem, choices and rationale. No error, no
+    // audit trail, and the list still shows the right number of questions.
+    // A primary-key violation is the only thing that can settle that race, and
+    // it resolves to the same sentence the pre-check would have given.
+    const { error } = await supabase.from("past_paper_questions").insert(row);
+    if (error?.code === "23505") throw new AdminRefusal(positionTaken);
+    if (error) throw error;
+  } else {
+    // Editing arrives with a hidden id that requireQuestionAccess has already
+    // verified belongs to this section, so overwriting that exact row is the
+    // whole intent.
+    const { error } = await supabase
+      .from("past_paper_questions")
+      .upsert(row, { onConflict: "id" });
+    if (error) throw error;
   }
-  const { error } = await supabase.from("past_paper_questions").upsert(
-    {
-      id,
-      section_id: sectionId,
-      position,
-      stem_html: stemHtml,
-      choices,
-      correct_answer: correctAnswer,
-      rationale_html: rationaleHtml,
-    },
-    { onConflict: "id" }
-  );
-  if (error) throw error;
 
   revalidatePath("/app/admin/past-papers");
   revalidatePath(`/app/past-papers/${sectionId}`);
