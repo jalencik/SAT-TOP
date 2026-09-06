@@ -290,6 +290,17 @@ export async function setExamDate(examDate: string | null): Promise<void> {
   if (error) throw error;
   revalidatePath("/app");
   revalidatePath("/app/profile");
+  // /app/settings was missing, and it is the screen a student is actually
+  // standing on when they set a date. ExamCountdown renders on both the
+  // Dashboard and Settings, and only the Dashboard was being refreshed. That
+  // card keeps no optimistic copy of its own - unlike TargetScoreCard beside
+  // it, which keeps one for exactly this reason - so it re-rendered straight
+  // from the stale server prop: setting a date for the first time made the
+  // picker simply reappear with no confirmation of any kind, and changing an
+  // existing date left the old date and old countdown on screen. The write had
+  // succeeded both times, and a student has no way to tell that from a screen
+  // that did not change.
+  revalidatePath("/app/settings");
 }
 
 // Student-set target SAT score, shown alongside the exam-date countdown on

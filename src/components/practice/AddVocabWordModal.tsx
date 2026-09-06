@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { quickAddWord } from "@/lib/vocabulary";
 import { useDialog } from "@/components/app/useDialog";
 
@@ -18,9 +18,39 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [addedWord, setAddedWord] = useState<string | null>(null);
   const [addedOutcome, setAddedOutcome] = useState<"defined" | "undefined" | "duplicate">("defined");
+  // THE AUTO-CLOSE TIMER HAS TO BE CANCELLABLE.
+  //
+  // Both call sites mount this component unconditionally - `open` only gates
+  // what it RENDERS (the early return below), so the instance itself never
+  // unmounts and a setTimeout started by finishAdded outlives any close. A
+  // student who added a word, saw "Added", and tapped the close button before
+  // the 1.4s (or 4.2s) elapsed would reopen the modal to the STALE success
+  // screen instead of a fresh input - and then the leftover timer fired and
+  // shut the sheet again underneath them, mid-typing, calling onClose a second
+  // time. Adding one word after another is the normal case on the question
+  // screen, so this is a fast student's bug, not an edge case.
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Every way out of this sheet goes through here - the close button, Escape
+  // and the backdrop (both via useDialog), and the auto-close itself. Doing
+  // the reset on the way OUT rather than in an effect watching `open` keeps it
+  // one path instead of two, and avoids a state update during render.
+  function closeAndReset() {
+    if (closeTimer.current !== null) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    setWord("");
+    setAddedWord(null);
+    setErrorMsg(null);
+    setInvalid(null);
+    setState("idle");
+    onClose();
+  }
+
   const { ref: dialogRef, dialogProps } = useDialog({
     open,
-    onClose,
+    onClose: closeAndReset,
     labelledBy: "add-word-title",
   });
 
@@ -38,11 +68,9 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
     setAddedWord(savedWord);
     setAddedOutcome(outcome);
     setState("done");
-    setTimeout(() => {
-      setWord("");
-      setAddedWord(null);
-      setState("idle");
-      onClose();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      closeAndReset();
       // 1.4s is right for "Added X" - long enough to register, short enough
       // not to interrupt a student mid-question. It is not long enough to read
       // and act on "write the meaning yourself in My library", which is an
@@ -113,7 +141,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   return (
     <div
       className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4"
-      onClick={onClose}
+      onClick={closeAndReset}
     >
       <div
         ref={dialogRef}
@@ -126,7 +154,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
             Add a word
           </h2>
           <button
-            onClick={onClose}
+            onClick={closeAndReset}
             className="min-h-11 min-w-11 text-text-2 transition-colors hover:text-text"
             aria-label="Close"
           >

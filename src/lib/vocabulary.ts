@@ -703,11 +703,23 @@ function buildActivateUserPrompt(
 // is in there at all, which the caller treats as a failure - showing a wrong
 // number would be worse than showing none.
 function clampPercent(raw: string): number | null {
-  const match = raw.match(/-?\d+/);
+  // The decimal point is part of the match on purpose. /-?\d+/ stops at the
+  // point, so a model that answers "0.85" - a perfectly plausible drift for a
+  // free-tier model asked for a 0-100 integer, and one of three chained
+  // candidates might - parsed as "0" and clamped to 0. A student who wrote a
+  // genuinely good definition was told 0% match, in red. That is worse than
+  // the "showing a wrong number parsed from garbage" this function's own
+  // comment says it exists to prevent, because 0% looks like a real verdict.
+  const match = raw.match(/-?\d+(?:\.\d+)?/);
   if (!match) return null;
   const value = Number(match[0]);
   if (!Number.isFinite(value)) return null;
-  return Math.max(0, Math.min(100, Math.round(value)));
+  // A value in 0..1 with a decimal point is a fraction, not a percentage.
+  // Read as a percentage it would be 0 or 1; read as a fraction it is the
+  // answer the model meant. Whole numbers are left alone, so a genuine 1%
+  // stays 1%.
+  const percent = match[0].includes(".") && value > 0 && value <= 1 ? value * 100 : value;
+  return Math.max(0, Math.min(100, Math.round(percent)));
 }
 
 // In-memory only, on purpose. It exists to stop one student's own double-tap

@@ -232,3 +232,60 @@ describe("a word cannot become two cards", () => {
     assert.doesNotMatch(migration, /delete from public\.vocabulary_words/i);
   });
 });
+
+describe("Activate does not score a good definition 0%", () => {
+  // clampPercent matched /-?\d+/, which STOPS at a decimal point. A model
+  // answering "0.85" - a plausible drift for a free-tier model asked for an
+  // integer 0-100, and groq.ts chains three different candidates - parsed as
+  // "0" and the student who wrote a genuinely good definition was told 0%
+  // match, in red. Worse than the "wrong number parsed from garbage" the
+  // function's own comment says it exists to prevent, because 0% looks like a
+  // real verdict rather than an error.
+  //
+  // Behaviour verified directly against the implementation, all 14 cases:
+  //   "85" -> 85      "0.85" -> 85     "1" -> 1        "1.0" -> 100
+  //   "0" -> 0        "100" -> 100     "0.5" -> 50     "  92  " -> 92
+  //   "about 73%" -> 73               "-5" -> 0        "250" -> 100
+  //   "nonsense" -> null              "0.999" -> 100   "12.4" -> 12
+  const fn = vocab.slice(vocab.indexOf("function clampPercent"), vocab.indexOf("function clampPercent") + 700);
+
+  test("a decimal reply is read, not truncated at the point", () => {
+    // Asserted as a literal substring rather than a regex: matching a regex's
+    // own source with another regex is two layers of escaping, and that is a
+    // test that passes for the wrong reason.
+    assert.ok(fn.includes("(?:\\.\\d+)?"), "the match must not stop at the decimal point");
+  });
+
+  test("a 0-to-1 fraction is understood as a fraction", () => {
+    // The whole point: 0.85 means 85%, not 0%. Guarded on the decimal point so
+    // a genuine integer 1 still means 1%.
+    assert.match(fn, /includes\("\."\) && value > 0 && value <= 1 \? value \* 100 : value/);
+  });
+
+  test("it still refuses to invent a number from nothing", () => {
+    assert.match(fn, /if \(!match\) return null/);
+    assert.match(fn, /Number\.isFinite\(value\)/);
+  });
+});
+
+describe("the add-a-word sheet cannot close itself over a new word", () => {
+  const modal = stripComments(read("src/components/practice/AddVocabWordModal.tsx"));
+
+  test("the auto-close timer is held, so it can be cancelled", () => {
+    // Both call sites mount this component unconditionally - `open` only gates
+    // what it renders - so the instance never unmounts and a bare setTimeout
+    // outlived every close.
+    assert.match(modal, /closeTimer = useRef/);
+    assert.match(modal, /closeTimer\.current = setTimeout/);
+  });
+
+  test("every way out of the sheet cancels it and resets", () => {
+    // A student who added a word, saw "Added", and tapped close before the
+    // 1.4s elapsed reopened to the STALE success screen - and then the
+    // leftover timer shut the sheet again underneath them, mid-typing.
+    assert.match(modal, /function closeAndReset\(\)/);
+    assert.match(modal, /clearTimeout\(closeTimer\.current\)/);
+    assert.doesNotMatch(modal, /onClick=\{onClose\}/);
+    assert.match(modal, /onClose: closeAndReset/);
+  });
+});
