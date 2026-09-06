@@ -119,7 +119,7 @@ export async function saveMockHighlight({
       colour,
       underline,
       quotedLength: quotedText.length,
-    }, { onConflict: "user_id,session_id,question_id,target,start_offset,end_offset" });
+    });
     return null;
   }
 
@@ -145,7 +145,14 @@ export async function saveMockHighlight({
       colour,
       underline_style: underline,
       note: trimmedNote || null,
-    })
+    },
+    // Without this, "upsert" is a lie: supabase-js arbitrates on the PRIMARY
+    // KEY unless told otherwise, the payload carries no id, so Postgres mints
+    // a fresh one, sees no primary-key collision and attempts a plain INSERT -
+    // which the unique index from 20260906220000 refuses with 23505, thrown at
+    // a student who only tapped twice, mid-exam. See past-paper-annotations.ts.
+    { onConflict: "user_id,session_id,question_id,target,start_offset,end_offset" }
+  )
     .select(COLUMNS)
     .single();
   if (error) throw error;

@@ -175,7 +175,7 @@ export async function savePastPaperHighlight({
       colour,
       underline,
       quotedLength: quotedText.length,
-    }, { onConflict: "user_id,question_id,target,start_offset,end_offset" });
+    });
     return null;
   }
 
@@ -200,7 +200,19 @@ export async function savePastPaperHighlight({
       colour,
       underline_style: underline,
       note: trimmedNote || null,
-    })
+    },
+    // Without this, "upsert" is a lie. supabase-js arbitrates a conflict on
+    // the PRIMARY KEY unless told otherwise, and the payload above carries no
+    // id - so Postgres mints a fresh one, finds no primary-key collision, and
+    // tries a plain INSERT. The unique index from 20260906220000 then refuses
+    // it with 23505, which `if (error) throw error` below turns into a thrown
+    // server action that no caller catches. The student taps the same
+    // highlight twice and the second tap does nothing at all, silently.
+    //
+    // Naming the index's own columns is what makes the second write a
+    // RECOLOUR of the first, which is what a student tapping twice meant.
+    { onConflict: "user_id,question_id,target,start_offset,end_offset" }
+  )
     .select(COLUMNS)
     .single();
   if (error) throw error;
