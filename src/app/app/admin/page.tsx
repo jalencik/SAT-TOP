@@ -138,8 +138,18 @@ export default async function AdminOverviewPage() {
           index={6}
           href="/app/admin/community"
           title="Community"
-          value={community.totalMessages}
-          note={`${community.blockedCount} blocked`}
+          // The reports waiting, not the total ever posted. A message count
+          // only ever goes up and never asks for anything, so this was the one
+          // card on the page that could not tell the owner something needed
+          // doing - while Messages and Bug reports beside it both can. The
+          // totals move into the note.
+          value={community.openReports}
+          note={
+            community.openReports === 0
+              ? `${community.totalMessages} message${community.totalMessages === 1 ? "" : "s"}, ${community.blockedCount} blocked`
+              : `report${community.openReports === 1 ? "" : "s"} waiting · ${community.blockedCount} blocked`
+          }
+          highlight={community.openReports > 0}
         />
         <Card
           index={7}

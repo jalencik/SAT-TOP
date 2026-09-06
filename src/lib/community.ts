@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { requireRole } from "@/lib/require-role";
+import { sendEmail } from "@/lib/email";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import {
   COMMUNITY_BLOCKED_MESSAGE,
@@ -310,6 +311,18 @@ export async function deleteMessage(messageId: string): Promise<void> {
     .update({ deleted_at: new Date().toISOString(), deleted_by: userId, body: null })
     .eq("id", messageId);
   if (error) throw error;
+
+  // The reports this answers are closed here too, and that matters more than
+  // it looks. This is the Delete button sitting on every message in the room -
+  // the fast, obvious one a moderator hits the moment they scroll past
+  // something bad. deleteReportedMessage() in the queue already did this;
+  // this one did not, so a message deleted the natural way left its report
+  // sitting at status open forever. The pending badge kept counting it, the
+  // queue kept showing "Open - message deleted", and staff learn within a week
+  // that the badge lies and stop looking at it. A moderation queue nobody
+  // trusts is not a moderation queue.
+  await resolveReportsFor(supabase, messageId, "action_taken", userId);
+
   revalidatePath("/app/community");
   revalidatePath("/app/admin/community");
 }
@@ -506,18 +519,40 @@ export async function listBlockedUsers(): Promise<BlockedStudent[]> {
 // Backs the "Community" card on /app/admin (both the full grid and the
 // mentor-scoped overview) - same shape as the openThreads/openReports
 // counts already shown there.
-export async function getCommunityAdminSummary(): Promise<{ totalMessages: number; blockedCount: number }> {
+// openReports is the number the card actually needs. The summary was written
+// before reporting existed and returned only a message total and a blocked
+// count - neither of which ever asks for attention - so the Community card was
+// the one card on the admin home that could not light up. Messages and Bug
+// reports both highlight on their open count; this makes Community the third.
+export async function getCommunityAdminSummary(): Promise<{
+  totalMessages: number;
+  blockedCount: number;
+  openReports: number;
+}> {
   await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
 
-  const [{ count: totalMessages, error: mErr }, { count: blockedCount, error: bErr }] = await Promise.all([
+  const [
+    { count: totalMessages, error: mErr },
+    { count: blockedCount, error: bErr },
+    { count: openReports, error: rErr },
+  ] = await Promise.all([
     supabase.from("community_messages").select("id", { count: "exact", head: true }).is("deleted_at", null),
     supabase.from("community_blocks").select("user_id", { count: "exact", head: true }),
+    supabase
+      .from("community_message_reports")
+      .select("message_id", { count: "exact", head: true })
+      .eq("status", "open"),
   ]);
   if (mErr) throw mErr;
   if (bErr) throw bErr;
+  if (rErr) throw rErr;
 
-  return { totalMessages: totalMessages ?? 0, blockedCount: blockedCount ?? 0 };
+  return {
+    totalMessages: totalMessages ?? 0,
+    blockedCount: blockedCount ?? 0,
+    openReports: openReports ?? 0,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -629,7 +664,60 @@ export async function reportMessage(messageId: string, category: string): Promis
   // reporting must not re-render the room out from under the reporter, and
   // nothing about the room's own contents changed.
   revalidatePath("/app/admin/community");
+
+  notifyStaffOfReport(category);
   return { ok: true };
+}
+
+// The whole moderation loop was pull-only: a report landed in the queue and
+// nothing anywhere pushed a human towards it. Bug reports and support messages
+// both email staff the moment a student writes in; a report of harassment or a
+// slur sat silent until somebody happened to open an /app page and notice the
+// badge. For a room of teenagers that gap is the difference between "removed in
+// ten minutes" and "removed tomorrow, after everyone saw it".
+//
+// WHAT THIS EMAIL DELIBERATELY DOES NOT CONTAIN. Not the message text, not the
+// author, not the reporter. The queue at /app/admin/community already shows all
+// of that to staff who are signed in and role-checked; putting it in an email
+// copies a student's words and a reporter's identity into an inbox, a mail
+// server and a phone notification, none of which are covered by anything this
+// app controls. The category and a link are enough to make someone open the
+// queue, which is the entire job.
+//
+// Same inbox chain as support.ts, on purpose: no new environment variable for
+// the owner to discover and set before moderation notifications start working.
+const MODERATION_INBOX =
+  process.env.SUPPORT_EMAIL?.trim() || process.env.BUG_REPORT_EMAIL?.trim() || null;
+
+function notifyStaffOfReport(category: ReportCategory): void {
+  if (!MODERATION_INBOX) {
+    console.warn(
+      "[community] neither SUPPORT_EMAIL nor BUG_REPORT_EMAIL is set - the report " +
+        "was saved and is in the queue at /app/admin/community, but no notification was sent."
+    );
+    return;
+  }
+
+  // Not awaited, for the same reason bug-reports.ts does not await its own: the
+  // report is already stored, which is what the student's confirmation depends
+  // on. A slow Resend must not hold their spinner open.
+  void sendEmail({
+    to: MODERATION_INBOX,
+    subject: "[SAT TOP] A community message was reported",
+    text: [
+      `Category: ${reportCategoryLabel(category)}`,
+      `Reported: ${new Date().toISOString()}`,
+      "",
+      "The message, who posted it and the moderation controls are in the queue:",
+      "/app/admin/community",
+      "",
+      "The message text is deliberately not included in this email.",
+    ].join("\n"),
+  }).catch((error) => {
+    // void without a catch is an unhandled rejection. The report is in the
+    // queue either way; this only loses the nudge.
+    console.error("[community] report notification email failed:", error);
+  });
 }
 
 export type ReportedMessage = {

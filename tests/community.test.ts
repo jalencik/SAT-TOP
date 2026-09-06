@@ -173,3 +173,89 @@ describe("a student's email address never appears in the chat room", () => {
     assert.match(staff, /student\?\.email/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE MODERATION LOOP HAS TO CLOSE (2026-09-06).
+//
+// Reporting and the staff queue shipped, and then three gaps were found in the
+// loop around them. All three have the same shape: the queue was correct, and
+// nothing outside the queue knew about it.
+
+describe("a report reaches a human without anyone going looking", () => {
+  test("reporting notifies staff instead of waiting to be noticed", () => {
+    // Bug reports and support messages both email staff the moment a student
+    // writes in. A report of harassment did not, so it sat silent until
+    // somebody happened to open an /app page and see the badge. In a room of
+    // teenagers that is the difference between removed in ten minutes and
+    // removed tomorrow, after everyone saw it.
+    assert.match(community, /notifyStaffOfReport\(category\)/);
+    assert.match(community, /function notifyStaffOfReport/);
+  });
+
+  test("it uses an inbox the owner has already configured", () => {
+    // A new environment variable is a notification that silently never sends
+    // until someone discovers it. Same chain support.ts already uses.
+    assert.match(
+      community,
+      /process\.env\.SUPPORT_EMAIL\?\.trim\(\) \|\| process\.env\.BUG_REPORT_EMAIL\?\.trim\(\)/
+    );
+  });
+
+  test("the email carries no message text, author or reporter", () => {
+    const fn = community.slice(
+      community.indexOf("function notifyStaffOfReport"),
+      community.indexOf("export type ReportedMessage")
+    );
+    // The queue already shows all of that to staff who are signed in and
+    // role-checked. Putting it in an email copies a student's words and a
+    // reporter's identity into an inbox, a mail server and a lock screen -
+    // none of which this app controls. Category and a link do the whole job.
+    assert.doesNotMatch(fn, /\bbody\b/);
+    assert.doesNotMatch(fn, /reporter/i);
+    assert.match(fn, /reportCategoryLabel\(category\)/);
+    assert.match(fn, /\/app\/admin\/community/);
+  });
+
+  test("a missing inbox is loud in the logs and never loses the report", () => {
+    const fn = community.slice(
+      community.indexOf("function notifyStaffOfReport"),
+      community.indexOf("export type ReportedMessage")
+    );
+    assert.match(fn, /console\.warn/);
+    // Fire-and-forget must still handle its own rejection, or a slow Resend
+    // becomes an unhandled rejection instead of a logged one.
+    assert.match(fn, /\.catch\(/);
+  });
+});
+
+describe("the pending count cannot lie", () => {
+  test("the ordinary Delete button closes the reports it answers", () => {
+    // This is the fast, obvious control on every message in the room - the one
+    // a moderator hits the moment they scroll past something bad.
+    // deleteReportedMessage() in the queue already resolved reports; this one
+    // did not, so a message deleted the natural way left its report at status
+    // open forever. The badge kept counting it and the queue kept showing
+    // "Open - message deleted". Staff learn the badge lies and stop looking.
+    const fn = community.slice(
+      community.indexOf("export async function deleteMessage"),
+      community.indexOf("export async function markMessagesRead") === -1
+        ? community.indexOf("export async function deleteMessage") + 2000
+        : community.indexOf("export async function markMessagesRead")
+    );
+    assert.match(fn, /resolveReportsFor\(supabase, messageId, "action_taken", userId\)/);
+  });
+
+  test("the admin home can actually say something is waiting", () => {
+    // getCommunityAdminSummary was written before reporting existed and
+    // returned a message total and a blocked count - neither of which ever
+    // asks for attention - so Community was the one card on that page that
+    // could not light up, while Messages and Bug reports beside it both could.
+    assert.match(community, /openReports: number;/);
+    assert.match(community, /\.eq\("status", "open"\)/);
+
+    const adminPage = stripComments(read("src/app/app/admin/page.tsx"));
+    const card = adminPage.slice(adminPage.indexOf('href="/app/admin/community"'));
+    assert.match(card.slice(0, 600), /highlight=\{community\.openReports > 0\}/);
+    assert.match(card.slice(0, 600), /value=\{community\.openReports\}/);
+  });
+});
