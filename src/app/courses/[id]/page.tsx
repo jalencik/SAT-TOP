@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import {
-  buildEmbedUrl,
   getChaptersForCourse,
   getCourseById,
   getResourcesForCourse,
@@ -14,6 +13,7 @@ import { getQuizForCourse, getQuizQuestions } from "@/lib/course-quiz";
 import { CourseCover } from "@/components/app/CourseCover";
 import { CourseQuiz } from "@/components/app/CourseQuiz";
 import { BackLink } from "@/components/app/BackLink";
+import { CoursePlayer } from "@/components/courses/CoursePlayer";
 
 // generateMetadata and the page both need the course. React's cache() dedupes
 // the two reads within one request - Next only does that for fetch(), and the
@@ -122,41 +122,21 @@ export default async function CourseDetailPage({
       </p>
       {course.summary && <p className="mt-3 text-sm leading-6 text-text-2">{course.summary}</p>}
 
-      {/* key forces the iframe to remount (and reload at the new start
-          time) when a chapter link is clicked - a plain src change alone
-          would not restart the embedded player. */}
-      <div className="mt-5 aspect-video w-full overflow-hidden rounded-control bg-surface">
-        <iframe
-          key={startTimeSec}
-          src={buildEmbedUrl(course.videoId, startTimeSec)}
-          title={course.title}
-          className="h-full w-full"
-          allow="accelerometer; encrypted-media; picture-in-picture"
-          allowFullScreen
-        />
-      </div>
+      {/* The player and the chapter list are one client component now. Each
+          chapter used to be a <Link> back to this page with a new ?t=, so
+          skipping ninety seconds into a lesson cost an RSC round trip and
+          re-ran every read below - the course, its chapters, the quiz and the
+          quiz's questions - to change a number the browser already had.
+          ?t= still works as a deep link: it seeds the player here, and the
+          player keeps the address bar in step with replaceState. */}
+      <CoursePlayer
+        courseId={course.id}
+        videoId={course.videoId}
+        title={course.title}
+        chapters={chapters}
+        initialStartTimeSec={startTimeSec}
+      />
 
-      {chapters.length > 0 && (
-        <div className="mt-5">
-          <h2 className="text-sm font-medium text-text-2">Chapters</h2>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {chapters.map((chapter) => (
-              <li key={chapter.id}>
-                <Link
-                  href={`/courses/${course.id}?t=${chapter.startTimeSec}`}
-                  className={`flex min-h-11 items-center rounded-control border px-3 text-sm transition-colors ${
-                    chapter.startTimeSec === startTimeSec
-                      ? "border-blue text-text"
-                      : "border-divider text-text-2 hover:border-input-border hover:text-text"
-                  }`}
-                >
-                  {chapter.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {resources.length > 0 && (
         <div className="mt-5">

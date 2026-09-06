@@ -101,14 +101,11 @@ export function formatPrice(price: number, currency: string): string {
 // -nocookie + rel=0 + modestbranding=1 kills related-video suggestions and
 // the cookie drop. The YouTube logo itself can't be removed - licensing
 // term, not something this code controls.
-export function buildEmbedUrl(videoId: string, startTimeSec: number): string {
-  const params = new URLSearchParams({
-    start: String(startTimeSec),
-    modestbranding: "1",
-    rel: "0",
-  });
-  return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
-}
+// Moved to src/lib/course-embed.ts so a client component can import it without
+// dragging this module - and the service-role Supabase client at the top of it
+// - toward the browser bundle. Re-exported here so existing callers are
+// unaffected.
+export { buildEmbedUrl } from "@/lib/course-embed";
 
 export type CourseChapter = {
   id: string;
