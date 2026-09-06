@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { idsToDelete } from "@/lib/annotation-replace";
 import type { AnnotationTarget, AnnotationColour, AnnotationUnderline, Annotation } from "@/lib/annotations";
 
 // Re-exported so ExamScreen.tsx can type against this module alone and never
@@ -157,11 +158,16 @@ export async function saveMockHighlight({
     .single();
   if (error) throw error;
 
-  if (doomed.length > 0) {
+  // The upsert conflicts on the span, so a merged mark with the SAME span as
+  // a row it absorbed updated that row and returned its id - still in doomed.
+  // Deleting it would throw away the write that just succeeded. In an exam
+  // this is the worst place of the three to lose a highlight silently.
+  const condemned = idsToDelete(doomed, (data as { id: string }).id);
+  if (condemned.length > 0) {
     const { error: deleteError } = await supabase
       .from("mock_annotations")
       .delete()
-      .in("id", doomed)
+      .in("id", condemned)
       .eq("user_id", userId)
       .eq("session_id", sessionId)
       .eq("question_id", questionId);

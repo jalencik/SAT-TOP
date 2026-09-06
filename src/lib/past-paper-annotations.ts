@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { idsToDelete } from "@/lib/annotation-replace";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import type {
   AnnotationTarget,
@@ -223,11 +224,16 @@ export async function savePastPaperHighlight({
   // for one reload, and fixed by highlighting over it again. Deleting first
   // would mean a failed insert silently ate work the student could see a
   // second ago.
-  if (doomed.length > 0) {
+  // The upsert above conflicts on the span, so when the merged mark has the
+  // SAME span as a row it absorbed, Postgres updated that row and returned
+  // its id - an id still sitting in doomed. Deleting it would throw away the
+  // write that just succeeded. See annotation-replace.ts.
+  const condemned = idsToDelete(doomed, (data as { id: string }).id);
+  if (condemned.length > 0) {
     const { error: deleteError } = await supabase
       .from("past_paper_annotations")
       .delete()
-      .in("id", doomed)
+      .in("id", condemned)
       // Without this the uuids alone would be the authorisation.
       .eq("user_id", userId)
       // planHighlight only ever offers up ids from the SAME question's
