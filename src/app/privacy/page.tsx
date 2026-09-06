@@ -80,6 +80,33 @@ export default function PrivacyPolicyPage() {
                 Your practice answers, mock exam scores, and progress history,
                 created when you use the practice engine.
               </li>
+              <li>
+                Your exam date and target score, if you choose to set them.
+              </li>
+              <li>
+                Anything you write in the{" "}
+                <span className="text-text">Community</span> room. Those
+                messages are shown to other signed-in SAT TOP students, so
+                please do not put anything private in them.
+              </li>
+              <li>
+                The words you save to your vocabulary library, together with
+                any definition or example sentence you write yourself.
+              </li>
+              <li>
+                The highlights and notes you make on questions while
+                practising, in mock exams and on past papers.
+              </li>
+              <li>
+                Bug reports and support messages you send us, including any
+                screenshot you choose to attach.
+              </li>
+              <li>
+                A technical record when a page fails to load for you: the
+                address of the page, the error text, and the identifier your
+                browser sends describing itself. We use these to find and fix
+                the fault.
+              </li>
             </ul>
             <p className="mt-3">
               We do not collect biometric data, genetic data, or any payment
@@ -99,6 +126,15 @@ export default function PrivacyPolicyPage() {
               still need to drill, and show you the official rationale for
               questions you got wrong.
             </p>
+            <p className="mt-3">
+              Everything else in the list above exists only to give you the
+              feature you used it for: your vocabulary library and your notes
+              are shown back to you, your Community messages are shown to the
+              room, and your bug reports, support messages and page-error
+              records are read by the SAT TOP team so we can answer you and
+              repair what broke. We do not use any of it to profile you, and no
+              automated decision is made about you from it.
+            </p>
           </section>
 
           <section>
@@ -106,7 +142,7 @@ export default function PrivacyPolicyPage() {
               4. Who processes your data
             </h2>
             <p className="mt-3">
-              Two processors handle your data on our behalf, and no others:
+              These processors handle your data on our behalf:
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-5">
               <li>
@@ -117,7 +153,31 @@ export default function PrivacyPolicyPage() {
                 <span className="text-text">Supabase</span> stores your
                 account data, answers, and scores.
               </li>
+              <li>
+                <span className="text-text">Netlify</span> hosts the site and
+                serves you every page, so it handles the technical details of
+                your request needed to deliver it.
+              </li>
+              <li>
+                <span className="text-text">Groq</span> generates the answers
+                in <span className="text-text">Ask AI</span> and in the
+                vocabulary <span className="text-text">Activate</span>{" "}
+                exercise. When you use either, the text you typed and the
+                question it relates to are sent to Groq. Your name, your email
+                address and your account number are not: nothing sent to Groq
+                identifies you.
+              </li>
+              <li>
+                <span className="text-text">Resend</span> delivers the bug
+                reports you send us. A report includes your name and email
+                address, so that we can reply to you about it.
+              </li>
             </ul>
+            <p className="mt-3">
+              We share your data with no one else, and we do not sell it or use
+              it for advertising. SAT TOP carries no analytics or tracking
+              scripts of any kind.
+            </p>
           </section>
 
           <section>
@@ -131,9 +191,11 @@ export default function PrivacyPolicyPage() {
               including the account and practice data described above — may
               now be stored on servers outside Uzbekistan where the
               destination provides adequate protection or under an approved
-              contractual clause, which is how Clerk and Supabase store your
-              data. Only biometric and genetic data must remain stored inside
-              Uzbekistan, and SAT TOP does not collect either.
+              contractual clause, which is how the processors in section 4
+              hold your data. All of them — Clerk, Supabase, Netlify, Groq and
+              Resend — operate outside Uzbekistan. Only biometric and genetic
+              data must remain stored inside Uzbekistan, and SAT TOP does not
+              collect either.
             </p>
           </section>
 
