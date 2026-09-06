@@ -454,7 +454,7 @@ export async function listAllThreads(): Promise<AdminThread[]> {
       status: t.status,
       lastMessageAt: t.last_message_at,
       createdAt: t.created_at,
-      studentName: profile?.name ?? null,
+      studentName: profile?.name || null,
       studentEmail: profile?.email ?? "unknown",
       lastMessage: latest.get(t.id as string) ?? "",
     };

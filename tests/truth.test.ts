@@ -353,3 +353,61 @@ describe("the mock exams keep one name across the data and the screens", () => {
     assert.match(page, /Mock exam/i);
   });
 });
+
+describe("the feature grid describes the code, not the ambition", () => {
+  // Features.tsx is hardcoded precisely so that what the landing page claims
+  // and what the app does cannot drift apart in a database row nobody reads.
+  // These two had drifted anyway, in the source itself.
+  const features = read("src/components/landing/Features.tsx");
+  const body = (id: string): string => {
+    const at = features.indexOf(`id: "${id}"`);
+    assert.notEqual(at, -1, `no feature card with id ${id}`);
+    const m = features.slice(at).match(/body:\s*"([^"]*)"/);
+    assert.ok(m, `no body for ${id}`);
+    return m[1];
+  };
+
+  test("the calculator card names the surfaces that actually have a calculator", () => {
+    // It claimed "embedded in every math question". DesmosCalculator is
+    // mounted in QuestionScreen (practice) and ExamScreen (mocks) and nowhere
+    // else - Past Papers, the most math-heavy surface in the product, has no
+    // calculator at all. Measured with a repo-wide grep for the component.
+    const mounts = ["src/components/practice/QuestionScreen.tsx", "src/components/mock/ExamScreen.tsx"];
+    for (const f of mounts) {
+      assert.match(read(f), /<DesmosCalculator/, `${f} was expected to mount the calculator`);
+    }
+    assert.doesNotMatch(
+      read("src/components/practice/PastPaperRunner.tsx"),
+      /<DesmosCalculator/,
+      "Past Papers now mounts the calculator - the card may say 'every math question' again"
+    );
+    assert.doesNotMatch(
+      body("calculator"),
+      /every math question/,
+      "the card must not claim every math question while Past Papers has no calculator"
+    );
+  });
+
+  test("the vocabulary card claims what Activate actually grades", () => {
+    // It claimed the student could "prove you can use each word in context".
+    // Activate sends the typed definition to the model with one instruction:
+    // score how closely it matches the SAVED DEFINITION's meaning. It grades a
+    // meaning, never a sentence the student wrote using the word.
+    const vocab = read("src/lib/vocabulary.ts");
+    assert.match(
+      vocab,
+      /matches the saved definition's meaning/,
+      "Activate's prompt changed - re-check what the landing card is allowed to claim"
+    );
+    assert.doesNotMatch(
+      vocab,
+      /sentence using the word|use it in a sentence/i,
+      "a usage mode may now exist, in which case the card may claim usage again"
+    );
+    assert.doesNotMatch(
+      body("vocabulary"),
+      /in context/,
+      "the card must not sell usage-in-context while Activate only grades a definition"
+    );
+  });
+});

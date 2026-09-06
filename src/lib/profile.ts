@@ -170,7 +170,15 @@ export async function syncCurrentProfile(): Promise<Profile> {
   const ownerEmails = parseEmailList(process.env.OWNER_EMAILS);
   const adminEmails = parseEmailList(process.env.ADMIN_EMAILS);
   const lowerEmail = email.toLowerCase();
-  const seededRole = stored && !isPlaceholder ? (stored.role as Role) : undefined;
+  // A placeholder row still seeds from the env lists on first real sign-in -
+  // that is what isPlaceholder is for. But it must not throw away a role an
+  // admin deliberately assigned: staff can create an account row before the
+  // person has ever signed in, and that row is a placeholder (email ""), so
+  // the mentor or owner role set on it was reverted to "student" the moment
+  // they did sign in. Anything other than "student" is a decision somebody
+  // made and it survives.
+  const seededRole =
+    stored && (!isPlaceholder || stored.role !== "student") ? (stored.role as Role) : undefined;
   const role: Role = ownerEmails.includes(lowerEmail)
     ? "developer"
     : seededRole ?? (adminEmails.includes(lowerEmail) ? "owner" : "student");

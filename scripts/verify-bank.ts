@@ -21,6 +21,9 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 type Row = {
   id: string;
   stem_html: string | null;
+  // The passage. 174 questions carry an image inside it, and none of them was
+  // being checked before this field existed here.
+  stimulus_html: string | null;
   rationale_html: string | null;
   question_type: string;
   choices: { label: string; html: string }[] | null;
@@ -36,7 +39,7 @@ async function fetchAllRows(): Promise<Row[]> {
   for (;;) {
     const { data, error } = await supabase
       .from("questions")
-      .select("id, stem_html, rationale_html, question_type, choices, correct_answer")
+      .select("id, stem_html, stimulus_html, rationale_html, question_type, choices, correct_answer")
       .range(from, from + PAGE - 1)
       .order("id");
     if (error) throw error;
@@ -50,7 +53,11 @@ async function fetchAllRows(): Promise<Row[]> {
 
 function extractImageUrls(row: Row): string[] {
   const urls = new Set<string>();
-  const fields = [row.stem_html, row.rationale_html, ...(row.choices?.map((c) => c.html) ?? [])];
+    // stimulus_html was missing from this list, so the passage images on 174
+  // questions were never checked - and this script is what CLAUDE.md tells the
+  // owner to run to prove the bank is clean. A broken passage image would have
+  // passed a "Bank is clean" report.
+  const fields = [row.stem_html, row.stimulus_html, row.rationale_html, ...(row.choices?.map((c) => c.html) ?? [])];
   const re = /https?:\/\/[^\s"'<>]+\.(?:webp|png|jpe?g|gif|svg)/gi;
   for (const f of fields) {
     if (!f) continue;

@@ -24,12 +24,16 @@ export default async function ProfilePage() {
           />
         ) : (
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-button text-lg font-medium text-on-accent">
-            {(profile.name ?? profile.email).charAt(0).toUpperCase()}
+            {(profile.name || profile.email || "?").charAt(0).toUpperCase()}
           </span>
         )}
         <div className="min-w-0">
-          <p className="font-medium text-text">{profile.name ?? "SAT TOP student"}</p>
-          <p className="text-sm text-text-2 break-all">{profile.email}</p>
+          {/* || throughout: a placeholder row stores "" rather than null, and ??
+              only falls through on null - so this card showed a blank name above
+              a blank email, on the one screen whose whole job is to tell a
+              student who they are signed in as. */}
+          <p className="font-medium text-text">{profile.name || "SAT TOP student"}</p>
+          <p className="text-sm text-text-2 break-all">{profile.email || "Email not available yet"}</p>
           {memberSince && <p className="text-sm text-text-3">Member since {memberSince}</p>}
         </div>
       </div>

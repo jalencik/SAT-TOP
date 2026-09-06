@@ -50,7 +50,12 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
     {
       id: "calculator",
       title: "Built-in Desmos calculator",
-      body: "The exact graphing calculator from test day, embedded in every math question.",
+      // "every math question" was not true. DesmosCalculator is mounted in
+      // QuestionScreen (practice) and ExamScreen (mocks) and nowhere else -
+      // Past Papers, which is the most math-heavy surface in the product, has
+      // no calculator at all. Naming the two surfaces that do have it is both
+      // honest and more useful than a superlative.
+      body: "The exact graphing calculator from test day, built into practice and mock exam questions.",
       status: "live",
     },
     {
@@ -61,7 +66,12 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
       // something it had no reason to lie about.
       id: "vocabulary",
       title: "Vocabulary, as a game",
-      body: "Build a word list from the bank, drill it with flashcards, then prove you can use each word in context.",
+      // "use each word in context" describes a feature that does not exist.
+      // Activate sends the student's typed definition to the model with one
+      // instruction - "score how closely the student's definition matches the
+      // saved definition's meaning" (src/lib/vocabulary.ts). It grades a
+      // meaning, never a sentence the student wrote using the word.
+      body: "Build a word list from the bank, drill it with flashcards, then prove you remember what each one means.",
       status: "live",
     },
     {

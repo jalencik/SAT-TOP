@@ -276,7 +276,7 @@ export async function listBugReports(): Promise<AdminBugReport[]> {
     return {
       id: r.id,
       reporterEmail: reporter?.email ?? "unknown",
-      reporterName: reporter?.name ?? null,
+      reporterName: reporter?.name || null,
       description: r.description,
       urgency: r.urgency,
       attachmentUrl: stored ? (signedByPath.get(stored) ?? stored) : null,

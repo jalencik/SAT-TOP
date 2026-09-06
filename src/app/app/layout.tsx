@@ -77,7 +77,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/" telemetry={{ disabled: true }}>
       <AppShellClient
         isStaff={isStaffRole(profile.role)}
-        profileName={profile.name ?? profile.email}
+        // || not ??: a placeholder profile row carries "" rather than null for
+        // both fields, and ?? only falls through on null - so the shell printed
+        // an empty name for an account that had not signed in yet.
+        profileName={profile.name || profile.email || "SAT TOP student"}
         roleLabel={ROLE_LABELS[profile.role]}
         unreadMessages={unreadMessages}
       >
