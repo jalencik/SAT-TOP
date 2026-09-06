@@ -17,6 +17,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   // to close the modal and lose what they had typed.
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [addedWord, setAddedWord] = useState<string | null>(null);
+  const [addedOutcome, setAddedOutcome] = useState<"defined" | "undefined" | "duplicate">("defined");
   const { ref: dialogRef, dialogProps } = useDialog({
     open,
     onClose,
@@ -25,15 +26,29 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
 
   if (!open) return null;
 
-  function finishAdded(savedWord: string) {
+  // WHAT ACTUALLY HAPPENED, not one message for every outcome.
+  //
+  // This used to print "Added 'X' - defining it now..." for every non-invalid
+  // result. Two of the three were lies: a duplicate added nothing, and a word
+  // stored during a dictionary outage or through "add it anyway" has no
+  // definition and nothing was on its way to fetch one - the lookup had
+  // already finished by the time this ran. So a student was told to expect a
+  // meaning that would never appear, and had no idea they needed to write one.
+  function finishAdded(savedWord: string, outcome: "defined" | "undefined" | "duplicate") {
     setAddedWord(savedWord);
+    setAddedOutcome(outcome);
     setState("done");
     setTimeout(() => {
       setWord("");
       setAddedWord(null);
       setState("idle");
       onClose();
-    }, 1400);
+      // 1.4s is right for "Added X" - long enough to register, short enough
+      // not to interrupt a student mid-question. It is not long enough to read
+      // and act on "write the meaning yourself in My library", which is an
+      // instruction rather than a confirmation, so that one gets time to be
+      // read before the sheet closes itself.
+    }, outcome === "undefined" ? 4200 : 1400);
   }
 
   // Skips the dictionary check entirely - used both when the API is down
@@ -63,7 +78,10 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
       setInvalid({ word: rawWord, suggestions: [] });
       return;
     }
-    finishAdded(result.status === "empty" ? rawWord : result.word);
+    finishAdded(
+      result.status === "empty" ? rawWord : result.word,
+      result.status === "duplicate" ? "duplicate" : result.status === "added" && result.defined ? "defined" : "undefined"
+    );
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -86,7 +104,10 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
       setInvalid({ word: result.word, suggestions: result.suggestions });
       return;
     }
-    finishAdded(result.status === "empty" ? trimmed : result.word);
+    finishAdded(
+      result.status === "empty" ? trimmed : result.word,
+      result.status === "duplicate" ? "duplicate" : result.status === "added" && result.defined ? "defined" : "undefined"
+    );
   }
 
   return (
@@ -119,8 +140,11 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
           >
             <span aria-hidden="true">✓</span>
             <p>
-              Added &ldquo;{addedWord}&rdquo; — defining it now
-              <span aria-hidden="true">…</span>
+              {addedOutcome === "duplicate"
+                ? `"${addedWord}" is already in My library.`
+                : addedOutcome === "defined"
+                  ? `Added "${addedWord}" to My library.`
+                  : `Added "${addedWord}" - but we could not reach the dictionary, so write the meaning yourself in My library.`}
             </p>
           </div>
         ) : (

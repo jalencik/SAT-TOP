@@ -126,7 +126,12 @@ async function insertWord(
 // later from My Words - so "collected while practising" and "looked up in
 // Bank" end up in the same state instead of two different ones.
 export type QuickAddResult =
-  | { status: "added"; word: string }
+  // `defined` is what the confirmation on screen is allowed to promise. A word
+  // can be stored with no definition at all - the dictionary was down, or the
+  // student pressed "add it anyway" for a proper noun - and the modal used to
+  // say "defining it now..." for every one of them. Nothing was coming: the
+  // lookup has already finished by the time this returns.
+  | { status: "added"; word: string; defined: boolean }
   | { status: "duplicate"; word: string }
   | { status: "invalid"; word: string; suggestions: string[] }
   | { status: "empty" };
@@ -154,7 +159,9 @@ export async function quickAddWord(word: string, skipLookup = false): Promise<Qu
   // "Add one with my own definition" form on the My library page already is.
   if (skipLookup) {
     const outcome = await insertWord(userId, { word: trimmed, definition: "" });
-    return { status: outcome, word: trimmed };
+    return outcome === "added"
+      ? { status: "added", word: trimmed, defined: false }
+      : { status: outcome, word: trimmed };
   }
 
   const lookup = await lookupWord(trimmed);
@@ -168,16 +175,21 @@ export async function quickAddWord(word: string, skipLookup = false): Promise<Qu
   // real word is wrong because an API timed out.
   if (lookup.status === "error") {
     const outcome = await insertWord(userId, { word: trimmed, definition: "" });
-    return { status: outcome, word: trimmed };
+    return outcome === "added"
+      ? { status: "added", word: trimmed, defined: false }
+      : { status: outcome, word: trimmed };
   }
 
   const firstDef = lookup.entry.definitions[0];
+  const definition = firstDef?.definition ?? "";
   const outcome = await insertWord(userId, {
     word: lookup.entry.word,
-    definition: firstDef?.definition ?? "",
+    definition,
     example: firstDef?.example ?? null,
   });
-  return { status: outcome, word: lookup.entry.word };
+  return outcome === "added"
+    ? { status: "added", word: lookup.entry.word, defined: definition.trim() !== "" }
+    : { status: outcome, word: lookup.entry.word };
 }
 
 export async function addWord(formData: FormData): Promise<void> {
