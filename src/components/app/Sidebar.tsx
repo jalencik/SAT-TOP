@@ -30,6 +30,11 @@ type NavItem = {
   comingSoon?: boolean;
   onClick?: () => void;
   badge?: number;
+  // What the badge's number COUNTS, for the sr-only text under it. Defaults to
+  // "unread", which is right for Messages and wrong for the Admin item's
+  // reported messages - a screen reader saying "3 unread" about a moderation
+  // queue is telling a mentor something that is not true.
+  badgeLabel?: string;
 };
 
 type Group = { title: string; items: NavItem[] };
@@ -89,6 +94,7 @@ export function Sidebar({
   profileName,
   roleLabel,
   unreadMessages = 0,
+  openCommunityReports = 0,
   onBugReport,
   onContactSupport,
 }: {
@@ -96,6 +102,7 @@ export function Sidebar({
   profileName: string;
   roleLabel: string;
   unreadMessages?: number;
+  openCommunityReports?: number;
   onBugReport: () => void;
   onContactSupport: () => void;
 }) {
@@ -183,7 +190,17 @@ export function Sidebar({
             {isStaff && (
               <li>
                 <SidebarLink
-                  item={{ label: "Admin", href: "/app/admin", icon: ShieldIcon }}
+                  // Reported Community messages ride the badge Messages
+                  // already uses, rather than a second indicator of their
+                  // own - staff have one place to look, and the room's
+                  // moderation queue is two clicks under this link.
+                  item={{
+                    label: "Admin",
+                    href: "/app/admin",
+                    icon: ShieldIcon,
+                    badge: openCommunityReports || undefined,
+                    badgeLabel: "reported messages waiting",
+                  }}
                   active={pathname.startsWith("/app/admin")}
                   collapsed={collapsed}
                 />
@@ -302,7 +319,20 @@ function SidebarLink({
               {item.badge > 9 ? "9+" : item.badge}
             </span>
           )}
-          <span className="sr-only">{item.badge} unread</span>
+          {/* Two branches rather than one interpolated string, and the
+              "unread" one is written out in full on purpose:
+              tests/a11y.test.ts (A11Y-07) pins that exact line, because the
+              bug it caught was a collapsed rail dropping the unread count
+              entirely. Widening it to `{item.badgeLabel ?? "unread"}` would
+              have been shorter and would have deleted the assertion's
+              anchor. */}
+          {item.badgeLabel ? (
+            <span className="sr-only">
+              {item.badge} {item.badgeLabel}
+            </span>
+          ) : (
+            <span className="sr-only">{item.badge} unread</span>
+          )}
         </>
       )}
     </>

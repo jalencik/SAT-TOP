@@ -15,6 +15,7 @@ import {
   type ReadReceipt,
 } from "@/lib/community";
 import { COMMUNITY_BLOCKED_MESSAGE, COMMUNITY_MAX_MESSAGE_LENGTH } from "@/lib/community-constants";
+import { ReportMessageButton } from "@/components/community/ReportMessageButton";
 
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
@@ -451,6 +452,14 @@ export function CommunityChat({
   const isBlocked = status.blocked || reactiveBlockFor === status;
   const remaining = COMMUNITY_MAX_MESSAGE_LENGTH - body.length;
 
+  // Reporting is for the people who cannot act. Staff already have Delete and
+  // Block in the bubble footer below, and putting a third control in that row
+  // - one of them destructive - is the mis-tap this feature is meant to
+  // prevent, not create. See ReportMessageButton for the rest of the placement
+  // reasoning. A blocked student still gets it: a block pauses posting, it is
+  // not a reason to take away someone's ability to say a message is abusive.
+  const canReport = !canModerate;
+
   // What the live region says. A COUNT, and deliberately not the messages
   // themselves: a room of a few hundred students would otherwise read every
   // arrival out loud over whatever the listener was doing, and a live region
@@ -514,8 +523,13 @@ export function CommunityChat({
                         </span>
                       </li>
                     )}
+                    {/* gap-1 for the Report control that sits in the gutter
+                        beside an incoming bubble. It is the row's second
+                        child, never inside the bubble, and the bubble's
+                        min-w-0 lets it give the 44px back on a narrow phone
+                        rather than pushing the column sideways. */}
                     <li
-                      className={`flex ${startsGroup ? "mt-2 first:mt-0" : "mt-0.5"} ${
+                      className={`flex gap-1 ${startsGroup ? "mt-2 first:mt-0" : "mt-0.5"} ${
                         m.isMine ? "justify-end" : "justify-start"
                       }`}
                     >
@@ -612,6 +626,10 @@ export function CommunityChat({
                           </div>
                         )}
                       </div>
+
+                      {canReport && !m.isMine && !m.deleted && (
+                        <ReportMessageButton messageId={m.id} authorName={m.authorName} body={m.body} />
+                      )}
                     </li>
                   </Fragment>
                 );

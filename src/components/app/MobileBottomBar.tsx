@@ -88,11 +88,17 @@ export function MobileBottomBar({
   // meant a conversation could stall indefinitely with neither person aware
   // there was anything to read.
   unreadMessages = 0,
+  // Community messages waiting on a moderator. Admin is inside the More sheet
+  // on a phone, exactly like Messages, so without this a mentor on a phone -
+  // which is what most people here use - has nothing telling them a student
+  // reported something. Always 0 for a student.
+  openCommunityReports = 0,
 }: {
   isStaff?: boolean;
   onBugReport?: () => void;
   onContactSupport?: () => void;
   unreadMessages?: number;
+  openCommunityReports?: number;
 }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -168,7 +174,7 @@ export function MobileBottomBar({
               exact count is on the Messages row once the sheet is open.
               aria-hidden with the count in the button's accessible name
               instead - a bare dot says nothing out loud. */}
-          {unreadMessages > 0 && (
+          {(unreadMessages > 0 || openCommunityReports > 0) && (
             <span
               aria-hidden
               className="absolute top-2 right-[calc(50%-14px)] h-2 w-2 rounded-full bg-blue"
@@ -182,6 +188,14 @@ export function MobileBottomBar({
           {unreadMessages > 0 && (
             <span className="sr-only">
               {unreadMessages} unread {unreadMessages === 1 ? "message" : "messages"}
+            </span>
+          )}
+          {/* Its own sentence rather than folded into the one above: the dot
+              now stands for two different things, and "3 unread messages"
+              said about a moderation queue would be untrue. */}
+          {openCommunityReports > 0 && (
+            <span className="sr-only">
+              {openCommunityReports} reported {openCommunityReports === 1 ? "message" : "messages"} waiting
             </span>
           )}
         </button>
@@ -240,6 +254,12 @@ export function MobileBottomBar({
                   >
                     <ShieldIcon className="text-text-3" />
                     Admin
+                    {openCommunityReports > 0 && (
+                      <span className="ml-auto min-w-5 rounded-full bg-blue px-1.5 text-center text-[11px] font-medium text-on-accent">
+                        {openCommunityReports > 99 ? "99+" : openCommunityReports}
+                        <span className="sr-only"> reported messages waiting</span>
+                      </span>
+                    )}
                   </Link>
                 </li>
               )}

@@ -7,6 +7,7 @@ import { isStaffRole, ROLE_LABELS } from "@/lib/roles";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { AppShellClient } from "@/components/app/AppShellClient";
 import { countUnreadForUser } from "@/lib/support";
+import { countOpenCommunityReports } from "@/lib/community";
 
 // Every route under /app is protected here, once, so future steps never
 // have to remember to add their own auth check (CLAUDE.md non-negotiable #3).
@@ -58,6 +59,12 @@ export const viewport: Viewport = {
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await auth.protect();
   const [profile, unreadMessages] = await Promise.all([syncCurrentProfile(), countUnreadForUser()]);
+  // Community messages waiting on a moderator, for the badge on the Admin nav
+  // item - the same mechanism countUnreadForUser() already feeds, rather than
+  // a second one. Staff only: countOpenCommunityReports() re-checks the role
+  // itself and throws for a student, which is the right answer to a devtools
+  // call and the wrong thing to run inside a layout every student renders.
+  const openCommunityReports = isStaffRole(profile.role) ? await countOpenCommunityReports() : 0;
 
   return (
     // telemetry off, in CODE rather than by environment variable.
@@ -83,6 +90,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         profileName={profile.name || profile.email || "SAT TOP student"}
         roleLabel={ROLE_LABELS[profile.role]}
         unreadMessages={unreadMessages}
+        openCommunityReports={openCommunityReports}
       >
         {children}
       </AppShellClient>

@@ -85,12 +85,16 @@ export function AppShellClient({
   profileName,
   roleLabel,
   unreadMessages = 0,
+  // Community messages waiting on a moderator. Always 0 for a student - the
+  // layout only asks for it when the viewer is staff.
+  openCommunityReports = 0,
   children,
 }: {
   isStaff: boolean;
   profileName: string;
   roleLabel: string;
   unreadMessages?: number;
+  openCommunityReports?: number;
   children: ReactNode;
 }) {
   const [bugOpen, setBugOpen] = useState(false);
@@ -150,6 +154,7 @@ export function AppShellClient({
           profileName={profileName}
           roleLabel={roleLabel}
           unreadMessages={unreadMessages}
+          openCommunityReports={openCommunityReports}
           onBugReport={() => setBugOpen(true)}
           onContactSupport={() => setContactOpen(true)}
         />
@@ -180,6 +185,7 @@ export function AppShellClient({
           // which is what most of these students use, an unread reply had
           // nowhere at all to appear.
           unreadMessages={unreadMessages}
+          openCommunityReports={openCommunityReports}
           onBugReport={() => setBugOpen(true)}
           onContactSupport={() => setContactOpen(true)}
         />

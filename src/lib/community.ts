@@ -10,6 +10,15 @@ import {
   COMMUNITY_MAX_MESSAGE_LENGTH,
   COMMUNITY_RATE_LIMIT_SECONDS,
 } from "@/lib/community-constants";
+// Constants, not components - see the header of that file for why the five
+// categories live beside the UI rather than in community-constants.ts, and
+// why they cannot live in this file at all.
+import {
+  isReportCategory,
+  reportCategoryLabel,
+  type ReportCategory,
+  type ReportStatus,
+} from "@/components/community/report-categories";
 
 // One shared room, all four staff roles read and moderate it - same set as
 // support.ts's STAFF_ROLES, kept as its own local array for the same reason
@@ -509,4 +518,361 @@ export async function getCommunityAdminSummary(): Promise<{ totalMessages: numbe
   if (bErr) throw bErr;
 
   return { totalMessages: totalMessages ?? 0, blockedCount: blockedCount ?? 0 };
+}
+
+// ---------------------------------------------------------------------------
+// REPORTING, AND THE QUEUE THAT ANSWERS IT
+// ---------------------------------------------------------------------------
+// Everything below exists because the room had Delete and Block for staff and
+// nothing else: no way for a student to raise a hand, no queue, no flag, and
+// staff reading the same feed in the same order as everybody else. See
+// migration 20260906210000 for the tables and for the slur in the owner's own
+// screenshot of the live room.
+//
+// EVERY ONE OF THESE IS A PUBLIC HTTP ENDPOINT whose id ships in the browser
+// bundle, so each moderation function re-checks the role in the function
+// itself via requireRole(STAFF_ROLES) - not in the page, not in the layout,
+// not once at the top of the section. The one student-callable function,
+// reportMessage(), checks nothing about roles and returns nothing about
+// anybody: it is a write, and it is the only door a student has here.
+
+// The flood guard passed to community_claim_report_slot(). Six in a minute is
+// comfortably above the honest worst case - a student meeting a spam burst and
+// reporting four messages in a row - and far below anything a script would do.
+const REPORT_WINDOW_SECONDS = 60;
+const REPORT_MAX_IN_WINDOW = 6;
+// One screen of the queue. The RPC caps itself at 500 regardless; this is the
+// number the staff screen actually asks for.
+const REPORT_QUEUE_LIMIT = 100;
+
+// Returned as a VALUE, never thrown, for exactly the reason postMessage()
+// above documents at length: React strips the message off anything thrown out
+// of a server action in a production build, so a student would see a minified
+// React error code where a sentence was written for them.
+export type ReportMessageResult =
+  | { ok: true }
+  | { ok: false; kind: "unavailable" | "own_message" | "bad_category" | "rate_limited"; message: string };
+
+/**
+ * A student reports somebody else's message. Student-callable by design.
+ *
+ * IDEMPOTENT BY CONSTRAINT, not by a disabled button: the insert is ON
+ * CONFLICT DO NOTHING against unique (message_id, reporter_id), so a second
+ * report of the same message by the same student creates no row and cannot
+ * move the count a moderator is about to act on. It also answers exactly the
+ * same way as the first one did - "thanks, staff will look at it" - because
+ * "you already reported this" is information about a previous action, and the
+ * calm acknowledgement is the whole of what the reporter gets to know.
+ *
+ * A BLOCKED STUDENT MAY STILL REPORT. A block pauses posting; it is not a
+ * reason to take away someone's ability to say that a message is abusive.
+ */
+export async function reportMessage(messageId: string, category: string): Promise<ReportMessageResult> {
+  const userId = await getCurrentUserId();
+
+  // Shape first, for the same reason markMessagesRead() checks it: a non-uuid
+  // id sent straight to PostgREST fails the whole query in Postgres, and the
+  // error a student would see for a typo'd id is indistinguishable from the
+  // database being down.
+  if (typeof messageId !== "string" || !UUID_PATTERN.test(messageId)) {
+    return { ok: false, kind: "unavailable", message: "That message is no longer in the room." };
+  }
+  if (!isReportCategory(category)) {
+    return { ok: false, kind: "bad_category", message: "Choose a reason first." };
+  }
+
+  const supabase = createServerSupabaseClient();
+
+  const { data: message, error: mErr } = await supabase
+    .from("community_messages")
+    .select("author_id, deleted_at")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (mErr) throw mErr;
+  // Already deleted, or never existed. Both are "there is nothing here to
+  // report", and neither tells the caller which - a report endpoint that
+  // distinguishes them is an oracle for guessing message ids.
+  if (!message || message.deleted_at) {
+    return { ok: false, kind: "unavailable", message: "That message is no longer in the room." };
+  }
+  if (message.author_id === userId) {
+    return { ok: false, kind: "own_message", message: "You can't report your own message." };
+  }
+
+  // Claimed BEFORE the insert, so a caller hammering this endpoint with ids
+  // that turn out to be duplicates still runs out of slots. The cost is that a
+  // student who double-taps spends two of six; the UI does not let them, and
+  // the alternative is a flood guard that a duplicate walks straight past.
+  const { data: allowed, error: rateErr } = await supabase.rpc("community_claim_report_slot", {
+    p_user_id: userId,
+    p_window_seconds: REPORT_WINDOW_SECONDS,
+    p_max_in_window: REPORT_MAX_IN_WINDOW,
+  });
+  if (rateErr) throw rateErr;
+  if (!allowed) {
+    return {
+      ok: false,
+      kind: "rate_limited",
+      message: "You've sent a few reports just now. Wait a minute, then report the next one.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("community_message_reports")
+    .upsert(
+      { message_id: messageId, reporter_id: userId, category },
+      { onConflict: "message_id,reporter_id", ignoreDuplicates: true }
+    );
+  if (error) throw error;
+
+  // The staff screen only. Deliberately NOT revalidatePath("/app/community"):
+  // reporting must not re-render the room out from under the reporter, and
+  // nothing about the room's own contents changed.
+  revalidatePath("/app/admin/community");
+  return { ok: true };
+}
+
+export type ReportedMessage = {
+  messageId: string;
+  // null once deleted, exactly like CommunityMessage.body - a moderator who
+  // has already deleted a message does not get the words back.
+  body: string | null;
+  deleted: boolean;
+  authorId: string;
+  authorName: string;
+  authorRoleLabel: string | null;
+  // Whether Block is offered at all. community_blocks is students-only (see
+  // blockUser), so offering it against a mentor would be a button that always
+  // fails.
+  authorIsStudent: boolean;
+  authorBlocked: boolean;
+  postedAt: string;
+  reporterCount: number;
+  openCount: number;
+  lastReportAt: string;
+  // Folded from the report rows, most-reported category first.
+  categories: { category: ReportCategory; label: string; count: number }[];
+  status: ReportStatus;
+};
+
+type QueueRow = {
+  message_id: string;
+  reporter_count: number | string;
+  open_count: number | string;
+  last_report_at: string;
+  categories: string[] | null;
+  status: string;
+};
+
+/**
+ * The moderation queue. Staff only, re-checked here.
+ *
+ * WHO REPORTED A MESSAGE IS NOT RETURNED and is not read from the database at
+ * all - community_report_queue() aggregates it away in Postgres. A moderator
+ * needs the message, the count and the reasons in order to decide; the names
+ * of the students who spoke up would only travel across four staff accounts
+ * and make reporting something that can be traced back to a 14-year-old.
+ */
+export async function listReportedMessages(): Promise<ReportedMessage[]> {
+  await requireRole(STAFF_ROLES);
+  const supabase = createServerSupabaseClient();
+
+  const { data, error } = await supabase.rpc("community_report_queue", { p_limit: REPORT_QUEUE_LIMIT });
+  if (error) throw error;
+  const rows = (data ?? []) as QueueRow[];
+  if (rows.length === 0) return [];
+
+  const messageIds = rows.map((r) => r.message_id);
+  const { data: messages, error: mErr } = await supabase
+    .from("community_messages")
+    .select("id, author_id, body, created_at, deleted_at")
+    .in("id", messageIds);
+  if (mErr) throw mErr;
+  const messageById = new Map(((messages ?? []) as MessageRow[]).map((m) => [m.id, m]));
+
+  // Two extra queries, not a join - the same shape hydrateMessages() uses, and
+  // both are bounded by one page of the queue.
+  const authorIds = [...new Set(((messages ?? []) as MessageRow[]).map((m) => m.author_id))];
+  const [{ data: profiles }, { data: blocks }] = await Promise.all([
+    supabase.from("profiles").select("id, name, role").in("id", authorIds),
+    supabase.from("community_blocks").select("user_id").in("user_id", authorIds),
+  ]);
+  const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
+  const blockedIds = new Set((blocks ?? []).map((b) => b.user_id as string));
+
+  return rows.flatMap((row) => {
+    const message = messageById.get(row.message_id);
+    // A report whose message row is gone entirely (the FK cascades on delete,
+    // so this means the row was hard-deleted out of band). Nothing to show.
+    if (!message) return [];
+    const profile = profileById.get(message.author_id);
+    const role = profile?.role as Role | undefined;
+    const deleted = !!message.deleted_at;
+
+    // Fold the category list into counts, most reported first.
+    const counts = new Map<string, number>();
+    for (const c of row.categories ?? []) counts.set(c, (counts.get(c) ?? 0) + 1);
+
+    return [
+      {
+        messageId: row.message_id,
+        body: deleted ? null : message.body,
+        deleted,
+        authorId: message.author_id,
+        // Same no-email-fallback rule as hydrateMessages(): a student with no
+        // name on their profile is "SAT TOP user", never their email address.
+        // 37.5% of profiles had no name when that was measured. This screen is
+        // staff-only, so the exposure is smaller than the room's - but the
+        // reason to print somebody's email here is smaller still.
+        authorName: profile?.name || "SAT TOP user",
+        authorRoleLabel: role && STAFF_ROLES.includes(role) ? ROLE_LABELS[role] : null,
+        authorIsStudent: role === "student",
+        authorBlocked: blockedIds.has(message.author_id),
+        postedAt: message.created_at,
+        // bigint arrives as a string through PostgREST.
+        reporterCount: Number(row.reporter_count),
+        openCount: Number(row.open_count),
+        lastReportAt: row.last_report_at,
+        categories: [...counts.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .map(([category, count]) => ({
+            category: category as ReportCategory,
+            label: reportCategoryLabel(category),
+            count,
+          })),
+        status: row.status as ReportStatus,
+      },
+    ];
+  });
+}
+
+// Staff-facing refusals come back as values too. Same reason as the student
+// ones: "Only students can be blocked from Community." is a sentence somebody
+// needs to read, and thrown out of a server action it arrives as a minified
+// React error code.
+export type ModerationResult = { ok: true } | { ok: false; message: string };
+
+// Resolves EVERY report on one message together, and records who decided and
+// when. Not exported - it is a helper, and an exported one would be a fifth
+// endpoint doing what the four below already guard.
+async function resolveReportsFor(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  messageId: string,
+  status: Exclude<ReportStatus, "open">,
+  staffId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("community_message_reports")
+    .update({ status, reviewed_at: new Date().toISOString(), reviewed_by: staffId })
+    // Only the ones still open. A message that was dismissed last week and
+    // reported again today keeps that history instead of having it rewritten
+    // by today's decision.
+    .eq("message_id", messageId)
+    .eq("status", "open");
+  if (error) throw error;
+}
+
+/**
+ * Mark reviewed, or dismiss. Staff only, re-checked here.
+ *
+ * The status is not trusted: it arrives from the browser and is narrowed to
+ * the two values this action is allowed to set. 'action_taken' is deliberately
+ * not one of them - that is set by the two functions that actually take the
+ * action, so the queue cannot claim something was done that was not.
+ */
+export async function setReportStatus(messageId: string, status: string): Promise<ModerationResult> {
+  const { userId } = await requireRole(STAFF_ROLES);
+  if (typeof messageId !== "string" || !UUID_PATTERN.test(messageId)) {
+    return { ok: false, message: "That message is no longer in the room." };
+  }
+  if (status !== "reviewed" && status !== "dismissed") {
+    return { ok: false, message: "Unknown action." };
+  }
+
+  const supabase = createServerSupabaseClient();
+  await resolveReportsFor(supabase, messageId, status, userId);
+  revalidatePath("/app/admin/community");
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
+/**
+ * Delete the reported message AND close its reports in one action, because
+ * they are one decision. Staff only, re-checked here AND again inside
+ * deleteMessage() - which stays the single implementation of what "delete"
+ * means (soft delete, body nulled), so this can never drift from the Delete
+ * button in the room.
+ */
+export async function deleteReportedMessage(messageId: string): Promise<ModerationResult> {
+  const { userId } = await requireRole(STAFF_ROLES);
+  if (typeof messageId !== "string" || !UUID_PATTERN.test(messageId)) {
+    return { ok: false, message: "That message is no longer in the room." };
+  }
+
+  await deleteMessage(messageId);
+  const supabase = createServerSupabaseClient();
+  await resolveReportsFor(supabase, messageId, "action_taken", userId);
+  revalidatePath("/app/admin/community");
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
+/**
+ * Block the author of a reported message from posting, and close its reports.
+ * Staff only, re-checked here.
+ *
+ * The students-only rule is NOT re-implemented: blockUser() below is called
+ * with the id this function resolved from the message, and it enforces that
+ * rule itself against a fresh read of the target's role. The check repeated
+ * here exists only so staff get a readable sentence instead of a thrown error
+ * - it is not the thing keeping a mentor from being silenced.
+ */
+export async function blockReportedAuthor(messageId: string, reason: string): Promise<ModerationResult> {
+  const { userId } = await requireRole(STAFF_ROLES);
+  if (typeof messageId !== "string" || !UUID_PATTERN.test(messageId)) {
+    return { ok: false, message: "That message is no longer in the room." };
+  }
+
+  const supabase = createServerSupabaseClient();
+  const { data: message, error } = await supabase
+    .from("community_messages")
+    .select("author_id")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!message) return { ok: false, message: "That message is no longer in the room." };
+  if (message.author_id === userId) return { ok: false, message: "You can't block yourself." };
+
+  const { data: target } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", message.author_id)
+    .maybeSingle();
+  if (!target || target.role !== "student") {
+    return { ok: false, message: "Only students can be blocked from Community." };
+  }
+
+  await blockUser(message.author_id as string, reason);
+  await resolveReportsFor(supabase, messageId, "action_taken", userId);
+  revalidatePath("/app/admin/community");
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
+/**
+ * How many messages are waiting on a moderator - the number behind the staff
+ * badge in the sidebar and the mobile bar.
+ *
+ * Staff only, like every other read here: this is a fact about the moderation
+ * queue, and a student has no business learning it. src/app/app/layout.tsx
+ * calls it only when the viewer is staff, so the throw is the devtools path,
+ * not a path a real page takes.
+ */
+export async function countOpenCommunityReports(): Promise<number> {
+  await requireRole(STAFF_ROLES);
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("community_open_report_message_count");
+  if (error) throw error;
+  // bigint arrives as a string through PostgREST.
+  return Number(data ?? 0);
 }
