@@ -4,7 +4,19 @@
 // means the Bank falls back to "add it yourself" instead of a suggestion.
 
 const API_BASE = "https://api.datamuse.com/words";
-const TIMEOUT_MS = 6000;
+// 2 seconds, not 6, because this lookup is never alone.
+//
+// It runs only after the dictionary has already said "not found", and that
+// call carries its own 4-second ceiling (src/lib/dictionary.ts). The two are
+// awaited one after the other, so their ceilings ADD: a student who mistyped a
+// word - which is the only path that reaches this at all - could sit for ten
+// seconds watching a spinner before being told their spelling looks wrong.
+//
+// What this call produces is a list of "did you mean" suggestions. They are
+// helpful and they are optional; the refusal is correct with or without them.
+// Trading a slower, more helpful failure for a faster one is the right way
+// round when the student is mid-question and mistyped a word.
+const TIMEOUT_MS = 2000;
 
 type DatamuseWord = { word?: string };
 

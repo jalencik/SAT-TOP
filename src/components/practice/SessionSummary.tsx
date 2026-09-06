@@ -48,6 +48,7 @@ export function SessionSummary({
   continueHref = null,
   reusingAnswered = false,
   remainingUnseen = 0,
+  poolIsUnseen = true,
   checkpointSaved,
 }: {
   results: SessionResult[];
@@ -62,6 +63,7 @@ export function SessionSummary({
   // Size of the unseen pool when this session was drawn, so Continue can say
   // how much is genuinely left rather than just "next set".
   remainingUnseen?: number;
+  poolIsUnseen?: boolean;
   // Endless-only: whether THIS batch was just written to practice_checkpoints
   // (see QuestionScreen's handleAdvance). Absent entirely for every other
   // session length and for Saved/Mistakes, none of which persist a
@@ -222,9 +224,13 @@ export function SessionSummary({
               <span className="text-xs opacity-80">
                 {reusingAnswered
                   ? "Going again over questions you have seen"
-                  : unseenLeft > 0
-                    ? `${unseenLeft.toLocaleString("en-US")} you have not seen left`
-                    : "That was the last unseen question in this filter"}
+                  : unseenLeft === 0
+                    ? poolIsUnseen
+                      ? "That was the last unseen question in this filter"
+                      : "That was the last question in this filter"
+                    : poolIsUnseen
+                      ? `${unseenLeft.toLocaleString("en-US")} you have not seen left`
+                      : `${unseenLeft.toLocaleString("en-US")} more match this filter`}
               </span>
             </Link>
           ) : (

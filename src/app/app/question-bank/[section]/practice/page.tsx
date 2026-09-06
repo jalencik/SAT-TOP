@@ -284,6 +284,15 @@ export default async function PracticePage({
         isEndless: effectiveEndless,
         reusingAnswered: drawSnapshot.reusingAnswered,
         remainingUnseen: drawSnapshot.reusingAnswered ? 0 : drawSnapshot.poolSize,
+        // Whether what is left in the pool is genuinely UNSEEN, or just "more
+        // that match this filter".
+        //
+        // remainingUnseen is the pool size, and the pool only excludes
+        // answered questions when no status filter is set. Pick "Incorrect" or
+        // "Marked" and every question in the pool is one the student has
+        // definitely answered - yet reusingAnswered is false, so the summary
+        // told them "N you have not seen left" about their own mistakes.
+        poolIsUnseen: !drawSnapshot.reusingAnswered && !session.filters.status?.length,
         elapsedSeconds: session.elapsedSeconds,
         eliminatedMap: session.eliminated,
         timingMode: session.timingMode,

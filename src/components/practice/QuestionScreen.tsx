@@ -80,6 +80,9 @@ export type PracticeSessionMeta = {
   isEndless: boolean;
   reusingAnswered: boolean;
   remainingUnseen: number;
+  // Whether what remains in the pool is genuinely unseen, or just "more that
+  // match this filter" - a status filter's pool is entirely answered questions.
+  poolIsUnseen: boolean;
   // Whole-run elapsed time in seconds, computed server-side from the row's
   // started_at at the moment this page was rendered - the seed for the
   // header clock below, so a refresh continues counting rather than
@@ -971,6 +974,7 @@ export function QuestionScreen({
         continueHref={session?.continueHref ?? null}
         reusingAnswered={session?.reusingAnswered ?? false}
         remainingUnseen={session?.remainingUnseen ?? 0}
+        poolIsUnseen={session?.poolIsUnseen ?? true}
         checkpointSaved={session?.id ? checkpointSaved : undefined}
       />
     );
