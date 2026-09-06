@@ -71,6 +71,7 @@ export function PaperSectionView({
   renderStem,
   onPick,
   onSprChange,
+  onSprBlur,
   sprValueFor,
   onToggleEliminate,
   onCheck,
@@ -86,6 +87,9 @@ export function PaperSectionView({
   renderStem: (questionId: string) => ReactNode;
   onPick: (questionId: string, label: string) => void;
   onSprChange: (questionId: string, value: string) => void;
+  // Leaving the box is what saves it. See PastPaperRunner.flushDraft for why
+  // this exists and why navigation alone was not enough.
+  onSprBlur: (questionId: string) => void;
   sprValueFor: (questionId: string) => string;
   onToggleEliminate: (questionId: string, label: string) => void;
   onCheck: (questionId: string) => void;
@@ -174,6 +178,7 @@ export function PaperSectionView({
                 value={sprValueFor(q.id)}
                 disabled={q.checked}
                 onChange={(event) => onSprChange(q.id, event.target.value)}
+                onBlur={() => onSprBlur(q.id)}
                 aria-label={`Your answer to question ${q.position}`}
                 className="min-h-11 w-40 rounded-[2px] border border-input-border bg-surface px-3 text-text disabled:opacity-60"
               />

@@ -326,14 +326,44 @@ describe("an answer survives tapping Next", () => {
       path.join(path.resolve(__dirname, ".."), "src/components/practice/PastPaperRunner.tsx"),
       "utf8"
     );
+    // THE FIRST VERSION OF THIS FIX WAS DEAD CODE, and this test passed for it.
+    //
+    // It flushed on passage navigation. Measured on the live table:
+    //   math : 174 questions, 39 grid-ins,   0 with a stimulus
+    //   rw   : 250 questions,  0 grid-ins, 250 with a stimulus
+    // Groups form from consecutive questions sharing a stimulus and the
+    // passage nav only renders when groups.length > 1 - so a Math section is
+    // always one group and never shows it, while grid-ins exist ONLY in Math.
+    // The control that triggered the save and the answer type that needed
+    // saving could never appear on the same screen.
+    //
+    // A source-text assertion cannot see that. It proved the function existed
+    // and was called; it could not prove the call ever happens. That is the
+    // limit of every test in this file and the reason this comment is here.
+    //
+    // Blur is the invariant that holds regardless of which controls the data
+    // happens to render: a draft can only exist if the box was focused, and
+    // every way out of it blurs it first.
+    assert.match(runner, /async function flushDraft\(questionId: string\)/);
+    assert.match(runner, /onSprBlur=\{\(id\) => void flushDraft\(id\)\}/);
+    const view = readFileSync(
+      path.join(path.resolve(__dirname, ".."), "src/components/practice/PaperSectionView.tsx"),
+      "utf8"
+    );
+    assert.match(view, /onBlur=\{\(\) => onSprBlur\(q\.id\)\}/);
+
+    // Kept as well, for a Math paper that ever arrives carrying a shared
+    // figure - correct in advance rather than a bug waiting to be re-found.
     assert.match(runner, /async function flushGroupDrafts\(fromIndex: number\)/);
     assert.match(runner, /void flushGroupDrafts\(groupIndex\);/);
-    // A whole passage's questions are on screen at once, so one is not enough.
-    assert.match(runner, /for \(const q of leaving\.questions\)/);
+
     // Recording the answer must not reveal the rationale for a question the
     // student never asked to be shown.
-    const fn = runner.slice(runner.indexOf("async function flushGroupDrafts"));
-    assert.doesNotMatch(fn.slice(0, 1600), /checked: true/);
+    const fn = runner.slice(
+      runner.indexOf("async function flushDraft"),
+      runner.indexOf("async function flushGroupDrafts")
+    );
+    assert.doesNotMatch(fn, /checked: true/);
   });
 
   test("an already-answered question is not re-recorded", () => {
@@ -360,5 +390,38 @@ describe("an answer survives tapping Next", () => {
       /finalResults\.map\(\(r\) => \(\{ questionId: r\.questionId, correct: r\.correct \}\)\)/,
       "the checkpoint must be written from the merged tally, not the stale one"
     );
+  });
+});
+
+describe("the save warning is cleared by fixing it, not by ignoring it", () => {
+  // Comment-stripped, because the comment explaining the old bug quotes the
+  // old code verbatim - and a doesNotMatch against the raw file therefore
+  // fails on the explanation rather than on the thing it explains.
+  const screen = stripComments(read("src/components/practice/QuestionScreen.tsx"));
+
+  test("clearing is scoped to the question the warning is about", () => {
+    // The third way this same bug came back. An unconditional
+    // setSaveFailure(null) in handlePick and handleCheck undid the fix from
+    // one line away: question 5's grid-in fails on the way out, the banner
+    // correctly names question 5, the student does the most natural thing
+    // there is and answers question 6 - and answering 6 wiped the warning
+    // about 5. The answer is still missing from the server and nothing says
+    // so any more. That is the original silent loss, restored through the
+    // clearing logic.
+    assert.doesNotMatch(
+      screen,
+      /setSaveFailure\(null\)/,
+      "an unconditional clear discards a warning about a different question"
+    );
+    assert.match(screen, /function clearSaveFailureFor\(questionId: string\)/);
+    assert.match(
+      screen,
+      /setSaveFailure\(\(prev\) => \(prev && prev\.questionId !== questionId \? prev : null\)\)/
+    );
+  });
+
+  test("both interaction paths use it", () => {
+    // handlePick and handleCheck are the two places a student re-answers.
+    assert.equal((screen.match(/clearSaveFailureFor\(question\.id\)/g) ?? []).length, 2);
   });
 });

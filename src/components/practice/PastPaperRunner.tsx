@@ -596,30 +596,59 @@ export function PastPaperRunner({
   //
   // A whole passage's questions are on screen at once, so this flushes all of
   // them rather than one.
+  // LEAVING THE BOX IS WHAT SAVES IT.
+  //
+  // The first version of this fix flushed on passage navigation, and against
+  // this dataset that was DEAD CODE. Measured on the live table:
+  //
+  //   math : 174 questions, 39 grid-ins,   0 with a stimulus
+  //   rw   : 250 questions,  0 grid-ins, 250 with a stimulus
+  //
+  // Groups are formed by consecutive questions sharing a stimulus, and the
+  // passage navigation only renders when `groups.length > 1`. Math questions
+  // carry no stimulus at all, so a Math section is always exactly ONE group
+  // and that navigation never appears - while grid-ins exist ONLY in Math.
+  // The control that triggered the save and the answer type that needed
+  // saving could never occur on the same screen. The function ran, the test
+  // passed, and not one answer was ever saved by it.
+  //
+  // Blur is the invariant that actually holds: a draft can only exist if the
+  // student focused the box, and every way out of it - tapping another
+  // question, the Check button, the Back link, the next section, anywhere at
+  // all - blurs it first. It does not depend on which controls this dataset
+  // happens to render.
+  async function flushDraft(questionId: string) {
+    const q = questions.find((item) => item.id === questionId);
+    // Multiple choice already saved on the pick.
+    if (!q || q.choices) return;
+    const st = states[questionId];
+    // `checked` means solved or shown - handleCheck already wrote it.
+    if (st?.checked) return;
+    const draft = (sprDrafts[questionId] ?? "").trim();
+    if (!draft) return;
+    // Already the stored answer; nothing to write.
+    if (st?.selectedChoice === draft) return;
+    try {
+      const { isCorrect } = await submitSequenced(questionId, draft);
+      // Deliberately does NOT set `checked`. The answer is recorded, but the
+      // rationale stays closed - revealing it because they clicked away would
+      // hand over the answer to a question they never asked to be shown,
+      // which is the exact rule the reveal logic above protects.
+      updateState(questionId, { selectedChoice: draft, isCorrect, saveFailed: false });
+    } catch {
+      updateState(questionId, { saveFailed: true });
+    }
+  }
+
+  // Kept as well as blur, not instead of it. It is genuinely unreachable for
+  // grid-ins in today's data (see above), but it costs nothing, and if a Math
+  // paper ever arrives carrying a stimulus - a chart shared by several
+  // questions - this is already correct rather than a bug waiting to be
+  // re-found.
   async function flushGroupDrafts(fromIndex: number) {
     const leaving = groups[fromIndex];
     if (!leaving) return;
-    for (const q of leaving.questions) {
-      // Multiple choice already saved on the pick.
-      if (q.choices) continue;
-      const st = states[q.id];
-      // `checked` means solved or shown - handleCheck already wrote it.
-      if (st?.checked) continue;
-      const draft = (sprDrafts[q.id] ?? "").trim();
-      if (!draft) continue;
-      // Already the stored answer; nothing to write.
-      if (st?.selectedChoice === draft) continue;
-      try {
-        const { isCorrect } = await submitSequenced(q.id, draft);
-        // Deliberately does NOT set `checked`. The answer is recorded, but the
-        // rationale stays closed - revealing it because they navigated away
-        // would hand over the answer to a question they never asked to be
-        // shown, which is the exact rule the reveal logic above protects.
-        updateState(q.id, { selectedChoice: draft, isCorrect, saveFailed: false });
-      } catch {
-        updateState(q.id, { saveFailed: true });
-      }
-    }
+    for (const q of leaving.questions) await flushDraft(q.id);
   }
 
   function goToGroup(newIndex: number) {
@@ -846,6 +875,7 @@ export function PastPaperRunner({
           onShowAnswer={showAnswer}
           sprValueFor={(id) => states[id]?.selectedChoice ?? sprDrafts[id] ?? ""}
           onSprChange={(id, value) => setSprDrafts((prev) => ({ ...prev, [id]: value }))}
+          onSprBlur={(id) => void flushDraft(id)}
           // The same three-pen toolbar the question bank and the mock exam
           // use, unmodified - it is handed a different set of rows and a
           // different set of save handlers, and nothing else changes.

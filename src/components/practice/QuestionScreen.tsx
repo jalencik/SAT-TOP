@@ -785,6 +785,20 @@ export function QuestionScreen({
     null
   );
 
+  // Clears the warning ONLY for the question it is about.
+  //
+  // It used to be an unconditional setSaveFailure(null) here, which quietly
+  // undid the whole point: question 5's grid-in fails on the way out, the
+  // banner correctly reads \"Question 5: that answer did not save\", the
+  // student does the most natural thing in the world and answers question 6 -
+  // and answering 6 wiped the warning about 5. The answer is still missing
+  // from the server and nothing on screen says so any more. That is the
+  // original silent loss, reintroduced through the clearing logic one line
+  // away from the fix for it.
+  function clearSaveFailureFor(questionId: string) {
+    setSaveFailure((prev) => (prev && prev.questionId !== questionId ? prev : null));
+  }
+
   // How many times this question has been checked and got it wrong. Drives
   // when the correct answer is finally disclosed.
   //
@@ -832,7 +846,7 @@ export function QuestionScreen({
       setCommunityStats(null);
     }
     setPendingChoice(choiceLabel);
-    setSaveFailure(null);
+    clearSaveFailureFor(question.id);
     try {
       const { isCorrect } = await submitSequenced(question.id, choiceLabel);
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
@@ -848,7 +862,7 @@ export function QuestionScreen({
     if (!question || checked) return;
     if (question.questionType === "spr") {
       if (!sprValue.trim()) return;
-      setSaveFailure(null);
+      clearSaveFailureFor(question.id);
       let isCorrect: boolean;
       try {
         ({ isCorrect } = await submitSequenced(question.id, sprValue));
