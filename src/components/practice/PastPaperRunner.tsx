@@ -558,7 +558,7 @@ export function PastPaperRunner({
       updateState(id, { saveFailed: false });
       let isCorrect: boolean;
       try {
-        ({ isCorrect } = await submitSequenced(id, draft));
+        ({ isCorrect } = await saveAnswer(id, draft));
       } catch {
         // Worse than the multiple-choice path before this: the throw escaped
         // an uncaught await, so `checked` was never set and pressing Check did
@@ -617,6 +617,35 @@ export function PastPaperRunner({
   // question, the Check button, the Back link, the next section, anywhere at
   // all - blurs it first. It does not depend on which controls this dataset
   // happens to render.
+  // ONE WRITE PER (QUESTION, VALUE), however many callers ask for it.
+  //
+  // blur fires BEFORE a button's click - a mousedown moves focus off the
+  // still-focused input - so typing a grid-in and tapping Check called
+  // submitPastPaperAnswer TWICE with the same value, on the most common
+  // interaction this screen has, on an app built for slow mobile data.
+  //
+  // The duplicate round trip is the small half. The dangerous half is that the
+  // two calls could split: the blur's write succeeding and the Check's write
+  // failing left the answer correctly stored on the server while the student
+  // was shown "that answer did not save" and never got their reveal. Sharing
+  // one promise means one request and, more importantly, one outcome.
+  const pendingSaveRef = useRef<Record<string, { value: string; run: Promise<{ isCorrect: boolean }> }>>(
+    {}
+  );
+
+  function saveAnswer(questionId: string, value: string): Promise<{ isCorrect: boolean }> {
+    const existing = pendingSaveRef.current[questionId];
+    if (existing && existing.value === value) return existing.run;
+    const run = submitSequenced(questionId, value);
+    pendingSaveRef.current[questionId] = { value, run };
+    // A failed write must not be remembered as done, or a retry with the same
+    // value would hand back the old rejection instead of trying again.
+    void run.catch(() => {
+      if (pendingSaveRef.current[questionId]?.run === run) delete pendingSaveRef.current[questionId];
+    });
+    return run;
+  }
+
   async function flushDraft(questionId: string) {
     const q = questions.find((item) => item.id === questionId);
     // Multiple choice already saved on the pick.
@@ -629,12 +658,27 @@ export function PastPaperRunner({
     // Already the stored answer; nothing to write.
     if (st?.selectedChoice === draft) return;
     try {
-      const { isCorrect } = await submitSequenced(questionId, draft);
+      const { isCorrect } = await saveAnswer(questionId, draft);
       // Deliberately does NOT set `checked`. The answer is recorded, but the
       // rationale stays closed - revealing it because they clicked away would
       // hand over the answer to a question they never asked to be shown,
       // which is the exact rule the reveal logic above protects.
-      updateState(questionId, { selectedChoice: draft, isCorrect, saveFailed: false });
+      //
+      // wrongChoices IS updated, and has to be: it is what gates the "Not
+      // quite - try another" badge and the "Show the answer" escape hatch,
+      // both of which mean "a real attempt was made and missed". Typing an
+      // answer and moving on is a real attempt. Without this the state was
+      // half-updated - isCorrect said wrong, the screen said nothing - and the
+      // student had earned a way out they could not see.
+      const already = st?.wrongChoices ?? [];
+      updateState(questionId, {
+        selectedChoice: draft,
+        isCorrect,
+        saveFailed: false,
+        ...(isCorrect
+          ? {}
+          : { wrongChoices: already.includes(draft) ? already : [...already, draft] }),
+      });
     } catch {
       updateState(questionId, { saveFailed: true });
     }
@@ -645,6 +689,39 @@ export function PastPaperRunner({
   // paper ever arrives carrying a stimulus - a chart shared by several
   // questions - this is already correct rather than a bug waiting to be
   // re-found.
+  // AND WHEN THE PHONE TAKES THE BROWSER AWAY.
+  //
+  // Element blur covers every exit the student makes inside the app. It does
+  // NOT fire when the operating system backgrounds the browser - an app
+  // switch, a screen lock, an incoming call - because only document-level
+  // events do. On the low-end Android hardware this product targets, a
+  // backgrounded tab is routinely discarded to reclaim memory; the component
+  // then remounts with sprDrafts empty and a typed grid-in is gone with no
+  // trace and no warning, because there was never a failed save - there was
+  // no save at all.
+  //
+  // This is not a save-on-unmount (CLAUDE.md rule 5 forbids that, and rightly:
+  // unmount is not an event a student caused). visibilitychange IS something
+  // they did - they left - and it fires while the page is still alive and can
+  // still make the request.
+  //
+  // The ref indirection exists so the listener is registered once instead of
+  // on every render, while still calling the CURRENT flushDraft. Written in an
+  // effect rather than during render, which React 19 forbids.
+  const flushAllDraftsRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    flushAllDraftsRef.current = () => {
+      for (const q of questions) void flushDraft(q.id);
+    };
+  });
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushAllDraftsRef.current();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
   async function flushGroupDrafts(fromIndex: number) {
     const leaving = groups[fromIndex];
     if (!leaving) return;

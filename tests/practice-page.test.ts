@@ -434,3 +434,56 @@ describe("the save warning is cleared by fixing it, not by ignoring it", () => {
     assert.equal((screen.match(/clearSaveFailureFor\(question\.id\)/g) ?? []).length, 2);
   });
 });
+
+describe("a grid-in is written once, and is not lost when the phone takes over", () => {
+  const runner = stripComments(read("src/components/practice/PastPaperRunner.tsx"));
+
+  test("blur and Check share one write and one outcome", () => {
+    // blur fires BEFORE a button's click - a mousedown moves focus off the
+    // still-focused input - so typing a grid-in and tapping Check submitted
+    // the same value TWICE, on the most common interaction this screen has.
+    //
+    // The duplicate round trip is the small half. The dangerous half: the two
+    // calls could split, the blur's write succeeding and the Check's failing,
+    // leaving the answer correctly stored on the server while the student was
+    // shown "that answer did not save" and never got their reveal.
+    assert.match(runner, /function saveAnswer\(questionId: string, value: string\)/);
+    assert.match(runner, /if \(existing && existing\.value === value\) return existing\.run;/);
+    // Both SPR callers must go through it, or the dedupe is decorative.
+    assert.match(runner, /await saveAnswer\(id, draft\)/);
+    assert.match(runner, /await saveAnswer\(questionId, draft\)/);
+  });
+
+  test("a failed write is not remembered as done", () => {
+    // Otherwise retrying the same value hands back the old rejection instead
+    // of trying again - a student on a dropped connection could never recover.
+    assert.match(runner, /pendingSaveRef\.current\[questionId\]\?\.run === run\) delete/);
+  });
+
+  test("a wrong answer flushed on blur still counts as an attempt", () => {
+    // wrongChoices gates both the "Not quite - try another" badge and the
+    // "Show the answer" escape hatch, which mean "a real attempt was made and
+    // missed". Typing an answer and moving on is a real attempt. Without this
+    // the state was half-updated - isCorrect said wrong, the screen said
+    // nothing - and the student had earned a way out they could not see.
+    const fn = runner.slice(
+      runner.indexOf("async function flushDraft"),
+      runner.indexOf("const flushAllDraftsRef")
+    );
+    assert.match(fn, /wrongChoices: already\.includes\(draft\) \? already : \[\.\.\.already, draft\]/);
+  });
+
+  test("backgrounding the browser flushes too", () => {
+    // Element blur covers every exit inside the app. It does NOT fire when the
+    // OS backgrounds the browser - app switch, screen lock, incoming call -
+    // and on low-end Android a backgrounded tab is routinely discarded, which
+    // remounts the component with sprDrafts empty and no warning, because
+    // there was never a failed save.
+    //
+    // Not a save-on-unmount (CLAUDE.md rule 5): visibilitychange is something
+    // the student did, and it fires while the page can still make the request.
+    assert.match(runner, /document\.addEventListener\("visibilitychange", onVisibilityChange\)/);
+    assert.match(runner, /document\.visibilityState === "hidden"\) flushAllDraftsRef\.current\(\)/);
+    assert.match(runner, /document\.removeEventListener\("visibilitychange", onVisibilityChange\)/);
+  });
+});
