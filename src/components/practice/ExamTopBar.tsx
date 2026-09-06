@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MountainIcon, ArrowLeftIcon, SavedIcon } from "@/components/app/icons";
 import { CalculatorIcon, ReferenceIcon, CloseIcon } from "@/components/practice/exam-icons";
 import { ExamTimer } from "@/components/practice/ExamTimer";
+import { type PracticeClock, useTotalSeconds } from "@/components/practice/practice-clock";
 import { MoreMenu } from "@/components/practice/MoreMenu";
 import { BatteryIndicator } from "@/components/practice/BatteryIndicator";
 import { warmDesmos, prefetchDesmosNow } from "@/components/practice/DesmosCalculator";
@@ -27,11 +28,43 @@ export type ExamToolsState = {
   onToggleReference: () => void;
 };
 
+// The only thing on this strip that changes every second, and therefore the
+// only thing that should re-render every second. It subscribes to the screen's
+// clock so the tick stops at this component instead of travelling up to
+// QuestionScreen and re-rendering the whole question surface with it.
+//
+// ExamTimer itself still owns no interval and still just renders the number it
+// is handed - see its own comment on why that matters.
+function LiveExamTimer({
+  clock,
+  paused,
+  onTogglePause,
+  hidden,
+  onToggleHidden,
+}: {
+  clock: PracticeClock;
+  paused: boolean;
+  onTogglePause: () => void;
+  hidden: boolean;
+  onToggleHidden: () => void;
+}) {
+  const seconds = useTotalSeconds(clock);
+  return (
+    <ExamTimer
+      seconds={seconds}
+      paused={paused}
+      onTogglePause={onTogglePause}
+      hidden={hidden}
+      onToggleHidden={onToggleHidden}
+    />
+  );
+}
+
 export function ExamTopBar({
   backHref,
   backLabel = "Go back",
   moduleLabel,
-  seconds,
+  clock,
   timerPaused,
   onToggleTimerPause,
   timerHidden,
@@ -58,7 +91,7 @@ export function ExamTopBar({
   backHref: string;
   backLabel?: string;
   moduleLabel: string;
-  seconds: number;
+  clock: PracticeClock;
   timerPaused: boolean;
   onToggleTimerPause: () => void;
   timerHidden: boolean;
@@ -111,8 +144,8 @@ export function ExamTopBar({
           <span className="hidden truncate text-sm text-text-2 md:block">{moduleLabel}</span>
         </div>
 
-        <ExamTimer
-          seconds={seconds}
+        <LiveExamTimer
+          clock={clock}
           paused={timerPaused}
           onTogglePause={onToggleTimerPause}
           hidden={timerHidden}

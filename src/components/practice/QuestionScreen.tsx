@@ -31,6 +31,11 @@ import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
 import { ExamActionBar } from "@/components/practice/ExamActionBar";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
 import { QuestionChips, TimingChip } from "@/components/practice/QuestionChips";
+import {
+  type PracticeClock,
+  usePracticeClock,
+  useQuestionSeconds,
+} from "@/components/practice/practice-clock";
 import { allotmentSeconds, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
@@ -94,6 +99,35 @@ export type PracticeSessionMeta = {
   // survives a refresh. "without" means untimed and renders no clock at all.
   timingMode: TimingMode;
 };
+
+// The per-question countdown, subscribed rather than passed down.
+//
+// The remaining time is derived here, inside the only component that displays
+// it, so the subtraction re-runs on this component alone. Computing it in
+// QuestionScreen would put a value that changes every second back into that
+// component's render and undo the whole point of practice-clock.ts.
+//
+// Clamped at zero: running out of time reports that and nothing more. It
+// deliberately does not advance or submit - see the comment at the render
+// site.
+function LiveTimingChip({
+  clock,
+  allottedSeconds,
+  modeLabel,
+}: {
+  clock: PracticeClock;
+  allottedSeconds: number;
+  modeLabel: string;
+}) {
+  const elapsed = useQuestionSeconds(clock);
+  return (
+    <TimingChip
+      remainingSeconds={Math.max(0, allottedSeconds - elapsed)}
+      allottedSeconds={allottedSeconds}
+      modeLabel={modeLabel}
+    />
+  );
+}
 
 export function QuestionScreen({
   questionIds,
@@ -172,13 +206,14 @@ export function QuestionScreen({
   // cross-out circles off wants them off for the whole sitting, not until the
   // next question reinstates them.
   const [eliminateVisible, setEliminateVisible] = useState(true);
-  const [seconds, setSeconds] = useState(0);
+  // Not useState. See practice-clock.ts: these two numbers changing once a
+  // second used to re-render this entire component, and everything under it.
+  const clock = usePracticeClock(session?.elapsedSeconds ?? 0);
   // Whole-run clock, seeded from the server rather than 0 - a refresh must
   // not hand the student a fresh stopwatch. `seconds` above is unrelated: it
   // is time spent on THIS question, reset every goTo(), and feeds
   // SessionSummary's per-question stats below. This is the session total, and
   // it is what ExamTopBar's clock actually displays - see its own comment.
-  const [totalSeconds, setTotalSeconds] = useState(session?.elapsedSeconds ?? 0);
   const [timerHidden, setTimerHidden] = useState(false);
   const [timerPaused, setTimerPaused] = useState(false);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
@@ -525,12 +560,9 @@ export function QuestionScreen({
   // is. ExamTimer itself owns no interval of its own.
   useEffect(() => {
     if (finished || timerPaused) return;
-    const timer = setInterval(() => {
-      setSeconds((s) => s + 1);
-      setTotalSeconds((s) => s + 1);
-    }, 1000);
+    const timer = setInterval(() => clock.tick(), 1000);
     return () => clearInterval(timer);
-  }, [finished, timerPaused]);
+  }, [finished, timerPaused, clock]);
 
   async function handleSaveHighlight(
     target: AnnotationTarget,
@@ -621,7 +653,14 @@ export function QuestionScreen({
   }
 
   function recordResult(q: QuestionData, correct: boolean) {
-    setResults((prev) => mergeResult(prev, { questionId: q.id, skill: q.skill, correct, seconds }));
+    setResults((prev) =>
+      mergeResult(prev, {
+        questionId: q.id,
+        skill: q.skill,
+        correct,
+        seconds: clock.questionSeconds(),
+      })
+    );
   }
 
   // LEAVING A QUESTION DOES NOT UN-ANSWER IT.
@@ -665,7 +704,12 @@ export function QuestionScreen({
       if (!value) return null;
       try {
         const { isCorrect } = await submitSequenced(q.id, value);
-        const row = { questionId: q.id, skill: q.skill, correct: isCorrect, seconds };
+        const row = {
+          questionId: q.id,
+          skill: q.skill,
+          correct: isCorrect,
+          seconds: clock.questionSeconds(),
+        };
         setResults((prev) => mergeResult(prev, row));
         return row;
       } catch {
@@ -687,7 +731,7 @@ export function QuestionScreen({
       questionId: q.id,
       skill: q.skill,
       correct: isAnswerCorrect("mcq", pendingChoice, q.correctAnswer),
-      seconds,
+      seconds: clock.questionSeconds(),
     };
     setResults((prev) => mergeResult(prev, row));
     return row;
@@ -702,7 +746,7 @@ export function QuestionScreen({
     setSprValue("");
     setEliminatedMap((prev) => ({ ...prev, [currentId]: [] }));
     if (session?.id) void toggleSessionEliminated(session.id, session.section, currentId, []);
-    setSeconds(0);
+    clock.resetQuestion();
     setCommunityStats(null);
     setExplanationExpanded(false);
   }
@@ -821,7 +865,7 @@ export function QuestionScreen({
     // order the student actually answered in.
     void flushPendingAnswer();
     setIndex(newIndex);
-    setSeconds(0);
+    clock.resetQuestion();
     setWrongChoices([]);
     // A new question's explanation must open collapsed on a phone, never
     // inherit the last question's sheet sitting open over the new stem.
@@ -927,7 +971,7 @@ export function QuestionScreen({
     setResults([]);
     setFinished(false);
     setIndex(0);
-    setSeconds(0);
+    clock.resetQuestion();
     setWrongChoices([]);
   }
 
@@ -1143,10 +1187,6 @@ export function QuestionScreen({
   // run is untimed, or whenever this screen is being used by Saved/Mistakes,
   // which pass no session at all.
   const allotment = session ? allotmentSeconds(session.timingMode, question.section, question.difficulty, question.questionType) : null;
-  // Counts down off the per-question stopwatch that already ticks here, so no
-  // second interval and no second source of truth. Clamped at zero: it reports
-  // that time ran out, it does not run negative.
-  const remaining = allotment === null ? null : Math.max(0, allotment - seconds);
   // The mode's own name travels with the number. "1:12 left" is meaningless on
   // its own - the whole premise of the modes is that this same question is
   // worth a different allowance in each of them.
@@ -1216,7 +1256,7 @@ export function QuestionScreen({
         // The whole-run clock, not the per-question one - see totalSeconds's
         // own comment above. This is the wiring the ExamTimer/interval
         // comments upstream were left waiting for.
-        seconds={totalSeconds}
+        clock={clock}
         timerPaused={timerPaused}
         onToggleTimerPause={() => setTimerPaused((v) => !v)}
         timerHidden={timerHidden}
@@ -1379,10 +1419,10 @@ export function QuestionScreen({
                       an overrun clock, and whether a timed run should
                       force-submit is a product decision, not an engineering
                       one. */}
-                  {remaining !== null && (
-                    <TimingChip
-                      remainingSeconds={remaining}
-                      allottedSeconds={allotment ?? 0}
+                  {allotment !== null && (
+                    <LiveTimingChip
+                      clock={clock}
+                      allottedSeconds={allotment}
                       modeLabel={timingModeLabel}
                     />
                   )}
