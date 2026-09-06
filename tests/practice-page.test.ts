@@ -259,7 +259,40 @@ describe("an answer survives tapping Next", () => {
     );
     // A failed write must say so rather than let the student walk away
     // believing it was stored - CLAUDE.md non-negotiable #5.
-    assert.match(flush, /setSaveFailed\(true\)/);
+    assert.match(flush, /setSaveFailure\(\{ questionId: q\.id \}\)/);
+  });
+
+  test("the recorded time belongs to the question that was answered", () => {
+    // REGRESSION, found by attacking this session's own changes. Moving the
+    // clock into a store made clock.questionSeconds() a LIVE read of a single
+    // shared counter, and goTo deliberately does not await this function - it
+    // calls clock.resetQuestion() and navigates while the submit is still in
+    // flight. Reading the clock after the await therefore recorded however
+    // long the student had been looking at the NEXT question. The old
+    // `seconds` state was frozen per render and got this right by accident.
+    const flush = fn("flushPendingAnswer");
+    const readAt = flush.indexOf("const elapsed = clock.questionSeconds()");
+    const awaitAt = flush.indexOf("await submitSequenced");
+    assert.notEqual(readAt, -1, "the elapsed time must be captured, not read live");
+    assert.ok(readAt < awaitAt, "it must be captured BEFORE the write is awaited");
+    assert.doesNotMatch(
+      flush,
+      /seconds: clock\.questionSeconds\(\)/,
+      "reading the live clock when the promise resolves times the wrong question"
+    );
+  });
+
+  test("a late save failure cannot paint an error over the next question", () => {
+    // REGRESSION from the same change. goTo fires the flush without waiting,
+    // so a dropped connection - the normal case on Uzbek mobile data -
+    // resolves its catch AFTER the student has moved on. A bare boolean said
+    // "that answer did not save" over the NEXT question, which had saved
+    // fine, and could even overwrite a successful save there with a false
+    // alarm. Tagged with the question id, exactly like loadFailure above it,
+    // so the warning cannot outlive the thing it describes.
+    assert.match(screen, /const \[saveFailure, setSaveFailure\] = useState<\{ questionId: string \} \| null>/);
+    assert.match(screen, /saveFailure\?\.questionId === currentId &&/);
+    assert.doesNotMatch(screen, /\bsaveFailed\b/, "the untagged boolean must be gone entirely");
   });
 
   test("an already-answered question is not re-recorded", () => {

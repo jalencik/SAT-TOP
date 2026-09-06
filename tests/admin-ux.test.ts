@@ -157,9 +157,9 @@ describe("the whole admin panel speaks in sentences now, not just past papers", 
   const modules = ["past-papers-admin.ts", "courses-admin.ts", "mocks-admin.ts"];
   const editors = ["PastPaperEditor.tsx", "CourseEditor.tsx", "MockEditor.tsx"];
 
-  for (const module of modules) {
-    test(`${module} has no un-survivable throws left`, () => {
-      const src = read(`src/lib/${module}`);
+  for (const libFile of modules) {
+    test(`${libFile} has no un-survivable throws left`, () => {
+      const src = read(`src/lib/${libFile}`);
       assert.doesNotMatch(
         src,
         /throw new Error\(/,

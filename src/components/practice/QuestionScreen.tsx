@@ -699,6 +699,15 @@ export function QuestionScreen({
     // review from re-recording an attempt the student has not touched.
     if (!q || checked) return null;
 
+    // Read NOW, not after the await. clock.questionSeconds() is a live read of
+    // a single shared counter, and goTo deliberately does not wait for this
+    // function - it calls clock.resetQuestion() and moves on while the submit
+    // is still in flight. Reading it in the .then() would therefore record
+    // however long the student has been looking at the NEXT question. The old
+    // `seconds` state was frozen per render and got this right by accident;
+    // freezing it explicitly gets it right on purpose.
+    const elapsed = clock.questionSeconds();
+
     if (q.questionType === "spr") {
       const value = sprValue.trim();
       if (!value) return null;
@@ -708,14 +717,14 @@ export function QuestionScreen({
           questionId: q.id,
           skill: q.skill,
           correct: isCorrect,
-          seconds: clock.questionSeconds(),
+          seconds: elapsed,
         };
         setResults((prev) => mergeResult(prev, row));
         return row;
       } catch {
         // Same honesty as handleCheck: say the save failed rather than let the
         // student walk away believing an answer was stored.
-        setSaveFailed(true);
+        setSaveFailure({ questionId: q.id });
         return null;
       }
     }
@@ -731,7 +740,7 @@ export function QuestionScreen({
       questionId: q.id,
       skill: q.skill,
       correct: isAnswerCorrect("mcq", pendingChoice, q.correctAnswer),
-      seconds: clock.questionSeconds(),
+      seconds: elapsed,
     };
     setResults((prev) => mergeResult(prev, row));
     return row;
@@ -759,7 +768,20 @@ export function QuestionScreen({
   // comparison, the summary counted it, and question_attempts had no row: the
   // answer was gone from Mistakes, the dashboard and the status filter, and
   // nothing anywhere said so.
-  const [saveFailed, setSaveFailed] = useState(false);
+  // WHICH question failed to save, not merely that one did.
+  //
+  // Tagged for exactly the reason loadFailure above is tagged. goTo fires
+  // flushPendingAnswer() without waiting for it, so a dropped connection - the
+  // normal case on Uzbek mobile data - resolves its catch AFTER the student
+  // has moved on. A bare boolean then painted "that answer did not save" over
+  // the NEXT question, which had saved fine; and because handlePick clears the
+  // flag when it starts, a late failure from question N could even overwrite a
+  // successful save on question N+1 with a false alarm.
+  //
+  // Tagging means the warning cannot outlive the thing it describes: it shows
+  // on the question it is about, and if the student has already moved on it
+  // waits there for them instead of lying about where they are now.
+  const [saveFailure, setSaveFailure] = useState<{ questionId: string } | null>(null);
 
   // How many times this question has been checked and got it wrong. Drives
   // when the correct answer is finally disclosed.
@@ -808,7 +830,7 @@ export function QuestionScreen({
       setCommunityStats(null);
     }
     setPendingChoice(choiceLabel);
-    setSaveFailed(false);
+    setSaveFailure(null);
     try {
       const { isCorrect } = await submitSequenced(question.id, choiceLabel);
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
@@ -816,7 +838,7 @@ export function QuestionScreen({
       // Roll the selection back so the screen cannot claim an answer the
       // server never accepted. The student can simply pick again.
       setPendingChoice(null);
-      setSaveFailed(true);
+      setSaveFailure({ questionId: question.id });
     }
   }
 
@@ -824,14 +846,14 @@ export function QuestionScreen({
     if (!question || checked) return;
     if (question.questionType === "spr") {
       if (!sprValue.trim()) return;
-      setSaveFailed(false);
+      setSaveFailure(null);
       let isCorrect: boolean;
       try {
         ({ isCorrect } = await submitSequenced(question.id, sprValue));
       } catch {
         // Previously this threw out of an un-caught await, so pressing Check
         // did nothing at all, forever, with no message on screen.
-        setSaveFailed(true);
+        setSaveFailure({ questionId: question.id });
         return;
       }
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: sprValue, isCorrect } : prev));
@@ -1433,7 +1455,7 @@ export function QuestionScreen({
             // stem. That was the duplicate: the only bookmark on the question
             // is now the one in the header row above.
           >
-            {saveFailed && (
+            {saveFailure?.questionId === currentId && (
               <p role="alert" className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
                 That answer did not save - check your connection and choose again.
               </p>
