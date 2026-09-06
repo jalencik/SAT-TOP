@@ -13,7 +13,7 @@ import { BugIcon } from "@/components/app/icons";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import {
-  getPastPaperAnnotations,
+  getPastPaperAnnotationsForQuestions,
   savePastPaperHighlight,
   setPastPaperAnnotationStyle,
   setPastPaperAnnotationNote,
@@ -282,16 +282,16 @@ export function PastPaperRunner({
   useEffect(() => {
     let cancelled = false;
     const ids = group.questions.map((q) => q.id);
-    Promise.all(
-      ids.map((id) => getPastPaperAnnotations(id).then((rows) => [id, rows] as const))
-    )
-      .then((entries) => {
+    // ONE call for the whole group. This was one server action per question,
+    // which for a math section - 58 questions, no stimulus, so they collapse
+    // into a single group - meant 58 parallel POSTs before the paper could be
+    // used, each with its own Clerk lookup.
+    getPastPaperAnnotationsForQuestions(ids)
+      .then((byQuestion) => {
         // The race guard. Cleanup flips this the instant the group changes, so
         // a reply for a passage the student has already left cannot paint over
         // the one they are on now.
         if (cancelled) return;
-        const byQuestion: Record<string, Annotation[]> = {};
-        for (const [id, rows] of entries) byQuestion[id] = rows;
         setLoadedAnnotations({ key: anchorId, byQuestion });
       })
       .catch(() => {

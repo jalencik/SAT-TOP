@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import type {
   AnnotationTarget,
   AnnotationColour,
@@ -174,7 +175,7 @@ export async function savePastPaperHighlight({
       colour,
       underline,
       quotedLength: quotedText.length,
-    });
+    }, { onConflict: "user_id,question_id,target,start_offset,end_offset" });
     return null;
   }
 
@@ -182,7 +183,14 @@ export async function savePastPaperHighlight({
   const trimmedNote = (note ?? "").trim().slice(0, MAX_NOTE_CHARS);
   const { data, error } = await supabase
     .from("past_paper_annotations")
-    .insert({
+    // UPSERT, not insert. The overlap merge runs in the browser against the
+    // last loaded list, so it cannot see a write still in flight - two quick
+    // taps on one selection both passed it and wrote two rows, which redraw
+    // as nested <mark>s whose colour depends on Postgres return order.
+    // The unique index added by 20260906220000 makes the second one a
+    // recolour instead of a duplicate, and instead of an error thrown at a
+    // student who only tapped twice.
+    .upsert({
       user_id: userId,
       question_id: questionId,
       target,
@@ -272,4 +280,54 @@ export async function removePastPaperAnnotation(annotationId: string): Promise<v
     .eq("id", annotationId)
     .eq("user_id", userId);
   if (error) throw error;
+}
+
+
+// ONE ROUND TRIP FOR THE WHOLE PASSAGE, not one per question.
+//
+// PastPaperRunner used to open a section with
+// `Promise.all(ids.map(getPastPaperAnnotations))` - a separate server action
+// per question, each paying its own Clerk session lookup and its own query.
+// For a Reading passage that is 10-11 of them, which the code comment claimed
+// was the whole story. It is not: math sections carry NO stimulus, so the
+// grouping collapses all 58 questions into a single group and opening one
+// fired 58 parallel POSTs before the paper was usable.
+//
+// On the mobile connections this product is built for, 58 simultaneous
+// requests is not 58x faster than one - it is head-of-line blocking, 58 Clerk
+// lookups, and 58 rows of connection overhead to fetch what is usually an
+// empty list.
+//
+// Paged with fetchAllRows unlike its single-question sibling, because the
+// bound is different: one student's highlights across 58 questions can
+// plausibly pass Supabase's silent ~1,000-row truncation, and a silently
+// truncated set would drop a student's own notes off the end of a paper.
+export async function getPastPaperAnnotationsForQuestions(
+  questionIds: string[]
+): Promise<Record<string, Annotation[]>> {
+  if (questionIds.length === 0) return {};
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  // question_id rides along ONLY here - the single-question read already knows
+  // which question it asked about, and adding it to the shared COLUMNS would
+  // make every other caller pay for a column it discards.
+  const rows = await fetchAllRows<AnnotationRow & { question_id: string }>((from, to) =>
+    supabase
+      .from("past_paper_annotations")
+      .select(`${COLUMNS}, question_id`)
+      // Both filters, for the same reasons the single-question read gives:
+      // user_id is the authorisation, question_id keeps one question's marks
+      // off another's passage.
+      .eq("user_id", userId)
+      .in("question_id", questionIds)
+      .order("start_offset", { ascending: true })
+      .range(from, to)
+  );
+  const byQuestion: Record<string, Annotation[]> = {};
+  for (const id of questionIds) byQuestion[id] = [];
+  for (const row of rows) {
+    const list = byQuestion[row.question_id];
+    if (list) list.push(toAnnotation(row));
+  }
+  return byQuestion;
 }

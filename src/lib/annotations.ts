@@ -161,7 +161,7 @@ export async function saveHighlight({
       colour,
       underline,
       quotedLength: quotedText.length,
-    });
+    }, { onConflict: "user_id,question_id,target,start_offset,end_offset" });
     return null;
   }
 
@@ -169,7 +169,14 @@ export async function saveHighlight({
   const trimmedNote = (note ?? "").trim().slice(0, MAX_NOTE_CHARS);
   const { data, error } = await supabase
     .from("question_annotations")
-    .insert({
+    // UPSERT, not insert. The overlap merge runs in the browser against the
+    // last loaded list, so it cannot see a write still in flight - two quick
+    // taps on one selection both passed it and wrote two rows, which redraw
+    // as nested <mark>s whose colour depends on Postgres return order.
+    // The unique index added by 20260906220000 makes the second one a
+    // recolour instead of a duplicate, and instead of an error thrown at a
+    // student who only tapped twice.
+    .upsert({
       user_id: userId,
       question_id: questionId,
       target,
