@@ -312,6 +312,16 @@ export async function setTargetScore(targetScore: number | null): Promise<void> 
   if (targetScore !== null && (targetScore < 400 || targetScore > 1600)) {
     throw new Error("Target score must be between 400 and 1600.");
   }
+  // And it has to end in 0. Each SAT section is scored 200-800 in steps of ten,
+  // so a total that is not a multiple of ten is not a score that exists.
+  //
+  // Checked HERE as well as in the card, because this is a server action and
+  // therefore a public endpoint: the card's validation is what a student sees,
+  // this is what is actually true. 1523 reached the database through the gap
+  // between the two.
+  if (targetScore !== null && targetScore % 10 !== 0) {
+    throw new Error("Target score must be a multiple of 10.");
+  }
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase

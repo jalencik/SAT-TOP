@@ -50,6 +50,18 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
       setError("Enter a score between 400 and 1600.");
       return;
     }
+    // A REAL SAT TOTAL ALWAYS ENDS IN 0.
+    //
+    // Each section is scored 200-800 in steps of 10, so the total is a
+    // multiple of 10 by construction - there is no such score as 1523. The
+    // step={10} attribute below was supposed to say this and cannot: the form
+    // is noValidate (see the comment above), which switches off every native
+    // constraint, so step has been decorative and 1523 saved happily. Measured
+    // on the owner's own account.
+    if (parsed % 10 !== 0) {
+      setError("SAT scores go up in tens - try 1520 or 1530.");
+      return;
+    }
     setError(null);
     setSaving(true);
     try {

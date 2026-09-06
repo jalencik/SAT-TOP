@@ -289,3 +289,97 @@ describe("the add-a-word sheet cannot close itself over a new word", () => {
     assert.match(modal, /onClose: closeAndReset/);
   });
 });
+
+describe("the Vocab bank stops depending on a 20-second third party", () => {
+  // WHAT THE OWNER SAW: "The dictionary service is not responding right now"
+  // for the word "Hi", on production, on a good connection.
+  //
+  // dictionaryapi.dev was not down - it is degraded, unevenly. Four
+  // consecutive live lookups on 2026-09-06:
+  //
+  //   ephemeral   HTTP 200   0.57s
+  //   hi          HTTP 200  20.21s
+  //   ubiquitous  HTTP 200  20.31s
+  //   candid      HTTP 522  20.26s     (Cloudflare: upstream timed out)
+  //
+  // The timeout was 4000ms, so three of those four failed.
+  const dictionary = stripComments(read("src/lib/dictionary.ts"));
+
+  test("a word is looked up once, for everybody, for ever", () => {
+    // SAT vocabulary is a bounded, heavily repeated set. One successful
+    // lookup of "ubiquitous" should serve every student who ever wants it.
+    assert.match(dictionary, /readCachedEntry/);
+    assert.match(dictionary, /writeCachedEntry/);
+    assert.match(dictionary, /from\("dictionary_entries"\)/);
+  });
+
+  test("the cache is consulted before the slow API, not after", () => {
+    const fn = dictionary.slice(dictionary.indexOf("export async function lookupWord"));
+    const cacheAt = fn.indexOf("readCachedEntry");
+    const fetchAt = fn.indexOf("await fetch(");
+    assert.ok(cacheAt !== -1 && fetchAt !== -1);
+    assert.ok(cacheAt < fetchAt, "asking ourselves has to come first, or it saves nobody any time");
+  });
+
+  test("a definite miss is remembered; a bad minute is not", () => {
+    // Caching 404 is what makes a misspelling instant instead of a 20-second
+    // failure every time. Caching a 5xx or a timeout would teach the app a lie
+    // about a word that does exist.
+    assert.match(dictionary, /if \(res\.status === 404\) \{\s*\n\s*await writeCachedEntry\(key, null\);/);
+    assert.match(dictionary, /if \(!res\.ok\) return \{ status: "error" \};/);
+    const fn = dictionary.slice(dictionary.indexOf("export async function lookupWord"));
+    assert.doesNotMatch(
+      fn.slice(fn.indexOf("catch")),
+      /writeCachedEntry/,
+      "a timeout must never be cached as a missing word"
+    );
+  });
+
+  test("neither half of the cache can break a lookup", () => {
+    // A cache that cannot be read must not stop a student; a cache that cannot
+    // be written must not throw away an answer already in hand.
+    const read_ = dictionary.slice(dictionary.indexOf("async function readCachedEntry"));
+    assert.match(read_.slice(0, 900), /catch \{\s*\n\s*return \{ hit: false \};/);
+    const write_ = dictionary.slice(dictionary.indexOf("async function writeCachedEntry"));
+    assert.match(write_.slice(0, 700), /catch \{/);
+  });
+
+  test("the timeout is no longer shorter than the service", () => {
+    assert.match(dictionary, /const TIMEOUT_MS = 12_000;/);
+  });
+});
+
+describe("a target score is a score that exists", () => {
+  // The owner's own account held 1523. Each SAT section is scored 200-800 in
+  // steps of ten, so a total is a multiple of ten by construction - 1523 is
+  // not a score. The input carries step={10} and it has never done anything:
+  // the form is noValidate, which switches off every native constraint.
+  const card = stripComments(read("src/components/app/TargetScoreCard.tsx"));
+  const profile = stripComments(read("src/lib/profile.ts"));
+  const migration = read("supabase/migrations/20260906280000_target_scores_end_in_zero.sql");
+
+  test("the card refuses it in words", () => {
+    assert.match(card, /parsed % 10 !== 0/);
+    assert.match(card, /SAT scores go up in tens/);
+  });
+
+  test("the server refuses it too", () => {
+    // setTargetScore is a server action and therefore a public endpoint: the
+    // card is what a student sees, this is what is actually true. 1523 got in
+    // through the gap between the two.
+    const fn = profile.slice(profile.indexOf("export async function setTargetScore"));
+    assert.match(fn.slice(0, 1200), /targetScore % 10 !== 0/);
+  });
+
+  test("and the database refuses it last", () => {
+    assert.match(migration, /profiles_target_score_step/);
+    assert.match(migration, /target_score % 10 = 0/);
+  });
+
+  test("the two real students' scores were rounded, not wiped", () => {
+    // They picked a goal. The nearest real score is what they meant; deleting
+    // it would silently throw away something they set on purpose.
+    assert.match(migration, /round\(target_score \/ 10\.0\) \* 10/);
+    assert.doesNotMatch(migration, /set target_score = null/);
+  });
+});
