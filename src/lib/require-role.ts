@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { AdminRefusal } from "@/lib/admin-result";
 import type { Role } from "@/lib/roles";
 
 // Split out of roles.ts so that file can stay import-safe for client
@@ -25,6 +26,18 @@ export async function requireRole(allowed: Role[]): Promise<{ userId: string; ro
   const { data, error } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
   if (error) throw error;
   const role = data?.role as Role | undefined;
-  if (!role || !allowed.includes(role)) throw new Error("Access denied");
+  // An AdminRefusal, not a plain Error, and the distinction matters now that
+  // runAdminAction sorts the two. A wrong role reaching an admin action is the
+  // authorization working exactly as designed - it is the single most likely
+  // refusal a mentor will ever hit - and classifying it as "unexpected" told
+  // them "Something went wrong on our side... send a bug report" for a
+  // correct, benign decision. That teaches staff to file bug reports about
+  // working access control.
+  //
+  // The message says nothing about who they are or what exists: not which role
+  // is required, not whether the thing they aimed at is even there.
+  if (!role || !allowed.includes(role)) {
+    throw new AdminRefusal("You do not have permission to do that.");
+  }
   return { userId, role };
 }

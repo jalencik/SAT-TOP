@@ -226,6 +226,15 @@ export async function getUserCheckpoints(): Promise<CheckpointRow[]> {
       .select("id, section, created_at, questions_answered, correct_count, domain_breakdown")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
+      // The tiebreak is not optional. OFFSET paging over an order that is not
+      // fully unique has no defined row order in Postgres: two checkpoints
+      // written in the same instant can straddle a page boundary, and then the
+      // same row comes back on two pages while another never appears at all -
+      // which here would silently inflate or deflate overall accuracy and the
+      // domain breakdown. dashboard.ts and practice-session.ts both append a
+      // unique column to their paged reads for exactly this reason; this one
+      // was missed when it was converted to fetchAllRows.
+      .order("id")
       .range(from, to)
   );
   return rows.map((row) => ({

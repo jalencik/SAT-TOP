@@ -188,3 +188,36 @@ describe("the whole admin panel speaks in sentences now, not just past papers", 
     assert.match(fn.slice(0, 1400), /This course already has a quiz\./);
   });
 });
+
+describe("a wrong role is a refusal, not a system failure", () => {
+  // REGRESSION from this session's own admin refactor, found by attacking it.
+  // requireRole threw a plain Error("Access denied"), which runAdminAction
+  // then sorted into the UNEXPECTED branch - so the single most likely refusal
+  // a mentor will ever hit told them "Something went wrong on our side... send
+  // a bug report" about access control that was working perfectly. That
+  // teaches staff to file bug reports about correct behaviour.
+  //
+  // The lib-level test above only checks the admin modules, so it could never
+  // have caught this: the throw is one file upstream, in the shared guard.
+  const guard = read("src/lib/require-role.ts");
+
+  test("the shared guard refuses in words the caller can show", () => {
+    assert.match(guard, /throw new AdminRefusal\(/);
+    assert.doesNotMatch(guard, /throw new Error\("Access denied"\)/);
+  });
+
+  test("and says nothing about who they are or what exists", () => {
+    // Not which role is required, not whether the target even exists. A
+    // refusal is not a place to describe the system.
+    assert.match(guard, /You do not have permission to do that\./);
+    assert.doesNotMatch(guard, /AdminRefusal\([^)]*\$\{/);
+  });
+
+  test("it is still a throw, so no call site can forget to check it", () => {
+    // Deliberately NOT converted to a return value. This guard runs deep
+    // inside helpers; making it returnable would mean every caller could
+    // ignore it, which is the one thing authorization must never allow.
+    assert.match(guard, /export async function requireRole/);
+    assert.doesNotMatch(guard, /return \{ ok: false/);
+  });
+});
