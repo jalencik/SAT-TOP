@@ -628,3 +628,46 @@ describe("the paper's question number and section boundary", () => {
     assert.match(runner, /If you finish before time is called, you may check your work on this section only\./);
   });
 });
+
+// "PRACTICE THIS SET AGAIN" SHOWED THE LAST QUESTION UNDER "QUESTION 1 OF N".
+//
+// goTo clears question/attempt/pendingChoice/sprValue/checked synchronously
+// before the new question's fetch lands, and its own comment says exactly why:
+// "the old stem, old picked choice and even a stale 'Correct'/'Not quite'
+// banner stay on screen under the new question number."
+//
+// handleRestart set the index back to 0 and cleared none of it. Question 1's
+// bundle was evicted from the cache when it was answered, so a real fetch runs
+// - up to the 15s load timeout - and for that whole window the header, the
+// progress dashes and the action bar read "1 of N" while the body still shows
+// the LAST question, with the student's pick highlighted, the answer revealed
+// and the green "Correct" banner up. On a set that yielded a single question,
+// currentId never changes and it never clears at all.
+describe("restarting a set does not leave the last question on screen", () => {
+  const screen = read("src/components/practice/QuestionScreen.tsx");
+
+  test("the two entry points share one clearing step", () => {
+    // Extracted rather than copied: the bug was that goTo had the clearing and
+    // handleRestart did not, so duplicating it is how this comes back.
+    assert.match(
+      screen,
+      /function clearQuestionView\(\)/,
+      "there is no shared clearing step",
+    );
+    const restart = screen.slice(screen.indexOf("function handleRestart"));
+    assert.match(
+      restart.slice(0, 1200),
+      /clearQuestionView\(\)/,
+      "handleRestart still leaves the previous question rendered",
+    );
+    const goTo = screen.slice(screen.indexOf("function goTo("));
+    assert.match(goTo.slice(0, 2500), /clearQuestionView\(\)/, "goTo no longer clears");
+  });
+
+  test("restarting does not re-record the run it just finished", () => {
+    // handleRestart must not flush: the run is over and already recorded.
+    const restart = screen.slice(screen.indexOf("function handleRestart"));
+    const body = restart.slice(0, restart.indexOf("\n  }\n"));
+    assert.doesNotMatch(body, /flushPendingAnswer/, "a restart must not submit anything");
+  });
+});

@@ -958,6 +958,24 @@ export function QuestionScreen({
     setChecked(true);
   }
 
+  // Everything the body of the screen is showing about the CURRENT question,
+  // dropped in one synchronous step.
+  //
+  // Extracted because goTo had it and handleRestart did not, which is the
+  // whole bug: "Practice this set again" set the index back to 0 and left the
+  // last question rendered - stem, pick, revealed answer and green banner -
+  // underneath a header that already read "Question 1 of N", for as long as
+  // question 1's refetch took. Copying the six lines into the second caller
+  // would have been the same mistake waiting to happen a third time.
+  function clearQuestionView() {
+    setQuestion(null);
+    setAttempt(null);
+    setPendingChoice(null);
+    setSprValue("");
+    setChecked(false);
+    setCommunityStats(null);
+  }
+
   function goTo(newIndex: number) {
     if (newIndex < 0 || newIndex >= questionIds.length) return;
     // Deliberately not awaited: navigation must not sit behind a round trip on
@@ -983,12 +1001,7 @@ export function QuestionScreen({
     // the same Loading state the very first question uses instead of showing
     // that mismatched frame. The effect below overwrites all of this the
     // moment its fetch lands.
-    setQuestion(null);
-    setAttempt(null);
-    setPendingChoice(null);
-    setSprValue("");
-    setChecked(false);
-    setCommunityStats(null);
+    clearQuestionView();
     // Best-effort position sync - see advanceSessionIndex's own comment for
     // why this does not block navigation on the round trip.
     if (session?.id) void advanceSessionIndex(session.id, session.section, newIndex);
@@ -1075,6 +1088,9 @@ export function QuestionScreen({
     setIndex(0);
     clock.resetQuestion();
     setWrongChoices([]);
+    // Deliberately no flush here: the run is finished and already recorded.
+    clearQuestionView();
+    setExplanationExpanded(false);
   }
 
   // ONE bookmark, not two.
