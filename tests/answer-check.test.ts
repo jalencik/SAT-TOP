@@ -1,6 +1,10 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { isAnswerCorrect } from "@/lib/answer-check";
+
+const ROOT = path.resolve(__dirname, "..");
 
 // isAnswerCorrect is the ONE function that decides whether a student is right,
 // for practice, mock exams and past papers alike. These tests pin the rules
@@ -190,5 +194,67 @@ describe("SPR: things that are not answers", () => {
   test("an unparseable stored answer falls back to exact text so nothing regresses", () => {
     assert.equal(isAnswerCorrect("spr", "see diagram", "see diagram"), true);
     assert.equal(isAnswerCorrect("spr", "5", "see diagram"), false);
+  });
+});
+
+// THE END-OF-SECTION SCORE HAS TO COUNT WHAT THE STUDENT ACTUALLY GOT RIGHT.
+//
+// Two fields had drifted apart. `isCorrect` means "checked, judged, and now
+// revealed" - handlePick deliberately stopped writing it, because writing it
+// turned the right option green and disclosed the answer before Check was
+// pressed, which is what the owner objected to: "why you are making first
+// question as inherent correct and showing me its explanation man, it should
+// be concealed."
+//
+// But the summary's raw score was still counting `isCorrect`, while its
+// "have you finished" test counted picks. So a student who answered all
+// eleven questions correctly and never pressed Check got a card reading
+// 0 / 11 with every tile drawn red - and after a reload, when the server's
+// own verdicts came back through initialAttempts, the very same screen read
+// 11 / 11. Same work, two opposite scores.
+//
+// The verdict was already in the browser: handlePick awaits the submit and
+// threw the result away. It is kept now in a field the reveal logic does not
+// read, so the score can be right without the answer being disclosed.
+describe("the past-paper section score matches the work", () => {
+  const src = readFileSync(
+    path.join(ROOT, "src/components/practice/PastPaperRunner.tsx"),
+    "utf8",
+  );
+
+  test("the score counts the server's verdict, not the reveal flag", () => {
+    assert.match(
+      src,
+      /const rawScore = questions\.filter\(\(q\) => states\[q\.id\]\?\.serverCorrect === true\)/,
+      "the raw score still counts isCorrect, which is only set when Check is pressed",
+    );
+  });
+
+  test("picking an answer records the verdict without revealing it", () => {
+    const pick = src.slice(src.indexOf("async function handlePick"));
+    const body = pick.slice(0, pick.indexOf("\n  }\n"));
+    assert.match(body, /serverCorrect/, "handlePick still discards the verdict it awaited");
+    // The whole point of the concealment fix: this must not come back.
+    assert.doesNotMatch(
+      body,
+      /isCorrect: (true|isCorrect)/,
+      "writing isCorrect on the pick reveals the answer before Check",
+    );
+  });
+
+  test("a resumed section seeds the verdict from the server", () => {
+    assert.match(
+      src,
+      /serverCorrect: a\?\.isCorrect \?\? null/,
+      "without this a resumed section scores zero until every question is re-checked",
+    );
+  });
+
+  test("the summary tiles agree with the score they sit under", () => {
+    assert.match(
+      src,
+      /const correct = states\[q\.id\]\?\.serverCorrect === true;/,
+      "the per-question tiles still read the reveal flag, so they contradict the total",
+    );
   });
 });

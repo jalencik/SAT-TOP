@@ -543,7 +543,12 @@ describe("in Past Papers, only Check reveals the answer", () => {
 
   test("Check is what sets it, for both outcomes", () => {
     const fn = runner.slice(runner.indexOf("async function handleCheck"));
-    assert.match(fn.slice(0, 2500), /updateState\(id, \{ isCorrect: true, checked: true \}\)/);
+    // Matched loosely on purpose: what must hold is that Check is the only
+    // place isCorrect is written for a multiple-choice question, not the exact
+    // shape of the object it is written in. serverCorrect now travels beside
+    // it, and pinning the literal made adding that field look like a
+    // regression.
+    assert.match(fn.slice(0, 2500), /updateState\(id, \{ isCorrect: true,[^}]*checked: true \}\)/);
     assert.match(fn.slice(0, 2500), /isCorrect: false,/);
   });
 });

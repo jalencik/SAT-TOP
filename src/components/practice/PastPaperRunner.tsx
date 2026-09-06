@@ -59,7 +59,19 @@ const NO_ANNOTATIONS: Annotation[] = [];
 
 type PerQuestionState = {
   selectedChoice: string | null;
+  // "Checked, judged, and now revealed". The `solved` flag is derived from it,
+  // so writing it discloses the answer - which is why handlePick must not.
   isCorrect: boolean | null;
+  // WHAT THE SERVER SAID, which is a different question from what the screen
+  // is allowed to show. The submit on every pick returns a verdict and this is
+  // where it is kept. Nothing in the reveal path reads it; only the
+  // end-of-section score and its tiles do, and by then the section is over.
+  //
+  // Without it the summary counted isCorrect while its own "finished?" test
+  // counted picks, so a student who answered all eleven correctly and never
+  // pressed Check saw 0 / 11 with every tile red - and 11 / 11 after a reload,
+  // once the server's verdicts came back through initialAttempts.
+  serverCorrect: boolean | null;
   checked: boolean;
   // Per question, not per screen: an entire group is on display at once here,
   // so a failure has to point at the question it belongs to.
@@ -168,6 +180,7 @@ export function PastPaperRunner({
       map[q.id] = {
         selectedChoice: solvedBefore ? a!.selectedChoice : null,
         isCorrect: a?.isCorrect ?? null,
+        serverCorrect: a?.isCorrect ?? null,
         checked: solvedBefore,
         saveFailed: false,
         wrongChoices: missedBefore ? [a!.selectedChoice as string] : [],
@@ -487,7 +500,11 @@ export function PastPaperRunner({
       // handleCheck already contained the correct branch for this and it was
       // effectively dead code for multiple choice. Judging now belongs there,
       // and only there.
-      await submitSequenced(id, label);
+      // Kept, not judged. serverCorrect feeds the end-of-section count only;
+      // isCorrect - the field that would turn the option green and reveal the
+      // rationale - is still written by handleCheck and nowhere else.
+      const { isCorrect: verdict } = await submitSequenced(id, label);
+      updateState(id, { serverCorrect: verdict });
     } catch {
       // CLAUDE.md rule 5: a student's answer goes to the server the moment it
       // is given. When it cannot, the screen must not pretend otherwise.
@@ -559,11 +576,12 @@ export function PastPaperRunner({
         // isCorrect is set HERE now, not on the pick. It is what `solved` is
         // derived from, so this is the single line that reveals the answer -
         // and it fires only when the student asked to be checked.
-        updateState(id, { isCorrect: true, checked: true });
+        updateState(id, { isCorrect: true, serverCorrect: true, checked: true });
       } else {
         const already = st.wrongChoices ?? [];
         updateState(id, {
           isCorrect: false,
+          serverCorrect: false,
           wrongChoices: already.includes(st.selectedChoice) ? already : [...already, st.selectedChoice],
           selectedChoice: null,
         });
@@ -583,13 +601,14 @@ export function PastPaperRunner({
         return;
       }
       if (isCorrect) {
-        updateState(id, { selectedChoice: draft, isCorrect, checked: true });
+        updateState(id, { selectedChoice: draft, isCorrect, serverCorrect: isCorrect, checked: true });
       } else {
         // A grid-in has no options to strike, so the miss is recorded and the
         // box stays open for another value.
         const already = st?.wrongChoices ?? [];
         updateState(id, {
           isCorrect,
+          serverCorrect: isCorrect,
           wrongChoices: already.includes(draft) ? already : [...already, draft],
         });
       }
@@ -689,6 +708,9 @@ export function PastPaperRunner({
       const already = st?.wrongChoices ?? [];
       updateState(questionId, {
         isCorrect,
+        // The section score reads this one. A grid-in typed and left without
+        // Check is still an answer the student gave, and it counted zero.
+        serverCorrect: isCorrect,
         saveFailed: false,
         // selectedChoice is written ONLY when the answer is right - which is
         // exactly what handleCheck's own wrong branch does, and for the same
@@ -783,7 +805,7 @@ export function PastPaperRunner({
   // a 2017-2020 paper PDF and CB's own answer-key source for it, not the
   // digital bank's metadata-rich pipeline. Showing a breakdown here would mean
   // inventing categories that do not exist in the source.
-  const rawScore = questions.filter((q) => states[q.id]?.isCorrect).length;
+  const rawScore = questions.filter((q) => states[q.id]?.serverCorrect === true).length;
 
   // A group with a passage gets the two panes; a math group has nothing to
   // put beside its questions and stays one column.
@@ -1175,7 +1197,7 @@ export function PastPaperRunner({
             style={{ animationDelay: "100ms" }}
           >
             {questions.map((q) => {
-              const correct = states[q.id]?.isCorrect === true;
+              const correct = states[q.id]?.serverCorrect === true;
               return (
                 <span
                   key={q.id}
