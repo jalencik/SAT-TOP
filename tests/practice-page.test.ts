@@ -311,7 +311,16 @@ describe("an answer survives tapping Next", () => {
       "gating the render on the current question hides every navigation-time failure"
     );
     assert.match(screen, /\{saveFailure && \(/);
-    assert.match(screen, /Question \$\{saveFailure\.number\}: that answer did not save/);
+    assert.match(screen, /Question \{saveFailure\.number\}: that answer did not save\./);
+  });
+
+  test("and the student can act on it in one tap", () => {
+    // Honest but unactionable is not good enough on a phone. The banner
+    // correctly stays on every question until the answer is actually given
+    // again - so without a way back to that question, it is a nag the student
+    // can only clear by hunting for it by hand.
+    assert.match(screen, /onClick=\{\(\) => goTo\(saveFailure\.number - 1\)\}/);
+    assert.match(screen, /Go to question \{saveFailure\.number\}/);
   });
 
   test("Past Papers flushes its grid-ins too", () => {

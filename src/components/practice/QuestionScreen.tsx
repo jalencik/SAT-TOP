@@ -1482,11 +1482,33 @@ export function QuestionScreen({
                 completely silent. Both are wrong. This says the true thing:
                 which answer was lost, and that it needs giving again. */}
             {saveFailure && (
-              <p role="alert" className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
-                {saveFailure.questionId === currentId
-                  ? "That answer did not save - check your connection and choose again."
-                  : `Question ${saveFailure.number}: that answer did not save. Go back to it and answer again.`}
-              </p>
+              <div
+                role="alert"
+                className="mt-5 flex flex-wrap items-center gap-3 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red"
+              >
+                {saveFailure.questionId === currentId ? (
+                  <span>That answer did not save - check your connection and choose again.</span>
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1">
+                      Question {saveFailure.number}: that answer did not save.
+                    </span>
+                    {/* A one-tap way to act on it. Without this the banner is
+                        a nag: it stays on every question for the rest of the
+                        session (correctly - the answer really is missing) and
+                        the only way to clear it is to find that question again
+                        by hand. Honest and unactionable is not good enough on
+                        a phone. */}
+                    <button
+                      type="button"
+                      onClick={() => goTo(saveFailure.number - 1)}
+                      className="min-h-11 shrink-0 rounded-[2px] border border-red px-3 text-xs text-red"
+                    >
+                      Go to question {saveFailure.number}
+                    </button>
+                  </>
+                )}
+              </div>
             )}
             {checked && (
               // flex-wrap, not a forced single row: on a narrow phone, status
