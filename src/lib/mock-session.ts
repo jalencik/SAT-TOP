@@ -658,6 +658,53 @@ async function readScoreInputs(
   return estimateScore(finished, responses, stats);
 }
 
+// THE CLOCK ONLY - what the once-a-minute drift poll actually needs.
+//
+// ExamScreen re-synchronises against the server every 60 seconds so a paused
+// laptop, a throttled background tab or a second tab cannot let the countdown
+// drift. It called getExamState to do it, which re-reads and re-serialises the
+// ENTIRE live module: 22-27 question rows with their passages and choices,
+// plus the saved answers, plus the module definitions.
+//
+// Over a 134-minute exam that is ~134 full copies of a module's HTML sent to a
+// phone on Uzbek mobile data, for a poll whose only consumers are the expiry,
+// the status and the strike count. Nothing in it was wrong; it was simply
+// paying for the whole state to learn three numbers.
+//
+// Deliberately still runs reconcile(): the poll is how a module that timed out
+// or struck out while the tab was backgrounded gets closed server-side, and
+// dropping that would turn a cost fix into a correctness bug.
+//
+// The caller compares status and currentModuleId against what it already has
+// and asks for the full state only when one of them has actually moved - so a
+// module advance or a submission in another tab still pulls the new questions,
+// and the other ~99% of polls cost three scalars.
+export type ExamClock = {
+  status: "in_progress" | "submitted" | "expired";
+  serverNowMs: number;
+  expiresAtMs: number | null;
+  // The live module's seq, which is how ExamState identifies it (ExamModule
+  // carries seq, not the row id). Null between modules and once finished.
+  currentModuleSeq: number | null;
+  strikeCount: number;
+};
+
+export async function getExamClock(sessionId: string): Promise<ExamClock> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const session = await reconcile(supabase, await readSession(supabase, sessionId, userId));
+  const modules = await readSessionModules(supabase, session.id);
+  const live = modules.find((m) => m.mock_module_id === session.current_module_id);
+  return {
+    status: session.status,
+    serverNowMs: Date.now(),
+    expiresAtMs: session.expires_at ? Date.parse(session.expires_at) : null,
+    currentModuleSeq: live?.seq ?? null,
+    strikeCount: live?.violation_count ?? 0,
+  };
+}
+
+
 export async function getExamState(sessionId: string): Promise<ExamState> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();

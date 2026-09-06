@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  getExamClock,
   getExamState,
   startCurrentModule,
   recordViolation,
@@ -296,9 +297,37 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
 
   // ------------------------------------------------------------ server calls
 
+  // Polls the CLOCK, not the whole exam.
+  //
+  // This used to call getExamState once a minute, which re-downloads the live
+  // module in full - 22-27 questions with their passages and choices, plus the
+  // saved answers - roughly 134 times over a 134-minute exam, on the mobile
+  // data this product is built around, to learn an expiry and a strike count.
+  //
+  // getExamClock returns three scalars. The full state is fetched only when one
+  // of the two things that changes it has actually moved: the session's status,
+  // or the current module. That covers every case the old code covered - a
+  // module advancing, a submission or a strike-out in another tab - because
+  // none of those can happen without one of those two fields changing.
   const resync = useCallback(() => {
-    getExamState(state.sessionId)
-      .then((fresh) => {
+    getExamClock(state.sessionId)
+      .then(async (clock) => {
+        const moved =
+          clock.status !== state.status ||
+          clock.currentModuleSeq !== (state.module?.seq ?? null);
+        // Cheap path: the exam is where we left it, so only the numbers move.
+        if (!moved) {
+          setState((prev) => ({
+            ...prev,
+            serverNowMs: clock.serverNowMs,
+            expiresAtMs: clock.expiresAtMs,
+          }));
+          setStrikeCount((current) => Math.max(current, clock.strikeCount));
+          if (clock.strikeCount >= STRIKE_LIMIT) setTerminated(true);
+          return;
+        }
+        // Something really changed - pull the questions that go with it.
+        const fresh = await getExamState(state.sessionId);
         setState(fresh);
         // Strikes reconcile here too, which is how a second tab's strike
         // reaches this one. Math.max, not assignment: violation_count only
@@ -314,7 +343,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         // Offline. The countdown keeps running from the last known anchor and
         // the next successful resync corrects any drift.
       });
-  }, [state.sessionId]);
+  }, [state.sessionId, state.status, state.module?.seq]);
 
   // Correct drift, and notice a module the server closed while we were away.
   // Stops once terminated: a strike-ended module has nothing left worth

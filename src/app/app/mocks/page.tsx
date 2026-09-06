@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { listMocks, startOrResumeSession } from "@/lib/mock-session";
 import { TimerIcon } from "@/components/app/icons";
@@ -129,6 +130,28 @@ export default async function MocksPage() {
                     className="flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
                   />
                 </form>
+                {/* THE RESULT OF A 2h14m EXAM HAD NO WAY BACK TO IT.
+                    ExamScreen's complete phase renders the estimated 400-1600
+                    score, both section estimates and the module breakdown -
+                    and the only control on that screen is "Back to mocks".
+                    Once pressed, the card offered a single button, "Take
+                    again", which calls openMock; startOrResumeSession finds no
+                    in_progress session, inserts a NEW one and redirects to it,
+                    so the student lands on a fresh exam at the start screen.
+                    Their score was still in the database and simply had no
+                    route in the UI - a student who sat a full mock could see
+                    their result exactly once, and only if they never left the
+                    page.
+                    No new read: listMocks already returns sessionId and
+                    sessionStatus, and ExamScreen renders that URL correctly. */}
+                {done && mock.sessionId && (
+                  <Link
+                    href={`/app/mocks/${mock.sessionId}`}
+                    className="mt-2 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:border-blue hover:text-text"
+                  >
+                    View results
+                  </Link>
+                )}
               </li>
             );
           })}

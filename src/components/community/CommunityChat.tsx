@@ -244,6 +244,12 @@ export function CommunityChat({
     const myIds = visible.filter((m) => m.isMine).map((m) => m.id);
     if (myIds.length === 0) return;
     const interval = setInterval(() => {
+      // Same gate as the message poll above, and it was missing here. A student
+      // who had posted once and left this tab open in the background paid 7.5
+      // requests a minute for as long as the tab lived, uploading every one of
+      // their own visible message ids each time - on the mobile data this
+      // product is built around.
+      if (document.visibilityState !== "visible") return;
       getReadCounts(myIds)
         .then((counts) => setLiveReadCounts((prev) => ({ ...prev, ...counts })))
         .catch(() => {});
