@@ -218,3 +218,51 @@ describe("every day a student practised is kept, not only the first and the last
     assert.match(sql, /not \(today = any \(new\.answered_days\)\)/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// TWO ACCURACY FIGURES THAT MEASURE DIFFERENT THINGS MUST NOT SHARE A NAME.
+//
+// The home screen's Accuracy tile counts EVERY answer, including practice from
+// Saved and Mistakes. The Performance page totals the checkpoints written when
+// a Question Bank session is finished - and Saved/Mistakes practice never
+// writes one. Both numbers are worth having and neither was wrong; what was
+// wrong was that both were called "accuracy" and the tile linked straight to
+// the other one. A student who tapped 78% could land on a different figure, or
+// - having only ever practised from Saved or Mistakes - on a screen saying
+// they had done nothing. The app disagreeing with itself about how a student
+// is doing is the kind of thing they stop trusting permanently.
+
+describe("the Performance screen says what it is measuring", () => {
+  const perfPage = stripComments(read("src/app/app/performance/page.tsx"));
+
+  test("its accuracy is scoped to sessions in the label itself", () => {
+    // Not in a tooltip, not in a paragraph further down - in the label a
+    // student reads at the same moment they read the number.
+    assert.match(perfPage, /label="Accuracy in sessions"/);
+    assert.doesNotMatch(perfPage, /label="Overall accuracy"/);
+  });
+
+  test('the domain breakdown no longer claims to be "all-time"', () => {
+    // It is built from checkpoints alone, so calling it all-time was a claim
+    // about data it does not contain.
+    assert.doesNotMatch(perfPage, /All-time, by domain/);
+    assert.match(perfPage, /By domain, across your sessions/);
+  });
+
+  test("the empty state explains why it can be empty while the tile is not", () => {
+    // The one sentence that stops the two screens simply contradicting each
+    // other for a student who practises from Saved or Mistakes.
+    assert.match(perfPage, /Saved or Mistakes does not create a session/);
+  });
+
+  test("checkpoints are paged, so old sessions are not silently dropped", () => {
+    // PostgREST caps an unbounded select at 1000 rows and reports no error.
+    // Ordered created_at DESC, the rows lost would be the OLDEST - so accuracy,
+    // questions reviewed and the whole domain breakdown would quietly start
+    // describing only recent history with nothing on screen saying so.
+    const perf = stripComments(read("src/lib/performance.ts"));
+    const fn = perf.slice(perf.indexOf("export async function getUserCheckpoints"));
+    assert.match(fn, /fetchAllRows/);
+    assert.match(fn, /\.range\(from, to\)/);
+  });
+});

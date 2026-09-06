@@ -154,6 +154,16 @@ export default async function PerformancePage() {
             Finish any session in the Question Bank - Quick (10), Standard (25), Deep (50) or Endless. Your
             score and topic breakdown are saved here automatically every time.
           </p>
+          {/* The line that stops this screen contradicting the home screen. A
+              student who has only practised from Saved or Mistakes has a real,
+              non-zero accuracy on the home tile, taps it, and arrives here to
+              be told there is nothing. Without this sentence the two screens
+              simply disagree and the student has to guess which is lying. */}
+          <p className="max-w-sm text-sm text-text-3">
+            Practice from Saved or Mistakes does not create a session, so it
+            counts towards your accuracy on the home screen but does not appear
+            here.
+          </p>
           <Link
             href="/app/question-bank"
             className="mt-2 flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
@@ -169,23 +179,38 @@ export default async function PerformancePage() {
               value={checkpoints.length.toLocaleString("en-US")}
               hint="Completed sessions"
             />
+            {/* "Overall accuracy" was the wrong name and it caused a real
+                contradiction. This number counts only the checkpoints below -
+                Question Bank sessions a student actually finished. The home
+                screen's Accuracy tile counts EVERY answer, including Saved
+                and Mistakes practice, which never writes a checkpoint. Two
+                different populations, both called "accuracy", one linking
+                straight to the other. A student who tapped 78%% and landed on
+                a different figure has no way to tell which one is true, and
+                "the app disagrees with itself about how I am doing" is the
+                kind of thing students stop trusting permanently.
+
+                Neither number changes here. What changes is that this one now
+                says what it is measuring. */}
             <StatCard
-              label="Overall accuracy"
+              label="Accuracy in sessions"
               value={`${overallAccuracy}%`}
-              hint={`${totalCorrect.toLocaleString("en-US")} of ${totalAnswered.toLocaleString("en-US")} correct`}
+              hint={`${totalCorrect.toLocaleString("en-US")} of ${totalAnswered.toLocaleString("en-US")} in finished sessions`}
             />
             <div className="col-span-2 sm:col-span-1">
               <StatCard
                 label="Questions reviewed"
                 value={totalAnswered.toLocaleString("en-US")}
-                hint="Across every checkpoint"
+                hint="In finished sessions"
               />
             </div>
           </div>
 
           {(Object.keys(mathBreakdown).length > 0 || Object.keys(rwBreakdown).length > 0) && (
             <div className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4" style={{ animationDelay: "60ms" }}>
-              <p className="text-sm font-medium text-text">All-time, by domain</p>
+              {/* Not "All-time": this is built from the checkpoints alone,
+                  so a student's Saved and Mistakes practice is not in it. */}
+              <p className="text-sm font-medium text-text">By domain, across your sessions</p>
               <div className="mt-3 grid gap-6 sm:grid-cols-2">
                 {Object.keys(mathBreakdown).length > 0 && (
                   <div className="flex flex-col gap-2">

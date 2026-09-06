@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import type { Section } from "@/lib/practice";
 
 // Backs the Performance sidebar section. The practice_checkpoints migration's
@@ -210,13 +211,24 @@ export type CheckpointRow = {
 export async function getUserCheckpoints(): Promise<CheckpointRow[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("practice_checkpoints")
-    .select("id, section, created_at, questions_answered, correct_count, domain_breakdown")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map((row) => ({
+  // Paged, not a bare select. PostgREST silently caps an unbounded select at
+  // 1000 rows and reports no error, and this table gains a row every time a
+  // student finishes a session - four a day through a nine-month prep season
+  // is past the cap. The ordering is created_at DESC, so the rows silently
+  // dropped would have been the OLDEST ones: overall accuracy, questions
+  // reviewed and the whole by-domain breakdown would quietly start describing
+  // only the recent part of a student's history, with nothing on screen
+  // saying so. Every other multi-row read in this app already pages for
+  // exactly this reason.
+  const rows = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("practice_checkpoints")
+      .select("id, section, created_at, questions_answered, correct_count, domain_breakdown")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .range(from, to)
+  );
+  return rows.map((row) => ({
     id: row.id as string,
     section: row.section as Section,
     createdAt: row.created_at as string,

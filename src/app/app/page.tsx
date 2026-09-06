@@ -277,14 +277,24 @@ export default async function AppHomePage({
         {/* A link now, not a bare <div>. It sat in a row of three tiles styled
             identically to Saved and Mistakes, so students tapped it and got
             nothing - not even a cursor change to warn them it was dead.
-            Performance is the honest destination: it breaks the same number
-            down by domain, which is the question a student actually has when
-            they look at one accuracy figure. Note the two numbers are not
-            computed the same way - this tile is every attempt, Performance
-            totals the checkpoints written at the end of each finished
-            session - so they can differ, and that is a data question to
-            settle in dashboard.ts/performance.ts, not a reason to leave the
-            tile unclickable. */}
+            Performance is the honest destination: it breaks accuracy down by
+            domain, which is the question a student actually has when they look
+            at one figure.
+
+            THE DATA QUESTION THAT COMMENT LEFT OPEN IS NOW SETTLED, and the
+            answer is that the two numbers are genuinely different measurements
+            and both are worth having. This tile counts EVERY answer, including
+            practice from Saved and Mistakes. Performance totals the
+            checkpoints written when a Question Bank session is finished, and
+            Saved/Mistakes practice never writes one.
+
+            Neither number moved. What was wrong was that both were called
+            "accuracy" and one linked to the other, so a student who tapped 78%
+            could land on a different figure - or, if they had only ever
+            practised from Saved or Mistakes, on an empty screen. Performance
+            now names its own scope ("Accuracy in sessions", "By domain, across
+            your sessions") and its empty state says in words why it can be
+            empty while this tile is not. */}
         <div className="animate-rise" style={{ animationDelay: "200ms" }}>
           <StatLink
             href="/app/performance"
