@@ -574,3 +574,51 @@ describe("switching subject in Past Papers costs two round trips, not four", () 
     assert.match(fn.slice(0, 2500), /fetchAllRows<\{ section_id: string \}>/);
   });
 });
+
+describe("the paper's question number and section boundary", () => {
+  const view = stripComments(read("src/components/practice/PaperSectionView.tsx"));
+  const runner = stripComments(read("src/components/practice/PastPaperRunner.tsx"));
+
+  test("the number box cannot shift the stem between 1, 9, 10 and 52", () => {
+    // The printed paper sets each question number in a filled box with a rule
+    // running to the column edge - that is what makes a page of questions
+    // scannable. The failure mode to design out is a box that grows with the
+    // digit count, because then the stem below slides sideways from question 9
+    // to question 10.
+    //
+    // min-w-8 reserves two digits' width and tabular-nums makes every digit
+    // the same width, so 1 and 52 occupy an identical box. shrink-0 stops the
+    // rule beside it squeezing the number.
+    // Anchored on the box's own class string, not on the first {q.position}
+    // in the file - that one belongs to questionRange further up, and slicing
+    // from it would test the wrong element entirely.
+    const box = view.match(/className="flex h-7 min-w-8[^"]*"/);
+    assert.ok(box, "the number box was not found");
+    assert.match(box[0], /min-w-8/);
+    assert.match(box[0], /tabular-nums/);
+    assert.match(box[0], /shrink-0/);
+  });
+
+  test("a rule runs from the number, as the booklet draws it", () => {
+    assert.match(view, /<span aria-hidden className="h-px min-w-4 flex-1 bg-divider" \/>/);
+  });
+
+  test("STOP appears only at the end of the section, never between passages", () => {
+    // Page 361 of the source shows passage 1 of the June 2017 Reading Test
+    // ending with CONTINUE, not STOP. A STOP after every passage would tell
+    // the student the test had ended five times.
+    assert.match(runner, /\{sectionPosition === sectionTotal \? \(/);
+    assert.match(runner, />STOP</);
+    assert.match(runner, /Do not turn to any other section\./);
+  });
+
+  test("every other passage ends with CONTINUE", () => {
+    const block = runner.slice(runner.indexOf("{sectionPosition === sectionTotal ?"));
+    assert.match(block.slice(0, 1200), /Continue &rarr;/);
+  });
+
+  test("the end-of-section words are the instruction, not reproduced page art", () => {
+    // Functional character without copying the printed rule work.
+    assert.match(runner, /If you finish before time is called, you may check your work on this section only\./);
+  });
+});

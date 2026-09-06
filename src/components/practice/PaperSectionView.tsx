@@ -131,10 +131,22 @@ export function PaperSectionView({
           {/* The number in a filled chip, the way the printed paper prints it
               at the head of each question - not "QUESTION 4 OF 10", which is
               pagination language for a screen that no longer paginates. */}
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 min-w-7 items-center justify-center rounded-[2px] bg-divider px-2 font-heading text-xs text-text">
+          <div className="flex items-center gap-3">
+            {/* THE NUMBER BOX AND THE RULE.
+                The printed paper sets each question number in a filled box and
+                runs a rule from it to the column edge, which is what makes a
+                page of questions scannable - the eye catches the boxes, not the
+                prose. Reproduced as a function, not as decoration: a filled
+                box, a hairline rule, nothing traced from the page itself.
+
+                tabular-nums and a min-width sized for two digits, so 1, 9, 10
+                and 52 all occupy the same box and the stem below never shifts
+                sideways between questions. That was the whole point of
+                checking 1 / 9 / 10 / 11 / 52 / 58. */}
+            <span className="flex h-7 min-w-8 shrink-0 items-center justify-center rounded-[2px] bg-text px-1.5 font-heading text-xs tabular-nums text-canvas">
               {q.position}
             </span>
+            <span aria-hidden className="h-px min-w-4 flex-1 bg-divider" />
             {q.solved ? (
               <span className="text-xs font-medium text-green">Correct</span>
             ) : q.gaveUp ? (

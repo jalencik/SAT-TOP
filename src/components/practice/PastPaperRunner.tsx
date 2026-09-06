@@ -1052,6 +1052,36 @@ export function PastPaperRunner({
         />
       </div>
 
+      {/* THE FOOT OF THE PRINTED PAGE.
+          The real booklet ends every passage with a CONTINUE arrow and the
+          final page of the section with STOP - see page 361 of the source,
+          where passage 1 of the June 2017 Reading Test carries CONTINUE at the
+          bottom right. That distinction is the whole point of the block: it
+          tells a student whether there is more of THIS test after this page.
+
+          So STOP appears only where the paper puts it - on the last passage of
+          the section, never between passages. A STOP after every passage would
+          say the test had ended five times.
+
+          Functional, not decorative: no border art, no reproduction of the
+          printed rule work. The words are the SAT's standard end-of-section
+          instruction, which is what makes the boundary unmistakable. */}
+      {sectionPosition === sectionTotal ? (
+        <div className="mt-6 border-t border-divider pt-6 text-center">
+          <p className="font-heading text-lg tracking-[0.2em] text-text">STOP</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-text-2">
+            If you finish before time is called, you may check your work on this section only.
+            Do not turn to any other section.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-6 flex justify-end border-t border-divider pt-4">
+          <span className="font-heading text-xs tracking-[0.18em] text-text-3 uppercase">
+            Continue &rarr;
+          </span>
+        </div>
+      )}
+
       {/* PASSAGE NAVIGATION, ALWAYS ON SCREEN.
           This was buried in the section-complete block, so it only appeared
           after all ten questions were answered. The owner hit exactly that:
