@@ -24,6 +24,12 @@ type Row = {
   rationale_html: string | null;
   choices: { label: string; html: string }[] | null;
   correct_answer: string | null;
+  // The passage. It was NOT in this type and NOT in the select below, so every
+  // check in this file was blind to it - including the base64 check, which
+  // scripts/verify-bank.ts had to be widened for exactly the same reason on
+  // the digital bank. A Reading passage is the largest field in the table and
+  // nothing had ever looked at one.
+  stimulus_html: string | null;
 };
 
 type Problem = { id: string; type: string; detail: string };
@@ -35,7 +41,7 @@ async function fetchAllRows(): Promise<Row[]> {
   for (;;) {
     const { data, error } = await supabase
       .from("past_paper_questions")
-      .select("id, section_id, position, stem_html, rationale_html, choices, correct_answer")
+      .select("id, section_id, position, stem_html, rationale_html, choices, correct_answer, stimulus_html")
       .range(from, from + PAGE - 1)
       .order("id");
     if (error) throw error;
@@ -117,7 +123,12 @@ async function main() {
       problems.push({ id: row.id, type: "insufficient_choices", detail: `has ${row.choices.length} choices` });
     }
 
-    const fields = [row.stem_html, row.rationale_html, ...(row.choices?.map((c) => c.html) ?? [])];
+    const fields = [
+      row.stem_html,
+      row.rationale_html,
+      row.stimulus_html,
+      ...(row.choices?.map((c) => c.html) ?? []),
+    ];
     for (const f of fields) {
       if (f && DATA_URI_RE.test(f)) {
         problems.push({ id: row.id, type: "base64_image_in_db", detail: "found a base64 data URI - must be a Storage URL instead" });
@@ -131,7 +142,56 @@ async function main() {
     bySection.set(row.section_id, list);
   }
 
+  // LINE NUMBERS, which nothing had ever checked.
+  //
+  // A Reading question cites "line 67", and the student finds it by reading
+  // between the markers for 65 and 70. If a marker is missing the bracket
+  // silently doubles to ten lines; if the gutter header "Line" was transcribed
+  // as a marker, the word "Line" is rendered in the number column. Both had
+  // happened: an audit against the official PDF on 2026-09-06 found 5 missing
+  // markers and 52 stray "Line" markers across 9 of the 23 passages, and
+  // nothing in this repo could have caught either.
+  //
+  // WHAT THIS CANNOT CHECK, stated plainly so nobody mistakes a clean run for
+  // a guarantee: whether a marker sits on the RIGHT WORD. That needs the
+  // official PDF and a text layer, and 129 markers (the June and August 2017
+  // sittings) are scanned images with no text layer at all. The same audit
+  // found 19 markers on the wrong line; those were corrected by hand and this
+  // check would not have found them. It catches structure, not placement.
   for (const [sectionId, sectionRows] of bySection) {
+    const passage = sectionRows.find((r) => r.stimulus_html?.includes("line-num"))?.stimulus_html;
+    if (passage) {
+      const markers = [...passage.matchAll(/<span class="line-num">([^<]*)<\/span>/g)].map((m) => m[1]);
+      const stray = markers.filter((v) => !/^\d+$/.test(v));
+      if (stray.length > 0) {
+        problems.push({
+          id: sectionId,
+          type: "non_numeric_line_number",
+          detail: `line-num markers that are not numbers: ${[...new Set(stray)].join(", ")}`,
+        });
+      }
+      const numbers = markers.filter((v) => /^\d+$/.test(v)).map(Number);
+      if (numbers.length > 0) {
+        if (numbers[0] !== 5) {
+          problems.push({
+            id: sectionId,
+            type: "line_numbers_start_wrong",
+            detail: `first marker is ${numbers[0]}, expected 5`,
+          });
+        }
+        for (let i = 1; i < numbers.length; i++) {
+          if (numbers[i] - numbers[i - 1] !== 5) {
+            problems.push({
+              id: sectionId,
+              type: "line_numbers_not_contiguous",
+              detail: `jumps from ${numbers[i - 1]} to ${numbers[i]} - a marker is missing or duplicated`,
+            });
+            break;
+          }
+        }
+      }
+    }
+
     const positions = sectionRows.map((r) => r.position).sort((a, b) => a - b);
     for (let i = 0; i < positions.length; i++) {
       if (positions[i] !== i + 1) {
