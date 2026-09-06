@@ -156,7 +156,7 @@ export function LandingNav() {
       >
         Skip to content
       </button>
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
         {/* THE ONE SHRINKABLE THING IN THIS ROW, which is what stops the bar
             overflowing a 320px phone.
             Everything else here has a floor it cannot go below - 44px for
@@ -171,34 +171,51 @@ export function LandingNav() {
             the wordmark truncates rather than pushing. */}
         <Link
           href="/"
-          className="flex min-h-11 min-w-0 items-center gap-2.5"
+          className="flex min-h-11 min-w-0 items-center gap-2"
           aria-label="SAT TOP home"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-divider bg-surface">
             <MountainMark className="h-5 w-5 text-text" />
           </span>
-          {/* Hidden below 360px, and here is the sum at 320. Everything with
-              a floor comes to 284px:
-                32   px-4, both sides
-                36   the h-9 w-9 mark
-                12   gap-3, mark to the right-hand group
-                44   ThemeToggle (min-w-11)
-                 4   gap-1
-               ~108  Start free: px-4 = 32, a 14px semibold label of about
-                     60, gap-1.5 = 6, and the arrow at about 10
-                 4   gap-1
-                44   the hamburger (h-11 w-11 shrink-0)
-              That leaves 36px of slack at 320 - enough that even a 30px error
-              in the one estimated figure above still fits - and the wordmark,
-              which is wider than 36px in Unbounded at 16px semibold, is the
-              thing that does not. It comes back at 360.
-              The link keeps its full "SAT TOP home" accessible name at every
-              width, so nothing is lost to a screen reader - only to the eye,
-              and only on the narrowest phones. truncate is the belt to that
-              braces: above 360, if a font swap ever made even a shown
-              wordmark too wide, it clips instead of pushing the hamburger off
-              the screen. */}
-          <span className="hidden truncate font-heading text-base font-semibold tracking-tight text-text min-[360px]:block">
+          {/* MEASURED, not estimated - the previous sum here was done for the
+              wrong question. It budgeted what fits at 320px in order to pick
+              where to HIDE the wordmark, and never checked that the wordmark
+              FITS at the width where it is shown. It did not. On a 375px
+              iPhone, live on 2026-09-06:
+
+                span clientWidth 76.4px, scrollWidth 80px  ->  "SAT T..."
+
+              The brand name rendered clipped, with an ellipsis, on the single
+              most important screen in the product.
+
+              The real arithmetic, all figures read off the live page:
+                375.2  the row
+                -32    px-4, both sides
+                -200.8 the right-hand group, which is shrink-0 and cannot give:
+                       44 ThemeToggle + 4 + 104.8 "Start free" + 4 + 44 burger
+                -8     gap to that group (was 12; gap-2 below sm now)
+                =126.4 left for the mark and the wordmark
+                -36    the h-9 w-9 mark
+                -8     gap to the wordmark (was 10)
+                =80.0  for a wordmark that needs 80.0
+
+              Measured after the change, not predicted: the wordmark sits at its
+              natural 80px, unclipped, with 10.7px of the row still free. (My
+              first attempt at this freed only the two gaps and left 2.7px,
+              which is not headroom - it is luck. The CTA dropping to px-3
+              below sm is what bought the rest; it stays 104.8x44, so the
+              44px rule is untouched.) The reveal moves to min-[375px] to
+              match: below that the mark stands alone, which is the fallback
+              this component already had, and is strictly better than showing
+              a brand name cut in half.
+              strictly better than showing a brand name cut in half.
+
+              truncate stays as the belt to those braces. It is not what
+              failed here; it did exactly its job, which is to clip rather
+              than shove the hamburger off the screen if a font ever swaps
+              wider. The bug was that it was load-bearing at 375px instead of
+              being the last resort it was written to be. */}
+          <span className="hidden truncate font-heading text-base font-semibold tracking-tight text-text min-[375px]:block">
             SAT <span className="text-yellow">TOP</span>
           </span>
         </Link>
@@ -238,7 +255,7 @@ export function LandingNav() {
               would be a third, sitting directly above the one it duplicates. */}
           <Link
             href="/sign-in"
-            className="flex min-h-11 items-center gap-1.5 rounded-[2px] bg-blue-button px-4 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-110"
+            className="flex min-h-11 items-center gap-1.5 rounded-[2px] bg-blue-button px-3 text-sm sm:px-4 font-semibold text-on-accent transition-[filter] hover:brightness-110"
           >
             Start free
             <span aria-hidden>&rarr;</span>

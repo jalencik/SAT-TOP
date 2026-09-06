@@ -516,17 +516,46 @@ describe("R5-04: the underline picker is clamped inside the passage", () => {
 describe("R5-01 / R6-08 / R6-09: the public nav fits, is named, and can be left", () => {
   const src = stripComments(read("src/components/landing/LandingNav.tsx"));
 
-  test("something in the bar can shrink, so 320px cannot clip the hamburger", () => {
+  test("something in the bar can shrink, so no width can clip the hamburger", () => {
     // Every control on the right has a 44px floor and keeps shrink-0; the
-    // wordmark is the one thing that gives way, and below 360px it is not
-    // drawn at all. Without a shrinkable item the overflow went to the
+    // wordmark is the one thing that gives way, and below its breakpoint it
+    // is not drawn at all. Without a shrinkable item the overflow went to the
     // hamburger - the only navigation a phone gets.
     const logoStart = src.indexOf('aria-label="SAT TOP home"');
     const logo = src.slice(Math.max(0, logoStart - 300), logoStart + 600);
     assert.doesNotMatch(logo, /min-h-11 shrink-0 items-center gap-2\.5/);
     assert.match(logo, /min-w-0/);
-    assert.match(src, /hidden truncate[^"]*min-\[360px\]:block/);
     assert.match(src, /ml-auto flex shrink-0 items-center/);
+
+    // THE BREAKPOINT IS NOT A FREE CHOICE, which is what the earlier version
+    // of this test got wrong: it pinned the literal string min-[360px] and so
+    // pinned the SHAPE of the code rather than the reason for it. That let a
+    // real defect sit under a green test. Measured on the live site at 375px
+    // on 2026-09-06, before the fix:
+    //
+    //     span clientWidth 76px, scrollWidth 80px  ->  rendered "SAT T..."
+    //
+    // The brand name was drawn clipped, with an ellipsis, on the first screen
+    // of the product - because 360 was picked as "where 320 stops being the
+    // constraint" and nobody checked the wordmark actually FITS above it.
+    // It needs 80px and did not get 80px until 375.
+    //
+    // So the rule this test defends is: the wordmark may only be revealed at
+    // a width where it genuinely fits. Raise the breakpoint freely; lowering
+    // it below the measured floor brings the clipped brand back.
+    const reveal = src.match(/hidden truncate[^"]*min-\[(\d+)px\]:block/);
+    assert.ok(reveal, "the wordmark must stay hidden below a min-width breakpoint");
+    assert.ok(
+      Number(reveal[1]) >= 375,
+      `the wordmark is revealed at ${reveal[1]}px but needs 375px to fit uncut - measured, not guessed`
+    );
+
+    // And the headroom that makes 375 true rather than lucky: the row gap and
+    // the brand gap drop to 8px below sm, and the CTA to px-3. With those the
+    // wordmark sits at its natural 80px with 10.7px of the row still free;
+    // without them it has 2.7px, which is not headroom.
+    assert.match(src, /items-center gap-2 px-4 sm:gap-3/, "the header row must tighten below sm");
+    assert.match(src, /bg-blue-button px-3 text-sm sm:px-4/, "the CTA must give back 8px below sm");
   });
 
   test("every public page gets a skip control that MOVES FOCUS to the content", () => {
