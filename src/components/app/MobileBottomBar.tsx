@@ -32,8 +32,8 @@ import { ThemeToggle } from "@/components/app/ThemeToggle";
 // opens titles itself "Question Bank" - so the phone was the only surface
 // using a name the destination never uses, and "Practice" is additionally the
 // sidebar's GROUP heading (the category that contains Question Bank, Mocks,
-// Past Papers and Vocab). A student who uses the app on both reads that as
-// two different features. tests/copy.test.ts compares the two files and fails
+// Past Papers and Vocabulary). A student who uses the app on both reads that
+// as two different features. tests/copy.test.ts compares the two files and fails
 // on any new divergence.
 //
 // "Question Bank" wraps to two lines in a 75px tab where every other label

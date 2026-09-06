@@ -31,8 +31,22 @@ export function FlashcardSession({ words }: { words: VocabularyWord[] }) {
 
   return (
     <div>
-      <p className="text-sm text-text-2">
+      {/* A live region, because nothing else tells a screen reader the card
+          changed. Previous/Next only swap the contents of the card below -
+          focus never moves, so the student pressed Next and heard "Next card,
+          button" and nothing more; the new word was silently on screen. This
+          paragraph is the one element that changes on every card, so making
+          it the announcement costs no extra markup.
+
+          The word itself is added sr-only rather than shown twice: the count
+          alone ("Card 3 of 12") says a card arrived without saying which one,
+          which is the half a blind student actually needs. Reading it here
+          also gives the front of the card away to nobody - the front IS the
+          word; the definition on the back is the part that must stay hidden
+          until they flip. */}
+      <p className="text-sm text-text-2" role="status" aria-live="polite">
         Card {index + 1} of {words.length}
+        <span className="sr-only">: {word.word}</span>
       </p>
 
       {/* keyed by word id so flip state resets cleanly on a new card */}

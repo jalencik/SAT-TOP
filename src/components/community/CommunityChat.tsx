@@ -15,7 +15,6 @@ import {
   type ReadReceipt,
 } from "@/lib/community";
 import { COMMUNITY_BLOCKED_MESSAGE, COMMUNITY_MAX_MESSAGE_LENGTH } from "@/lib/community-constants";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
@@ -46,6 +45,16 @@ const PULL_JITTER_MS = 800;
 // slowly and more spread out, because nothing about them is urgent.
 const REFRESH_DEBOUNCE_MS = 1500;
 const REFRESH_JITTER_MS = 2000;
+// How often an open, FOREGROUND Community tab asks for messages newer than
+// the ones it is already showing. Ten seconds reads as live in a chat while
+// costing a student on mobile data six small reads a minute; the debounce and
+// jitter on pullNew spread those across the room instead of stacking them all
+// on the same tick.
+const POLL_INTERVAL_MS = 10_000;
+// Every sixth tick (~1 minute) takes the full refresh instead. It is the only
+// thing that can notice a message deleted, or an author blocked, AFTER it was
+// already drawn on screen.
+const FULL_REFRESH_EVERY_TICKS = 6;
 const EPOCH = "1970-01-01T00:00:00.000Z";
 
 // The server page's list plus whatever Realtime has pulled since, deduplicated
@@ -152,27 +161,61 @@ export function CommunityChat({
     );
   }, [router]);
 
-  // Realtime: someone else's new message, or a soft-delete, shows up without
-  // a manual refresh. If NEXT_PUBLIC_SUPABASE_ANON_KEY isn't set yet,
-  // createBrowserSupabaseClient() returns null and this quietly no-ops -
-  // the page still works via each send's own router.refresh(), it just
-  // will not push OTHER people's messages live until the key is added.
+  // LIVE UPDATES: a poll, because there is no browser Supabase client any more.
+  //
+  // This used to be a Realtime subscription on community_messages. That
+  // subscription needed a select policy granting `anon`, and the anon key is
+  // inlined into the JavaScript every visitor downloads - so the price of live
+  // chat was a room of 13-to-18-year-olds being readable by anyone who opened
+  // the bundle. Migration 20260906190000 drops that policy, and
+  // src/lib/supabase/browser.ts explains the whole decision.
+  //
+  // The events are therefore gone and the same two handlers run on a timer.
+  // pullNew keeps its own debounce and jitter, which matter MORE now than they
+  // did under Realtime: every tab in the room would otherwise tick on whatever
+  // second it happened to mount on.
+  //
+  // Gated on visibility rather than left free-running. These students are on
+  // phones on mobile data, and a Community tab forgotten in a background
+  // browser must not spend it. Returning to the tab pulls straight away
+  // instead of waiting out the rest of the interval.
+  //
+  // The callbacks live in refs so the interval is created ONCE. Depending on
+  // [pullNew, debouncedRefresh] would tear down and restart the timer every
+  // time the message list changed, which in a busy room means the poll keeps
+  // being reset and effectively never fires.
+  const pullRef = useRef(pullNew);
+  const refreshRef = useRef(debouncedRefresh);
   useEffect(() => {
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase) return;
+    pullRef.current = pullNew;
+    refreshRef.current = debouncedRefresh;
+  }, [pullNew, debouncedRefresh]);
 
-    const channel = supabase
-      .channel("community_messages_changes")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "community_messages" }, pullNew)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "community_messages" }, debouncedRefresh)
-      .subscribe();
+  useEffect(() => {
+    let ticks = 0;
+    const interval = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      ticks += 1;
+      // New messages are the common case and cost one small indexed read of
+      // the rows after the cursor. Soft-deletes and blocks change rows that
+      // are ALREADY on screen, which no "since" read can ever return, so those
+      // need the full refresh - just rarely, because they are rare.
+      if (ticks % FULL_REFRESH_EVERY_TICKS === 0) refreshRef.current();
+      else pullRef.current();
+    }, POLL_INTERVAL_MS);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") pullRef.current();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
       if (pullTimerRef.current) clearTimeout(pullTimerRef.current);
-      supabase.removeChannel(channel);
     };
-  }, [pullNew, debouncedRefresh]);
+  }, []);
 
   // Mark-as-read: batched into one call, never one request per message.
   // Runs on mount, again whenever the visible list changes (new messages via

@@ -173,10 +173,24 @@ export default async function PracticePage({
   // How big the unseen pool was, and whether the draw had to reuse answered
   // questions, are facts about the DRAW - not about this render. They are read
   // off the row rather than recomputed, which is what stops resolveFilteredPool
-  // from running on every Next/Previous tap: it pages the whole questions table
-  // for the section plus the student's entire attempt history, and every server
-  // action revalidates this route. That was the multi-second wait between
-  // questions.
+  // from running on every render of this route: it pages the whole questions
+  // table for the section plus the student's entire attempt history. That was
+  // the multi-second wait between questions.
+  //
+  // "Every server action revalidates this route" is what this comment used to
+  // say, and on Next 16.3 that is no longer true - which matters, because it is
+  // the sentence that makes a reader think each Next/Previous tap re-runs
+  // everything on this page. It does not: action-handler.js computes
+  // `skipPageRendering = workStore.pathWasRevalidated === undefined ||
+  // ActionDidNotRevalidate || actionWasForwarded`, and none of the actions
+  // QuestionScreen fires while a student answers - submitAnswer,
+  // advanceSessionIndex, toggleSessionEliminated, getQuestionBundle - revalidate
+  // a path, so the page component is not re-rendered for them at all. (The
+  // exception is quickAddWord behind "Add to vocab", which does revalidate, and
+  // that is exactly why the reads on this route still have to be cheap.) The
+  // renders that do happen are Start, resume, and refresh - see the same
+  // reasoning written out where this route decides a stale sid is not a request
+  // for a new run.
   //
   // It also fixes the number itself. SessionSummary subtracts the questions
   // answered during the run from this value, because it assumes the value was
@@ -192,11 +206,11 @@ export default async function PracticePage({
       : // Size 1, because this branch wants the SIZE and throws the ids away.
         // It used to draw the entire matching pool to call .length on it, and
         // this is the path that runs on EVERY render of a session whose row
-        // predates the snapshot - and every server action revalidates this
-        // route, so those students were paying the full 2,355ms on every Next
-        // and Previous tap, not just on Start. Measured on the live database:
-        // 19 of 77 practice_sessions rows have a null pool_size and 2 of them
-        // are still active.
+        // predates the snapshot - so those students paid the full 2,355ms on
+        // each of them (Start, resume and refresh; see the note above on which
+        // renders actually happen). Measured on the live database: 19 of 77
+        // practice_sessions rows have a null pool_size and 2 of them are still
+        // active.
         await resolveFilteredPool(sec, session.filters, 1).then((resolved) => ({
           poolSize: resolved.poolSize,
           reusingAnswered: resolved.reusingAnswered,

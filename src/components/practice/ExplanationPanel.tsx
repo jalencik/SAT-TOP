@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { parseRationale } from "@/lib/rationale-parse";
 import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
 import { DifficultyChip } from "@/components/practice/QuestionChips";
@@ -21,6 +21,45 @@ import type { QuestionData } from "@/lib/practice-session";
 // replaces them."
 
 type Tab = "explanation" | "ask" | "info";
+
+// IS THIS PANEL AN OVERLAY RIGHT NOW, OR THE DOCKED SIDEBAR?
+//
+// It is the same component either way and the className below already knows
+// the answer in CSS: `expanded` gives it `fixed inset-0` up to `lg`, and
+// `lg:static` from 1024px up. Only the first of those is a modal. Docked, the
+// question is right beside it and still readable, still clickable, still
+// something a student must be able to Tab back to.
+//
+// The value has to be read in JS as well, because useDialog is not CSS: it
+// sets aria-modal (which HIDES the question from a screen reader), traps Tab
+// inside the panel and locks body scroll. Asking for that unconditionally
+// meant a desktop student could open the explanation and then not get back to
+// the question they were reading about with the keyboard at all.
+//
+// useSyncExternalStore, not an effect + setState, for the reason
+// FlashcardSession.tsx spells out for speech support: this boolean differs
+// between the server (which has no viewport, so mobile-first: overlay) and
+// the client, and the store form keeps the hydration render consistent with
+// the HTML the server sent instead of flashing through a wrong first paint.
+//
+// 64rem is Tailwind's own `lg`. If that breakpoint ever moves in globals.css
+// this string moves with it - they are one decision written twice, and the
+// className below is the other half.
+const DOCKED_QUERY = "(min-width: 64rem)";
+
+function subscribeToDocked(onChange: () => void) {
+  const query = window.matchMedia(DOCKED_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function isDocked() {
+  return window.matchMedia(DOCKED_QUERY).matches;
+}
+
+function useIsDocked(): boolean {
+  return useSyncExternalStore(subscribeToDocked, isDocked, () => false);
+}
 
 export function ExplanationPanel({
   question,
@@ -60,11 +99,22 @@ export function ExplanationPanel({
 
   // On a phone this panel becomes a full-screen sheet, so it needs the same
   // focus trap, Escape-to-close and body-scroll lock as every other overlay
-  // in the app (src/components/app/useDialog.ts). Docked on desktop it is a
-  // plain, always-visible sidebar next to the question, not a modal - dialog
-  // semantics only apply while `expanded` is actually acting as an overlay.
+  // in the app (src/components/app/useDialog.ts).
+  //
+  // From 1024px up it is NOT an overlay - it is a column docked beside the
+  // question, both on screen at once - so none of that applies. `expanded`
+  // alone used to be handed to useDialog, and on a desktop that made the
+  // docked sidebar a modal: aria-modal="true" hid the question from every
+  // screen reader, and the Tab trap meant a student could not get back to the
+  // question the explanation was about without reaching for the mouse.
+  //
+  // The hook is read on its own line, never inside the `&&`: short-circuiting
+  // it would skip the hook call on the renders where `expanded` is false,
+  // which is the classic conditional-hook bug.
+  const docked = useIsDocked();
+  const isOverlay = expanded && !docked;
   const { ref: dialogRef, dialogProps } = useDialog({
-    open: expanded,
+    open: isOverlay,
     onClose,
     labelledBy: "explanation-panel-title",
   });
@@ -72,7 +122,11 @@ export function ExplanationPanel({
   return (
     <div
       ref={dialogRef}
-      {...(expanded
+      // Dialog semantics only while it is genuinely covering the screen.
+      // Docked beside the question it is a complementary landmark, which is
+      // what it looks like and what it behaves like: reachable by Tab, and
+      // leavable by Tab.
+      {...(isOverlay
         ? dialogProps
         : { role: "complementary" as const, "aria-label": "Explanation" })}
       // z-[45] rather than z-40: MobileBottomBar's nav is also fixed at z-40

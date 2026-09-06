@@ -27,6 +27,7 @@ import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/An
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { useDialog } from "@/components/app/useDialog";
+import { lockAppChrome } from "@/components/app/AppShellClient";
 import { INTERRUPTION_GRACE_MS, STRIKE_LIMIT, createStrikeTracker } from "@/lib/strike-policy";
 import { ExamResults } from "@/components/mock/ExamResults";
 import {
@@ -46,6 +47,14 @@ import {
 // Covers the app shell with `fixed inset-0` on purpose: during a timed exam the
 // sidebar and the mobile tab bar are escape hatches and distractions, and on a
 // 375px phone the tab bar was eating 56px of the question.
+//
+// Covering them was only ever half of it, and the half a keyboard notices was
+// missing. `fixed inset-0` paints over the sidebar, the mobile tab bar and the
+// shell's skip link; it does not take them out of the tab order, so a student
+// working through a timed, three-strike exam could Tab out of the paper into
+// eleven navigation destinations they could not even see. lockAppChrome()
+// below marks all three inert for as long as this screen is mounted - see
+// AppShellClient.tsx, which owns the lock and explains the mechanism.
 //
 // The screen owns no truth. Time, whether a module is open, and what happens
 // when it closes are all decided in mock-session.ts on the server; this file
@@ -166,6 +175,15 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [noteFocus, setNoteFocus] = useState<{ id: string; nonce: number } | null>(null);
   const noteFocusNonceRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Confine the keyboard to the exam for as long as this screen exists. Empty
+  // dependency array on purpose: the lock is held across every phase this
+  // component renders - awaiting_start, live, review, complete, terminated -
+  // because all of them cover the viewport with `fixed inset-0` and none of
+  // them wants the sidebar behind them reachable by Tab. Released on unmount,
+  // which is the moment the student is routed off the exam and the app chrome
+  // is theirs again.
+  useEffect(() => lockAppChrome(), []);
   // Mandatory 3-strike focus mode (owner's explicit spec - not a toggle, not
   // negotiable). strikeCount is state purely so the warning overlay can show
   // "warning N of 2"; the decision itself lives in the tracker below, a plain
@@ -1341,7 +1359,15 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                     {index + 1} <span className="text-text-3">of</span> {questions.length}
                   </>
                 }
-                onOpenNavigator={() => setNavOpen(true)}
+                // A TOGGLE, not an opener. ExamActionBar puts
+                // aria-haspopup="dialog" and aria-expanded on this button, and
+                // aria-expanded is a promise that the same press closes what
+                // it opened. setNavOpen(true) meant pressing it a second time
+                // did nothing at all while the button still announced itself
+                // as expanded - so the one control that says "I close this"
+                // was the one control that could not. (QuestionScreen's copy
+                // of this bar has always toggled; the mock's did not.)
+                onOpenNavigator={() => setNavOpen((open) => !open)}
                 navigatorOpen={navOpen}
                 // explanationOpen is typed as required on ExamActionBar even
                 // though it only does anything inside the onToggleExplanation
@@ -1801,11 +1827,49 @@ function Navigator({
   onClose: () => void;
   onReview: () => void;
 }) {
+  // The opener in ExamActionBar has always carried aria-haspopup="dialog", and
+  // this was a bare <div>: no role, no accessible name, no aria-modal, and no
+  // Escape. A screen reader was told a dialog would open and then given an
+  // unnamed group of 27 buttons with the exam still fully readable behind it,
+  // and a keyboard student had no way out except finding the ✕ by Tab. Every
+  // other overlay in this product goes through useDialog (four in the app
+  // shell, two on this very screen) - this one was the odd one out.
+  //
+  // Same hook, so it gets the same four behaviours the others have: the role
+  // and aria-modal, focus moved in on open and back to the opener on close,
+  // Tab cycling inside the panel instead of escaping to the exam behind it,
+  // and Escape closing it.
+  //
+  // Picking a question from here does not leave focus on the opener, which is
+  // right: goTo closes this and changes the index in one commit, and the
+  // screen's own question-change effect then moves focus to the exam surface
+  // so the new question is announced. This hook's restore runs first (a
+  // child's effect cleanup precedes the parent's effects), so the surface
+  // wins, which is the outcome that reads the student the question they asked
+  // for.
+  const { ref: dialogRef, dialogProps } = useDialog({
+    open: true,
+    onClose,
+    labelledBy: "mock-navigator-title",
+  });
+
   return (
-    <div className="absolute inset-x-0 bottom-14 z-10 max-h-[60vh] overflow-y-auto border-t border-divider bg-surface p-4">
+    <div
+      ref={dialogRef}
+      {...dialogProps}
+      className="absolute inset-x-0 bottom-14 z-10 max-h-[60vh] overflow-y-auto border-t border-divider bg-surface p-4"
+    >
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm text-text">Go to question</p>
-        <button onClick={onClose} aria-label="Close" className="min-h-11 min-w-11 text-text-3">
+        <p id="mock-navigator-title" className="text-sm text-text">
+          Go to question
+        </p>
+        {/* "Close" alone named nothing in a screen reader's list of controls -
+            this screen can have four ✕ buttons alive at once. */}
+        <button
+          onClick={onClose}
+          aria-label="Close the question navigator"
+          className="min-h-11 min-w-11 text-text-3"
+        >
           ✕
         </button>
       </div>

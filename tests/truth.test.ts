@@ -1,0 +1,355 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import path from "node:path";
+import {
+  applyCourseSittings,
+  courseProgramDays,
+  resolveCourseSitting,
+  topMentorScore,
+  type Course,
+  type CoursesSection,
+  type ExamSitting,
+  type Teacher,
+} from "@/lib/site-content";
+
+// Claims the site makes about itself, pinned.
+//
+// Every rule below is a place where the words on a page can quietly stop
+// being true - not because anyone edited the words, but because the world
+// moved (a sitting passed, a teacher was added) or the code moved (a feature
+// was never built, or was built and the copy never caught up). A student who
+// catches the product lying about a small thing stops believing the big ones,
+// and the ~300 students being invited this week meet the homepage first.
+//
+// Two kinds of test live here:
+//
+//   1. Pure-function tests over the date/score logic that generates the
+//      claims. These run the real rule against real data, including one
+//      sweep across a year of "todays", because a claim that is true on the
+//      day it is written is exactly the kind that rots unnoticed.
+//   2. Cross-file rules: "this page may only say X while the code that
+//      implements X exists". Client components and page modules cannot be
+//      imported under `node --conditions=react-server`, so those assert
+//      against SOURCE TEXT - the same technique tests/copy.test.ts and
+//      tests/seo.test.ts use. They are anchored to the code they describe, so
+//      building the missing feature makes the assertion relax rather than
+//      fail.
+
+const ROOT = path.resolve(__dirname, "..");
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+
+// This codebase quotes old copy in comments while explaining why it changed,
+// so a comment saying "this used to promise X" would otherwise fail the test
+// that checks nothing promises X.
+const stripComments = (src: string) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+// The real sittings, as they stand in sat_exam_dates on 2026-09-06. The
+// August 22 row is deliberately included: it is the sitting the homepage was
+// selling a "60-Day SAT Preparation Program" for, fifteen days after it
+// happened.
+const SITTINGS: ExamSitting[] = [
+  { examDate: "2026-08-22", label: "August 22, 2026" },
+  { examDate: "2026-10-03", label: "October 3, 2026" },
+  { examDate: "2026-11-07", label: "November 7, 2026" },
+  { examDate: "2026-12-05", label: "December 5, 2026" },
+  { examDate: "2027-03-06", label: "March 6, 2027" },
+  { examDate: "2027-05-01", label: "May 1, 2027" },
+  { examDate: "2027-06-05", label: "June 5, 2027" },
+];
+
+const MONTH_NAMES =
+  /\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/;
+
+function dayKey(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function course(overrides: Partial<Course>): Course {
+  return {
+    id: "c",
+    title: "SAT Intensive",
+    subtitle: "",
+    summary: "",
+    badge: "",
+    highlights: [],
+    bestForLabel: "",
+    bestFor: [],
+    goal: "",
+    prices: [],
+    ...overrides,
+  };
+}
+
+describe("a course cohort never advertises a sitting it cannot serve", () => {
+  test("on 2026-09-06 the 60- and 90-day cohorts target sittings that are still far enough away", () => {
+    // Sept 6 + 60 days = Nov 5, so October 3 is too soon and November 7 is the
+    // first sitting a 60-day programme starting today can actually cover.
+    assert.equal(resolveCourseSitting(60, "2026-09-06", SITTINGS)?.label, "November 7, 2026");
+    // Sept 6 + 90 days = Dec 5 exactly - the boundary counts as servable.
+    assert.equal(resolveCourseSitting(90, "2026-09-06", SITTINGS)?.label, "December 5, 2026");
+  });
+
+  test("across a year of start dates, the target is never in the past and never too soon", () => {
+    const start = Date.UTC(2026, 8, 6);
+    for (let i = 0; i < 365; i++) {
+      const today = dayKey(start + i * 86_400_000);
+      for (const days of [30, 60, 90]) {
+        const hit = resolveCourseSitting(days, today, SITTINGS);
+        if (hit === null) continue; // no sitting far enough out; the copy drops the date
+        assert.ok(hit.examDate > today, `${today}: targeted a past sitting ${hit.examDate}`);
+        assert.ok(
+          hit.examDate >= dayKey(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000),
+          `${today}: ${days}-day programme targeted ${hit.examDate}, which is sooner than the programme is long`,
+        );
+      }
+    }
+  });
+
+  test("no sitting far enough away means no sitting is named", () => {
+    assert.equal(resolveCourseSitting(90, "2027-04-01", [{ examDate: "2027-05-01", label: "May 1, 2027" }]), null);
+  });
+
+  test("a course with no declared length is not date-targeted at all", () => {
+    assert.equal(resolveCourseSitting(0, "2026-09-06", SITTINGS), null);
+  });
+});
+
+describe("the programme length is read from the course, not guessed", () => {
+  test("an explicit programDays wins", () => {
+    assert.equal(courseProgramDays(course({ programDays: 45, subtitle: "60-Day Program" })), 45);
+  });
+
+  test("otherwise the length the subtitle itself states is used", () => {
+    assert.equal(courseProgramDays(course({ subtitle: "60-Day SAT Preparation Program" })), 60);
+    assert.equal(courseProgramDays(course({ subtitle: "90-day SAT preparation program" })), 90);
+  });
+
+  test("a course that states no length is not a dated cohort", () => {
+    assert.equal(courseProgramDays(course({ subtitle: "Build a Strong Foundation for SAT Success" })), 0);
+  });
+});
+
+describe("the courses section cannot serve a stale exam month", () => {
+  const section = (): CoursesSection => ({
+    eyebrow: "Courses",
+    heading: "Built around your exam date.",
+    items: [
+      course({
+        id: "pre-sat-math",
+        title: "Pre-SAT Math",
+        subtitle: "Build a Strong Foundation for SAT Success",
+        summary: "The perfect starting point for students who want to master SAT Math.",
+      }),
+      course({
+        id: "intensive-60",
+        title: "SAT Intensive",
+        subtitle: "60-Day SAT Preparation Program",
+        // Exactly what production was serving on 2026-09-06.
+        summary: "Designed for students aiming for the August SAT exam.",
+      }),
+    ],
+  });
+
+  test("the passed sitting is replaced by one the cohort can still reach", () => {
+    const out = applyCourseSittings(section(), "2026-09-06", SITTINGS);
+    const intensive = out.items.find((c) => c.id === "intensive-60")!;
+    assert.doesNotMatch(intensive.summary, /August/);
+    assert.match(intensive.summary, /November 7, 2026/);
+  });
+
+  test("a course with no programme length keeps the summary an admin wrote", () => {
+    const out = applyCourseSittings(section(), "2026-09-06", SITTINGS);
+    const pre = out.items.find((c) => c.id === "pre-sat-math")!;
+    assert.equal(pre.summary, "The perfect starting point for students who want to master SAT Math.");
+  });
+
+  test("across a year of page loads, no cohort ever names a sitting that has passed", () => {
+    const start = Date.UTC(2026, 8, 6);
+    for (let i = 0; i < 365; i++) {
+      const today = dayKey(start + i * 86_400_000);
+      const out = applyCourseSittings(section(), today, SITTINGS);
+      for (const item of out.items) {
+        for (const sitting of SITTINGS) {
+          if (sitting.examDate >= today) continue;
+          assert.ok(
+            !item.summary.includes(sitting.label),
+            `${today}: "${item.title}" still advertises ${sitting.label}`,
+          );
+        }
+      }
+    }
+  });
+
+  test("with no sittings available the copy drops the date instead of guessing one", () => {
+    const out = applyCourseSittings(section(), "2026-09-06", []);
+    const intensive = out.items.find((c) => c.id === "intensive-60")!;
+    assert.doesNotMatch(intensive.summary, MONTH_NAMES);
+    assert.doesNotMatch(intensive.summary, /\b20\d\d\b/);
+  });
+});
+
+describe("the mentor score the homepage claims is the one the teachers list proves", () => {
+  const teacher = (scoreLabel: string): Teacher => ({
+    id: scoreLabel,
+    name: "T",
+    role: "",
+    scoreLabel,
+    photoUrl: "",
+    blurb: "",
+    highlight: "",
+  });
+
+  test("the highest published total wins", () => {
+    // The live teachers row on 2026-09-06.
+    const live = ["SAT 1560", "SAT 1470", "SAT EBRW 710+", "SAT 1530"].map(teacher);
+    assert.equal(topMentorScore(live), 1560);
+  });
+
+  test("a section score is never mistaken for a total", () => {
+    assert.equal(topMentorScore([teacher("SAT EBRW 710+")]), null);
+    assert.equal(topMentorScore([teacher("SAT Math 800")]), null);
+  });
+
+  test("no published totals means no claim", () => {
+    assert.equal(topMentorScore([]), null);
+    assert.equal(topMentorScore([teacher("IELTS 7.5")]), null);
+  });
+});
+
+describe("the homepage claims only what the codebase actually does", () => {
+  const features = () => stripComments(read("src/components/landing/Features.tsx"));
+
+  test("no hard-typed mentor score anywhere in the hero", () => {
+    // The hero sold "mentors who scored 1500+" while the teachers list two
+    // sections below published a 1470 and an EBRW-only 710+. Any score printed
+    // on this page has to come from that list, so no SAT-shaped number may be
+    // typed into the file at all.
+    const hero = stripComments(read("src/components/landing/Hero.tsx"));
+    assert.doesNotMatch(hero, /\b1[0-6]\d0\+?\b/);
+  });
+
+  test("the features grid does not print a mentor score either", () => {
+    assert.doesNotMatch(features(), /\b1[0-6]\d0\+?\b/);
+  });
+
+  test("courses are not sold as matched to a student's weak points, because nothing matches them", () => {
+    // getCourses filters by subject and status and nothing else - there is no
+    // recommendation, no weakness input, no per-student ordering anywhere in
+    // the courses library. If that is ever built, this assertion is the one to
+    // relax.
+    const courses = stripComments(read("src/lib/courses.ts"));
+    assert.doesNotMatch(courses, /weak|recommend/i);
+    assert.doesNotMatch(features(), /weak\s*point|match your weak/i);
+  });
+
+  test("no post-mock feedback is promised while there is no post-mock review screen", () => {
+    // /app/mocks holds the list and [sessionId] and nothing else; a finished
+    // mock's answers stop in mock_answers (see tests/copy.test.ts).
+    const routes = readdirSync(path.join(ROOT, "src/app/app/mocks"));
+    assert.deepEqual(routes.filter((r) => /review|results?$/.test(r)), []);
+    assert.doesNotMatch(features(), /before the next mock|after (your|the) mock/i);
+  });
+
+  test("vocabulary is not sold against flashcards while flashcards are one of its tabs", () => {
+    const shell = read("src/app/app/vocabulary/layout.tsx");
+    assert.match(shell, /"Flashcards"/);
+    assert.doesNotMatch(features(), /flashcard\s*drudgery|not flashcards?/i);
+  });
+});
+
+describe("one name per thing", () => {
+  const NAV_ITEM = /\{\s*label:\s*"([^"]+)",\s*href:\s*"([^"]+)"/g;
+
+  function navLabel(file: string, href: string): string | undefined {
+    const src = stripComments(read(file));
+    for (const [, label, itemHref] of src.matchAll(NAV_ITEM)) {
+      if (itemHref === href) return label;
+    }
+    return undefined;
+  }
+
+  test("the vocabulary shell spells the section the same way both navigations do", () => {
+    // Both navs say "Vocabulary"; the shell's own first tab said "Vocab bank",
+    // so the section abbreviated itself the moment a student entered it.
+    const sidebar = navLabel("src/components/app/Sidebar.tsx", "/app/vocabulary");
+    const phone = navLabel("src/components/app/MobileBottomBar.tsx", "/app/vocabulary");
+    assert.equal(sidebar, phone);
+    assert.ok(sidebar, "neither navigation links /app/vocabulary any more");
+    const shell = stripComments(read("src/app/app/vocabulary/layout.tsx"));
+    const labels = [...shell.matchAll(/label:\s*"([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(labels.length >= 4, `expected the shell's tabs, found ${labels.length}`);
+    for (const label of labels) {
+      if (label === sidebar) continue;
+      assert.doesNotMatch(
+        label,
+        new RegExp(`\\b${sidebar!.slice(0, 5)}\\b`, "i"),
+        `tab "${label}" abbreviates "${sidebar}"`,
+      );
+    }
+  });
+});
+
+describe("timestamps are printed in the timezone the students live in", () => {
+  // Uzbekistan is UTC+5 with no DST; the server is UTC. A server-rendered
+  // "Today, 2:30 AM" for something answered at 7:30 in the morning is wrong
+  // for every student, and "Today"/"Yesterday" flips five hours early.
+  test("every formatter on the Performance screen is pinned to Asia/Tashkent", () => {
+    const src = stripComments(read("src/app/app/performance/page.tsx"));
+    // The zone may be written out or held in a named constant; if it is a
+    // constant, that constant has to BE Asia/Tashkent.
+    const named = /const (\w+) = "Asia\/Tashkent"/.exec(src)?.[1];
+    const zone = new RegExp(`timeZone:\\s*(?:"Asia/Tashkent"${named ? `|${named}\\b` : ""})`);
+    const formatters = [...src.matchAll(/new Intl\.DateTimeFormat\(([\s\S]*?)\)\s*\.format/g)];
+    assert.ok(formatters.length >= 2, `expected the checkpoint formatters, found ${formatters.length}`);
+    for (const [, args] of formatters) assert.match(args, zone);
+  });
+
+  test("its Today/Yesterday boundary is a calendar boundary, not a raw 24h span", () => {
+    // The old rule was Math.floor((Date.now() - date.getTime()) / 86_400_000),
+    // which measures elapsed hours: a checkpoint finished at 23:00 last night
+    // is 12 hours old at 11:00 today and was therefore labelled "Today".
+    const src = stripComments(read("src/app/app/performance/page.tsx"));
+    assert.doesNotMatch(src, /Date\.now\(\)\s*-\s*[\w.]+\.getTime\(\)/);
+  });
+});
+
+describe("the Performance screen names a session length once", () => {
+  test("Quick, Standard, Deep and Endless each appear exactly once", () => {
+    // The empty state used to list "10, 25, 50, or Endless" in one paragraph
+    // and "Quick, Standard, Deep, or Endless" in the next, two ways of naming
+    // the same four choices inside one 375px viewport.
+    const src = stripComments(read("src/app/app/performance/page.tsx"));
+    for (const name of ["Quick", "Standard", "Deep", "Endless"]) {
+      const hits = src.match(new RegExp(`\\b${name}\\b`, "g")) ?? [];
+      assert.equal(hits.length, 1, `"${name}" is printed ${hits.length} times`);
+    }
+  });
+
+  test("and uses the same names the session picker offers", () => {
+    const picker = read("src/components/practice/FilterTree.tsx");
+    const titles = [...picker.matchAll(/value:\s*"(?:10|25|50|endless)",\s*title:\s*"([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(titles, ["Quick", "Standard", "Deep", "Endless"]);
+    const src = stripComments(read("src/app/app/performance/page.tsx"));
+    for (const title of titles) assert.match(src, new RegExp(`\\b${title}\\b`));
+  });
+});
+
+describe("the mock exams keep one name across the data and the screens", () => {
+  test("the generator writes the title the mocks screen frames", () => {
+    // 20260906185000_rename_generated_mock_titles.sql settled this: a mock's
+    // TITLE is "Practice Test N" (College Board's own word for the artefact),
+    // and the app's word for the FEATURE is "mock", carried by the eyebrow
+    // directly above that title. The failure this guards is the old one - the
+    // script leaking its build-artefact word ("Generated Mock N") into a name
+    // 300 students read.
+    const script = read("scripts/generate-mock.ts");
+    const title = script.match(/const title = `([^`]+)`/)?.[1];
+    assert.ok(title, "generate-mock.ts no longer builds a title literal");
+    assert.doesNotMatch(title, /generated/i);
+    const page = read("src/app/app/mocks/page.tsx");
+    assert.ok(existsSync(path.join(ROOT, "src/app/app/mocks/page.tsx")));
+    assert.match(page, /Mock exam/i);
+  });
+});

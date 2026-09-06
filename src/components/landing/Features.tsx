@@ -26,9 +26,25 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
       status: "soon",
     },
     {
+      // This card used to promise two things that do not exist. "Courses that
+      // match your weak points": src/lib/courses.ts has getCourses (filter by
+      // subject and published status), getCourseById, getChaptersForCourse and
+      // getResourcesForCourse - no recommendation, no weakness input, no
+      // per-student ordering anywhere. "Find out what to fix before the next
+      // mock": there is no post-mock review screen at all - /app/mocks holds
+      // the list and [sessionId] and nothing else, a finished mock's answers
+      // stop in mock_answers, and ExamScreen's own "complete" branch tells the
+      // student the breakdown and explanations are still to come. Both are
+      // pinned in tests/truth.test.ts against the code that would have to
+      // exist first.
+      //
+      // What the courses actually are, and no more: video lessons split into
+      // chapters (getChaptersForCourse), one quiz per COURSE - not per chapter
+      // - from src/lib/course-quiz.ts, and downloadable resources
+      // (getResourcesForCourse).
       id: "courses",
-      title: "Courses and feedback",
-      body: "Study the courses that match your weak points, and find out what to fix before the next mock.",
+      title: "Courses at your own pace",
+      body: "Video lessons split into chapters, with a quiz and downloadable resources for each course.",
       status: "live",
     },
     {
@@ -38,15 +54,24 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
       status: "live",
     },
     {
+      // "not flashcard drudgery" sold the section by attacking the thing its
+      // OWN second tab does: /app/vocabulary is Word bank / Flashcards /
+      // Activate / My library. A student who took the promise at face value
+      // and then met a deck of flashcards has caught the site out over
+      // something it had no reason to lie about.
       id: "vocabulary",
       title: "Vocabulary, as a game",
-      body: "Lock in the words you keep tripping over through short interactive rounds, not flashcard drudgery.",
+      body: "Build a word list from the bank, drill it with flashcards, then prove you can use each word in context.",
       status: "live",
     },
     {
+      // No score here either. The Teachers section further down this page
+      // publishes each mentor's own score, and it did not support "1500+" as
+      // a blanket claim - see the note in Hero.tsx, which carried the same
+      // sentence twice over.
       id: "live-lessons",
       title: "Individual live lessons",
-      body: "Book one-to-one lessons and personal mentorship with mentors who scored 1500+ themselves.",
+      body: "Book one-to-one lessons and personal mentorship with the teachers whose scores are published on this page.",
       status: "live",
     },
   ],

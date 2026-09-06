@@ -77,6 +77,18 @@ export type Course = {
   bestFor: string[];
   goal: string;
   prices: CoursePrice[];
+  /**
+   * How many days the programme runs, for a cohort that is sold against a
+   * specific SAT sitting. 0 or absent means "not a dated cohort" - the summary
+   * is then whatever an admin typed and is left alone.
+   *
+   * Optional because src/components/admin/SiteContentEditor.tsx builds a blank
+   * Course literal when an admin adds a row, and that screen has no field for
+   * this yet. courseProgramDays() falls back to the length the SUBTITLE
+   * already states ("60-Day SAT Preparation Program"), so an admin-added
+   * cohort still gets a correct target sitting without one.
+   */
+  programDays?: number;
 };
 
 export type CoursesSection = {
@@ -85,41 +97,31 @@ export type CoursesSection = {
   items: Course[];
 };
 
-/**
- * "soon" marks a feature that is advertised but not built yet, so the card
- * carries a Coming soon pill instead of claiming it works. Only an exact
- * "soon" counts - anything unrecognised renders as live, which is the safe
- * direction to fail for a flag whose whole job is honesty.
- */
-export type FeatureStatus = "live" | "soon";
-
-export type Feature = {
-  id: string;
-  title: string;
-  body: string;
-  status: FeatureStatus;
-};
-
-export type FeaturesSection = {
-  eyebrow: string;
-  heading: string;
-  items: Feature[];
-};
-
+// THERE IS NO `features` SECTION HERE ANY MORE, on purpose.
+//
+// The feature grid is hardcoded in src/components/landing/Features.tsx -
+// "admins should not touch features section, features should stay inherent in
+// the website" (the owner's own words), so site-content-admin.ts has no
+// saveFeaturesSection and the admin screen has no editor for it. What was
+// left behind was a shape nobody rendered: this module still parsed a
+// `features` row, and the row in the database still carried the statuses from
+// before mocks and Desmos shipped - "Real exam-style mocks: soon", "Built-in
+// Desmos calculator: soon" - beside a claim about matching courses to a
+// student's weak points that was never built at all.
+//
+// Nothing served any of it, which is exactly the problem: the next person to
+// read that row has no way to tell it is dead, and "the database says the
+// mocks are coming soon" is a plausible thing to act on. The shape is gone
+// from here and the 20260906191000 migration deletes the row, so there is one
+// place to look for what the feature grid says, and it is the component.
 export type SiteContent = {
   teachers: TeachersSection;
   results: ResultsSection;
   courses: CoursesSection;
-  features: FeaturesSection;
 };
 
 export type SectionKey = keyof SiteContent;
-export const SECTION_KEYS: SectionKey[] = [
-  "teachers",
-  "results",
-  "courses",
-  "features",
-];
+export const SECTION_KEYS: SectionKey[] = ["teachers", "results", "courses"];
 
 // ---------------------------------------------------------------------------
 // Defaults - keep in sync with the migration seed.
@@ -348,48 +350,6 @@ export const DEFAULT_CONTENT: SiteContent = {
       },
     ],
   },
-  features: {
-    eyebrow: "Features",
-    heading: "Everything the exam asks of you, in one place.",
-    items: [
-      {
-        id: "mocks",
-        title: "Real exam-style mocks",
-        body: "Practise in the same environment as the real exam, in a pixel-faithful test interface.",
-        status: "soon",
-      },
-      {
-        id: "study-plan",
-        title: "A study plan that adapts",
-        body: "Tell us your test date and your target, and get a day-by-day plan that changes as you improve.",
-        status: "soon",
-      },
-      {
-        id: "courses",
-        title: "Courses and feedback",
-        body: "Study the courses that match your weak points, and find out what to fix before the next mock.",
-        status: "live",
-      },
-      {
-        id: "calculator",
-        title: "Built-in Desmos calculator",
-        body: "The exact graphing calculator from test day, embedded in every math question.",
-        status: "soon",
-      },
-      {
-        id: "vocabulary",
-        title: "Vocabulary, as a game",
-        body: "Lock in the words you keep tripping over through short interactive rounds, not flashcard drudgery.",
-        status: "live",
-      },
-      {
-        id: "live-lessons",
-        title: "Individual live lessons",
-        body: "Book one-to-one lessons and personal mentorship with mentors who scored 1500+ themselves.",
-        status: "live",
-      },
-    ],
-  },
   courses: {
     eyebrow: "Courses",
     heading: "Built around your exam date.",
@@ -422,10 +382,16 @@ export const DEFAULT_CONTENT: SiteContent = {
         prices: [{ amount: 300000, note: "1 month" }],
       },
       {
-        id: "sat-august-intensive",
-        title: "SAT August Intensive",
+        // No month in the name, and no month in the summary. Both used to say
+        // "August", which stopped being true the moment the August 22 sitting
+        // happened - see applyCourseSittings for how the summary is generated
+        // now. The 20260906191000 migration carries the same change to the
+        // site_content row that overrides these defaults in production.
+        id: "sat-intensive-60-day",
+        title: "SAT Intensive — 2 Months",
         subtitle: "60-Day SAT Preparation Program",
-        summary: "Designed for students aiming for the August SAT exam.",
+        summary: "Designed for students preparing for their next SAT sitting.",
+        programDays: 60,
         badge: "",
         highlights: [
           "3 Math classes per week",
@@ -450,10 +416,11 @@ export const DEFAULT_CONTENT: SiteContent = {
         ],
       },
       {
-        id: "sat-september-intensive",
-        title: "SAT September Intensive",
+        id: "sat-intensive-90-day",
+        title: "SAT Intensive — 3 Months",
         subtitle: "90-Day SAT Preparation Program",
-        summary: "Perfect for students targeting the September SAT exam.",
+        summary: "Designed for students preparing for their next SAT sitting.",
+        programDays: 90,
         badge: "",
         highlights: [
           "3 Math classes per week",
@@ -618,6 +585,7 @@ function parseCourses(data: unknown): CoursesSection {
             }),
             [],
           ).filter((p) => p.amount > 0),
+          programDays: int(row.programDays, 0),
         };
       },
       fallback.items,
@@ -625,33 +593,137 @@ function parseCourses(data: unknown): CoursesSection {
   };
 }
 
-function parseFeatures(data: unknown): FeaturesSection {
-  const d = asObject(data);
-  const fallback = DEFAULT_CONTENT.features;
+// ---------------------------------------------------------------------------
+// Dated cohorts
+// ---------------------------------------------------------------------------
+
+/** One published SAT sitting, as sat_exam_dates holds it. */
+export type ExamSitting = { examDate: string; label: string };
+
+/** Uzbekistan is UTC+5 all year - no DST, so a fixed offset is exact. */
+const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+/** Today in Tashkent as a YYYY-MM-DD key, which is the shape sat_exam_dates uses. */
+export function tashkentToday(now: number = Date.now()): string {
+  return new Date(now + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function addDays(dayKey: string, days: number): string {
+  return new Date(Date.parse(`${dayKey}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * How long this cohort runs, in days.
+ *
+ * Explicit `programDays` first; otherwise the length the subtitle already
+ * states in words ("60-Day SAT Preparation Program"). Reading the subtitle is
+ * not a guess - it is the admin's own statement of the programme's length,
+ * and it means a cohort added through the admin screen, which has no
+ * programDays field, still targets the right sitting.
+ */
+export function courseProgramDays(course: Course): number {
+  if (typeof course.programDays === "number" && course.programDays > 0) {
+    return Math.round(course.programDays);
+  }
+  const stated = /(\d{1,3})\s*-?\s*day\b/i.exec(course.subtitle);
+  return stated ? Number(stated[1]) : 0;
+}
+
+/**
+ * The first sitting a cohort starting TODAY could actually prepare a student
+ * for: the earliest published date at least `programDays` away.
+ *
+ * Returns null when the course is not a dated cohort, or when no published
+ * sitting is far enough out. Null is the honest answer in both cases - the
+ * copy then drops the date rather than naming one it cannot serve, the same
+ * way getQuestionCount drops the bank size when it cannot be read.
+ */
+export function resolveCourseSitting(
+  programDays: number,
+  today: string,
+  sittings: ExamSitting[],
+): ExamSitting | null {
+  if (programDays <= 0) return null;
+  const earliest = addDays(today, programDays);
+  return (
+    [...sittings]
+      .sort((a, b) => a.examDate.localeCompare(b.examDate))
+      .find((s) => s.examDate >= earliest) ?? null
+  );
+}
+
+/**
+ * Rewrites the summary of every dated cohort against the real exam calendar.
+ *
+ * WHY THE SUMMARY IS GENERATED RATHER THAN EDITED. On 2026-09-06 this section
+ * was selling a "60-Day SAT Preparation Program... for the August SAT exam"
+ * and a 90-day one "targeting the September SAT exam". The August sitting had
+ * happened fifteen days earlier and there is no September sitting at all -
+ * two of the three paid offers on the highest-traffic public page could not be
+ * delivered as described. Nobody typed anything wrong; the copy simply
+ * outlived the date it named.
+ *
+ * A hand-typed exam month is a claim with an expiry date, so for a course that
+ * declares a programme length the summary is not an editable field any more:
+ * it is derived, on every render, from sat_exam_dates - the same table
+ * /sat-imtihon-sanalari renders. An admin who wants the summary back writes
+ * the course with no programme length in its subtitle and no programDays.
+ */
+export function applyCourseSittings(
+  section: CoursesSection,
+  today: string,
+  sittings: ExamSitting[],
+): CoursesSection {
   return {
-    eyebrow: str(d.eyebrow, fallback.eyebrow),
-    heading: str(d.heading, fallback.heading),
-    items: list(
-      d.items,
-      (row, i): Feature => {
-        const title = str(row.title, "");
-        return {
-          id: str(row.id, "") || slug(title, i, "feature"),
-          title,
-          body: str(row.body, ""),
-          status: row.status === "soon" ? "soon" : "live",
-        };
-      },
-      fallback.items,
-    ).filter((f) => f.title !== ""),
+    ...section,
+    items: section.items.map((course) => {
+      const days = courseProgramDays(course);
+      if (days <= 0) return course;
+      const sitting = resolveCourseSitting(days, today, sittings);
+      return {
+        ...course,
+        summary: sitting
+          ? `Designed for students aiming for the ${sitting.label} SAT exam.`
+          : "Designed for students preparing for their next SAT sitting.",
+      };
+    }),
   };
+}
+
+/**
+ * The highest SAT TOTAL any listed teacher has published, or null.
+ *
+ * The homepage sold "mentors who scored 1500+" while the Teachers section on
+ * the same page listed a 1470 and an EBRW-only 710+, so a visitor could
+ * disprove the claim by scrolling. Any score the page prints now comes from
+ * this list, which is the same data the Teachers section reads.
+ *
+ * A section score is never counted as a total: "SAT EBRW 710+" and "SAT Math
+ * 800" are both in the 400-1600 range a total lives in, and reading either as
+ * a total would invent a score nobody claimed. Labels naming a section are
+ * skipped outright rather than parsed more cleverly.
+ */
+const SECTION_SCORE = /\b(EBRW|Math|Maths|Reading|Writing|Verbal)\b/i;
+
+export function topMentorScore(teachers: Teacher[]): number | null {
+  let best: number | null = null;
+  for (const teacher of teachers) {
+    const label = teacher.scoreLabel;
+    if (!/\bSAT\b/i.test(label) || SECTION_SCORE.test(label)) continue;
+    for (const match of label.matchAll(/\d{3,4}/g)) {
+      const score = Number(match[0]);
+      // The Digital SAT total scale is 400-1600 and always a multiple of 10.
+      if (score < 400 || score > 1600 || score % 10 !== 0) continue;
+      if (best === null || score > best) best = score;
+    }
+  }
+  return best;
 }
 
 const PARSERS = {
   teachers: parseTeachers,
   results: parseResults,
   courses: parseCourses,
-  features: parseFeatures,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -665,22 +737,63 @@ const PARSERS = {
  */
 export async function getSiteContent(): Promise<SiteContent> {
   let rows: { section: string; data: unknown }[] = [];
+  // Published sittings, for the dated course cohorts. Read alongside the
+  // content rather than typed into them - see applyCourseSittings for why a
+  // month name in this copy is a claim with an expiry date. An unreachable
+  // table leaves this empty, and the cohorts then say "your next SAT sitting"
+  // with no date at all, which is wrong about nothing.
+  let sittings: ExamSitting[] = [];
+  const today = tashkentToday();
   try {
+    // createServerSupabaseClient throws when the env vars are missing, so it
+    // stays inside the try along with the queries - this function's contract
+    // is that it never throws.
     const supabase = createServerSupabaseClient();
-    // Bounded by SECTION_KEYS, so this can never approach Supabase's silent
-    // ~1000-row cut-off on an unbounded select.
-    const { data, error } = await supabase
-      .from("site_content")
-      .select("section, data")
-      .in("section", SECTION_KEYS);
-    if (error) throw error;
-    rows = data ?? [];
+    // Issued together, not one after the other. This is the landing page and
+    // the audience is on slow mobile connections; a second sequential round
+    // trip to Supabase is latency a student pays for before the page paints.
+    const [contentResult, calendarResult] = await Promise.all([
+      // Bounded by SECTION_KEYS, so this can never approach Supabase's silent
+      // ~1000-row cut-off on an unbounded select.
+      supabase.from("site_content").select("section, data").in("section", SECTION_KEYS),
+      // Only future sittings, and only confirmed ones: selling a cohort
+      // against a date College Board has not confirmed is the same failure in
+      // a slower form. Bounded by the calendar itself (7 rows today), so
+      // nowhere near that same cap.
+      supabase
+        .from("sat_exam_dates")
+        .select("exam_date, label")
+        .eq("is_confirmed", true)
+        .gte("exam_date", today)
+        .order("exam_date", { ascending: true }),
+    ]);
+    // The two failures are handled separately on purpose. An unreadable
+    // calendar only costs the cohorts their date; an unreadable content table
+    // degrades the whole page to the seeded defaults, which is the behaviour
+    // this module has always had.
+    if (calendarResult.error) {
+      console.error(
+        "[site-content] exam calendar unavailable, cohorts drop the date:",
+        calendarResult.error,
+      );
+    } else {
+      sittings = (calendarResult.data ?? []).map((d) => ({ examDate: d.exam_date, label: d.label }));
+    }
+    if (contentResult.error) throw contentResult.error;
+    rows = contentResult.data ?? [];
   } catch (error) {
     console.error("[site-content] falling back to seeded defaults:", error);
-    return DEFAULT_CONTENT;
+    return {
+      ...DEFAULT_CONTENT,
+      // Even the seeded defaults must not name a sitting they cannot serve.
+      courses: applyCourseSittings(DEFAULT_CONTENT.courses, today, sittings),
+    };
   }
 
   const bySection = new Map(rows.map((r) => [r.section, r.data]));
+  const courses = bySection.has("courses")
+    ? PARSERS.courses(bySection.get("courses"))
+    : DEFAULT_CONTENT.courses;
   return {
     teachers: bySection.has("teachers")
       ? PARSERS.teachers(bySection.get("teachers"))
@@ -688,12 +801,7 @@ export async function getSiteContent(): Promise<SiteContent> {
     results: bySection.has("results")
       ? PARSERS.results(bySection.get("results"))
       : DEFAULT_CONTENT.results,
-    courses: bySection.has("courses")
-      ? PARSERS.courses(bySection.get("courses"))
-      : DEFAULT_CONTENT.courses,
-    features: bySection.has("features")
-      ? PARSERS.features(bySection.get("features"))
-      : DEFAULT_CONTENT.features,
+    courses: applyCourseSittings(courses, today, sittings),
   };
 }
 
@@ -719,6 +827,32 @@ export async function getQuestionCount(): Promise<number | null> {
     return typeof count === "number" ? count : null;
   } catch (error) {
     console.error("[site-content] question count unavailable:", error);
+    return null;
+  }
+}
+
+/**
+ * The highest SAT total the published teachers list actually proves, or null.
+ *
+ * Its own read rather than a prop, for the same reason getQuestionCount above
+ * is: the Hero is the one section rendered before the page has resolved
+ * anything else, and a claim about mentor scores must come from the same row
+ * the Teachers section renders further down, not from a number typed into the
+ * component. One tiny row, on a page that is already reading three.
+ */
+export async function getTopMentorScore(): Promise<number | null> {
+  try {
+    const supabase = createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("site_content")
+      .select("data")
+      .eq("section", "teachers")
+      .maybeSingle();
+    if (error) throw error;
+    const section = data ? parseTeachers(data.data) : DEFAULT_CONTENT.teachers;
+    return topMentorScore(section.items);
+  } catch (error) {
+    console.error("[site-content] mentor scores unavailable:", error);
     return null;
   }
 }

@@ -24,14 +24,42 @@ function accuracyOf(correct: number, total: number): number {
   return total === 0 ? 0 : Math.round((correct / total) * 100);
 }
 
+// Every student on this product is in Uzbekistan, which is UTC+5 with no DST.
+// This page is server-rendered, and the server is UTC, so both formatters
+// below used to print the checkpoint five hours early: a session finished at
+// 01:00 Tashkent was labelled "Yesterday, 8:00 PM", and every session between
+// midnight and 05:00 was filed under the wrong day.
+//
+// The Today/Yesterday split had the same bug from the other side. Flooring
+// (now - then) / 86_400_000 measures a 24-HOUR SPAN, not a day boundary:
+// something finished at 23:00 last night is 12 hours old at 11:00 today, so
+// it read "Today". Both halves now agree on one definition of a day - the
+// Tashkent calendar day - so the label and the clock time can never disagree
+// about which day a checkpoint belongs to.
+const TASHKENT = "Asia/Tashkent";
+const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+/** The Tashkent calendar day an instant falls on, as a sortable YYYY-MM-DD key. */
+function tashkentDayKey(ms: number): string {
+  return new Date(ms + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 function formatWhen(iso: string): string {
   const date = new Date(iso);
-  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(date);
-  const days = Math.floor((Date.now() - date.getTime()) / 86_400_000);
-  if (days <= 0) return `Today, ${time}`;
+  const time = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TASHKENT,
+  }).format(date);
+  const then = tashkentDayKey(date.getTime());
+  const today = tashkentDayKey(Date.now());
+  if (then >= today) return `Today, ${time}`;
+  // Whole calendar days between the two keys, so a checkpoint from 23:00 last
+  // night is "Yesterday" at 00:30 as well as at 23:30.
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${then}T00:00:00Z`)) / 86_400_000);
   if (days === 1) return `Yesterday, ${time}`;
   if (days < 7) return `${days}d ago, ${time}`;
-  return `${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date)}, ${time}`;
+  return `${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TASHKENT }).format(date)}, ${time}`;
 }
 
 function mergeBreakdowns(rows: CheckpointRow[], section: Section): DomainBreakdown {
@@ -104,8 +132,16 @@ export default async function PerformancePage() {
       <div className="mt-2">
         <h1 className="font-heading text-2xl text-text">Performance</h1>
         <p className="mt-1 text-text-2">
+          {/* The four session lengths are named ONCE on this screen, in the
+              empty state below, using the words the session picker itself
+              offers (FilterTree's SESSION_LENGTHS). This line used to name
+              them too, by their question counts - "10, 25, 50, or Endless" -
+              so an empty Performance screen listed the same four choices
+              twice, two different ways, inside one 375px viewport, and a
+              student had to work out that "Deep" and "50" were the same
+              thing. */}
           {checkpoints.length === 0
-            ? "A checkpoint saves here every time you finish a Question Bank session - 10, 25, 50, or Endless."
+            ? "A checkpoint saves here every time you finish a Question Bank session."
             : "Every session you finish, saved permanently so you can see how you're trending."}
         </p>
       </div>
@@ -115,8 +151,8 @@ export default async function PerformancePage() {
           <PerformanceIcon className="text-blue" />
           <p className="text-text">No checkpoints yet</p>
           <p className="max-w-sm text-sm text-text-2">
-            Finish any session in the Question Bank - Quick, Standard, Deep, or Endless. Your score and topic
-            breakdown are saved here automatically every time.
+            Finish any session in the Question Bank - Quick (10), Standard (25), Deep (50) or Endless. Your
+            score and topic breakdown are saved here automatically every time.
           </p>
           <Link
             href="/app/question-bank"

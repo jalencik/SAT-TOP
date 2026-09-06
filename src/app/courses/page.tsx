@@ -151,7 +151,18 @@ function CourseCard({ course, index = 0 }: { course: Course; index?: number }) {
     >
       <CourseCover subject={course.subject} coverUrl={course.coverUrl} />
       <div className="flex flex-1 flex-col p-4">
-        <Link href={`/courses/${course.id}`} className="block text-base font-medium text-text">
+        {/* min-h-11, and it is the 44x44 rule rather than taste. This was
+            `block text-base`: a 16px line in a 24px line-box, so the course
+            title - the most obvious thing to tap on the card, and the one a
+            student aims for first - was a 24px-tall target at every width, 20
+            short of the minimum CLAUDE.md sets for every interactive element.
+            flex + items-center keeps the title optically where it was while
+            the hit area grows around it, and a two-line title simply makes
+            the box taller than the minimum. */}
+        <Link
+          href={`/courses/${course.id}`}
+          className="flex min-h-11 items-center text-base font-medium text-text"
+        >
           {course.title}
         </Link>
         <p className="mt-1 text-sm text-text-2">

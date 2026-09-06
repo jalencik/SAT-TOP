@@ -56,9 +56,13 @@ function buildGroups(opts: {
       items: [
         { label: "Saved", href: "/app/saved", icon: SavedIcon },
         { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
-        // Endless question-bank sessions checkpoint every 25 questions and
-        // save each one here - see practice_checkpoints and
-        // src/app/app/performance/page.tsx.
+        // EVERY question-bank session writes a checkpoint here when it
+        // finishes - Quick, Standard, Deep and Endless alike, each sized to
+        // however many questions that batch actually answered. This comment
+        // used to say Endless was the only one, which was true of an earlier
+        // version of QuestionScreen's handleAdvance and has not been since;
+        // the Performance screen's own header comment explains the change.
+        // See practice_checkpoints and src/app/app/performance/page.tsx.
         { label: "Performance", href: "/app/performance", icon: PerformanceIcon },
       ],
     },

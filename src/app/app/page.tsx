@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { syncCurrentProfile, listExamDates } from "@/lib/profile";
 import { getDashboardStats } from "@/lib/dashboard";
+import { getActiveSession } from "@/lib/practice-session";
 import { percentColor } from "@/lib/practice";
 import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { StreakCard } from "@/components/app/StreakCard";
@@ -75,6 +76,13 @@ export default async function AppHomePage({
     listExamDates(),
     searchParams,
   ]);
+  // The section this student last answered in, which is also the section the
+  // big CTA below offers. Reading the open run for THAT section (rather than
+  // for both) keeps this to one small indexed lookup on the busiest page in
+  // the app; a run left open in the other section is still offered by that
+  // section's own screen, which asks the same question there.
+  const resumeSection = stats.resumeSection ?? "rw";
+  const activeRun = await getActiveSession(resumeSection);
   const firstName = profile.name?.split(" ")[0];
   const hour = Number(
     new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Tashkent" }).format(new Date())
@@ -120,23 +128,73 @@ export default async function AppHomePage({
           answered on its own, and falls back to seen ones only when the filter
           is exhausted, so this link no longer has to work that out. It carries
           the default session length explicitly to keep the URL self-describing
-          when a student bookmarks or shares it. */}
+          when a student bookmarks or shares it.
+
+          AND IT IS NOT ALWAYS THE RIGHT LINK. This button said "Continue Math"
+          while pointing at a FRESH draw, and a fresh draw is the one thing that
+          destroys the run it claimed to continue: createPracticeSession retires
+          whatever was still active in that section before inserting the new row
+          (practice_sessions_one_active_idx allows exactly one). A student 18
+          questions into 25 who opened the dashboard for a second and pressed the
+          only obvious button lost the other seven, the clock and the cross-outs
+          - 17 rows on the live table were sitting in exactly that state when
+          this was written. So when there IS an open run, the button resumes it
+          by its own sid and says which question it lands on; drawing a new set
+          is still available, one tap away, and now says out loud what it costs.
+          getActiveSession is the one read that knows; see its comment for why
+          Start itself deliberately still means "begin a new run". */}
       {(() => {
-        const section = stats.resumeSection ?? "rw";
-        const href = `/app/question-bank/${section}/practice?len=25`;
+        const freshHref = `/app/question-bank/${resumeSection}/practice?len=25`;
+        if (activeRun) {
+          return (
+            <div className="mt-6 flex flex-col gap-2">
+              <Link
+                href={activeRun.href}
+                className="flex min-h-11 items-center justify-between gap-3 rounded-[2px] bg-blue-button px-5 py-3.5 text-on-accent hover:brightness-110"
+              >
+                <span className="flex flex-col">
+                  {/* Both numbers come straight off the row - current_index + 1
+                      and the length of question_ids - so this is the question
+                      the run genuinely reopens on, not an estimate. */}
+                  <span className="font-medium">
+                    Resume question {activeRun.position} of {activeRun.total}
+                  </span>
+                  <span className="text-xs opacity-80">
+                    {SECTION_LABEL[resumeSection]} · pick up where you stopped
+                  </span>
+                </span>
+                <span aria-hidden="true" className="shrink-0 text-lg">
+                  →
+                </span>
+              </Link>
+              <Link
+                href={freshHref}
+                className="flex min-h-11 items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface px-5 py-3 hover:border-blue"
+              >
+                <span className="flex flex-col">
+                  <span className="text-sm text-text">Start a new set instead</span>
+                  <span className="text-xs text-text-3">Ends the set above</span>
+                </span>
+                <span aria-hidden="true" className="shrink-0 text-text-3">
+                  →
+                </span>
+              </Link>
+            </div>
+          );
+        }
         return (
           <Link
-            href={href}
+            href={freshHref}
             className="mt-6 flex min-h-11 items-center justify-between gap-3 rounded-[2px] bg-blue-button px-5 py-3.5 text-on-accent hover:brightness-110"
           >
             <span className="flex flex-col">
               <span className="font-medium">
-                {stats.resumeSection ? `Continue ${SECTION_LABEL[section]}` : "Start practising"}
+                {stats.resumeSection ? `Continue ${SECTION_LABEL[resumeSection]}` : "Start practising"}
               </span>
               <span className="text-xs opacity-80">
                 {stats.resumeSection
                   ? "Next 25 questions you have not answered"
-                  : `${SECTION_LABEL[section]} first, the way the exam is sat`}
+                  : `${SECTION_LABEL[resumeSection]} first, the way the exam is sat`}
               </span>
             </span>
             <span aria-hidden="true" className="shrink-0 text-lg">

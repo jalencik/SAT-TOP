@@ -1,12 +1,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { MountainMark } from "@/components/landing/MountainMark";
-import { getQuestionCount, type ResultsStats } from "@/lib/site-content";
+import { getQuestionCount, getTopMentorScore, type ResultsStats } from "@/lib/site-content";
 
 export async function Hero({ stats }: { stats: ResultsStats }) {
   // Counted from the bank on every render rather than typed in here. If the
   // count cannot be read, the sentence simply does without it.
   const questionCount = await getQuestionCount();
+  // Same rule for the mentor score, and it needed it more. Both lines below
+  // used to claim "mentors who scored 1500+", which the Teachers section on
+  // this very page disproved: of the four teachers published there, one is
+  // 1560, one 1530, one 1470 and one is EBRW 710+ - a section score, not a
+  // total. A visitor could disprove the headline claim by scrolling. The
+  // number now comes from that same list and says only what it proves: the
+  // highest total any of them has published. Null - no published totals, or
+  // the row is unreachable - drops the number rather than guessing one.
+  const topScore = await getTopMentorScore();
 
   return (
     // data-theme="dark" pins this one panel to the dark palette. The founder's
@@ -80,7 +89,9 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
 
         <p className="mt-7 inline-flex min-h-8 items-center gap-2 rounded-full border border-divider bg-surface/70 px-4 py-1.5 text-xs text-text-2 sm:text-sm">
           <MountainMark className="h-3.5 w-3.5 text-text-3" />
-          Founded by mentors who scored 1500+
+          {topScore === null
+            ? "Taught by mentors who sat this exam themselves"
+            : `Taught by mentors who scored up to ${topScore}`}
         </p>
 
         <h1 className="mt-6 font-heading text-[2rem] leading-[1.12] font-semibold tracking-tight text-text sm:text-5xl lg:text-6xl">
@@ -95,8 +106,10 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
             ? "Real Digital SAT questions"
             : `${questionCount.toLocaleString("en-US")} real Digital SAT questions`}
           , every one with the official written explanation. Live courses from
-          mentors who scored 1500+, and a community sitting the same exam as
-          you.
+          {topScore === null
+            ? " mentors who sat this exam themselves"
+            : ` mentors who scored up to ${topScore}`}
+          , and a community sitting the same exam as you.
         </p>
 
         <div className="mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
@@ -107,8 +120,16 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
             Start practising free
             <span aria-hidden>&rarr;</span>
           </Link>
-          {/* The spec's second button is "See a sample mock". There is no mock
-              exam UI yet, so it points at the strongest thing that is real. */}
+          {/* The spec's second button is "See a sample mock". This used to say
+              "there is no mock exam UI yet" as the reason it points elsewhere;
+              that stopped being true a long time ago - five mocks are
+              published, /app/mocks starts them and ExamScreen runs the full
+              2h14m - so the comment was the site lying to the next developer
+              rather than to a student. The button still points at the results
+              because a signed-out visitor cannot open a mock: the honest
+              second CTA is the strongest thing they CAN see without an
+              account, and the Mocks section two scrolls down already shows
+              what the exam screen looks like. */}
           <a
             href="#results"
             className="flex min-h-12 items-center justify-center rounded-[2px] border border-input-border px-6 text-base font-medium text-text transition-colors hover:border-text-3"

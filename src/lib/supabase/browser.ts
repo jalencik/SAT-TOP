@@ -1,29 +1,35 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-// The browser-side counterpart to server.ts's service-role client. Anon
-// key only - safe to ship to the client (that is what NEXT_PUBLIC_ is for;
-// it is not the secret CLAUDE.md non-negotiable #4 is about, the same way
-// NEXT_PUBLIC_SUPABASE_URL already shipped to the browser before this file
-// existed). Used for exactly one thing: subscribing to Realtime Postgres
-// Changes on community_messages from CommunityChat.tsx. Every actual read
-// or write of message content still goes through the server actions in
-// src/lib/community.ts (service-role client, RLS bypassed, full
-// role/ownership checks) - this client only ever reaches the one table
-// with a public select policy (see the RLS comment in
-// 20260809120000_create_community_tables.sql).
+// There is no browser-side Supabase client any more, and this function exists
+// only to say so at the one call site that used to want one.
 //
-// Returns null instead of throwing when the env var is missing, so a
-// worktree/deploy that has not set NEXT_PUBLIC_SUPABASE_ANON_KEY yet still
-// renders the whole page - it only loses live push updates, not the app.
+// WHAT IT USED TO DO. It built an anon-key client whose single job was a
+// Realtime Postgres Changes subscription to community_messages, so that other
+// people's chat messages appeared without a refresh (CommunityChat.tsx).
+//
+// WHY IT IS GONE. Realtime only forwards a row to a subscriber whose role
+// passes that table's RLS policies, so that subscription required a select
+// policy granting `anon` - and it had one, `using (true)`. Measured against
+// the live database on 2026-09-06: policy community_messages_select_all, cmd
+// SELECT, roles {anon,authenticated}, qual `true`, with the anon table grant
+// in place. The anon key is a NEXT_PUBLIC_ value, which means Next inlines it
+// into the JavaScript every visitor downloads. Put together, every message in
+// the room was readable by anyone on the internet who opened the bundle - a
+// room of 13-to-18-year-olds, about to gain ~300 members.
+//
+// Migration 20260906190000 drops that policy. Once it is applied the
+// subscription can never receive anything, so keeping the client would leave a
+// socket open to a feed that is permanently silent. Returning null instead
+// takes the path CommunityChat.tsx already had for a missing key.
+//
+// WHAT REPLACES IT. Nothing here: message reads belong on the server, where
+// getCurrentUserId() has already established who is asking. listMessagesSince()
+// in src/lib/community.ts is that read, it is already what every realtime
+// event triggered, and polling it is the live-update path from now on.
+//
+// This is deliberately still a function returning null rather than a deleted
+// export: its caller is a client component that must keep compiling, and a
+// null return is the case it already handles. Delete both together.
 export function createBrowserSupabaseClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
-    console.warn(
-      "[community] NEXT_PUBLIC_SUPABASE_ANON_KEY is not set - live message updates are disabled. " +
-        "Add it (Settings > API > anon public key in the Supabase dashboard) to .env.local and Netlify."
-    );
-    return null;
-  }
-  return createClient(url, anonKey);
+  return null;
 }

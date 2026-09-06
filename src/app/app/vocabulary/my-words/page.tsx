@@ -75,10 +75,21 @@ export default async function VocabularyMyWordsPage({
         <div className="flex flex-col gap-1">
           <span className="text-sm text-text-2">Filter by difficulty</span>
           <div className="flex flex-wrap gap-2">
+            {/* has-[:focus-visible] is the whole point of this line, not a
+                flourish. The real control here is the checkbox below, and it
+                is sr-only - clipped to a 1x1 box - so when a keyboard student
+                Tabs onto it the app-wide :focus-visible outline in globals.css
+                is drawn around a pixel nobody can see. These four filters were
+                the only controls in the product with NO visible focus state at
+                all: a student could Tab into the difficulty row and have no
+                way of knowing which of the four they were about to toggle.
+                The parent label wears the ring on the input's behalf, in the
+                same 2px blue at the same 2px offset as every other control, so
+                the box that lights up is the box that reacts to Space. */}
             {DIFFICULTY_OPTIONS.map((opt) => (
               <label
                 key={opt.value}
-                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[2px] border border-divider px-3 text-sm text-text-2 ${opt.className}`}
+                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[2px] border border-divider px-3 text-sm text-text-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${opt.className}`}
               >
                 <input
                   type="checkbox"

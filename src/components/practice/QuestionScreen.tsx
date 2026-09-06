@@ -247,6 +247,22 @@ export function QuestionScreen({
   // - a student saw twice the questions they had answered. State would be
   // too slow here: both taps land before a re-render.
   const finishingRef = useRef(false);
+  // Set by "Practice again" on the summary, and never cleared for this mount.
+  //
+  // A replay walks the SAME session id through the SAME questions a second
+  // time, and recordCheckpoint is keyed on that id: it finds the row this run
+  // already wrote and updates it. So a student who pressed "Practice again",
+  // rushed the set and got half of them wrong did not add a second row to their
+  // Performance history - they silently overwrote the first one, and the honest
+  // result of the run they actually sat disappeared. (Before recordCheckpoint
+  // became idempotent the same replay wrote a SECOND row for one run, which the
+  // Performance page then summed - two different wrong answers to the same
+  // question.) A replay is practice, not a new run: it records nothing, which
+  // is exactly what Saved and Mistakes practice already do (they pass no
+  // `session` at all, so they never write a checkpoint). The first run's row
+  // stands untouched, and the answers themselves are still saved question by
+  // question in question_attempts, as they always are.
+  const replayingRef = useRef(false);
   useEffect(() => {
     const id = question?.id;
     if (!id) return;
@@ -783,7 +799,16 @@ export function QuestionScreen({
       // continuing to practice, so it is caught here rather than thrown;
       // checkpointSaved just tells SessionSummary whether to offer the
       // Performance link.
-      if (session?.id) {
+      //
+      // ...unless this is a replay of a run that already finished once, in
+      // which case there is nothing new to record and the row already written
+      // must not be rewritten - see replayingRef above. checkpointSaved goes
+      // false rather than staying true, so the summary makes no "saved" claim
+      // about numbers that were never saved (SessionSummary renders the
+      // Performance link only for true).
+      if (session?.id && replayingRef.current) {
+        setCheckpointSaved(false);
+      } else if (session?.id) {
         try {
           const saved = await recordCheckpoint(
             session.section,
@@ -803,6 +828,15 @@ export function QuestionScreen({
 
   function handleRestart() {
     finishingRef.current = false;
+    // Everything after this point in this mount is a replay of a run that has
+    // already been recorded once - see replayingRef's own comment.
+    //
+    // Conditional on the record having actually been written. If the first
+    // finish's checkpoint write failed (a dropped request on a phone changing
+    // cell tower), there is no row for this run and nothing to protect, so the
+    // replay is allowed to write the one the student is owed. The flag only
+    // ever stops a SECOND write over a good first one.
+    replayingRef.current = checkpointSaved === true;
     setResults([]);
     setFinished(false);
     setIndex(0);

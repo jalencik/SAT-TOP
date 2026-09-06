@@ -1,10 +1,84 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Sidebar } from "@/components/app/Sidebar";
 import { MobileBottomBar } from "@/components/app/MobileBottomBar";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { ContactSupportPanel } from "@/components/app/ContactSupportPanel";
+
+// ---------------------------------------------------------------------------
+// Taking the app chrome out of the tab order for the length of a mock exam
+// ---------------------------------------------------------------------------
+// The mock exam surface is `fixed inset-0 z-50`: it paints over the whole
+// viewport, and it is deliberately the only thing a student can see for
+// 2h14m. It covered the sidebar, the mobile tab bar and the skip link - it
+// never CONFINED them. All three stayed in the tab order behind it, so a
+// keyboard student in a timed, three-strike exam could Tab straight out of
+// the paper into eleven navigation destinations they cannot see, land on one,
+// press Enter, and be routed off the exam. Painting over something is not the
+// same as removing it, and only the keyboard path ever noticed.
+//
+// `inert` is the fix, and it is one attribute: an inert subtree is untabbable,
+// unclickable and gone from the accessibility tree, all at once. React 19
+// passes it through as a real boolean attribute (FlashcardSession.tsx already
+// uses it for the hidden face of a card). It goes on the three pieces of
+// CHROME rather than on the shell, because the exam itself renders inside
+// this component's <main> and marking that inert would disable the exam.
+//
+// A tiny module store rather than context, for two reasons. The exam screen is
+// nowhere near this component in the tree and threading a provider through
+// every route between them buys nothing. And a count, not a boolean, so two
+// overlapping holders (a remount during a resync, say) cannot have the first
+// one to unmount hand the sidebar back while the exam is still on screen -
+// the same counter discipline useDialog.ts uses for the body scroll lock, and
+// for the same reason.
+let chromeLockCount = 0;
+const chromeLockListeners = new Set<() => void>();
+
+function emitChromeLock() {
+  for (const listener of chromeLockListeners) listener();
+}
+
+/**
+ * Marks the signed-in app's navigation chrome inert for as long as the caller
+ * holds the lock. Call from an effect and return the releaser:
+ *
+ *     useEffect(() => lockAppChrome(), []);
+ */
+export function lockAppChrome(): () => void {
+  chromeLockCount += 1;
+  emitChromeLock();
+  let released = false;
+  return () => {
+    // Guarded: React can call an effect cleanup once, but a caller that stores
+    // the releaser and invokes it by hand should not be able to decrement
+    // twice and unlock the chrome under a second holder.
+    if (released) return;
+    released = true;
+    chromeLockCount = Math.max(0, chromeLockCount - 1);
+    emitChromeLock();
+  };
+}
+
+function subscribeToChromeLock(onChange: () => void) {
+  chromeLockListeners.add(onChange);
+  return () => {
+    chromeLockListeners.delete(onChange);
+  };
+}
+
+function chromeLocked() {
+  return chromeLockCount > 0;
+}
+
+// The server snapshot is always false. It has to be: the server renders the
+// shell before any exam screen has mounted, and claiming otherwise would
+// hydrate a mismatch. Same useSyncExternalStore shape FlashcardSession.tsx
+// uses for speech support, and for the same reason - a boolean that differs
+// between server and client belongs in a store, not in an effect + setState.
+function useChromeLocked(): boolean {
+  return useSyncExternalStore(subscribeToChromeLock, chromeLocked, () => false);
+}
 
 export function AppShellClient({
   isStaff,
@@ -21,6 +95,8 @@ export function AppShellClient({
 }) {
   const [bugOpen, setBugOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  // True while a mock exam is on screen - see lockAppChrome above.
+  const chromeInert = useChromeLocked();
 
   return (
     // The shell owns the viewport height and only the main column scrolls, so
@@ -53,21 +129,31 @@ export function AppShellClient({
           support buttons - before reaching the question they came for, on
           every single page load. Invisible until focused, then a real
           44px-tall target in the top-left, which is where every browser's
-          "skip to content" convention puts it. */}
+          "skip to content" convention puts it.
+
+          inert during a mock, for the opposite reason: this is the FIRST
+          thing a keyboard student reaches on the page, so during a timed exam
+          it was a one-press exit out of the paper into the app behind it. */}
       <a
         href="#main"
+        inert={chromeInert}
         className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:flex focus-visible:min-h-11 focus-visible:items-center focus-visible:rounded-[2px] focus-visible:bg-blue-button focus-visible:px-4 focus-visible:text-sm focus-visible:font-medium focus-visible:text-on-accent"
       >
         Skip to content
       </a>
-      <Sidebar
-        isStaff={isStaff}
-        profileName={profileName}
-        roleLabel={roleLabel}
-        unreadMessages={unreadMessages}
-        onBugReport={() => setBugOpen(true)}
-        onContactSupport={() => setContactOpen(true)}
-      />
+      {/* `contents` on the wrapper, so it generates no box of its own and the
+          sidebar stays the same flex child of the shell it has always been -
+          inert is not a layout property and needs no layout of its own. */}
+      <div inert={chromeInert} className="contents">
+        <Sidebar
+          isStaff={isStaff}
+          profileName={profileName}
+          roleLabel={roleLabel}
+          unreadMessages={unreadMessages}
+          onBugReport={() => setBugOpen(true)}
+          onContactSupport={() => setContactOpen(true)}
+        />
+      </div>
       {/* min-w-0: without it this flex item refuses to shrink below its
           widest descendant's intrinsic width (Flexbox's default min-width:
           auto). Past Papers' 58-wide question-jump strip and long native
@@ -83,11 +169,16 @@ export function AppShellClient({
           {children}
         </main>
       </div>
-      <MobileBottomBar
-        isStaff={isStaff}
-        onBugReport={() => setBugOpen(true)}
-        onContactSupport={() => setContactOpen(true)}
-      />
+      {/* Same wrapper, same reason. The bar is `fixed` and paints under the
+          exam surface, but "painted under" is not "unreachable" - Tab does
+          not care what is on top. */}
+      <div inert={chromeInert} className="contents">
+        <MobileBottomBar
+          isStaff={isStaff}
+          onBugReport={() => setBugOpen(true)}
+          onContactSupport={() => setContactOpen(true)}
+        />
+      </div>
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
       <ContactSupportPanel open={contactOpen} onClose={() => setContactOpen(false)} />
     </div>

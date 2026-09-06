@@ -320,3 +320,260 @@ describe("OBS-08: the Errors filter is a real 44px control", () => {
     assert.match(src, /min-h-11/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Third accessibility pass. Same source-text technique and the same reason for
+// it (see the header): every module below is a client component and cannot be
+// imported under this runner's react-server condition.
+//
+// Each of these pins a RULE, not a spelling. Where a check has to look at a
+// literal it is a literal a student would notice going missing - an attribute
+// a screen reader reads, a class that draws a focus ring, a breakpoint a
+// 320px phone lands on - never an identifier that could be renamed without
+// anything changing on screen.
+// ---------------------------------------------------------------------------
+
+describe("R6-01: the explanation panel is only a modal when it is an overlay", () => {
+  const src = stripComments(read("src/components/practice/ExplanationPanel.tsx"));
+
+  test("dialog behaviour is gated on the panel actually covering the screen", () => {
+    // The gate itself: useDialog's `open` must not be the raw `expanded`
+    // prop, because from lg up the panel is docked BESIDE the question and
+    // aria-modal would hide that question from assistive tech while the focus
+    // trap stopped a keyboard student tabbing back to it.
+    const call = src.slice(src.indexOf("useDialog({"), src.indexOf("labelledBy"));
+    assert.doesNotMatch(call, /open:\s*expanded\s*,/, "useDialog is still opened by `expanded` alone");
+    assert.match(call, /open:\s*isOverlay/);
+    // And the gate has to know about the same breakpoint the layout uses: the
+    // className switches to lg:static, so 64rem is where it stops being an
+    // overlay. A different number here would make the two disagree.
+    assert.match(src, /min-width:\s*64rem/);
+    assert.match(src, /lg:static/);
+  });
+
+  test("the ARIA on the panel follows the same gate, not the prop", () => {
+    assert.match(src, /\{\.\.\.\(isOverlay\s*\?\s*dialogProps/);
+    // Docked, it is a landmark rather than a dialog.
+    assert.match(src, /role:\s*"complementary"/);
+  });
+
+  test("the media query is read through a store, so hydration cannot disagree", () => {
+    // FlashcardSession's idiom. An effect + setState would render the wrong
+    // branch once on every load, which for a dialog means a real focus trap
+    // for one frame.
+    assert.match(src, /useSyncExternalStore\(/);
+  });
+});
+
+describe("R6-02: the app chrome is inert for the length of a mock exam", () => {
+  const shell = stripComments(read("src/components/app/AppShellClient.tsx"));
+  const exam = stripComments(read("src/components/mock/ExamScreen.tsx"));
+
+  test("the shell exports a lock and the exam holds it while it is mounted", () => {
+    assert.match(shell, /export function lockAppChrome\(\)/);
+    assert.match(exam, /lockAppChrome/);
+    // Held for the whole mount, released on unmount - an effect returning the
+    // releaser with no dependencies is the only shape that does that.
+    assert.match(exam, /useEffect\(\(\)\s*=>\s*lockAppChrome\(\),\s*\[\]\)/);
+  });
+
+  test("all three pieces of chrome a student could Tab into are covered", () => {
+    // The skip link is the first tab stop on the page, the sidebar holds
+    // eleven destinations, the mobile bar holds five. Painting the exam over
+    // them never took any of them out of the tab order.
+    const inertUses = shell.match(/inert=\{chromeInert\}/g) ?? [];
+    assert.equal(
+      inertUses.length,
+      3,
+      "expected the skip link, the sidebar and the mobile bar to be inert"
+    );
+    for (const marker of ['href="#main"', "<Sidebar", "<MobileBottomBar"]) {
+      assert.ok(shell.includes(marker), marker + " is no longer in the shell");
+    }
+  });
+
+  test("the lock counts holders rather than flipping a boolean", () => {
+    // Two overlapping holders (a remount during a resync) must not have the
+    // first one out hand the sidebar back while an exam is still on screen.
+    assert.match(shell, /chromeLockCount\s*\+=\s*1/);
+    assert.match(shell, /Math\.max\(0,\s*chromeLockCount\s*-\s*1\)/);
+  });
+});
+
+describe("R6-03: the mock's question navigator is the dialog it claims to be", () => {
+  const src = stripComments(read("src/components/mock/ExamScreen.tsx"));
+  const bar = stripComments(read("src/components/practice/ExamActionBar.tsx"));
+
+  test("the opener still announces a dialog, and now closes what it opens", () => {
+    assert.match(bar, /aria-haspopup="dialog"/);
+    assert.match(src, /onOpenNavigator=\{\(\)\s*=>\s*setNavOpen\(\(open\)\s*=>\s*!open\)\}/);
+  });
+
+  test("the panel has real dialog semantics and a name", () => {
+    const nav = src.slice(src.indexOf("function Navigator("));
+    assert.match(nav, /useDialog\(\{/);
+    assert.match(nav, /labelledBy:\s*"mock-navigator-title"/);
+    assert.match(nav, /id="mock-navigator-title"/);
+    assert.match(nav, /\{\.\.\.dialogProps\}/);
+  });
+
+  test("its close button says which of the screen's four crosses it is", () => {
+    const nav = src.slice(src.indexOf("function Navigator("));
+    assert.doesNotMatch(nav, /aria-label="Close"/);
+    assert.match(nav, /aria-label="Close the question navigator"/);
+  });
+});
+
+describe("R6-04: keyboard highlighting keeps focus after every action", () => {
+  const src = stripComments(read("src/components/practice/AnnotatableHtml.tsx"));
+
+  test("create, restyle and delete all ask for focus back", () => {
+    // Five call sites minimum: applyColour and applyUnderline each ask twice
+    // (existing vs new) and applyDelete once.
+    const requests = src.match(/requestFocusBack\(/g) ?? [];
+    assert.ok(requests.length >= 5, "only " + requests.length + " focus requests");
+    for (const fn of ["applyColour", "applyUnderline", "applyDelete"]) {
+      const body = src.slice(src.indexOf("function " + fn + "("));
+      const end = body.indexOf("\n  }");
+      assert.match(body.slice(0, end), /requestFocusBack\(/, fn + " drops focus");
+    }
+  });
+
+  test("a restyled highlight is refocused by id, and everything else by the passage", () => {
+    assert.match(src, /requestFocusBack\(popover\.annotation\.id\)/);
+    assert.match(src, /requestFocusBack\(null\)/);
+    // The passage has to be a script-focus target for the null case to work,
+    // without becoming a tab stop of its own.
+    assert.match(src, /ref=\{hostRef\}[\s\S]{0,800}?tabIndex=\{-1\}/);
+  });
+
+  test("focus is restored again AFTER the repaint that destroys the old node", () => {
+    // The repaint rewrites innerHTML, so a restore that only ran at press
+    // time would be undone a network round trip later.
+    const repaint = src.slice(src.indexOf("host.innerHTML = html;"));
+    assert.match(repaint.slice(0, 1200), /pendingFocusRef\.current/);
+  });
+});
+
+describe("R6-05: the My Words difficulty filters have a visible focus ring", () => {
+  const src = stripComments(read("src/app/app/vocabulary/my-words/page.tsx"));
+
+  test("the label wears the ring for its sr-only checkbox", () => {
+    // The real control is clipped to 1x1 by sr-only, so the app-wide
+    // :focus-visible outline lands on a pixel nobody can see.
+    assert.match(src, /className="sr-only"/);
+    assert.match(src, /has-\[:focus-visible\]:outline-2/);
+    assert.match(src, /has-\[:focus-visible\]:outline-blue/);
+    assert.match(src, /has-\[:focus-visible\]:outline-offset-2/);
+  });
+});
+
+describe("R6-06: no ARIA role promises a keyboard contract that is not there", () => {
+  const menu = stripComments(read("src/components/practice/MoreMenu.tsx"));
+  const annot = stripComments(read("src/components/practice/AnnotatableHtml.tsx"));
+
+  test("the exam overflow menu is a labelled group of plain buttons", () => {
+    for (const lie of ['role="menu"', 'role="menuitem"', 'aria-haspopup="menu"']) {
+      assert.ok(!menu.includes(lie), lie + " still promises arrow-key navigation");
+    }
+    assert.match(menu, /role="group"/);
+    assert.match(menu, /aria-label="More options"/);
+  });
+
+  test("the highlight strip is a labelled group, not a toolbar", () => {
+    // role="toolbar" means one tab stop and left/right arrows between the
+    // controls. The arrows here belong to the text selection.
+    assert.ok(!annot.includes('role="toolbar"'));
+    assert.match(annot, /role="group"\s*\n?\s*aria-label="Highlight this text"/);
+    for (const lie of ['role="menuitem"', 'aria-haspopup="menu"']) {
+      assert.ok(!annot.includes(lie), lie + " survives in the underline picker");
+    }
+  });
+
+  test("both popups exist in the DOM while closed, so aria-controls resolves", () => {
+    // An aria-controls pointing at a node that only exists while open is a
+    // dangling id for the whole time the relationship matters.
+    assert.match(menu, /hidden=\{!open\}/);
+    assert.match(annot, /hidden=\{!underlineMenu\}/);
+    assert.match(menu, /aria-controls=\{actionsId\}/);
+    assert.match(annot, /aria-controls=\{underlineOptionsId\}/);
+  });
+});
+
+describe("R5-04: the underline picker is clamped inside the passage", () => {
+  const src = stripComments(read("src/components/practice/AnnotatableHtml.tsx"));
+
+  test("it hangs from the trigger's right edge, not its left", () => {
+    // The strip is already clamped to the passage's right edge by anchor(),
+    // so a 160px dropdown opening rightwards from a trigger 157px along a
+    // 301px strip ran off the screen at 375px.
+    const picker = src.slice(src.indexOf("id={underlineOptionsId}"));
+    assert.match(picker.slice(0, 500), /absolute top-full right-0/);
+    assert.doesNotMatch(picker.slice(0, 500), /top-full left-0/);
+  });
+});
+
+describe("R5-01 / R6-08 / R6-09: the public nav fits, is named, and can be left", () => {
+  const src = stripComments(read("src/components/landing/LandingNav.tsx"));
+
+  test("something in the bar can shrink, so 320px cannot clip the hamburger", () => {
+    // Every control on the right has a 44px floor and keeps shrink-0; the
+    // wordmark is the one thing that gives way, and below 360px it is not
+    // drawn at all. Without a shrinkable item the overflow went to the
+    // hamburger - the only navigation a phone gets.
+    const logoStart = src.indexOf('aria-label="SAT TOP home"');
+    const logo = src.slice(Math.max(0, logoStart - 300), logoStart + 600);
+    assert.doesNotMatch(logo, /min-h-11 shrink-0 items-center gap-2\.5/);
+    assert.match(logo, /min-w-0/);
+    assert.match(src, /hidden truncate[^"]*min-\[360px\]:block/);
+    assert.match(src, /ml-auto flex shrink-0 items-center/);
+  });
+
+  test("every public page gets a skip control that MOVES FOCUS to the content", () => {
+    // Rendered in the bar all 32 public pages share, styled sr-only until
+    // focused like the signed-in shell's.
+    assert.match(src, /onClick=\{skipToContent\}[\s\S]{0,600}?Skip to content/);
+    assert.match(src, /sr-only focus-visible:not-sr-only/);
+    // The half that makes a skip control work rather than merely scroll: the
+    // landmark has to be a focus target before focus is put on it.
+    const jump = src.slice(src.indexOf("function skipToContent()"));
+    assert.match(jump.slice(0, 500), /querySelector<HTMLElement>\("main"\)/);
+    assert.match(jump.slice(0, 500), /setAttribute\("tabindex", "-1"\)/);
+    assert.match(jump.slice(0, 500), /main\.focus\(\)/);
+  });
+
+  test("the nav landmarks are named and the sheet answers Escape", () => {
+    assert.match(src, /<nav aria-label="Main"/);
+    assert.match(src, /aria-label="Main menu"/);
+    const escape = src.slice(src.indexOf('event.key !== "Escape"'));
+    assert.match(escape.slice(0, 300), /menuButtonRef\.current\?\.focus\(\)/);
+    assert.match(escape.slice(0, 300), /setMenuOpen\(false\)/);
+  });
+
+  test("the sheet is hidden rather than unmounted, so aria-controls resolves", () => {
+    assert.match(src, /id="landing-menu"\s*\n?\s*hidden=\{!menuOpen\}/);
+    assert.match(src, /aria-controls="landing-menu"/);
+  });
+});
+
+describe("R5-02: the course title is a 44px tap target", () => {
+  const src = stripComments(read("src/app/courses/page.tsx"));
+
+  test("the title link is not a bare 24px line of text any more", () => {
+    const link = src.slice(src.indexOf("href={`/courses/${course.id}`}"));
+    assert.match(link.slice(0, 300), /min-h-11/);
+  });
+});
+
+describe("R6-10: a new flashcard announces itself", () => {
+  const src = stripComments(read("src/components/vocabulary/FlashcardSession.tsx"));
+
+  test("the card counter is a live region carrying the word", () => {
+    // Previous/Next swap the card's contents without moving focus, so nothing
+    // reached a screen reader at all.
+    assert.match(src, /role="status" aria-live="polite"/);
+    const region = src.slice(src.indexOf('role="status"'));
+    assert.match(region.slice(0, 400), /Card \{index \+ 1\} of \{words\.length\}/);
+    assert.match(region.slice(0, 400), /sr-only">: \{word\.word\}/);
+  });
+});

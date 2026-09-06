@@ -660,10 +660,7 @@ export async function getSessionAnsweredResults(
     .eq("user_id", userId)
     .in("question_id", questionIds);
   if (startedAt) attemptQuery = attemptQuery.gte("answered_at", startedAt);
-  const [{ data: attempts, error: aErr }, { data: questions, error: qErr }] = await Promise.all([
-    attemptQuery,
-    supabase.from("questions").select("id, skill").in("id", questionIds),
-  ]);
+  const { data: attempts, error: aErr } = await attemptQuery;
   // A failed ATTEMPTS read used to be folded in with the rest and returned as
   // an empty array, which does not mean "the read failed" to any caller - it
   // means "this student answered nothing". A student who resumed a 25-question
@@ -674,13 +671,38 @@ export async function getSessionAnsweredResults(
   // a wrong number cannot be retried once it is a row.
   if (aErr) throw aErr;
   if (!attempts) return [];
+
+  // THE SKILLS READ IS NOW EARNED, NOT PAID FOR UP FRONT.
+  //
+  // The two reads used to run together in a Promise.all, which meant the
+  // practice route paid for both on EVERY render of a session - and the most
+  // common render by far is the one immediately after Start, where the run was
+  // created milliseconds ago and cannot possibly have an answer in it yet. That
+  // render sent a select over the whole run's 25 ids purely to label a summary
+  // seeded from an empty list.
+  //
+  // Nothing about the whole-run semantics changes: the ANSWERS read above is
+  // still unconditional and still spans every id in the run (see the comment
+  // block on this function for why a prefix of the run was wrong). Only the
+  // skill labels are deferred until there is at least one answer to label, and
+  // then asked for only for the questions actually answered rather than for all
+  // 25 - a resumed run three questions in reads three ids, not twenty-five.
+  const answered = attempts.filter((a) => a.selected_choice !== null);
+  if (answered.length === 0) return [];
+
+  const { data: questions, error: qErr } = await supabase
+    .from("questions")
+    .select("id, skill")
+    .in(
+      "id",
+      answered.map((a) => a.question_id as string)
+    );
   // The questions read is NOT load-bearing the same way - skill only labels the
   // summary's "where your next points are" breakdown, so losing it degrades one
   // panel rather than corrupting the score. It stays soft, exactly as before.
   const skillById = new Map((qErr ? [] : (questions ?? [])).map((q) => [q.id as string, q.skill as string]));
   const order = new Map(questionIds.map((id, i) => [id, i]));
-  return attempts
-    .filter((a) => a.selected_choice !== null)
+  return answered
     .map((a) => ({
       questionId: a.question_id as string,
       skill: skillById.get(a.question_id as string) ?? "",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { Annotation, AnnotationColour, AnnotationUnderline } from "@/lib/annotations";
 
 // Phase 10 / Wave 1: the highlight layer. Practice mode only.
@@ -368,11 +368,86 @@ export function AnnotatableHtml({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  // useId, not a hard-coded string: this component is mounted TWICE on a
+  // Reading & Writing question - once for the passage, once for the stem -
+  // so a literal id would be a duplicate in the document the moment both
+  // exist, and aria-controls would resolve to whichever came first.
+  const underlineOptionsId = useId();
   const [popover, setPopover] = useState<Popover | null>(null);
   const [underlineMenu, setUnderlineMenu] = useState(false);
   // Whether the toolbar now on screen was opened by a key rather than a
   // pointer. Only that case moves focus into it - see the effect below.
   const openedByKeyboardRef = useRef(false);
+
+  // WHERE FOCUS GOES AFTER A TOOLBAR BUTTON IS PRESSED.
+  //
+  // Every one of those buttons ends in dismiss(), which unmounts the toolbar,
+  // and three of them also change `annotations`, which repaints the host from
+  // the original html. Either way the element that had focus is gone by the
+  // time the browser looks for it, so focus fell to <body> - and from <body>
+  // the next Tab restarts at the top of the whole exam surface. That made the
+  // keyboard highlighting path added in the last wave technically complete
+  // and practically unusable: create a highlight, lose your place; restyle
+  // one, lose your place; delete one, lose your place.
+  //
+  //   null            nothing pending; the caret is left exactly where it is
+  //   { id }          put focus back on that highlight
+  //   { id: null }    there is no highlight to return to - a delete removed
+  //                   it, or a brand new one's id is still with the server -
+  //                   so land on the passage itself
+  //
+  // A ref plus a nonce, and it is applied TWICE, because the two endings of a
+  // press arrive in different commits:
+  //
+  //   the press itself   the toolbar unmounts now. The old <mark> is still
+  //                      painted (nothing has repainted yet), so focus can go
+  //                      straight back onto it and the student never sees a
+  //                      gap. The nonce effect below does this.
+  //   the save landing   `annotations` changes a network round trip later and
+  //                      the repaint effect rewrites innerHTML, destroying
+  //                      the element that just took focus. The repaint effect
+  //                      re-applies the intent on the fresh DOM and clears
+  //                      it. This is the pass that matters for a restyle.
+  //
+  // A press that asks the server for nothing - clearing a selection that was
+  // never a highlight - keeps only the first pass, which is all it needs.
+  const pendingFocusRef = useRef<{ id: string | null } | null>(null);
+  const [focusNonce, setFocusNonce] = useState(0);
+
+  const applyPendingFocus = useCallback(() => {
+    const host = hostRef.current;
+    const pending = pendingFocusRef.current;
+    if (!host || !pending) return;
+    if (pending.id) {
+      // CSS.escape: annotation ids come from the database, and a selector
+      // built by concatenation is a syntax error waiting for the first id
+      // that starts with a digit.
+      const mark = host.querySelector<HTMLElement>(
+        `[data-annotation-id="${CSS.escape(pending.id)}"]`
+      );
+      if (mark) {
+        mark.focus();
+        return;
+      }
+    }
+    // The host carries tabIndex -1 (see its own comment): focusable by
+    // script, never a Tab stop of its own, so landing here costs a sighted
+    // keyboard user no extra press and hands a screen reader the passage
+    // back instead of the top of the document.
+    //
+    // preventScroll, unlike the mark above. The passage is taller than the
+    // pane it sits in, so focusing the whole block would scroll a student who
+    // has read halfway down it back to its first line - they are already
+    // looking at the right place, which is why they pressed the button.
+    host.focus({ preventScroll: true });
+  }, []);
+
+  // Asks for focus to come back once the press has played out. `id` is the
+  // highlight to return to, or null when there will not be one.
+  const requestFocusBack = useCallback((id: string | null) => {
+    pendingFocusRef.current = { id };
+    setFocusNonce((n) => n + 1);
+  }, []);
 
   // Repaint from the original html every time, so this is idempotent.
   useEffect(() => {
@@ -386,7 +461,24 @@ export function AnnotatableHtml({
         );
       }
     }
-  }, [html, annotations]);
+    // The repaint just destroyed whatever had focus. Only a pending request
+    // moves it - an ordinary annotations change with nothing pending (a note
+    // edited in the panel beside this one) must leave the student's caret
+    // exactly where it is.
+    if (pendingFocusRef.current) {
+      applyPendingFocus();
+      pendingFocusRef.current = null;
+    }
+  }, [html, annotations, applyPendingFocus]);
+
+  // Declared second so it runs after the repaint above in any commit where
+  // both fire. Deliberately does NOT clear the pending request: the repaint
+  // that a save triggers has not happened yet, and that later pass is the one
+  // that survives.
+  useEffect(() => {
+    if (focusNonce === 0) return;
+    applyPendingFocus();
+  }, [focusNonce, applyPendingFocus]);
 
   const dismiss = useCallback(() => {
     setPopover(null);
@@ -532,11 +624,10 @@ export function AnnotatableHtml({
   // because the toolbar is rendered straight after the passage. Escape closes
   // it again (see the dismiss effect below).
   //
-  // What this does NOT do is put focus back afterwards: acting on a highlight
-  // repaints the host from the original html, so the element that had focus
-  // is gone by then and focus falls to the body. Restoring it would mean
-  // re-finding the mark by annotation id after the repaint, and there is no
-  // mark at all after a delete.
+  // Where focus goes AFTERWARDS - once a toolbar button has been pressed and
+  // the toolbar is gone - is requestFocusBack's job, above. It used to be
+  // nobody's: the host repaints from the original html, the element that had
+  // focus stops existing, and focus fell to <body>.
   useEffect(() => {
     if (!popover || !openedByKeyboardRef.current) return;
     toolbarRef.current?.querySelector("button")?.focus();
@@ -571,11 +662,19 @@ export function AnnotatableHtml({
     if (!popover) return;
     if (popover.kind === "existing") {
       onRestyle(popover.annotation.id, colour, popover.annotation.underline);
+      // Back onto the highlight that was just restyled: it is the thing the
+      // student was working on, and reading it is how they check the change.
+      requestFocusBack(popover.annotation.id);
     } else {
       const host = hostRef.current;
       if (!host) return;
       const request = planHighlight(host, popover.span, colour, "none", annotations);
       if (request) onSave(request, false);
+      // A brand new highlight has no id here - only the parent learns it,
+      // from the server - so the passage is where focus goes. That is still
+      // one Tab from the toolbar's old place and reads the student back into
+      // the text they just marked.
+      requestFocusBack(null);
     }
     dismiss();
   }
@@ -584,11 +683,13 @@ export function AnnotatableHtml({
     if (!popover) return;
     if (popover.kind === "existing") {
       onRestyle(popover.annotation.id, popover.annotation.colour, underline);
+      requestFocusBack(popover.annotation.id);
     } else {
       const host = hostRef.current;
       if (!host) return;
       const request = planHighlight(host, popover.span, DEFAULT_COLOUR, underline, annotations);
       if (request) onSave(request, false);
+      requestFocusBack(null);
     }
     dismiss();
   }
@@ -611,6 +712,10 @@ export function AnnotatableHtml({
   // - which is the same gesture meaning the same thing: "not this".
   function applyDelete() {
     if (popover?.kind === "existing") onRemove(popover.annotation.id);
+    // null either way. After a delete the mark is gone, and after "clear the
+    // selection" there was never one - both leave the passage as the only
+    // sensible place to stand.
+    requestFocusBack(null);
     dismiss();
   }
 
@@ -635,6 +740,13 @@ export function AnnotatableHtml({
       </p>
       <div
         ref={hostRef}
+        // Focusable by script, never a Tab stop: -1 keeps it out of the tab
+        // order entirely, so a sighted keyboard user's journey through the
+        // question is unchanged, while requestFocusBack (above) has somewhere
+        // to put focus after a highlight is created or deleted and its own
+        // element no longer exists. Same call the exam surfaces make on their
+        // containers.
+        tabIndex={-1}
         className={className}
         onMouseUp={deferredCapture}
         onTouchEnd={deferredCapture}
@@ -648,7 +760,17 @@ export function AnnotatableHtml({
       {popover && (
         <div
           ref={toolbarRef}
-          role="toolbar"
+          // role="group", not role="toolbar", even though "toolbar" is what
+          // this looks like. A toolbar is a keyboard contract: the whole
+          // strip is ONE tab stop and the left/right arrows move between its
+          // controls. This strip has six tab stops and no arrow handling, and
+          // it cannot have arrow handling here - the arrows belong to the
+          // text selection the student may still be adjusting, which is the
+          // entire reason the toolbar is on screen. Announcing "toolbar"
+          // told a screen reader user to press keys that do nothing and to
+          // expect a Tab to skip past the whole strip, which it does not.
+          // A named group is the truth: six ordinary buttons, six tab stops.
+          role="group"
           aria-label="Highlight this text"
           className="animate-rise absolute z-30 flex items-center gap-1 rounded-[2px] border border-divider bg-surface p-1 shadow-lg"
           style={{ top: popover.top, left: popover.left }}
@@ -672,42 +794,62 @@ export function AnnotatableHtml({
           <span className="mx-0.5 h-6 w-px bg-divider" aria-hidden="true" />
 
           <div className="relative">
+            {/* aria-haspopup="menu" is gone along with the role="menu" it
+                described. Same reason as the strip above: a menu promises
+                arrow keys, Home/End and a single tab stop, none of which this
+                has. aria-expanded plus aria-controls say what is true - a
+                button that shows and hides a named group of buttons. */}
             <button
               onClick={() => setUnderlineMenu((open) => !open)}
               aria-label="Underline style"
               aria-expanded={underlineMenu}
-              aria-haspopup="menu"
+              aria-controls={underlineOptionsId}
               className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text"
             >
               <UnderlineGlyph style={current?.underline === "none" ? "solid" : (current?.underline ?? "solid")} />
             </button>
-            {underlineMenu && (
-              <div
-                role="menu"
-                aria-label="Underline style"
-                className="absolute top-full left-0 z-40 mt-1 w-40 rounded-[2px] border border-divider bg-surface py-1 shadow-lg"
-              >
-                {UNDERLINES.map((style) => (
-                  <button
-                    key={style}
-                    role="menuitem"
-                    onClick={() => applyUnderline(style)}
-                    className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-text hover:bg-canvas"
-                  >
-                    <UnderlineGlyph style={style} />
-                    <span className="capitalize">{style}</span>
-                  </button>
-                ))}
+            {/* right-0, NOT left-0, and it is a clamp rather than a taste
+                call. This dropdown is 160px wide (w-40) and hangs off a
+                trigger that sits about 157px along a 301px strip, so opening
+                it leftwards put its right edge at roughly 317px - 16px past
+                the end of the strip. The strip itself is already clamped to
+                the passage's right edge by anchor() below, which means those
+                16px were 16px off the screen at 375px, and the "dashed" and
+                "none" rows a student was reaching for were the ones cut. Hung
+                from the trigger's right edge instead, the dropdown runs from
+                about 41px to 201px - inside the strip at every width, and the
+                strip is inside the pane by construction.
+
+                Rendered always and hidden with the `hidden` attribute rather
+                than removed, so the aria-controls above points at a node that
+                exists. `hidden` is display:none, so the rows are out of the
+                tab order and out of the accessibility tree exactly as if they
+                had been unmounted. */}
+            <div
+              id={underlineOptionsId}
+              hidden={!underlineMenu}
+              role="group"
+              aria-label="Underline style"
+              className="absolute top-full right-0 z-40 mt-1 w-40 rounded-[2px] border border-divider bg-surface py-1 shadow-lg"
+            >
+              {UNDERLINES.map((style) => (
                 <button
-                  role="menuitem"
-                  onClick={() => applyUnderline("none")}
-                  className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-text-2 hover:bg-canvas"
+                  key={style}
+                  onClick={() => applyUnderline(style)}
+                  className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-text hover:bg-canvas"
                 >
-                  <span className="w-[18px] text-center">U</span>
-                  <span>None</span>
+                  <UnderlineGlyph style={style} />
+                  <span className="capitalize">{style}</span>
                 </button>
-              </div>
-            )}
+              ))}
+              <button
+                onClick={() => applyUnderline("none")}
+                className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-text-2 hover:bg-canvas"
+              >
+                <span className="w-[18px] text-center">U</span>
+                <span>None</span>
+              </button>
+            </div>
           </div>
 
           <button

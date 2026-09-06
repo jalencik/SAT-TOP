@@ -127,6 +127,23 @@ export default async function AdminClientErrorsPage({
                     {e.serverMessage && (
                       <p className="mt-1 text-xs text-text-3">Reported by the browser as: {e.message}</p>
                     )}
+                    {/* WHOSE WORDS THESE ARE. reportClientError is reachable
+                        without a session - it has to be, or a crash on the
+                        landing page or in the auth path itself could never be
+                        recorded - so a row with no user_id carries text that
+                        nobody signed for. The path, the boundary and the
+                        digest are still trustworthy (the first is normalised
+                        server-side, the last two are validated), and a
+                        server_message is captured server-side and is not
+                        affected by this at all. Saying so is cheaper than
+                        dropping the text: the owner is the only reader, and
+                        an unexplained blank would cost more diagnoses than
+                        the occasional invented sentence. */}
+                    {!e.userId && !e.serverMessage && (
+                      <p className="mt-1 text-xs text-text-3">
+                        Sent without a signed-in session - treat the wording above as unverified.
+                      </p>
+                    )}
                     {e.digest && (
                       <p className="mt-1 text-xs text-text-3">
                         {/* The digest is what ties this to the server log line

@@ -18,6 +18,17 @@ const STAFF_ROLES: Role[] = ["developer", "owner", "math_mentor", "english_mento
 
 const MESSAGE_PAGE_SIZE = 100;
 
+// markMessagesRead's two guards on the id list it is handed. Both exist
+// because that function is a "use server" export, which is to say a public
+// HTTP endpoint that will accept whatever array it is given.
+//
+// The ceiling is generous - a viewer who has left the room open all evening
+// legitimately has the server page's 100 plus everything Realtime has pulled
+// in since - and is only there to stop one call turning into a PostgREST URL
+// with fifty thousand ids in it.
+const MAX_MARK_READ_IDS = 500;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export type CommunityMessage = {
   id: string;
   // null once deleted - normal rendering never sees the real text again.
@@ -57,8 +68,12 @@ export async function listMessages(): Promise<CommunityMessage[]> {
   return hydrateMessages(supabase, ((data ?? []) as MessageRow[]).slice().reverse(), userId);
 }
 
-// Only what arrived after `afterIso`. This is what CommunityChat calls when
-// Realtime reports a new message - instead of router.refresh(), which
+// Only what arrived after `afterIso`. This is CommunityChat's live-update
+// read - it used to be triggered by a browser Realtime event and is now the
+// poll itself, since the anon-key subscription that fired those events was
+// also what made the whole room readable without an account (migration
+// 20260906190000 and src/lib/supabase/browser.ts). Either way it is not
+// router.refresh(), which
 // re-rendered the whole /app layout and page (profile sync, unread count,
 // the full message list with its author and read-receipt lookups) once per
 // viewer per message posted. In a busy room that is a fan-out of full page
@@ -219,12 +234,13 @@ export async function postMessage(body: string): Promise<void> {
 // admin.ts for the general "every admin action re-checks the role itself"
 // shape this follows).
 //
-// body is cleared here, not just filtered out by listMessages() - the table
-// has an open `using (true)` read policy (needed for Realtime, see the
-// community migration), and RLS cannot hide one column while allowing the
-// rest of the row. Leaving the real text in place would mean it stayed
-// permanently fetchable straight off the anon key, defeating what a
-// moderator clicking Delete is actually trying to do. See
+// body is cleared here, not just filtered out by listMessages(). That was
+// originally because the table carried an open `using (true)` read policy for
+// Realtime, so text left in place stayed permanently fetchable straight off
+// the public anon key. Migration 20260906190000 dropped that policy - nothing
+// but the service-role key reads this table now - so the reason has changed
+// rather than disappeared: a moderator clicking Delete means the words are
+// gone, and the strongest version of that is the words being gone. See
 // 20260809140000_null_community_message_body_on_delete.sql, which also
 // dropped body's NOT NULL constraint so this update can succeed.
 export async function deleteMessage(messageId: string): Promise<void> {
@@ -243,12 +259,41 @@ export async function deleteMessage(messageId: string): Promise<void> {
 // currently-loaded, not-mine, not-yet-read message id (on mount, whenever
 // the loaded list changes, and on a periodic interval as a backstop), never
 // once per message.
+//
+// THE IDS ARE NOT TRUSTED, and this is the one function here where that
+// matters in a way the others do not. A read receipt is written for the
+// CALLER, so there is no way to forge one in somebody else's name - but it is
+// COUNTED under the message's AUTHOR ("Read by 7"). A student who called this
+// directly with every id they could guess or scrape was therefore editing a
+// number displayed on another student's screen, including for messages they
+// had never opened and for messages a moderator had just deleted. The rule the
+// UI already follows is now enforced here as well: a receipt is only written
+// for a message that exists, is still visible, and belongs to somebody else.
+//
+// A caller's own ids are dropped rather than rejected, because the legitimate
+// client can race a router.refresh() and send one; the list is a batch, not a
+// transaction, and one stale id must not lose the other ninety-nine.
 export async function markMessagesRead(messageIds: string[]): Promise<void> {
   const userId = await getCurrentUserId();
-  const ids = [...new Set(messageIds)].filter(Boolean);
+  // Shape first, so a non-uuid id fails the filter here instead of failing the
+  // whole query in Postgres and losing the batch it travelled with.
+  const ids = [...new Set(messageIds)]
+    .filter((id) => typeof id === "string" && UUID_PATTERN.test(id))
+    .slice(0, MAX_MARK_READ_IDS);
   if (ids.length === 0) return;
   const supabase = createServerSupabaseClient();
-  const rows = ids.map((id) => ({ message_id: id, user_id: userId }));
+
+  const { data: markable, error: scopeError } = await supabase
+    .from("community_messages")
+    .select("id")
+    .in("id", ids)
+    .is("deleted_at", null)
+    .neq("author_id", userId);
+  if (scopeError) throw scopeError;
+  const allowed = (markable ?? []).map((m) => m.id as string);
+  if (allowed.length === 0) return;
+
+  const rows = allowed.map((id) => ({ message_id: id, user_id: userId }));
   // ignoreDuplicates -> ON CONFLICT DO NOTHING: read_at is a first-read
   // timestamp, never bumped forward by viewing the same message again.
   const { error } = await supabase

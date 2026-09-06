@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getCurrentUserId } from "@/lib/current-user";
 import { SUPPORT_TOPICS } from "@/lib/support-topics";
 import { requireRole } from "@/lib/require-role";
@@ -128,10 +129,25 @@ export async function replyToThread(threadId: string, body: string): Promise<voi
   });
   if (error) throw error;
 
-  await supabase
-    .from("support_threads")
-    .update({ last_message_at: new Date().toISOString(), status: "open" })
-    .eq("id", threadId);
+  // THE STUDENT REOPENS A CLOSED THREAD. STAFF DO NOT.
+  //
+  // status was written as "open" here unconditionally, so the moment a staff
+  // member answered a thread they had just closed - the ordinary "here is your
+  // answer, and we are done" gesture, in either order - their own reply put it
+  // straight back in the open pile. The admin inbox counts open threads
+  // ("{open} open of {n} conversations" on /app/admin/messages), so a closed
+  // queue could never actually go down while anyone was replying to it.
+  //
+  // The student's reply still reopens, and must: /app/messages/[id] promises
+  // exactly that to a student looking at a closed thread ("This conversation is
+  // closed. Send a message to reopen it."). Only the staff half changes, so a
+  // closed thread stays closed until a student comes back or a staff member
+  // reopens it deliberately with the status control (setThreadStatus).
+  const threadPatch: { last_message_at: string; status?: "open" } = {
+    last_message_at: new Date().toISOString(),
+  };
+  if (!isStaff) threadPatch.status = "open";
+  await supabase.from("support_threads").update(threadPatch).eq("id", threadId);
 
   revalidatePath("/app/messages");
   revalidatePath("/app/admin/messages");
@@ -176,6 +192,13 @@ export async function getThreadMessages(threadId: string): Promise<SupportMessag
     .order("created_at", { ascending: true });
   if (error) throw error;
 
+  // Marking read from inside a page render is why the sidebar badge does not
+  // clear - see markThreadReadByUser below. This write stays as the fallback
+  // for a student whose browser never runs the effect that calls that action
+  // (the rows themselves must be marked read either way, or the badge would be
+  // wrong on the NEXT full load too); the action is what actually gets the
+  // badge off the screen. Both are idempotent, so running both costs one extra
+  // no-op update.
   if (!isStaff) {
     await supabase
       .from("support_messages")
@@ -205,6 +228,50 @@ export async function getThreadMessages(threadId: string): Promise<SupportMessag
   }));
 }
 
+// Clears this student's unread messages for one thread, AND clears the badge.
+//
+// THE BADGE IS THE WHOLE POINT. countUnreadForUser is read once, in
+// src/app/app/layout.tsx, and that layout is shared by every screen under
+// /app - so Next's partial rendering never re-runs it on a client navigation
+// (only the segments below the first difference in the router tree are
+// re-rendered). getThreadMessages already marks the rows read, but it does so
+// during a page render, where revalidatePath is not allowed to be called at
+// all: the row went to read_by_user = true and the number in the nav stayed
+// exactly where it was, for the rest of the session, until a hard reload.
+// A student saw "2" beside Messages, opened both messages, read them, and the
+// app went on telling them they had two unread.
+//
+// Called as an ACTION from the thread screen instead, so revalidatePath is
+// legal and the "/app" layout - the one that counts - is re-rendered with the
+// badge the student has just earned. Nothing else about the thread changes.
+export async function markThreadReadByUser(threadId: string): Promise<void> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+
+  // Own-thread only (CLAUDE.md non-negotiable #3). Staff reading a student's
+  // thread must not mark it read on the student's behalf - "Seen" in the admin
+  // view means the STUDENT saw it.
+  const { data: thread } = await supabase
+    .from("support_threads")
+    .select("user_id")
+    .eq("id", threadId)
+    .maybeSingle();
+  if (!thread || thread.user_id !== userId) return;
+
+  const { error } = await supabase
+    .from("support_messages")
+    .update({ read_by_user: true })
+    .eq("thread_id", threadId)
+    .eq("from_admin", true)
+    .eq("read_by_user", false);
+  if (error) throw error;
+
+  // "layout" rather than the default "page": the badge lives in the /app
+  // layout, and revalidating only the page would leave it exactly as stale as
+  // it was.
+  revalidatePath("/app", "layout");
+}
+
 export async function countUnreadForUser(): Promise<number> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -227,32 +294,78 @@ export type AdminThread = SupportThread & {
   lastMessage: string;
 };
 
+// How many message rows the preview scan may read before it gives up. It reads
+// newest-first and stops the moment every thread has a preview, so this ceiling
+// is only reached when a handful of very chatty threads sit in front of a quiet
+// old one - and even then it costs five pages, not the whole table.
+const PREVIEW_SCAN_PAGE = 1000;
+const PREVIEW_SCAN_MAX_ROWS = 5000;
+
 export async function listAllThreads(): Promise<AdminThread[]> {
   await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
 
-  const { data: threads, error } = await supabase
-    .from("support_threads")
-    .select("id, user_id, topic, status, last_message_at, created_at")
-    .order("last_message_at", { ascending: false });
-  if (error) throw error;
-  if (!threads || threads.length === 0) return [];
+  // Paged, because this list is not just a screen: /app/admin/messages/[id]
+  // finds the thread it is displaying inside it, and /app/admin/messages counts
+  // it ("{open} open of {n}"). Supabase truncates an unbounded select at 1,000
+  // rows without an error, so at thread 1,001 the oldest threads would stop
+  // being listed, stop being counted, and their detail pages would 404 - none
+  // of it visible as a failure. 300 students are being invited; three threads
+  // each is 900.
+  const threads = await fetchAllRows<{
+    id: string;
+    user_id: string;
+    topic: string;
+    status: "open" | "closed";
+    last_message_at: string;
+    created_at: string;
+  }>((from, to) =>
+    supabase
+      .from("support_threads")
+      .select("id, user_id, topic, status, last_message_at, created_at")
+      // id as a tiebreaker: last_message_at is not unique and .range() is
+      // OFFSET/LIMIT, so two threads sharing a timestamp can straddle a page
+      // boundary - one returned twice, another never. Same reasoning as the
+      // ordering in getAttemptQuestionList.
+      .order("last_message_at", { ascending: false })
+      .order("id")
+      .range(from, to)
+  );
+  if (threads.length === 0) return [];
 
-  const userIds = [...new Set(threads.map((t) => t.user_id as string))];
+  const userIds = [...new Set(threads.map((t) => t.user_id))];
   const { data: profiles } = await supabase.from("profiles").select("id, name, email").in("id", userIds);
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
 
-  const { data: messages } = await supabase
-    .from("support_messages")
-    .select("thread_id, body, created_at")
-    .in(
-      "thread_id",
-      threads.map((t) => t.id)
-    )
-    .order("created_at", { ascending: false });
+  // BOUNDED, and it was not before. This asked for every support message ever
+  // written, in one unbounded select, purely to take the newest one per thread.
+  // Supabase caps that at 1,000 rows silently, so once the table passed 1,000
+  // messages the threads whose newest message fell outside that window showed
+  // an EMPTY preview in the admin inbox - a conversation that looks like it has
+  // nothing in it, with no error anywhere to say otherwise.
+  //
+  // Newest-first pages, stopping as soon as every thread has its preview (the
+  // usual case is one page, or none at all beyond the first), and never reading
+  // more than PREVIEW_SCAN_MAX_ROWS. Deliberately NOT filtered by thread id:
+  // every message belongs to a thread in this list, since this list is every
+  // thread, and an .in() carrying a thousand ids overflows the request URL -
+  // the same overflow getMarkedQuestionIds chunks around.
   const latest = new Map<string, string>();
-  for (const m of messages ?? []) {
-    if (!latest.has(m.thread_id as string)) latest.set(m.thread_id as string, m.body as string);
+  for (let from = 0; from < PREVIEW_SCAN_MAX_ROWS && latest.size < threads.length; from += PREVIEW_SCAN_PAGE) {
+    const { data: page, error: mErr } = await supabase
+      .from("support_messages")
+      .select("thread_id, body, created_at")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, from + PREVIEW_SCAN_PAGE - 1);
+    // Soft, as it always was: a preview is a convenience, and the inbox is
+    // still usable without one. The thread list itself is the load-bearing
+    // part and that read throws.
+    if (mErr || !page || page.length === 0) break;
+    for (const m of page) {
+      if (!latest.has(m.thread_id as string)) latest.set(m.thread_id as string, m.body as string);
+    }
+    if (page.length < PREVIEW_SCAN_PAGE) break;
   }
 
   return threads.map((t) => {
@@ -298,11 +411,16 @@ export async function markThreadReadByStaff(threadId: string): Promise<void> {
 export async function countUnreadThreadsForStaff(): Promise<number> {
   await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("support_threads")
-    .select("last_message_at, last_read_by_staff_at");
-  if (error) throw error;
-  return (data ?? []).filter(
+  // Paged for the same reason listAllThreads is: the 1,000-row cap is silent,
+  // and a count that quietly stops rising is worse than no count at all.
+  const rows = await fetchAllRows<{ last_message_at: string; last_read_by_staff_at: string | null }>((from, to) =>
+    supabase
+      .from("support_threads")
+      .select("last_message_at, last_read_by_staff_at")
+      .order("id")
+      .range(from, to)
+  );
+  return rows.filter(
     (t) => !t.last_read_by_staff_at || new Date(t.last_message_at) > new Date(t.last_read_by_staff_at)
   ).length;
 }

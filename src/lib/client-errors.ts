@@ -4,6 +4,17 @@ import { auth } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
+// The write budget and the dedupe, shared with the only other writer to this
+// table (src/instrumentation.ts's onRequestError). They live over there rather
+// than here because THIS file is "use server": Next allows it to export only
+// async functions, and every one of those is a public HTTP endpoint. See the
+// long comment at the top of src/instrumentation.ts.
+import {
+  MAX_PER_WINDOW_PER_USER,
+  alreadyRecorded,
+  errorWindowStart,
+  withinErrorBudget,
+} from "@/instrumentation";
 
 // Recording the failures students actually hit, so the owner does not have to
 // wait for one of them to fill in a bug report.
@@ -32,26 +43,31 @@ export type ClientErrorRow = {
 
 const MAX_MESSAGE = 2000;
 const MAX_UA = 500;
-const RATE_WINDOW_MS = 60_000;
-// One signed-in account cannot write more than this many rows per window.
-const MAX_PER_WINDOW = 5;
-// And nobody at all can push the table past this many rows per window.
-//
-// THIS ONE IS LOAD-BEARING AND IT WAS MISSING. reportClientError is exported
-// from a "use server" module, which makes it a public HTTP endpoint, and the
-// only throttle used to live inside `if (userId)`. A pre-launch auditor
-// extracted the action id from the public JavaScript bundle and POSTed to
-// sattop.uz with no cookies at all; the row was written. Signed-out callers
-// were completely unlimited, writing attacker-authored text through the
-// service-role key.
+
+// A signed-out caller's message is attacker-controlled text that lands in
+// front of the owner on the Errors page, so it is kept short. It is still
+// kept, rather than dropped entirely: the public pages (landing, legal) and
+// the auth path itself have no signed-in student behind them, and a crash
+// there is exactly the crash nobody will ever file a bug report about. The
+// admin page labels it as unverified instead - see the "not signed in" note
+// in src/app/app/admin/errors/page.tsx.
+const MAX_ANONYMOUS_MESSAGE = 500;
+
+// THE RATE LIMITS ARE NOT DEFINED HERE any more, and the reason is worth
+// stating: reportClientError was not the only writer to this table.
+// src/instrumentation.ts inserts a row per failing server request and
+// bypassed every cap added here, which made those caps decoration - it is
+// triggerable by anyone who can make any route throw. The budget, the window
+// and the dedupe now live in src/instrumentation.ts and both writers call the
+// same functions. See the comment block at the top of that file for why a
+// "use server" module cannot be the one to own them.
 //
 // Deliberately NOT solved by recording the caller's IP. That would put a
 // personal identifier in a table which currently holds none, to defend
-// against something a global ceiling plus the dedupe below already bound -
-// and an attacker rotating addresses defeats per-IP limits anyway. A real
-// outage produces a handful of DISTINCT errors, not hundreds, so a cap on
-// total rows per minute costs a genuine incident nothing.
-const MAX_PER_WINDOW_GLOBAL = 60;
+// against something the ceilings plus the dedupe already bound - and an
+// attacker rotating addresses defeats per-IP limits anyway. A real outage
+// produces a handful of DISTINCT errors, not hundreds, so a cap on rows per
+// minute costs a genuine incident nothing.
 
 // React refuses to send a server-render error's real text to the browser in a
 // production build - every one arrives as this exact sentence. Recording it
@@ -117,16 +133,20 @@ export async function reportClientError(input: {
       // A failing auth() is itself worth recording. Carry on without an id.
     }
 
+    // Anonymous text is capped harder than a student's, because nothing about
+    // it is corroborated by a session. Everything else the row will hold -
+    // path, boundary, digest - is either normalised above or validated.
+    const stored = userId ? message : message.slice(0, MAX_ANONYMOUS_MESSAGE);
+
     const supabase = createServerSupabaseClient();
-    const since = new Date(Date.now() - RATE_WINDOW_MS).toISOString();
+    const since = errorWindowStart();
 
     // Cheapest check first, and the only one that holds against a signed-out
-    // caller: how many rows has anyone written this minute?
-    const { count: recentTotal } = await supabase
-      .from("client_errors")
-      .select("id", { count: "exact", head: true })
-      .gt("created_at", since);
-    if ((recentTotal ?? 0) >= MAX_PER_WINDOW_GLOBAL) return;
+    // caller. Two budgets over two disjoint sets of rows: a signed-out flood
+    // is counted against the anonymous ceiling only, so it can no longer sit
+    // on a single shared ceiling and starve every real student's reports
+    // while still writing rows itself. See src/instrumentation.ts.
+    if (!(await withinErrorBudget(supabase, userId ? "signed-in" : "anonymous", since))) return;
 
     if (userId) {
       const { count } = await supabase
@@ -134,25 +154,16 @@ export async function reportClientError(input: {
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .gt("created_at", since);
-      if ((count ?? 0) >= MAX_PER_WINDOW) return;
+      if ((count ?? 0) >= MAX_PER_WINDOW_PER_USER) return;
     }
 
     // The same failure, already recorded this minute, is not new information.
-    // This is what actually bounds an anonymous flood - a caller can repeat
-    // one payload as fast as it likes and write one row per minute - and it
-    // also stops a boundary re-rendering in a loop from filling the table.
-    // Scoped to the caller when there is one, so two different students
-    // hitting the same broken page are still two rows.
-    let duplicate = supabase
-      .from("client_errors")
-      .select("id", { count: "exact", head: true })
-      .eq("path", path)
-      .eq("message", message)
-      .eq("boundary", boundary)
-      .gt("created_at", since);
-    duplicate = userId ? duplicate.eq("user_id", userId) : duplicate.is("user_id", null);
-    const { count: same } = await duplicate;
-    if ((same ?? 0) > 0) return;
+    // It bounds a boundary re-rendering in a loop, and - for an anonymous
+    // caller, whose key is (path, boundary) with the message deliberately left
+    // out - it bounds a caller who varies the message to make every report
+    // look new. Scoped to the caller when there is one, so two different
+    // students hitting the same broken page are still two rows.
+    if (await alreadyRecorded(supabase, { path, boundary, message: stored, userId, sinceIso: since })) return;
 
     let userAgent: string | null = null;
     try {
@@ -168,7 +179,7 @@ export async function reportClientError(input: {
     const { error: insertError } = await supabase.from("client_errors").insert({
       user_id: userId,
       path,
-      message,
+      message: stored,
       digest: input.digest ? String(input.digest).slice(0, 200) : null,
       boundary,
       user_agent: userAgent,
