@@ -7,6 +7,7 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { SUPPORT_TOPICS } from "@/lib/support-topics";
 import { requireRole } from "@/lib/require-role";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
+import { sendEmail } from "@/lib/email";
 
 // Every staff role shares one inbox - the topics students pick from
 // (available courses, lesson quality, website feedback, free consultation)
@@ -93,7 +94,60 @@ export async function startThread(topic: string, body: string): Promise<{ thread
   if (mErr) throw mErr;
 
   revalidatePath("/app/messages");
+  notifyStaff(topic, "a new conversation");
   return { threadId: thread.id };
+}
+
+// The inbox falls back to the bug-report address so the owner has one env var
+// to set, not two. Unset means no email, which sendEmail already logs.
+const SUPPORT_INBOX =
+  process.env.SUPPORT_EMAIL?.trim() || process.env.BUG_REPORT_EMAIL?.trim() || null;
+
+// A STUDENT'S MESSAGE HAS TO REACH A HUMAN.
+//
+// Before this, startThread and replyToThread wrote their rows and stopped: no
+// email, no push, no Telegram, no database trigger. The only way anyone
+// learned a student had written was by opening /app/admin/messages and
+// looking. In launch week, with ~300 students and this being the only private
+// channel between them and the owner - who cannot read code - a message could
+// sit for days with neither side given any signal.
+//
+// DELIBERATELY CARRIES NO STUDENT CONTENT AND NO IDENTITY. Not the message,
+// not the name, not the email address - only the topic they picked from a
+// fixed list, and where to go. Two reasons, and the second is the important
+// one:
+//
+//   * the message stays where it belongs, in the database behind the admin
+//     panel, rather than being copied into an inbox at a third party
+//   * /privacy tells students exactly what Resend receives: "the bug reports
+//     you send us... your name and email address". Putting a support message
+//     or a student's identity through the same service would make that
+//     sentence untrue again, which is the bug this codebase fixed today. A
+//     notification that says only "someone wrote, come and look" needs no
+//     change to that disclosure, because no personal data leaves.
+//
+// Never awaited and never allowed to throw, exactly as submitBugReport does
+// it: the student's message is already saved, so their "sent" is already true.
+// A slow or failing Resend must not hold their spinner open or turn a
+// delivered message into an error on screen.
+function notifyStaff(topic: string, what: string): void {
+  if (!SUPPORT_INBOX) return;
+  void sendEmail({
+    to: SUPPORT_INBOX,
+    subject: `[SAT TOP] Support: ${what} (${topic})`,
+    text: [
+      `A student sent ${what} through Contact support.`,
+      `Topic: ${topic}`,
+      "",
+      "The message itself is not in this email on purpose - read and reply to",
+      "it in the admin panel:",
+      "",
+      "  https://sattop.uz/app/admin/messages",
+    ].join("\n"),
+  }).catch(() => {
+    // sendEmail already logs. A notification failing must never surface to
+    // the student, whose message is safely stored either way.
+  });
 }
 
 export async function replyToThread(threadId: string, body: string): Promise<void> {
@@ -110,7 +164,9 @@ export async function replyToThread(threadId: string, body: string): Promise<voi
   // A student may only post into their own thread; staff may post anywhere.
   const { data: thread, error: tErr } = await supabase
     .from("support_threads")
-    .select("id, user_id")
+    // topic comes back so the staff notification can name it without a second
+    // read - it is the only field of the thread that email carries.
+    .select("id, user_id, topic")
     .eq("id", threadId)
     .maybeSingle();
   if (tErr) throw tErr;
@@ -151,6 +207,9 @@ export async function replyToThread(threadId: string, body: string): Promise<voi
 
   revalidatePath("/app/messages");
   revalidatePath("/app/admin/messages");
+  // Only a student's reply. A staff member answering must not email the
+  // staff inbox about their own message.
+  if (!isStaff) notifyStaff(thread.topic ?? "support", "a reply");
 }
 
 export async function listMyThreads(): Promise<SupportThread[]> {

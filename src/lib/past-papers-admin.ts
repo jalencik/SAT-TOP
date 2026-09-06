@@ -345,6 +345,40 @@ export async function savePastPaperQuestion(formData: FormData): Promise<void> {
 
   const id = existingId || `${sectionId}-${String(position).padStart(3, "0")}`;
   const supabase = createServerSupabaseClient();
+
+  // ADDING A QUESTION MUST NOT OVERWRITE ONE.
+  //
+  // A new question's id is derived purely from section and position, and the
+  // write below is an upsert keyed on that id. So "add" and "replace" were the
+  // same operation, silently, and the path to it needs no typo:
+  //
+  //   a section holds questions at positions 1-10
+  //   the owner deletes a bad Q3, so section.questions.length is now 9
+  //   PastPaperEditor pre-fills the Add form's Position box with length + 1 = 10
+  //   the owner types the replacement and saves
+  //   the id resolves to <section>-010, which is the EXISTING question 10
+  //
+  // Question 10 is destroyed and replaced by the new one, with no warning
+  // before and no error after - the form saves cleanly and the list still
+  // shows ten questions. The owner cannot read code and has no way to notice
+  // that a different question is now missing.
+  //
+  // Editing keeps working: it arrives with a hidden `id`, which is checked by
+  // requireQuestionAccess above, so it never reaches this branch.
+  if (!existingId) {
+    const { data: occupant, error: occupantError } = await supabase
+      .from("past_paper_questions")
+      .select("id")
+      .eq("id", id)
+      .maybeSingle();
+    if (occupantError) throw occupantError;
+    if (occupant) {
+      throw new Error(
+        `Position ${position} is already used by another question in this section. ` +
+          `Open that question to edit it, or choose a different position.`
+      );
+    }
+  }
   const { error } = await supabase.from("past_paper_questions").upsert(
     {
       id,
