@@ -27,9 +27,9 @@ export default async function ProfilePage() {
             {(profile.name ?? profile.email).charAt(0).toUpperCase()}
           </span>
         )}
-        <div>
+        <div className="min-w-0">
           <p className="font-medium text-text">{profile.name ?? "SAT TOP student"}</p>
-          <p className="text-sm text-text-2">{profile.email}</p>
+          <p className="text-sm text-text-2 break-all">{profile.email}</p>
           {memberSince && <p className="text-sm text-text-3">Member since {memberSince}</p>}
         </div>
       </div>

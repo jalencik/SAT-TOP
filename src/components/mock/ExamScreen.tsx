@@ -1815,7 +1815,12 @@ function Countdown({
     <button
       onClick={onHide}
       title="Hide the timer"
-      role="timer"
+            // NOT role="timer". This control HIDES the timer; announcing it as a
+            // timer told a screen-reader student the clock was a readout and gave
+            // them no hint it could be pressed, so the one control that removes a
+            // stressful countdown was invisible to the students most likely to
+            // want it. ExamTimer.tsx keeps the timer role on the readout itself.
+            aria-label={`Hide the timer, ${formatClock(remaining)} remaining`}
       className={`flex min-h-11 shrink-0 items-center gap-1.5 font-heading text-lg tabular-nums ${
         remaining <= LOW_TIME_MS ? "text-red" : "text-text"
       }`}

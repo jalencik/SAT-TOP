@@ -20,7 +20,7 @@ export default async function VocabularyActivatePage() {
         <div className="mt-6 rounded-control border border-divider bg-surface p-6 text-center">
           <p className="text-text">Nothing due for practice right now.</p>
           <p className="mt-1 text-sm text-text-2">
-            Add more words in the Vocab bank, or come back later - rated words
+            Add more words in the Word bank, or come back later - rated words
             return on their own schedule.
           </p>
           {/* The way out, which this state did not have. Every other empty
@@ -36,7 +36,7 @@ export default async function VocabularyActivatePage() {
               href="/app/vocabulary/bank"
               className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
             >
-              Add words in the Vocab bank
+              Add words in the Word bank
             </Link>
             <Link
               href="/app/vocabulary/my-words"

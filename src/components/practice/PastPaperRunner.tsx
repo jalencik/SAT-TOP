@@ -819,11 +819,24 @@ export function PastPaperRunner({
               return (
                 <span
                   key={q.id}
-                  title={`Question ${q.position}: ${correct ? "correct" : "incorrect"}`}
-                  className={`flex h-9 items-center justify-center rounded-[2px] border text-xs font-medium ${
+                  // COLOUR WAS THE ONLY SIGNAL. Red and green squares, with
+                  // the question number inside and nothing else - so a
+                  // colour-blind student (most commonly red/green, which is
+                  // exactly this pairing) read a grid of identical tiles, and
+                  // a screen-reader student heard a list of bare numbers.
+                  // `title` is not a text alternative: it is not announced by
+                  // most screen readers and never appears on a touch device,
+                  // which is what these students are on.
+                  //
+                  // The glyph carries the meaning for the eye, the aria-label
+                  // carries it for the ear, and the colour stays as the
+                  // fast-scanning cue it was always meant to be.
+                  aria-label={`Question ${q.position}: ${correct ? "correct" : "incorrect"}`}
+                  className={`flex h-9 items-center justify-center gap-1 rounded-[2px] border text-xs font-medium ${
                     correct ? "border-green bg-green/15 text-green" : "border-red bg-red/15 text-red"
                   }`}
                 >
+                  <span aria-hidden="true">{correct ? "✓" : "✕"}</span>
                   {q.position}
                 </span>
               );
@@ -843,7 +856,7 @@ export function PastPaperRunner({
       {/* Rendered inside the shell, never through a portal to <body>: in focus
           mode the shell is the fullscreen element, and a dialog outside it
           would simply not be painted. Both the header's flag and the overflow
-          menu's "Bug report" row open this one modal, exactly as on the
+          menu's "Report a problem" row open this one modal, exactly as on the
           question bank screen. */}
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
     </div>

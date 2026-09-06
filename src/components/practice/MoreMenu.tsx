@@ -148,7 +148,7 @@ export function MoreMenu({
         />
         <MenuItem
           icon={<BugIcon className="h-4 w-4" />}
-          label="Bug report"
+          label="Report a problem"
           onClick={() => run(onBugReport)}
         />
 

@@ -55,6 +55,19 @@ const SECTION_LABEL: Record<"math" | "rw", string> = {
   math: "Math",
 };
 
+// Thousands grouped with a non-breaking space - "3 287" - which is how Uzbek
+// writes them. This page printed "1,754" with an en-US comma while its sibling
+// /sat-imtihon-sanalari printed "3 287", so the two Uzbek pages disagreed with
+// each other about how to write a number.
+//
+// Grouped from the en-US result and then substituted, rather than asked of an
+// uz-Latn locale, for the reason the sibling page states: the deploy target's
+// ICU data cannot be assumed to carry uz-Latn, and a page about numbers must
+// not group them one way on one deploy and another way on the next.
+function uzNumber(n: number): string {
+  return n.toLocaleString("en-US").replace(/,/g, " ");
+}
+
 export default async function SatTopicsIndexPage() {
   const topics = await getSatTopics();
   const groups = topics ? groupByDomain(topics) : [];
@@ -93,7 +106,7 @@ export default async function SatTopicsIndexPage() {
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-divider pb-2">
                     <h2 className="font-heading text-2xl text-text">{SECTION_LABEL[section]}</h2>
                     <span className="text-sm text-text-3">
-                      {sectionTotal.toLocaleString("en-US")} ta savol
+                      {uzNumber(sectionTotal)} ta savol
                     </span>
                   </div>
 

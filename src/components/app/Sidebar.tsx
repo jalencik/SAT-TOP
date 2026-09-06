@@ -73,7 +73,7 @@ function buildGroups(opts: {
         // The one section every signed-in role - student or staff - shares
         // the same room in, unlike Messages' 1:1 threads.
         { label: "Community", href: "/app/community", icon: CommunityIcon },
-        { label: "Bug report", icon: BugIcon, onClick: opts.onBugReport },
+        { label: "Report a problem", icon: BugIcon, onClick: opts.onBugReport },
         { label: "Contact support", icon: MessageIcon, onClick: opts.onContactSupport },
       ],
     },

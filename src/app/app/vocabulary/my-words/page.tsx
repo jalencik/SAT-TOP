@@ -124,7 +124,7 @@ export default async function VocabularyMyWordsPage({
               <>
                 No words saved yet. Look one up in the{" "}
                 <Link href="/app/vocabulary/bank" className="text-blue underline">
-                  Vocab bank
+                  Word bank
                 </Link>
                 , or tap the vocabulary button while practising a Reading &amp;
                 Writing question to collect a word you didn&apos;t know.

@@ -85,6 +85,11 @@ export function CourseQuiz({
                     <button
                       key={ci}
                       type="button"
+                    // Selection was expressed only as a border colour, which a
+                    // screen reader cannot perceive at all - so a student using one
+                    // had no way to know which choice they had picked. Matches
+                    // AnswerChoice.tsx, which already does this.
+                    aria-pressed={isSelected}
                       disabled={!!result || pending}
                       onClick={() => setAnswers((prev) => ({ ...prev, [question.id]: ci }))}
                       className={`flex min-h-11 items-center justify-between gap-2 rounded-[2px] border px-3 text-left text-sm ${style}`}

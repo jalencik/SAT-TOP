@@ -192,7 +192,18 @@ export default async function CourseDetailPage({
             <div className="rounded-[2px] border border-divider bg-surface p-4">
               <h2 className="text-sm font-medium text-text-2">{quiz.title}</h2>
               <p className="mt-2 text-sm text-text-2">
-                <Link href="/sign-in" className="text-blue hover:underline">
+                {/* Carries the way back. A bare /sign-in dropped the student
+                    on the dashboard afterwards, so someone who was reading a
+                    course, hit the quiz and signed in to take it landed
+                    somewhere else entirely and had to find their way back to
+                    the course, the chapter and the quiz on their own. The
+                    sign-in page uses fallbackRedirectUrl rather than
+                    forceRedirectUrl precisely so a deep link like this one is
+                    honoured. */}
+                <Link
+                  href={`/sign-in?redirect_url=${encodeURIComponent(`/courses/${course.id}`)}`}
+                  className="text-blue hover:underline"
+                >
                   Sign in
                 </Link>{" "}
                 to take this quiz.
