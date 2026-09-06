@@ -3,6 +3,7 @@ import {
   formatSectionLabel,
   getSectionAttempts,
   getSectionQuestions,
+  getSectionNeighbours,
   getSectionWithPaper,
 } from "@/lib/past-papers";
 import { PastPaperRunner } from "@/components/practice/PastPaperRunner";
@@ -37,6 +38,9 @@ export default async function PastPaperSectionPage({
   });
   const initialIndex = firstUnanswered === -1 ? 0 : firstUnanswered;
   const backHref = `/app/past-papers?subject=${section.section}`;
+  // The other passages in this same booklet, so finishing one leads to the
+  // next instead of back to a catalogue. See getSectionNeighbours.
+  const neighbours = await getSectionNeighbours(section);
 
   return (
     <div className="flex flex-1 flex-col">
@@ -55,6 +59,10 @@ export default async function PastPaperSectionPage({
         initialIndex={initialIndex}
         backHref={backHref}
         backLabel="Past Papers"
+        previousSection={neighbours.previous}
+        nextSection={neighbours.next}
+        sectionPosition={neighbours.position}
+        sectionTotal={neighbours.total}
       />
 
       <div className="mx-auto w-full max-w-2xl px-4 pb-6">

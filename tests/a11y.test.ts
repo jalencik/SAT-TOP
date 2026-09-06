@@ -286,18 +286,38 @@ describe("A11Y-08: the app's navigation landmark is named", () => {
   });
 });
 
-describe("A11Y-10 (round 2): both split dividers are the same control", () => {
+describe("A11Y-10 (round 3): the paper divider is a rule, not a control", () => {
+  // THIS TEST USED TO ASSERT THE OPPOSITE, and was right to at the time: the
+  // Past Papers separator was a 12px tab stop while the practice screen's
+  // identical handle was already a 44px grab zone, which failed CLAUDE.md's
+  // 44x44 minimum and made two screens behave differently under one finger.
+  //
+  // The owner then removed the premise: "that line in the middle should not be
+  // draggable". A printed SAT does not let you resize the column, and that
+  // 44px grab zone sat between the passage and the questions catching swipes
+  // meant for the text underneath it. So the accessible-handle rule no longer
+  // applies, because there is no handle. What must hold instead is that
+  // nothing left behind pretends to be one.
   const paper = stripComments(read("src/components/practice/PaperSectionView.tsx"));
 
-  test("the Past Papers handle is the 44px grab zone the practice one already is", () => {
-    assert.match(paper, /w-11 shrink-0 cursor-col-resize touch-none select-none/);
-    assert.doesNotMatch(paper, /w-3 shrink-0 cursor-col-resize/);
+  test("nothing in the paper view is draggable or focusable as a separator", () => {
+    assert.doesNotMatch(paper, /cursor-col-resize/, "no resize affordance may remain");
+    assert.doesNotMatch(paper, /role="separator"/, "a plain rule is not a separator control");
+    assert.doesNotMatch(paper, /onPointerDown/, "nothing here should start a drag");
   });
 
-  test("Home resets it, and its arrow keys do not leak to the screen behind it", () => {
-    assert.match(paper, /event\.key !== "Home"\) return;/);
-    assert.match(paper, /setPercent\(defaultSplitPercent\)/);
-    assert.match(paper, /event\.stopPropagation\(\)/);
+  test("the drag machinery is gone rather than merely hidden", () => {
+    // A disabled handle that still ships its listeners is the same bug with a
+    // longer fuse: the next person to restore the markup gets the behaviour
+    // back by accident.
+    for (const gone of ["setPercent", "draggingRef", "pointermove", "setPointerCapture"]) {
+      assert.ok(!paper.includes(gone), `${gone} should have been removed with the handle`);
+    }
+  });
+
+  test("the split still has a width, it is just no longer movable", () => {
+    assert.match(paper, /--paper-split/);
+    assert.match(paper, /defaultSplitPercent/);
   });
 });
 

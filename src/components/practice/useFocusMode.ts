@@ -40,7 +40,28 @@ export type FocusMode = {
   dismissBanner: () => void;
 };
 
-export function useFocusMode(surfaceRef: RefObject<HTMLElement | null>): FocusMode {
+// `trackInterruptions` is what separates an EXAM surface from a PRACTICE one.
+//
+// On a mock exam, leaving the question is a fact worth reporting: the attempt
+// is timed, scored, and comparable to other students' - so the surface counts
+// departures and says so, calmly.
+//
+// Past Papers is none of those things. It is untimed content practice on
+// 2017-2020 papers, there is no score to protect and nobody to be fair to, and
+// the owner's instruction is explicit: exiting paper mode there "should not be
+// mandatory and they should not be notified neither punished for this
+// particular action". A student who checks a word in another tab while reading
+// a practice passage is studying, not cheating, and a counter that says
+// otherwise teaches them to feel watched for doing the right thing.
+//
+// So the detector simply does not arm when this is false. Not hidden, not
+// counted-but-unshown: no listener, no number, nothing to leak into a later
+// screen.
+export function useFocusMode(
+  surfaceRef: RefObject<HTMLElement | null>,
+  options: { trackInterruptions?: boolean } = {}
+): FocusMode {
+  const trackInterruptions = options.trackInterruptions ?? true;
   const [active, setActive] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [interruptions, setInterruptions] = useState(0);
@@ -98,7 +119,7 @@ export function useFocusMode(surfaceRef: RefObject<HTMLElement | null>): FocusMo
   // Detection, not prevention. Counted on the way out, announced on the way
   // back - a banner while the student is away would be a banner nobody reads.
   useEffect(() => {
-    if (!active) return;
+    if (!active || !trackInterruptions) return;
     function leave() {
       if (awayRef.current) return;
       awayRef.current = true;
@@ -121,7 +142,7 @@ export function useFocusMode(surfaceRef: RefObject<HTMLElement | null>): FocusMo
       window.removeEventListener("focus", returned);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [active]);
+  }, [active, trackInterruptions]);
 
   useEffect(() => {
     if (!bannerVisible) return;

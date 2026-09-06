@@ -4,12 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
-import type { PastPaperQuestion, PastPaperSectionKind } from "@/lib/past-papers";
+import type { PaperNeighbour, PastPaperQuestion, PastPaperSectionKind } from "@/lib/past-papers";
 import { BackLink } from "@/components/app/BackLink";
 import { useFocusMode } from "@/components/practice/useFocusMode";
 import { MoreMenu } from "@/components/practice/MoreMenu";
 import { BugReportModal } from "@/components/app/BugReportModal";
-import { CloseIcon } from "@/components/practice/exam-icons";
 import { BugIcon } from "@/components/app/icons";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
@@ -65,6 +64,14 @@ type PerQuestionState = {
   // Per question, not per screen: an entire group is on display at once here,
   // so a failure has to point at the question it belongs to.
   saveFailed: boolean;
+  // EVERY option this student has tried and got wrong on this question, not
+  // just the latest. Crossing wrong answers off IS the work of a
+  // multiple-choice question, and erasing the last one the moment they picked
+  // again threw that work away.
+  wrongChoices: string[];
+  // They asked to be shown. Distinct from getting it right, and the only other
+  // thing that discloses the answer.
+  gaveUp: boolean;
 };
 
 export function PastPaperRunner({
@@ -76,6 +83,10 @@ export function PastPaperRunner({
   initialIndex,
   backHref,
   backLabel,
+  previousSection = null,
+  nextSection = null,
+  sectionPosition = 1,
+  sectionTotal = 1,
 }: {
   sectionKind: PastPaperSectionKind;
   questions: PastPaperQuestion[];
@@ -83,6 +94,11 @@ export function PastPaperRunner({
   initialIndex: number;
   backHref: string;
   backLabel: string;
+  // The neighbouring passages of the same printed booklet. Null at either end.
+  previousSection?: PaperNeighbour | null;
+  nextSection?: PaperNeighbour | null;
+  sectionPosition?: number;
+  sectionTotal?: number;
 }) {
   // THE PASSAGE GROUP, not the question, is what this screen now navigates.
   //
@@ -138,6 +154,8 @@ export function PastPaperRunner({
         // resuming should not un-reveal a question the student already saw.
         checked: a != null && a.selectedChoice != null,
         saveFailed: false,
+        wrongChoices: [],
+        gaveUp: false,
       };
     }
     return map;
@@ -371,7 +389,9 @@ export function PastPaperRunner({
   // inside this container below - an element outside the fullscreen element is
   // not painted at all.
   const containerRef = useRef<HTMLDivElement>(null);
-  const focus = useFocusMode(containerRef);
+  // Untimed practice, so nothing to be fair about: no departure counting and
+  // no banner. See useFocusMode's own note on why this flag exists.
+  const focus = useFocusMode(containerRef, { trackInterruptions: false });
 
   // A past paper opens IN paper mode. The owner's ask: "when starting past
   // paper or any past exams, it should actually turn into full screen focus
@@ -458,6 +478,13 @@ export function PastPaperRunner({
     }
   }
 
+  // The deliberate way out, for a student who has genuinely run out of ideas.
+  // Marked as given-up rather than solved, so the summary is still honest about
+  // what they worked out themselves.
+  function showAnswer(id: string) {
+    updateState(id, { gaveUp: true, checked: true });
+  }
+
   function toggleEliminate(id: string, label: string) {
     // Reads the REF, not the state variable - see eliminatedMapRef's comment.
     // Still computed outside the state updater, because updater functions must
@@ -484,7 +511,31 @@ export function PastPaperRunner({
       if (!st?.selectedChoice || (eliminatedMapRef.current[id] ?? []).includes(st.selectedChoice)) {
         return;
       }
-      updateState(id, { checked: true });
+      // THE ANSWER IS DISCLOSED ONLY WHEN THEY GET IT RIGHT.
+      //
+      // This used to set checked:true on any Check, so the first wrong pick
+      // turned that choice red and the correct one green in the same instant.
+      // The owner's words: "it should not instantly show me the correct answer
+      // if I choose the wrong one." He is right, and the question bank already
+      // works this way - QuestionScreen's `revealCorrect = answeredCorrectly`,
+      // with the reasoning written beside it: two misses on a four-option
+      // question is most of the way to guessing, and printing "Correct answer:
+      // D" at that point ends the thinking.
+      //
+      // So a miss strikes that option and leaves the rest live. The board
+      // narrows as they work, which is what a student is supposed to be doing.
+      // "Show answer" below is the deliberate way out for someone genuinely
+      // stuck - a door, not a trapdoor they fall through on their first try.
+      const correct = st.selectedChoice === q.correctAnswer;
+      if (correct) {
+        updateState(id, { checked: true });
+      } else {
+        const already = st.wrongChoices ?? [];
+        updateState(id, {
+          wrongChoices: already.includes(st.selectedChoice) ? already : [...already, st.selectedChoice],
+          selectedChoice: null,
+        });
+      }
     } else {
       const draft = sprDrafts[id] ?? "";
       if (!draft.trim()) return;
@@ -499,7 +550,17 @@ export function PastPaperRunner({
         updateState(id, { saveFailed: true });
         return;
       }
-      updateState(id, { selectedChoice: draft, isCorrect, checked: true });
+      if (isCorrect) {
+        updateState(id, { selectedChoice: draft, isCorrect, checked: true });
+      } else {
+        // A grid-in has no options to strike, so the miss is recorded and the
+        // box stays open for another value.
+        const already = st?.wrongChoices ?? [];
+        updateState(id, {
+          isCorrect,
+          wrongChoices: already.includes(draft) ? already : [...already, draft],
+        });
+      }
     }
   }
 
@@ -604,28 +665,14 @@ export function PastPaperRunner({
         </div>
       </div>
 
-      {/* Calm and factual, never punitive - the same wording ExamTopBar uses,
-          because it is the same event. It reports, it does not accuse, and
-          useFocusMode takes it off screen after a few seconds. */}
-      {focus.bannerVisible && (
-        <div
-          role="status"
-          className="mt-3 flex min-h-11 shrink-0 items-center gap-2 rounded-[2px] border border-divider bg-surface px-3 text-sm text-text-2"
-        >
-          <span className="min-w-0">
-            You left the question. Focus mode: {focus.interruptions}{" "}
-            {focus.interruptions === 1 ? "interruption" : "interruptions"}.
-          </span>
-          <button
-            type="button"
-            onClick={focus.dismissBanner}
-            aria-label="Dismiss this notice"
-            className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-3 hover:text-text"
-          >
-            <CloseIcon className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      {/* NO INTERRUPTION BANNER HERE, deliberately.
+          It used to report "You left the question. Focus mode: N
+          interruptions." That belongs on the mock exam, which is timed and
+          scored. Past Papers is untimed practice on 2017-2020 papers: a
+          student who checks a word in another tab is studying, and telling
+          them it was noticed teaches them to feel watched for doing the right
+          thing. useFocusMode is now passed trackInterruptions:false, so
+          nothing is counted and there is nothing to announce. */}
 
       {/* Passage tabs, only when the section actually has more than one -
           which today is the single paired-passage sitting,
@@ -675,7 +722,27 @@ export function PastPaperRunner({
           viewport would make a student read a 7,600-character passage through
           a letterbox. dvh, not vh, so the mobile browser's collapsing address
           bar does not leave a dead strip under the card. */}
-      <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2px] border border-divider bg-surface md:h-[calc(100dvh-13rem)] md:min-h-[30rem] md:flex-none">
+      <div
+        // THE 13rem IS THE APP SHELL, AND IN PAPER MODE THERE IS NO APP SHELL.
+        //
+        // Outside paper mode the card is bounded to the viewport minus 13rem,
+        // which is the sidebar header, the page banner and this screen's own
+        // controls. That bound is what makes the two panes scroll instead of
+        // the page (see the note below).
+        //
+        // In paper mode the surface is `fixed inset-0` and covers all of that
+        // chrome - so subtracting 13rem reserved room for furniture that is no
+        // longer on screen, and left a ~200px dead black band under the
+        // question column. The owner's report: "it is not actually fully
+        // covering the screen, there is basically a [space] below the
+        // question, it should have covered the whole screen".
+        //
+        // So in paper mode the card simply takes the space that is left, which
+        // is the whole viewport minus this screen's own header.
+        className={`mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2px] border border-divider bg-surface ${
+          focus.active ? "md:min-h-0 md:flex-1" : "md:h-[calc(100dvh-13rem)] md:min-h-[30rem] md:flex-none"
+        }`}
+      >
         <PaperSectionView
           passageHtml={group.passage}
           eliminateVisible={eliminateVisible}
@@ -691,15 +758,20 @@ export function PastPaperRunner({
             choices: q.choices,
             correctAnswer: q.correctAnswer,
             rationaleHtml: q.rationaleHtml,
+            stemHtml: q.stemHtml,
             selectedChoice: states[q.id]?.selectedChoice ?? null,
             isCorrect: states[q.id]?.isCorrect ?? null,
             checked: states[q.id]?.checked ?? false,
             saveFailed: states[q.id]?.saveFailed ?? false,
+            wrongChoices: new Set(states[q.id]?.wrongChoices ?? []),
+            gaveUp: states[q.id]?.gaveUp ?? false,
+            solved: states[q.id]?.isCorrect === true,
             eliminated: new Set(eliminatedMap[q.id] ?? []),
           }))}
           onPick={handlePick}
           onToggleEliminate={toggleEliminate}
           onCheck={handleCheck}
+          onShowAnswer={showAnswer}
           sprValueFor={(id) => states[id]?.selectedChoice ?? sprDrafts[id] ?? ""}
           onSprChange={(id, value) => setSprDrafts((prev) => ({ ...prev, [id]: value }))}
           // The same three-pen toolbar the question bank and the mock exam
@@ -713,7 +785,11 @@ export function PastPaperRunner({
             <AnnotatableHtml
               key={`${anchorId}-stimulus`}
               html={html}
-              className="prose-question"
+              // paper-passage moves the <span class="line-num"> markers out of
+              // the sentence and into a margin, where the printed test puts
+              // them - see globals.css for how, and for why they cannot simply
+              // be redrawn every fifth rendered line.
+              className="prose-question paper-passage"
               annotations={stimulusAnnotations}
               onSave={(request, openNote) =>
                 void handleSaveHighlight(anchorId, "stimulus", request, openNote)
@@ -843,13 +919,53 @@ export function PastPaperRunner({
             })}
           </div>
 
-          <Link
-            href={backHref}
-            className="animate-rise mt-5 inline-flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
-            style={{ animationDelay: "180ms" }}
-          >
-            Back to {backLabel}
-          </Link>
+          {/* TURN THE PAGE, rather than put the booklet down.
+              A printed Reading Test is five passages in one booklet - the data
+              says so: 2017-01-usa is reading-p1..p5 carrying 52 questions,
+              exactly the 65-minute Reading Test. Finishing passage 1 used to
+              leave "Back to Past Papers" as the only way onward, so carrying on
+              with the SAME test meant returning to a catalogue and hunting for
+              the next row.
+              Next is the filled button because continuing is what a student
+              finishing a passage almost always wants; Back stays available but
+              stops being the only option. On the last passage there is no Next,
+              and Back becomes the filled one again - there is genuinely nothing
+              else to do at the end of a booklet. */}
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            {previousSection && (
+              <Link
+                href={`/app/past-papers/${previousSection.id}`}
+                className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:border-input-border hover:text-text"
+              >
+                ← {previousSection.label}
+              </Link>
+            )}
+            <Link
+              href={backHref}
+              className={`animate-rise inline-flex min-h-11 items-center justify-center rounded-[2px] px-6 text-sm font-medium ${
+                nextSection
+                  ? "border border-divider text-text-2 hover:border-input-border hover:text-text"
+                  : "bg-blue-button text-on-accent"
+              }`}
+              style={{ animationDelay: "180ms" }}
+            >
+              Back to {backLabel}
+            </Link>
+            {nextSection && (
+              <Link
+                href={`/app/past-papers/${nextSection.id}`}
+                className="animate-rise inline-flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+                style={{ animationDelay: "180ms" }}
+              >
+                {nextSection.label} →
+              </Link>
+            )}
+          </div>
+          {sectionTotal > 1 && (
+            <p className="mt-3 text-xs text-text-3">
+              {sectionPosition} of {sectionTotal} in this paper
+            </p>
+          )}
         </div>
       )}
 

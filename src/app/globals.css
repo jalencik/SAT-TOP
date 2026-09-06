@@ -611,10 +611,44 @@ html {
    read as prose first, an answer-lookup aid second. */
 .prose-question .line-num {
   color: var(--color-text-3);
-  font-size: 0.7em;
+  font-size: 0.75em;
   vertical-align: super;
   margin: 0 0.15em;
   user-select: none;
+}
+/* LINE NUMBERS IN THE MARGIN, which is where a printed SAT puts them.
+   241 past-paper passages carry <span class="line-num">5</span> sitting INLINE
+   in the prose, at the exact word where line 5 began on the printed page. As a
+   superscript, that is what the student read:
+       "...research proves that  5  websites - and the Internet - are..."
+   a number wedged between two words, five times a paragraph. On the real paper
+   those numbers are not in the text at all: they sit in a narrow column beside
+   it, and the eye skips them until a question says "in line 24".
+   HOW THIS WORKS, because it is not obvious. The span becomes position:absolute
+   with ONLY `left` set. An absolutely-positioned box whose `top` is auto keeps
+   its STATIC POSITION - the vertical spot it would have occupied in the text
+   flow - so the number stays on exactly the line it marks while moving sideways
+   into the gutter. No measuring and no JavaScript, and it survives every
+   reflow: a larger font, a rotated phone, a resized pane.
+   THAT ANCHORING IS THE POINT and must not be traded away for something
+   simpler. The numbers cannot just be drawn every fifth RENDERED line, because
+   our line breaks are not the printed page's - "line 24" here would not be the
+   line 24 a question refers to, and the question would become unanswerable.
+   Left, not right, matching the printed test these passages are scans of. To
+   move them to the other side, this becomes `right: 0` and the padding moves
+   to the other edge; nothing else changes. */
+.paper-passage {
+  position: relative;
+  padding-left: 3rem;
+}
+.paper-passage .line-num {
+  position: absolute;
+  left: 0;
+  width: 2rem;
+  margin: 0;
+  text-align: right;
+  vertical-align: baseline;
+  font-variant-numeric: tabular-nums;
 }
 /* FIGURES. 449 questions embed an <img> and 246 an inline <svg> (matplotlib
    exports, wrapped in <figure class="image">). College Board draws them as

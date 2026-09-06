@@ -1,14 +1,8 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
+import { parseRationale } from "@/lib/rationale-parse";
 
 // THE PAPER SAT READING SURFACE.
 //
@@ -48,21 +42,25 @@ export type PaperQuestionSlot = {
   choices: { label: string; html: string }[] | null;
   correctAnswer: string;
   rationaleHtml: string;
+  // Needed by parseRationale, which quotes the sentence of the question each
+  // step is working on.
+  stemHtml: string;
   selectedChoice: string | null;
   isCorrect: boolean | null;
   checked: boolean;
+  // Every option tried and missed on this question, so the board narrows as
+  // the student works instead of resetting on each new pick.
+  wrongChoices: Set<string>;
+  // They asked to be shown, rather than working it out. Kept apart from
+  // `solved` so the screen never congratulates somebody for pressing a button.
+  gaveUp: boolean;
+  solved: boolean;
   eliminated: Set<string>;
   // Set when an answer did not reach the server. Per question, because a
   // whole passage group is on screen here at once.
   saveFailed: boolean;
 };
 
-const MIN_PERCENT = 25;
-const MAX_PERCENT = 75;
-// Per arrow-key press. QuestionBody's identical handle steps 4; this one has
-// always stepped 2, and a smaller step on the wider paper surface is the one
-// difference between the two that is deliberate.
-const KEYBOARD_STEP = 2;
 
 export function PaperSectionView({
   passageHtml,
@@ -76,6 +74,7 @@ export function PaperSectionView({
   sprValueFor,
   onToggleEliminate,
   onCheck,
+  onShowAnswer,
   headerBar,
   notesPanel,
 }: {
@@ -90,42 +89,32 @@ export function PaperSectionView({
   sprValueFor: (questionId: string) => string;
   onToggleEliminate: (questionId: string, label: string) => void;
   onCheck: (questionId: string) => void;
+  onShowAnswer: (questionId: string) => void;
   headerBar?: ReactNode;
   notesPanel?: ReactNode;
 }) {
   const hasPassage = Boolean(passageHtml);
-  const [percent, setPercent] = useState(defaultSplitPercent);
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  const draggingRef = useRef(false);
+  // THE SPLIT IS FIXED. It used to be a draggable separator.
+  //
+  // The owner's instruction: "that line in the middle should not be
+  // draggable". A printed SAT does not let you resize the column, and every
+  // pixel of that handle was a 44px-wide grab zone sitting between the passage
+  // and the questions, catching swipes meant for the text underneath it.
+  //
+  // defaultSplitPercent stays a prop because the split still needs a value and
+  // callers still choose it; it is simply no longer a starting point that the
+  // student can move away from.
 
-  // The divider. Pointer events rather than mouse events so it works with a
-  // finger and a stylus, and setPointerCapture so a fast drag that leaves the
-  // handle does not drop the gesture halfway.
-  const onPointerMove = useCallback((event: PointerEvent) => {
-    if (!draggingRef.current || !rowRef.current) return;
-    const box = rowRef.current.getBoundingClientRect();
-    if (box.width === 0) return;
-    const next = ((event.clientX - box.left) / box.width) * 100;
-    setPercent(Math.min(MAX_PERCENT, Math.max(MIN_PERCENT, next)));
-  }, []);
-
-  const stopDragging = useCallback(() => {
-    draggingRef.current = false;
-    document.body.style.removeProperty("user-select");
-  }, []);
-
-  useEffect(() => {
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", stopDragging);
-    window.addEventListener("pointercancel", stopDragging);
-    return () => {
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", stopDragging);
-      window.removeEventListener("pointercancel", stopDragging);
-      document.body.style.removeProperty("user-select");
-    };
-  }, [onPointerMove, stopDragging]);
-
+  // "Questions 1-10", taken from the questions actually on screen rather than
+  // hardcoded - a paired-passage sitting carries twenty, and one section runs
+  // 11 rather than 10. Null when there are none, so the line is not drawn
+  // saying "Questions -".
+  const questionRange =
+    questions.length === 0
+      ? null
+      : questions.length === 1
+        ? `${questions[0].position}`
+        : `${questions[0].position}-${questions[questions.length - 1].position}`;
   const questionColumn = (
     <div className="flex flex-col gap-5">
       {questions.map((q) => (
@@ -142,11 +131,17 @@ export function PaperSectionView({
             <span className="flex h-7 min-w-7 items-center justify-center rounded-[2px] bg-divider px-2 font-heading text-xs text-text">
               {q.position}
             </span>
-            {q.checked && (
-              <span className={`text-xs font-medium ${q.isCorrect ? "text-green" : "text-red"}`}>
-                {q.isCorrect ? "Correct" : "Incorrect"}
+            {q.solved ? (
+              <span className="text-xs font-medium text-green">Correct</span>
+            ) : q.gaveUp ? (
+              <span className="text-xs font-medium text-text-3">Answer shown</span>
+            ) : q.wrongChoices.size > 0 ? (
+              // Says what happened without saying what the answer is. The
+              // struck options carry the rest of the message.
+              <span className="text-xs font-medium text-red">
+                Not quite — try another
               </span>
-            )}
+            ) : null}
           </div>
 
           <div className="mt-3">{renderStem(q.id)}</div>
@@ -157,13 +152,14 @@ export function PaperSectionView({
                 choices={q.choices}
                 selectedChoice={q.selectedChoice}
                 eliminated={q.eliminated}
-                locked={q.checked}
-                revealAnswer={q.checked ? q.correctAnswer : null}
-                wrongChoices={
-                  q.checked && q.selectedChoice && q.selectedChoice !== q.correctAnswer
-                    ? new Set([q.selectedChoice])
-                    : undefined
-                }
+                // Locked once there is nothing left to try: they solved it, or
+                // they asked to see it.
+                locked={q.solved || q.gaveUp}
+                // THE ANSWER APPEARS ONLY WHEN IT IS EARNED OR ASKED FOR.
+                // Never on a miss - see the note on the reveal rule in
+                // PastPaperRunner.handleCheck.
+                revealAnswer={q.solved || q.gaveUp ? q.correctAnswer : null}
+                wrongChoices={q.wrongChoices}
                 eliminateVisible={eliminateVisible}
                 onPick={(label) => onPick(q.id, label)}
                 onToggleEliminate={(label) => onToggleEliminate(q.id, label)}
@@ -203,17 +199,21 @@ export function PaperSectionView({
             </p>
           )}
 
-          {q.checked && (
-            <div className="mt-5 border-t border-divider pt-4">
-              <p className="font-heading text-sm text-text">
-                Correct answer: {q.correctAnswer}
-              </p>
-              <div
-                className="prose-question mt-2 text-sm text-text-2"
-                dangerouslySetInnerHTML={{ __html: q.rationaleHtml }}
-              />
-            </div>
+          {/* THE WAY OUT FOR SOMEBODY GENUINELY STUCK.
+              Offered only after a real attempt has been made and missed, so it
+              is a door rather than a shortcut past the thinking. Quiet styling
+              on purpose: it should be findable, not tempting. */}
+          {!q.solved && !q.gaveUp && q.wrongChoices.size > 0 && (
+            <button
+              type="button"
+              onClick={() => onShowAnswer(q.id)}
+              className="mt-4 flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:border-input-border hover:text-text"
+            >
+              Show the answer and explanation
+            </button>
           )}
+
+          {q.checked && <PaperExplanation question={q} />}
         </article>
       ))}
     </div>
@@ -243,10 +243,7 @@ export function PaperSectionView({
           viewport in half vertically would leave the student reading a
           passage through a letterbox. One scroll is also how the paper reads
           in the hand. */}
-      <div
-        ref={rowRef}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden"
-      >
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* The width is handed over as a CSS VARIABLE read by .paper-pane-left
             behind a min-width:48rem media query, not as an inline flexBasis.
             An inline style cannot carry a media query, so `flexBasis: 55%`
@@ -260,69 +257,157 @@ export function PaperSectionView({
             .split-pane-left in globals.css. */}
         <div
           className="paper-pane-left min-h-0 border-b border-divider p-4 sm:p-5 md:overflow-y-auto md:border-r md:border-b-0"
-          style={{ "--paper-split": `${percent}%` } as CSSProperties}
+          style={{ "--paper-split": `${defaultSplitPercent}%` } as CSSProperties}
         >
-          <div className="mx-auto w-full max-w-2xl">{renderPassage(passageHtml!)}</div>
+          <div className="mx-auto w-full max-w-2xl">
+            {/* THE FURNITURE OF THE PRINTED TEST, which was missing entirely.
+                The owner asked for "these kind of formality things" above the
+                reading, with the scan of a real paper attached: a DIRECTIONS
+                rule, the directions themselves, then "Questions 1-10 are based
+                on the following passage."
+                It is not decoration. The directions tell a student the answer
+                must come from what the passage states or implies - which is
+                the single most common reason a strong reader loses points on
+                this section - and the range tells them how much of the test
+                this passage is carrying before they start reading it. Both are
+                on the paper in front of anyone sitting the real thing. */}
+            <div className="mb-5 border-b border-divider pb-4">
+              <p className="font-heading text-[11px] font-semibold tracking-[0.14em] text-text-3 uppercase">
+                Directions
+              </p>
+              <p className="mt-2 text-sm leading-6 text-text-2">
+                Each passage or pair of passages below is followed by a number of questions. After
+                reading each passage or pair, choose the best answer to each question based on what
+                is stated or implied in the passage or passages and in any accompanying graphics
+                (such as a table or graph).
+              </p>
+              {questionRange && (
+                <p className="mt-3 text-sm font-medium text-text">
+                  Questions {questionRange} are based on the following passage.
+                </p>
+              )}
+            </div>
+            {renderPassage(passageHtml!)}
+          </div>
         </div>
 
-        {/* role="separator", not a button: it is a resize handle, and giving it
-            a button role would make every keyboard-nav audit ask what it
-            submits. Hidden below md, where there is nothing to resize.
-            Arrow keys move it too, so it is not mouse-only.
-
-            THE SAME CONTROL AS THE PRACTICE SCREEN'S, deliberately - this was
-            a 12px-wide tab stop while QuestionBody's identical handle was
-            already a 44px grab zone. 12px fails CLAUDE.md's 44x44 minimum
-            outright, and it made the two screens behave differently under the
-            same finger for no reason a student could learn from. So the
-            markup below is QuestionBody's, down to the tokens: a 44px-wide
-            zone whose visible line is the 1px child, which is also how the
-            real Bluebook divider behaves. Full height rather than a hairline
-            plus a negative margin, because a negative margin would put the
-            grab zone on top of the passage text and eat its selections. */}
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize the passage and question panes"
-          aria-valuenow={Math.round(percent)}
-          aria-valuemin={MIN_PERCENT}
-          aria-valuemax={MAX_PERCENT}
-          tabIndex={0}
-          onPointerDown={(event) => {
-            draggingRef.current = true;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            document.body.style.setProperty("user-select", "none");
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home") return;
-            event.preventDefault();
-            // The screen this is embedded in may run its own window-level
-            // arrow-key listener for moving between questions, and this
-            // handle is a <div role="separator"> rather than a <button>, so
-            // it slips past the tag-name check those use. Stop here - see
-            // QuestionBody's `nudge`, which learned this the hard way.
-            event.stopPropagation();
-            if (event.key === "ArrowLeft") {
-              setPercent((p) => Math.max(MIN_PERCENT, p - KEYBOARD_STEP));
-            } else if (event.key === "ArrowRight") {
-              setPercent((p) => Math.min(MAX_PERCENT, p + KEYBOARD_STEP));
-            } else {
-              // Home resets to where THIS surface opens, not to a hardcoded
-              // 50 - the paper surface starts at 55.
-              setPercent(defaultSplitPercent);
-            }
-          }}
-          className="group relative hidden w-11 shrink-0 cursor-col-resize touch-none select-none md:block"
-        >
-          <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-divider group-hover:bg-blue group-focus-visible:bg-blue" />
-          <span className="pointer-events-none absolute top-1/2 left-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-[2px] bg-divider group-hover:bg-blue group-focus-visible:bg-blue" />
-        </div>
-
+        {/* A rule, not a control. Nothing here is focusable or draggable any
+            more, so it is aria-hidden: a screen reader gains nothing from
+            being told there is a line. Hidden below md, where the two panes
+            are one continuous scroll and there is no line to draw. */}
+        <div aria-hidden className="hidden w-px shrink-0 bg-divider md:block" />
         <div className="min-h-0 flex-1 p-4 sm:p-5 md:overflow-y-auto">
           {notesPanel}
           {questionColumn}
         </div>
       </div>
+    </div>
+  );
+}
+
+
+// WHY EVERY OPTION IS WHAT IT IS, not one undifferentiated paragraph.
+//
+// The owner's report: "it is just giving me the explanation of just one
+// question man, whereas it should have given me why each option is wrong, in a
+// robust step by step format."
+//
+// The material for that was already in the database and simply not being used.
+// Measured across all 424 past-paper questions: none has an empty rationale,
+// and 187 of them name the choices outright - "Choice A is wrong because the
+// passage is not mainly about memories of Precious Auntie. Choice B is wrong
+// because there is no surprise visit..." All of it was being dumped into one
+// <div> as a wall of prose, so the student had to hunt through a paragraph for
+// the sentence about the option they actually picked.
+//
+// parseRationale already splits exactly this grammar into numbered working and
+// per-choice reasons - it is what the question bank's ExplanationPanel has been
+// using all along. Past Papers just never called it. Nothing here is generated
+// or rewritten: every sentence below is the official rationale's own, cut at
+// the sentence boundaries the parser finds.
+//
+// When the grammar is not there (the other 237), parsed comes back false and
+// the whole rationale is rendered untouched. That is the honest fallback -
+// better a plain paragraph than invented per-choice reasons.
+function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
+  const parsed = parseRationale({
+    rationaleHtml: question.rationaleHtml,
+    correctAnswer: question.correctAnswer,
+    choiceLabels: question.choices?.map((c) => c.label) ?? [],
+    stemHtml: question.stemHtml,
+  });
+
+  return (
+    <div className="mt-5 border-t border-divider pt-4">
+      <p className="font-heading text-sm text-text">Correct answer: {question.correctAnswer}</p>
+
+      {parsed.parsed ? (
+        <>
+          {parsed.steps.length > 0 && (
+            <ol className="mt-3 flex flex-col gap-3">
+              {parsed.steps.map((step) => (
+                <li key={step.number} className="flex gap-3">
+                  <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[2px] bg-divider font-heading text-[11px] text-text">
+                    {step.number}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-text">{step.title}</p>
+                    <div
+                      className="prose-question mt-1 text-sm text-text-2"
+                      dangerouslySetInnerHTML={{ __html: step.bodyHtml }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {parsed.choices.length > 0 && (
+            <div className="mt-4 flex flex-col gap-2">
+              <p className="text-xs font-medium tracking-wide text-text-3 uppercase">
+                Every option
+              </p>
+              {parsed.choices.map((choice) => (
+                <div
+                  key={choice.label}
+                  className={`rounded-[2px] border p-3 ${
+                    choice.isCorrect ? "border-green/40 bg-green/10" : "border-divider"
+                  }`}
+                >
+                  <p className="flex items-center gap-2 text-sm font-medium text-text">
+                    <span
+                      className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[11px] ${
+                        choice.isCorrect ? "bg-green text-canvas" : "bg-divider text-text-2"
+                      }`}
+                    >
+                      {choice.label}
+                    </span>
+                    {choice.isCorrect ? "Correct" : "Incorrect"}
+                  </p>
+                  {choice.reasonHtml ? (
+                    <div
+                      className="prose-question mt-1.5 text-sm text-text-2"
+                      dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
+                    />
+                  ) : (
+                    // The rationale never singled this option out. Saying so is
+                    // the only honest thing here - inventing a reason would be
+                    // the app telling a student something nobody wrote.
+                    <p className="mt-1.5 text-sm text-text-3">
+                      The official explanation does not discuss this option separately.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <div
+          className="prose-question mt-2 text-sm text-text-2"
+          dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
+        />
+      )}
     </div>
   );
 }

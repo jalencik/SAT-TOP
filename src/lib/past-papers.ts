@@ -449,3 +449,54 @@ export function formatSectionLabel(section: PastPaperSectionWithPaper): string {
   const subject = section.section === "math" ? "Math" : "Reading";
   return `${section.paper.title} — ${subject}`;
 }
+
+// THE OTHER PASSAGES IN THE SAME PAPER.
+//
+// A printed Reading Test is five passages in one booklet - the data says so:
+// 2017-01-usa is reading-p1..p5 carrying 10+11+10+10+11 = 52 questions, which
+// is exactly the 65-minute, 52-question Reading Test. The student sitting it
+// turns the page; they do not put the booklet down and pick a new one off a
+// list.
+//
+// This screen made them do exactly that. Finishing passage 1 left "← Past
+// Papers" as the only way onward, so continuing the same test meant going back
+// to a catalogue and finding the next row. The owner's words: "once the student
+// is going to finish one paper, there should be an opportunity to switch
+// between paper you know next paper or previous paper".
+//
+// Ordered by the source PDF's own page range rather than by id. The ids happen
+// to sort correctly today (p1..p5) but would not past p9, and page order is
+// the real thing being modelled - it is the order they are printed in.
+export type PaperNeighbour = { id: string; label: string };
+
+export async function getSectionNeighbours(section: PastPaperSectionWithPaper): Promise<{
+  previous: PaperNeighbour | null;
+  next: PaperNeighbour | null;
+  position: number;
+  total: number;
+}> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("past_paper_sections")
+    .select("id, source_page_start")
+    // Same paper AND same subject: a Reading passage's neighbour is the next
+    // Reading passage, never the Math section that happens to share the paper.
+    .eq("past_paper_id", section.pastPaperId)
+    .eq("section", section.section)
+    .order("source_page_start", { ascending: true });
+  if (error) throw error;
+
+  const rows = (data ?? []) as { id: string }[];
+  const index = rows.findIndex((r) => r.id === section.id);
+  if (index === -1) return { previous: null, next: null, position: 1, total: rows.length || 1 };
+
+  const label = (i: number): string =>
+    section.section === "rw" ? `Passage ${i + 1}` : `Section ${i + 1}`;
+
+  return {
+    previous: index > 0 ? { id: rows[index - 1].id, label: label(index - 1) } : null,
+    next: index < rows.length - 1 ? { id: rows[index + 1].id, label: label(index + 1) } : null,
+    position: index + 1,
+    total: rows.length,
+  };
+}
