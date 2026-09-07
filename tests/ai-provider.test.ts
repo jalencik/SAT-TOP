@@ -114,3 +114,57 @@ describe("the provider contract is unchanged", () => {
     ]);
   });
 });
+
+// THE FALLBACK CHAIN COULD NOT RESCUE THE FAILURE IT WAS BUILT FOR.
+//
+// groq.ts's header promises the chain exists "so the same retirement can never
+// silently kill the feature again". It advanced on ONE condition: the literal
+// "model_gone", produced only by a 404 or a 400 naming the model. An
+// {ok:false, reason:"empty"} returned immediately from the first candidate and
+// the rest were never tried.
+//
+// That is exactly what happened. Measured on the failing prompt at the same
+// 400-token ceiling:
+//   openai/gpt-oss-20b   finish=length, content empty   <- chain stopped here
+//   qwen/qwen3.8-27b     finish=stop,   674 chars       <- would have worked
+//
+// The chain shipped 2026-09-02 and the feature died again on 2026-09-04, with
+// the identical student-visible outcome, and nobody noticed until the owner
+// said so. reasoning_effort stops this happening; this stops it being silent
+// if a future model does it anyway.
+describe("a model that returns nothing is a model to move past", () => {
+  test("a truncated-empty completion advances the chain", () => {
+    assert.match(
+      groq,
+      /if \(finishReason === "length" && !text\) \{/,
+      "an empty completion caused by truncation must be treated as this model failing, not the request",
+    );
+    // ...and it must return the sentinel the loop advances on.
+    const branch = groq.slice(groq.indexOf('if (finishReason === "length" && !text)'));
+    assert.match(
+      branch.slice(0, branch.indexOf("\n  }") + 4),
+      /return "model_gone";/,
+      "the truncation branch must hand back the sentinel that tries the next model",
+    );
+  });
+
+  test("only truncation advances it - a rate limit still stops", () => {
+    // A 429 walked through four candidates would turn one rate limit into
+    // four, burning the shared free-tier budget to produce the same refusal.
+    const fn = groq.slice(groq.indexOf("async function attemptChat"));
+    const guard = fn.indexOf("if (response.status === 429)");
+    assert.notEqual(guard, -1, "the rate-limit guard is gone");
+    // The branch body, not the comment block above it.
+    const branch = fn.slice(guard, guard + 200);
+    assert.match(branch, /reason: "rate_limited"/);
+    assert.doesNotMatch(
+      branch,
+      /model_gone/,
+      "a 429 walked through the chain turns one rate limit into four",
+    );
+  });
+
+  test("the loop still stops on anything that is not a model problem", () => {
+    assert.match(groq, /if \(attempt !== "model_gone"\)/);
+  });
+});

@@ -232,14 +232,32 @@ async function attemptChat(
   // whole budget thinking. finish_reason "length" with no content IS that
   // signature; anyone who sees it again should raise MAX_OUTPUT_TOKENS or drop
   // REASONING_EFFORT, not go looking for a network fault.
-  if (!text) {
-    console.error(
-      finishReason === "length"
-        ? `[groq] ${model} ran out of output tokens before writing anything ` +
-            `(finish_reason=length, reasoning_tokens=${reasoningTokens ?? "?"}, ` +
-            `max_tokens=${MAX_OUTPUT_TOKENS}) - the ceiling is too low for this model's thinking`
-        : `[groq] ${model} returned an empty completion (finish_reason=${finishReason ?? "?"})`
+  if (finishReason === "length" && !text) {
+    // THIS MODEL IS UNUSABLE FOR THIS PROMPT, which is a model problem and so
+    // a reason to try the next one - the same treatment a retired model gets.
+    //
+    // The chain's whole promise (see the header) is that a provider-side
+    // failure cannot silently kill the feature. It only ever advanced on a
+    // 404, so when gpt-oss-20b started returning truncated-empty completions
+    // the loop stopped at candidate 1 and never reached qwen, which answers
+    // the identical prompt correctly at the identical ceiling. The chain
+    // shipped on 2026-09-02 and the feature died again two days later with
+    // nobody noticing - exactly what it was built to prevent.
+    //
+    // reasoning_effort is what stops this happening. This is what stops it
+    // being SILENT if a future model does it anyway.
+    console.warn(
+      `[groq] ${model} ran out of output tokens before writing anything ` +
+        `(reasoning_tokens=${reasoningTokens ?? "?"}, max_tokens=${MAX_OUTPUT_TOKENS}) ` +
+        `- treating it as unusable and trying the next model`
     );
+    return "model_gone";
+  }
+
+  if (!text) {
+    // Empty for some other reason - a content filter, most likely. Trying
+    // another model would probably hit the same filter, so this one stops.
+    console.error(`[groq] ${model} returned an empty completion (finish_reason=${finishReason ?? "?"})`);
     return { ok: false, reason: "empty" };
   }
 
