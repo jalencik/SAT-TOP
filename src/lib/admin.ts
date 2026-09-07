@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
 import { requireRole } from "@/lib/require-role";
+import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { isAdminLevel, type Role } from "@/lib/roles";
 
 // The same set requireStaffAdmin() allows. Spelled out here because
@@ -158,7 +159,20 @@ export async function getAccountsSummary(): Promise<{ registered: number; staff:
 // assignment, not the landing page, not course content, so mentors get this
 // too (requireStaffAdmin) even though the accounts page hides the role
 // dropdown from them (canEditRole in accounts/page.tsx).
+// RETURNED, NOT THROWN. Next strips a thrown server-action message in
+// production and replaces it with generic framework text, so a mentor editing
+// a mentor saw "An error occurred in the Server Components render" instead of
+// "Mentors can only edit student accounts." This module diagnosed that class
+// itself in admin-result.ts and then never used the cure; these two actions
+// are the only refusals here a staff member can actually reach through the UI.
 export async function updateAccountDetails(
+  userId: string,
+  details: { name: string | null; examDate: string | null }
+): Promise<AdminResult> {
+  return runAdminAction(() => updateAccountDetailsImpl(userId, details));
+}
+
+async function updateAccountDetailsImpl(
   userId: string,
   details: { name: string | null; examDate: string | null }
 ): Promise<void> {
@@ -186,7 +200,7 @@ export async function updateAccountDetails(
       .maybeSingle();
     if (targetErr) throw targetErr;
     if (!target || target.role !== "student") {
-      throw new Error("Mentors can only edit student accounts.");
+      throw new AdminRefusal("Mentors can only edit student accounts.");
     }
   }
 
@@ -207,10 +221,14 @@ export async function updateAccountDetails(
 // assigning roles"), so nobody the accounts table can promote to Owner can
 // ever grant itself or anyone else more access than the Developer gave it
 // in the first place.
-export async function setAccountRole(userId: string, role: Role): Promise<void> {
+export async function setAccountRole(userId: string, role: Role): Promise<AdminResult> {
+  return runAdminAction(() => setAccountRoleImpl(userId, role));
+}
+
+async function setAccountRoleImpl(userId: string, role: Role): Promise<void> {
   const { userId: developerId } = await requireRole(["developer"]);
   if (userId === developerId && role !== "developer") {
-    throw new Error("You can't revoke your own developer access.");
+    throw new AdminRefusal("You can't revoke your own developer access.");
   }
   const supabase = createServerSupabaseClient();
   const { error } = await supabase

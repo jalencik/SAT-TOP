@@ -23,11 +23,21 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
   function handleSave() {
     setError(null);
     startTransition(async () => {
+      // The refusal arrives as a VALUE now. Next strips a thrown server-action
+      // message in production, so a mentor editing a mentor used to be shown
+      // "An error occurred in the Server Components render" where the server
+      // had said "Mentors can only edit student accounts." The catch stays for
+      // a genuine transport failure, which is the only thing that can still
+      // throw here.
       try {
-        await updateAccountDetails(account.id, { name, examDate: examDate || null });
+        const result = await updateAccountDetails(account.id, { name, examDate: examDate || null });
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
         setEditing(false);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not save");
+      } catch {
+        setError("Could not save. Check your connection and try again.");
       }
     });
   }
@@ -36,9 +46,10 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
     setError(null);
     startTransition(async () => {
       try {
-        await setAccountRole(account.id, next);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not change role");
+        const result = await setAccountRole(account.id, next);
+        if (!result.ok) setError(result.message);
+      } catch {
+        setError("Could not change role. Check your connection and try again.");
       }
     });
   }

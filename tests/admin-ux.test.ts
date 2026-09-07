@@ -154,7 +154,14 @@ describe("the whole admin panel speaks in sentences now, not just past papers", 
   // The same failure existed in all three admin modules. Fixing one and
   // leaving the others means the owner learns that SOME screens explain
   // themselves and some do not, which is worse than a consistent failure.
-  const modules = ["past-papers-admin.ts", "courses-admin.ts", "mocks-admin.ts"];
+  // admin.ts joined this list on 2026-09-07. It was the one admin module the
+  // enumeration never covered, so the accounts screen kept throwing its two
+  // refusals - "Mentors can only edit student accounts." and "You can't revoke
+  // your own developer access." - straight through a boundary that replaces
+  // them with framework text in production. The staff member saw "An error
+  // occurred in the Server Components render" and had no idea they had been
+  // refused, let alone why.
+  const modules = ["past-papers-admin.ts", "courses-admin.ts", "mocks-admin.ts", "admin.ts"];
   const editors = ["PastPaperEditor.tsx", "CourseEditor.tsx", "MockEditor.tsx"];
 
   for (const libFile of modules) {
