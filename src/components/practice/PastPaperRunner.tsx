@@ -97,6 +97,7 @@ export function PastPaperRunner({
   backLabel,
   previousSection = null,
   nextSection = null,
+  otherSubject = null,
   sectionPosition = 1,
   sectionTotal = 1,
 }: {
@@ -112,6 +113,8 @@ export function PastPaperRunner({
   // The neighbouring passages of the same printed booklet. Null at either end.
   previousSection?: PaperNeighbour | null;
   nextSection?: PaperNeighbour | null;
+  // The same paper's other subject, when it has one.
+  otherSubject?: PaperNeighbour | null;
   sectionPosition?: number;
   sectionTotal?: number;
 }) {
@@ -1198,9 +1201,13 @@ export function PastPaperRunner({
           65-minute test), and a student turning a page does not have to finish
           it first. So it sits under the paper at all times, and the end-of-
           section block keeps its own copy for the moment it is most wanted. */}
-      {sectionTotal > 1 && (
+      {/* Shown when there is somewhere to go: more passages in this chain, OR
+          this paper's other subject. A Math section is a single unit, so
+          without the second condition the student would land there with no
+          way back to the Reading passages except the list. */}
+      {(sectionTotal > 1 || otherSubject) && (
         <nav
-          aria-label="Passages in this paper"
+          aria-label="Sections in this paper"
           className="mt-3 flex flex-wrap items-center gap-2"
         >
           {previousSection ? (
@@ -1220,16 +1227,36 @@ export function PastPaperRunner({
               ←
             </span>
           )}
-          <span className="text-xs text-text-3">
-            Passage {sectionPosition} of {sectionTotal}
-          </span>
-          {nextSection && (
+          {/* Only when there is a chain to count. A Math section is one unit,
+              and "Passage 1 of 1" is both wrong wording and no information. */}
+          {sectionTotal > 1 && (
+            <span className="text-xs text-text-3">
+              Passage {sectionPosition} of {sectionTotal}
+            </span>
+          )}
+          {nextSection ? (
             <Link
               href={`/app/past-papers/${nextSection.id}`}
               className="ml-auto inline-flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
             >
               {nextSection.label} →
             </Link>
+          ) : (
+            /* THE LAST PASSAGE IS NOT THE END OF THE PAPER.
+               Reading and Math are separate chains, so there is no "next
+               passage" here - but this same sitting may still have a Math
+               test, and sending the student out to a filtered list to switch
+               a subject tab to reach it is the seam this closes. Null, and
+               nothing renders, for the four of six papers that carry only one
+               subject. */
+            otherSubject && (
+              <Link
+                href={`/app/past-papers/${otherSubject.id}`}
+                className="ml-auto inline-flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
+              >
+                {otherSubject.label} →
+              </Link>
+            )
           )}
         </nav>
       )}

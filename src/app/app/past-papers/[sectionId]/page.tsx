@@ -65,6 +65,7 @@ export default async function PastPaperSectionPage({
         backLabel="Past Papers"
         previousSection={neighbours.previous}
         nextSection={neighbours.next}
+        otherSubject={neighbours.otherSubject}
         sectionPosition={neighbours.position}
         sectionTotal={neighbours.total}
       />

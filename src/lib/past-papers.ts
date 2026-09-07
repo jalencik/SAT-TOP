@@ -515,6 +515,15 @@ export type PaperNeighbour = { id: string; label: string };
 export async function getSectionNeighbours(section: PastPaperSectionWithPaper): Promise<{
   previous: PaperNeighbour | null;
   next: PaperNeighbour | null;
+  // The same PAPER's other subject, when it has one. Reading and Math are
+  // separate chains - a Reading passage's neighbour is the next passage, never
+  // the Math test - but a student who has just finished the last passage of
+  // January 2017 should not have to go out to a filtered list and switch a
+  // subject tab to reach that same sitting's Math, which is sitting right
+  // there. Measured on the live bank: of six papers, January 2017 and October
+  // 2017 carry both subjects; the other four carry only one, so this is null
+  // for them and nothing renders.
+  otherSubject: PaperNeighbour | null;
   position: number;
   total: number;
 }> {
@@ -529,9 +538,26 @@ export async function getSectionNeighbours(section: PastPaperSectionWithPaper): 
     .order("source_page_start", { ascending: true });
   if (error) throw error;
 
+  // The other subject's FIRST section in this same paper, if the paper has one.
+  // Ordered so "first" is the earliest printed page, matching how the passages
+  // themselves are ordered.
+  const { data: otherRows } = await supabase
+    .from("past_paper_sections")
+    .select("id, section")
+    .eq("past_paper_id", section.pastPaperId)
+    .neq("section", section.section)
+    .order("source_page_start", { ascending: true })
+    .limit(1);
+  const other = (otherRows ?? [])[0] as { id: string; section: string } | undefined;
+  const otherSubject: PaperNeighbour | null = other
+    ? { id: other.id, label: other.section === "math" ? "Math" : "Reading" }
+    : null;
+
   const rows = (data ?? []) as { id: string }[];
   const index = rows.findIndex((r) => r.id === section.id);
-  if (index === -1) return { previous: null, next: null, position: 1, total: rows.length || 1 };
+  if (index === -1) {
+    return { previous: null, next: null, otherSubject, position: 1, total: rows.length || 1 };
+  }
 
   const label = (i: number): string =>
     section.section === "rw" ? `Passage ${i + 1}` : `Section ${i + 1}`;
@@ -539,6 +565,7 @@ export async function getSectionNeighbours(section: PastPaperSectionWithPaper): 
   return {
     previous: index > 0 ? { id: rows[index - 1].id, label: label(index - 1) } : null,
     next: index < rows.length - 1 ? { id: rows[index + 1].id, label: label(index + 1) } : null,
+    otherSubject,
     position: index + 1,
     total: rows.length,
   };

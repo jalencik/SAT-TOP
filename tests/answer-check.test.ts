@@ -375,3 +375,54 @@ describe("resuming a past paper lands on the question, not the top", () => {
     assert.match(effect, /initialIndex === 0\) return;/, "no scroll when already at the top");
   });
 });
+
+// A PAPER IS A SITTING, NOT A CATALOGUE OF PASSAGES.
+//
+// Reading and Math are separate chains - a Reading passage's neighbour is the
+// next passage, never the Math test. But a student who finishes the last
+// passage of January 2017 should not be sent out to a subject-filtered list
+// and made to switch a tab to reach that same sitting's Math.
+//
+// Measured on the live bank: of six papers, January 2017 USA and October 2017
+// USA carry both subjects (5 rw + 1 math each); August 2017, June 2017, May
+// 2017 carry only Reading and October 2018 only Math. So this renders on two
+// papers and is null on four.
+describe("a paper's other subject is reachable from its last section", () => {
+  const lib = readFileSync(path.join(ROOT, "src/lib/past-papers.ts"), "utf8");
+  const runner = readFileSync(
+    path.join(ROOT, "src/components/practice/PastPaperRunner.tsx"),
+    "utf8",
+  );
+
+  test("the neighbour query finds the other subject in the same paper", () => {
+    const fn = lib.slice(lib.indexOf("export async function getSectionNeighbours"));
+    assert.match(fn, /\.neq\("section", section\.section\)/, "it must look at the OTHER subject");
+    assert.match(fn, /\.eq\("past_paper_id", section\.pastPaperId\)/, "and only within this paper");
+    assert.match(fn, /otherSubject/);
+    // Ordered, so "first" means the earliest printed page rather than whatever
+    // Postgres returned first.
+    const other = fn.slice(fn.indexOf('.neq("section"'));
+    assert.match(other.slice(0, 200), /\.order\("source_page_start", \{ ascending: true \}\)/);
+  });
+
+  test("the within-subject chain is unchanged", () => {
+    // The Reading chain must still be Reading-only, or a passage's "next"
+    // could become the Math test.
+    const fn = lib.slice(lib.indexOf("export async function getSectionNeighbours"));
+    assert.match(fn, /\.eq\("section", section\.section\)/);
+  });
+
+  test("it renders only when there is no next passage", () => {
+    // Otherwise it would compete with the passage chain.
+    assert.match(runner, /\{nextSection \? \(/);
+    assert.match(runner, /otherSubject && \(/);
+  });
+
+  test("a single-section subject still shows the nav, without a 1-of-1 counter", () => {
+    // A Math section is one unit. Gated on sectionTotal > 1 alone, a student
+    // landing there had no route back to the Reading passages at all; and
+    // "Passage 1 of 1" is both wrong wording and no information.
+    assert.match(runner, /\(sectionTotal > 1 \|\| otherSubject\) && \(/);
+    assert.match(runner, /\{sectionTotal > 1 && \(\s*<span className="text-xs text-text-3">/);
+  });
+});
