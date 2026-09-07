@@ -313,7 +313,14 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .animate-ring,
   .animate-rise,
-  .animate-pop {
+  .animate-pop,
+  /* Tailwind's own `spin 1s linear infinite`. It is the only INFINITE
+     animation in the app, which makes it the one this setting exists for -
+     the others all run once and stop. It sits on the mock exam's submitting
+     screen, at the moment a student is most likely to be watching it and
+     least able to navigate away. Already aria-hidden, so removing the motion
+     costs nothing anyone can perceive except the motion itself. */
+  .animate-spin {
     animation: none;
   }
 }

@@ -951,3 +951,57 @@ describe("a practice sitting is capped", () => {
     assert.match(page, /initialIndex=\{0\}/, "the index must be re-based to the slice");
   });
 });
+
+describe("motion and paging invariants", () => {
+  test("the one infinite animation honours prefers-reduced-motion", () => {
+    // animate-spin is Tailwind's `spin 1s linear infinite` - the only endless
+    // animation in the app, and it sits on the mock exam's submitting screen,
+    // where a student is most likely to be staring at it and least able to
+    // leave. The other three animations run once and stop.
+    const css = read("src/app/globals.css");
+    const gate = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    assert.match(gate, /\.animate-spin/, "animate-spin is not gated");
+  });
+
+  test("the past-paper average is paged, not silently truncated at 1000 rows", () => {
+    // PostgREST caps an unbounded select at 1,000 rows with no error. The
+    // failure here is not slowness - it is a WRONG AVERAGE printed as fact.
+    const lib = read("src/lib/past-papers.ts");
+    const fn = lib.slice(lib.indexOf("async function readPaperScoreAverages"));
+    const body = fn.slice(0, fn.indexOf("\n}"));
+    assert.match(body, /fetchAllRows</, "the score read is unpaged");
+    assert.match(body, /\.order\("id"\)/, "a paged read needs a unique tiebreak");
+  });
+});
+
+describe("ARIA that promises nothing it cannot keep", () => {
+  test("the answer-choice toggles are a group, not a tablist with no panels", () => {
+    // They declared role="tablist"/role="tab" with aria-selected but controlled
+    // no tabpanel, had no aria-controls, no roving tabindex and no arrow-key
+    // handler. A screen reader announced "tab, 1 of 4, selected" and Left/Right
+    // did nothing. aria-pressed on plain buttons is what FilterTree already
+    // uses for this exact shape.
+    const src = read("src/components/practice/ExplanationPanel.tsx");
+    const block = src.slice(src.indexOf('aria-label="Answer choices"'));
+    const scope = block.slice(0, 1600);
+    assert.doesNotMatch(scope, /role="tab"/, "the choice buttons still claim to be tabs");
+    assert.doesNotMatch(scope, /aria-selected/, "aria-selected belongs to a real tab");
+    assert.match(scope, /aria-pressed=\{isOn\}/);
+    assert.match(src, /role="group"\s*\n\s*aria-label="Answer choices"/);
+  });
+
+  test("every full-screen exam state has a heading", () => {
+    // grep for headings across ExamScreen used to return exactly one, inside
+    // the live-question branch. The results, submitting and ejection screens
+    // are whole screens with no h1 at all, so a screen-reader user landing on
+    // them had nothing to orient by.
+    const src = read("src/components/mock/ExamScreen.tsx");
+    for (const title of ["Exam complete", "Submitting your answers", "Mock ended - academic integrity"]) {
+      // The three titles carry no regex metacharacters, so they go in as-is.
+      assert.ok(
+        src.includes(`>${title}</h1>`),
+        `"${title}" is not a heading`,
+      );
+    }
+  });
+});

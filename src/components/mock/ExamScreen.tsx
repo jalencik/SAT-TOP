@@ -1098,7 +1098,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           <p className="font-heading text-3xl text-red" aria-hidden="true">
             !!!
           </p>
-          <p className="font-heading text-2xl text-text">Mock ended - academic integrity</p>
+          <h1 className="font-heading text-2xl text-text">Mock ended - academic integrity</h1>
           <p className="mt-1 max-w-sm text-sm text-text-2">
             Focus mode is mandatory during a mock. We detected three separate interruptions -
             leaving the exam window, switching tabs, or exiting fullscreen - so this module was
@@ -1144,7 +1144,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             className="h-10 w-10 animate-spin rounded-full border-2 border-divider border-t-blue"
           />
           <div className="flex flex-col gap-1.5" role="status" aria-live="polite">
-            <p className="font-heading text-xl text-text">Submitting your answers</p>
+            <h1 className="font-heading text-xl text-text">Submitting your answers</h1>
             <p className="max-w-xs text-sm text-text-2">
               This can take a moment on a slow connection. Do not close this window.
             </p>
@@ -1158,7 +1158,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-10">
-          <p className="font-heading text-2xl text-text">Exam complete</p>
+          <h1 className="font-heading text-2xl text-text">Exam complete</h1>
           <p className="mt-1 text-sm text-text-2">
             You finished {state.mockTitle}.
             {state.status === "expired" && " Time ran out on the final module."}

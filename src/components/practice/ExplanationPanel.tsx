@@ -188,7 +188,17 @@ export function ExplanationPanel({
                 which have no choices to be right or wrong about. */}
             {parsed.parsed && question.choices && question.choices.length > 0 && (
               <div
-                role="tablist"
+                // A GROUP OF TOGGLES, NOT TABS. These declared role="tablist"
+                // and role="tab" with aria-selected, but controlled no
+                // tabpanel, had no aria-controls, no roving tabindex and no
+                // arrow-key handler. A screen reader announced "tab, 1 of 4,
+                // selected" and the student pressed Left/Right, which did
+                // nothing - a promise the markup could not keep.
+                //
+                // aria-pressed on plain buttons is what this codebase already
+                // uses for the same shape in FilterTree, and it is honest:
+                // they are toggles that swap the explanation below them.
+                role="group"
                 aria-label="Answer choices"
                 className="mb-4 flex flex-wrap gap-1 border-b border-divider pb-3"
               >
@@ -198,8 +208,8 @@ export function ExplanationPanel({
                   return (
                     <button
                       key={choice.label}
-                      role="tab"
-                      aria-selected={isOn}
+                      type="button"
+                      aria-pressed={isOn}
                       onClick={() => setOption(choice.label)}
                       className={`flex min-h-11 items-center rounded-[2px] border px-3 text-xs ${
                         isOn

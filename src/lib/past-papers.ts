@@ -183,11 +183,24 @@ async function readPaperScoreAverages(
   supabase: SupabaseServerClient,
   paperIds: string[]
 ): Promise<Map<string, ScoreSummary>> {
-  const { data, error } = await supabase
-    .from("past_paper_scores")
-    .select("past_paper_id, score")
-    .in("past_paper_id", paperIds);
-  if (error) throw error;
+  // PAGED, because PostgREST caps an unbounded select at 1,000 rows and says
+  // nothing about it. The comment above is right that six papers and zero
+  // rows do not need a Postgres aggregate yet - but the failure mode if this
+  // is left unpaged is not slowness, it is a WRONG AVERAGE printed as fact:
+  // 300 students each recording a score on one paper passes 1,000 rows in
+  // three papers' worth, and the number just quietly starts averaging the
+  // first thousand.
+  const data = await fetchAllRows<{ past_paper_id: string; score: number }>((from, to) =>
+    supabase
+      .from("past_paper_scores")
+      .select("past_paper_id, score")
+      // A unique tiebreak, so a row cannot be skipped or repeated between
+      // pages when two share a past_paper_id - the house pattern.
+      .order("past_paper_id")
+      .order("id")
+      .in("past_paper_id", paperIds)
+      .range(from, to)
+  );
 
   const totals = new Map<string, { sum: number; count: number }>();
   for (const row of data ?? []) {
