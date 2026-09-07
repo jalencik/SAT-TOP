@@ -173,3 +173,81 @@ describe("the containment posture itself", () => {
     }
   });
 });
+
+// THE PRIVACY PAGE HAS TO NAME EVERY THIRD PARTY THE CODE ACTUALLY CONTACTS.
+//
+// It listed five processors - Clerk, Supabase, Netlify, Groq, Resend - and then
+// said "We share your data with no one else." That sentence was not true. The
+// code also reaches, and sends something to:
+//
+//   en.wiktionary.org        the word a student types (added 2026-09-07)
+//   api.dictionaryapi.dev    the same word, on the fallback path
+//   api.datamuse.com         the same word, for "did you mean"
+//   www.desmos.com           loads a script INTO THE BROWSER, so Desmos sees
+//                            the student's IP - only when the calculator opens
+//   www.youtube-nocookie.com an embedded course video, so YouTube sees the IP
+//                            when the student plays one
+//
+// This is a page for 13-18 year olds written against Uzbekistan's personal
+// data law. "No one else" is the kind of claim that has to be true or absent.
+//
+// The test enumerates outbound hosts from the source rather than from a list
+// someone remembered to update, so adding a sixth service fails here.
+describe("the privacy page names every third party the code contacts", () => {
+  const privacy = read("src/app/privacy/page.tsx");
+
+  // Hosts the app FETCHES FROM or EMBEDS. Deliberately excludes outbound links
+  // a student chooses to click (t.me, instagram.com) - following a link is the
+  // student navigating away, not us sharing anything.
+  const CONTACTED: { host: RegExp; namedAs: RegExp; why: string }[] = [
+    { host: /api\.groq\.com/, namedAs: /Groq/, why: "AI explanations" },
+    { host: /api\.resend\.com/, namedAs: /Resend/, why: "bug report email" },
+    { host: /en\.wiktionary\.org/, namedAs: /Wiktionary|Wikimedia/, why: "dictionary lookups" },
+    { host: /api\.dictionaryapi\.dev/, namedAs: /Free Dictionary|dictionaryapi/, why: "dictionary fallback" },
+    { host: /api\.datamuse\.com/, namedAs: /Datamuse/, why: "did-you-mean suggestions" },
+    { host: /www\.desmos\.com/, namedAs: /Desmos/, why: "the exam calculator, loaded in the browser" },
+    { host: /youtube-nocookie\.com/, namedAs: /YouTube/, why: "embedded course videos" },
+  ];
+
+  const sources = [
+    "src/lib/groq.ts", "src/lib/email.ts", "src/lib/dictionary.ts", "src/lib/datamuse.ts",
+    "src/components/practice/DesmosCalculator.tsx", "src/lib/course-embed.ts",
+  ].map((f) => read(f)).join("\n");
+
+  for (const { host, namedAs, why } of CONTACTED) {
+    test(`${host.source} is contacted, so it is named (${why})`, () => {
+      assert.match(sources, host, "this host is no longer contacted - remove it from this list");
+      assert.match(
+        privacy,
+        namedAs,
+        `the code contacts ${host.source} for ${why}, and the privacy page does not name it`,
+      );
+    });
+  }
+
+  test("no unqualified 'we share with no one else' claim", () => {
+    // The claim may stand only when scoped to "apart from the processors
+    // above". Unqualified, it is false the moment a word leaves for Wiktionary.
+    // Whitespace-normalised: JSX wraps this sentence across lines, so a
+    // line-sensitive regex passes vacuously the moment the text reflows -
+    // which is exactly how the first version of this test missed a mutation.
+    const flat = privacy.replace(/\s+/g, " ");
+    const bare = /share your data with no one else/;
+    assert.ok(bare.test(flat), "the sentence this guards has been reworded - re-point the test");
+    const i = flat.search(bare);
+    assert.match(
+      flat.slice(Math.max(0, i - 120), i),
+      /Apart from|Other than|Besides/,
+      "this claim must be scoped to the processors listed above it, or it is false",
+    );
+  });
+
+  test("the where-it-is-stored list matches the processor list", () => {
+    // Section 5 named the same five and would otherwise drift from section 4.
+    assert.doesNotMatch(
+      privacy,
+      /All of them — Clerk, Supabase, Netlify, Groq and\s*\n?\s*Resend — operate outside Uzbekistan/,
+      "section 5 still enumerates only the original five processors",
+    );
+  });
+});

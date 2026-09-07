@@ -172,11 +172,32 @@ export default function PrivacyPolicyPage() {
                 reports you send us. A report includes your name and email
                 address, so that we can reply to you about it.
               </li>
+              <li>
+                <span className="text-text">Wiktionary</span> (the Wikimedia
+                Foundation), the{" "}
+                <span className="text-text">Free Dictionary API</span> and{" "}
+                <span className="text-text">Datamuse</span> look up words for
+                you in Vocabulary. When you search for a word, that word is
+                sent to them. Nothing that identifies you is: not your name,
+                not your email address, not your account number.
+              </li>
+              <li>
+                <span className="text-text">Desmos</span> provides the graphing
+                calculator inside a mock exam. It loads in your browser rather
+                than through our server, so when you open the calculator Desmos
+                receives your IP address and browser details. It loads only if
+                you open it.
+              </li>
+              <li>
+                <span className="text-text">YouTube</span> hosts the course
+                videos, embedded in its no-cookie mode. When you play one,
+                YouTube receives your IP address. No video, no request.
+              </li>
             </ul>
             <p className="mt-3">
-              We share your data with no one else, and we do not sell it or use
-              it for advertising. SAT TOP carries no analytics or tracking
-              scripts of any kind.
+              Apart from the processors above, we share your data with no one
+              else, and we do not sell it or use it for advertising. SAT TOP
+              carries no analytics or tracking scripts of any kind.
             </p>
           </section>
 
@@ -192,10 +213,9 @@ export default function PrivacyPolicyPage() {
               now be stored on servers outside Uzbekistan where the
               destination provides adequate protection or under an approved
               contractual clause, which is how the processors in section 4
-              hold your data. All of them — Clerk, Supabase, Netlify, Groq and
-              Resend — operate outside Uzbekistan. Only biometric and genetic
-              data must remain stored inside Uzbekistan, and SAT TOP does not
-              collect either.
+              hold your data. Every one of them operates outside Uzbekistan.
+              Only biometric and genetic data must remain stored inside
+              Uzbekistan, and SAT TOP does not collect either.
             </p>
           </section>
 
