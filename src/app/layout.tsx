@@ -184,6 +184,23 @@ export const metadata: Metadata = {
 // currentUser() read from middleware and never needed the provider.
 // The appearance config those two share lives in src/lib/clerk-appearance.ts.
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  // Clerk's publishable key is "pk_(live|test)_" + base64("<host>$"), so the
+  // Frontend API host the browser will actually talk to is derivable at build
+  // time without another env var to keep in sync. Anything unparseable yields
+  // null and the hints are simply not emitted - a missing hint costs a little
+  // latency, a wrong one costs a whole handshake.
+  const clerkFapiHost = (() => {
+    const key = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
+    const encoded = key.replace(/^pk_(live|test)_/, "");
+    if (!encoded || encoded === key) return null;
+    try {
+      const host = Buffer.from(encoded, "base64").toString("utf8").replace(/\$$/, "");
+      return /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) ? host : null;
+    } catch {
+      return null;
+    }
+  })();
+
   return (
     // lang="en" IS A DECISION, not a leftover from create-next-app.
     //
@@ -213,6 +230,29 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${unbounded.variable} ${onest.variable} h-full antialiased dark`}
     >
       <head>
+        {/* THE SIGN-IN FORM IS FOUR NETWORK WAVES AWAY FROM EXISTING.
+            Clerk mounts from its own Frontend API host, and nothing told the
+            browser that host existed until the JS that needed it had already
+            downloaded and run. On a phone on Uzbek mobile data that is a DNS
+            lookup, a TCP handshake and a TLS handshake stacked in front of the
+            first byte, and the student watches the SAT TOP mountain with an
+            empty gap where the email field should be.
+
+            The host is derived from the publishable key rather than hardcoded,
+            because it differs per environment - the key base64-decodes to
+            "<host>$", so production resolves clerk.sattop.uz and a preview
+            build resolves its own accounts.dev host. A hardcoded value would
+            preconnect to the wrong host on every branch deploy and cost a
+            handshake instead of saving one.
+
+            In the root layout rather than on the auth pages: ClerkProvider
+            wraps the whole signed-in app, so every route pays this. */}
+        {clerkFapiHost && (
+          <>
+            <link rel="preconnect" href={`https://${clerkFapiHost}`} crossOrigin="" />
+            <link rel="dns-prefetch" href={`https://${clerkFapiHost}`} />
+          </>
+        )}
         {/* Runs before first paint so a light-mode student never sees a
             dark flash on load. Reads the same key ThemeToggle writes.
 

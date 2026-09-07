@@ -142,3 +142,38 @@ describe("a poll that changes nothing repaints nothing", () => {
     assert.match(fn.slice(0, 900), /document\.visibilityState !== "visible"/);
   });
 });
+
+// THE SIGN-IN FORM WAS FOUR SERIALIZED NETWORK WAVES FROM EXISTING.
+//
+// Clerk mounts its form from its own Frontend API host. Nothing told the
+// browser that host existed until the JavaScript that needed it had already
+// been fetched and run - so a DNS lookup, a TCP handshake and a TLS handshake
+// all stacked in front of the first byte of the thing the student is waiting
+// for. On Uzbek mobile data that is the SAT TOP mountain, the words "Sign in
+// or create your account", and then an empty gap.
+describe("the auth host is resolved before the JS that needs it", () => {
+  const layout = read("src/app/layout.tsx");
+
+  test("the root layout emits preconnect and dns-prefetch for Clerk", () => {
+    assert.match(layout, /rel="preconnect"/);
+    assert.match(layout, /rel="dns-prefetch"/);
+    // crossOrigin is required or the preconnect opens a second, unused
+    // connection for the credentialed request that follows.
+    assert.match(layout, /rel="preconnect"[\s\S]{0,80}crossOrigin=""/);
+  });
+
+  test("the host is derived from the publishable key, not hardcoded", () => {
+    // It differs per environment - production is clerk.sattop.uz, a branch
+    // deploy is its own accounts.dev host. A hardcoded value would preconnect
+    // to the wrong host on every preview and cost a handshake instead of
+    // saving one. The key base64-decodes to "<host>$".
+    assert.doesNotMatch(layout, /preconnect"\s+href="https:\/\/clerk\.sattop\.uz"/);
+    assert.match(layout, /NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY/);
+    assert.match(layout, /clerkFapiHost/);
+  });
+
+  test("an unparseable key emits nothing rather than a wrong host", () => {
+    assert.match(layout, /if \(!encoded \|\| encoded === key\) return null;/);
+    assert.match(layout, /\{clerkFapiHost && \(/);
+  });
+});
