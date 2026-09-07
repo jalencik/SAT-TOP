@@ -364,7 +364,16 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
           return (
             <div
               key={group.domain}
-              className={`rounded-[2px] border border-divider bg-surface ${domainEmpty ? "opacity-50" : ""}`}
+              // "No matches" is signalled by a dashed edge, NOT by opacity.
+              // opacity multiplies every descendant, so dimming the card took
+              // its own text down with it: measured against this project's
+              // tokens on #141820, text-2 drops from 6.90:1 to 2.68:1 and
+              // text-3 from 5.67:1 to 2.37:1 - both under the 4.5:1 floor,
+              // and the row that says "0 matches" is exactly the text a
+              // student needs to read there.
+              className={`rounded-[2px] border bg-surface ${
+                domainEmpty ? "border-dashed border-input-border" : "border-divider"
+              }`}
             >
               <button
                 type="button"
@@ -407,8 +416,11 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                           // the sort and timing chips in this same file, which
                           // already do it this way.
                           aria-pressed={checked}
+                          // Same rule as the domain card above: no opacity on
+                          // anything carrying text. The count beside the name
+                          // already reads "0", which is the actual signal.
                           className={`flex min-h-11 w-full items-center gap-2 rounded-[2px] px-2 text-left hover:bg-canvas ${
-                            skillEmpty ? "opacity-50" : ""
+                            skillEmpty ? "border border-dashed border-divider" : ""
                           }`}
                         >
                           <span

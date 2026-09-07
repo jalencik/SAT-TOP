@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { lockAppChrome } from "@/components/app/AppShellClient";
 
 // Focus mode (spec item 16).
 //
@@ -171,6 +172,25 @@ export function useFocusMode(
   }, [active, surfaceRef]);
 
   const dismissBanner = useCallback(() => setBannerVisible(false), []);
+
+  // POINT 2 OF THE LIST AT THE TOP OF THIS FILE, actually enforced.
+  //
+  // The runners render the question as `fixed inset-0` in focus mode, which
+  // COVERS the sidebar, the nav and the mobile bottom bar. Covering is a
+  // visual fact and nothing more: every one of those links stayed focusable
+  // and stayed in the accessibility tree, so a student on a keyboard pressed
+  // Tab and the first stop was "Skip to content", then every sidebar link -
+  // none of them visible, so focus disappeared off screen with no way to see
+  // where it had gone. A screen reader read out a whole navigation the
+  // student could not see and was not in.
+  //
+  // The mock exam already held this lock; the practice runners did not. It
+  // lives here rather than in each runner so the two cannot drift, and it is
+  // scoped to `active` so an ordinary, non-focus screen keeps its sidebar.
+  useEffect(() => {
+    if (!active) return;
+    return lockAppChrome();
+  }, [active]);
 
   return { active, fullscreen, interruptions, bannerVisible, enter, exit, dismissBanner };
 }

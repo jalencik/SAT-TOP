@@ -535,14 +535,18 @@ export async function getCommunityAdminSummary(): Promise<{
   const [
     { count: totalMessages, error: mErr },
     { count: blockedCount, error: bErr },
-    { count: openReports, error: rErr },
+    // The RPC returns a value, not a header count - and bigint arrives as a
+    // string through PostgREST, so it is coerced below.
+    { data: openReports, error: rErr },
   ] = await Promise.all([
     supabase.from("community_messages").select("id", { count: "exact", head: true }).is("deleted_at", null),
     supabase.from("community_blocks").select("user_id", { count: "exact", head: true }),
-    supabase
-      .from("community_message_reports")
-      .select("message_id", { count: "exact", head: true })
-      .eq("status", "open"),
+    // DISTINCT MESSAGES, not report rows - the same number the badge and the
+    // queue show. Three students reporting one slur is ONE thing to moderate,
+    // and counting rows made the owner's dashboard read 3 where the queue read
+    // 1, with nothing on either screen saying which to believe. This RPC is
+    // what countOpenCommunityReports already uses.
+    supabase.rpc("community_open_report_message_count"),
   ]);
   if (mErr) throw mErr;
   if (bErr) throw bErr;
@@ -551,7 +555,7 @@ export async function getCommunityAdminSummary(): Promise<{
   return {
     totalMessages: totalMessages ?? 0,
     blockedCount: blockedCount ?? 0,
-    openReports: openReports ?? 0,
+    openReports: Number(openReports ?? 0),
   };
 }
 
@@ -940,6 +944,19 @@ export async function blockReportedAuthor(messageId: string, reason: string): Pr
     return { ok: false, message: "Only students can be blocked from Community." };
   }
 
+  // BLOCKING THE AUTHOR DOES NOT UNSAY WHAT THEY SAID.
+  //
+  // This is the strongest-looking control in the queue, and it used to close
+  // the report, turn the card green and clear the badge while leaving the
+  // reported message sitting in the room for every student to read. Blocking
+  // stops the author posting AGAIN; on its own it does nothing about the post
+  // that was reported, which is the thing the moderator was looking at.
+  //
+  // Deleting first, and deliberately: deleteMessage also resolves the report,
+  // so if the block below were to fail the message is already gone and the
+  // report is closed honestly. The other order could close a report whose
+  // message is still visible - exactly the state this fixes.
+  await deleteMessage(messageId);
   await blockUser(message.author_id as string, reason);
   await resolveReportsFor(supabase, messageId, "action_taken", userId);
   revalidatePath("/app/admin/community");

@@ -783,3 +783,109 @@ describe("a fast page does not flash a loading screen", () => {
     );
   });
 });
+
+// CONTRAST, COMPUTED RATHER THAN EYEBALLED.
+//
+// The design tokens themselves are fine on the surface colour. What broke was
+// dimming a whole card with opacity to mean "no matches": opacity multiplies
+// every descendant, so the text inside went with it.
+//
+// Measured against the project's own tokens (surface #141820):
+//   text    16.13:1  ->  4.87:1  under opacity-50   (ok)
+//   text-2   6.90:1  ->  2.68:1  under opacity-50   (fails 4.5:1)
+//   text-3   5.67:1  ->  2.37:1  under opacity-50   (fails 4.5:1)
+//
+// On the Question Bank filter screen that meant every topic with no matching
+// questions faded to near-invisible grey-on-grey - including the row that
+// says "0 matches", which is the one thing the student needs to read there.
+describe("dimming never takes text below AA", () => {
+  const CANVAS = "#0A0C10";
+  const SURFACE = "#141820";
+
+  const channel = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const luminance = (hex: string) => {
+    const n = (i: number) => parseInt(hex.slice(i, i + 2), 16);
+    return 0.2126 * channel(n(1)) + 0.7152 * channel(n(3)) + 0.0722 * channel(n(5));
+  };
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const over = (fg: string, bg: string, alpha: number) => {
+    const n = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
+    const mix = (i: number) => Math.round(n(fg, i) * alpha + n(bg, i) * (1 - alpha));
+    return `#${[1, 3, 5].map((i) => mix(i).toString(16).padStart(2, "0")).join("")}`;
+  };
+
+  test("the body-text tokens pass AA on both backgrounds", () => {
+    for (const bg of [CANVAS, SURFACE]) {
+      for (const [name, fg] of [["text", "#F2F4F7"], ["text-2", "#98A2B3"], ["text-3", "#8792A6"]]) {
+        const r = contrast(fg, bg);
+        assert.ok(r >= 4.5, `${name} on ${bg} is ${r.toFixed(2)}:1, below 4.5:1`);
+      }
+    }
+  });
+
+  test("opacity-50 over the secondary tokens would fail, which is why it is not used on text", () => {
+    // This is the arithmetic that makes the rule below non-negotiable rather
+    // than a matter of taste.
+    assert.ok(contrast(over("#98A2B3", SURFACE, 0.5), SURFACE) < 4.5);
+    assert.ok(contrast(over("#8792A6", SURFACE, 0.5), SURFACE) < 4.5);
+  });
+
+  test("the filter tree signals 'no matches' without dimming its text", () => {
+    const tree = read("src/components/practice/FilterTree.tsx");
+    // A disabled control may still use opacity - it is not readable content
+    // and its state is exposed to assistive tech separately.
+    const contentDimming = tree.match(/(domainEmpty|skillEmpty)\s*\?\s*"opacity-50"/g) ?? [];
+    assert.deepEqual(
+      contentDimming,
+      [],
+      "an empty row is dimmed with opacity, which drops its own '0 matches' text below AA",
+    );
+  });
+});
+
+// FOCUS MODE PAINTS OVER THE APP; IT MUST ALSO TAKE IT OUT OF THE TAB ORDER.
+//
+// Both practice runners render the question as `fixed inset-0` in focus mode,
+// which covers the sidebar, the nav and the mobile bottom bar. Covering is a
+// visual fact only: every one of those links stayed focusable and stayed in
+// the accessibility tree. A student sitting a past paper with a keyboard
+// pressed Tab and the first stop was "Skip to content", then every sidebar
+// link - none of them visible, so focus vanished off screen with no way to
+// tell where it had gone.
+//
+// The mock exam already solved this with lockAppChrome(). The fix belongs in
+// useFocusMode rather than in each runner, because "the rest of the app is
+// inert" is part of what focus mode MEANS - point 2 of the hook's own list.
+describe("focus mode makes the app chrome inert, not merely hidden", () => {
+  const hook = read("src/components/practice/useFocusMode.ts");
+
+  test("the hook holds the chrome lock while it is active", () => {
+    assert.match(
+      hook,
+      /lockAppChrome/,
+      "focus mode covers the nav but leaves it tabbable and in the accessibility tree",
+    );
+    // Held only while active, and released on exit - not for the life of the
+    // component, which would leave the sidebar inert on an ordinary screen.
+    const fn = hook.slice(hook.indexOf("lockAppChrome"));
+    assert.match(hook, /if \(!active\) return;/, "the lock must be conditional on active");
+    assert.ok(fn.length > 0);
+  });
+
+  test("both runners get it without repeating themselves", () => {
+    // If either runner grew its own copy, the two could drift.
+    for (const f of [
+      "src/components/practice/QuestionScreen.tsx",
+      "src/components/practice/PastPaperRunner.tsx",
+    ]) {
+      assert.doesNotMatch(read(f), /lockAppChrome/, `${f} should inherit this from useFocusMode`);
+      assert.match(read(f), /useFocusMode\(/, `${f} must actually use the hook`);
+    }
+  });
+});

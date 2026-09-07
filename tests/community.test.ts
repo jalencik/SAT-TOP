@@ -259,3 +259,58 @@ describe("the pending count cannot lie", () => {
     assert.match(card.slice(0, 600), /value=\{community\.openReports\}/);
   });
 });
+
+// TWO WAYS THE MODERATION QUEUE LIED TO THE OWNER, found by the launch audit
+// on 2026-09-07. He cannot read code, so the admin screens are the only place
+// he can see what is happening - and both of these made them wrong.
+describe("blocking an author also removes what they wrote", () => {
+  const lib = read("src/lib/community.ts");
+
+  test("Block deletes the reported message, not just the account", () => {
+    // A moderator meets a harassing message and presses the strongest-looking
+    // control. The card turns green, says "Action taken", the badge clears -
+    // and the message is still sitting in the room for every student to read.
+    // Blocking stops the author posting AGAIN; it never touched the post that
+    // was reported.
+    const fn = lib.slice(lib.indexOf("export async function blockReportedAuthor"));
+    const body = fn.slice(0, fn.indexOf("\n}"));
+    assert.match(
+      body,
+      /await deleteMessage\(messageId\)/,
+      "Block resolves the report while leaving the message visible",
+    );
+    // Order matters: the message must be gone before the report is closed,
+    // so a failure leaves the report open rather than closed-and-undone.
+    assert.ok(
+      body.indexOf("deleteMessage(messageId)") < body.indexOf("resolveReportsFor"),
+      "delete the message before closing the report",
+    );
+  });
+});
+
+describe("the owner's backlog number matches the queue", () => {
+  const lib = read("src/lib/community.ts");
+
+  test("the admin card counts distinct messages, like the badge and the queue", () => {
+    // Three students reporting one slur is ONE thing to moderate. The badge
+    // and the queue both count distinct messages, via the
+    // community_open_report_message_count RPC. The admin dashboard counted
+    // report ROWS instead, so it read 3 where the queue showed 1 - and the
+    // owner cannot tell which number to believe.
+    // Slice to the next top-level export: this function opens with an inline
+    // return type, so the first "\n}" is that object's brace, not the body's.
+    const fn = lib.slice(lib.indexOf("getCommunityAdminSummary"));
+    const nextExport = fn.indexOf("\nexport ");
+    const body = nextExport === -1 ? fn : fn.slice(0, nextExport);
+    assert.doesNotMatch(
+      body,
+      /from\("community_message_reports"\)\s*\.select\("message_id", \{ count: "exact", head: true \}\)/,
+      "the dashboard still counts report rows rather than distinct messages",
+    );
+    assert.match(
+      body,
+      /community_open_report_message_count/,
+      "it must use the same RPC the badge and queue use",
+    );
+  });
+});
