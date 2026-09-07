@@ -150,6 +150,15 @@ export function stripWikiMarkup(html: string): string {
     // Editor notes, with their contents - "<!--whereas silence would count-->"
     // sits inside real definitions and is not for a student to read.
     .replace(/<!--[\s\S]*?-->/g, "")
+    // <style> and <script>, WITH their contents. Unwrapping these the way
+    // every other tag is unwrapped leaves the CSS behind as prose: "abate"
+    // came back as "To lessen (something) in force or intensity; to moderate.
+    // .mw-parser-output .defdate{font-size:smaller}" - shown on the card,
+    // saved as the student's own definition, and read aloud by a screen
+    // reader. MediaWiki inlines a deduplicated stylesheet into rendered
+    // fragments, so this is the common case, not an exotic one.
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
     // Unwrap every tag, keeping the words between them.
     .replace(/<[^>]*>/g, "")
     .replace(/&nbsp;/g, " ")
@@ -165,7 +174,7 @@ export function stripWikiMarkup(html: string): string {
 }
 
 type WiktionarySense = { definition?: string; examples?: string[] };
-type WiktionaryBlock = { partOfSpeech?: string; definitions?: WiktionarySense[] };
+type WiktionaryBlock = { partOfSpeech?: string; language?: string; definitions?: WiktionarySense[] };
 
 // Wiktionary's own housekeeping, rendered inline as if it were a sense. "(Can
 // we verify this sense?)" is not a definition and must never be shown as one.
@@ -181,12 +190,27 @@ export function parseWiktionary(raw: unknown, fallbackWord: string): DictionaryE
   if (!Array.isArray(blocks)) return null;
 
   const definitions: DictionaryDefinition[] = [];
+  // The same sense arrives twice when two blocks carry it - "abate" returned
+  // "To lessen (something) in force or intensity; to moderate." from two of
+  // them, and the card showed it twice.
+  const seen = new Set<string>();
   for (const block of blocks) {
+    // TRANSLINGUAL IS NOT ENGLISH. The endpoint keys its blocks by language
+    // CODE, so everything spelled this way in the English Wiktionary arrives
+    // under "en" - including Translingual symbols. "arc" led with
+    // "ISO 639-2 & ISO 639-3 language code for Aramaic", which is what a
+    // student then collected into their library as the meaning of the word.
+    //
+    // An unlabelled block is kept: the field is not guaranteed, and dropping
+    // it would empty entries rather than fix them.
+    if (block.language && block.language !== "English") continue;
     const partOfSpeech = block.partOfSpeech ?? "";
     for (const sense of block.definitions ?? []) {
       if (definitions.length >= MAX_DEFINITIONS) break;
       const definition = stripWikiMarkup(sense.definition ?? "");
       if (!definition || isMaintenanceNote(definition)) continue;
+      if (seen.has(definition)) continue;
+      seen.add(definition);
       const example = sense.examples?.map(stripWikiMarkup).find(Boolean) ?? null;
       definitions.push({ partOfSpeech, definition, example });
     }
@@ -302,9 +326,19 @@ export async function lookupWord(word: string): Promise<DictionaryLookupResult> 
     return cached.entry ? { status: "found", entry: cached.entry } : { status: "not-found" };
   }
 
-  // Fast and reliable first. On the measurements above this answers almost
-  // every lookup in under a second.
-  const primary = await lookupWiktionary(trimmed);
+  // THE NORMALISED KEY, not the raw text, and this one matters more than it
+  // looks. Wiktionary is case-sensitive:
+  //     GET /page/definition/ubiquitous  -> 200
+  //     GET /page/definition/Ubiquitous  -> 404
+  // A phone keyboard auto-capitalises the first letter of a text field by
+  // default, so a student typing "Ubiquitous" got a 404 - which this module
+  // treats as authoritative and writes as a remembered MISS under the
+  // LOWERCASED key. One student, one capital letter, and every student on the
+  // platform is told "ubiquitous" is not a real word for the next 30 days.
+  //
+  // Looking up what the cache is keyed by is the invariant: the thing we ask
+  // about and the thing we remember the answer under must be the same string.
+  const primary = await lookupWiktionary(key);
   if (primary.kind === "entry") {
     await writeCachedEntry(key, primary.entry);
     return { status: "found", entry: primary.entry };
@@ -318,7 +352,7 @@ export async function lookupWord(word: string): Promise<DictionaryLookupResult> 
 
   // Wiktionary itself was unreachable. Try the older service, which is slow
   // and often down but carries examples and phonetics when it works.
-  const secondary = await lookupFreeDictionary(trimmed);
+  const secondary = await lookupFreeDictionary(key);
   if (secondary.kind === "entry") {
     await writeCachedEntry(key, secondary.entry);
     return { status: "found", entry: secondary.entry };

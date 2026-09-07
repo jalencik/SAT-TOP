@@ -217,3 +217,79 @@ describe("what may and may not be remembered as a miss", () => {
     assert.ok(cache !== -1 && cache < wiki, "a cached word must never touch the network");
   });
 });
+
+// FOUR DEFECTS THE HOSTILE PASS FOUND IN THIS MODULE, all introduced with the
+// Wiktionary switch and all confirmed against the live API on 2026-09-08.
+describe("what Wiktionary actually returns, and what a student may see", () => {
+  test("the lookup is normalised, or one capitalised word poisons the shared cache", () => {
+    // THE WORST OF THE FOUR. The cache key is lowercased but the LOOKUP used
+    // the raw text, and Wiktionary is case-sensitive:
+    //   GET /page/definition/ubiquitous   -> 200
+    //   GET /page/definition/Ubiquitous   -> 404
+    // A phone keyboard auto-capitalises the first letter of a text field by
+    // default. So a student typing "Ubiquitous" got a 404, which this module
+    // treats as authoritative and writes as a remembered MISS under the
+    // lowercased key - telling EVERY student for the next 30 days that
+    // "ubiquitous" is not a real word.
+    const src = readFileSync(path.join(ROOT, "src/lib/dictionary.ts"), "utf8");
+    const fn = src.slice(src.indexOf("export async function lookupWord"));
+    assert.match(
+      fn,
+      /lookupWiktionary\(key\)/,
+      "the lookup must use the same normalised key the cache is written under",
+    );
+    assert.doesNotMatch(
+      fn.slice(0, fn.indexOf("lookupFreeDictionary")),
+      /lookupWiktionary\(trimmed\)/,
+      "looking up the raw text is what caused the poisoning",
+    );
+  });
+
+  test("a <style> block is removed with its contents, not just its tags", () => {
+    // Real output for "abate" before this: "To lessen (something) in force or
+    // intensity; to moderate. .mw-parser-output .defdate{font-size:smaller}"
+    // - raw CSS shown on the card, saved as the student's definition, and read
+    // aloud by a screen reader.
+    const raw =
+      'To moderate.<style data-mw-deduplicate="x">.mw-parser-output .defdate{font-size:smaller}</style>';
+    assert.equal(stripWikiMarkup(raw), "To moderate.");
+  });
+
+  test("only English blocks are used, not Translingual ones", () => {
+    // Real output for "arc" before this: the FIRST definition was "ISO 639-2 &
+    // ISO 639-3 language code for Aramaic." The endpoint keys blocks by
+    // language CODE, so Translingual symbols arrive under "en" and led.
+    const payload = {
+      en: [
+        { partOfSpeech: "Symbol", language: "Translingual", definitions: [{ definition: "ISO 639-3 code for Aramaic." }] },
+        { partOfSpeech: "Noun", language: "English", definitions: [{ definition: "Part of a circle." }] },
+      ],
+    };
+    const entry = parseWiktionary(payload, "arc");
+    assert.equal(entry!.definitions.length, 1);
+    assert.equal(entry!.definitions[0].definition, "Part of a circle.");
+    assert.equal(entry!.definitions[0].partOfSpeech, "Noun");
+  });
+
+  test("a block with no language stated is still accepted", () => {
+    // Defensive: the field is not guaranteed. Dropping unlabelled blocks would
+    // silently empty entries rather than fix them.
+    const entry = parseWiktionary(
+      { en: [{ partOfSpeech: "Noun", definitions: [{ definition: "A thing." }] }] },
+      "x",
+    );
+    assert.equal(entry!.definitions.length, 1);
+  });
+
+  test("identical definitions are not repeated", () => {
+    // "abate" returned the same sense twice, from two blocks.
+    const payload = {
+      en: [
+        { partOfSpeech: "Verb", language: "English", definitions: [{ definition: "To moderate." }] },
+        { partOfSpeech: "Verb", language: "English", definitions: [{ definition: "To moderate." }, { definition: "To reduce." }] },
+      ],
+    };
+    const entry = parseWiktionary(payload, "abate");
+    assert.deepEqual(entry!.definitions.map((d) => d.definition), ["To moderate.", "To reduce."]);
+  });
+});
