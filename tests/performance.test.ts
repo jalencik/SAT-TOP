@@ -177,3 +177,34 @@ describe("the auth host is resolved before the JS that needs it", () => {
     assert.match(layout, /\{clerkFapiHost && \(/);
   });
 });
+
+describe("one accuracy scale, drawn two ways", () => {
+  const lib = read("src/lib/practice.ts");
+  const page = read("src/app/app/performance/page.tsx");
+
+  test("the bar and the headline share the same bands", () => {
+    // They used to disagree: an inline three-tier scale on the bar (green from
+    // 65, yellow from 33) against the four-tier build-spec scale on the
+    // headline. 70% was a green bar under a yellow number, on the same row.
+    assert.match(lib, /export function percentTier\(/);
+    assert.match(page, /percentBar\(percent\)/);
+    assert.doesNotMatch(
+      page,
+      /percent >= 65 \? "bg-green"/,
+      "the inline second scale is back",
+    );
+  });
+
+  test("every class name is a literal Tailwind can see", () => {
+    // `bg-${tier}` is invisible to Tailwind's source scan, so the colour would
+    // never be generated and the bar would render with no fill at all.
+    for (const cls of ["text-red", "text-orange", "text-yellow", "text-green",
+                       "bg-red", "bg-orange", "bg-yellow", "bg-green"]) {
+      assert.ok(lib.includes(`"${cls}"`), `${cls} must appear as a literal string`);
+    }
+    // Comments stripped first: the rule is explained in a comment that quotes
+    // the very pattern it forbids, and matching that would be matching prose.
+    const code = lib.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+    assert.doesNotMatch(code, /`(text|bg)-\$\{/, "an interpolated class name never reaches the CSS");
+  });
+});

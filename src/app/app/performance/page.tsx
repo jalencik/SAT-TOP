@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getUserCheckpoints, type CheckpointRow, type DomainBreakdown } from "@/lib/performance";
-import { percentColor } from "@/lib/practice";
+import { percentColor, percentBar } from "@/lib/practice";
 import type { Section } from "@/lib/practice";
 import { BackLink } from "@/components/app/BackLink";
 import { PerformanceIcon } from "@/components/app/icons";
@@ -94,7 +94,11 @@ function DomainBar({ domain, correct, total }: { domain: string; correct: number
       <span className="min-w-0 flex-1 truncate text-xs text-text-2">{domain}</span>
       <div className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-canvas sm:w-28">
         <div
-          className={`h-full ${percent >= 65 ? "bg-green" : percent >= 33 ? "bg-yellow" : "bg-red"}`}
+          // Same bands as the headline percentage on this card. They used to
+          // disagree - an inline three-tier scale here against the four-tier
+          // build-spec scale there - so 70% was a green bar under a yellow
+          // number, on the same row.
+          className={`h-full ${percentBar(percent)}`}
           style={{ width: `${percent}%` }}
         />
       </div>

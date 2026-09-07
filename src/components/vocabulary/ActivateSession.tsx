@@ -91,8 +91,13 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
 
   return (
     <div>
-      <p className="text-sm text-text-2">
+      {/* Announced, and it names the word - the same shape FlashcardSession
+          already uses in this feature. Without it a screen-reader user got
+          no signal at all when the card changed: the counter is the only
+          thing on screen that says a new card has arrived. */}
+      <p className="text-sm text-text-2" role="status" aria-live="polite">
         Card {index + 1} of {cards.length}
+        <span className="sr-only">: {cards[index]?.word}</span>
       </p>
 
       {/* keyed by word id so the writing box resets cleanly on a new card */}

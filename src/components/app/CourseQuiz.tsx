@@ -55,7 +55,13 @@ export function CourseQuiz({
       <h2 className="text-sm font-medium text-text-2">{title}</h2>
 
       {result && (
-        <div className="animate-rise mt-3 rounded-[2px] border border-blue bg-blue/10 px-3 py-2">
+        // The score appears after grading with nothing to announce it, so a
+        // screen-reader user pressed Submit and heard silence.
+        <div
+          role="status"
+          aria-live="polite"
+          className="animate-rise mt-3 rounded-[2px] border border-blue bg-blue/10 px-3 py-2"
+        >
           <p className="font-heading text-lg text-text">
             {result.score} / {result.total} correct
           </p>

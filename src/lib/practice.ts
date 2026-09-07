@@ -117,9 +117,37 @@ export async function getFilterTree(userId: string, section: Section): Promise<D
 
 // "X of Y solved" percent, 4-tier per the build spec: 0-32 red, 33-64
 // orange, 65-85 yellow, 86-100 green.
+// LITERAL CLASS NAMES, NOT INTERPOLATED ONES. Tailwind generates CSS by
+// scanning the source for class strings it can see; `text-${tier}` is
+// invisible to that scan, so the colour would simply never exist. Both
+// functions below spell every class out for that reason.
 export function percentColor(percent: number): string {
-  if (percent <= 32) return "text-red";
-  if (percent <= 64) return "text-orange";
-  if (percent <= 85) return "text-yellow";
+  const tier = percentTier(percent);
+  if (tier === "red") return "text-red";
+  if (tier === "orange") return "text-orange";
+  if (tier === "yellow") return "text-yellow";
   return "text-green";
+}
+
+// THE ONE PLACE THE BANDS ARE DECIDED.
+//
+// The Performance page drew the same number in two colours on one card: the
+// domain bar had its own inline three-tier scale (green from 65, yellow from
+// 33) while the headline used the four-tier build-spec scale above. 70% was a
+// GREEN bar under a YELLOW percentage, on the same row, and neither was
+// labelled - so the colour meant nothing a student could rely on.
+export function percentTier(percent: number): "red" | "orange" | "yellow" | "green" {
+  if (percent <= 32) return "red";
+  if (percent <= 64) return "orange";
+  if (percent <= 85) return "yellow";
+  return "green";
+}
+
+/** The same bands as percentColor, as a background rather than text. */
+export function percentBar(percent: number): string {
+  const tier = percentTier(percent);
+  if (tier === "red") return "bg-red";
+  if (tier === "orange") return "bg-orange";
+  if (tier === "yellow") return "bg-yellow";
+  return "bg-green";
 }

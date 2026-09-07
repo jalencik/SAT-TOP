@@ -1005,3 +1005,19 @@ describe("ARIA that promises nothing it cannot keep", () => {
     }
   });
 });
+
+describe("async results announce themselves", () => {
+  test("Vocabulary Activate announces the card change", () => {
+    // The counter is the only thing on screen that says a new card arrived.
+    // FlashcardSession, its sibling in the same feature, already does this.
+    const src = read("src/components/vocabulary/ActivateSession.tsx");
+    assert.match(src, /role="status" aria-live="polite"[\s\S]{0,80}Card \{index \+ 1\}/);
+  });
+
+  test("a graded course quiz announces its score", () => {
+    const src = read("src/components/app/CourseQuiz.tsx");
+    const block = src.slice(src.indexOf("{result && ("), src.indexOf("{result && (") + 400);
+    assert.match(block, /role="status"/);
+    assert.match(block, /aria-live="polite"/);
+  });
+});
