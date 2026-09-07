@@ -351,3 +351,27 @@ describe("the section score card is not an early answer key", () => {
     );
   });
 });
+
+describe("resuming a past paper lands on the question, not the top", () => {
+  const runner = readFileSync(
+    path.join(ROOT, "src/components/practice/PastPaperRunner.tsx"),
+    "utf8",
+  );
+
+  test("the resume point is scrolled into view on mount", () => {
+    // Choosing the group is most of resume, and all of it for a Reading
+    // passage - 10-11 questions on one screen. Math is ONE group of up to 58,
+    // so a student who stopped at question 30 came back to question 1 and had
+    // to scroll past all their finished work to find their place.
+    assert.match(runner, /paper-question-\$\{resumePosition\}/);
+    assert.match(runner, /scrollIntoView\(\{ block: "start" \}\)/);
+  });
+
+  test("it fires once, not on every group change", () => {
+    // Re-running it would yank the page while the student is reading.
+    const fn = runner.slice(runner.indexOf("const resumePosition"));
+    const effect = fn.slice(0, fn.indexOf("}, []);") + 7);
+    assert.match(effect, /\}, \[\]\);$/, "the effect must be mount-only");
+    assert.match(effect, /initialIndex === 0\) return;/, "no scroll when already at the top");
+  });
+});

@@ -154,6 +154,31 @@ export function PastPaperRunner({
     const found = groups.findIndex((g) => g.questions.some((q) => q.id === target));
     return found === -1 ? 0 : found;
   });
+  // AND SCROLL TO THE QUESTION, not just to the group that contains it.
+  //
+  // Picking the group above is most of resume, and for a Reading passage it is
+  // all of it - those groups are 10-11 questions and the whole set is on one
+  // screen. It is not enough for Math, which is ONE group of up to 58
+  // questions: a student who stopped at question 30 came back to question 1
+  // and had to scroll past everything they had already done to find their
+  // place, every single time.
+  //
+  // Once, on mount, and only when there is somewhere to go - re-running it on
+  // a group change would yank the page while the student is reading. "start"
+  // rather than "center" so the question sits where the eye expects the next
+  // thing to be, and the passage above it stays reachable by scrolling up.
+  const resumePosition = questions[initialIndex]?.position;
+  useEffect(() => {
+    if (!resumePosition || initialIndex === 0) return;
+    document
+      .getElementById(`paper-question-${resumePosition}`)
+      ?.scrollIntoView({ block: "start" });
+    // Deliberately mount-only: the resume point does not change while the
+    // student works, and depending on it would re-scroll on every re-render
+    // that touched it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // One draft per question, not one for the screen: every question in the
   // group is on screen at once now, so a single shared string would have made
   // typing into question 3's grid-in also fill questions 4 and 5.
