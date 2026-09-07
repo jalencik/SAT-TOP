@@ -39,10 +39,19 @@ describe("A11Y-04: the sidebar names the current page", () => {
   test("the active link carries aria-current=page, not only a colour class", () => {
     const src = stripComments(read("src/components/app/Sidebar.tsx"));
     assert.match(src, /aria-current=\{active \? "page" : undefined\}/);
-    // The two footer links compare pathname inline rather than through
-    // SidebarLink, so they need their own.
+    // The profile link compares pathname inline rather than through
+    // SidebarLink, so it needs its own.
     assert.match(src, /aria-current=\{pathname === "\/app\/profile" \? "page" : undefined\}/);
-    assert.match(src, /aria-current=\{pathname === "\/app\/settings" \? "page" : undefined\}/);
+    // Settings used to be a second footer link with its own copy of this. It
+    // is a NavItem now - it disappeared entirely when the rail collapsed - so
+    // it inherits the shared aria-current asserted above, which is the better
+    // mechanism. Pinned here so moving it back to a hand-rolled link without
+    // aria-current fails.
+    assert.match(
+      src,
+      /\{ label: "Settings", href: "\/app\/settings", icon: SettingsIcon \}/,
+      "Settings must go through NavItem, which supplies aria-current",
+    );
   });
 });
 
@@ -887,5 +896,58 @@ describe("focus mode makes the app chrome inert, not merely hidden", () => {
       assert.doesNotMatch(read(f), /lockAppChrome/, `${f} should inherit this from useFocusMode`);
       assert.match(read(f), /useFocusMode\(/, `${f} must actually use the hook`);
     }
+  });
+});
+
+// THREE SCREENS THAT MISLED OR STRANDED A STUDENT, from the launch audit.
+describe("no destination is reachable only from an expanded sidebar", () => {
+  const sidebar = read("src/components/app/Sidebar.tsx");
+
+  test("Settings is a nav row, not a footer icon that disappears when collapsed", () => {
+    // Collapsing the rail removed the only /app/settings link at >=768px -
+    // the mobile bottom bar's copy is md:hidden - and the collapse preference
+    // persists in localStorage, so it stayed gone. The figure-theme control
+    // has no other door.
+    assert.match(
+      sidebar,
+      /\{ label: "Settings", href: "\/app\/settings", icon: SettingsIcon \}/,
+      "Settings must be a NavItem so it survives the collapsed rail",
+    );
+    assert.doesNotMatch(
+      sidebar,
+      /\{!collapsed && \(\s*<Link\s+href="\/app\/settings"/,
+      "the footer link is back, and it vanishes when the rail collapses",
+    );
+  });
+});
+
+describe("an empty filter result is not reported as an empty library", () => {
+  const page = read("src/app/app/vocabulary/my-words/page.tsx");
+
+  test("the empty state accounts for the difficulty chips, not just search", () => {
+    // listWords treats an ungraded word as "unrated", and a word has no
+    // rating until it is graded in Flashcards - so on a student's first visit
+    // after saving words, three of the four chips match nothing. The screen
+    // said "No words saved yet" directly under "25 words saved".
+    assert.match(
+      page,
+      /\{q \|\| selected\.length > 0 \?/,
+      "the empty state still branches on the search box alone",
+    );
+  });
+});
+
+describe("a practice sitting is capped", () => {
+  const page = read("src/app/app/practice/page.tsx");
+
+  test("Mistakes and Saved hand over one sitting, not the whole backlog", () => {
+    // ExamProgressDashes renders one span per question in a single flex row;
+    // 200 mistakes is 400 elements and 398px of gaps inside a 375px phone.
+    // The Question Bank's own practice route already caps this.
+    assert.match(page, /const SESSION_SIZE = \d+;/);
+    assert.match(page, /ids\.slice\(start, start \+ SESSION_SIZE\)/);
+    // initialIndex is relative to the slice; not re-basing opens the wrong
+    // question.
+    assert.match(page, /initialIndex=\{0\}/, "the index must be re-based to the slice");
   });
 });

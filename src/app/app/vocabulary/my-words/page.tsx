@@ -118,8 +118,21 @@ export default async function VocabularyMyWordsPage({
         ))}
         {words.length === 0 && (
           <li className="rounded-control border border-divider bg-surface p-4 text-sm text-text-2">
-            {q ? (
-              `No saved words match "${q}".`
+            {/* A FILTER FINDING NOTHING IS NOT AN EMPTY LIBRARY.
+                This branched on the search box alone, so ticking a difficulty
+                chip and matching nothing printed "No words saved yet" directly
+                underneath a heading that said "25 words saved" - the screen
+                contradicting itself, and telling the student to go and look a
+                word up when the fix was to untick the chip.
+
+                It is not an edge case: listWords treats an ungraded word as
+                "unrated", and a word has no rating until it is graded in
+                Flashcards or Activate. So on a student's FIRST visit after
+                saving words, three of the four chips match nothing at all. */}
+            {q || selected.length > 0 ? (
+              q
+                ? `No saved words match "${q}".`
+                : "No saved words have that difficulty yet. A word gets one the first time you grade it in Flashcards."
             ) : (
               <>
                 No words saved yet. Look one up in the{" "}

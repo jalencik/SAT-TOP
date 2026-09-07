@@ -5,6 +5,12 @@ import { QuestionScreen } from "@/components/practice/QuestionScreen";
 // Question ids are 36-char UUIDs, so a student with 100 saved questions would
 // blow past every practical URL length limit if we listed them in the query
 // string. The list is re-resolved server-side from a short source name instead.
+
+// One sitting's worth. Matches the largest option the Question Bank's own
+// practice route offers, so a student who learns the rhythm on one screen
+// meets the same one here.
+const SESSION_SIZE = 50;
+
 const SOURCES = {
   saved: { load: getSavedQuestions, label: "Saved" },
   mistakes: { load: getMistakeQuestions, label: "Mistakes" },
@@ -41,5 +47,25 @@ export default async function SourcePracticePage({
   const requested = Number(first(sp.start)) || 0;
   const start = Math.min(Math.max(requested, 0), ids.length - 1);
 
-  return <QuestionScreen questionIds={ids} initialIndex={start} returnHref={`/app/${source}`} />;
+  // A SESSION IS A SITTING, NOT A BACKLOG.
+  //
+  // "Practice them all (183)" handed every id straight to QuestionScreen. The
+  // Question Bank's own practice route already refuses to do that - it offers
+  // 10, 25 or 50, and its comment names the regression that taught it - but
+  // Mistakes and Saved had no cap at all.
+  //
+  // The cost is not the ids themselves (36 bytes each). It is that
+  // ExamProgressDashes renders one span per question in a single flex row, so
+  // a student with 200 mistakes gets 400 elements and 398px of gaps inside a
+  // 375px phone; and the question navigator renders the same count again.
+  //
+  // Capping the SITTING, not the list: the student comes back and the next
+  // sitting starts where this one ended, because `start` is a real cursor
+  // already in the URL. Re-based to 0 below, because initialIndex is relative
+  // to the slice - not re-basing would open the wrong question.
+  const sitting = ids.slice(start, start + SESSION_SIZE);
+
+  return (
+    <QuestionScreen questionIds={sitting} initialIndex={0} returnHref={`/app/${source}`} />
+  );
 }

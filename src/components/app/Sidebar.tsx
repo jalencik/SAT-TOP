@@ -78,6 +78,19 @@ function buildGroups(opts: {
         // The one section every signed-in role - student or staff - shares
         // the same room in, unlike Messages' 1:1 threads.
         { label: "Community", href: "/app/community", icon: CommunityIcon },
+        // A ROW, NOT A FOOTER ICON. Settings used to live only in the footer
+        // beside the avatar, wrapped in `{!collapsed && ...}` - so collapsing
+        // the rail removed the ONLY link to /app/settings anywhere at >=768px
+        // (the mobile bottom bar's copy is md:hidden), and with it the only
+        // door to the figure-theme control, which has no other home. The
+        // preference persists in localStorage, so it stayed gone.
+        //
+        // It cannot go back in that footer: the rail is 80px, 56px of content,
+        // and the collapse chevron alone holds a 44px floor - a third 44px
+        // target pushes the chevron out of the rail. As a NavItem it gets its
+        // own 44px row with an sr-only label when collapsed, which is what
+        // every other destination here already does.
+        { label: "Settings", href: "/app/settings", icon: SettingsIcon },
         { label: "Report a problem", icon: BugIcon, onClick: opts.onBugReport },
         { label: "Contact support", icon: MessageIcon, onClick: opts.onContactSupport },
       ],
@@ -229,19 +242,6 @@ export function Sidebar({
             </span>
           )}
         </Link>
-        {!collapsed && (
-          <Link
-            href="/app/settings"
-            aria-label="Settings"
-            title="Settings"
-            aria-current={pathname === "/app/settings" ? "page" : undefined}
-            className={`flex min-h-11 min-w-11 items-center justify-center rounded-[2px] transition-colors ${
-              pathname === "/app/settings" ? "bg-canvas text-text" : "text-text-3 hover:bg-canvas hover:text-text"
-            }`}
-          >
-            <SettingsIcon />
-          </Link>
-        )}
         <button
           type="button"
           onClick={toggleCollapsed}
