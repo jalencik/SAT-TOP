@@ -25,7 +25,7 @@ export default async function PastPaperSectionPage({
   const attemptsMap = await getSectionAttempts(questions.map((q) => q.id));
   const initialAttempts: Record<
     string,
-    { selectedChoice: string | null; isCorrect: boolean | null }
+    { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean }
   > = {};
   let firstUnanswered = -1;
   questions.forEach((q, i) => {
@@ -33,6 +33,10 @@ export default async function PastPaperSectionPage({
     initialAttempts[q.id] = {
       selectedChoice: a?.selectedChoice ?? null,
       isCorrect: a?.isCorrect ?? null,
+      // Whether the student pressed Check. Without it, resume cannot tell a
+      // pick from a Check and gives the answer away. See migration
+      // 20260907120000.
+      revealed: a?.revealed ?? false,
     };
     if (firstUnanswered === -1 && a?.selectedChoice == null) firstUnanswered = i;
   });

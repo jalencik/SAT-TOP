@@ -58,6 +58,11 @@ export type PastPaperAttempt = {
   questionId: string;
   selectedChoice: string | null;
   isCorrect: boolean | null;
+  // Did the student ever press Check on this question? is_correct cannot
+  // answer that - a pick writes it too - and resuming on is_correct alone
+  // revealed the answer to anyone who marked a whole passage before checking
+  // any of it, which is how the printed paper is meant to be worked.
+  revealed: boolean;
 };
 
 // One row of the Past Papers list. Everything the card shows is computed
@@ -449,7 +454,7 @@ export async function getSectionAttempts(
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("past_paper_attempts")
-    .select("question_id, selected_choice, is_correct")
+    .select("question_id, selected_choice, is_correct, checked_at")
     .eq("user_id", userId)
     .in("question_id", questionIds);
   if (error) throw error;
@@ -459,6 +464,11 @@ export async function getSectionAttempts(
       questionId: row.question_id,
       selectedChoice: row.selected_choice,
       isCorrect: row.is_correct,
+      // Whether the student ever pressed Check. is_correct alone cannot say:
+      // a mere pick writes it too, so resuming on it handed the answer to
+      // anyone who marked a passage before checking it. See migration
+      // 20260907120000.
+      revealed: row.checked_at !== null,
     });
   }
   return map;

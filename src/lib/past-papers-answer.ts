@@ -15,9 +15,27 @@ import { isAnswerCorrect } from "@/lib/answer-check";
 // the caller, for the same reason as submitAnswer: this is a public
 // endpoint, and a client-supplied answer key would let a student record a
 // perfect score for themselves.
+// A PICK IS NOT A CHECK.
+//
+// Tapping an option saves the answer immediately (CLAUDE.md non-negotiable
+// #5), which writes is_correct. Pressing Check is a separate, deliberate act -
+// it is the student asking to be told - and it is the only thing that may
+// disclose the correct option and the official rationale.
+//
+// Without this flag the two writes were identical, so resuming a section read
+// is_correct = true and restored the question as "solved, revealed, locked".
+// A student who worked a passage the way the printed paper intends - mark
+// every question, check them at the end - came back to find the answers
+// already given away for everything they happened to get right.
+//
+// `revealed` is false on the pick path and on the grid-in blur flush (which
+// records an answer without opening the explanation), and true only from
+// Check. It never moves back to false: a question that was revealed stays
+// revealed across the next pick, because the student has already seen it.
 export async function submitPastPaperAnswer(
   questionId: string,
-  choice: string
+  choice: string,
+  revealed = false
 ): Promise<{ isCorrect: boolean }> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -42,6 +60,10 @@ export async function submitPastPaperAnswer(
       is_correct: isCorrect,
       answered_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      // Only ever set, never cleared. Omitting the column on a pick leaves
+      // whatever is already stored alone, so a question the student checked
+      // yesterday stays revealed when they change their answer today.
+      ...(revealed ? { checked_at: new Date().toISOString() } : {}),
     },
     { onConflict: "user_id,question_id" }
   );

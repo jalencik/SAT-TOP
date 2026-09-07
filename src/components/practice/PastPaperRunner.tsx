@@ -102,7 +102,10 @@ export function PastPaperRunner({
 }: {
   sectionKind: PastPaperSectionKind;
   questions: PastPaperQuestion[];
-  initialAttempts: Record<string, { selectedChoice: string | null; isCorrect: boolean | null }>;
+  initialAttempts: Record<
+    string,
+    { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean }
+  >;
   initialIndex: number;
   backHref: string;
   backLabel: string;
@@ -175,10 +178,23 @@ export function PastPaperRunner({
       //   got it wrong  -> that option comes back STRUCK and the question is
       //                    still open. Their earlier miss is remembered, the
       //                    answer is not disclosed, and Check still works.
-      const solvedBefore = a?.isCorrect === true;
+      //
+      // AND "got it right" HAS TO MEAN "was told so", not "the server happens
+      // to have recorded a correct answer". A pick writes is_correct too
+      // (CLAUDE.md non-negotiable #5 - the answer saves the instant it is
+      // given), so resuming on is_correct alone handed the correct option and
+      // the full rationale to a student who had marked a whole passage
+      // without checking any of it, which is exactly how the printed paper is
+      // meant to be worked. checked_at is what separates the two; see
+      // migration 20260907120000.
+      const solvedBefore = a?.isCorrect === true && a.revealed === true;
       const missedBefore = a?.selectedChoice != null && a.isCorrect === false;
+      // Answered but never checked: bring the answer back so they do not lose
+      // their work, and leave the explanation shut.
+      const pendingPick =
+        !solvedBefore && !missedBefore && a?.selectedChoice != null ? a.selectedChoice : null;
       map[q.id] = {
-        selectedChoice: solvedBefore ? a!.selectedChoice : null,
+        selectedChoice: solvedBefore ? a!.selectedChoice : pendingPick,
         isCorrect: a?.isCorrect ?? null,
         serverCorrect: a?.isCorrect ?? null,
         checked: solvedBefore,
@@ -465,8 +481,14 @@ export function PastPaperRunner({
   // request's write happened to land last, not the choice actually picked
   // last.
   const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
-  function submitSequenced(questionId: string, choice: string): Promise<{ isCorrect: boolean }> {
-    const run = submitQueueRef.current.then(() => submitPastPaperAnswer(questionId, choice));
+  function submitSequenced(
+    questionId: string,
+    choice: string,
+    revealed = false
+  ): Promise<{ isCorrect: boolean }> {
+    const run = submitQueueRef.current.then(() =>
+      submitPastPaperAnswer(questionId, choice, revealed)
+    );
     submitQueueRef.current = run.then(
       () => undefined,
       () => undefined
@@ -527,6 +549,11 @@ export function PastPaperRunner({
   // Marked as given-up rather than solved, so the summary is still honest about
   // what they worked out themselves.
   function showAnswer(id: string) {
+    // Asking to be shown is a reveal, and resume must honour it - otherwise a
+    // student who gave up comes back to a question that pretends they never
+    // did, with the explanation shut again.
+    const shown = states[id]?.selectedChoice;
+    if (shown) void submitSequenced(id, shown, true);
     updateState(id, { gaveUp: true, checked: true });
   }
 
@@ -572,6 +599,13 @@ export function PastPaperRunner({
       // "Show answer" below is the deliberate way out for someone genuinely
       // stuck - a door, not a trapdoor they fall through on their first try.
       const correct = st.selectedChoice === q.correctAnswer;
+      // Multiple choice is judged locally - the answer key is already on the
+      // client - so nothing here would otherwise reach the server. But resume
+      // has to know the student ASKED, or it cannot tell this apart from a
+      // bare pick and will not restore the reveal. Re-sending the same choice
+      // with revealed:true is an idempotent upsert; the queue keeps it in
+      // order behind the pick that preceded it.
+      void submitSequenced(id, st.selectedChoice, true);
       if (correct) {
         // isCorrect is set HERE now, not on the pick. It is what `solved` is
         // derived from, so this is the single line that reveals the answer -
@@ -592,7 +626,8 @@ export function PastPaperRunner({
       updateState(id, { saveFailed: false });
       let isCorrect: boolean;
       try {
-        ({ isCorrect } = await saveAnswer(id, draft));
+        // revealed: pressing Check IS the student asking to be told.
+        ({ isCorrect } = await saveAnswer(id, draft, true));
       } catch {
         // Worse than the multiple-choice path before this: the throw escaped
         // an uncaught await, so `checked` was never set and pressing Check did
@@ -668,11 +703,20 @@ export function PastPaperRunner({
     {}
   );
 
-  function saveAnswer(questionId: string, value: string): Promise<{ isCorrect: boolean }> {
+  function saveAnswer(
+    questionId: string,
+    value: string,
+    revealed = false
+  ): Promise<{ isCorrect: boolean }> {
     const existing = pendingSaveRef.current[questionId];
-    if (existing && existing.value === value) return existing.run;
-    const run = submitSequenced(questionId, value);
-    pendingSaveRef.current[questionId] = { value, run };
+    // The reveal flag is part of the identity. A blur flush writes the same
+    // value WITHOUT revealing, so returning its promise to a subsequent Check
+    // would hand back the right verdict while never recording that the
+    // student asked to be told - and the question would resume unrevealed.
+    const key = `${value}::${revealed}`;
+    if (existing && existing.value === key) return existing.run;
+    const run = submitSequenced(questionId, value, revealed);
+    pendingSaveRef.current[questionId] = { value: key, run };
     // A failed write must not be remembered as done, or a retry with the same
     // value would hand back the old rejection instead of trying again.
     void run.catch(() => {
@@ -799,6 +843,20 @@ export function PastPaperRunner({
     return Boolean(st?.checked || st?.selectedChoice || (st?.wrongChoices?.length ?? 0) > 0);
   }).length;
   const allAnswered = answeredCount === questions.length;
+  // THE SUMMARY IS AN ANSWER KEY, so it may only appear once the student has
+  // actually asked for every answer.
+  //
+  // answeredCount counts a PICK, deliberately - it is the progress number, and
+  // a student who worked ten questions should see that. But the card below it
+  // draws a green tick or a red cross per question and prints the raw score,
+  // which tells a student who marked a whole passage without checking it
+  // exactly which of their answers are wrong while every question is still
+  // open. That is the same disclosure the reveal rule exists to prevent.
+  //
+  // So the summary waits for `checked` on every question - pressed Check, or
+  // asked to be shown - which is the point at which nothing is left to give
+  // away.
+  const allChecked = questions.every((q) => states[q.id]?.checked);
   // Raw count only, same reasoning as ExamResults for mocks: no scaled score,
   // and no domain/skill breakdown - PastPaperQuestion carries neither field
   // (see src/lib/past-papers.ts), because this data was hand-transcribed from
@@ -1181,7 +1239,18 @@ export function PastPaperRunner({
           breakdown, because getSectionQuestions() never carries that for past
           papers (see the rawScore comment above) - unlike the mock exam,
           which always has a real rw/math split to show. */}
-      {isLastGroup && allAnswered && (
+      {/* Answered everything, but not checked everything: say so rather than
+          showing the score card, which would mark each question right or wrong
+          while they are all still open. */}
+      {isLastGroup && allAnswered && !allChecked && (
+        <div className="animate-pop mt-4 rounded-[2px] border border-divider bg-surface p-5 text-center">
+          <p className="text-sm text-text-2">
+            Every question has an answer. Check them to see your score.
+          </p>
+        </div>
+      )}
+
+      {isLastGroup && allAnswered && allChecked && (
         <div className="animate-pop mt-4 rounded-[2px] border border-divider bg-surface p-5 text-center">
           <p className="text-xs text-text-3 uppercase tracking-wide">Section complete - raw score</p>
           <p className="font-heading text-3xl text-text">

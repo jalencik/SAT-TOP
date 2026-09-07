@@ -258,3 +258,96 @@ describe("the past-paper section score matches the work", () => {
     );
   });
 });
+
+// A PICK IS NOT A CHECK, AND ONLY A CHECK MAY REVEAL THE ANSWER.
+//
+// Past Papers saves an answer the instant it is given (CLAUDE.md
+// non-negotiable #5), so tapping an option writes selected_choice AND
+// is_correct. Pressing Check is a separate, deliberate act - the student
+// asking to be told - and it is the only thing that may disclose the correct
+// option and the official rationale.
+//
+// The server could not tell them apart, so resume read is_correct = true and
+// restored the question as "solved, revealed, locked". A student who worked a
+// passage the way the printed paper intends - mark every question, check them
+// at the end - came back to find the answers already given away for every
+// question they happened to get right. Migration 20260907120000 adds
+// checked_at; these pin the whole chain.
+describe("resuming a past paper never gives the answer away", () => {
+  const runner = readFileSync(
+    path.join(ROOT, "src/components/practice/PastPaperRunner.tsx"),
+    "utf8",
+  );
+  const lib = readFileSync(path.join(ROOT, "src/lib/past-papers.ts"), "utf8");
+  const writer = readFileSync(path.join(ROOT, "src/lib/past-papers-answer.ts"), "utf8");
+
+  test("resume only reveals when the student actually asked", () => {
+    assert.match(
+      runner,
+      /const solvedBefore = a\?\.isCorrect === true && a\.revealed === true;/,
+      "resume still reveals on the stored verdict alone, which a mere pick writes",
+    );
+  });
+
+  test("an answered-but-unchecked question comes back with its answer and no reveal", () => {
+    // Losing their work would be the opposite mistake.
+    assert.match(runner, /const pendingPick =/, "an unchecked pick is discarded on resume");
+  });
+
+  test("the reveal flag is written only by the paths that reveal", () => {
+    // Check (both branches) and "Show answer". Never the bare pick, and never
+    // the grid-in blur flush, which records an answer without opening the
+    // explanation.
+    const reveals = runner.match(/submitSequenced\([^)]*,\s*true\)/g) ?? [];
+    assert.equal(reveals.length, 2, "expected exactly the MCQ Check and Show-answer reveals");
+    assert.match(runner, /saveAnswer\(id, draft, true\)/, "the grid-in Check must record a reveal");
+    // The pick must not.
+    const pick = runner.slice(runner.indexOf("async function handlePick"));
+    assert.doesNotMatch(
+      pick.slice(0, pick.indexOf("\n  }")),
+      /,\s*true\)/,
+      "a pick must never record a reveal",
+    );
+  });
+
+  test("the de-duplicating save treats a reveal as a different write", () => {
+    // A blur flush writes the same value WITHOUT revealing. If Check reused
+    // that promise it would get the right verdict and never record that the
+    // student asked, so the question would resume unrevealed.
+    assert.match(runner, /const key = `\$\{value\}::\$\{revealed\}`/);
+  });
+
+  test("the column is read back and carried to the client", () => {
+    assert.match(lib, /select\("question_id, selected_choice, is_correct, checked_at"\)/);
+    assert.match(lib, /revealed: row\.checked_at !== null/);
+    assert.match(writer, /checked_at: new Date\(\)\.toISOString\(\)/);
+    // Only ever set, never cleared - a question revealed yesterday stays
+    // revealed when the answer changes today.
+    assert.match(writer, /\.\.\.\(revealed \? \{ checked_at/);
+  });
+});
+
+describe("the section score card is not an early answer key", () => {
+  const runner = readFileSync(
+    path.join(ROOT, "src/components/practice/PastPaperRunner.tsx"),
+    "utf8",
+  );
+
+  test("the score and its tick/cross tiles wait for every question to be checked", () => {
+    // answeredCount counts a PICK on purpose - it is the progress number. But
+    // the card draws a green tick or red cross per question, which tells a
+    // student who marked a whole passage without checking it exactly which
+    // answers are wrong while every question is still open.
+    assert.match(runner, /const allChecked = questions\.every\(\(q\) => states\[q\.id\]\?\.checked\)/);
+    assert.match(
+      runner,
+      /isLastGroup && allAnswered && allChecked &&/,
+      "the score card must require allChecked",
+    );
+    assert.match(
+      runner,
+      /isLastGroup && allAnswered && !allChecked &&/,
+      "there must still be something on screen when everything is answered but unchecked",
+    );
+  });
+});

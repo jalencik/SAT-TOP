@@ -939,6 +939,17 @@ export function QuestionScreen({
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: typed, isCorrect } : prev));
       recordResult(question, isCorrect);
       if (!isCorrect) setWrongChoices((prev) => (prev.includes(typed) ? prev : [...prev, typed]));
+      // ONLY ON A RIGHT ANSWER. handleCheck opens with `if (checked) return`,
+      // so latching this on a miss killed the button for that question for
+      // ever: the student erases 3/4, types 0.75, presses Check, and nothing
+      // happens again with nothing on screen to say why.
+      //
+      // A multiple-choice miss was always fine, because picking a different
+      // option resets `checked`. A grid-in has no option to re-pick, so
+      // nothing ever reset it. PastPaperRunner's grid-in branch already leaves
+      // the box open on a miss; this now matches it.
+      setChecked(isCorrect);
+      return;
     } else {
       // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
       // requires !isElim) - a student who crossed out their own pending pick
@@ -1091,6 +1102,17 @@ export function QuestionScreen({
     // Deliberately no flush here: the run is finished and already recorded.
     clearQuestionView();
     setExplanationExpanded(false);
+    // AND RE-TRIGGER THE FETCH THIS JUST INVALIDATED.
+    //
+    // clearQuestionView drops the rendered question so the last one does not
+    // sit under "Question 1 of N". But the loading effect is keyed on
+    // [currentId, loadAttempt], and when Saved or Mistakes holds exactly ONE
+    // question, index is already 0 - currentId does not change, nothing
+    // re-fetches, and the screen shows "Loading..." for ever.
+    //
+    // loadAttempt exists precisely to re-fetch the SAME currentId (it is what
+    // "Try again" bumps), so this is the mechanism that already fits.
+    setLoadAttempt((n) => n + 1);
   }
 
   // ONE bookmark, not two.

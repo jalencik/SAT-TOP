@@ -448,11 +448,14 @@ describe("a grid-in is written once, and is not lost when the phone takes over",
     // calls could split, the blur's write succeeding and the Check's failing,
     // leaving the answer correctly stored on the server while the student was
     // shown "that answer did not save" and never got their reveal.
-    assert.match(runner, /function saveAnswer\(questionId: string, value: string\)/);
-    assert.match(runner, /if \(existing && existing\.value === value\) return existing\.run;/);
+    assert.match(runner, /function saveAnswer\(\s*questionId: string,\s*value: string,\s*revealed = false\s*\)/);
+    assert.match(runner, /if \(existing && existing\.value === key\) return existing\.run;/);
     // Both SPR callers must go through it, or the dedupe is decorative.
-    assert.match(runner, /await saveAnswer\(id, draft\)/);
+    // Check reveals; the blur flush does not - and that difference is part of
+    // the key, so Check can never be served the flush's un-revealing write.
+    assert.match(runner, /await saveAnswer\(id, draft, true\)/);
     assert.match(runner, /await saveAnswer\(questionId, draft\)/);
+    assert.match(runner, /const key = `\$\{value\}::\$\{revealed\}`/);
   });
 
   test("a failed write is not remembered as done", () => {
@@ -669,5 +672,64 @@ describe("restarting a set does not leave the last question on screen", () => {
     const restart = screen.slice(screen.indexOf("function handleRestart"));
     const body = restart.slice(0, restart.indexOf("\n  }\n"));
     assert.doesNotMatch(body, /flushPendingAnswer/, "a restart must not submit anything");
+  });
+});
+
+// TWO WAYS THE QUESTION BANK COULD TRAP A STUDENT, both found by the launch
+// audit on 2026-09-07.
+describe("Check stays usable after a wrong grid-in", () => {
+  const screen = read("src/components/practice/QuestionScreen.tsx");
+
+  test("a miss on a grid-in does not latch `checked`", () => {
+    // handleCheck opens with `if (!question || checked) return;`. setChecked(true)
+    // ran unconditionally at the end, for BOTH branches - so a wrong grid-in
+    // set checked and killed the button for that question for ever. The
+    // student erases 3/4, types 0.75, presses Check, and nothing happens
+    // again, with no message explaining why.
+    //
+    // A multiple-choice miss was always fine: picking a different option
+    // resets `checked`. A grid-in has no option to re-pick, so nothing reset
+    // it. PastPaperRunner's own grid-in branch already gets this right - it
+    // leaves the box open on a miss - and this now matches it.
+    const fn = screen.slice(screen.indexOf("async function handleCheck"));
+    const body = fn.slice(0, fn.indexOf("\n  // Everything the body of the screen"));
+    // Split at the multiple-choice branch. Everything before it is the grid-in
+    // path, which must latch only on a correct answer; the multiple-choice
+    // path may still latch unconditionally, because re-picking resets it.
+    const sprBranch = body.slice(0, body.indexOf("} else {"));
+    assert.match(
+      sprBranch,
+      /setChecked\(isCorrect\)/,
+      "the grid-in branch must latch only when the answer is right",
+    );
+    assert.doesNotMatch(
+      sprBranch,
+      /setChecked\(true\)/,
+      "the grid-in branch must never latch on a miss",
+    );
+    // And it must stop before the shared unconditional latch below.
+    assert.match(sprBranch.split("\n").slice(-3).join("\n"), /return;/);
+  });
+});
+
+describe("restarting a one-question set does not hang", () => {
+  const screen = read("src/components/practice/QuestionScreen.tsx");
+
+  test("handleRestart re-triggers the fetch it just invalidated", () => {
+    // handleRestart clears the rendered question (so the last question does
+    // not sit under "Question 1 of N"), but the loading effect is keyed on
+    // [currentId, loadAttempt]. When Saved or Mistakes holds exactly ONE
+    // question, index is already 0 and currentId does not change - so nothing
+    // re-fetches and the screen shows "Loading..." for ever.
+    //
+    // loadAttempt exists for exactly this: re-fetching the SAME currentId.
+    const fn = screen.slice(screen.indexOf("function handleRestart"));
+    const body = fn.slice(0, fn.indexOf("\n  }"));
+    assert.match(
+      body,
+      /setLoadAttempt\(/,
+      "clearing the question without bumping loadAttempt strands a single-question set",
+    );
+    assert.match(body, /clearQuestionView\(\)/, "it must still clear the stale question");
   });
 });
