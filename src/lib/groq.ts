@@ -73,7 +73,39 @@ function looksDecommissioned(status: number, body: string): boolean {
 // Groq's free tier allows 6,000 tokens per MINUTE account-wide. A request that
 // hangs holds that budget hostage, so it gets a hard ceiling and a hard
 // timeout rather than waiting on the network's mercy.
-const MAX_OUTPUT_TOKENS = 400;
+//
+// RAISED FROM 400 TO 700 ON 2026-09-07, AND THIS IS WHY AI WAS BROKEN.
+//
+// Every model in the chain above is a REASONING model. A reasoning model
+// spends tokens thinking before it writes a word, and those reasoning tokens
+// are charged against max_tokens. At 400 the model could spend the entire
+// allowance thinking, hit finish_reason "length", and return a completion with
+// NO CONTENT AT ALL. Groq answered 200; the app got an empty string.
+//
+// That is exactly what the refusal diary recorded: nine "upstream" refusals
+// from the decommissioned-model era ending 2026-09-02, and then a new kind -
+// four "empty" refusals starting 2026-09-06, the day the chain moved to these
+// models, and still arriving on 2026-09-07.
+//
+// Measured against the live API with this file's own simplify prompt on a
+// plain algebra question, five runs each:
+//
+//   400 tokens, no reasoning_effort   4 of 5 EMPTY   398 reasoning tokens
+//   700 tokens, reasoning_effort low  0 of 5 empty    11 reasoning tokens
+//
+// Both halves of that fix matter, and REASONING_EFFORT IS THE IMPORTANT ONE.
+// Raising the ceiling alone would only buy room for the model to think longer;
+// capping the thinking is what makes the answer fit. Total tokens per call
+// went DOWN, 787 to 544, so the account's 6,000-per-minute ceiling is better
+// off than before - this fix buys headroom rather than spending it.
+const MAX_OUTPUT_TOKENS = 700;
+
+// Groq accepts this on every model in the chain (verified against all three on
+// 2026-09-07). This is a rewriting job against an official rationale that is
+// already correct - there is nothing here worth several hundred tokens of
+// deliberation, and the thinking was crowding out the answer.
+const REASONING_EFFORT = "low";
+
 const TIMEOUT_MS = 20_000;
 
 // A discriminated union rather than throwing, because every one of these
@@ -151,6 +183,7 @@ async function attemptChat(
         // off the official rationale.
         temperature: 0.3,
         max_tokens: MAX_OUTPUT_TOKENS,
+        reasoning_effort: REASONING_EFFORT,
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -175,11 +208,16 @@ async function attemptChat(
   }
 
   let text: string;
+  let finishReason: string | undefined;
+  let reasoningTokens: number | undefined;
   try {
     const payload = (await response.json()) as {
-      choices?: { message?: { content?: string } }[];
+      choices?: { message?: { content?: string }; finish_reason?: string }[];
+      usage?: { completion_tokens_details?: { reasoning_tokens?: number } };
     };
     text = payload.choices?.[0]?.message?.content?.trim() ?? "";
+    finishReason = payload.choices?.[0]?.finish_reason;
+    reasoningTokens = payload.usage?.completion_tokens_details?.reasoning_tokens;
   } catch (error) {
     console.error("[groq] returned a body that was not the JSON we expect:", error);
     return { ok: false, reason: "upstream" };
@@ -188,8 +226,20 @@ async function attemptChat(
   // A 200 with an empty completion is rare but real (a hit content filter, a
   // truncation at token zero). Caching "" would poison that question for
   // every future student, so it is treated as a failure and nothing is stored.
+  //
+  // The log says WHY, because the last time this happened it took a database
+  // query and five live API calls to work out that the model had spent its
+  // whole budget thinking. finish_reason "length" with no content IS that
+  // signature; anyone who sees it again should raise MAX_OUTPUT_TOKENS or drop
+  // REASONING_EFFORT, not go looking for a network fault.
   if (!text) {
-    console.error("[groq] returned an empty completion");
+    console.error(
+      finishReason === "length"
+        ? `[groq] ${model} ran out of output tokens before writing anything ` +
+            `(finish_reason=length, reasoning_tokens=${reasoningTokens ?? "?"}, ` +
+            `max_tokens=${MAX_OUTPUT_TOKENS}) - the ceiling is too low for this model's thinking`
+        : `[groq] ${model} returned an empty completion (finish_reason=${finishReason ?? "?"})`
+    );
     return { ok: false, reason: "empty" };
   }
 
