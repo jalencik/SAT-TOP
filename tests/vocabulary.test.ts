@@ -313,25 +313,41 @@ describe("the Vocab bank stops depending on a 20-second third party", () => {
     assert.match(dictionary, /from\("dictionary_entries"\)/);
   });
 
-  test("the cache is consulted before the slow API, not after", () => {
+  test("the cache is consulted before either provider, not after", () => {
+    // The fetches moved into lookupWiktionary/lookupFreeDictionary when
+    // Wiktionary became the primary source on 2026-09-07, so this checks the
+    // order of the provider calls rather than the position of a literal fetch.
     const fn = dictionary.slice(dictionary.indexOf("export async function lookupWord"));
     const cacheAt = fn.indexOf("readCachedEntry");
-    const fetchAt = fn.indexOf("await fetch(");
-    assert.ok(cacheAt !== -1 && fetchAt !== -1);
-    assert.ok(cacheAt < fetchAt, "asking ourselves has to come first, or it saves nobody any time");
+    const providerAt = fn.indexOf("lookupWiktionary(");
+    assert.ok(cacheAt !== -1, "the cache is no longer read");
+    assert.ok(providerAt !== -1, "no provider is called");
+    assert.ok(cacheAt < providerAt, "asking ourselves has to come first, or it saves nobody any time");
   });
 
   test("a definite miss is remembered; a bad minute is not", () => {
     // Caching 404 is what makes a misspelling instant instead of a 20-second
     // failure every time. Caching a 5xx or a timeout would teach the app a lie
     // about a word that does exist.
-    assert.match(dictionary, /if \(res\.status === 404\) \{\s*\n\s*await writeCachedEntry\(key, null\);/);
-    assert.match(dictionary, /if \(!res\.ok\) return \{ status: "error" \};/);
-    const fn = dictionary.slice(dictionary.indexOf("export async function lookupWord"));
+    // Restructured 2026-09-07: only Wiktionary's 404 is authoritative, because
+    // dictionaryapi.dev was measured returning 522 for a nonsense word. A
+    // provider that cannot reliably say "no such word" may not record a miss.
+    assert.match(dictionary, /if \(res\.status === 404\) return \{ kind: "gone" \};/);
+    assert.match(dictionary, /if \(primary\.kind === "gone"\)/);
+    assert.equal(
+      (dictionary.match(/writeCachedEntry\(key, null\)/g) ?? []).length,
+      1,
+      "exactly one place may record a miss"
+    );
+    const legacyStart = dictionary.indexOf("async function lookupFreeDictionary");
+    const legacy = dictionary.slice(
+      legacyStart,
+      dictionary.indexOf("export async function lookupWord", legacyStart)
+    );
     assert.doesNotMatch(
-      fn.slice(fn.indexOf("catch")),
-      /writeCachedEntry/,
-      "a timeout must never be cached as a missing word"
+      legacy,
+      /kind: "gone"/,
+      "the unreliable provider must never be able to declare a word missing"
     );
   });
 
