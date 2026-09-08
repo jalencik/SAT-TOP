@@ -73,8 +73,29 @@ export function Footer() {
                 SAT <span className="text-yellow">TOP</span>
               </span>
             </Link>
+            {/* NO SCORE IN THIS SENTENCE, ON PURPOSE. It used to read "built
+                by 1500+ scorers", which the teachers section on the same page
+                disproves: of the four mentors published there, one is SAT
+                1560, one 1530, one 1470, and one is SAT EBRW 710+ - a section
+                score, not a total. Two of the four are not 1500+ totals, so a
+                visitor could disprove the footer by scrolling. The identical
+                sentence was deleted from the hero in an earlier pass; this
+                copy survived because no test looked in here.
+
+                The hero can print a real number because it reads the same
+                teachers row the section renders and says only what that row
+                proves. This footer does not do that read, and should not: it
+                renders on five route trees, one of which is /courses, where
+                auth() forces a fresh render per request - so the claim would
+                cost a database round trip on every /courses hit, on Uzbek
+                mobile data, to repeat a number the homepage already shows
+                twice. The wording below is the hero's own no-number fallback,
+                word for word, so both places say the same thing.
+                tests/landing-teachers.test.ts fails if a score is ever typed
+                back in here. */}
             <p className="mt-4 max-w-56 text-sm leading-6 text-text-2">
-              The Digital SAT prep platform built by 1500+ scorers.
+              The Digital SAT prep platform, taught by mentors who sat this
+              exam themselves.
             </p>
           </div>
 

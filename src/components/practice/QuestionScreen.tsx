@@ -177,6 +177,24 @@ export function QuestionScreen({
   const [pendingChoice, setPendingChoice] = useState<string | null>(null);
   const [sprValue, setSprValue] = useState("");
   const [checked, setChecked] = useState(false);
+  // "CHECKED" WAS CARRYING TWO MEANINGS, AND A MISSED GRID-IN NEEDED THEM APART.
+  //
+  // `checked` above means SETTLED: the question is done with, the input locks
+  // and the correct value may be shown. It deliberately does NOT latch on a
+  // missed grid-in - that is what keeps the box open and the answer hidden so
+  // the student can have another go (see handleCheck).
+  //
+  // But every piece of feedback was gated on that same flag, so a student who
+  // typed a wrong grid-in answer and pressed Check got no verdict, no
+  // explanation and no error: a screen that does not move, which reads as a
+  // broken button, so they press it again and it does not move again. All 407
+  // typed-answer questions behaved that way.
+  //
+  // This is the second meaning on its own: THERE IS A VERDICT TO SHOW for what
+  // is in the box. Set by every check, right or wrong, and it is what the
+  // banner and all three routes into the explanation read now. Nothing about
+  // locking or disclosure reads it - those stay on `checked`.
+  const [attempted, setAttempted] = useState(false);
   // Cross-outs for the WHOLE run, keyed by question id - not just the
   // current question - so scrolling back to a question already marked up
   // (or refreshing on it) shows the same marks instead of a blank slate.
@@ -477,6 +495,11 @@ export function QuestionScreen({
       // checked is the same rule handleCheck itself now follows, and it leaves
       // a missed question open to be fixed properly.
       setChecked(attempt.isCorrect === true);
+      // The same rule on the way IN, so opening a question shows exactly what
+      // it showed before: one re-opened from Mistakes arrives with its wrong
+      // answer in the box, no banner and no explanation, until the student
+      // presses Check and earns a fresh verdict on what is in front of them.
+      setAttempted(attempt.isCorrect === true);
       // No setEliminated here: eliminated is now derived from eliminatedMap
       // keyed by currentId (see its own useMemo below), so it already reads
       // correctly for whichever question this effect just loaded.
@@ -739,9 +762,12 @@ export function QuestionScreen({
   async function flushPendingAnswer(): Promise<SessionResult | null> {
     const q = question;
     // `checked` means handleCheck has already submitted and recorded this
-    // exact answer. It is also what a question loaded already-answered starts
-    // as (see the bundle effect above), so this is what stops a Mistakes
-    // review from re-recording an attempt the student has not touched.
+    // exact answer. It used to cover a second case too - a question opened
+    // from Mistakes started out checked, so leaving it untouched wrote
+    // nothing - but that stopped being true when the bundle effect above was
+    // narrowed to `setChecked(attempt.isCorrect === true)`. A question the
+    // student MISSED now loads open on purpose, so "nothing has changed since
+    // it loaded" is guarded where it actually happens: the grid-in branch.
     if (!q || checked) return null;
 
     // Read NOW, not after the await. clock.questionSeconds() is a live read of
@@ -756,6 +782,17 @@ export function QuestionScreen({
     if (q.questionType === "spr") {
       const value = sprValue.trim();
       if (!value) return null;
+      // NOTHING CHANGED, SO THERE IS NOTHING TO SEND.
+      //
+      // A grid-in opened from the Mistakes list loads the student's old wrong
+      // answer back into the box. Without this line, reading that question and
+      // paging on submitted that same wrong answer again - and submitAnswer
+      // adds 1 to wrong_count on every wrong submission. So working down a
+      // 50-question Mistakes sitting charged a fresh miss on every question
+      // the student merely looked at, and the "missed N times" chip on that
+      // very list counted up while they worked. Same guard, same reason, as
+      // PastPaperRunner.flushDraft.
+      if (value === attempt?.selectedChoice) return null;
       try {
         const { isCorrect } = await saveAnswer(q.id, value);
         const row = {
@@ -796,6 +833,9 @@ export function QuestionScreen({
   // Mistakes page actually came to do is attempt it again.
   function handleTryAgain() {
     setChecked(false);
+    // Try again empties the answer box, so the verdict it would be sitting
+    // above no longer describes anything on screen.
+    setAttempted(false);
     setPendingChoice(null);
     setSprValue("");
     setEliminatedMap((prev) => ({ ...prev, [currentId]: [] }));
@@ -917,6 +957,12 @@ export function QuestionScreen({
     if (alreadyCorrect) return;
     if (checked) {
       setChecked(false);
+      // The verdict goes with it. A choice that has just been picked has not
+      // been checked, so leaving the banner up would have it judging an option
+      // the student has already replaced. This is why multiple choice never had
+      // the grid-in's problem: re-picking clears the board, and a grid-in has
+      // nothing to re-pick.
+      setAttempted(false);
       setCommunityStats(null);
     }
     setPendingChoice(choiceLabel);
@@ -955,6 +1001,11 @@ export function QuestionScreen({
       setAttempt((prev) => (prev ? { ...prev, selectedChoice: typed, isCorrect } : prev));
       recordResult(question, isCorrect);
       if (!isCorrect) setWrongChoices((prev) => (prev.includes(typed) ? prev : [...prev, typed]));
+      // RIGHT OR WRONG, an answer was just judged. This one line is what puts
+      // the "Not quite" banner and the explanation back on screen after a
+      // missed grid-in, and it latches nothing: the box below stays open and
+      // the correct value stays hidden, because those read `checked`.
+      setAttempted(true);
       // ONLY ON A RIGHT ANSWER. handleCheck opens with `if (checked) return`,
       // so latching this on a miss killed the button for that question for
       // ever: the student erases 3/4, types 0.75, presses Check, and nothing
@@ -983,6 +1034,10 @@ export function QuestionScreen({
       void getCommunityStats(question.id).then(setCommunityStats);
     }
     setChecked(true);
+    // Multiple choice only - the grid-in branch above has already returned.
+    // Both flags together here, because a checked multiple-choice answer both
+    // settles the question and produces a verdict.
+    setAttempted(true);
   }
 
   // Everything the body of the screen is showing about the CURRENT question,
@@ -1000,6 +1055,9 @@ export function QuestionScreen({
     setPendingChoice(null);
     setSprValue("");
     setChecked(false);
+    // Or the previous question's banner and explanation would still be up
+    // under the next question's number for as long as its fetch takes.
+    setAttempted(false);
     setCommunityStats(null);
   }
 
@@ -1499,7 +1557,22 @@ export function QuestionScreen({
             // Every wrong pick so far stays struck, not just the latest one.
             wrongChoices={wrongChoiceSet}
             onPick={handlePick}
-            onSprChange={setSprValue}
+            onSprChange={(next) => {
+              setSprValue(next);
+              // A VERDICT MUST NOT OUTLIVE THE ANSWER IT WAS ABOUT.
+              //
+              // handlePick clears the multiple-choice verdict the moment a
+              // different option is chosen, for exactly this reason. The
+              // grid-in path had no equivalent, so after a miss the red "not
+              // quite" banner stayed up judging an answer that was no longer
+              // in the box while the student typed a new one.
+              //
+              // Only `attempted` is cleared. `checked` is deliberately left
+              // alone: it is what keeps a CORRECT answer settled, and it is
+              // never true here anyway, because a settled question does not
+              // reach this handler.
+              setAttempted(false);
+            }}
             // Blur is the invariant that holds: a draft can only exist if the
             // student focused the box, and every way out of it blurs it first.
             // saveAnswer de-duplicates, so blur-then-Check is still one write.
@@ -1548,7 +1621,10 @@ export function QuestionScreen({
                 // there is simply nothing left for it to reveal.
                 explanationOpen={explanationExpanded}
                 onToggleExplanation={() => setExplanationExpanded((v) => !v)}
-                explanationDisabled={!checked}
+                // Enabled by an ATTEMPT, not by settling the question - a
+                // missed grid-in never settles, and it left this button dead
+                // for the rest of that question.
+                explanationDisabled={!attempted}
               />
             }
             // Phase 10, practice only. ExamScreen passes neither of these two, so
@@ -1667,7 +1743,13 @@ export function QuestionScreen({
                 )}
               </div>
             )}
-            {checked && (
+            {attempted && (
+              // `attempted`, not `checked`: a missed grid-in never sets
+              // `checked` (that is what leaves the box open), so gating the
+              // verdict on it meant the "Not quite" half of this card could
+              // never appear for a typed answer - the student pressed Check
+              // and the screen simply did not move.
+              //
               // flex-wrap, not a forced single row: on a narrow phone, status
               // text + "Correct answer: <value>" + a button all on one line
               // had nowhere for a longer SPR answer to go, so it crowded or
@@ -1687,7 +1769,17 @@ export function QuestionScreen({
               >
                 <span className="min-w-0 flex-1">
                   <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-                    {answeredCorrectly ? "Correct" : "Not quite — pick another answer and check again"}
+                    {answeredCorrectly
+                      ? "Correct"
+                      : question.questionType === "spr"
+                        ? // A grid-in has nothing to PICK. This banner only
+                          // started reaching grid-in students when the miss
+                          // case was given feedback at all, and the multiple
+                          // choice wording came with it - telling a student to
+                          // pick another answer while they look at a text box.
+                          // PaperSectionView already says it the neutral way.
+                          "Not quite — try another answer and check again"
+                        : "Not quite — pick another answer and check again"}
                   </span>
                 </span>
                 {/* Only when they got it RIGHT. After a wrong answer the student
@@ -1715,7 +1807,7 @@ export function QuestionScreen({
                 be redundant, hence lg:hidden. The action bar's Explanation
                 button opens the same sheet; this is the second, more obvious
                 way in right where the student is already looking. */}
-            {checked && (
+            {attempted && (
               <button
                 onClick={() => setExplanationExpanded(true)}
                 className="animate-rise mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 hover:text-text lg:hidden"
@@ -1731,7 +1823,12 @@ export function QuestionScreen({
             open" state has to reset on a new question exactly like
             AnnotatableHtml's offset space does above, and a key is the only
             way to force that since the panel has no effect watching question.id. */}
-        {checked && (
+        {/* Mounted once an answer has been JUDGED, not once the question has
+            settled. A student who got a grid-in wrong is the one who most needs
+            the official rationale, and this panel - along with the phone button
+            above and the action bar's Explanation control - used to be shut to
+            them for the rest of that question. */}
+        {attempted && (
           <ExplanationPanel
             key={question.id}
             question={question}

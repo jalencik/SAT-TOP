@@ -833,8 +833,13 @@ export async function checkDefinitionMatch(wordId: string, guess: string): Promi
   });
 
   if (!result.ok) {
-    // The student got nothing, so they keep their allowance.
-    await grant.release();
+    // Who keeps their allowance depends on whether a request actually went
+    // out, which is exactly what the reason says. Nothing sent - no API key -
+    // and the student keeps it; a 429 or a timeout spent real capacity on the
+    // owner's account and stays counted, because that count is the only
+    // backpressure there is while the provider is refusing. ai-budget.ts
+    // header has the full reasoning.
+    await grant.release(result.reason);
     await logAiRefusal({ userId, feature: "activate", questionId: null, reason: result.reason });
     return { status: "unavailable", message: matchProviderMessage(result.reason) };
   }
@@ -842,9 +847,13 @@ export async function checkDefinitionMatch(wordId: string, guess: string): Promi
   const percent = clampPercent(result.text);
   if (percent === null) {
     // Groq answered, but not in the format asked for. Showing a wrong number
-    // parsed from garbage would be worse than showing none, so this is
-    // treated as a failure and the student's allowance is handed back.
-    await grant.release();
+    // parsed from garbage would be worse than showing none, so this is treated
+    // as a failure - but the request DID go out and did spend capacity, so it
+    // stays counted rather than being handed back. The student loses one of
+    // their allowance to a call the provider genuinely served; the alternative
+    // is a malformed-response loop that costs the owner money and is invisible
+    // to every ceiling.
+    await grant.release("unparseable");
     await logAiRefusal({ userId, feature: "activate", questionId: null, reason: "unparseable" });
     console.error(`[vocabulary] Groq returned an unparseable match score: ${result.text.slice(0, 100)}`);
     return { status: "unavailable", message: matchProviderMessage("unparseable") };

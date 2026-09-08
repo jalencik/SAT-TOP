@@ -63,7 +63,22 @@ const ZOOM_STEP = 0.5;
 
 // Marked figures answer to this. Written by the effect below rather than by
 // the question data, so nothing here depends on the export format.
+//
+// TWO MARKS, because a figure in a passage and a figure in an answer choice
+// are activated in different ways:
+//
+//   '1'       passage and stem. The figure IS the button: tap it, it opens.
+//   'choice'  inside an answer option. The figure is marked so the dialog can
+//             find it and read the College Board's description off it, but it
+//             is NOT made a button. It already sits inside the option's own
+//             <button>, so making it a second button there would be invalid
+//             markup, and a tap on it would both pick that answer and throw a
+//             dialog over the top - a student could not look at a graph
+//             without answering with it. The Enlarge control AnswerChoice
+//             draws beside the option is what opens these.
 const FIGURE_SELECTOR = "[data-figure-zoom='1']";
+const CHOICE_FIGURE_SELECTOR = "[data-figure-zoom='choice']";
+const ZOOM_TRIGGER_SELECTOR = "[data-figure-zoom-open]";
 
 export function QuestionBody({
   question,
@@ -325,35 +340,141 @@ export function QuestionBody({
     const root = splitRef.current;
     if (!root) return;
 
-    function markFigures() {
-      if (!root) return;
-      root.querySelectorAll(".question-figures svg, .question-figures img").forEach((node) => {
-        const el = node as HTMLElement | SVGElement;
-        // THE CARVE-OUT. 437 questions carry a formula as an <img> inside a
-        // <span class="math-container"> instead of as MathML. Those are glyphs
-        // in the middle of a sentence, not figures: globals.css already strips
-        // the card and the size floor off them, and they must not become
-        // buttons either - "Enlarge figure: one half y equals 4", four times in
-        // one sentence, is not a thing a student wants to tab through.
-        if (el.classList.contains("math-img") || el.closest(".math-container")) return;
-        if (el.dataset.figureZoom === "1") return;
-        // The College Board description is the figure's accessible name today.
-        // Stash it so the dialog can show it and the clone can be handed it
-        // back, then replace it with one that says what activating does.
-        const description = el.getAttribute("aria-label") ?? el.getAttribute("alt") ?? "";
-        el.dataset.figureDescription = description;
-        el.dataset.figureRole = el.getAttribute("role") ?? "";
+    function mark(node: Element, kind: "1" | "choice") {
+      const el = node as HTMLElement | SVGElement;
+      // THE CARVE-OUT. 437 questions carry a formula as an <img> inside a
+      // <span class="math-container"> instead of as MathML. Those are glyphs
+      // in the middle of a sentence, not figures: globals.css already strips
+      // the card and the size floor off them, and they must not become
+      // buttons either - "Enlarge figure: one half y equals 4", four times in
+      // one sentence, is not a thing a student wants to tab through.
+      // AnswerChoice.choiceHasFigure makes the same carve-out on the choice
+      // side, and tests/choice-figures.test.ts holds the two together.
+      if (el.classList.contains("math-img") || el.closest(".math-container")) return;
+      if (el.dataset.figureZoom) return;
+      // The College Board description is the figure's accessible name today.
+      // Stash it so the dialog can show it and the clone can be handed it
+      // back, then replace it with one that says what activating does.
+      const description = el.getAttribute("aria-label") ?? el.getAttribute("alt") ?? "";
+      el.dataset.figureDescription = description;
+      el.dataset.figureRole = el.getAttribute("role") ?? "";
+      if (kind === "1") {
         el.setAttribute("role", "button");
         el.setAttribute(
           "aria-label",
           description ? `Enlarge figure: ${description}` : "Enlarge figure"
         );
         el.setAttribute("tabindex", "0");
-        el.dataset.figureZoom = "1";
+      }
+      // A choice figure keeps its own role and aria-label untouched on
+      // purpose: the option button's accessible name is built from what is
+      // inside it, so a screen reader still reads "B, Graph of a parabola..."
+      // when it lands on the option itself.
+      el.dataset.figureZoom = kind;
+    }
+
+    function markFigures() {
+      if (!root) return;
+      root
+        .querySelectorAll(".question-figures svg, .question-figures img")
+        .forEach((node) => mark(node, "1"));
+      // The answer options. AnswerChoice puts `choice-figures` on the span it
+      // injects the option's HTML into. Before this, markFigures never looked
+      // past the passage and the stem, so the 48 graphs that live inside
+      // answer choices - four of them on each of 12 math questions - drew at
+      // 181px from a 377px original on a 375px phone with no way to enlarge
+      // any of them, while the figure directly above them was tappable.
+      root
+        .querySelectorAll(".choice-figures svg, .choice-figures img")
+        .forEach((node) => mark(node, "choice"));
+    }
+
+    // WHEN A PICTURE DOES NOT ARRIVE.
+    //
+    // Every question image is a file in Supabase Storage by the time the app
+    // sees it (scripts/import-questions.ts uploads the base64 the College
+    // Board ships and rewrites the src), so each one is its own request over
+    // whatever mobile connection the student has. When one dies, the browser
+    // draws nothing - and 18 images across 10 questions carry no alt text at
+    // all (7 of them inside answer choices, 5 in rationales, 6 in stems),
+    // measured against the exported bank on 2026-09-08. On those, a dropped
+    // request leaves a hole in the middle of a sentence, or four blank
+    // options, with nothing on screen saying anything went wrong. The
+    // question data cannot be edited to fix it (CLAUDE.md rule 8), so the
+    // renderer says it instead.
+    function armImages() {
+      if (!root) return;
+      root.querySelectorAll<HTMLImageElement>(".prose-question img").forEach((img) => {
+        if (img.dataset.imgArmed === "1") return;
+        img.dataset.imgArmed = "1";
+        // Decode off the main thread: a full-page figure decoded inline
+        // freezes the rest of the question while it happens, on exactly the
+        // cheap phones this is built for.
+        img.decoding = "async";
+        // Eager is already the browser default. It is written down so that a
+        // future "lazy-load every image" pass cannot quietly turn the four
+        // answer options - which sit below the fold on a phone - into blanks
+        // that only fill in once the student has scrolled to them.
+        img.loading = "eager";
+        img.addEventListener("error", () => showMissingImage(img), { once: true });
+        // An image the parser already gave up on before React booted never
+        // fires `error` again, and on a slow connection that is the COMMON
+        // case, not the edge one. complete-but-zero-width is how a browser
+        // reports it after the fact.
+        if (img.complete && img.naturalWidth === 0) showMissingImage(img);
       });
     }
 
-    markFigures();
+    function showMissingImage(img: HTMLImageElement) {
+      if (!img.isConnected) return;
+      const description = (img.getAttribute("alt") ?? "").trim();
+      const isFormula =
+        img.classList.contains("math-img") || Boolean(img.closest(".math-container"));
+      const replacement = document.createElement("span");
+      replacement.dataset.imageFallback = "1";
+
+      // THE TEXT IS AN ATTRIBUTE, NOT A TEXT NODE, AND THAT IS LOAD-BEARING.
+      //
+      // This span lands inside AnnotatableHtml's host, and that component
+      // addresses every saved highlight by a CHARACTER OFFSET counted over the
+      // live DOM's text nodes (see its own note on why a chart's labels must
+      // not enter that count). An <img> contributes zero characters. A span
+      // with textContent contributes all of them - so the first broken image
+      // in a passage would silently shift every highlight after it, and a
+      // student's saved highlight would fail to repaint and vanish with
+      // nothing on screen to explain it.
+      //
+      // CSS generated content renders and is announced, but it is not a DOM
+      // text node: it never appears in a Range, so the offsets are untouched.
+      // globals.css turns data-fallback-text into the visible words.
+      const message =
+        isFormula && description
+          ? // A formula image is a glyph standing in for MathML and its alt
+            // text is the formula in words ("one half y equals 4"). Those words
+            // read back into the sentence; a box announcing a failure
+            // mid-equation would be louder and less useful.
+            description
+          : description
+            ? `This picture didn't load. It shows: ${description}`
+            : "This picture didn't load. Check your connection and reload the page.";
+      replacement.dataset.fallbackText = message;
+      // Generated content is not reliably in the accessibility tree on every
+      // engine, so the words are given to assistive technology directly too.
+      replacement.setAttribute("role", "img");
+      replacement.setAttribute("aria-label", message);
+      if (!(isFormula && description)) {
+        replacement.className =
+          "my-2 inline-block rounded-[2px] border border-divider bg-surface px-3 py-2 text-xs text-text-2";
+      }
+      img.replaceWith(replacement);
+    }
+
+    function sweep() {
+      markFigures();
+      armImages();
+    }
+
+    sweep();
     // AnnotatableHtml rewrites the passage's innerHTML from scratch every time
     // a highlight is painted, which throws these attributes away - so on
     // exactly the questions practice mode annotates, a keyboard user would
@@ -361,8 +482,11 @@ export function QuestionBody({
     // makes that impossible.
     //
     // childList/subtree only, never `attributes`: the callback's own
-    // setAttribute calls would otherwise re-enter it forever.
-    const observer = new MutationObserver(markFigures);
+    // setAttribute calls would otherwise re-enter it forever. Swapping a
+    // failed image for the notice above IS a childList change, so it runs the
+    // sweep once more - which finds nothing new and stops there, because a
+    // notice is not an image.
+    const observer = new MutationObserver(sweep);
     observer.observe(root, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);
@@ -388,17 +512,39 @@ export function QuestionBody({
   const onSurfaceClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
       // Delegated rather than bound per figure, because the figures are not
-      // React's to bind to. Everything that is not a marked figure - the
-      // passage text, the answer choices, the divider - falls straight
-      // through this.
-      const figure = (event.target as Element | null)?.closest?.(FIGURE_SELECTOR);
-      if (figure) openZoom(figure);
+      // React's to bind to. Everything that is not a marked figure and not an
+      // Enlarge button - the passage text, the answer choices, the divider -
+      // falls straight through this.
+      const target = event.target as Element | null;
+      const figure = target?.closest?.(FIGURE_SELECTOR);
+      if (figure) {
+        openZoom(figure);
+        return;
+      }
+      // An answer option's Enlarge button. It is a real <button> drawn by
+      // AnswerChoice next to the option, and it names its own row with
+      // data-choice-figure - so from the button, the picture it belongs to is
+      // one lookup away, and no prop has to be threaded through
+      // AnswerChoiceList to connect them.
+      const trigger = target?.closest?.(ZOOM_TRIGGER_SELECTOR);
+      if (!trigger) return;
+      const choiceFigure = trigger
+        .closest("[data-choice-figure]")
+        ?.querySelector(CHOICE_FIGURE_SELECTOR);
+      // Nothing to open only when the picture itself never arrived, in which
+      // case the option is already showing the "didn't load" notice that
+      // armImages put there in its place.
+      if (choiceFigure) openZoom(choiceFigure);
     },
     [openZoom]
   );
 
   const onSurfaceKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
+      // Only the passage and stem figures need this. An answer option's
+      // Enlarge control is a real <button>, so the browser already turns
+      // Enter and Space on it into a click, and the click handler above opens
+      // it - handling the key here as well would open the same dialog twice.
       if (event.key !== "Enter" && event.key !== " ") return;
       const figure = (event.target as Element | null)?.closest?.(FIGURE_SELECTOR);
       if (!figure) return;

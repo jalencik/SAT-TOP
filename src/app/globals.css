@@ -1338,3 +1338,22 @@ html {
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* A QUESTION IMAGE THAT DID NOT ARRIVE.
+ *
+ * QuestionBody swaps a failed <img> for a span carrying the message in a
+ * data attribute rather than as text, and this is what makes those words
+ * visible. The indirection is not styling preference - it is the whole point.
+ *
+ * The span lands inside AnnotatableHtml's host, and that component addresses
+ * every saved highlight by a character offset counted over the live DOM's text
+ * nodes. An <img> contributes zero characters; a span with real text would
+ * contribute all of them, silently shifting every highlight after the first
+ * broken image in a passage so that a student's saved highlight fails to
+ * repaint and disappears with nothing on screen to explain it.
+ *
+ * Generated content renders and is read out, but it is not a DOM text node:
+ * it never appears in a Range, so the offsets are left exactly as they were. */
+[data-image-fallback]::after {
+  content: attr(data-fallback-text);
+}

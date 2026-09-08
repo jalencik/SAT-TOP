@@ -1,0 +1,181 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// COMING BACK TO A PAST PAPER MUST NOT MARK IT FOR YOU.
+//
+// A printed Reading test is meant to be worked the printed way: read the
+// passage, mark all ten questions, then check them. Every pick is saved the
+// instant it is made (CLAUDE.md rule 5), and a bare pick writes is_correct
+// too - the server judges it whether or not the student asked. So is_correct
+// on its own cannot tell "I checked this and got it wrong" apart from "I
+// marked this and have not looked yet". checked_at is what separates them,
+// which is the entire reason migration 20260907120000 exists, and
+// past-papers.ts surfaces it as `revealed`.
+//
+// The runner had that guard on one resume branch and not the other. A student
+// who marked a whole passage, closed the tab and came back found every
+// question they had got WRONG already judged for them: the red "Not quite -
+// try another" badge, their option struck through, and the "Show the answer
+// and explanation" door open - on questions they had never checked. The
+// questions they got right resumed correctly, untouched, which is what made
+// the asymmetry so easy to miss in review and so loud for the student: the
+// screen was quietly telling them which answers to go back and change.
+//
+// PastPaperRunner is a client component and cannot be imported under
+// `node --conditions=react-server`, so this test does what tests/copy.test.ts
+// does and reads the SOURCE - but it goes one step further than a text match:
+// it lifts the resume block out of the file and RUNS it against fixture
+// attempts, so what is asserted below is the state a resumed question would
+// actually be in, not merely which words appear near it.
+
+const ROOT = path.resolve(__dirname, "..");
+const RUNNER = "src/components/practice/PastPaperRunner.tsx";
+
+function runnerSource(): string {
+  return readFileSync(path.join(ROOT, RUNNER), "utf8");
+}
+
+// The block that turns one saved attempt into one question's on-screen state:
+// from `const solvedBefore` down to the end of the `map[q.id] = { ... }` it
+// builds. Sliced rather than copied, because a copy would keep passing after
+// somebody changed the real thing.
+function resumeBlock(): string {
+  const src = runnerSource();
+  const start = src.indexOf("const solvedBefore");
+  assert.ok(start > -1, "the resume block has moved or been renamed");
+  const objectEnd = src.indexOf("gaveUp: false,", start);
+  assert.ok(objectEnd > start, "the per-question state object no longer ends with gaveUp");
+  const close = src.indexOf("};", objectEnd);
+  assert.ok(close > objectEnd, "could not find the end of the per-question state object");
+  return src.slice(start, close + 2);
+}
+
+type Attempt = { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean };
+type Resumed = {
+  selectedChoice: string | null;
+  isCorrect: boolean | null;
+  serverCorrect: boolean | null;
+  checked: boolean;
+  wrongChoices: string[];
+  gaveUp: boolean;
+};
+
+// The two bits of TypeScript that plain JS cannot parse: the non-null
+// assertions (`a!.selectedChoice`) and one `as string`. Both are assertions to
+// the compiler and nothing at runtime, so dropping them changes no behaviour.
+// Anything ELSE TypeScript-only that appears in this block will make
+// `new Function` throw a SyntaxError, which is a loud failure rather than a
+// silent pass - deliberately.
+function resume(a: Attempt | undefined): Resumed {
+  const js = resumeBlock().replace(/!\./g, ".").replace(/ as string/g, "");
+  const build = new Function("a", "q", "map", `${js}\nreturn map[q.id];`) as (
+    attempt: Attempt | undefined,
+    question: { id: string },
+    map: Record<string, Resumed>
+  ) => Resumed;
+  return build(a, { id: "q1" }, {});
+}
+
+describe("resuming a past paper never judges an answer the student did not check", () => {
+  test("a wrong pick that was never checked comes back unjudged", () => {
+    // THE DEFECT. Marked B, wrong, never pressed Check. Nothing on this
+    // question may say so.
+    const state = resume({ selectedChoice: "B", isCorrect: false, revealed: false });
+    assert.equal(state.isCorrect, null, "the screen was told this answer is wrong");
+    assert.deepEqual(
+      state.wrongChoices,
+      [],
+      "their option comes back struck through, which says which answer to change"
+    );
+    assert.equal(state.checked, false, "the question is locked or explained without being asked");
+    // And their work is not thrown away either: the answer they gave is still
+    // in the list when they return, exactly as an unchecked CORRECT pick is.
+    assert.equal(state.selectedChoice, "B", "the student's own answer was lost on resume");
+  });
+
+  test("a right pick that was never checked comes back unjudged too", () => {
+    // The branch that already had the guard. Asserted here so the pair is
+    // tested as a pair - if a later change fixes one and breaks the other, the
+    // asymmetry is caught from whichever side it appears on.
+    const state = resume({ selectedChoice: "C", isCorrect: true, revealed: false });
+    assert.equal(state.isCorrect, null);
+    assert.equal(state.checked, false);
+    assert.equal(state.selectedChoice, "C");
+    assert.deepEqual(state.wrongChoices, []);
+  });
+
+  test("both unchecked picks resume the same way, whatever the server thinks", () => {
+    // The asymmetry stated directly: to a student who has not checked
+    // anything, a right answer and a wrong answer must be indistinguishable.
+    const right = resume({ selectedChoice: "A", isCorrect: true, revealed: false });
+    const wrong = resume({ selectedChoice: "A", isCorrect: false, revealed: false });
+    assert.equal(right.isCorrect, wrong.isCorrect);
+    assert.equal(right.checked, wrong.checked);
+    assert.equal(right.gaveUp, wrong.gaveUp);
+    assert.deepEqual(right.wrongChoices, wrong.wrongChoices);
+    assert.equal(right.selectedChoice, wrong.selectedChoice);
+  });
+
+  test("the section score still counts an unchecked answer", () => {
+    // Nothing is lost by refusing to judge on screen: serverCorrect keeps the
+    // real verdict, and it is what the end-of-section raw score reads. This is
+    // the assertion that stops the disclosure being "fixed" by throwing the
+    // verdict away.
+    assert.equal(resume({ selectedChoice: "B", isCorrect: true, revealed: false }).serverCorrect, true);
+    assert.equal(resume({ selectedChoice: "B", isCorrect: false, revealed: false }).serverCorrect, false);
+  });
+});
+
+describe("resuming a past paper still restores what the student did ask for", () => {
+  test("checked and wrong: the option comes back struck and the question stays open", () => {
+    const state = resume({ selectedChoice: "D", isCorrect: false, revealed: true });
+    assert.equal(state.isCorrect, false);
+    assert.deepEqual(state.wrongChoices, ["D"]);
+    // No option is selected: a struck-out miss leaves the board open for
+    // another attempt, which is handleCheck's own wrong branch.
+    assert.equal(state.selectedChoice, null);
+    assert.equal(state.checked, false);
+  });
+
+  test("checked and right: solved, revealed, locked", () => {
+    const state = resume({ selectedChoice: "A", isCorrect: true, revealed: true });
+    assert.equal(state.isCorrect, true);
+    assert.equal(state.selectedChoice, "A");
+    assert.equal(state.checked, true);
+  });
+
+  test("a question never touched resumes blank", () => {
+    const state = resume(undefined);
+    assert.equal(state.selectedChoice, null);
+    assert.equal(state.isCorrect, null);
+    assert.equal(state.serverCorrect, null);
+    assert.equal(state.checked, false);
+    assert.deepEqual(state.wrongChoices, []);
+  });
+});
+
+describe("both resume branches are gated on checked_at, not on is_correct", () => {
+  // The structural half. The behavioural tests above would pass if a future
+  // change reproduced the same outcomes by some other route; these two pin the
+  // actual rule, because `revealed` IS checked_at (past-papers.ts) and it is
+  // the only field that can tell a pick from a check.
+  function branch(name: string): string {
+    const block = resumeBlock();
+    const start = block.indexOf(`const ${name}`);
+    assert.ok(start > -1, `the ${name} branch has been renamed`);
+    const end = block.indexOf(";", start);
+    return block.slice(start, end);
+  }
+
+  test("solvedBefore reads revealed", () => {
+    assert.match(branch("solvedBefore"), /\brevealed\b/);
+  });
+
+  test("missedBefore reads revealed", () => {
+    // This is the one that was missing. `revealed` appeared exactly ONCE in
+    // the whole file, on the branch above.
+    assert.match(branch("missedBefore"), /\brevealed\b/);
+  });
+});

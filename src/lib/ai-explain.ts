@@ -353,8 +353,13 @@ export async function getSimplerExplanation(questionId: string): Promise<Explain
   });
 
   if (!result.ok) {
-    // The student got nothing, so they keep their allowance.
-    await grant.release();
+    // The reason is passed through rather than swallowed, and it decides who
+    // pays. A missing API key means nothing left this server, so the student
+    // keeps their allowance. A 429, a 500, a timeout or an empty completion
+    // spent real capacity on the owner's account - those stay counted, because
+    // during an outage that row is the only thing telling the platform burst
+    // guard that anything is happening at all. See ai-budget.ts's header.
+    await grant.release(result.reason);
     await logAiRefusal({ userId, feature: "explain", questionId, reason: result.reason });
     return { status: "blocked", kind: "provider", message: providerMessage(result.reason) };
   }
@@ -445,7 +450,9 @@ export async function askAboutQuestion(questionId: string, asked: string): Promi
   });
 
   if (!result.ok) {
-    await grant.release();
+    // Same rule as getSimplerExplanation above: a request that reached Groq
+    // stays counted; one that never left does not.
+    await grant.release(result.reason);
     await logAiRefusal({ userId, feature: "ask", questionId, reason: result.reason });
     return { status: "blocked", kind: "provider", message: providerMessage(result.reason) };
   }

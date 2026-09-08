@@ -70,6 +70,28 @@ import type { ReactNode } from "react";
 
 export type AnswerChoiceState = "neutral" | "correct" | "incorrect";
 
+// A formula that happens to be stored as a picture, e.g.
+// `<img class="math-img" alt="one half y equals 4">`. Counted in the exported
+// bank on 2026-09-08: 753 of the 781 <img>s inside answer choices are these.
+// They are glyphs inside a sentence, not diagrams - which is exactly the
+// carve-out QuestionBody's markFigures() makes, and this has to agree with it
+// or an option would grow an Enlarge button that opens a dialog on "y = 4".
+// Both quote styles, because the bank writes `class='image'` in single quotes
+// on the figure wrapper and `class="math-img"` in double on the formula.
+const FORMULA_IMAGE = /<img\b[^>]*\bclass\s*=\s*["'][^"']*\bmath-img\b[^"']*["'][^>]*>/gi;
+
+// Is this option a PICTURE - a graph, a plot, a table drawn as an image -
+// rather than words?
+//
+// Asked of the raw HTML at render time, because the Enlarge control has to be
+// in the markup React draws; nothing else on this row can see inside the
+// question's own HTML. 48 figures in the bank sit inside answer choices (20
+// inline <svg>, 28 <img>), and on 12 math questions all four options are one.
+export function choiceHasFigure(html: string): boolean {
+  const withoutFormulas = html.replace(FORMULA_IMAGE, "");
+  return /<svg[\s>]/i.test(withoutFormulas) || /<img\b/i.test(withoutFormulas);
+}
+
 // Filled accent surfaces use text-canvas rather than text-on-blue: canvas
 // flips with the theme (dark ink on the light-blue dark-theme fill, light ink
 // on the dark-blue light-theme fill), where --color-on-blue is only ever the
@@ -134,13 +156,26 @@ export function AnswerChoice({
   const boxState = eliminated ? "neutral" : state;
   const showOutcome = boxState !== "neutral";
   const showPercent = communityPercent != null;
+  const hasFigure = choiceHasFigure(html);
 
   return (
     <li className="flex items-stretch gap-2">
       {/* bg-surface lives on this wrapper, not on the button, so the tinted
           states composite over the card colour instead of over the near-black
-          canvas - the option stays a readable dark card in every state. */}
-      <div className="relative min-w-0 flex-1 rounded-[2px] bg-surface">
+          canvas - the option stays a readable dark card in every state.
+
+          data-choice-figure is how QuestionBody's zoom dialog finds WHICH
+          picture the Enlarge button at the foot of this box belongs to. The
+          button and the picture are the only two things here that need to know
+          about each other, and they find each other through the DOM rather
+          than through a prop, because the list between them
+          (AnswerChoiceList) has no reason to carry a zoom. It sits on this box
+          rather than on the <li> so that the marker and both of the things it
+          joins are inside one element. */}
+      <div
+        className="relative min-w-0 flex-1 rounded-[2px] bg-surface"
+        data-choice-figure={hasFigure ? "1" : undefined}
+      >
         <button
           type="button"
           disabled={locked || eliminated}
@@ -183,9 +218,16 @@ export function AnswerChoice({
               reader. break-words is not cosmetic - a single unbreakable token
               (a long chemical name, a URL) ran 185px past the option box at
               375px, because min-w-0 lets the column shrink below its longest
-              word. Now it wraps inside the box like everything else. */}
+              word. Now it wraps inside the box like everything else.
+
+              choice-figures is the hook QuestionBody's markFigures() looks for.
+              It is deliberately NOT `question-figures`: that class also carries
+              the 320px minimum width, and 320px inside a 275px option box is
+              not a bigger graph, it is a list that stopped fitting - globals.css
+              says so in its own comment. This class buys the ENLARGE
+              affordance and nothing else. */}
           <span
-            className="prose-question min-w-0 flex-1 break-words"
+            className="prose-question choice-figures min-w-0 flex-1 break-words"
             dangerouslySetInnerHTML={{ __html: html }}
           />
 
@@ -238,6 +280,48 @@ export function AnswerChoice({
         {/* Bottom-right of the band the row reserves above, at every width.
             Absolute, so the pill appearing never moves anything. */}
         {checkSlot && <div className="absolute right-2 bottom-2">{checkSlot}</div>}
+
+        {/* ENLARGE, for an option that IS a picture.
+            Measured at 375px: the option box is 275px, so after the letter
+            badge, the padding and the figure card's own 14px plate padding, a
+            graph the College Board authored 377px wide draws 181px of actual
+            ink - 48% of the size it was drawn at - and the numbers on its axes
+            shrink by the same half. Reading those numbers IS the question on
+            the 12 items where all four options are graphs. The stimulus figure
+            directly above them has opened in the zoom dialog on a tap since
+            Wave 5; these never could.
+
+            OUTSIDE the option button, not in it, and that is the load-bearing
+            part. The option button carries `disabled` the moment practice
+            reveals the answer or the student crosses the option out, and a
+            browser dispatches no click anywhere inside a disabled button - so
+            an Enlarge drawn in there would go dead during review, which is the
+            exact moment a student is comparing the four graphs against the
+            explanation. Out here it works in every state.
+
+            Absolutely positioned, so it obeys this file's one rule: it can
+            never move a pixel of the text. The 44x44 target sits in the box's
+            top-right corner and the visible chip inside it is 28px, which is
+            what keeps it off the drawing: the figure card starts 28px down
+            (py-3 plus the card's own 1rem top margin) and its frame and 14px
+            plate padding hold the first ink 43px down, while the chip ends at
+            36px. It covers the card's blank top strip and nothing that was
+            drawn. No words reach up there either - on all 48 of these the
+            visible content of the option IS the picture, and where the College
+            Board ships a long description with it (24 of the 48) that
+            description is inside an .sr-only block. */}
+        {hasFigure && (
+          <button
+            type="button"
+            data-figure-zoom-open="1"
+            aria-label={`Enlarge the picture in choice ${label}`}
+            className="group absolute top-0 right-0 flex h-11 w-11 items-center justify-center"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-[2px] border border-divider bg-surface text-text-2 group-hover:text-text">
+              <ExpandGlyph />
+            </span>
+          </button>
+        )}
       </div>
 
       {showEliminate && (
@@ -264,6 +348,28 @@ export function AnswerChoice({
         </button>
       )}
     </li>
+  );
+}
+
+// Two arrows pushing out of opposite corners - the same "make this bigger"
+// mark the zoom dialog's own controls imply. Drawn rather than lettered
+// because "Enlarge" does not fit in 28px, and stroke-only so it inherits its
+// colour from the chip in both themes. The words are on the button's
+// aria-label, so a screen reader gets "Enlarge the picture in choice B".
+function ExpandGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="h-4 w-4"
+    >
+      <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />
+    </svg>
   );
 }
 

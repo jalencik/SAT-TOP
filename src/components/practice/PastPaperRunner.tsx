@@ -220,8 +220,20 @@ export function PastPaperRunner({
       // without checking any of it, which is exactly how the printed paper is
       // meant to be worked. checked_at is what separates the two; see
       // migration 20260907120000.
+      // AND THE SAME GUARD ON BOTH BRANCHES, or the rule only half exists.
+      // "Got it wrong" also has to mean "was told so". This line was the one
+      // that did not check `revealed`, so a student who marked a whole Reading
+      // passage the printed way - all ten, then check them at the end - and
+      // closed the tab came back to find every question they had missed
+      // already judged for them: "Not quite - try another" in red, their
+      // option struck through, and the "Show the answer" door open, on
+      // questions they had never checked. The half that was guarded stayed
+      // silent, so the screen was effectively pointing at the answers to go
+      // back and change. An unchecked miss now falls through to pendingPick
+      // and resumes exactly as an unchecked correct pick does.
       const solvedBefore = a?.isCorrect === true && a.revealed === true;
-      const missedBefore = a?.selectedChoice != null && a.isCorrect === false;
+      const missedBefore =
+        a?.selectedChoice != null && a.isCorrect === false && a.revealed === true;
       // Answered but never checked: bring the answer back so they do not lose
       // their work, and leave the explanation shut.
       const pendingPick =

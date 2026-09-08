@@ -23,7 +23,38 @@ import {
 //   const grant = await consumeAiBudget(...)
 //   if (!grant.allowed) -> show the official rationale, stop. No provider call.
 //   ...ONE attempt at the provider...
-//   if it failed -> await grant.release()
+//   if NOTHING ever left this server -> await grant.release("not_configured")
+//   if the request did go out and failed -> nothing to do. It stays counted.
+//
+// WHY A FAILED CALL STAYS ON THE METER, which is the only reason release()
+// takes an argument at all.
+//
+// Every ceiling below is a COUNT of rows in ai_explain_requests, so a row that
+// has been deleted is a call that never happened as far as this module is
+// concerned. Handing the row back after a PROVIDER failure therefore took the
+// brakes off at the exact moment they were needed. The three facts that make
+// that concrete: src/lib/groq.ts's own note puts the free tier at roughly two
+// concurrent students and calls a 429 "the expected failure at this scale";
+// the owner is inviting up to 300 students; and when Groq starts refusing,
+// every one of those students taps "Try again". With the row deleted each
+// time, the platform burst guard counted zero and every tap went straight back
+// upstream to a provider that was already refusing.
+//
+// So the question release() answers is not "did it work?" - it is "did a
+// request leave this server?". A 429, a 500, a timeout and an empty completion
+// all spent real capacity on the owner's account, and they are precisely what
+// the burst guard has to be able to see. Only the outcomes where nothing was
+// ever sent hand the allowance back.
+//
+// The price of this, plainly: a student whose call failed at Groq has still
+// used one of their twelve for the day. That is deliberate. ai_explain_requests
+// has no column that could tell a failed row from a good one, and given the
+// choice between over-charging a student on a day the provider is down and
+// taking the brakes off on that same day, this takes the first. Their
+// per-minute allowance then also throttles the retapping, which is the
+// behaviour that turns one outage into a stampede. Nothing is hidden by this:
+// every provider failure is already written to ai_refusals with its reason,
+// which is the one place to look when a student says the AI is not answering.
 //
 // There is no retry anywhere in this file or in any caller of it. One attempt,
 // then fall back. A retry loop is how a rate limit turns into a bill: the calls
@@ -33,14 +64,45 @@ import {
 
 export type BudgetReason = "user_minute" | "user_day" | "global_day" | "global_minute";
 
+// How a call ended, from the only angle this module cares about: whether a
+// request actually left the server. Callers pass their provider failure reason
+// straight through, so the call site reads as the evidence it is.
+export type AiCallOutcome =
+  // Nothing was sent, so nothing was spent and the allowance goes back.
+  | "not_configured" // groq.ts returned before building a request - no API key
+  | "no_rationale" // there was nothing to send it
+  | "not_sent" // any other stop before groqChat, e.g. a question that would not load
+  // A request DID reach Groq and came back unusable. Real account capacity was
+  // spent, so these stay counted - see the header.
+  | "rate_limited"
+  | "upstream"
+  | "network"
+  | "empty"
+  | "unparseable";
+
+// The outcomes where nothing was sent. An outcome that is not on this list, AND
+// was actually supplied by a caller, is charged - so a provider failure reason
+// added to groq.ts later counts by default, which is the direction backpressure
+// needs. An OMITTED outcome is forgiven regardless: see release() for why the
+// default has to be the harmless one.
+const NOTHING_LEFT_THE_SERVER: ReadonlySet<AiCallOutcome> = new Set<AiCallOutcome>([
+  "not_configured",
+  "no_rationale",
+  "not_sent",
+]);
+
 export type BudgetGrant =
   | {
       allowed: true;
-      // Hands the allowance back. Call this whenever the student ends up with
-      // nothing to read - a failed provider call, an empty completion, a
-      // question with no rationale to work from. Nobody pays for an outcome
-      // they never saw.
-      release: () => Promise<void>;
+      // Hands the allowance back, but ONLY for the outcomes where no request
+      // ever left this server - no API key, no rationale to work from, a
+      // question that would not load. A call that reached Groq and failed
+      // keeps its row, because that row is the only thing the platform burst
+      // guard can count during an outage. See the header for the measurements.
+      //
+      // Calling this with no outcome keeps the row: a caller that forgets errs
+      // toward leaving the brake ON.
+      release: (outcome?: AiCallOutcome) => Promise<void>;
       usedToday: number;
       remainingToday: number;
     }
@@ -166,7 +228,9 @@ export async function consumeAiBudget(args: {
     return { allowed: false, reason: "global_day", usedToday: 0, remainingToday: 0 };
   }
 
-  const release = async () => {
+  // Removes this call's row from the ledger, so it counts against nothing.
+  // Every use of it below is a path where no request reached Groq.
+  const deleteSlot = async () => {
     const { error } = await supabase
       .from("ai_explain_requests")
       .delete()
@@ -191,7 +255,7 @@ export async function consumeAiBudget(args: {
     ]);
   } catch (error) {
     console.error("[ai-budget] could not read the counts - refusing the call:", error);
-    await release();
+    await deleteSlot();
     await logAiRefusal({ ...args, reason: "ledger_unavailable" });
     return { allowed: false, reason: "global_day", usedToday: 0, remainingToday: 0 };
   }
@@ -221,7 +285,7 @@ export async function consumeAiBudget(args: {
         `${userMinute}/${AI_PER_USER_PER_MINUTE} this minute, ` +
         `platform ${globalDay}/${AI_GLOBAL_PER_DAY} today, ${globalMinute}/${AI_GLOBAL_PER_MINUTE} this minute`
     );
-    await release();
+    await deleteSlot();
     await logAiRefusal({ ...args, reason });
     return {
       allowed: false,
@@ -236,12 +300,33 @@ export async function consumeAiBudget(args: {
     allowed: true,
     usedToday,
     remainingToday,
-    release: async () => {
+    release: async (outcome?: AiCallOutcome) => {
+      // The request went out and failed. It spent account capacity, so the row
+      // stays and the ceilings keep seeing it. Doing nothing here IS the fix:
+      // during an outage this row is the only backpressure in the building.
+      //
+      // AN OMITTED OUTCOME HANDS THE ALLOWANCE BACK, which is the opposite of
+      // what this defaulted to when it was first written, and the direction
+      // matters more than it looks. Every caller that predates the argument
+      // passes nothing, so charging by default silently converted eight
+      // existing call sites - a question that would not load, a question with
+      // no rationale, a missing API key - into charges for requests that never
+      // left the building. With no key configured, every tap would have burned
+      // a row and the global daily ceiling would have switched AI off across
+      // the whole platform on the strength of zero upstream calls.
+      //
+      // So the safe mistake is the default: a call site that has not been told
+      // what happened behaves exactly as it did before this argument existed,
+      // and only a site that KNOWS a request reached the provider can cause a
+      // charge. Backpressure is worth having; it is not worth a silent tax on
+      // every failure path nobody remembered to annotate.
+      if (outcome !== undefined && !NOTHING_LEFT_THE_SERVER.has(outcome)) return;
+
       // Guarded because a caller that releases twice down a tangled error path
       // would be handing back allowance it never spent.
       if (released) return;
       released = true;
-      await release();
+      await deleteSlot();
     },
   };
 }

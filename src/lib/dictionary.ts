@@ -276,22 +276,71 @@ type ProviderOutcome =
   | { kind: "gone" }
   | { kind: "failed" };
 
-async function lookupWiktionary(word: string): Promise<ProviderOutcome> {
-  try {
-    const res = await fetch(`${WIKTIONARY_BASE}/${encodeURIComponent(word)}`, {
-      headers: { "User-Agent": WIKTIONARY_UA, Accept: "application/json" },
-      signal: AbortSignal.timeout(WIKTIONARY_TIMEOUT_MS),
-      next: { revalidate: 3600 },
-    });
-    if (res.status === 404) return { kind: "gone" };
-    if (!res.ok) return { kind: "failed" };
-    const entry = parseWiktionary(await res.json(), word);
-    // A 200 we could not read is the provider's problem, not proof the word is
-    // missing - so "failed", never "gone".
-    return entry ? { kind: "entry", entry } : { kind: "failed" };
-  } catch {
-    return { kind: "failed" };
+// THE SPELLINGS WE ASK FOR, in order. Wiktionary is case-sensitive per page
+// title and does not redirect one casing to another. MEASURED against the live
+// endpoint on 2026-09-08, with the User-Agent above:
+//
+//   /orwellian     404  0.80s      /Orwellian     200  0.59s
+//   /kafkaesque    404  0.85s      /Kafkaesque    200  0.66s
+//   /mccarthyism   404  0.79s      /McCarthyism   200  0.73s
+//   /ubiquitous    200  -          /Ubiquitous    404  -
+//   /zzzznotaword  404  1.15s      /Zzzznotaword  404  0.93s
+//
+// So the lowercased word - which is what we must ask for, because the shared
+// cache is keyed by it - cannot on its own decide that a word does not exist.
+// Words named after people ("Orwellian", "Kafkaesque", "Machiavellian") only
+// exist under the capital, and a 404 here is written into the SHARED cache as
+// "no such word" for thirty days: one student, one lookup, and the word is
+// gone for everyone on the platform until October.
+//
+// ALL-CAPS is deliberately NOT in this list. /ORWELLIAN, /MCCARTHYISM and
+// /ZZZZNOTAWORD all answer 404 too, so a third request would have bought
+// nothing in any word measured while making every genuine miss slower.
+function wiktionaryTitles(word: string): string[] {
+  const capitalised = word.charAt(0).toUpperCase() + word.slice(1);
+  // A word already spelled this way must not be requested twice.
+  return capitalised === word ? [word] : [word, capitalised];
+}
+
+// Exported for tests/dictionary-case.test.ts only - nothing else calls it
+// directly. The alternative was to test through lookupWord, which needs a
+// database for the cache, and this behaviour has nothing to do with the cache.
+export async function lookupWiktionary(word: string): Promise<ProviderOutcome> {
+  const titles = wiktionaryTitles(word);
+  for (let i = 0; i < titles.length; i++) {
+    // Only the last spelling's 404 can be believed - see below.
+    const lastTitle = i === titles.length - 1;
+    try {
+      const res = await fetch(`${WIKTIONARY_BASE}/${encodeURIComponent(titles[i])}`, {
+        headers: { "User-Agent": WIKTIONARY_UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(WIKTIONARY_TIMEOUT_MS),
+        next: { revalidate: 3600 },
+      });
+      // A 404 says "there is no page with this exact title", which is not the
+      // same as "there is no such word". Ask for the next spelling instead.
+      // This costs a second request ONLY on a 404 - a word that was found, or
+      // a provider that is broken, still costs exactly one.
+      if (res.status === 404 && !lastTitle) continue;
+      // Every spelling missing. NOW the service has really said the word does
+      // not exist, and this is the one answer lookupWord may remember.
+      if (res.status === 404) return { kind: "gone" };
+      if (!res.ok) return { kind: "failed" };
+      const entry = parseWiktionary(await res.json(), word);
+      // A 200 we could not read is the provider's problem, not proof the word
+      // is missing - so "failed", never an authoritative not-found. It is not
+      // retried either: a 200 IS an answer, just one we cannot use. (Real
+      // case: /nasa answers 200 with a Basque entry and no English one, so
+      // "NASA" reaches the student as "dictionary unavailable" rather than as
+      // a definition. Wrong-ish, but never written into the cache.)
+      return entry ? { kind: "entry", entry } : { kind: "failed" };
+    } catch {
+      return { kind: "failed" };
+    }
   }
+  // Unreachable: wiktionaryTitles never returns an empty list, so the last
+  // pass through the loop always returns. TypeScript cannot see that, and a
+  // wrong guess here must be the harmless one - "failed" is never cached.
+  return { kind: "failed" };
 }
 
 async function lookupFreeDictionary(word: string): Promise<ProviderOutcome> {
@@ -338,6 +387,13 @@ export async function lookupWord(word: string): Promise<DictionaryLookupResult> 
   //
   // Looking up what the cache is keyed by is the invariant: the thing we ask
   // about and the thing we remember the answer under must be the same string.
+  //
+  // Normalising is only half of it, though, and the other half cost us the
+  // same way round. Some words exist ONLY under the capital - /orwellian is
+  // 404 and /Orwellian is 200 - so lowercasing turned "Orwellian" into a
+  // remembered miss for every student instead. lookupWiktionary now asks for
+  // the capitalised spelling too before it will call anything missing; what it
+  // asks for changes, what we remember it under does not.
   const primary = await lookupWiktionary(key);
   if (primary.kind === "entry") {
     await writeCachedEntry(key, primary.entry);
