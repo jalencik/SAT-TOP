@@ -39,11 +39,28 @@ import { ThemeToggle } from "@/components/app/ThemeToggle";
 // "Question Bank" wraps to two lines in a 75px tab where every other label
 // fits on one; the label box below reserves both lines for every tab so the
 // icons stay on one baseline across the bar.
+//
+// COMMUNITY TOOK THE FOURTH SLOT FROM SAVED on 2026-09-08, the owner's call.
+// Saved is a list one student keeps for themselves and can wait two taps;
+// Community is the room where they talk to each other and to a mentor, and a
+// room nobody can find is a room nobody posts in. Saved did not leave the
+// app - it is the first row of the More sheet below, and the sidebar still
+// lists it.
+//
+// The label fits, measured rather than eyeballed. Advance widths summed at
+// 11px from the Onest subset this site actually ships
+// (.next/static/media/8800dfc60902df36-s.p.*.woff2): "Community" is 58.2px.
+// A tab's usable width is 71px at 375px and 60px at 320px - the narrowest
+// phone this product supports - so it stays on ONE line at both, and the
+// two-line box further down is still reserved only because "Question Bank"
+// needs 74.6px. The number is written down because "Community" is a single
+// unbreakable word: if a future label change ever pushed it past 60px it
+// would spill sideways into the tabs beside it rather than wrap.
 const ITEMS = [
   { label: "Question Bank", href: "/app/question-bank", icon: BookIcon },
   { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
   { label: "Home", href: "/app", icon: HomeIcon },
-  { label: "Saved", href: "/app/saved", icon: SavedIcon },
+  { label: "Community", href: "/app/community", icon: CommunityIcon },
 ];
 
 // Everything the desktop sidebar has that the four tabs above don't. Without
@@ -57,6 +74,11 @@ const ITEMS = [
 // built for could not reach it at all. Same reason the rest of this list
 // exists.
 const MORE_LINKS = [
+  // Saved leads the list because it used to be a tab: a student who has been
+  // using the app looks for it first, and this is the row their thumb lands
+  // on when they open the sheet. It also puts it next to Mistakes, which is
+  // the pair the sidebar already groups together.
+  { label: "Saved", href: "/app/saved", icon: SavedIcon },
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
   { label: "Performance", href: "/app/performance", icon: PerformanceIcon },
   { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
@@ -65,7 +87,9 @@ const MORE_LINKS = [
   // spellings of one name is one more thing for a student to wonder about.
   { label: "Available Courses", href: "/courses", icon: CoursesIcon },
   { label: "Messages", href: "/app/messages", icon: MessageIcon },
-  { label: "Community", href: "/app/community", icon: CommunityIcon },
+  // Community is NOT listed here any more - it is the fourth tab. Two rows
+  // pointing at /app/community would read as two different places, which is
+  // the exact failure tests/copy.test.ts was written for.
   { label: "Profile", href: "/app/profile", icon: ProfileIcon },
   { label: "Settings", href: "/app/settings", icon: SettingsIcon },
 ];
@@ -79,8 +103,8 @@ export function MobileBottomBar({
   // The badge existed only in Sidebar.tsx, whose root is `hidden ... md:flex`
   // - so below 768px it does not render at all. CLAUDE.md says most of these
   // students are on phones at 375px. On theirs, the four tabs are Question
-  // Bank / Mocks / Home / Saved and Messages is two taps deep inside this
-  // sheet with no count on it anywhere.
+  // Bank / Mocks / Home / Community and Messages is two taps deep inside
+  // this sheet with no count on it anywhere.
   //
   // So a mentor answered a student's question and the student had no way to
   // find out, other than remembering to go and look - which, together with
@@ -114,7 +138,7 @@ export function MobileBottomBar({
   // walked straight into the page behind.
   //
   // That matters more here than anywhere else in the app: on a phone this
-  // sheet is the ONLY route to Vocabulary, Mistakes, Messages, Community,
+  // sheet is the ONLY route to Saved, Vocabulary, Mistakes, Messages,
   // Courses and Settings.
   //
   // useDialog already does all of it and is used correctly by seven other

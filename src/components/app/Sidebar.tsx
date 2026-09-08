@@ -223,12 +223,29 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 border-t border-divider px-3 py-2">
+      {/* THE FOOTER IS A COLUMN NOW, NOT ONE ROW, because a settings gear was
+          asked for beside the collapse chevron and three controls do not fit
+          on one line at either width. The arithmetic: expanded the rail is
+          256px with 232px between its sides, and the avatar plus its padding
+          takes 64px of that, so sharing a row left the name and role 120px. A
+          44px gear and its gap would have cut them to 72px - about eight
+          characters at this size, which truncates the owner's own name.
+          Collapsed the rail is 80px with 56px of content, and a 44px gear
+          beside a 44px chevron is 92px; it does not fit at all.
+
+          So the profile takes a row of its own - the name now has 168px, MORE
+          than before this change, and the avatar no longer overflows a link
+          squeezed to 16px on a collapsed rail - and the two controls take the
+          row beneath: side by side when expanded, stacked when collapsed,
+          where the rail has vertical room but no horizontal room. The footer
+          grows from 64px tall to 112px expanded and 160px collapsed; the nav
+          list above it already scrolls, and that is what pays for it. */}
+      <div className="flex shrink-0 flex-col gap-1 border-t border-divider px-3 py-2">
         <Link
           href="/app/profile"
           title={`${profileName} · ${roleLabel}`}
           aria-current={pathname === "/app/profile" ? "page" : undefined}
-          className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[2px] px-2 transition-colors ${
+          className={`flex min-h-12 w-full min-w-0 items-center gap-3 rounded-[2px] px-2 transition-colors ${
             collapsed ? "justify-center" : ""
           } ${pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"}`}
         >
@@ -242,15 +259,43 @@ export function Sidebar({
             </span>
           )}
         </Link>
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 transition-colors hover:bg-canvas hover:text-text"
-        >
-          <ChevronsLeftIcon className={collapsed ? "rotate-180" : ""} />
-        </button>
+        {/* Two whole class strings, chosen between - never one string built
+            from a variable. Tailwind reads this file as text and only ships
+            the classes it can literally see, so a name glued together at
+            runtime produces a control with no styling at all. */}
+        <div className={collapsed ? "flex flex-col items-center gap-1" : "flex items-center justify-end gap-1"}>
+          {/* The gear the owner asked for. It is a SHORTCUT to Settings, not
+              a replacement for the Settings row in the list above - read that
+              row's comment for why that row has to stay. Two doors to one
+              page is normal here; the SAT TOP logo at the top of this rail is
+              already a second door to Home.
+
+              It carries no aria-current on purpose. The row in the list is
+              the one that says "you are here", and if this gear said it too a
+              screen reader would be told the same page is current twice, from
+              two places, with no way to tell them apart. The visible cost is
+              that a collapsed rail shows two gear glyphs, the row's and this
+              one - accepted, because the alternative was a gear that
+              disappears the moment the rail is collapsed, which is the exact
+              bug the row was created to end. */}
+          <Link
+            href="/app/settings"
+            aria-label="Settings"
+            title="Settings"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 transition-colors hover:bg-canvas hover:text-text"
+          >
+            <SettingsIcon />
+          </Link>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 transition-colors hover:bg-canvas hover:text-text"
+          >
+            <ChevronsLeftIcon className={collapsed ? "rotate-180" : ""} />
+          </button>
+        </div>
       </div>
 
       <SocialModal open={socialOpen} onClose={() => setSocialOpen(false)} />

@@ -19,7 +19,7 @@ import type { ReactNode } from "react";
 // the letter badge and the cross-out control are CIRCLES, because that is what
 // the exam surface being copied uses and the owner's spec asks for "a small
 // circle containing that choice's letter with a line struck through it". The
-// option box itself keeps the 2px radius.
+// option box's own radius is no longer one number - see CHOICE_RADIUS below.
 //
 // ─────────────────────────────────────────────────────────────────────────
 // THE ONE RULE THIS FILE EXISTS TO ENFORCE
@@ -69,6 +69,63 @@ import type { ReactNode } from "react";
 // by a pixel the moment a state IS applied - only the colour appears.
 
 export type AnswerChoiceState = "neutral" | "correct" | "incorrect";
+
+// WHICH SCREEN IS THIS OPTION DRAWN ON - which is the same question as how
+// round its box is.
+//
+// The owner said the option boxes looked too "sharply rectangular" and wanted
+// them rounded so they look "more professional", then drew the line himself:
+// "everywhere except the mock exam and past papers man". Those two screens are
+// imitations - one of Bluebook, one of a printed paper - and square corners
+// are part of the imitation. So roundness belongs to the SCREEN, not to this
+// component: hence a named surface rather than a `rounded` boolean, and hence
+// a default that leaves every caller exactly as it was.
+//
+// WHY 8px, AND WHERE THE CEILING ACTUALLY IS.
+//
+// Four things are absolutely positioned in the corners of this box and none of
+// them may move - that is the one rule this file exists to enforce. Measured
+// off the markup below, each sits this far in from BOTH edges of its corner:
+//
+//   the Check pill      right-2 bottom-2                        8px
+//   the Enlarge chip    a 28px chip centred in a 44px target    8px
+//   the outcome band    bottom-3 left-3                        12px
+//   the letter badge    px-3 plus the 1px border               13px
+//
+// A corner of radius r takes the fill away outside a quarter-circle drawn r px
+// in from each edge, so a square corner sitting d px in from both edges is
+// still wholly on the box while sqrt(2) * (r - d) <= r - that is, while
+// r <= 3.414 * d. The tightest d is 8, so the hard ceiling is 27.3px.
+//
+// 8px is a choice well under that ceiling, and it has to be, because near the
+// ceiling this stops being a rectangle at all. The shortest row the list draws
+// is min-h-14, 56px, and rounded-full on a 56px row computes to a 28px corner
+// - the ceiling, to within a pixel. "As round as the corners allow" and "a
+// capsule" are the same number here, so the radius has to stay a small
+// fraction of the row instead. At 8px the straight part of a 56px row's short
+// edge is still 40 of its 56px, and on a reserved-chrome row (99.3px measured
+// at 375px, see AnswerChoiceList) it is 83px: plainly a rounded rectangle at
+// every height this list produces, four times the 2px control radius so the
+// change is unmistakable, and under a third of the ceiling.
+//
+// The same arithmetic is what rules a pill out, and it rules it out on EVERY
+// row rather than only tall ones: 28px on the shortest row and 49.65px on a
+// reserved-chrome one both clear 27.3px, so the Check pill and the Enlarge
+// chip start hanging off the outside of the box.
+//
+// These are COMPLETE class strings picked out of a table, never assembled.
+// Tailwind reads this file as plain text and generates only the classes it can
+// literally see, so `rounded-[${n}px]` would type-check, build, ship, and draw
+// no corner at all.
+export type AnswerChoiceSurface = "practice" | "exam" | "paper";
+
+export const CHOICE_RADIUS: Record<AnswerChoiceSurface, string> = {
+  practice: "rounded-[8px]",
+  // The 2px these two keep is not a special case, it is the app-wide control
+  // radius (--radius-control in globals.css) staying exactly where it was.
+  exam: "rounded-[2px]",
+  paper: "rounded-[2px]",
+};
 
 // A formula that happens to be stored as a picture, e.g.
 // `<img class="math-img" alt="one half y equals 4">`. Counted in the exported
@@ -121,6 +178,7 @@ export function AnswerChoice({
   checkSlot,
   reserveChrome = false,
   communityPercent,
+  surface = "exam",
 }: {
   label: string;
   html: string;
@@ -152,11 +210,23 @@ export function AnswerChoice({
   // "X% of students chose this", shown in the band under the text. Null or
   // undefined renders nothing at all.
   communityPercent?: number | null;
+  // The screen this option is drawn on. It decides the corner radius and
+  // nothing else - see CHOICE_RADIUS. The default is "exam", i.e. square: this
+  // component is reached through two other files, and a caller that has not
+  // been told about this prop yet has to keep drawing what it drew yesterday
+  // rather than silently changing the mock exam.
+  surface?: AnswerChoiceSurface;
 }) {
   const boxState = eliminated ? "neutral" : state;
   const showOutcome = boxState !== "neutral";
   const showPercent = communityPercent != null;
   const hasFigure = choiceHasFigure(html);
+  // Read once and spent on BOTH the wrapper and the button below, because they
+  // have to round together. bg-surface is on the wrapper and the border is on
+  // the button, so rounding only one of them leaves the card colour with its
+  // old square corners underneath - four small tabs of surface poking out past
+  // the new curve.
+  const radius = CHOICE_RADIUS[surface];
 
   return (
     <li className="flex items-stretch gap-2">
@@ -173,7 +243,7 @@ export function AnswerChoice({
           rather than on the <li> so that the marker and both of the things it
           joins are inside one element. */}
       <div
-        className="relative min-w-0 flex-1 rounded-[2px] bg-surface"
+        className={`relative min-w-0 flex-1 bg-surface ${radius}`}
         data-choice-figure={hasFigure ? "1" : undefined}
       >
         <button
@@ -186,7 +256,7 @@ export function AnswerChoice({
           // on the three that are not, or the list jumps every time the
           // selection moves. transition-colors, not transition-all, for the
           // same reason - colour is the only thing allowed to change here.
-          className={`relative flex w-full items-start gap-3 rounded-[2px] border px-3 py-3 text-left text-sm transition-colors ${
+          className={`relative flex w-full items-start gap-3 ${radius} border px-3 py-3 text-left text-sm transition-colors ${
             reserveChrome ? "min-h-16 pb-14" : "min-h-14"
           } ${
             showOutcome

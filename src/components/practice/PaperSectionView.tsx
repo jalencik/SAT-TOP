@@ -160,11 +160,52 @@ export function PaperSectionView({
             ) : null}
           </div>
 
-          <div className="mt-3">{renderStem(q.id)}</div>
+          {/* THE QUESTION'S NAME, which this screen had no way of saying.
+              The question bank prints "Question ID ..." above every stem so a
+              student can point at a specific question - in a bug report, to a
+              teacher - without having to describe it in words. Past Papers
+              needs that more than the bank does, not less: the bank shows one
+              question at a time, this column holds ten to fifty-eight at once,
+              and "question 4" names a different question in every sitting on
+              the catalogue. The id says all of it at once -
+              2017-01-usa-reading-p1-004 is the sitting, the passage and the
+              number - and Report a problem is two taps away in the header bar
+              at the top of this surface.
+
+              It is also the ONLY per-question fact this table has beyond the
+              number. past_paper_questions holds id, section_id, position,
+              stem_html, choices, correct_answer, rationale_html and
+              stimulus_html, and nothing else - checked against the live
+              database on 8 September 2026. There is no difficulty column, no
+              domain and no skill, so the bank's "Medium" and
+              "Topic ... > ..." lines have no counterpart here and are not
+              drawn. A difficulty badge on a question nobody ever graded would
+              be the app making a fact up and then teaching a student to plan
+              their revision around it. The end-of-section summary already
+              refuses to print a domain breakdown for the same reason.
+
+              Same 11px grey as the bank's line, so the two screens read as one
+              app, and deliberately not behind Check: the moment a student most
+              needs to quote an id is before they answer, when the diagram is
+              the thing that looks broken. The id breaks at its own hyphens if
+              the column is narrow, so at 320px it wraps to a second line
+              instead of pushing the card sideways. */}
+          <p className="mt-1.5 text-[11px] text-text-3">Question ID {q.id}</p>
+
+          {/* mt-4, matching every other gap inside this card (the choices, the
+              way out, the alert). It was mt-3, which was the one 12px step in
+              a card built on 16px ones and left the stem sitting closer to the
+              number than the answers sit to the stem. */}
+          <div className="mt-4">{renderStem(q.id)}</div>
 
           {q.choices ? (
             <div className="mt-4">
               <AnswerChoiceList
+                // Square, deliberately - this is a printed paper and the owner
+                // excluded it from the rounded redesign by name. Stated rather
+                // than left to the default so a future change to that default
+                // cannot quietly round the booklet.
+                surface="paper"
                 choices={q.choices}
                 selectedChoice={q.selectedChoice}
                 eliminated={q.eliminated}

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnswerChoice, type AnswerChoiceState } from "@/components/practice/AnswerChoice";
+import { AnswerChoice, type AnswerChoiceState , type AnswerChoiceSurface } from "@/components/practice/AnswerChoice";
 
 // The block of answer options, plus the one control that belongs to them: the
 // inline "Check" pill.
@@ -22,6 +22,7 @@ export function AnswerChoiceList({
   onToggleEliminate,
   onCheck,
   communityStats,
+  surface,
 }: {
   choices: { label: string; html: string }[];
   selectedChoice: string | null;
@@ -52,6 +53,10 @@ export function AnswerChoiceList({
   // the matching AnswerChoice. Only read once the answer is revealed - showing
   // "62% chose this" before a student commits just anchors their guess.
   communityStats?: { choice: string; percent: number }[] | null;
+  // Passed straight through to every option: which screen these are drawn on,
+  // which is the same question as how round the box is. Omitted means square,
+  // so a caller that has not been told stays exactly as it was.
+  surface?: AnswerChoiceSurface;
 }) {
   // Reserved on EVERY row, not just the selected one, and for the whole life
   // of the screen, not just while it is unlocked.
@@ -100,6 +105,7 @@ export function AnswerChoiceList({
 
         return (
           <AnswerChoice
+            surface={surface}
             key={choice.label}
             label={choice.label}
             html={choice.html}

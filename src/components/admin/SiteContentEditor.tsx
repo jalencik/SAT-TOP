@@ -5,6 +5,7 @@ import {
   saveTeachersSection,
   saveResultsSection,
   saveCoursesSection,
+  uploadTeacherPhoto,
 } from "@/lib/site-content-admin";
 import { formatUzs, isSafePhotoUrl } from "@/lib/site-content-format";
 import type {
@@ -89,8 +90,24 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
   const { status, pending, run } = useSectionSave(saveTeachersSection);
   const items = section.items;
 
-  function setItems(next: Teacher[]) {
-    setSection({ ...section, items: next });
+  // TAKES AN UPDATER AS WELL AS A VALUE, because one caller finishes LATER.
+  //
+  // This spread `...section` from the render closure it was created in. Every
+  // field editor is fine with that - a keystroke handler runs while its own
+  // render is still current. The photo upload is not: it is a network round
+  // trip, so by the time it calls back, `section` is whatever it was BEFORE the
+  // upload started. An admin who typed a word into About while the picture was
+  // going up had that word silently reverted the moment the upload landed, with
+  // no error and nothing on screen to suggest anything was lost.
+  //
+  // Fixed here rather than at that one call site so the whole editor is safe
+  // from it: setSection's functional form reads the state that is current when
+  // the update actually applies, not the one captured when it was created.
+  function setItems(next: Teacher[] | ((prev: Teacher[]) => Teacher[])) {
+    setSection((prev) => ({
+      ...prev,
+      items: typeof next === "function" ? next(prev.items) : next,
+    }));
   }
 
   // A photo URL next/image cannot render used to be a hint and nothing more:
@@ -208,6 +225,16 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
               )}
             </Field>
           </div>
+
+          <TeacherPhotoUpload
+            teacherId={teacher.id}
+            // The updater form, not the captured array: this callback fires
+            // after a network round trip, so anything the admin edited while
+            // the upload was in flight would otherwise be reverted. See
+            // setItems above.
+            onUploaded={(photoUrl) => setItems((prev) => replaceAt(prev, i, { photoUrl }))}
+          />
+
           <Field label="About" hint="Two or three sentences. Only what you can prove.">
             <TextAreaInput
               value={teacher.blurb}
@@ -223,6 +250,143 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
         </EntryCard>
       ))}
     </SectionShell>
+  );
+}
+
+// THE SLOT A PORTRAIT HAS TO FILL.
+//
+// Teachers.tsx renders each photo in an `aspect-3/4` box, measured at 371x494
+// CSS px on the live site. Three of the four portraits sitting in
+// public/teachers/ are smaller than that - the smallest is 275x438 - so the
+// browser stretches them UP, and stretched pixels are why the cards look
+// slightly soft. Nothing in the code can undo that after the fact; a photo
+// smaller than the slot is simply not there. The only useful moment to say so
+// is this one, while the owner still has the original file in front of him and
+// can go and find a bigger one.
+const PHOTO_SLOT = { width: 371, height: 494 };
+
+/**
+ * Upload a portrait for one teacher, without a developer and without a deploy.
+ *
+ * It does NOT publish on its own, and the message after a successful upload
+ * says so in as many words. The file goes to storage immediately, but the link
+ * to it only lands in the teacher's Photo field above - the section's own Save
+ * button is what puts it on the site. That ordering is deliberate: an upload
+ * that published by itself would also publish whatever half-typed name or
+ * blurb happened to be on screen at that moment.
+ */
+function TeacherPhotoUpload({
+  teacherId,
+  onUploaded,
+}: {
+  teacherId: string;
+  onUploaded: (url: string) => void;
+}) {
+  const [note, setNote] = useState<{ good: boolean; text: string } | null>(null);
+  const [tooSmall, setTooSmall] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  // Named rather than written inline in the JSX purely for readability - this
+  // one runs the moment a file is chosen, before anything is uploaded.
+  async function measureChosenPhoto(file: File | null) {
+    setNote(null);
+    setTooSmall(null);
+    if (!file) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const { width, height } = bitmap;
+      bitmap.close();
+      if (width < PHOTO_SLOT.width || height < PHOTO_SLOT.height) {
+        setTooSmall(
+          `This photo is ${width} by ${height} pixels. The card shows it at ${PHOTO_SLOT.width} by ${PHOTO_SLOT.height}, so it will look a bit blurry. A bigger one, taller than it is wide, looks sharper.`,
+        );
+      }
+    } catch {
+      // createImageBitmap is missing, or refuses this file, on some of the
+      // older Android browsers these students and their teachers actually use.
+      // This warning is a courtesy, not a gate - say nothing rather than stand
+      // in the way of an upload that would have worked fine.
+    }
+  }
+
+  return (
+    <div className="rounded-[2px] border border-divider p-3">
+      <p className="text-xs font-medium text-text-2">Photo file</p>
+      <p className="mt-0.5 text-xs text-text-3">
+        Choose a picture from this phone or computer. It fills in the Photo box above for you.
+      </p>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          // Held in a variable because e.currentTarget is null again by the
+          // time the await below comes back - the same reason CourseEditor's
+          // cover upload does it this way.
+          const formEl = e.currentTarget;
+          const formData = new FormData(formEl);
+          startTransition(async () => {
+            setNote(null);
+            try {
+              const result = await uploadTeacherPhoto(formData);
+              if (!result.ok) {
+                // A sentence written for him by the action itself, not a
+                // framework message - see admin-result.ts for why refusals
+                // come back as values rather than being thrown.
+                setNote({ good: false, text: result.message });
+                return;
+              }
+              onUploaded(result.url);
+              formEl.reset();
+              setTooSmall(null);
+              setNote({
+                good: true,
+                text: "Photo uploaded. Now press Save at the top of this section to put it on the site.",
+              });
+            } catch {
+              setNote({ good: false, text: "Could not reach the server. Nothing was changed." });
+            }
+          });
+        }}
+        className="mt-3 grid gap-2 sm:flex sm:flex-wrap sm:items-center"
+      >
+        <input type="hidden" name="teacherId" value={teacherId} />
+        <input
+          type="file"
+          name="photo"
+          accept="image/png,image/jpeg,image/webp"
+          required
+          aria-label="Teacher photo file"
+          onChange={(e) => void measureChosenPhoto(e.target.files?.[0] ?? null)}
+          // min-w-0 is load-bearing on a narrow phone. A file input is a
+          // replaced element whose min-content width includes the chosen
+          // filename, and a grid track's default minimum is min-content - so
+          // without this, picking a photo with a long name widens the track
+          // past the screen and the whole admin page scrolls sideways. At
+          // 375px this control has 255px to live in, and at 320px only 200.
+          className="min-h-11 w-full min-w-0 text-sm text-text-2 file:mr-3 file:min-h-11 file:rounded-[2px] file:border file:border-divider file:bg-canvas file:px-3 file:text-sm file:text-text sm:w-auto"
+        />
+        <button
+          type="submit"
+          disabled={pending}
+          className="min-h-11 w-full rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60 sm:w-auto"
+        >
+          {pending ? "Uploading…" : "Upload photo"}
+        </button>
+      </form>
+
+      <p className="mt-2 text-xs text-text-3">
+        PNG, JPEG or WebP, up to 5 MB. Portrait photos work best — at least {PHOTO_SLOT.width} by{" "}
+        {PHOTO_SLOT.height} pixels.
+      </p>
+      {/* Orange, the same colour the Results section uses for "these two
+          numbers disagree": this is not an error and the upload will go
+          through, it is a warning that the result will look worse than it
+          could. */}
+      {tooSmall && <p className="mt-2 text-xs text-orange">{tooSmall}</p>}
+      {note && (
+        <p className={note.good ? "mt-2 text-xs text-green" : "mt-2 text-xs text-red"}>{note.text}</p>
+      )}
+    </div>
   );
 }
 

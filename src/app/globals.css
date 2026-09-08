@@ -788,6 +788,87 @@ html {
   filter: invert(1);
 }
 
+/* === wave6-picture-arrives-quietly === */
+
+/* WHILE A PICTURE IS STILL ON ITS WAY.
+   The owner's report was that questions "where the app is turning white into
+   black" load very slowly AND FLASH. The slowness is the network, and the
+   storage cache headers are being fixed separately. The flash was ours, and it
+   was the card above: `background: var(--color-figure-plate)` is painted on
+   the <img> ELEMENT, and a background appears the moment the element's box
+   exists - which on a slow phone is whole seconds before the bytes do.
+   Measured in a browser at 375px against a bank figure of the median size
+   (480x370): an empty WHITE rectangle, 327 x 259 CSS px, sitting on the
+   #0A0C10 canvas for the entire download, with the graph then appearing
+   inside it. That rectangle is the flash the owner can see.
+
+   So the plate now waits for the picture. QuestionBody marks each <img>
+   data-img-loaded the moment its `load` event fires - immediately, for one
+   already in cache - and until then only the 1px frame is drawn, which still
+   says "a figure belongs here" without lighting up the screen.
+
+   Nothing else about the box changes: same padding, same border, same margin,
+   same reserved height either side of the swap, so the picture's arrival costs
+   ZERO movement (measured: 0.0px on every marker in the harness).
+
+   `transparent` rather than some dark colour, and that is the deliberate part.
+   It needs no new token, it is equally right on the light canvas, and it
+   survives the dark-figures filter below - which inverts whatever is declared
+   here, so any dark colour written at this spot would have arrived on screen
+   as a bright one, i.e. as the same flash again.
+
+   THE COST, stated plainly: this rule is what CSS paints first and the
+   attribute only lands when the effect runs, so a figure already in cache
+   draws its black strokes on a transparent plate for the one frame between
+   paint and effect (~16ms). That is invisible next to the seconds of white
+   slab it replaces, and it is the only order these two can happen in without
+   a layout effect. */
+.prose-question img:not([data-img-loaded]) {
+  background-color: transparent;
+}
+
+/* THE SPACE A FORMULA WILL NEED, HELD OPEN WHILE IT LOADS.
+   Counted on 2026-09-08 against the exported bank: 474 of the images
+   QuestionBody draws (stimulus, stem and answer choices - rationales are not
+   in this count) are the formula-as-a-PNG kind the carve-out above is about,
+   and NOT ONE of the 474 carries a width or a height, in an attribute or in a
+   style. So the browser has nothing to reserve with. The box is 0 x 0 until
+   the PNG lands and then it is suddenly 54 x 26 in the middle of a sentence,
+   and 255 questions carry at least one of these (median 1, p90 3, worst 10).
+
+   Rendered at 375px with every one of the 474 real sizes, one per paragraph,
+   and the loading state compared against the loaded one:
+
+     the words after the formula slide sideways   65.6px each, 31,086px total
+     the paragraphs get taller                              3,462px total
+
+   That is the jumping the owner sees, and it is per formula, not per question.
+
+   54 x 26 is the MEDIAN of those 474 (width p25 32 / p75 87 / max 325, height
+   p25 22 / p75 30 / max 74). It is also, swept in a browser over all 474, the
+   measured best value there is - the numbers either side are worse:
+
+     sideways   0px: 31,086    46px: 16,874   54px: 16,728   62px: 17,084
+     taller     0px:  3,462    24px:  1,964   26px:  1,848   28px:  1,858
+
+   so roughly half the movement, on both axes, from two numbers.
+
+   It is a MINIMUM, and only while loading. The instant the PNG is there this
+   rule stops matching and the formula is its own size again - the smallest in
+   the bank is 10 x 8 and it has to be allowed to be that small, because these
+   are glyphs inside a sentence and not diagrams.
+
+   The `:not()` is also what makes this outrank the `min-width: 0` in the
+   carve-out above - one more attribute selector on the same element. That
+   cancel exists to keep a formula out of the 320px figure floor and it has to
+   keep working the moment the picture is here; tests/question-image-perf.test.ts
+   pins both halves of that. */
+.prose-question .math-container img:not([data-img-loaded]),
+.prose-question img.math-img:not([data-img-loaded]) {
+  min-width: 54px;
+  min-height: 26px;
+}
+
 /* === STUDENT-CHOSEN DARK FIGURES === */
 
 /* The owner's binding decision on figures was: enlarge them, put each on a

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
+import type { AnswerChoiceSurface } from "@/components/practice/AnswerChoice";
 import { useDialog } from "@/components/app/useDialog";
 
 // The one place a question is drawn on screen. Practice and the mock exam both
@@ -82,6 +83,7 @@ const ZOOM_TRIGGER_SELECTOR = "[data-figure-zoom-open]";
 
 export function QuestionBody({
   question,
+  choiceSurface,
   selectedChoice,
   sprValue,
   eliminated,
@@ -106,6 +108,14 @@ export function QuestionBody({
   children,
 }: {
   question: RenderableQuestion;
+  // WHICH SCREEN THESE OPTIONS ARE DRAWN ON, which is the same question as how
+  // round their corners are. Practice gets the rounded box the owner asked for;
+  // the mock exam and Past Papers stay square because both are imitations - one
+  // of Bluebook, one of a printed paper - and square corners are part of the
+  // imitation. Threaded through rather than decided here because this one
+  // component renders BOTH the practice runner and the exam.
+  // Omitted means square, so a caller that has not been told stays as it was.
+  choiceSurface?: AnswerChoiceSurface;
   selectedChoice: string | null;
   sprValue: string;
   eliminated: Set<string>;
@@ -416,12 +426,42 @@ export function QuestionBody({
         // answer options - which sit below the fold on a phone - into blanks
         // that only fill in once the student has scrolled to them.
         img.loading = "eager";
+        // WHEN A PICTURE ACTUALLY ARRIVES, SAY SO.
+        //
+        // The figure card in globals.css paints a WHITE plate on the <img>
+        // element, and a background is painted the moment the element's box
+        // exists - seconds before the picture does, on the connections these
+        // students are on. Measured at 375px on a median bank figure: an empty
+        // white rectangle 327 x 259 CSS px on the near-black canvas, for the
+        // whole download. That is the flash in "loads very slowly and flashes".
+        //
+        // CSS cannot ask an image whether it has loaded, so this attribute is
+        // the answer, and globals.css holds the plate back until it appears.
+        // An attribute and not a class: the class list on a question image is
+        // the College Board's own markup, and .math-img is read back out of it
+        // by the carve-out above and by AnswerChoice.
+        //
+        // Writing it is an ATTRIBUTE change, which the observer below is
+        // deliberately not watching (childList/subtree only), so this cannot
+        // re-enter the sweep.
+        const arrived = () => {
+          if (img.isConnected) img.dataset.imgLoaded = "1";
+        };
+        img.addEventListener("load", arrived, { once: true });
         img.addEventListener("error", () => showMissingImage(img), { once: true });
         // An image the parser already gave up on before React booted never
         // fires `error` again, and on a slow connection that is the COMMON
         // case, not the edge one. complete-but-zero-width is how a browser
         // reports it after the fact.
         if (img.complete && img.naturalWidth === 0) showMissingImage(img);
+        // The mirror image of that, and it matters just as much: a picture
+        // already in cache finished loading before this effect ran, so its
+        // `load` has been and gone and will not fire again. Without this line
+        // a re-read question - or any question after AnnotatableHtml rebuilds
+        // the passage to paint a highlight - would keep the plate off for
+        // good, and black College Board strokes on the black canvas are
+        // nothing at all.
+        else if (img.complete) arrived();
       });
     }
 
@@ -726,6 +766,7 @@ export function QuestionBody({
             onToggleEliminate={onToggleEliminate}
             onCheck={onCheck}
             communityStats={communityStats}
+            surface={choiceSurface}
           />
         )}
 

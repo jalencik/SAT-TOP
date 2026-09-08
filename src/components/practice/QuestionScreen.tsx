@@ -1547,6 +1547,15 @@ export function QuestionScreen({
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <QuestionBody
+            // ROUNDED HERE, SQUARE ON THE EXAM AND ON PAPER.
+            // The owner: the option boxes looked too "sharply rectangular" and
+            // should be rounded so they look "more professional" - then he drew
+            // the line himself, "everywhere except the mock exam and past
+            // papers man". Those two are imitations, one of Bluebook and one of
+            // a printed booklet, and square corners are part of the imitation.
+            // So this is the ONLY caller that asks for the rounded box; the
+            // other two say nothing and get the square default.
+            choiceSurface="practice"
             question={question}
             selectedChoice={pendingChoice}
             sprValue={sprValue}

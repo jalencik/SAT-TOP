@@ -5,7 +5,7 @@ import { PastPapersList } from "@/components/practice/PastPapersList";
 
 export const metadata = { title: "Past Papers" };
 
-type Tab = PastPaperSectionKind;
+type Subject = PastPaperSectionKind;
 
 // The 'rw' section kind holds Reading-only content here, not Writing &
 // Language - the paper SAT splits those into two separate tests, and the
@@ -13,9 +13,19 @@ type Tab = PastPaperSectionKind;
 // grammar drills]"). Kept the DB value 'rw' rather than widening the enum -
 // see the stimulus_html migration's comment for why this is still the right
 // category - but the label a student sees says what is actually here.
-const TABS: { tab: Tab; label: string }[] = [
-  { tab: "math", label: "Math" },
-  { tab: "rw", label: "Reading" },
+//
+// WHICH IS WHY THE SHARED SectionChip IS NOT USED ANYWHERE ON THIS SCREEN.
+// That chip (src/components/practice/QuestionChips.tsx) prints "English" for
+// 'rw', and it is right to: in the digital bank 'rw' really is Reading AND
+// Writing, and the same chip labels the Mistakes and Saved lists, which are
+// full of Writing questions. Here it would be wrong twice over - there is no
+// Writing and Language content in this table at all, and every other word on
+// this screen already says Reading: this link, the subtitle on each card, both
+// empty states, and "Passage 2 of 5" inside a sitting. One screen, one word
+// for one thing; the bank keeps its own word for its own thing.
+const SUBJECTS: { subject: Subject; label: string }[] = [
+  { subject: "math", label: "Math" },
+  { subject: "rw", label: "Reading" },
 ];
 
 export default async function PastPapersPage({
@@ -24,13 +34,33 @@ export default async function PastPapersPage({
   searchParams: Promise<{ subject?: string }>;
 }) {
   const { subject: rawSubject } = await searchParams;
-  const activeTab: Tab = rawSubject === "rw" ? "rw" : "math";
-  const sections = await listPastPaperSections(activeTab);
+  const activeSubject: Subject = rawSubject === "rw" ? "rw" : "math";
+  const sections = await listPastPaperSections(activeSubject);
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <h1 className="font-heading text-2xl text-text">Past Papers</h1>
-      <p className="mt-1 text-text-2">Real paper SAT sittings, 2017–2020 format.</p>
+      {/* This line used to read "Real paper SAT sittings, 2017-2020 format."
+          and the yellow box eight pixels below it opens "Paper SAT, 2017-2020
+          format." - the same four words twice, stacked, which made the top of
+          the page read as one thing said twice rather than as a heading with
+          something underneath it. The disclosure is required verbatim and
+          cannot move, so the subtitle is what changed: it now says the thing
+          the disclosure does not, which is what a student actually gets when
+          they open one. Every past-paper question has College Board's own
+          written explanation attached - measured across all 424 of them, none
+          is empty.
+
+          "One passage at a time", not "whole sittings": the cards below this
+          line are individual PASSAGES within a sitting - "October 2017,
+          Reading, 5 passages, 51 questions", then a card per passage - and a
+          student opens one passage, not a whole paper. Promising a whole
+          sitting and then listing passages is a claim the screen disproves
+          two hundred pixels lower. */}
+      <p className="mt-1 text-text-2">
+        Real printed SAT papers, one passage at a time, each question with its
+        official explanation.
+      </p>
 
       {/* SAT-TOP-BUILD-SPEC-v2.md section D: this exact disclosure line has
           to be visible before a student starts, on every past-paper screen. */}
@@ -39,29 +69,48 @@ export default async function PastPapersPage({
         timing and passage length differ from the digital exam you&apos;ll sit.
       </div>
 
-      <div className="mt-6 flex gap-2 border-b border-divider" role="tablist">
-        {TABS.map(({ tab, label }) => {
-          const isActive = tab === activeTab;
-          return (
-            <Link
-              key={tab}
-              href={`/app/past-papers?subject=${tab}`}
-              role="tab"
-              aria-selected={isActive}
-              className={`flex min-h-11 items-center border-b-2 px-4 text-sm font-medium ${
-                isActive ? "border-blue text-text" : "border-transparent text-text-2 hover:text-text"
-              }`}
-            >
-              {label}
-            </Link>
-          );
-        })}
-      </div>
+      {/* LINKS THAT NAVIGATE, NOT A TAB WIDGET.
+          These declared role="tablist" and role="tab" with aria-selected, and
+          controlled no tab panel - there is none on this page; choosing a
+          subject loads a new URL. So a screen reader announced "tab, 1 of 2,
+          selected", the student pressed Left and Right the way a tab strip has
+          taught them to, and nothing happened. Worse, role="tab" overrode the
+          anchor: they were never told the thing was a link that would take
+          them somewhere. Exactly the promise the answer-choice toggles in
+          ExplanationPanel were making before that was fixed the same way.
+
+          nav + ul + li + aria-current="page" is what the Vocabulary sub-nav
+          and the sidebar already use for a strip of links that says where you
+          are, so this now behaves the way the rest of the app does. The look
+          is unchanged - border-b on the strip, border-b-2 in blue under the
+          open subject. */}
+      <nav aria-label="Subject" className="mt-6 border-b border-divider">
+        <ul className="flex gap-2">
+          {SUBJECTS.map(({ subject, label }) => {
+            const isActive = subject === activeSubject;
+            return (
+              <li key={subject}>
+                <Link
+                  href={`/app/past-papers?subject=${subject}`}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`flex min-h-11 items-center border-b-2 px-4 text-sm font-medium ${
+                    isActive
+                      ? "border-blue text-text"
+                      : "border-transparent text-text-2 hover:text-text"
+                  }`}
+                >
+                  {label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
 
       <PastPapersList
         sections={sections}
         emptyMessage={
-          activeTab === "rw"
+          activeSubject === "rw"
             ? "No Reading past papers yet. Math sittings transfer 1:1 to the digital exam and were digitized first — Reading is next."
             : "No Math past papers yet. Check back soon."
         }
