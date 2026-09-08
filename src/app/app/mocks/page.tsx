@@ -143,13 +143,25 @@ export default async function MocksPage() {
                     their result exactly once, and only if they never left the
                     page.
                     No new read: listMocks already returns sessionId and
-                    sessionStatus, and ExamScreen renders that URL correctly. */}
-                {done && mock.sessionId && (
+                    sessionStatus, and ExamScreen renders that URL correctly.
+
+                    AND IT SURVIVES "TAKE AGAIN". This link used to key off the
+                    surfaced session, which an in_progress attempt always wins -
+                    so pressing "Take again" inserted a new session and removed
+                    the only route to the score of the exam the retake was a
+                    retake of. It now keys off lastResultSessionId, the latest
+                    FINISHED attempt, chosen independently of which attempt owns
+                    the button. While a retake is running the label says "View
+                    last result", because by then it is not this attempt's. */}
+                {mock.lastResultSessionId && (
                   <Link
-                    href={`/app/mocks/${mock.sessionId}`}
+                    href={`/app/mocks/${mock.lastResultSessionId}`}
                     className="mt-2 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:border-blue hover:text-text"
+                    aria-label={`${
+                      mock.lastResultSessionId === mock.sessionId ? "View results" : "View last result"
+                    } ${mock.title}`}
                   >
-                    View results
+                    {mock.lastResultSessionId === mock.sessionId ? "View results" : "View last result"}
                   </Link>
                 )}
               </li>

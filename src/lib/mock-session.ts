@@ -6,6 +6,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { STRIKE_LIMIT } from "@/lib/strike-policy";
 import { renderableHtml } from "@/lib/mathml";
+import { pickLastFinished } from "@/lib/mock-history";
 import {
   estimateScore,
   parseStoredEstimate,
@@ -126,6 +127,12 @@ export type MockListItem = {
   // column and no new mock_sessions.status value was needed. Without it an
   // ejection is indistinguishable from a clean finish on this screen.
   endedByViolation: boolean;
+  // The student's most recent FINISHED attempt at this mock, chosen separately
+  // from sessionId above. sessionId answers "what does the button do", and an
+  // unfinished attempt wins it so Resume is never hidden. This answers "is
+  // there a result to read", and a retake must not bury the score of the exam
+  // it is a retake OF - see pickLastFinished.
+  lastResultSessionId: string | null;
 };
 
 // The four modules a student sits, in order. A mock defines six (Module 2
@@ -1001,20 +1008,35 @@ export async function listMocks(): Promise<MockListItem[]> {
         .order("created_at")
         .range(from, to)
     ),
-    fetchAllRows<{ id: string; mock_id: string; status: "in_progress" | "submitted" | "expired" }>(
-      (from, to) =>
-        supabase.from("mock_sessions").select("id, mock_id, status").eq("user_id", userId).range(from, to)
+    // started_at comes back too: it is what orders one student's several
+    // attempts at the same mock, so the card can link to the latest RESULT
+    // rather than only to the latest attempt.
+    fetchAllRows<{
+      id: string;
+      mock_id: string;
+      status: "in_progress" | "submitted" | "expired";
+      started_at: string | null;
+    }>((from, to) =>
+      supabase
+        .from("mock_sessions")
+        .select("id, mock_id, status, started_at")
+        .eq("user_id", userId)
+        .range(from, to)
     ),
   ]);
 
   // An unfinished attempt always wins the card, so "Resume" is never hidden
   // behind an older finished attempt at the same mock.
   const byMock = new Map<string, (typeof sessions)[number]>();
+  const attemptsByMock = new Map<string, (typeof sessions)[number][]>();
   for (const s of sessions) {
     const existing = byMock.get(s.mock_id);
     if (!existing || (existing.status !== "in_progress" && s.status === "in_progress")) {
       byMock.set(s.mock_id, s);
     }
+    const all = attemptsByMock.get(s.mock_id);
+    if (all) all.push(s);
+    else attemptsByMock.set(s.mock_id, [s]);
   }
 
   // Which of the surfaced attempts ended in an ejection. Scoped implicitly:
@@ -1042,6 +1064,7 @@ export async function listMocks(): Promise<MockListItem[]> {
       sessionId: session?.id ?? null,
       sessionStatus: session?.status ?? null,
       endedByViolation: session ? violatedSessionIds.has(session.id) : false,
+      lastResultSessionId: pickLastFinished(attemptsByMock.get(m.id) ?? [])?.id ?? null,
     };
   });
 }
