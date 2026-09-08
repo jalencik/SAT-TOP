@@ -733,3 +733,64 @@ describe("restarting a one-question set does not hang", () => {
     assert.match(body, /clearQuestionView\(\)/, "it must still clear the stale question");
   });
 });
+
+describe("a capped sitting still reaches the whole backlog", () => {
+  const page = read("src/app/app/practice/page.tsx");
+
+  test("the sitting is taken from the least-recently-practised end", () => {
+    // getAttemptQuestionList orders updated_at DESCENDING, which is right for
+    // browsing and wrong for a capped sitting: the 50 just worked are still at
+    // the front, so "Practice them all (183)" would serve the same 50 for ever
+    // and the other 133 would be unreachable from that button. A mistake never
+    // leaves the list either - wrong_count is never decremented - so the
+    // backlog does not shrink its way out of it.
+    //
+    // The tail is the batch left alone longest; answering it writes a fresh
+    // updated_at that moves it to the front, so the next sitting differs.
+    assert.match(page, /const leastRecentFirst = \[\.\.\.ids\]\.reverse\(\);/);
+    assert.match(page, /leastRecentFirst\.slice\(start, start \+ SESSION_SIZE\)/);
+    assert.doesNotMatch(
+      page,
+      /const sitting = ids\.slice\(/,
+      "slicing the head serves the same questions every time",
+    );
+  });
+});
+
+describe("re-opening a question you got wrong lets you actually fix it", () => {
+  const screen = read("src/components/practice/QuestionScreen.tsx");
+
+  test("a stored answer only counts as checked if it was CORRECT", () => {
+    // The load path set `checked` from "is there any stored answer", not from
+    // "was it right". For a grid-in that is a trap with a false reward:
+    //
+    //   1. load       checked = true, sprValue = the wrong answer
+    //   2. banner     "Not quite"
+    //   3. student types the RIGHT answer
+    //   4. answeredCorrectly is computed LIVE from sprValue (:1317-1323), so
+    //      the banner flips to green "Correct", the answer is revealed and
+    //      the input locks
+    //   5. nothing was ever sent to the server - handleCheck returns early on
+    //      `checked`, so no save ran
+    //
+    // The student is congratulated, the row stays wrong, and the question
+    // stays in Mistakes. Multiple choice escaped it because re-picking resets
+    // `checked`; a grid-in has nothing to re-pick.
+    assert.match(
+      screen,
+      /setChecked\(attempt\.isCorrect === true\)/,
+      "loading any stored answer as checked makes a wrong grid-in unfixable",
+    );
+    assert.doesNotMatch(
+      screen,
+      /setChecked\(attempt\.selectedChoice !== null\)/,
+      "this is the load-path twin of the wrong-grid-in latch fixed on the check path",
+    );
+  });
+
+  test("the banner is still driven by the live value, which is why the flag matters", () => {
+    // If answeredCorrectly ever stops reading sprValue, this fix moves.
+    assert.match(screen, /const answeredCorrectly =\s*\n\s*checked &&/);
+    assert.match(screen, /question\.questionType === "spr" \? sprValue/);
+  });
+});

@@ -223,7 +223,16 @@ export function PastPaperRunner({
         !solvedBefore && !missedBefore && a?.selectedChoice != null ? a.selectedChoice : null;
       map[q.id] = {
         selectedChoice: solvedBefore ? a!.selectedChoice : pendingPick,
-        isCorrect: a?.isCorrect ?? null,
+        // FROM THE REVEAL DECISION, NOT FROM THE COLUMN. isCorrect is the
+        // reveal flag - `solved` derives from it (below), and `solved` drives
+        // both `locked` and `revealAnswer` in PaperSectionView. Writing the
+        // server's verdict straight into it re-opened the exact disclosure
+        // `checked` had just been gated to prevent: a student who marked a
+        // whole passage without checking it came back to find every question
+        // they happened to get right already revealed AND locked, unable to
+        // press Check. serverCorrect below keeps the real verdict, which is
+        // what the score counts, so nothing is lost by leaving this null.
+        isCorrect: solvedBefore ? true : missedBefore ? false : null,
         serverCorrect: a?.isCorrect ?? null,
         checked: solvedBefore,
         saveFailed: false,

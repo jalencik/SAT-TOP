@@ -945,7 +945,10 @@ describe("a practice sitting is capped", () => {
     // 200 mistakes is 400 elements and 398px of gaps inside a 375px phone.
     // The Question Bank's own practice route already caps this.
     assert.match(page, /const SESSION_SIZE = \d+;/);
-    assert.match(page, /ids\.slice\(start, start \+ SESSION_SIZE\)/);
+    // The slice moved to the least-recently-practised end so the sitting
+    // rotates - see the dedicated test in practice-page.test.ts. What this one
+    // guards is only that a cap exists at all.
+    assert.match(page, /\.slice\(start, start \+ SESSION_SIZE\)/);
     // initialIndex is relative to the slice; not re-basing opens the wrong
     // question.
     assert.match(page, /initialIndex=\{0\}/, "the index must be re-based to the slice");

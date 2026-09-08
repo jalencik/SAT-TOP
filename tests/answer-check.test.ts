@@ -426,3 +426,51 @@ describe("a paper's other subject is reachable from its last section", () => {
     assert.match(runner, /\{sectionTotal > 1 && \(\s*<span className="text-xs text-text-3">/);
   });
 });
+
+// THE RESUME DISCLOSURE WAS ONLY HALF CLOSED.
+//
+// Yesterday's fix gated `checked` on checked_at, which was right. But the
+// initialiser still wrote `isCorrect: a?.isCorrect ?? null` from the server -
+// and isCorrect is the REVEAL flag, not a private record:
+//
+//   PastPaperRunner:1074   solved: states[q.id]?.isCorrect === true
+//   PaperSectionView:173   locked={q.solved || q.gaveUp}
+//   PaperSectionView:177   revealAnswer={q.solved || q.gaveUp ? q.correctAnswer : null}
+//
+// So a student who marked a whole passage without checking it - the workflow
+// the printed paper uses, and the exact one that fix was written for - came
+// back to find every question they happened to get right already revealed AND
+// locked, with no way to press Check on it. The disclosure went out through a
+// different door than the one that was shut.
+//
+// serverCorrect exists precisely so the score can be right without the answer
+// being shown, so it keeps the verdict and isCorrect stays null until asked.
+describe("resume does not reveal through isCorrect either", () => {
+  const runner = readFileSync(
+    path.join(ROOT, "src/components/practice/PastPaperRunner.tsx"),
+    "utf8",
+  );
+
+  test("isCorrect is set from the reveal decision, never straight from the server", () => {
+    assert.doesNotMatch(
+      runner,
+      /isCorrect: a\?\.isCorrect \?\? null,/,
+      "this hands the reveal flag the server's verdict, which discloses on resume",
+    );
+    assert.match(
+      runner,
+      /isCorrect: solvedBefore \? true : missedBefore \? false : null,/,
+      "isCorrect must follow solvedBefore/missedBefore, not the raw column",
+    );
+  });
+
+  test("serverCorrect still carries the true verdict for the score", () => {
+    assert.match(runner, /serverCorrect: a\?\.isCorrect \?\? null,/);
+    assert.match(runner, /states\[q\.id\]\?\.serverCorrect === true\)\.length/);
+  });
+
+  test("the reveal chain is still the one being guarded", () => {
+    // If solved ever stops deriving from isCorrect, the guard above moves.
+    assert.match(runner, /solved: states\[q\.id\]\?\.isCorrect === true/);
+  });
+});

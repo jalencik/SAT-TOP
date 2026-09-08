@@ -460,7 +460,23 @@ export function QuestionScreen({
       setAttempt(attempt);
       setPendingChoice(attempt.selectedChoice);
       setSprValue(question.questionType === "spr" ? (attempt.selectedChoice ?? "") : "");
-      setChecked(attempt.selectedChoice !== null);
+      // CHECKED MEANS "SETTLED", NOT "TOUCHED".
+      //
+      // This used to be `attempt.selectedChoice !== null` - any stored answer
+      // at all. For a grid-in the student had got WRONG that is a trap with a
+      // false reward: the question loads checked with the wrong value in the
+      // box, and answeredCorrectly is computed LIVE from sprValue - so typing
+      // the right answer flips the banner to a green "Correct", reveals the
+      // answer and locks the input, while nothing whatever is sent to the
+      // server. handleCheck returns early on `checked`, so no save ever runs.
+      // The student is congratulated, the row stays wrong, and the question
+      // stays in Mistakes.
+      //
+      // Multiple choice escaped it because re-picking resets `checked`; a
+      // grid-in has nothing to re-pick. Loading only a CORRECT answer as
+      // checked is the same rule handleCheck itself now follows, and it leaves
+      // a missed question open to be fixed properly.
+      setChecked(attempt.isCorrect === true);
       // No setEliminated here: eliminated is now derived from eliminatedMap
       // keyed by currentId (see its own useMemo below), so it already reads
       // correctly for whichever question this effect just loaded.

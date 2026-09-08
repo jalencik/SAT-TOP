@@ -59,11 +59,23 @@ export default async function SourcePracticePage({
   // a student with 200 mistakes gets 400 elements and 398px of gaps inside a
   // 375px phone; and the question navigator renders the same count again.
   //
-  // Capping the SITTING, not the list: the student comes back and the next
-  // sitting starts where this one ended, because `start` is a real cursor
-  // already in the URL. Re-based to 0 below, because initialIndex is relative
-  // to the slice - not re-basing would open the wrong question.
-  const sitting = ids.slice(start, start + SESSION_SIZE);
+  // AND IT HAS TO ROTATE, or the cap makes the rest of the backlog
+  // unreachable from this button.
+  //
+  // getAttemptQuestionList returns updated_at DESCENDING - most recently
+  // touched first - which is the right order for BROWSING the list. It is the
+  // worst possible order for a capped sitting: the 50 a student just worked
+  // are still at the front, so "Practice them all (183)" would hand back the
+  // same 50 for ever and the other 133 could never be reached. A mistake also
+  // never leaves the list (wrong_count is never decremented), so the backlog
+  // does not shrink its way out of the problem either.
+  //
+  // Taking the OTHER end fixes it with no cursor and no new state: the tail is
+  // the 50 the student has left alone longest, and answering them writes a
+  // fresh updated_at that moves them to the front - so the next sitting's tail
+  // is a different 50. Four sittings covers 183.
+  const leastRecentFirst = [...ids].reverse();
+  const sitting = leastRecentFirst.slice(start, start + SESSION_SIZE);
 
   return (
     <QuestionScreen questionIds={sitting} initialIndex={0} returnHref={`/app/${source}`} />
