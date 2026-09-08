@@ -1243,7 +1243,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           <p className="font-heading text-2xl text-text">{label}</p>
           <p className="font-heading text-lg text-text-2">Module {activeModule.moduleNo}</p>
           <p className="mt-1 text-sm text-text-2">
-            {activeModule.questions.length} questions · {minutes} minutes
+            {activeModule.questionCount} questions · {minutes} minutes
           </p>
           <p className="mt-3 max-w-sm text-sm text-text-3">
             The clock starts when you press Start and does not pause. Take your break before you

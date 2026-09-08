@@ -55,6 +55,12 @@ export type ExamModule = {
   moduleNo: number;
   variant: ExamVariant;
   timeLimitSec: number;
+  // How many questions this module HAS. Read from the module definition, not
+  // from `questions.length`, because the instructions card needs the number
+  // before the questions themselves are allowed to travel - see the comment on
+  // startedModuleId below.
+  questionCount: number;
+  // EMPTY UNTIL THE CLOCK STARTS. See startedModuleId.
   questions: ExamQuestion[];
 };
 
@@ -794,6 +800,26 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
   // download.
   const liveModuleId = session.status === "in_progress" ? session.current_module_id : null;
 
+  // ASSIGNED IS NOT STARTED, AND ONLY STARTED MAY SEE THE QUESTIONS.
+  //
+  // The instructions card ("Module 1 of 4 - Start module") is shown while
+  // expires_at is null, and the whole module's questions used to be fetched
+  // and shipped with it so the download would not eat the student's exam
+  // time. That put all 27 questions in the browser BEFORE the clock started -
+  // and in that window isExamLive() is false, because no module has a
+  // started_at, so assertNotInLiveExam does not block anything. Its own note
+  // says blocking then "buys nothing: someone who wanted to read ahead would
+  // simply not open the mock first". That reasoning stopped being true the
+  // moment the questions were delivered on that card: a student could hold
+  // the ids, look every answer up through the practice path, and only then
+  // press Start.
+  //
+  // So the questions now wait for the clock. startCurrentModule stamps
+  // expires_at and returns getExamState(), so they arrive with the very same
+  // response that reveals the first question - one round trip later than
+  // before, and no earlier than the student is entitled to them.
+  const startedModuleId = liveModuleId && session.expires_at ? liveModuleId : null;
+
   const [{ data: mock, error: mockErr }, sessionModules, liveQuestionIds] = await Promise.all([
     // status rides along in a read this function was already making, so the
     // withdrawal check below costs no extra round trip.
@@ -808,8 +834,8 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
       supabase,
       sessionModules.map((m) => m.mock_module_id)
     ),
-    liveModuleId ? readExamQuestions(supabase, liveQuestionIds) : Promise.resolve<ExamQuestion[]>([]),
-    liveModuleId ? readAnswers(supabase, session.id, liveQuestionIds) : Promise.resolve<ExamAnswer[]>([]),
+    startedModuleId ? readExamQuestions(supabase, liveQuestionIds) : Promise.resolve<ExamQuestion[]>([]),
+    startedModuleId ? readAnswers(supabase, session.id, liveQuestionIds) : Promise.resolve<ExamAnswer[]>([]),
   ]);
 
   const finished: FinishedModule[] = sessionModules
@@ -842,6 +868,7 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
       moduleNo: def.module_no,
       variant: def.variant,
       timeLimitSec: def.time_limit_sec,
+      questionCount: def.question_count,
       questions: liveQuestions,
     };
     answers = liveAnswers;

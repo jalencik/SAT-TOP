@@ -161,3 +161,59 @@ describe("the guard runs before the thing it protects", () => {
     assert.ok(guard < computed, "the guard must be settled before correctness is computed");
   });
 });
+
+// THE INSTRUCTIONS CARD USED TO SHIP THE WHOLE MODULE.
+//
+// "Module 1 of 4 - Start module" renders while expires_at is null, and the
+// module's questions were fetched and sent with it so the download would not
+// eat the student's exam time. That put all 27 questions in the browser BEFORE
+// the clock started - and in exactly that window isExamLive() is false,
+// because no module has a started_at, so assertNotInLiveExam blocks nothing.
+//
+// isExamLive's own note says blocking then "buys nothing: someone who wanted
+// to read ahead would simply not open the mock first". That stopped being true
+// the moment the questions were delivered on that card: hold the ids, look the
+// answers up through the practice path, then press Start.
+//
+// startCurrentModule stamps expires_at and returns getExamState(), so the
+// questions now arrive with the response that reveals the first question -
+// one round trip later, and no earlier than the student is entitled to them.
+describe("a module's questions wait for its clock", () => {
+  const src = read("src/lib/mock-session.ts");
+
+  test("the fetch is gated on started, not merely assigned", () => {
+    assert.match(
+      src,
+      /const startedModuleId = liveModuleId && session\.expires_at \? liveModuleId : null;/,
+      "questions must not travel while expires_at is null",
+    );
+    assert.match(src, /startedModuleId \? readExamQuestions\(/);
+    assert.match(src, /startedModuleId \? readAnswers\(/);
+    assert.doesNotMatch(
+      src,
+      /liveModuleId \? readExamQuestions\(/,
+      "this is the delivery that opened the window",
+    );
+  });
+
+  test("the instructions card still knows how many questions there are", () => {
+    // It read questions.length, which is now 0 on that card. The count comes
+    // from the module definition instead, so the card is unchanged.
+    assert.match(src, /questionCount: def\.question_count,/);
+    const screen = read("src/components/mock/ExamScreen.tsx");
+    assert.match(screen, /\{activeModule\.questionCount\} questions/);
+    assert.doesNotMatch(screen, /\{activeModule\.questions\.length\} questions/);
+  });
+
+  test("starting the module is what delivers them", () => {
+    // Every return path of startCurrentModule goes through getExamState, so
+    // the same response that stamps the clock carries the questions.
+    const fn = src.slice(src.indexOf("export async function startCurrentModule"));
+    const body = fn.slice(0, fn.indexOf("\nexport "));
+    const returns = body.match(/return [a-zA-Z]+/g) ?? [];
+    assert.ok(returns.length >= 2, "expected the early and the normal return");
+    for (const r of returns) {
+      assert.match(r, /return getExamState/, `a start path returns ${r} instead of fresh state`);
+    }
+  });
+});
