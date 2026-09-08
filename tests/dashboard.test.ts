@@ -321,3 +321,58 @@ describe("only an answer marks a practice day", () => {
     assert.doesNotMatch(migration, /where answered_at is not null[\s\S]{0,200}answered_days = '\{\}'/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// PAST PAPERS IS PRACTICE TOO.
+//
+// The streak and the seven-day strip were built from question_attempts, then
+// extended to mock_answers when it turned out that sitting a 2h14m mock earned
+// a student nothing on the home screen. Past Papers writes to a third table,
+// past_paper_attempts, and was never added - so a student who spent a week
+// working through the printed papers had a streak of zero, a dark seven-day
+// strip, and a home screen telling them they had not practised at all.
+//
+// That is the same failure the mock fix was written for, on the section of the
+// app the owner asked for by name.
+
+describe("past papers count as practising", () => {
+  test("the dashboard reads past-paper activity", () => {
+    assert.match(dashboard, /past_paper_attempts/);
+  });
+
+  test("past-paper days feed the same Set, so a day is never counted twice", () => {
+    // One day carrying a bank question, a mock module and a past-paper answer
+    // is ONE day. The streak reads days, never a count of things done.
+    assert.match(dashboard, /for\s*\(const day of paperDays\)\s*practiceDays\.add\(day\)/);
+  });
+
+  test("past-paper days do NOT inflate the question count in the 7-day strip", () => {
+    // answeredLast7Days is "N questions in the last 7 days" (StreakCard.tsx),
+    // and it counts question-bank questions. Past-paper questions live in
+    // past_paper_questions and are not among them - the same line the mock fix
+    // was careful not to cross.
+    const loop = dashboard.match(/for\s*\(const day of paperDays\)[\s\S]{0,200}/);
+    assert.ok(loop);
+    assert.ok(
+      !/answeredLast7Days/.test(loop[0]),
+      "past-paper days must not be added to answeredLast7Days"
+    );
+  });
+
+  test("a past-paper read that fails costs a day, never the whole home screen", () => {
+    // Same rule mockPracticeDays follows: the home screen is the first thing
+    // every student sees, and one struggling table must not blank it.
+    const fn = dashboard.slice(dashboard.indexOf("async function pastPaperPracticeDays"));
+    assert.ok(fn.length > 0, "pastPaperPracticeDays not found");
+    const body = fn.slice(0, fn.indexOf("\n}"));
+    assert.match(body, /return \[\]/);
+  });
+
+  test("the past-paper read is filtered by the signed-in student", () => {
+    // CLAUDE.md non-negotiable #3. past_paper_attempts carries user_id
+    // directly, so this is one read and one filter.
+    const fn = dashboard.slice(dashboard.indexOf("async function pastPaperPracticeDays"));
+    const body = fn.slice(0, fn.indexOf("\n}"));
+    assert.match(body, /\.eq\("user_id", userId\)/);
+  });
+});

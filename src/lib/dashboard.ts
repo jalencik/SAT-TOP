@@ -205,6 +205,63 @@ async function mockPracticeDays(
   return [...days];
 }
 
+// PAST PAPERS IS PRACTICE, AND THE HOME SCREEN DID NOT KNOW IT.
+//
+// Activity was built from question_attempts, then extended to mocks when it
+// turned out that sitting a 2h14m exam earned a student nothing here. Past
+// Papers writes to a third table and was never added, so a student who spent a
+// week on the printed papers saw a streak of zero, a dark seven-day strip and
+// a home screen telling them they had not practised at all.
+//
+// One read, not two: past_paper_attempts carries user_id directly, unlike
+// mock_answers, so the filter by the signed-in student (CLAUDE.md
+// non-negotiable #3) is on the row itself.
+//
+// WHAT THIS CAN AND CANNOT SEE. The table holds one row per (student,
+// question) - unique (user_id, question_id) - so answering the same question
+// again on a later day moves answered_at rather than inserting a row. Three
+// timestamps are therefore read and all three are kept: created_at is the day
+// the question was first opened, answered_at the last day it was answered, and
+// checked_at the last day the student asked to be told whether they were right
+// (migration 20260907120000). Days BETWEEN the first and the last are not
+// recoverable from the row, exactly as they were not for question_attempts
+// before answered_days was added.
+//
+// That gap is much smaller here than it was there. Mistakes practice re-picks
+// the same bank question across weeks by design, which is what made the middle
+// days matter; a past paper is worked through once, in order, and its
+// questions are rarely revisited on a third separate day. Closing it properly
+// would mean the same append-only column and trigger on this table - worth
+// doing, not worth blocking a launch on, and it would leave the streak at zero
+// until the migration was applied by hand.
+//
+// Any failure yields an empty list rather than throwing: one table having a
+// bad moment must cost the streak a day, never the whole home screen.
+async function pastPaperPracticeDays(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("past_paper_attempts")
+    .select("created_at, answered_at, checked_at")
+    .eq("user_id", userId);
+  if (error || !data) return [];
+
+  const days = new Set<string>();
+  for (const row of data) {
+    const r = row as { created_at: string | null; answered_at: string | null; checked_at: string | null };
+    // created_at is NOT NULL on this table, but a row is only evidence of
+    // practice once an answer was actually given - opening a paper and reading
+    // it is not a practice day, which is the rule migration 20260906250000
+    // established for the question bank.
+    if (!r.answered_at) continue;
+    days.add(tashkentDayKey(r.answered_at));
+    if (r.created_at) days.add(tashkentDayKey(r.created_at));
+    if (r.checked_at) days.add(tashkentDayKey(r.checked_at));
+  }
+  return [...days];
+}
+
 // Counts one section in Postgres and ships back an integer, not rows.
 async function countSection(
   supabase: ReturnType<typeof createServerSupabaseClient>,
@@ -234,7 +291,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   // after it: it is two dependent round trips of its own, and running them
   // beside the others costs the dashboard nothing on the mobile connections
   // this app is built for.
-  const [mathTotal, rwTotal, attempts, mockDays] = await Promise.all([
+  const [mathTotal, rwTotal, attempts, mockDays, paperDays] = await Promise.all([
     countSection(supabase, "math"),
     countSection(supabase, "rw"),
     readAttempts(supabase, userId, true).catch((err: unknown) => {
@@ -242,6 +299,10 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       return readAttempts(supabase, userId, false);
     }),
     mockPracticeDays(supabase, userId),
+    // Beside the others rather than after them, for the same reason the mock
+    // read is: it is one more round trip, and a fifth arm of a Promise.all
+    // costs the dashboard nothing on a slow mobile connection.
+    pastPaperPracticeDays(supabase, userId),
   ]);
 
   const totals = new Map<Section, { total: number; solved: number }>([
@@ -371,6 +432,12 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   // untouched here: it counts question-bank questions, and a mock's answers
   // live in mock_answers and are not among them.
   for (const day of mockDays) practiceDays.add(day);
+
+  // Past Papers is practice too. Same Set, so a day carrying a bank question, a
+  // mock module and a past-paper answer stays ONE day. answeredLast7Days is
+  // deliberately untouched for the same reason it is untouched above: it counts
+  // question-bank questions, and past-paper questions are not among them.
+  for (const day of paperDays) practiceDays.add(day);
 
   const sections: SectionProgress[] = (["math", "rw"] as const).map((section) => {
     const t = totals.get(section)!;
