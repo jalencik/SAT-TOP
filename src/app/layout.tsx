@@ -189,6 +189,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   // time without another env var to keep in sync. Anything unparseable yields
   // null and the hints are simply not emitted - a missing hint costs a little
   // latency, a wrong one costs a whole handshake.
+  // The origin every question figure is fetched from, taken from the same env
+  // var the Supabase client uses rather than hardcoded - a preview deploy
+  // pointed at a different project must preconnect to ITS storage host, not to
+  // production's, or the hint costs a handshake instead of saving one. Same
+  // reasoning as clerkFapiHost below.
+  const supabaseOrigin = (() => {
+    try {
+      return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").origin;
+    } catch {
+      return null;
+    }
+  })();
+
   const clerkFapiHost = (() => {
     const key = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
     const encoded = key.replace(/^pk_(live|test)_/, "");
@@ -258,6 +271,36 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <>
             <link rel="preconnect" href={`https://${clerkFapiHost}`} crossOrigin="" />
             <link rel="dns-prefetch" href={`https://${clerkFapiHost}`} />
+          </>
+        )}
+        {/* THE SAME ARGUMENT, FOR THE HOST EVERY QUESTION FIGURE COMES FROM.
+            305 of the 3,287 questions carry an image and 1,227 inline formula
+            images are scattered through the rest, and every one of them is
+            fetched from Supabase Storage - a DIFFERENT origin from both this
+            site and Clerk. So the first figure on the first question a student
+            opens pays a DNS lookup, a TCP handshake and a TLS handshake before
+            its first byte, exactly as the sign-in form did above.
+
+            That is most of what the owner is describing when he says these
+            questions "are loading so fucking slowly". It is not bandwidth:
+            measured on 2026-09-08 the whole bank of 4,163 images is 4.5 MB, so
+            the average figure is about a kilobyte. It is round trips, and on
+            Uzbek mobile data one is 200-400ms.
+
+            Measured and NOT fixed here, honestly: Supabase serves these with
+            `Cache-Control: no-cache` (CF-Cache-Status: REVALIDATED), so a
+            returning student revalidates every figure. The stored object
+            metadata says max-age=3600 and the served header ignores it - I
+            changed one object's metadata to a long cache and the response
+            header did not move, so this cannot be fixed from the database. It
+            needs either the storage objects re-uploaded with an explicit
+            cacheControl or the figures routed through Next's image optimizer,
+            and neither is worth doing to 4,163 files on the eve of a launch.
+            The handshake is the part that can be removed safely today. */}
+        {supabaseOrigin && (
+          <>
+            <link rel="preconnect" href={supabaseOrigin} crossOrigin="" />
+            <link rel="dns-prefetch" href={supabaseOrigin} />
           </>
         )}
         {/* Runs before first paint so a light-mode student never sees a
