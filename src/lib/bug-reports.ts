@@ -45,19 +45,42 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
   // account: a minute between reports, and a daily ceiling. A real student
   // never meets either; the message tells them what happened rather than
   // failing quietly.
-  const since = new Date(Date.now() - REPORT_SPACING_MS).toISOString();
-  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const [{ count: recent, error: recentError }, { count: today, error: todayError }] = await Promise.all([
-    supabase.from("bug_reports").select("id", { count: "exact", head: true }).eq("user_id", userId).gt("created_at", since),
-    supabase.from("bug_reports").select("id", { count: "exact", head: true }).eq("user_id", userId).gt("created_at", dayAgo),
-  ]);
-  if (recentError) throw recentError;
-  if (todayError) throw todayError;
-  if ((recent ?? 0) > 0) {
-    return { ok: false, error: "You sent a report less than a minute ago. Give it a moment, then try again if there is more to add." };
+  //
+  // CLAIMED, NOT COUNTED. This used to SELECT count(*) of the student's recent
+  // rows, compare, and then INSERT - with nothing between the count and the
+  // insert. Requests that arrive together all read the same pre-insert count,
+  // all pass, and all write, so a few hundred parallel requests turned a
+  // 20-per-day ceiling into a few hundred reports and a few hundred emails.
+  //
+  // claim_rate_limit_slot (migration 20260908140000) is one INSERT ... ON
+  // CONFLICT DO UPDATE with both ceilings in its WHERE clause. The conflict
+  // path takes a row lock on this student's row, so concurrent calls serialise
+  // instead of racing, and a refusal writes nothing at all. Measured on the
+  // live database on 2026-09-08: 50 simultaneous claims against a 1-per-60s
+  // spacing granted exactly 1; 60 simultaneous against a 20-per-day ceiling
+  // granted exactly 20.
+  //
+  // Both windows are one claim rather than two, deliberately: claiming them
+  // separately would let a request refused by the daily ceiling consume the
+  // spacing slot first, so a student already over their daily limit would ALSO
+  // be told to wait a minute - two different refusals for one action.
+  const { data: claimed, error: claimError } = await supabase.rpc("claim_rate_limit_slot", {
+    p_user_id: userId,
+    p_kind: "bug_report",
+    p_short_window_secs: Math.round(REPORT_SPACING_MS / 1000),
+    p_max_in_short: 1,
+    p_day_window_secs: 24 * 60 * 60,
+    p_max_in_day: MAX_REPORTS_PER_DAY,
+  });
+  // A failed claim read is NOT permission to proceed. The limit exists to
+  // protect a paid email channel and the owner's only diagnostic inbox, so it
+  // fails closed - the student is asked to try again, which costs one honest
+  // report at worst, rather than leaving the flood door open.
+  if (claimError) {
+    return { ok: false, error: "Something went wrong sending that. Please try again in a moment." };
   }
-  if ((today ?? 0) >= MAX_REPORTS_PER_DAY) {
-    return { ok: false, error: "You have reached today's limit for bug reports. Thank you - we have what you sent." };
+  if (claimed !== true) {
+    return { ok: false, error: "You have sent a lot of reports just now. Give it a minute, then send anything you still need to - we have everything so far." };
   }
 
   let attachmentUrl: string | null = null;

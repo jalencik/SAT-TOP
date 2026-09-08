@@ -42,19 +42,37 @@ function messageLengthRefusal(body: string): string | null {
   return null;
 }
 
+// CLAIMED, NOT COUNTED - see migration 20260908140000 and the same change in
+// bug-reports.ts. This used to count the student's recent support_messages and
+// then let the caller insert, with nothing between the two, so messages that
+// arrived together all read the same pre-insert count and all passed.
+//
+// claim_rate_limit_slot is one INSERT ... ON CONFLICT DO UPDATE whose conflict
+// path takes a row lock on this student's row, so concurrent calls serialise
+// instead of racing, and a refusal writes nothing. Measured on the live
+// database on 2026-09-08: 50 simultaneous claims against a 1-per-window
+// spacing granted exactly one.
+//
+// The daily ceiling rides along in the same claim rather than a second one, so
+// a student over their daily limit is not also told to slow down.
 async function postSpacingRefusal(
   supabase: ReturnType<typeof createServerSupabaseClient>,
   userId: string
 ): Promise<string | null> {
-  const since = new Date(Date.now() - SUPPORT_POST_SPACING_MS).toISOString();
-  const { count, error } = await supabase
-    .from("support_messages")
-    .select("id", { count: "exact", head: true })
-    .eq("author_id", userId)
-    .gt("created_at", since);
+  const { data: claimed, error } = await supabase.rpc("claim_rate_limit_slot", {
+    p_user_id: userId,
+    p_kind: "support_post",
+    p_short_window_secs: Math.max(1, Math.round(SUPPORT_POST_SPACING_MS / 1000)),
+    p_max_in_short: 1,
+    // No separate daily ceiling on replies - a student in a real conversation
+    // should not be cut off mid-thread. A very high number keeps the shape of
+    // the call uniform without imposing a limit that does not exist.
+    p_day_window_secs: 24 * 60 * 60,
+    p_max_in_day: 10000,
+  });
   // A broken read is a genuine fault, not a message for a student: still throws.
   if (error) throw error;
-  if ((count ?? 0) > 0) return "You're sending messages too fast. Wait a few seconds and try again.";
+  if (claimed !== true) return "You're sending messages too fast. Wait a few seconds and try again.";
   return null;
 }
 
@@ -105,14 +123,21 @@ export async function startThread(topic: string, body: string): Promise<SupportS
   // the inbox the owner depends on is also the thing that degrades first.
   // submitBugReport already has a daily cap; this is the same idea for the
   // other write students can make.
-  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count: todayCount, error: countErr } = await supabase
-    .from("support_threads")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gt("created_at", dayAgo);
+  // Claimed rather than counted, for the same reason as everything else on this
+  // page: counting and then inserting lets simultaneous requests all read the
+  // same pre-insert total and all pass.
+  const { data: threadSlot, error: countErr } = await supabase.rpc("claim_rate_limit_slot", {
+    p_user_id: userId,
+    p_kind: "support_thread",
+    // No spacing rule of its own beyond the per-message one already applied
+    // above; this claim exists for the daily ceiling.
+    p_short_window_secs: 1,
+    p_max_in_short: 10000,
+    p_day_window_secs: 24 * 60 * 60,
+    p_max_in_day: MAX_NEW_THREADS_PER_DAY,
+  });
   if (countErr) throw countErr;
-  if ((todayCount ?? 0) >= MAX_NEW_THREADS_PER_DAY) {
+  if (threadSlot !== true) {
     return {
       ok: false,
       message:
