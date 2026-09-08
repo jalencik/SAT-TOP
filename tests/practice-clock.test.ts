@@ -147,3 +147,70 @@ describe("the tick does not reach the question screen", () => {
     assert.doesNotMatch(component, /useQuestionSeconds\(|useTotalSeconds\(/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE EXAM COUNTDOWN JUMPED BACKWARDS ONCE A MINUTE.
+//
+// ExamScreen's <Countdown> displays `remainingAtLoadMs - elapsedMs`. The first
+// half is a PROP, re-anchored by the server every time the drift poll lands
+// (RESYNC_MS, 60s - and again on visibilitychange and on focus, so also the
+// instant a student returns to the tab). The second half is STATE, measuring
+// from the previous anchor.
+//
+// Nothing reset the state when the prop moved. The effect that owns the timer
+// re-ran and reset its own `startedAt`, but `elapsedMs` kept the old value
+// until the next 250ms tick - so for up to a quarter of a second after every
+// resync the screen rendered a NEW anchor minus an OLD elapsed, and the clock
+// showed roughly one poll interval LESS time than the student really had.
+//
+// On the most-watched element of a timed exam, telling a student they have
+// less time than they do is the wrong direction to be wrong in, and in the
+// last minute of a module the same arithmetic can flash 00:00 while the module
+// is still running.
+//
+// Expiry itself was never affected: the firing check inside the tick computes
+// elapsed fresh from performance.now() rather than reading the state.
+//
+// The fix is React's documented "adjust state during render" pattern rather
+// than another effect: an effect corrects it one paint too late, which is
+// exactly the frame the bug lives in.
+
+describe("the exam countdown never shows a time the student does not have", () => {
+  const examScreen = readFileSync(
+    path.join(path.resolve(__dirname, ".."), "src/components/mock/ExamScreen.tsx"),
+    "utf8"
+  );
+  const countdown = examScreen.slice(examScreen.indexOf("function Countdown"));
+
+  test("a re-anchor resets the elapsed count in the same render", () => {
+    assert.ok(countdown.length > 0, "Countdown not found");
+    // The pattern: remember the anchor the elapsed count belongs to, and when
+    // a different one arrives, correct both before returning any JSX.
+    assert.ok(
+      /anchorMs\s*!==\s*remainingAtLoadMs/.test(countdown),
+      "Countdown must notice the anchor moving"
+    );
+    assert.ok(
+      /setElapsedMs\(0\)/.test(countdown),
+      "a moved anchor must reset the elapsed count"
+    );
+  });
+
+  test("the reset happens before the value is rendered, not in an effect", () => {
+    // An effect runs AFTER paint, so the stale frame would still reach the
+    // screen. The correction has to sit above the early return.
+    const reset = countdown.indexOf("setElapsedMs(0)");
+    const firstReturn = countdown.indexOf("if (remainingAtLoadMs === null) return null;");
+    assert.ok(reset > -1 && firstReturn > -1);
+    assert.ok(reset < firstReturn, "the reset must run during render, before anything is returned");
+  });
+
+  test("expiry still fires off freshly measured time, not off the state", () => {
+    // The tick must keep computing its own elapsed. Reading the state here
+    // would make expiry depend on the render cycle.
+    assert.ok(
+      /const elapsed = performance\.now\(\) - startedAt;/.test(countdown),
+      "the tick must measure elapsed time itself"
+    );
+  });
+});

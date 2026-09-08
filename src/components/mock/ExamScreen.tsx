@@ -1831,6 +1831,26 @@ function Countdown({
   onExpire: () => void;
 }) {
   const [elapsedMs, setElapsedMs] = useState(0);
+  // THE ANCHOR THIS ELAPSED COUNT BELONGS TO.
+  //
+  // What is displayed is `remainingAtLoadMs - elapsedMs`. The first half is a
+  // PROP the server re-anchors on every drift poll (RESYNC_MS, and again on
+  // visibilitychange and on focus). The second half is state, measuring from
+  // the PREVIOUS anchor. Nothing tied them together, so for up to one 250ms
+  // tick after every resync the screen rendered a new anchor minus an old
+  // elapsed and the clock jumped BACKWARDS by roughly a poll interval - on the
+  // most-watched element of a timed exam, telling a student they had less time
+  // than they did, and in the last minute able to flash 00:00 on a module that
+  // was still running.
+  //
+  // Adjusted during render rather than in an effect, which is React's own
+  // guidance for state derived from props: an effect runs after paint, and the
+  // stale frame is precisely the thing being fixed.
+  const [anchorMs, setAnchorMs] = useState(remainingAtLoadMs);
+  if (anchorMs !== remainingAtLoadMs) {
+    setAnchorMs(remainingAtLoadMs);
+    setElapsedMs(0);
+  }
   const firedRef = useRef(false);
   const onExpireRef = useRef(onExpire);
 
