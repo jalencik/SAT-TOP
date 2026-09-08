@@ -119,3 +119,32 @@
   to = "https://sattop.uz/:splat"
   status = 301
   force = true
+
+# THE BRAND ICONS, WHICH NEVER CHANGE.
+#
+# /favicon.ico was answering `public,max-age=0,must-revalidate`, so every
+# student spent a conditional request on it on every visit. On Uzbek mobile
+# data one round trip is 200-400ms, and this is the same argument the .webp and
+# .png rules above already make, applied to the two icon files they do not
+# match: .ico and .svg have their own extensions.
+#
+# Safe to cache hard because these are brand marks, not content. If the logo
+# ever changes, the file name changes with it - and the ICO is additionally
+# served by Next under a build-hashed query string, so a redeploy busts it
+# anyway.
+#
+# Not about Google. The owner asked why the search result shows an empty circle;
+# measured on 2026-09-08 the icon is correct and unblocked - 200, image/x-icon,
+# no X-Robots-Tag, robots.txt allows it, and Googlebot gets the same bytes as
+# anyone else. Google's favicon crawl is separate from indexing and lags it by
+# days to weeks on a newly indexed site. There is nothing to fix there; this
+# rule is for the students, not the crawler.
+[[headers]]
+  for = "/*.ico"
+  [headers.values]
+    Cache-Control = "public, max-age=2678400"
+
+[[headers]]
+  for = "/*.svg"
+  [headers.values]
+    Cache-Control = "public, max-age=2678400"

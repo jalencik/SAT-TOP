@@ -227,7 +227,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${unbounded.variable} ${onest.variable} h-full antialiased dark`}
+      // overscroll-y-none: rubber-banding past the end of a page was showing a
+      // black band under the footer. Measured on production at 375px, the
+      // footer is #141820 (surface) while the body behind it is #0A0C10
+      // (canvas) and html is transparent - so on iOS Safari and Android Chrome
+      // the bounce reveals a visibly darker strip below the site. Windows
+      // Chrome does not rubber-band, which is why this survived every desktop
+      // check and only the owner, on a phone, ever saw it.
+      className={`${unbounded.variable} ${onest.variable} h-full overscroll-y-none antialiased dark`}
     >
       <head>
         {/* THE SIGN-IN FORM IS FOUR NETWORK WAVES AWAY FROM EXISTING.
@@ -275,7 +282,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col font-sans bg-canvas text-text">
+      {/* min-h-dvh, NOT min-h-full - the two are different heights on a phone.
+          min-h-full is min-height:100%, which resolves against <html>'s
+          height:100% and therefore against the initial containing block: the
+          same box 100vh is one percent of, i.e. the viewport as it would be
+          with the URL bar HIDDEN. The app shell inside this body is h-dvh,
+          the viewport actually visible right now.
+          On a desktop those are equal and nothing shows. On an Android phone
+          with the URL bar on screen they differ by that bar's height, so the
+          document ends up TALLER than the app it contains and the difference
+          scrolls - painted bg-canvas, because that is this element. Measured
+          in Chrome against the shipped stylesheet: forcing them apart by one
+          URL bar produced exactly 68px of scroll below the shell. That is the
+          "black space underneath the website" the owner reported.
+          AppShellClient already carries the warning in its own words - "h-screen
+          is 100vh, which on Android Chrome is the height the page WOULD have
+          with the URL bar hidden". The shell was moved off 100vh years before
+          the body minimum it sits inside was. */}
+      <body className="min-h-dvh flex flex-col font-sans bg-canvas text-text">
         {children}
       </body>
     </html>

@@ -165,7 +165,17 @@ export function AppShellClient({
           MathML equations are wide enough to trip this - the excess was
           silently clipped by this shell's own overflow-hidden rather than
           scrolling, cutting question text off on any narrow viewport. */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-14 md:pb-0">
+      {/* pb-[57px] RESERVES THE BAR, AND 57 IS NOT A TYPO FOR 56.
+          MobileBottomBar's items are min-h-14 (56px) and the bar adds
+          `border-t border-divider` on top of that, so the thing occupying the
+          bottom of the screen is 57px tall. This reserved 56 (pb-14), which
+          left exactly one pixel of the scroll container underneath the bar -
+          measured at 375px, the bar's top edge at 755 against main's bottom at
+          756. The bar's own sizing comment budgets to 56 and does not count the
+          border it adds, which is how the two drifted.
+          The two numbers now live one line apart on purpose: 56px of items plus
+          a 1px border is 57px of reserve. Change one, change the other. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-[57px] md:pb-0">
         {/* tabIndex -1 so the skip link above can actually move focus here.
             Without it the browser scrolls to the landmark but leaves focus
             where it was, and the next Tab carries on through the sidebar -

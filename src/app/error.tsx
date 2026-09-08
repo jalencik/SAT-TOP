@@ -41,8 +41,15 @@ export default function RootError({
     });
   }, [error]);
 
+  // min-h-dvh, not min-h-screen. min-h-screen is 100vh - the viewport as it
+  // would be with a phone's URL bar hidden - so inside a body whose minimum is
+  // 100dvh this page is taller than the visible area and picks up a scroll it
+  // does not need. On the two screens a student reaches when something has
+  // ALREADY gone wrong, an unnecessary scroll into bare canvas is the worst
+  // possible extra confusion. src/app/app/error.tsx already avoided this; these
+  // two disagreed with it.
   return (
-    <div className="flex min-h-screen w-full flex-col items-center justify-center gap-5 bg-canvas px-4 py-16 text-center">
+    <div className="flex min-h-dvh w-full flex-col items-center justify-center gap-5 bg-canvas px-4 py-16 text-center">
       <MountainMark className="h-16 w-16 text-divider" />
       <div className="max-w-sm">
         <h1 className="font-heading text-xl text-text">Something went wrong</h1>
