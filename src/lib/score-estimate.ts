@@ -531,3 +531,64 @@ export function estimateScore(
     totalItems: responses.length,
   };
 }
+
+// READING A BANKED ESTIMATE BACK OUT OF jsonb.
+//
+// mock_sessions.score_estimate holds the estimate an attempt was FIRST shown,
+// so the number cannot drift as question_item_stats accumulates (see migration
+// 20260908120000). jsonb will hold anything, though: a row written by an older
+// shape of this type, a partial write, a value edited by hand while debugging.
+// The results screen must survive all of those, because the student on the
+// other end of it did nothing wrong.
+//
+// So this validates rather than casts. Every number is checked with
+// Number.isFinite - not `typeof === "number"`, which is true for NaN, and a
+// NaN total renders on the results screen as the literal text "NaN".
+//
+// Returning null is not an error path. It means "nothing usable is banked",
+// and the caller answers that by computing the estimate and banking it.
+function finiteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function parseSection(value: unknown, section: ExamSection): SectionScoreEstimate | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (v.section !== section) return null;
+  for (const key of ["raw", "rawMax", "low", "high", "mid", "ability"]) {
+    if (!finiteNumber(v[key])) return null;
+  }
+  return {
+    section,
+    raw: v.raw as number,
+    rawMax: v.rawMax as number,
+    low: v.low as number,
+    high: v.high as number,
+    mid: v.mid as number,
+    ability: v.ability as number,
+  };
+}
+
+export function parseStoredEstimate(value: unknown): ScoreEstimate | null {
+  // Arrays are objects too, and an array is never a valid estimate.
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+
+  const rw = parseSection(v.rw, "rw");
+  const math = parseSection(v.math, "math");
+  if (!rw || !math) return null;
+
+  for (const key of ["totalLow", "totalHigh", "totalMid", "calibratedItems", "totalItems"]) {
+    if (!finiteNumber(v[key])) return null;
+  }
+
+  return {
+    rw,
+    math,
+    totalLow: v.totalLow as number,
+    totalHigh: v.totalHigh as number,
+    totalMid: v.totalMid as number,
+    calibratedItems: v.calibratedItems as number,
+    totalItems: v.totalItems as number,
+  };
+}

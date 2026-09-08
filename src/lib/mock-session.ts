@@ -8,6 +8,7 @@ import { STRIKE_LIMIT } from "@/lib/strike-policy";
 import { renderableHtml } from "@/lib/mathml";
 import {
   estimateScore,
+  parseStoredEstimate,
   type Difficulty,
   type ItemResponse,
   type ItemStat,
@@ -613,6 +614,78 @@ function withdrawnBetweenModules(mockStatus: string, session: SessionRow): boole
 // submitted modules is included, answered or not - an unanswered question is
 // scored as wrong on the real test, and dropping it would quietly shorten the
 // exam and flatter the ability fit.
+// THE SCORE A STUDENT WAS FIRST SHOWN, READ BACK.
+//
+// Deliberately NOT part of SESSION_COLUMNS. Adding score_estimate there would
+// put it in the select that EVERY session read performs, so until the
+// migration is applied by hand PostgREST would answer "column does not exist"
+// and every mock on the site - running exams included - would fail. Read
+// separately and softly instead: any error at all means "nothing banked", the
+// estimate is computed the way it always was, and the site behaves exactly as
+// it did before the migration lands.
+//
+// Filtered by user_id, like every other read of student data here.
+async function readBankedEstimate(
+  supabase: Supa,
+  sessionId: string,
+  userId: string
+): Promise<ScoreEstimate | null> {
+  const { data, error } = await supabase
+    .from("mock_sessions")
+    .select("score_estimate")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return parseStoredEstimate((data as { score_estimate: unknown }).score_estimate);
+}
+
+// WRITE-ONCE. The .is(...) guard is the whole point: two tabs opening the
+// results at the same instant each compute an estimate, and exactly one of
+// them is banked. The loser shows its own number for that single render and
+// agrees with the winner from the next read onwards.
+//
+// A failure here is swallowed on purpose. The student is looking at a correct
+// score right now; the only cost of not banking it is that the next view
+// computes it again, which is what happened on every view before this existed.
+// Throwing would replace a working results screen with an error page.
+async function bankEstimate(
+  supabase: Supa,
+  sessionId: string,
+  userId: string,
+  estimate: ScoreEstimate
+): Promise<void> {
+  await supabase
+    .from("mock_sessions")
+    .update({ score_estimate: estimate, scored_at: new Date().toISOString() })
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .is("score_estimate", null);
+}
+
+// Banked score first, computed score only if there is nothing banked.
+//
+// This also makes the common case CHEAPER, not more expensive: a revisited
+// result now costs one small read instead of the three wide ones
+// readScoreInputs needs.
+async function resolveScoreEstimate(
+  supabase: Supa,
+  sessionId: string,
+  userId: string,
+  sessionModules: SessionModuleRow[],
+  finished: FinishedModule[]
+): Promise<ScoreEstimate | null> {
+  const banked = await readBankedEstimate(supabase, sessionId, userId);
+  if (banked) return banked;
+
+  const computed = await readScoreInputs(supabase, sessionId, sessionModules, finished);
+  // estimateScore returns null when it refuses to guess (a section with no
+  // items). Banking that would freeze the refusal in place, so it is not
+  // banked - the next view is free to succeed.
+  if (computed) await bankEstimate(supabase, sessionId, userId, computed);
+  return computed;
+}
+
 async function readScoreInputs(
   supabase: Supa,
   sessionId: string,
@@ -887,7 +960,9 @@ export async function getExamState(sessionId: string): Promise<ExamState> {
   // Only for a finished attempt - there is nothing to estimate mid-exam, and a
   // running module must not pay for three extra reads.
   const scoreEstimate =
-    phase === "complete" ? await readScoreInputs(supabase, session.id, sessionModules, finished) : null;
+    phase === "complete"
+      ? await resolveScoreEstimate(supabase, session.id, userId, sessionModules, finished)
+      : null;
 
   return {
     sessionId: session.id,
