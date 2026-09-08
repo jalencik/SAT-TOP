@@ -1008,20 +1008,12 @@ export async function listMocks(): Promise<MockListItem[]> {
         .order("created_at")
         .range(from, to)
     ),
-    // started_at comes back too: it is what orders one student's several
-    // attempts at the same mock, so the card can link to the latest RESULT
-    // rather than only to the latest attempt.
     fetchAllRows<{
       id: string;
       mock_id: string;
       status: "in_progress" | "submitted" | "expired";
-      started_at: string | null;
     }>((from, to) =>
-      supabase
-        .from("mock_sessions")
-        .select("id, mock_id, status, started_at")
-        .eq("user_id", userId)
-        .range(from, to)
+      supabase.from("mock_sessions").select("id, mock_id, status").eq("user_id", userId).range(from, to)
     ),
   ]);
 
@@ -1039,21 +1031,39 @@ export async function listMocks(): Promise<MockListItem[]> {
     else attemptsByMock.set(s.mock_id, [s]);
   }
 
-  // Which of the surfaced attempts ended in an ejection. Scoped implicitly:
-  // every id here came from the user-filtered sessions read above, so this
-  // never reaches another student's rows.
-  const surfacedIds = [...byMock.values()].map((s) => s.id);
+  // ONE read of the modules, serving two questions: which attempts ended in an
+  // ejection, and when each attempt actually finished.
+  //
+  // The finish time is why this now covers EVERY session rather than only the
+  // surfaced one. mock_sessions.started_at looked like the natural ordering
+  // field and is not one: measured on the live database on 2026-09-08, all 22
+  // finished attempts had it null because nothing writes it when a session
+  // closes. max(submitted_at) over the modules is the real thing, it is
+  // populated, and it is what pickLastFinished orders by.
+  //
+  // Scoped implicitly: every id here came from the user-filtered sessions read
+  // above, so this never reaches another student's rows.
+  const allSessionIds = sessions.map((s) => s.id);
   const violatedSessionIds = new Set<string>();
-  if (surfacedIds.length > 0) {
-    const violations = await fetchAllRows<{ session_id: string }>((from, to) =>
+  const finishedAtBySession = new Map<string, string>();
+  if (allSessionIds.length > 0) {
+    const moduleRows = await fetchAllRows<{
+      session_id: string;
+      submitted_at: string | null;
+      ended_by: string | null;
+    }>((from, to) =>
       supabase
         .from("mock_session_modules")
-        .select("session_id")
-        .in("session_id", surfacedIds)
-        .eq("ended_by", "violation")
+        .select("session_id, submitted_at, ended_by")
+        .in("session_id", allSessionIds)
         .range(from, to)
     );
-    for (const v of violations) violatedSessionIds.add(v.session_id);
+    for (const row of moduleRows) {
+      if (row.ended_by === "violation") violatedSessionIds.add(row.session_id);
+      if (!row.submitted_at) continue;
+      const current = finishedAtBySession.get(row.session_id);
+      if (!current || row.submitted_at > current) finishedAtBySession.set(row.session_id, row.submitted_at);
+    }
   }
 
   return mocks.map((m) => {
@@ -1064,7 +1074,14 @@ export async function listMocks(): Promise<MockListItem[]> {
       sessionId: session?.id ?? null,
       sessionStatus: session?.status ?? null,
       endedByViolation: session ? violatedSessionIds.has(session.id) : false,
-      lastResultSessionId: pickLastFinished(attemptsByMock.get(m.id) ?? [])?.id ?? null,
+      lastResultSessionId:
+        pickLastFinished(
+          (attemptsByMock.get(m.id) ?? []).map((a) => ({
+            id: a.id,
+            status: a.status,
+            finishedAt: finishedAtBySession.get(a.id) ?? null,
+          }))
+        )?.id ?? null,
     };
   });
 }
