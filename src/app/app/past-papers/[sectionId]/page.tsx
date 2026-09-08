@@ -48,16 +48,14 @@ export default async function PastPaperSectionPage({
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="mx-auto mt-4 w-full max-w-2xl px-4">
-        <div className="rounded-[2px] border border-yellow/40 bg-yellow/10 p-3 text-sm text-text">
-          Paper SAT, 2017–2020 format. Useful for content practice. The section
-          timing and passage length differ from the digital exam you&apos;ll sit.
-        </div>
-        <h1 className="font-heading mt-3 text-xl text-text">{formatSectionLabel(section)}</h1>
-      </div>
-
+      {/* The disclosure and the heading are rendered BY the runner, not here.
+          The runner enters paper mode on mount - `fixed inset-0 z-50` - so
+          anything drawn around it is covered before the student sees it, and
+          SAT-TOP-BUILD-SPEC-v2.md section D requires the disclosure to be
+          visible on every past-paper screen. */}
       <PastPaperRunner
         sectionKind={section.section}
+        sectionLabel={formatSectionLabel(section)}
         questions={questions}
         initialAttempts={initialAttempts}
         initialIndex={initialIndex}

@@ -231,3 +231,67 @@ describe("shared rooms format time in one timezone", () => {
     assert.match(thread, /formatTashkentDateTime/, "the support thread still formats in the ambient timezone");
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE PAST-PAPER DISCLOSURE HAS TO SURVIVE PAPER MODE.
+//
+// SAT-TOP-BUILD-SPEC-v2.md section D requires this exact line to be visible
+// before a student starts, on every past-paper screen: these are 2017-2020
+// PAPER sittings, and their timing and passage length are not the digital exam
+// the student is actually preparing for.
+//
+// The section screen rendered it above <PastPaperRunner>, and the runner
+// enters paper mode ON MOUNT - `fixed inset-0 z-50`, deliberately, because
+// hiding the app shell is what makes the screen feel like a printed test. It
+// hid the disclosure with it, and the paper's only heading beside it. A
+// student went straight from the catalogue into a full-screen paper with
+// nothing on the screen saying which paper it was or that its format differs
+// from the exam they will sit.
+//
+// Both therefore live INSIDE the runner, on the surface that goes fullscreen,
+// so paper mode cannot cover them.
+
+describe("a student sitting a past paper can see what they are sitting", () => {
+  const runner = read("src/components/practice/PastPaperRunner.tsx");
+  const sectionPage = read("src/app/app/past-papers/[sectionId]/page.tsx");
+  const DISCLOSURE = "The section";
+
+  test("the disclosure is rendered by the runner, not behind it", () => {
+    assert.ok(
+      runner.includes("Paper SAT, 2017\u20132020 format."),
+      "the runner must carry the disclosure itself"
+    );
+  });
+
+  test("the disclosure sits inside the surface that goes fullscreen", () => {
+    // Paper mode is `fixed inset-0` applied to the containerRef element.
+    // Anything rendered before that element opens is underneath it.
+    const container = runner.indexOf("ref={containerRef}");
+    const banner = runner.indexOf("Paper SAT, 2017\u20132020 format.");
+    assert.ok(container > -1, "containerRef element not found");
+    assert.ok(banner > container, "the disclosure is outside the fullscreen surface");
+    assert.ok(runner.indexOf(DISCLOSURE, banner) > banner, "the disclosure is truncated");
+  });
+
+  test("the paper's heading is inside it too", () => {
+    const container = runner.indexOf("ref={containerRef}");
+    const heading = runner.indexOf("{sectionLabel}");
+    assert.ok(heading > container, "the section heading is outside the fullscreen surface");
+  });
+
+  test("the section page does not render a second copy behind the runner", () => {
+    // Two copies drift. The page had the only copy and it was unreachable;
+    // the runner now has the only copy and it is not.
+    assert.ok(
+      !sectionPage.includes("Paper SAT, 2017\u20132020 format."),
+      "the disclosure must live in exactly one place"
+    );
+  });
+
+  test("the catalogue keeps its own copy, which nothing covers", () => {
+    // "on every past-paper screen" - the list screen has no paper mode, so its
+    // banner is fine where it is, and it is what a student sees first.
+    const listPage = read("src/app/app/past-papers/page.tsx");
+    assert.ok(listPage.includes("Paper SAT, 2017\u20132020 format."));
+  });
+});

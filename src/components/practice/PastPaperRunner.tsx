@@ -98,6 +98,7 @@ export function PastPaperRunner({
   previousSection = null,
   nextSection = null,
   otherSubject = null,
+  sectionLabel,
   sectionPosition = 1,
   sectionTotal = 1,
 }: {
@@ -115,6 +116,10 @@ export function PastPaperRunner({
   nextSection?: PaperNeighbour | null;
   // The same paper's other subject, when it has one.
   otherSubject?: PaperNeighbour | null;
+  // The paper being sat, e.g. "May 2017 (USA) - Reading". Rendered INSIDE this
+  // component on purpose: paper mode covers everything the page draws around
+  // it, so a heading left on the page is a heading the student never sees.
+  sectionLabel: string;
   sectionPosition?: number;
   sectionTotal?: number;
 }) {
@@ -978,6 +983,24 @@ export function PastPaperRunner({
             onBugReport={() => setBugOpen(true)}
           />
         </div>
+      </div>
+
+      {/* WHAT THIS PAPER IS, AND WHAT IT IS NOT - on the surface that goes
+          fullscreen, not on the page behind it.
+          Both of these used to be rendered by the section page above this
+          component. Paper mode is entered on mount and takes the container to
+          `fixed inset-0 z-50`, which covered them instantly: a student went
+          from the catalogue straight into a full-screen paper with nothing on
+          screen saying which paper it was, or that its timing and passage
+          length are not the digital exam they are preparing for.
+          The disclosure is required by SAT-TOP-BUILD-SPEC-v2.md section D on
+          every past-paper screen. It sits in the scroll flow rather than
+          pinned, so it is there when the student arrives and scrolls away
+          while they work. */}
+      <h1 className="font-heading mt-3 text-lg text-text">{sectionLabel}</h1>
+      <div className="mt-2 rounded-[2px] border border-yellow/40 bg-yellow/10 p-3 text-sm text-text">
+        Paper SAT, 2017–2020 format. Useful for content practice. The section
+        timing and passage length differ from the digital exam you&apos;ll sit.
       </div>
 
       {/* NO INTERRUPTION BANNER HERE, deliberately.
