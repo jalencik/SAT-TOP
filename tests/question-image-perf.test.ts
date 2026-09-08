@@ -103,9 +103,51 @@ function specificity(selector: string): [number, number, number] {
 const beats = (a: [number, number, number], b: [number, number, number]) =>
   a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
 
+// SCOPED TO WHAT IS ACTUALLY ARMED, and the scoping is the point.
+//
+// Both pending-state rules key on the ABSENCE of data-img-loaded, and that
+// attribute has exactly one writer: QuestionBody's armImages(), sweeping its
+// own ref'd root. The first cut of this change wrote the rules against
+// `.prose-question` generally - which also matches the four blocks the
+// explanation panel renders as a SIBLING of that root, where nothing is ever
+// armed. An opt-out rule nobody opts out of is permanent: measured on the
+// deploy, 2,826 rationale formula images across 400 questions stayed pending
+// for ever, so a real 10x24 formula rendered at 54x130 and every figure in the
+// official explanation lost its white plate and became black line art on a
+// near-black panel.
+//
+// .question-figures (QuestionBody, on stimulus and stem) and .choice-figures
+// (AnswerChoice) are exactly the subtrees armImages sweeps. These constants
+// exist so the scoping cannot be widened back without a test noticing.
+const PENDING_SELECTOR =
+  ".question-figures img:not([data-img-loaded]),\n" +
+  ".choice-figures img:not([data-img-loaded])";
+
+describe("the pending-state rules only apply where something will switch them off", () => {
+  test("they are not scoped to every .prose-question image", () => {
+    const css = readFileSync(path.join(ROOT, "src/app/globals.css"), "utf8");
+    assert.ok(
+      !/\.prose-question img:not\(\[data-img-loaded\]\)/.test(css),
+      "the explanation panel renders .prose-question blocks that armImages never reaches, " +
+        "so a rule scoped that widely never switches off there"
+    );
+    assert.ok(
+      !/\.prose-question img\.math-img:not\(\[data-img-loaded\]\)/.test(css),
+      "same for the formula reservation - it would hold space in the explanation for ever"
+    );
+  });
+
+  test("they are scoped to the two subtrees the arming code actually sweeps", () => {
+    const body = readFileSync(path.join(ROOT, "src/components/practice/QuestionBody.tsx"), "utf8");
+    assert.match(body, /question-figures/, "QuestionBody must still mark the stem and stimulus");
+    const choice = readFileSync(path.join(ROOT, "src/components/practice/AnswerChoice.tsx"), "utf8");
+    assert.match(choice, /choice-figures/, "AnswerChoice must still mark its figures");
+  });
+});
+
 describe("a question picture that has not arrived is not a white slab", () => {
   test("the plate is not painted until the picture is there", () => {
-    const pending = declarations(".prose-question img:not([data-img-loaded])");
+    const pending = declarations(PENDING_SELECTOR);
     assert.match(pending, /background-color:\s*transparent/);
   });
 
@@ -121,15 +163,21 @@ describe("a question picture that has not arrived is not a white slab", () => {
   test("nothing about the box changes when the picture lands", () => {
     // If the pending rule touched any of these, the arrival would MOVE the
     // page - which is the bug, arriving by a different door.
-    const pending = declarations(".prose-question img:not([data-img-loaded])");
+    const pending = declarations(PENDING_SELECTOR);
     assert.doesNotMatch(pending, /(^|;)\s*(padding|margin|border|display|width|height)\s*:/);
   });
 });
 
 describe("a formula image holds its space open while it loads", () => {
+  // Scoped to the two subtrees armImages sweeps, for the reason the block at
+  // the top of this file explains: outside them nothing ever clears the
+  // attribute, so the reservation would hold space in the official explanation
+  // for ever.
   const selector =
-    ".prose-question .math-container img:not([data-img-loaded]),\n" +
-    ".prose-question img.math-img:not([data-img-loaded])";
+    ".question-figures .math-container img:not([data-img-loaded]),\n" +
+    ".question-figures img.math-img:not([data-img-loaded]),\n" +
+    ".choice-figures .math-container img:not([data-img-loaded]),\n" +
+    ".choice-figures img.math-img:not([data-img-loaded])";
 
   test("the median box, in real pixels, is reserved", () => {
     const pending = declarations(selector);
@@ -148,7 +196,7 @@ describe("a formula image holds its space open while it loads", () => {
     const carveOut = ".prose-question img.math-img";
     assert.match(declarations(carveOut), /min-width:\s*0/);
     assert.ok(
-      beats(specificity(".prose-question img.math-img:not([data-img-loaded])"), specificity(carveOut)),
+      beats(specificity(".question-figures img.math-img:not([data-img-loaded])"), specificity(carveOut)),
       "the pending reservation no longer outranks the min-width: 0 cancel"
     );
   });

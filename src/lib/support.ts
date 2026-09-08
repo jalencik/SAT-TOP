@@ -29,6 +29,10 @@ const SUPPORT_POST_SPACING_MS = 3000;
 // separate conversation in one day - and low enough that the admin inbox
 // cannot be filled by one account.
 const MAX_NEW_THREADS_PER_DAY = 8;
+// Replies per student per day. Every one of them emails the owner (see
+// notifyStaff at the bottom of replyToThread), so this is a ceiling on his
+// inbox, not on the conversation: one message every ten minutes for a full day.
+const MAX_SUPPORT_POSTS_PER_DAY = 144;
 
 // RETURNS the refusal, never throws it. React strips the message off anything
 // thrown out of a server action in a production build, so these sentences -
@@ -64,15 +68,30 @@ async function postSpacingRefusal(
     p_kind: "support_post",
     p_short_window_secs: Math.max(1, Math.round(SUPPORT_POST_SPACING_MS / 1000)),
     p_max_in_short: 1,
-    // No separate daily ceiling on replies - a student in a real conversation
-    // should not be cut off mid-thread. A very high number keeps the shape of
-    // the call uniform without imposing a limit that does not exist.
+    // A REAL DAILY CEILING, because every student reply emails the owner.
+    //
+    // This was 10000, on the reasoning that a student in a real conversation
+    // should not be cut off mid-thread. That reasoning was right and the number
+    // was wrong: replyToThread calls notifyStaff for every non-staff message,
+    // so with only the 3-second spacing above, one signed-in account could send
+    // 1,200 emails an hour into the ONE inbox the owner uses to find out that
+    // his site is broken - and he cannot read code to work out why it filled up.
+    //
+    // MAX_SUPPORT_POSTS_PER_DAY is far beyond any genuine conversation: a
+    // message every ten minutes, awake or not, for a full day. No real student
+    // meets it; an account trying to flood the inbox meets it in four minutes.
     p_day_window_secs: 24 * 60 * 60,
-    p_max_in_day: 10000,
+    p_max_in_day: MAX_SUPPORT_POSTS_PER_DAY,
   });
   // A broken read is a genuine fault, not a message for a student: still throws.
   if (error) throw error;
-  if (claimed !== true) return "You're sending messages too fast. Wait a few seconds and try again.";
+  // One message for both ceilings, because the claim returns one boolean and
+  // cannot say which refused. Worded so it is true either way rather than
+  // telling a student to "wait a few seconds" when they are actually done for
+  // the day.
+  if (claimed !== true) {
+    return "You have sent a lot of messages just now. Give it a moment - we have everything so far, and we will reply here.";
+  }
   return null;
 }
 

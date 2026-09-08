@@ -92,3 +92,44 @@ describe("the claim function is server-only", () => {
     assert.ok(where.includes("used_in_day_window < p_max_in_day"));
   });
 });
+
+// ---------------------------------------------------------------------------
+// EVERY STUDENT SUPPORT REPLY EMAILS THE OWNER, SO THE CEILING IS ON HIS INBOX.
+//
+// replyToThread ends with `if (!isStaff) notifyStaff(...)`, so a reply is not
+// just a row - it is a message into the ONE inbox the owner uses to find out
+// that his site is broken, and he cannot read code to work out why it filled up.
+//
+// The first version of the atomic claim gave replies a daily ceiling of 10000,
+// on the reasoning that a student mid-conversation should not be cut off. The
+// reasoning was right and the number was not: with the 3-second spacing, 10000
+// a day is 1,200 emails an hour from a single signed-in account. A ceiling that
+// no genuine conversation reaches is still a ceiling.
+
+describe("the support ceiling protects the owner's inbox", () => {
+  const src = stripComments(read("src/lib/support.ts"));
+
+  test("replies have a real daily ceiling, not a placeholder", () => {
+    assert.ok(
+      !/p_max_in_day:\s*10000/.test(src),
+      "10000 replies a day is 1,200 emails an hour - not a limit"
+    );
+    assert.match(src, /p_max_in_day:\s*MAX_SUPPORT_POSTS_PER_DAY/);
+  });
+
+  test("the ceiling is a number a real conversation never reaches", () => {
+    const m = src.match(/MAX_SUPPORT_POSTS_PER_DAY\s*=\s*(\d+)/);
+    assert.ok(m, "the constant must be declared");
+    const n = Number(m[1]);
+    // Generous enough that no student in a genuine back-and-forth meets it,
+    // small enough that an account trying to flood the inbox meets it fast.
+    assert.ok(n >= 50, `${n} is low enough to cut off a real conversation`);
+    assert.ok(n <= 500, `${n} is high enough to still be an inbox flood`);
+  });
+
+  test("a reply really does email, which is why the ceiling exists", () => {
+    // If this ever stops being true the ceiling can be relaxed - but it must be
+    // a deliberate decision, not a silent drift.
+    assert.match(src, /if \(!isStaff\) notifyStaff/);
+  });
+});

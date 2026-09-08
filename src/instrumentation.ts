@@ -71,6 +71,11 @@ export const MAX_PER_WINDOW_PER_USER = 5;
 // hundreds, and the dedupe means a repeated one costs a single row per window.
 export const MAX_ANONYMOUS_PER_WINDOW = 10;
 export const MAX_SIGNED_IN_PER_WINDOW = 60;
+// The claim row these two budgets share. Not a user id: this ceiling is global -
+// a cap on how much noise the Errors page can take in a minute, whoever is
+// making it - and claim_rate_limit_slot is keyed by (user_id, kind), so a fixed
+// key plus a distinct kind per budget gives exactly one row each.
+export const CLIENT_ERROR_BUDGET_KEY = "__client_errors__";
 
 /** The start of the current window, as PostgREST wants it. */
 export function errorWindowStart(now: number = Date.now()): string {
@@ -85,23 +90,47 @@ export function errorWindowStart(now: number = Date.now()): string {
  * and an unbounded table, so the row is dropped rather than written on a
  * guess. The dedupe below makes the opposite choice, for the opposite reason.
  */
+// The window is no longer passed in: claim_rate_limit_slot owns it, computed in
+// Postgres from ERROR_RATE_WINDOW_MS. Two clocks for one window was how the
+// count and the insert could disagree in the first place.
 export async function withinErrorBudget(
   supabase: SupabaseClient,
-  budget: "anonymous" | "signed-in",
-  sinceIso: string
+  budget: "anonymous" | "signed-in"
 ): Promise<boolean> {
-  const rows = supabase.from("client_errors").select("id", { count: "exact", head: true }).gt("created_at", sinceIso);
-  // The two branches must partition the table between them - a row counted by
-  // neither would be free, and a row counted by both would let one caller
-  // spend the other's allowance.
-  const scoped = budget === "anonymous" ? rows.is("user_id", null) : rows.not("user_id", "is", null);
-  const { count, error } = await scoped;
+  // CLAIMED, NOT COUNTED. This used to SELECT count(*) of the recent rows and
+  // let the caller insert afterwards, with nothing in between - so reports that
+  // arrived together all read the same pre-insert count, all passed, and all
+  // wrote. That is the same race the bug-report and support limits had, on the
+  // one endpoint that does NOT need a signed-in account: anyone who can make
+  // any route throw can reach it.
+  //
+  // claim_rate_limit_slot (migration 20260908140000) is one INSERT ... ON
+  // CONFLICT DO UPDATE with the ceiling in its WHERE clause, so the conflict
+  // path takes a row lock and concurrent callers serialise instead of racing.
+  //
+  // A FIXED KEY, not a user id, because this ceiling is GLOBAL rather than
+  // per-student - it is a cap on how much noise the Errors page can take in a
+  // minute, whoever is making it. The two budgets keep their own key so they
+  // still partition cleanly: a row counted by neither would be free, and one
+  // counted by both would let a signed-out caller spend a student's allowance.
+  const kind = budget === "anonymous" ? "client_error_anon" : "client_error_user";
+  const ceiling = budget === "anonymous" ? MAX_ANONYMOUS_PER_WINDOW : MAX_SIGNED_IN_PER_WINDOW;
+  const { data: claimed, error } = await supabase.rpc("claim_rate_limit_slot", {
+    p_user_id: CLIENT_ERROR_BUDGET_KEY,
+    p_kind: kind,
+    p_short_window_secs: Math.max(1, Math.round(ERROR_RATE_WINDOW_MS / 1000)),
+    p_max_in_short: ceiling,
+    // No second ceiling here: the per-minute window IS the budget, and a real
+    // outage that lasts an hour should keep reporting at that rate rather than
+    // going quiet just when the owner most needs to see it.
+    p_day_window_secs: 1,
+    p_max_in_day: 1000000,
+  });
   if (error) {
-    console.error("[client-errors] budget check failed, dropping the report:", error.message);
+    console.error("[client-errors] budget claim failed, dropping the report:", error.message);
     return false;
   }
-  const ceiling = budget === "anonymous" ? MAX_ANONYMOUS_PER_WINDOW : MAX_SIGNED_IN_PER_WINDOW;
-  return (count ?? 0) < ceiling;
+  return claimed === true;
 }
 
 /**
@@ -200,7 +229,7 @@ export async function recordServerError(
   // route into one row per request.
   if (rows.length > 0) return;
 
-  if (!(await withinErrorBudget(supabase, "anonymous", sinceIso))) return;
+  if (!(await withinErrorBudget(supabase, "anonymous"))) return;
 
   // No client row - the failure may never have reached a boundary at all
   // (a bot, a prefetch, a request the student abandoned). Record it anyway:

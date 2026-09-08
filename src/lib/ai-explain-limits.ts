@@ -132,4 +132,12 @@ export const AI_GLOBAL_PER_DAY = 1500;
 //
 // This adds no capacity. Actual capacity is a paid Groq tier, which is the
 // owner's call.
+// WHAT THIS NUMBER ACTUALLY BUYS, stated because it is not one-to-one.
+//
+// This counts GRANTS - one ledger row per student tap. groq.ts may spend up to
+// MAX_MODELS_PER_CALL upstream requests on a single grant when a model has gone
+// bad and the chain falls through, so the real worst case upstream is this
+// number times that cap: 30 x 2 = 60 requests a minute, not 30. The cap exists
+// so that multiplier is bounded and known rather than however many models
+// happen to be in the list.
 export const AI_GLOBAL_PER_MINUTE = 30;

@@ -146,7 +146,7 @@ export async function reportClientError(input: {
     // is counted against the anonymous ceiling only, so it can no longer sit
     // on a single shared ceiling and starve every real student's reports
     // while still writing rows itself. See src/instrumentation.ts.
-    if (!(await withinErrorBudget(supabase, userId ? "signed-in" : "anonymous", since))) return;
+    if (!(await withinErrorBudget(supabase, userId ? "signed-in" : "anonymous"))) return;
 
     if (userId) {
       const { count } = await supabase

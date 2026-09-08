@@ -46,13 +46,35 @@ const MODEL_CANDIDATES = [
 // student. Not persisted anywhere: a restart simply re-learns it.
 let lastWorkingModel: string | null = null;
 
+// AT MOST TWO UPSTREAM REQUESTS PER GRANT, and the cap is about money, not
+// about models.
+//
+// Every ceiling in ai-budget.ts counts GRANTS - one ledger row per student tap.
+// The chain spends REQUESTS. With three candidates, one grant could send three,
+// so AI_GLOBAL_PER_MINUTE = 30 was really up to 90 upstream requests a minute,
+// and the platform burst guard was reading a third of the truth at exactly the
+// moment it exists for: a model going bad, when every student's call walks the
+// whole chain.
+//
+// Two, not one, because the fallback earned its place - the comment further
+// down records the real incident it was added for, gpt-oss-20b returning
+// truncated-empty completions while qwen answered the identical prompt at the
+// identical ceiling. One fallback keeps all of that. Two fallbacks only help
+// when two models fail at once, and cost a third of the burst guard's accuracy
+// to insure against it.
+//
+// lastWorkingModel is why this is not a real loss: after the first successful
+// call the chain STARTS at the model that works, so the second slot is the
+// fallback for a model that has just gone bad, which is the case that matters.
+const MAX_MODELS_PER_CALL = 2;
+
 function modelsToTry(): string[] {
   const ordered = [
     process.env.GROQ_MODEL,
     lastWorkingModel,
     ...MODEL_CANDIDATES,
   ].filter((m): m is string => Boolean(m));
-  return [...new Set(ordered)];
+  return [...new Set(ordered)].slice(0, MAX_MODELS_PER_CALL);
 }
 
 // Distinguishes "this MODEL is gone" from "this REQUEST failed". Only the

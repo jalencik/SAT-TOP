@@ -823,7 +823,25 @@ html {
    paint and effect (~16ms). That is invisible next to the seconds of white
    slab it replaces, and it is the only order these two can happen in without
    a layout effect. */
-.prose-question img:not([data-img-loaded]) {
+
+/* SCOPED TO WHAT ACTUALLY GETS ARMED, and this is not a detail.
+   Both rules below key on the ABSENCE of data-img-loaded, and that attribute
+   has exactly one writer: QuestionBody's armImages(), which sweeps its own
+   ref'd root. The explanation panel renders four .prose-question blocks as a
+   SIBLING of that root, so nothing there is ever armed - and an opt-OUT rule
+   that nobody opts out of is permanent.
+   Measured on the deploy before this scoping: an official rationale's formula
+   images stayed in the pending state for ever - 2,826 of them across 400
+   questions, none carrying width or height, so a real 10x24 formula rendered
+   at 54x130, and every figure in the explanation lost its white plate and
+   became black line art on a near-black panel. The official written
+   explanation is the product; making it unreadable to hold space for a load
+   that already finished is the worst possible trade.
+   .question-figures (set by QuestionBody on the stimulus and stem) and
+   .choice-figures (set by AnswerChoice) are exactly the subtrees armImages
+   sweeps. Anything outside them keeps the rendering it had before this pass. */
+.question-figures img:not([data-img-loaded]),
+.choice-figures img:not([data-img-loaded]) {
   background-color: transparent;
 }
 
@@ -863,8 +881,12 @@ html {
    cancel exists to keep a formula out of the 320px figure floor and it has to
    keep working the moment the picture is here; tests/question-image-perf.test.ts
    pins both halves of that. */
-.prose-question .math-container img:not([data-img-loaded]),
-.prose-question img.math-img:not([data-img-loaded]) {
+/* Same scoping, same reason as the rule above: only the subtrees armImages
+   actually sweeps may hold space, or the space is held for ever. */
+.question-figures .math-container img:not([data-img-loaded]),
+.question-figures img.math-img:not([data-img-loaded]),
+.choice-figures .math-container img:not([data-img-loaded]),
+.choice-figures img.math-img:not([data-img-loaded]) {
   min-width: 54px;
   min-height: 26px;
 }
