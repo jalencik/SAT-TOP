@@ -293,9 +293,22 @@ type ProviderOutcome =
 // "no such word" for thirty days: one student, one lookup, and the word is
 // gone for everyone on the platform until October.
 //
-// ALL-CAPS is deliberately NOT in this list. /ORWELLIAN, /MCCARTHYISM and
-// /ZZZZNOTAWORD all answer 404 too, so a third request would have bought
-// nothing in any word measured while making every genuine miss slower.
+// ALL-CAPS is deliberately NOT in this list, and does not need to be:
+// lookupWord lowercases before it gets here, so a student with caps lock on
+// arrives as "orwellian" and is served by the capitalised retry like everyone
+// else. Asking Wiktionary for /ORWELLIAN itself buys nothing - it 404s, as do
+// /MCCARTHYISM and /ZZZZNOTAWORD - and would make every genuine miss slower.
+//
+// WHAT THIS STILL DOES NOT FIX, stated plainly because the table above could
+// be read as promising it. Capitalising the first letter cannot produce an
+// INTERNAL capital, so a headword like "McCarthyism" is only found when the
+// student happens to type it with that capital themselves: "mccarthyism"
+// yields "Mccarthyism", which 404s like the lowercase form, and the miss is
+// still cached. Verified against the live API on 2026-09-08 - "orwellian",
+// "kafkaesque", "newtonian" and "machiavellian" all resolve, "mccarthyism"
+// does not. There is no casing rule that would; closing it properly needs a
+// search call, which would cost a third request on every genuine miss, and
+// that trade is not worth making for the handful of SAT words shaped this way.
 function wiktionaryTitles(word: string): string[] {
   const capitalised = word.charAt(0).toUpperCase() + word.slice(1);
   // A word already spelled this way must not be requested twice.
