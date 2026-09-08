@@ -8,7 +8,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { renderableHtml } from "@/lib/mathml";
 import type { Section } from "@/lib/practice";
-import { assertNotInLiveExam } from "@/lib/exam-containment";
+import { assertNoneInLiveExam, assertNotInLiveExam } from "@/lib/exam-containment";
 
 export type Choice = { label: string; html: string };
 export type QuestionData = {
@@ -655,6 +655,19 @@ export async function getSessionAnsweredResults(
   if (questionIds.length === 0) return [];
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
+
+  // THE SIXTH DOOR. This action reports, for each id it is given, whether the
+  // student answered it correctly - and mock questions come from the same
+  // questions table, so a question on a student's live exam can be one they
+  // practised weeks ago. Mid-sitting, "you got this one right last time" plus
+  // remembering what they answered last time IS the answer, arrived at without
+  // the exam screen ever sending correct_answer.
+  //
+  // It is a server action, so the ids are whatever the caller sends, not
+  // whatever the practice UI would ask for. The other five doors have been
+  // guarded since exam-containment.ts was written; this one was missed.
+  await assertNoneInLiveExam(supabase, userId, questionIds);
+
   let attemptQuery = supabase
     .from("question_attempts")
     .select("question_id, is_correct, selected_choice")

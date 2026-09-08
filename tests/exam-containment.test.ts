@@ -79,8 +79,22 @@ describe("the guard is shared, not copied", () => {
   });
 
   test("both callers import it rather than reimplementing it", () => {
-    assert.match(practice, /import \{ assertNotInLiveExam \} from "@\/lib\/exam-containment"/);
-    assert.match(aiExplain, /import \{ assertNotInLiveExam \} from "@\/lib\/exam-containment"/);
+    // Asserted on the SOURCE of the import rather than the exact named list,
+    // so adding the batch form (assertNoneInLiveExam) does not fail a test
+    // whose point is "nobody reimplements this rule locally". The second half
+    // is what actually enforces that point.
+    const importsGuard = (src: string) =>
+      /import \{[^}]*assertNot(None)?InLiveExam[^}]*\} from "@\/lib\/exam-containment"/.test(src);
+    assert.ok(importsGuard(practice), "practice-session must import the shared guard");
+    assert.ok(importsGuard(aiExplain), "ai-explain must import the shared guard");
+
+    // And neither may declare its own copy of it.
+    for (const [name, src] of [["practice-session", practice], ["ai-explain", aiExplain]] as const) {
+      assert.ok(
+        !/function assert(Not|None)[A-Za-z]*InLiveExam\s*\(/.test(src),
+        `${name} must not define its own containment guard`
+      );
+    }
   });
 });
 
@@ -215,5 +229,65 @@ describe("a module's questions wait for its clock", () => {
     for (const r of returns) {
       assert.match(r, /return getExamState/, `a start path returns ${r} instead of fresh state`);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// THE SIXTH DOOR.
+//
+// Five actions that can reveal an answer were guarded and are tested above.
+// getSessionAnsweredResults was not. It takes an ARRAY of bank question ids
+// straight from the caller and returns, for each one, whether this student got
+// it right - filtered by the signed-in user, but with no live-exam check at all.
+//
+// Why that is an answer key. Mock questions are drawn from public.questions
+// (mock_questions references it), so a question in a student's live mock can be
+// one they have practised before. Mid-sitting they can call this action with
+// that question's id and be told "you got this right last time". Anyone who
+// remembers what they answered last time now has the answer, without the exam
+// screen ever sending correct_answer - which is exactly the exclusion this
+// whole file exists to make worth something.
+//
+// It is a server action, so "the practice UI would never ask for those ids" is
+// not a defence: the endpoint is callable directly with any ids at all.
+//
+// The guard is the batch form, not the single-question one in a loop. A
+// practice sitting is 50 questions and the single-question guard costs three
+// round trips, so looping it would be 150 queries on a screen a student is
+// waiting for.
+
+describe("the answered-results action is guarded too", () => {
+  test("getSessionAnsweredResults calls the containment guard", () => {
+    const fn = practice.slice(practice.indexOf("export async function getSessionAnsweredResults"));
+    const body = fn.slice(0, fn.indexOf("\nexport ") > 0 ? fn.indexOf("\nexport ") : 2000);
+    assert.ok(
+      /assertNoneInLiveExam|assertNotInLiveExam/.test(body),
+      "getSessionAnsweredResults must not report correctness for a live exam's questions"
+    );
+  });
+
+  test("it guards the whole batch in one call, not one question at a time", () => {
+    const fn = practice.slice(practice.indexOf("export async function getSessionAnsweredResults"));
+    const body = fn.slice(0, fn.indexOf("\nexport ") > 0 ? fn.indexOf("\nexport ") : 2000);
+    assert.ok(body.includes("assertNoneInLiveExam"), "use the batch guard");
+    // A loop here would be 150 round trips on a screen a student is waiting on.
+    assert.ok(
+      !/for\s*\([^)]*\)\s*\{[^}]*assertNot/.test(body) && !/\.map\([^)]*assertNot/.test(body),
+      "the guard must not be called per question id"
+    );
+  });
+
+  test("the batch guard exists and refuses by throwing, like the single one", () => {
+    assert.ok(containment.includes("export async function assertNoneInLiveExam"));
+    const fn = containment.slice(containment.indexOf("export async function assertNoneInLiveExam"));
+    assert.ok(/throw new Error/.test(fn.slice(0, 3000)), "a match must refuse loudly");
+  });
+
+  test("the single-question guard is a thin wrapper, so the rule lives in one place", () => {
+    // Two copies of this logic would drift, and the drift would be silent -
+    // one door quietly stops matching the other four.
+    const single = containment.slice(containment.indexOf("export async function assertNotInLiveExam"));
+    const body = single.slice(0, single.indexOf("\nexport ") > 0 ? single.indexOf("\nexport ") : 800);
+    assert.ok(body.includes("assertNoneInLiveExam"), "assertNotInLiveExam should delegate to the batch form");
   });
 });

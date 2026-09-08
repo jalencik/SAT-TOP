@@ -62,11 +62,41 @@ import { isExamLive, type ModuleTiming } from "@/lib/mock-liveness";
 // the attempt is abandoned by any honest reading, reconcile() will time it
 // out the moment they do return, and their practice must work again.
 
+// THE SINGLE-QUESTION FORM, kept because four of the five call sites open or
+// answer exactly one question. It is a thin wrapper on purpose: two copies of
+// this rule would drift, and the drift would be silent - one door quietly
+// stops matching the others while every test still passes.
 export async function assertNotInLiveExam(
   supabase: ReturnType<typeof createServerSupabaseClient>,
   userId: string,
   questionId: string
 ): Promise<void> {
+  return assertNoneInLiveExam(supabase, userId, [questionId]);
+}
+
+// THE BATCH FORM.
+//
+// getSessionAnsweredResults takes an ARRAY of bank question ids from the caller
+// and reports, for each, whether this student answered it correctly. It was the
+// one door of the six that had no guard at all.
+//
+// Why that is an answer key: mock questions are drawn from public.questions, so
+// a question in a student's live mock can be one they practised weeks ago.
+// Mid-sitting they can ask this action about it and be told "you got this one
+// right" - and anyone who remembers what they answered then has the answer now,
+// without the exam screen ever sending correct_answer. Being a server action,
+// "the practice UI would never request those ids" is not a defence; the
+// endpoint takes whatever ids it is given.
+//
+// Batched rather than the single form in a loop: a practice sitting is up to 50
+// questions and each single call costs three round trips, so a loop would be
+// 150 queries on a screen a student is waiting for.
+export async function assertNoneInLiveExam(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string,
+  questionIds: string[]
+): Promise<void> {
+  if (questionIds.length === 0) return;
   const { data: sessions, error } = await supabase
     .from("mock_sessions")
     .select("id, mock_id")
@@ -116,7 +146,7 @@ export async function assertNotInLiveExam(
   const { data: match, error: matchError } = await supabase
     .from("mock_questions")
     .select("question_id")
-    .eq("question_id", questionId)
+    .in("question_id", questionIds)
     .in(
       "mock_module_id",
       modules.map((m) => m.id as string)
@@ -124,6 +154,8 @@ export async function assertNotInLiveExam(
     .limit(1);
   if (matchError) throw matchError;
   if (match && match.length > 0) {
+    // One message for one or many: naming WHICH id collided would itself tell a
+    // student which of the questions they asked about is on their live exam.
     throw new Error("This question is part of a mock exam you have in progress.");
   }
 }
