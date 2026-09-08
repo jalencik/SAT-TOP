@@ -159,6 +159,30 @@ function cspHeaders() {
 }
 
 const nextConfig: NextConfig = {
+  // WHICH COMMIT IS LIVE, ON EVERY PAGE - not just the prerendered ones.
+  //
+  // layout.tsx stamps `process.env.COMMIT_REF` into a meta tag so the owner can
+  // tell whether a push actually deployed. COMMIT_REF is a BUILD-time variable
+  // Netlify sets for the build command, and nothing sets it in the deployed
+  // function's runtime environment. So a page prerendered at build time baked
+  // the real SHA in, and every dynamically rendered page evaluated the same
+  // expression at REQUEST time, found nothing, and fell back to "dev".
+  //
+  // Measured on production, all on the same deploy:
+  //   /terms    95bbf09      (static)
+  //   /privacy  95bbf09      (static)
+  //   /         dev          (revalidate = 300)
+  //   /sign-in  dev
+  //   /courses  dev
+  //
+  // That inverts the runbook: the pages most likely to be checked first are
+  // exactly the ones that cannot answer. Next's `env` key is a build-time
+  // substitution - the value is compiled into the bundle rather than read from
+  // the environment at runtime - so the SHA now travels with the code and
+  // every page reports the same thing.
+  env: {
+    COMMIT_REF: process.env.COMMIT_REF ?? "",
+  },
   experimental: {
     cpus: buildWorkers,
   },

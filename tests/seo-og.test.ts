@@ -149,3 +149,35 @@ describe("the tab icon is the SAT TOP mountain, not the scaffold", () => {
     }
   });
 });
+
+// THE BUILD STAMP HAS TO ANSWER ON EVERY PAGE, NOT ONLY PRERENDERED ONES.
+//
+// layout.tsx stamps process.env.COMMIT_REF into a meta tag so the owner can
+// tell whether a push actually deployed - it is the only such signal, and
+// Netlify puts no build identifier in its response headers.
+//
+// COMMIT_REF is a BUILD-time variable. Nothing sets it in the deployed
+// function's runtime environment, so a prerendered page baked the real SHA in
+// while every dynamically rendered page evaluated the same expression at
+// REQUEST time, found nothing, and fell back to "dev". Measured on production,
+// all on one deploy: /terms and /privacy carried 95bbf09; /, /sign-in and
+// /courses carried "dev".
+//
+// That inverts the runbook - the pages checked first are the ones that cannot
+// answer. Next's `env` key is a build-time substitution, so the value is
+// compiled into the bundle and travels with the code.
+describe("the deploy marker survives dynamic rendering", () => {
+  test("COMMIT_REF is baked in at build time, not read at request time", () => {
+    const config = readFileSync(path.join(ROOT, "next.config.ts"), "utf8");
+    assert.match(
+      config,
+      /env:\s*\{[^}]*COMMIT_REF:/,
+      "without next.config's env substitution, every dynamic page reports 'dev'",
+    );
+  });
+
+  test("the layout still stamps it, and still has a fallback", () => {
+    const layout = readFileSync(path.join(ROOT, "src/app/layout.tsx"), "utf8");
+    assert.match(layout, /"sat-top-build": process\.env\.COMMIT_REF\?\.slice\(0, 7\) \?\? "dev"/);
+  });
+});
