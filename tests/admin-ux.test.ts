@@ -279,3 +279,57 @@ describe("the confirmation fits on a phone, including its cancel button", () => 
     assert.equal((confirmDelete.match(/min-h-11/g) ?? []).length, 2);
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE BUG REPORTS SCREEN IS HOW THE OWNER FINDS OUT ANYTHING IS WRONG.
+//
+// He cannot read code and cannot debug. This screen, and the email Resend
+// sends alongside it, are his entire diagnostic surface - so a report that
+// silently fails to appear on it is not a cosmetic problem, it is the failure
+// of the one channel students have for telling him the site is broken.
+//
+// listBugReports selected with no .range(). PostgREST caps an unbounded select
+// at 1000 rows and reports no error at all, so the 1001st report onwards
+// simply would not exist as far as the screen is concerned. Ordered
+// created_at DESC the rows dropped are the OLDEST, which is the direction that
+// hides an unresolved report rather than a new one - and the admin dashboard
+// counts these rows too, so the count would agree with the truncated list and
+// nothing on either screen would look wrong.
+//
+// The same select also fans out to profiles to put a name against each report,
+// and that read was unbounded in the same way.
+
+describe("every bug report a student files reaches the owner's screen", () => {
+  const admin = read("src/lib/admin.ts");
+  const listing = admin.slice(
+    admin.indexOf("export async function listBugReports"),
+    admin.indexOf("export", admin.indexOf("export async function listBugReports") + 10)
+  );
+
+  test("the reports themselves are paged", () => {
+    assert.ok(listing.length > 0, "listBugReports not found");
+    assert.ok(listing.includes("fetchAllRows"), "bug_reports select must page");
+    assert.ok(listing.includes(".range(from, to)"), "bug_reports select must use .range");
+  });
+
+  test("the reporter lookup is paged too", () => {
+    // One page of reports can name more than 1000 distinct students only in
+    // theory, but this read is capped by the same rule and failing it would
+    // blank the reporter's name rather than the report - which reads on screen
+    // as a report from nobody.
+    const profiles = listing.slice(listing.indexOf('from("profiles")'));
+    assert.ok(profiles.length > 0, "profiles lookup not found");
+    assert.ok(profiles.includes(".range(from, to)"), "profiles lookup must page");
+  });
+
+  test("paging is ordered by something unique, so no page repeats or skips a row", () => {
+    // .range() pages a SORT, not a snapshot. Ordering only by created_at
+    // leaves rows created in the same millisecond in an undefined order
+    // between one page request and the next, so a row can appear twice or
+    // never. The primary key breaks every tie.
+    assert.ok(
+      /order\("created_at",\s*\{\s*ascending:\s*false\s*\}\)[\s\S]{0,120}order\("id"/.test(listing),
+      "created_at ordering needs a unique tiebreak"
+    );
+  });
+});

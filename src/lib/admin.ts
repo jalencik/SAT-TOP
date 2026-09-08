@@ -6,6 +6,7 @@ import { requireStaffAdmin } from "@/lib/require-admin";
 import { requireRole } from "@/lib/require-role";
 import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { isAdminLevel, type Role } from "@/lib/roles";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 // The same set requireStaffAdmin() allows. Spelled out here because
 // updateAccountDetails needs the caller's ROLE, not just their id, and
@@ -256,19 +257,52 @@ export type AdminBugReport = {
 export async function listBugReports(): Promise<AdminBugReport[]> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
-  const { data: reports, error } = await supabase
-    .from("bug_reports")
-    .select("id, user_id, description, urgency, attachment_url, status, created_at")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
+  // PAGED, because this screen is the owner's entire diagnostic surface.
+  //
+  // PostgREST caps an unbounded select at 1000 rows and reports no error, so
+  // the 1001st report onwards simply would not exist as far as this screen is
+  // concerned. Ordered created_at DESC the rows lost are the OLDEST - the
+  // direction that hides an unresolved report rather than a fresh one - and
+  // the admin dashboard counts the same rows, so the count would agree with
+  // the truncated list and nothing anywhere would look wrong.
+  //
+  // The id tiebreak is load-bearing, not decoration: .range() pages a SORT,
+  // not a snapshot, so two reports created in the same millisecond have an
+  // undefined order between one page request and the next, and a row can come
+  // back twice or never. The primary key breaks every tie.
+  type ReportRow = {
+    id: string;
+    user_id: string;
+    description: string;
+    urgency: BugReportUrgency;
+    attachment_url: string | null;
+    status: BugReportStatus;
+    created_at: string;
+  };
+  const reports = await fetchAllRows<ReportRow>((from, to) =>
+    supabase
+      .from("bug_reports")
+      .select("id, user_id, description, urgency, attachment_url, status, created_at")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to)
+  );
 
-  const userIds = [...new Set((reports ?? []).map((r) => r.user_id as string))];
-  const { data: profiles, error: pErr } =
+  const userIds = [...new Set(reports.map((r) => r.user_id))];
+  // Same cap, same silence. Losing rows here would blank the reporter's name
+  // rather than the report, which reads on screen as a report from nobody.
+  const profiles =
     userIds.length > 0
-      ? await supabase.from("profiles").select("id, email, name").in("id", userIds)
-      : { data: [] as { id: string; email: string; name: string | null }[], error: null };
-  if (pErr) throw pErr;
-  const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
+      ? await fetchAllRows<{ id: string; email: string; name: string | null }>((from, to) =>
+          supabase
+            .from("profiles")
+            .select("id, email, name")
+            .in("id", userIds)
+            .order("id")
+            .range(from, to)
+        )
+      : [];
+  const byId = new Map(profiles.map((p) => [p.id, p]));
 
   // Attachments live in a private bucket, so what is stored is an object key,
   // not a URL. Admins get a link that expires; a screenshot of a student's
@@ -276,8 +310,8 @@ export async function listBugReports(): Promise<AdminBugReport[]> {
   // the bucket was locked down still hold a full URL - those are passed
   // through unchanged so old reports keep working.
   const signedByPath = new Map<string, string>();
-  const keys = (reports ?? [])
-    .map((r) => r.attachment_url as string | null)
+  const keys = reports
+    .map((r) => r.attachment_url)
     .filter((v): v is string => !!v && !v.startsWith("http"));
   if (keys.length > 0) {
     const { data: signed } = await supabase.storage
@@ -288,9 +322,9 @@ export async function listBugReports(): Promise<AdminBugReport[]> {
     }
   }
 
-  return (reports ?? []).map((r) => {
-    const reporter = byId.get(r.user_id as string);
-    const stored = r.attachment_url as string | null;
+  return reports.map((r) => {
+    const reporter = byId.get(r.user_id);
+    const stored = r.attachment_url;
     return {
       id: r.id,
       reporterEmail: reporter?.email ?? "unknown",
