@@ -6,6 +6,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
 import { requireRole } from "@/lib/require-role";
 import { mentorSubject, ROLE_LABELS } from "@/lib/roles";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import type { PastPaperChoice } from "@/lib/past-papers";
 
 // Staff write path for past papers (Developer, Owner, Math Mentor, English
@@ -108,15 +109,48 @@ export async function listPastPapersAdmin(): Promise<AdminPastPaper[]> {
   if (sectionError) throw sectionError;
 
   const sectionIds = (sections ?? []).map((s) => s.id);
-  const { data: questions, error: questionError } =
+  // PAGED, before it needs to be.
+  //
+  // This reads the whole past-paper corpus at once - every section's questions
+  // in one query - and PostgREST caps an unbounded select at 1000 rows without
+  // reporting anything. Measured on 2026-09-08 the table held 424 rows
+  // (npm run verify-past-papers), so it is 576 short of the cap and is not
+  // truncating today.
+  //
+  // It is paged anyway because of what the trigger would be and what the
+  // failure would look like. The trigger is the owner importing more papers,
+  // which is exactly what he is supposed to do. The failure is silent, and
+  // because the query orders by position across EVERY section at once, the
+  // rows a cap would drop are the high-numbered questions of every paper -
+  // so each one would appear to simply end early, on the screen he would be
+  // using to check that the import had worked.
+  type AdminQuestionRow = {
+    id: string;
+    section_id: string;
+    position: number;
+    stem_html: string;
+    // The shapes AdminPastPaperQuestion consumes, stated rather than inferred.
+    // Typing the paged read surfaced that rationale_html was reaching a
+    // non-nullable field; the column is NOT NULL in the schema, so the
+    // narrowing is the honest declaration, not a cast that hides a null.
+    choices: PastPaperChoice[] | null;
+    correct_answer: string;
+    rationale_html: string;
+  };
+  const questions =
     sectionIds.length > 0
-      ? await supabase
-          .from("past_paper_questions")
-          .select("id, section_id, position, stem_html, choices, correct_answer, rationale_html")
-          .in("section_id", sectionIds)
-          .order("position", { ascending: true })
-      : { data: [], error: null };
-  if (questionError) throw questionError;
+      ? await fetchAllRows<AdminQuestionRow>((from, to) =>
+          supabase
+            .from("past_paper_questions")
+            .select("id, section_id, position, stem_html, choices, correct_answer, rationale_html")
+            .in("section_id", sectionIds)
+            .order("position", { ascending: true })
+            // position repeats across sections, so it cannot order a paged
+            // read on its own - the same row could come back twice or never.
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
+      : [];
 
   const questionsBySection = new Map<string, AdminPastPaperQuestion[]>();
   for (const q of questions ?? []) {

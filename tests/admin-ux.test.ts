@@ -322,6 +322,22 @@ describe("every bug report a student files reaches the owner's screen", () => {
     assert.ok(profiles.includes(".range(from, to)"), "profiles lookup must page");
   });
 
+  // MEASURED, not assumed: on 2026-09-08 past_paper_questions held 424 rows
+  // (npm run verify-past-papers), so this read is 576 rows short of the cap
+  // and is NOT truncating today. It is paged anyway because the failure mode
+  // is silent and the trigger is the owner doing exactly what he is supposed
+  // to do - importing more papers. Worse, the query orders by position across
+  // EVERY section at once, so the rows a cap would drop are the high-numbered
+  // questions of every paper: each one would appear to simply end early, on
+  // the screen he would use to check that an import had worked.
+  test("the past-paper admin listing is paged before it needs to be", () => {
+    const papers = read("src/lib/past-papers-admin.ts");
+    const listing = papers.slice(papers.indexOf("export async function listPastPapersAdmin"));
+    const fn = listing.slice(0, listing.indexOf("export ", 40));
+    assert.ok(fn.includes("fetchAllRows"), "past_paper_questions must page");
+    assert.ok(fn.includes(".range(from, to)"), "past_paper_questions must use .range");
+  });
+
   test("paging is ordered by something unique, so no page repeats or skips a row", () => {
     // .range() pages a SORT, not a snapshot. Ordering only by created_at
     // leaves rows created in the same millisecond in an undefined order
