@@ -330,3 +330,24 @@ describe("a grid-in typed in the question bank is not lost on the way out", () =
     assert.equal(direct.length, 1, "only the multiple-choice pick may submit directly");
   });
 });
+
+describe("the bookmark star cannot lie about what was saved", () => {
+  const screen = readFileSync(
+    path.join(ROOT, "src/components/practice/QuestionScreen.tsx"),
+    "utf8",
+  );
+
+  test("a failed bookmark write rolls back and reports", () => {
+    // It was a bare await behind `void toggleBookmark()`, so a dropped request
+    // left the star filled while /app/saved had nothing - no message, no
+    // revert, no retry. Every other write on this screen already catches,
+    // rolls back and calls setSaveFailure; this one did not, and setSaved
+    // throws on error, so the failure was there to be caught.
+    const fn = screen.slice(screen.indexOf("async function toggleBookmark"));
+    const body = fn.slice(0, fn.indexOf("\n  }\n") + 4);
+    assert.match(body, /try \{/, "the writes are still unguarded");
+    assert.match(body, /catch \{/);
+    assert.match(body, /setSaveFailure\(/, "a silent failure is the bug");
+    assert.match(body, /saved: !next/, "the optimistic star must be rolled back");
+  });
+});

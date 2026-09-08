@@ -794,3 +794,33 @@ describe("re-opening a question you got wrong lets you actually fix it", () => {
     assert.match(screen, /question\.questionType === "spr" \? sprValue/);
   });
 });
+
+describe("a question that will never load is not a dead end", () => {
+  const screen = read("src/components/practice/QuestionScreen.tsx");
+
+  test("the failure screen offers a way forward, not only a retry", () => {
+    // "Try again" re-calls the same server action, so anything failing
+    // DETERMINISTICALLY strands the student. One such cause is ordinary:
+    // assertNotInLiveExam throws for a question belonging to a mock they have
+    // in progress, and Next strips a thrown server-action message in
+    // production, so the client cannot tell that apart from a dropped
+    // request. A mock stays live up to 24h after being abandoned
+    // (ABANDONED_AFTER_MS), and exam-containment measured 441 of 3,287
+    // questions locked that way - about one in eight.
+    const block = screen.slice(screen.indexOf("This question did not load"));
+    const frame = block.slice(0, 2600);
+    assert.match(frame, /Skip to the next question/);
+    assert.match(frame, /goTo\(index \+ 1\)/);
+    // Only when there IS a next question.
+    assert.match(frame, /index < questionIds\.length - 1 &&/);
+  });
+
+  test("the message no longer blames the connection alone", () => {
+    const block = screen.slice(screen.indexOf("This question did not load"));
+    assert.match(
+      block.slice(0, 700),
+      /mock exam you have in progress/,
+      "the second cause is common enough that naming it saves a support message",
+    );
+  });
+});

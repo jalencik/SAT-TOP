@@ -1153,7 +1153,19 @@ export function QuestionScreen({
     setMarkedMap((prev) => ({ ...prev, [question.id]: next }));
     // Saved the moment it is given, never on unmount (CLAUDE.md #5).
     bundleCache.current.delete(question.id);
-    await Promise.all([setMarkedForReview(question.id, next), setSaved(question.id, next)]);
+    try {
+      await Promise.all([setMarkedForReview(question.id, next), setSaved(question.id, next)]);
+    } catch {
+      // ROLLED BACK AND SAID OUT LOUD, the same as every other write on this
+      // screen. This used to be a bare await behind `void toggleBookmark()`,
+      // so on a dropped request the star filled in, the student moved on
+      // believing the question was bookmarked, and it was not in /app/saved -
+      // no message, no revert, no retry. setSaved throws on error, so the
+      // failure was there to be caught; nothing was catching it.
+      setAttempt((prev) => (prev ? { ...prev, markedForReview: !next, saved: !next } : prev));
+      setMarkedMap((prev) => ({ ...prev, [question.id]: !next }));
+      setSaveFailure({ questionId: question.id, number: index + 1 });
+    }
   }
 
   function toggleEliminate(label: string) {
@@ -1283,8 +1295,10 @@ export function QuestionScreen({
           <div className="max-w-sm">
             <p className="text-text">This question did not load</p>
             <p className="mt-2 text-sm text-text-2">
-              Check your connection and try again. Every answer you have already
-              given is saved - none of them are lost.
+              This is usually the connection. It can also happen if the question
+              belongs to a mock exam you have in progress - that one is held
+              back until the mock is finished. Every answer you have already
+              given is saved; none of them are lost.
             </p>
           </div>
           {/* Column-first: two 44px targets side by side on a 375px phone
@@ -1297,6 +1311,27 @@ export function QuestionScreen({
             >
               Try again
             </button>
+            {/* NEVER A DEAD END. Try again re-calls the same action, so
+                anything that fails DETERMINISTICALLY leaves the student stuck
+                on this screen with no way forward - and one such cause is
+                ordinary: a question held back because it belongs to a mock
+                they have in progress. That guard is right, but it throws, and
+                Next strips a thrown server-action message in production, so
+                the client cannot tell it apart from a dropped request. A mock
+                stays live for up to 24 hours after it is abandoned, and
+                exam-containment's own note measures 441 of 3,287 questions
+                locked that way - so this is roughly one question in eight for
+                a student who started a mock and walked away.
+                Moving on costs nothing and works whatever the cause. */}
+            {index < questionIds.length - 1 && (
+              <button
+                type="button"
+                onClick={() => goTo(index + 1)}
+                className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm font-medium text-text-2 hover:border-input-border hover:text-text"
+              >
+                Skip to the next question
+              </button>
+            )}
             {/* A second, harder escape, and not redundant with Try again. When
                 the cause is a deploy landing while this page was open, the
                 server action id compiled into the loaded bundle no longer
