@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { parseStoredEstimate, type ScoreEstimate } from "../src/lib/score-estimate";
+import { parseStoredEstimate, shouldBankEstimate, type ScoreEstimate } from "../src/lib/score-estimate";
 
 const ROOT_DIR = path.resolve(__dirname, "..");
 
@@ -120,6 +120,76 @@ describe("the results screen prefers the banked score over a fresh one", () => {
     assert.ok(
       /\.is\("score_estimate",\s*null\)/.test(source),
       "the persist write must be guarded so the first banked score wins"
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A DEGRADED SCORE MAY BE SHOWN. IT MAY NOT BE BANKED.
+//
+// readScoreInputs calls the question_item_stats RPC for calibration and then
+// ignores statRows.error entirely. On any failure the stats Map is empty and
+// estimateScore falls back to each question's published difficulty LABEL.
+//
+// That was the right trade while the score was recomputed on every view: a
+// hiccup made today's number less precise, and tomorrow's view corrected it.
+// Banking changed the stakes completely. The same hiccup now freezes the
+// degraded number permanently, on the one screen a student plans their year
+// around, with no re-score tool anywhere in the app and nothing on screen
+// admitting it happened.
+//
+// So the two decisions are separated. SHOWING a score is unconditional - a
+// student who finished a 2h14m exam is never told "no score, come back later".
+// BANKING it requires the calibration input to have actually arrived.
+//
+// The failure is self-healing: nothing is banked, so the next view recomputes,
+// and the first view with a healthy stats read is the one that sticks.
+
+describe("what may be banked, and what may only be shown", () => {
+  const ESTIMATE: ScoreEstimate = {
+    rw: { section: "rw", raw: 33, rawMax: 54, low: 540, high: 560, mid: 550, ability: 0.62 },
+    math: { section: "math", raw: 27, rawMax: 44, low: 500, high: 530, mid: 510, ability: 0.14 },
+    totalLow: 1040,
+    totalHigh: 1090,
+    totalMid: 1060,
+    calibratedItems: 3,
+    totalItems: 98,
+  };
+
+  test("a healthy estimate is banked", () => {
+    assert.equal(shouldBankEstimate(ESTIMATE, true), true);
+  });
+
+  test("an estimate computed without calibration is NOT banked", () => {
+    // The student still sees it - that is the caller's job, not this
+    // function's. This only refuses to make it permanent.
+    assert.equal(shouldBankEstimate(ESTIMATE, false), false);
+  });
+
+  test("nothing is banked when there is no estimate", () => {
+    // estimateScore returns null when it refuses to guess. Banking a refusal
+    // would freeze the refusal in place.
+    assert.equal(shouldBankEstimate(null, true), false);
+    assert.equal(shouldBankEstimate(null, false), false);
+  });
+});
+
+describe("the stats read is checked before its result is trusted", () => {
+  const source = readFileSync(path.join(ROOT_DIR, "src/lib/mock-session.ts"), "utf8");
+
+  test("question_item_stats errors are inspected, not discarded", () => {
+    // The bug was `(statRows.data ?? [])` with statRows.error never read, so a
+    // failed RPC was indistinguishable from "no question has five attempts yet".
+    assert.ok(
+      source.includes("statRows.error"),
+      "the stats RPC error must be inspected before the estimate is banked"
+    );
+  });
+
+  test("banking goes through shouldBankEstimate rather than a bare null check", () => {
+    assert.ok(
+      source.includes("shouldBankEstimate"),
+      "resolveScoreEstimate must ask whether this estimate is bankable"
     );
   });
 });

@@ -10,6 +10,7 @@ import { pickLastFinished } from "@/lib/mock-history";
 import {
   estimateScore,
   parseStoredEstimate,
+  shouldBankEstimate,
   type Difficulty,
   type ItemResponse,
   type ItemStat,
@@ -685,22 +686,34 @@ async function resolveScoreEstimate(
   const banked = await readBankedEstimate(supabase, sessionId, userId);
   if (banked) return banked;
 
-  const computed = await readScoreInputs(supabase, sessionId, sessionModules, finished);
-  // estimateScore returns null when it refuses to guess (a section with no
-  // items). Banking that would freeze the refusal in place, so it is not
-  // banked - the next view is free to succeed.
-  if (computed) await bankEstimate(supabase, sessionId, userId, computed);
-  return computed;
+  const { estimate, calibrationHealthy } = await readScoreInputs(supabase, sessionId, sessionModules, finished);
+  // Shown either way; banked only when it is solid enough to be permanent.
+  // shouldBankEstimate refuses a null estimate (estimateScore declining to
+  // guess) and refuses one computed without calibration. Both refusals are
+  // self-healing: nothing is written, so the next view recomputes.
+  if (shouldBankEstimate(estimate, calibrationHealthy) && estimate) {
+    await bankEstimate(supabase, sessionId, userId, estimate);
+  }
+  return estimate;
 }
+
+type ComputedScore = {
+  estimate: ScoreEstimate | null;
+  // Did the calibration input actually arrive? An estimate computed WITHOUT it
+  // is still shown - it is the same label-only fallback estimateScore was
+  // designed around - but it must not be banked, because banking makes it
+  // permanent. See shouldBankEstimate.
+  calibrationHealthy: boolean;
+};
 
 async function readScoreInputs(
   supabase: Supa,
   sessionId: string,
   sessionModules: SessionModuleRow[],
   finished: FinishedModule[]
-): Promise<ScoreEstimate | null> {
+): Promise<ComputedScore> {
   const submittedModuleIds = sessionModules.filter((m) => m.submitted_at !== null).map((m) => m.mock_module_id);
-  if (submittedModuleIds.length === 0) return null;
+  if (submittedModuleIds.length === 0) return { estimate: null, calibrationHealthy: false };
 
   // A VIOLATION-ENDED MODULE SCORED 0, AND THE ESTIMATE HAS TO SAY SO TOO.
   //
@@ -728,7 +741,7 @@ async function readScoreInputs(
       .range(from, to)
   );
   const questionIds = [...new Set(questionRows.map((r) => r.question_id))];
-  if (questionIds.length === 0) return null;
+  if (questionIds.length === 0) return { estimate: null, calibrationHealthy: false };
   const voidedQuestions = new Set(
     questionRows.filter((r) => voidedModuleIds.has(r.mock_module_id)).map((r) => r.question_id)
   );
@@ -782,10 +795,20 @@ async function readScoreInputs(
   // on labels alone, so losing calibration makes it less precise and nothing
   // worse - far better than showing a student no score because an optional
   // aggregate query fell over.
+  //
+  // BUT IT IS NOW ALSO A REASON NOT TO BANK. That trade was written when this
+  // score was recomputed on every view, so a hiccup cost precision for one
+  // render and the next view corrected it. Banking made the same hiccup
+  // permanent: a label-only estimate frozen forever on the one screen a
+  // student plans their year around, with no re-score tool in the app and
+  // nothing on screen admitting it. statRows.error used to be discarded
+  // entirely, which made a failed RPC indistinguishable from the perfectly
+  // normal "no question here has five attempts yet".
+  const calibrationHealthy = !statRows.error;
   const rows = (statRows.data ?? []) as { question_id: string; attempts: number; correct: number }[];
   for (const row of rows) stats.set(row.question_id, { attempts: row.attempts, correct: row.correct });
 
-  return estimateScore(finished, responses, stats);
+  return { estimate: estimateScore(finished, responses, stats), calibrationHealthy };
 }
 
 // THE CLOCK ONLY - what the once-a-minute drift poll actually needs.

@@ -592,3 +592,32 @@ export function parseStoredEstimate(value: unknown): ScoreEstimate | null {
     totalItems: v.totalItems as number,
   };
 }
+
+// MAY THIS ESTIMATE BE MADE PERMANENT?
+//
+// Showing a score and banking one are different decisions and this separates
+// them. A student who has just finished a 2h14m exam is never told "no score,
+// come back later" - that judgement belongs to the caller, and it always shows
+// whatever it computed. This answers only the narrower question of whether the
+// number is solid enough to freeze forever.
+//
+// It is not, if the calibration input never arrived. estimateScore falls back
+// to each question's published difficulty LABEL when question_item_stats
+// returns nothing, and that fallback is fine as a temporary answer - it was
+// designed as one. It is not fine as a permanent one: a transient RPC failure
+// during a database hiccup would otherwise freeze a materially different score
+// on the one screen a student plans their year around, with no re-score tool
+// anywhere in the app and nothing on screen admitting it happened.
+//
+// Refusing to bank is self-healing. Nothing is written, so the next view
+// recomputes, and the first view whose stats read actually succeeded is the
+// one that sticks.
+export function shouldBankEstimate(
+  estimate: ScoreEstimate | null,
+  calibrationHealthy: boolean
+): boolean {
+  // A null estimate is estimateScore declining to guess. Banking a refusal
+  // would freeze the refusal in place.
+  if (!estimate) return false;
+  return calibrationHealthy;
+}
