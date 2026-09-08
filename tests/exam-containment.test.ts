@@ -260,8 +260,12 @@ describe("the answered-results action is guarded too", () => {
   test("getSessionAnsweredResults calls the containment guard", () => {
     const fn = practice.slice(practice.indexOf("export async function getSessionAnsweredResults"));
     const body = fn.slice(0, fn.indexOf("\nexport ") > 0 ? fn.indexOf("\nexport ") : 2000);
+    // Either shape satisfies this - what matters is that the rule is applied.
+    // Which shape is right is pinned by the "reports what it can" suite below:
+    // for a batch it must FILTER, because throwing takes the practice page
+    // down over a single overlapping question.
     assert.ok(
-      /assertNoneInLiveExam|assertNotInLiveExam/.test(body),
+      /liveExamQuestionIds|assertNoneInLiveExam/.test(body),
       "getSessionAnsweredResults must not report correctness for a live exam's questions"
     );
   });
@@ -269,7 +273,7 @@ describe("the answered-results action is guarded too", () => {
   test("it guards the whole batch in one call, not one question at a time", () => {
     const fn = practice.slice(practice.indexOf("export async function getSessionAnsweredResults"));
     const body = fn.slice(0, fn.indexOf("\nexport ") > 0 ? fn.indexOf("\nexport ") : 2000);
-    assert.ok(body.includes("assertNoneInLiveExam"), "use the batch guard");
+    assert.ok(body.includes("liveExamQuestionIds"), "use the batch form");
     // A loop here would be 150 round trips on a screen a student is waiting on.
     assert.ok(
       !/for\s*\([^)]*\)\s*\{[^}]*assertNot/.test(body) && !/\.map\([^)]*assertNot/.test(body),
@@ -289,5 +293,66 @@ describe("the answered-results action is guarded too", () => {
     const single = containment.slice(containment.indexOf("export async function assertNotInLiveExam"));
     const body = single.slice(0, single.indexOf("\nexport ") > 0 ? single.indexOf("\nexport ") : 800);
     assert.ok(body.includes("assertNoneInLiveExam"), "assertNotInLiveExam should delegate to the batch form");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// CONTAINMENT MUST NOT COST A STUDENT THEIR WHOLE PRACTICE SCREEN.
+//
+// The first version of the sixth-door guard called assertNoneInLiveExam, which
+// THROWS. getSessionAnsweredResults is awaited during the render of
+// /app/question-bank/[section]/practice (page.tsx), with the WHOLE session's
+// question ids - so one overlapping question took the entire page down to the
+// "This page did not load" screen.
+//
+// Measured on the live database on 2026-09-08, reproducing it exactly:
+//
+//     practice session   25 questions
+//     live mock         147 questions
+//     overlap             1 question      -> page dead
+//
+// With 147 of 3,287 bank questions locked and sessions of 25, most sessions a
+// student opens while mid-mock contain at least one. This turned a guard about
+// answer disclosure into a general practice outage, which is precisely the
+// failure mode mock-liveness.ts was written to end: its own note records 441
+// questions locked for a month and a load-failure screen blaming the student's
+// connection.
+//
+// Throwing is right for the single-question doors - a student who opens a
+// question that IS on their live exam should be refused. It is wrong for a
+// batch, where the honest answer is "here is everything except the questions I
+// may not talk about".
+
+describe("a batch read reports what it can, and withholds only what it must", () => {
+  test("the batch guard returns the blocked ids rather than only throwing", () => {
+    assert.ok(
+      containment.includes("export async function liveExamQuestionIds"),
+      "there must be a form that reports WHICH ids are blocked"
+    );
+  });
+
+  test("getSessionAnsweredResults filters instead of throwing", () => {
+    const fn = practice.slice(practice.indexOf("export async function getSessionAnsweredResults"));
+    const body = fn.slice(0, fn.indexOf("\nexport ") > 0 ? fn.indexOf("\nexport ") : 2500);
+    assert.ok(body.includes("liveExamQuestionIds"), "it must ask which ids are blocked");
+    assert.ok(
+      !body.includes("assertNoneInLiveExam"),
+      "it must NOT throw - one overlapping question would take the practice page down"
+    );
+  });
+
+  test("the blocked questions are actually removed from what it returns", () => {
+    const fn = practice.slice(practice.indexOf("export async function getSessionAnsweredResults"));
+    const body = fn.slice(0, fn.indexOf("\nexport ") > 0 ? fn.indexOf("\nexport ") : 2500);
+    // Withholding is the whole point: a filtered id must never reach the
+    // result, or the page is fine and the containment is gone.
+    assert.ok(/\.has\(/.test(body), "the blocked set must be consulted per question");
+  });
+
+  test("the single-question guard still throws", () => {
+    // Refusing outright is correct there: the student asked for exactly the
+    // question they are sitting.
+    const single = containment.slice(containment.indexOf("export async function assertNoneInLiveExam"));
+    assert.ok(/throw new Error/.test(single.slice(0, 2000)));
   });
 });

@@ -96,7 +96,41 @@ export async function assertNoneInLiveExam(
   userId: string,
   questionIds: string[]
 ): Promise<void> {
-  if (questionIds.length === 0) return;
+  const blocked = await liveExamQuestionIds(supabase, userId, questionIds);
+  if (blocked.size > 0) {
+    // One message however many collided: naming WHICH id would itself tell a
+    // student which of the questions they asked about is on their live exam.
+    throw new Error("This question is part of a mock exam you have in progress.");
+  }
+}
+
+// WHICH of these questions may not be talked about - the same rule, reported
+// instead of thrown.
+//
+// THROWING WAS RIGHT FOR ONE QUESTION AND WRONG FOR A BATCH, and getting that
+// wrong took the practice screen down. getSessionAnsweredResults is awaited
+// during the render of /app/question-bank/[section]/practice with the whole
+// session's ids, so a guard that threw turned ONE overlapping question into the
+// "This page did not load" screen for the entire sitting. Measured on the live
+// database on 2026-09-08: a 25-question practice session, a 147-question live
+// mock, ONE question in common, page dead. With 147 of 3,287 questions locked
+// and sessions of 25, most sessions a student opens mid-mock contain at least
+// one - so a guard about answer disclosure became a general practice outage.
+//
+// That is the exact failure mock-liveness.ts exists to prevent; its own note
+// records 441 questions locked for a month behind a load-failure screen that
+// blamed the student's connection.
+//
+// So a batch caller gets the set back and withholds only those. The student
+// keeps the other twenty-four questions, and the one question on their exam
+// tells them nothing.
+export async function liveExamQuestionIds(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string,
+  questionIds: string[]
+): Promise<Set<string>> {
+  const none = new Set<string>();
+  if (questionIds.length === 0) return none;
   const { data: sessions, error } = await supabase
     .from("mock_sessions")
     .select("id, mock_id")
@@ -104,7 +138,7 @@ export async function assertNoneInLiveExam(
     .eq("status", "in_progress");
   if (error) throw error;
   // Fast path: no exam underway, which is the normal case.
-  if (!sessions || sessions.length === 0) return;
+  if (!sessions || sessions.length === 0) return none;
 
   const { data: moduleRows, error: liveErr } = await supabase
     .from("mock_session_modules")
@@ -133,7 +167,7 @@ export async function assertNoneInLiveExam(
     .filter((s) => isExamLive(rowsBySession.get(s.id as string) ?? [], now))
     .map((s) => s.mock_id as string);
 
-  if (liveMockIds.length === 0) return;
+  if (liveMockIds.length === 0) return none;
 
   const mockIds = liveMockIds;
   const { data: modules, error: moduleError } = await supabase
@@ -141,8 +175,10 @@ export async function assertNoneInLiveExam(
     .select("id")
     .in("mock_id", mockIds);
   if (moduleError) throw moduleError;
-  if (!modules || modules.length === 0) return;
+  if (!modules || modules.length === 0) return none;
 
+  // No .limit(1) any more: the caller needs every collision, not proof that one
+  // exists. Bounded by the ids it was given, which is one practice sitting.
   const { data: match, error: matchError } = await supabase
     .from("mock_questions")
     .select("question_id")
@@ -150,12 +186,7 @@ export async function assertNoneInLiveExam(
     .in(
       "mock_module_id",
       modules.map((m) => m.id as string)
-    )
-    .limit(1);
+    );
   if (matchError) throw matchError;
-  if (match && match.length > 0) {
-    // One message for one or many: naming WHICH id collided would itself tell a
-    // student which of the questions they asked about is on their live exam.
-    throw new Error("This question is part of a mock exam you have in progress.");
-  }
+  return new Set((match ?? []).map((row) => row.question_id as string));
 }

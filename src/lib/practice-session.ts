@@ -8,7 +8,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { renderableHtml } from "@/lib/mathml";
 import type { Section } from "@/lib/practice";
-import { assertNoneInLiveExam, assertNotInLiveExam } from "@/lib/exam-containment";
+import { assertNotInLiveExam, liveExamQuestionIds } from "@/lib/exam-containment";
 
 export type Choice = { label: string; html: string };
 export type QuestionData = {
@@ -664,9 +664,16 @@ export async function getSessionAnsweredResults(
   // the exam screen ever sending correct_answer.
   //
   // It is a server action, so the ids are whatever the caller sends, not
-  // whatever the practice UI would ask for. The other five doors have been
-  // guarded since exam-containment.ts was written; this one was missed.
-  await assertNoneInLiveExam(supabase, userId, questionIds);
+  // whatever the practice UI would ask for.
+  //
+  // FILTERED, NOT REFUSED, and that distinction is the whole fix. This runs
+  // during the render of the practice page with the entire sitting's ids, so a
+  // guard that threw took the whole screen down over a single overlapping
+  // question - measured on the live database as a 25-question session sharing
+  // exactly ONE question with a 147-question live mock, and the student got
+  // "This page did not load" for all twenty-five. Withholding the one is the
+  // containment; refusing the other twenty-four was collateral damage.
+  const blocked = await liveExamQuestionIds(supabase, userId, questionIds);
 
   let attemptQuery = supabase
     .from("question_attempts")
@@ -701,7 +708,13 @@ export async function getSessionAnsweredResults(
   // skill labels are deferred until there is at least one answer to label, and
   // then asked for only for the questions actually answered rather than for all
   // 25 - a resumed run three questions in reads three ids, not twenty-five.
-  const answered = attempts.filter((a) => a.selected_choice !== null);
+  // The withholding happens HERE, before anything about these questions is
+  // read or returned. A question on the student's live exam is simply not in
+  // the summary: no correctness, no skill label, no row. The rest of the
+  // sitting is unaffected.
+  const answered = attempts.filter(
+    (a) => a.selected_choice !== null && !blocked.has(a.question_id as string)
+  );
   if (answered.length === 0) return [];
 
   const { data: questions, error: qErr } = await supabase
