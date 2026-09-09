@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listPastPaperSections, type PastPaperSectionKind } from "@/lib/past-papers";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
+import { MountainIcon } from "@/components/app/icons";
 import { PastPapersList } from "@/components/practice/PastPapersList";
 
 export const metadata = { title: "Past Papers" };
@@ -141,6 +142,59 @@ export default async function PastPapersPage({
             : "No Math past papers yet. Check back soon."
         }
       />
+
+      {/* DIGITAL SAT PAST PAPERS - PRESENT, EMPTY, AND HONEST ABOUT WHY.
+          The owner asked for this section. It has no questions in it and it is
+          not going to pretend otherwise.
+          The reason it is empty is not that the work has not been done. Every
+          paper above is a real sitting the College Board printed, sat by real
+          students, and afterwards released. The digital SAT is not released
+          that way: the tests live inside Bluebook, the College Board publishes
+          practice forms rather than the papers students actually sat, and there
+          is no equivalent archive to transcribe. So there is nothing legitimate
+          to put here yet, and the two things this section will NOT do are
+          invent questions and relabel the 2017-2020 papers above as digital -
+          they are a different exam, which is exactly what the yellow disclosure
+          at the top of this page exists to tell a student.
+          It says so on the screen rather than being left out, because a student
+          who has only ever sat the digital exam WILL wonder why every paper
+          here is from before they were in secondary school. Answering that is
+          worth more than a tidier page.
+          When a legitimate source exists this block is replaced by the same
+          card list the papers above use - the data shape, the runner, the
+          scoring and the admin import are all already built and section-kind
+          aware. Nothing here needs rewriting for that; it needs questions. */}
+      <section aria-labelledby="digital-past-papers" className="mt-8">
+        <div className="rounded-[2px] border border-divider bg-surface p-4">
+          <div className="flex items-center gap-1.5 text-text-3">
+            <MountainIcon className="h-4 w-4 shrink-0 text-yellow" aria-hidden="true" />
+            <span className="text-xs font-medium tracking-wide uppercase">Digital SAT</span>
+          </div>
+          <h2 id="digital-past-papers" className="font-heading mt-2 text-base text-text">
+            Digital past papers
+          </h2>
+          <p className="mt-2 text-sm text-text-2">
+            None yet, and not because we have not looked. The papers above were
+            printed, sat, and then released by the College Board. The digital
+            SAT is not released that way — it is taken inside Bluebook, and what
+            gets published is practice material rather than the forms students
+            actually sat.
+          </p>
+          <p className="mt-2 text-sm text-text-2">
+            We will not put the papers above in here and call them digital. They
+            are a different exam, which is what the note at the top of this page
+            is about. The moment there is a real digital paper to add, it will
+            appear here.
+          </p>
+          <p className="mt-3 text-sm text-text-3">
+            In the meantime the closest thing to a real digital sitting is a{" "}
+            <Link href="/app/mocks" className="text-blue underline underline-offset-2 hover:text-text">
+              full-length adaptive mock
+            </Link>
+            {" "}— same length, same two-module structure, same on-screen tools.
+          </p>
+        </div>
+      </section>
 
       <TrademarkNotice className="mt-6" />
     </div>

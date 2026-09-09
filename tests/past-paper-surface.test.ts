@@ -241,3 +241,55 @@ describe("the past-papers page does not overclaim its explanations", () => {
     assert.match(page, /Select C, detailed in the[\s\S]{0,60}fourth question/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE DIGITAL PAST PAPERS SECTION IS EMPTY, AND SAYS SO.
+//
+// The owner asked for it. There is nothing legitimate to put in it: the papers
+// on this page were printed, sat and then RELEASED by the College Board, and
+// the digital SAT is not released that way - it is taken inside Bluebook, and
+// what gets published is practice material rather than the forms students
+// actually sat.
+//
+// The two failure modes this guards are the two temptations: inventing digital
+// questions, and relabelling the 2017-2020 papers above as digital. The second
+// is the likelier one and would directly contradict the yellow disclosure at the
+// top of the same page, which exists to tell a student that those papers are a
+// DIFFERENT exam from the one they will sit.
+
+describe("the digital past papers section promises nothing it does not have", () => {
+  const page = read("src/app/app/past-papers/page.tsx");
+  const copy = page.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+
+  test("the section exists and is labelled", () => {
+    assert.match(copy, /Digital past papers/);
+    assert.match(copy, /aria-labelledby="digital-past-papers"/);
+  });
+
+  test("it does not claim any digital paper is available", () => {
+    const start = copy.indexOf("Digital SAT");
+    const block = copy.slice(start, copy.indexOf("TrademarkNotice", start));
+    assert.ok(
+      !/coming soon/i.test(block),
+      "a date nobody controls is a promise this cannot keep"
+    );
+    assert.match(block, /None yet/i, "the empty state must say plainly that there are none");
+  });
+
+  test("it explains WHY, because a student will otherwise wonder", () => {
+    // Every paper on this page predates the exam they are sitting. Leaving that
+    // unexplained is worse than a slightly longer page.
+    const block = copy.slice(copy.indexOf("Digital SAT"));
+    assert.match(block, /Bluebook/);
+  });
+
+  test("it refuses to relabel the paper sittings as digital", () => {
+    const block = copy.slice(copy.indexOf("Digital SAT"));
+    assert.match(block, /not put the papers above in here and call them digital/i);
+  });
+
+  test("the yellow disclosure it leans on is still on the page", () => {
+    // If that note ever goes, this section's explanation stops making sense.
+    assert.match(copy, /Paper SAT, 2017–2020 format/);
+  });
+});
