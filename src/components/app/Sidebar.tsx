@@ -152,7 +152,7 @@ export function Sidebar({
     <nav
       aria-label="Main"
       className={`hidden h-full shrink-0 flex-col border-r border-divider bg-surface transition-[width] duration-200 md:flex ${
-        collapsed ? "w-20" : "w-64"
+        collapsed ? "w-20" : "w-72"
       }`}
     >
       <Link
@@ -223,47 +223,54 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* THE FOOTER IS A COLUMN NOW, NOT ONE ROW, because a settings gear was
-          asked for beside the collapse chevron and three controls do not fit
-          on one line at either width. The arithmetic: expanded the rail is
-          256px with 232px between its sides, and the avatar plus its padding
-          takes 64px of that, so sharing a row left the name and role 120px. A
-          44px gear and its gap would have cut them to 72px - about eight
-          characters at this size, which truncates the owner's own name.
-          Collapsed the rail is 80px with 56px of content, and a 44px gear
-          beside a 44px chevron is 92px; it does not fit at all.
+      {/* ONE ROW WHEN THERE IS ROOM FOR ONE, which took widening the rail.
+          The owner asked for the gear and the chevron beside his name rather
+          than stacked underneath it, and an earlier note here argued that
+          three controls could not share a line. That note was right about the
+          old width and wrong to stop there - the rail is what had to give.
 
-          So the profile takes a row of its own - the name now has 168px, MORE
-          than before this change, and the avatar no longer overflows a link
-          squeezed to 16px on a collapsed rail - and the two controls take the
-          row beneath: side by side when expanded, stacked when collapsed,
-          where the rail has vertical room but no horizontal room. The footer
-          grows from 64px tall to 112px expanded and 160px collapsed; the nav
-          list above it already scrolls, and that is what pays for it. */}
-      <div className="flex shrink-0 flex-col gap-1 border-t border-divider px-3 py-2">
+          Measured, not estimated. "Jaloliddin Musaev" is 116px in Onest at
+          14px and "Developer" is 58px at 12px (canvas measureText, the real
+          font). A 44px gear and a 44px chevron with their gaps are 96px, and
+          those 44s are CLAUDE.md non-negotiable 6, so they cannot shrink.
+
+              rail 288px (w-72)
+            -  24px  the footer's px-3
+            -  96px  gear + chevron + two 4px gaps
+            =-168px  left for the profile link
+            -   8px  its own px-1
+            -  32px  the avatar
+            -   8px  the gap after it
+            = 120px  for the name - against the 116px it needs
+
+          At the old 256px that last number was 72px, which is why it was a
+          column. Long names still truncate - "Abdurahmon Tursunov" is 148px -
+          so the full name stays in the title attribute, which is what every
+          rail with a name in it does.
+
+          Collapsed is unchanged and still stacks: 80px of rail is 56px of
+          content, and two 44px targets side by side is 92px, which has never
+          fitted and does not now. */}
+      <div className="shrink-0 border-t border-divider px-3 py-2">
+        <div className={collapsed ? "flex flex-col items-center gap-1" : "flex items-center gap-1"}>
         <Link
           href="/app/profile"
           title={`${profileName} · ${roleLabel}`}
           aria-current={pathname === "/app/profile" ? "page" : undefined}
-          className={`flex min-h-12 w-full min-w-0 items-center gap-3 rounded-[2px] px-2 transition-colors ${
-            collapsed ? "justify-center" : ""
+          className={`flex min-h-12 min-w-0 items-center gap-2 rounded-[2px] px-1 transition-colors ${
+            collapsed ? "w-full justify-center" : "flex-1"
           } ${pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"}`}
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-button text-sm font-medium text-on-accent">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-button text-sm font-medium text-on-accent">
             {profileName.charAt(0).toUpperCase() || "?"}
           </span>
           {!collapsed && (
             <span className="flex min-w-0 flex-col">
-              <span className="truncate text-sm">{profileName}</span>
-              <span className="truncate text-xs text-text-3">{roleLabel}</span>
+              <span className="truncate text-sm leading-tight">{profileName}</span>
+              <span className="truncate text-xs leading-tight text-text-3">{roleLabel}</span>
             </span>
           )}
         </Link>
-        {/* Two whole class strings, chosen between - never one string built
-            from a variable. Tailwind reads this file as text and only ships
-            the classes it can literally see, so a name glued together at
-            runtime produces a control with no styling at all. */}
-        <div className={collapsed ? "flex flex-col items-center gap-1" : "flex items-center justify-end gap-1"}>
           {/* The gear the owner asked for. It is a SHORTCUT to Settings, not
               a replacement for the Settings row in the list above - read that
               row's comment for why that row has to stay. Two doors to one

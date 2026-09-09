@@ -118,14 +118,32 @@ describe("filter screen (FilterTree)", () => {
     );
   });
 
-  test("the Start bar tracks the collapsed sidebar, not only the expanded one", () => {
-    // Sidebar.tsx is w-64 expanded and w-20 collapsed; the bar is position:
-    // fixed, so it has to be told the offset. It is keyed off the sidebar's
-    // own width class via an arbitrary variant, because Sidebar exposes no
-    // attribute or CSS variable for the state.
+  test("the Start bar tracks the sidebar at both of its widths", () => {
+    // The bar is position: fixed, so it has to be told the sidebar's width,
+    // and Sidebar exposes no attribute or CSS variable for its state - the
+    // offset is keyed off the width class itself through an arbitrary variant.
+    //
+    // READ OFF Sidebar.tsx rather than hardcoded. The rail widened from w-64
+    // to w-72 to fit the profile controls on one row, and a hardcoded
+    // md:left-64 here would have left this bar 32px adrift of the rail with
+    // nothing failing - it is a fixed element, so nothing else would notice.
+    const sidebar = readFileSync(
+      path.join(ROOT, "src/components/app/Sidebar.tsx"),
+      "utf8"
+    );
+    const widths = /collapsed \? "w-(\d+)" : "w-(\d+)"/.exec(sidebar);
+    assert.ok(widths, "cannot read the sidebar's two width classes");
+    const [, collapsedW, expandedW] = widths;
+
     const bar = code.match(/className="fixed inset-x-0 bottom-14[^"]*"/)?.[0] ?? "";
-    assert.ok(bar.includes("md:left-64"), "expanded offset must stay");
-    assert.ok(bar.includes("md:[nav.w-20~div_&]:left-20"), "collapsed offset must follow nav.w-20");
+    assert.ok(
+      bar.includes(`md:left-${expandedW}`),
+      `the sidebar is w-${expandedW} expanded, so the bar must start at md:left-${expandedW}`
+    );
+    assert.ok(
+      bar.includes(`md:[nav.w-${collapsedW}~div_&]:left-${collapsedW}`),
+      `collapsed the sidebar is w-${collapsedW}, so the bar must follow nav.w-${collapsedW}`
+    );
   });
 });
 

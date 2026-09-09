@@ -10,11 +10,12 @@ import path from "node:path";
 // component like Sidebar.tsx cannot be imported here and read back.
 //
 // What these guard is a layout arithmetic problem that no type checker and no
-// build can see. The rail is 80px wide when collapsed (w-20) with 56px of
-// content between its px-3 sides. A 44px control plus a 4px gap plus another
-// 44px control is 92px - it does not fit on one row there. Expanded the rail
-// is 256px, 232px of content, and every pixel the controls take on the
-// profile's row is a pixel taken off the student's own name.
+// build can see. Collapsed, the rail is 80px with 56px of content between its
+// px-3 sides; a 44px control, a 4px gap and another 44px control is 92px, so
+// they stack there and always will. Expanded, every pixel those controls take
+// on the profile's row is a pixel off the student's own name - which is
+// exactly why the row below computes the name's width rather than trusting
+// that it looks fine.
 
 const ROOT = path.resolve(__dirname, "..");
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
@@ -87,14 +88,49 @@ describe("the profile footer carries a settings gear beside the collapse control
     );
   });
 
-  test("the profile link keeps its own full-width row, so the name is not squeezed", () => {
-    // Before: the profile link and the chevron shared one row, which left the
-    // name 120px expanded and about 16px collapsed - the avatar overflowed
-    // its own link. Adding a third control to that row would have cut the
-    // name to 72px. On its own row it gets all 232px minus the avatar: 168px.
-    assert.match(FOOTER.slice(0, FOOTER.indexOf(">")), /flex-col/, "the footer is still one flex row");
+  test("the name still fits beside them, which is what that row costs", () => {
+    // The owner asked for both controls beside his name rather than stacked
+    // under it. That is affordable only at a wider rail, and "affordable" is
+    // a number, so here is the number.
+    //
+    // Measured in the browser with canvas measureText, in the real font:
+    // "Jaloliddin Musaev" is 116px in Onest at 14px. The two controls are
+    // 44px each and cannot shrink - CLAUDE.md non-negotiable 6.
+    //
+    // Read off the rail rather than hardcoded, so narrowing the rail or
+    // adding a third control fails here instead of quietly clipping a name.
+    const rail = Number(/collapsed \? "w-20" : "w-(\d+)"/.exec(SRC)?.[1]);
+    assert.ok(Number.isFinite(rail), "cannot find the expanded rail width in Sidebar.tsx");
+    const railPx = rail * 4; // Tailwind spacing: w-72 = 18rem = 288px
+
+    const controls = (FOOTER.match(/min-w-11/g) ?? []).length;
+    assert.equal(controls, 2, "the footer row no longer holds exactly two 44px controls");
+
+    const nameWidth =
+      railPx -
+      24 - // the footer's px-3
+      44 * controls -
+      4 * controls - // the row's gap-1, once before each control
+      8 - // the profile link's own px-1
+      32 - // the avatar, w-8
+      8; // the gap between avatar and name
+
+    assert.ok(
+      nameWidth >= 116,
+      `the name gets ${nameWidth}px on a w-${rail} rail, and "Jaloliddin Musaev" needs 116px. ` +
+        "Widen the rail, or take something off that row - do not let it clip."
+    );
+  });
+
+  test("a name too long to fit is still readable somewhere", () => {
+    // 120px is enough for the owner's name and not for every name -
+    // "Abdurahmon Tursunov" is 148px. Truncation is the honest outcome; a
+    // truncated name with nowhere to read it in full is not.
     const profile = FOOTER.slice(FOOTER.indexOf('href="/app/profile"'));
-    assert.match(profile.slice(0, profile.indexOf("</Link>")), /w-full/);
+    const openTag = profile.slice(0, profile.indexOf(">"));
+    assert.match(openTag, /title=/, "the full name must survive somewhere when the visible one is cut");
+    assert.match(profile.slice(0, profile.indexOf("</Link>")), /truncate/, "it must clip with an ellipsis, not overflow the rail");
+    assert.match(profile.slice(0, profile.indexOf("</Link>")), /min-w-0/, "without min-w-0 a flex child refuses to shrink and pushes the controls out");
   });
 });
 

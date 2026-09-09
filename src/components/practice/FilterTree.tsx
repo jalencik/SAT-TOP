@@ -531,7 +531,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
       </div>
 
       {/* Pinned to the viewport, so on desktop it has to be told where the
-          sidebar ends. Sidebar.tsx is w-64 expanded and w-20 collapsed, and
+          sidebar ends. Sidebar.tsx is w-72 expanded and w-20 collapsed, and
           exposes the state as nothing but that width class - no attribute,
           no CSS variable - so the collapsed offset is keyed off the class
           itself: the shell renders <nav> then the main column <div>, and
@@ -540,7 +540,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
           Sidebar.tsx; change one there and all three here must follow.
           The 200ms left transition matches the sidebar's own width
           transition, so the bar slides with it instead of jumping. */}
-      <div className="fixed inset-x-0 bottom-14 z-30 flex items-center justify-between border-t border-divider bg-surface px-4 py-3 md:bottom-0 md:left-64 md:transition-[left] md:duration-200 md:[nav.w-20~div_&]:left-20">
+      <div className="fixed inset-x-0 bottom-14 z-30 flex items-center justify-between border-t border-divider bg-surface px-4 py-3 md:bottom-0 md:left-72 md:transition-[left] md:duration-200 md:[nav.w-20~div_&]:left-20">
         <button
           type="button"
           onClick={handleClear}

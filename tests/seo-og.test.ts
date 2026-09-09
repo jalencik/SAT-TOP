@@ -121,18 +121,88 @@ describe("the tab icon is the SAT TOP mountain, not the scaffold", () => {
     assert.match(layout, /apple: "\/apple-icon\.png"/, "Apple ignores ICO and SVG; it needs a PNG");
   });
 
-  test("the icon draws the same path as MountainMark", () => {
-    // One mark, not three. If the mark is ever redrawn, this fails and the
-    // icon has to be redrawn with it - which is the point.
+  test("the icon draws the same silhouette as MountainMark", () => {
+    // One mark, not three. Compared as a SHAPE, not as a string: the icon is
+    // that polygon scaled 2.4x and centred on a 64px square so it survives
+    // Google's circular crop, so its numbers differ from the nav mark's
+    // 24-unit path by design. Normalising each to its own bounding box is what
+    // makes "the same silhouette" checkable - and it still fails the instant
+    // somebody redraws one of them without the other.
     const mark = readFileSync(path.join(ROOT, "src/components/landing/MountainMark.tsx"), "utf8");
-    const icon = readFileSync(path.join(ROOT, "src/app/icon.svg"), "utf8");
-    const d = mark.match(/d="([^"]+)"/)?.[1];
-    assert.ok(d, "MountainMark has no path");
-    assert.ok(icon.includes(d!), "the tab icon is not the same silhouette as the nav mark");
+    const icon = readFileSync(path.join(ROOT, "public/icon.svg"), "utf8");
+
+    // Enough of an SVG path parser for these two: absolute moves and lines,
+    // one relative line, and the implicit linetos that follow a command.
+    const parse = (d: string): [number, number][] => {
+      const toks = d.match(/[MmLlZz]|-?\d*\.?\d+/g) ?? [];
+      const pts: [number, number][] = [];
+      let cmd = "L";
+      let i = 0;
+      let cx = 0;
+      let cy = 0;
+      while (i < toks.length) {
+        if (/[MmLlZz]/.test(toks[i])) {
+          cmd = toks[i];
+          i += 1;
+          continue;
+        }
+        const x = Number(toks[i]);
+        const y = Number(toks[i + 1]);
+        i += 2;
+        if (cmd === "l" || cmd === "m") {
+          cx += x;
+          cy += y;
+        } else {
+          cx = x;
+          cy = y;
+        }
+        pts.push([cx, cy]);
+        if (cmd === "M") cmd = "L";
+        if (cmd === "m") cmd = "l";
+      }
+      return pts;
+    };
+
+    // Each shape scaled into its own unit box, so position and size drop out
+    // and only the silhouette is left.
+    const normalise = (pts: [number, number][]): [number, number][] => {
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      const span = Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY);
+      return pts.map(([x, y]) => [(x - minX) / span, (y - minY) / span]);
+    };
+
+    const markPath = mark.match(/d="([^"]+)"/)?.[1];
+    const iconPath = icon.match(/d="([^"]+)"/)?.[1];
+    assert.ok(markPath, "MountainMark has no path");
+    assert.ok(iconPath, "the generated icon has no path");
+
+    const a = normalise(parse(markPath!));
+    const b = normalise(parse(iconPath!));
+    assert.equal(a.length, b.length, "the two marks do not even have the same number of corners");
+    for (let i = 0; i < a.length; i++) {
+      assert.ok(
+        Math.abs(a[i][0] - b[i][0]) < 0.01 && Math.abs(a[i][1] - b[i][1]) < 0.01,
+        `corner ${i} differs: nav mark ${JSON.stringify(a[i])} vs tab icon ${JSON.stringify(b[i])} ` +
+          "- the tab icon is no longer the same silhouette as the nav mark"
+      );
+    }
+  });
+
+  test("the icon is SOLID, not an outline that vanishes at 16px", () => {
+    // It was a 2.1-unit stroke on a 20-unit viewBox, which lands near one
+    // physical pixel in a tab strip and read as a wireframe scribble inside
+    // Google's circular crop. The owner: "there is no picture in that circle".
+    const icon = readFileSync(path.join(ROOT, "public/icon.svg"), "utf8");
+    assert.match(icon, /fill="#FFC53D"/, "the mark must be filled, not stroked");
+    assert.doesNotMatch(icon, /stroke-width/, "a stroked mark disappears at favicon sizes");
+    assert.match(icon, /fill="#0A0C10"/, "the black field must fill the circle Google crops to");
   });
 
   test("the favicon is a real multi-frame ICO of that mark, not the scaffold", () => {
-    const ico = readFileSync(path.join(ROOT, "src/app/favicon.ico"));
+    const ico = readFileSync(path.join(ROOT, "public/favicon.ico"));
     assert.equal(ico.readUInt16LE(0), 0, "not an ICO");
     assert.equal(ico.readUInt16LE(2), 1, "not an icon-type ICO");
     const frames = ico.readUInt16LE(4);
