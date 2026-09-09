@@ -64,7 +64,18 @@ import path from "node:path";
 // calls useState cannot be imported, so QuestionBody is read rather than run.
 
 const ROOT = path.resolve(__dirname, "..");
-const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+// NORMALISED, BECAUSE THE ASSERTIONS BELOW SPAN LINES.
+//
+// This repo is core.autocrlf=true, so what is on disk depends on when the
+// file was last materialised by git rather than on anything in the file's
+// history. Several selectors here are matched with a multi-line template
+// literal against indexOf, and a literal written with \n cannot be found in
+// a file stored with \r\n. That made this suite pass or fail according to
+// whether a branch had been checked out since - it went red the moment a
+// `git checkout main` rewrote the working tree, with globals.css byte-identical
+// in git's eyes and the rule it was looking for sitting untouched on line 889.
+// A test whose answer depends on line endings is not testing the stylesheet.
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").replace(/\r\n/g, "\n");
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 

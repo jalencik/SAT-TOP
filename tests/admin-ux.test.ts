@@ -134,7 +134,19 @@ describe("the three destructive controls need a second tap", () => {
     // section and the question number are what make the second tap a decision
     // rather than a reflex.
     assert.match(editor, /Delete "\$\{paper\.title\}"\?/);
-    assert.match(editor, /Delete the \$\{section\.section === "math" \? "Math" : "Reading"\} section\?/);
+    // NAMED FROM THE SUBJECT, NOT FROM THE SECTION. This assertion used to
+    // pin `section.section === "math" ? "Math" : "Reading"`, and that ternary
+    // only has two answers because 'rw' used to mean one test. Since Writing
+    // and Language became its own subject, a Writing section was confirmed
+    // away as "the Reading section" - caught on the live site while deleting
+    // a real one. The row above it already reads SUBJECT_LABEL; the sentence
+    // that destroys the thing has to agree with the row that named it.
+    assert.match(editor, /Delete the \$\{SUBJECT_LABEL\[section\.subject\]\} section\?/);
+    assert.doesNotMatch(
+      editor,
+      /section\.section === "math" \? "Math" : "Reading"/,
+      "the two-answer ternary cannot describe three subjects"
+    );
     assert.match(editor, /Delete question \$\{question\.position\}\?/);
   });
 

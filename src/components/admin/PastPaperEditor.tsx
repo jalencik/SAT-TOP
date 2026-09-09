@@ -457,7 +457,11 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
               <p className="text-xs text-text-3">No questions yet. Add one below, or delete this section.</p>
               <ConfirmDelete
                 label="Delete section"
-                confirm={`Delete the ${section.section === "math" ? "Math" : "Reading"} section?`}
+                // The row above reads SUBJECT_LABEL; so must the sentence that
+                // destroys it. A two-answer ternary on `section` cannot name
+                // three subjects, so every Writing and Language section asked
+                // to be confirmed away as "the Reading section".
+                confirm={`Delete the ${SUBJECT_LABEL[section.subject]} section?`}
                 disabled={pending}
                 onConfirm={() =>
                   startTransition(async () => {
