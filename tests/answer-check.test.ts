@@ -1,7 +1,29 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync as readFileRaw } from "node:fs";
 import path from "node:path";
+
+// SOURCE-TEXT TESTS MUST NOT DEPEND ON LINE ENDINGS.
+//
+// This repo is checked out with core.autocrlf=true, so on Windows - which is
+// what the owner develops on - git rewrites a file to CRLF the moment it
+// touches it. Right now 182 of the 237 files under src/ are CRLF and 55 are
+// not, purely according to which ones git has had reason to rewrite.
+//
+// Most assertions in this file are regexes that do not care. Slicing does. The
+// handlePick test below cuts the function body at the first newline-brace-
+// newline sequence, and in a CRLF file that sequence carries a carriage return
+// the search string does not have. The search fails, the slice runs to the end
+// of the file, and the assertion then finds an isCorrect written somewhere
+// else entirely - so the suite reports that picking an answer "reveals the
+// answer before Check", naming a security bug that does not exist, on a file
+// nobody had edited.
+//
+// Normalising once, at the single point every read in this file goes through,
+// costs nothing and makes it behave the same on a fresh Windows clone as it
+// does anywhere else.
+const readFileSync = (file: string, encoding: "utf8"): string =>
+  readFileRaw(file, encoding).split("\r\n").join("\n");
 import { isAnswerCorrect } from "@/lib/answer-check";
 
 const ROOT = path.resolve(__dirname, "..");

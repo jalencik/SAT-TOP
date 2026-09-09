@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { HeroAtmosphere } from "@/components/landing/HeroAtmosphere";
 import { MountainMark } from "@/components/landing/MountainMark";
 import { getQuestionCount, getTopMentorScore, type ResultsStats } from "@/lib/site-content";
 
@@ -28,6 +29,13 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
       data-theme="dark"
       className="relative isolate -mt-16 overflow-hidden bg-canvas pt-16"
     >
+      {/* ONLY THE PHOTOGRAPH MOVES. The two washes below it are the reason
+          white text is readable on a night sky, so they stay welded to the
+          panel - a legibility layer that drifted with the cursor would take
+          the contrast with it. HeroAtmosphere renders as display:contents and
+          writes two custom properties on this section; everything inside it
+          stays server-rendered. */}
+      <HeroAtmosphere>
       <Image
         src="/hero-summit.webp"
         alt=""
@@ -68,8 +76,12 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
         quality={60}
         // Anchored high so the lit peak sits below the headline rather than
         // behind it. Dimmed because the photograph is atmosphere, not subject.
-        className="object-cover object-[50%_30%] opacity-60"
+        // hero-parallax carries the transform that reads those properties,
+        // and switches itself off on a touchscreen and under
+        // prefers-reduced-motion. See globals.css.
+        className="hero-parallax object-cover object-[50%_30%] opacity-60"
       />
+      </HeroAtmosphere>
       {/* Flat wash for legibility, then a single vertical fade so the
           photograph dissolves into the canvas instead of ending on a seam.
           The only gradient on the page, and it is doing mechanical work. */}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getSiteContent } from "@/lib/site-content";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Hero } from "@/components/landing/Hero";
+import { Reveal } from "@/components/landing/Reveal";
 import { Features } from "@/components/landing/Features";
 import { Results } from "@/components/landing/Results";
 import { Mocks } from "@/components/landing/Mocks";
@@ -102,13 +103,31 @@ export default async function Home() {
       />
       <LandingNav />
       <main className="flex-1">
+        {/* The hero is NOT wrapped. It is on screen the moment the page
+            paints, and Reveal adds its starting state in an effect - after
+            paint - so wrapping it would show the headline, hide it, and fade
+            it back in. Everything below here is off-screen when that effect
+            runs, which is why the same component is invisible work there and
+            a flash here. See the note in Reveal.tsx. */}
         <Hero stats={content.results.stats} />
-        <Features />
-        <Results content={content.results} />
-        <Mocks />
-        <Teachers content={content.teachers} />
-        <Courses content={content.courses} />
-        <FinalCta />
+        <Reveal>
+          <Features />
+        </Reveal>
+        <Reveal>
+          <Results content={content.results} />
+        </Reveal>
+        <Reveal>
+          <Mocks />
+        </Reveal>
+        <Reveal>
+          <Teachers content={content.teachers} />
+        </Reveal>
+        <Reveal>
+          <Courses content={content.courses} />
+        </Reveal>
+        <Reveal>
+          <FinalCta />
+        </Reveal>
       </main>
       <Footer />
     </div>

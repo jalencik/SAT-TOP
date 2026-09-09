@@ -1506,3 +1506,88 @@ html {
 [data-image-fallback]::after {
   content: attr(data-fallback-text);
 }
+
+/* ---------------------------------------------------------------------------
+   THE LANDING PAGE MOVES, CAREFULLY.
+
+   The owner asked for the page to respond to the cursor and for things to
+   animate "in a solid and professional way". The audience is the constraint:
+   13-18 year olds in Uzbekistan, mostly on cheap Android phones on slow mobile
+   data. So every rule below is written to cost nothing on the devices that
+   cannot afford it.
+
+   - Nothing here animates anything but TRANSFORM and OPACITY. Those are the
+     two properties a browser can hand to the compositor; animating top, left,
+     width or a box-shadow would put this on the main thread, which on a
+     low-end phone is the thread already busy parsing the page.
+   - The cursor effect is gated behind (pointer: fine) - a touchscreen has no
+     cursor to follow, so a phone never runs it, never listens for the event
+     and never pays for it.
+   - Every one of them is switched off under prefers-reduced-motion, the same
+     way .animate-rise and .animate-pop above already are. Motion sickness and
+     vestibular disorders are not an edge case at this age.
+   --------------------------------------------------------------------------- */
+
+/* THE HERO PHOTOGRAPH FOLLOWS THE CURSOR, a little.
+   --hero-px/--hero-py are written by HeroAtmosphere as numbers in -1..1. The
+   scale is not decoration: translating an image that exactly covers its box
+   would drag its edge into view, so it is drawn 6% larger than it needs to be
+   and the translation spends that margin. 14px of travel at the extremes is
+   deliberately small - the intent is depth, not a funhouse. */
+.hero-parallax {
+  /* The resting value is a FALLBACK inside the calc, never a declaration on
+     this element. Declaring `--hero-px: 0` here reads as an equivalent
+     default and is not: a custom property set on the element shadows the one
+     inherited from its ancestors, so the values HeroAtmosphere writes on the
+     <section> would be masked by this element's own zero and the photograph
+     would never move. It still SCALED, which is what made it look wired up.
+     Verified after the fix by dispatching a pointer move at each edge and
+     reading the computed matrix. */
+  transform: scale(1.06)
+    translate3d(calc(var(--hero-px, 0) * 14px), calc(var(--hero-py, 0) * 14px), 0);
+  /* The damping. The pointer handler writes the variables on every animation
+     frame; this is what turns those steps into a glide that trails the cursor
+     rather than snapping to it. */
+  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .hero-parallax {
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+}
+
+/* SECTIONS ARRIVE AS THEY ARE SCROLLED TO.
+   The starting state is deliberately mild - 14px and 0 opacity, not a slide
+   across the screen. A landing page that throws its content around is harder
+   to read, and this audience is often reading English as a second language.
+
+   .reveal is set by the component only AFTER it has confirmed the browser has
+   IntersectionObserver and motion is allowed; without that class the content
+   is simply visible, so nothing can leave a section invisible if the script
+   never runs. That ordering is the whole safety property. */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal[data-revealed="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal[data-revealed="true"] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
