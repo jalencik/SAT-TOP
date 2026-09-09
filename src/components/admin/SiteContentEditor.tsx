@@ -5,7 +5,7 @@ import {
   saveTeachersSection,
   saveResultsSection,
   saveCoursesSection,
-  uploadTeacherPhoto,
+  createTeacherPhotoUpload,
 } from "@/lib/site-content-admin";
 import { formatUzs, isSafePhotoUrl } from "@/lib/site-content-format";
 import type {
@@ -324,18 +324,62 @@ function TeacherPhotoUpload({
           // cover upload does it this way.
           const formEl = e.currentTarget;
           const formData = new FormData(formEl);
+          const file = formData.get("photo");
+          const teacherId = String(formData.get("teacherId") ?? "");
+
+          // THE PHOTO NO LONGER TRAVELS THROUGH THE SERVER, and that is the
+          // whole fix. This used to hand the File to a Server Action, and
+          // Next.js caps an action's request body at 1 MB - so every photo
+          // bigger than that failed before any of our code ran, and the catch
+          // below printed "Could not reach the server". The owner met that
+          // message with an ordinary studio portrait.
+          //
+          // Now the action is asked only for a one-time permit - a few hundred
+          // bytes each way - and the browser puts the file straight into
+          // storage. Same authorisation, same path vetting, no size ceiling
+          // but the real one.
           startTransition(async () => {
             setNote(null);
+            if (!(file instanceof File) || file.size === 0) {
+              setNote({ good: false, text: "Choose a photo first." });
+              return;
+            }
+            // Checked here as well as on the server, so the answer is instant
+            // and names the actual problem instead of describing a failure.
+            if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+              setNote({ good: false, text: "Teacher photos have to be a PNG, JPEG or WebP image." });
+              return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+              const mb = (file.size / (1024 * 1024)).toFixed(1);
+              setNote({
+                good: false,
+                text: `That photo is ${mb} MB, and the limit is 5 MB. Please use a smaller one.`,
+              });
+              return;
+            }
             try {
-              const result = await uploadTeacherPhoto(formData);
-              if (!result.ok) {
+              const permit = await createTeacherPhotoUpload(teacherId, file.type, file.size);
+              if (!permit.ok) {
                 // A sentence written for him by the action itself, not a
                 // framework message - see admin-result.ts for why refusals
                 // come back as values rather than being thrown.
-                setNote({ good: false, text: result.message });
+                setNote({ good: false, text: permit.message });
                 return;
               }
-              onUploaded(result.url);
+              const put = await fetch(permit.uploadUrl, {
+                method: "PUT",
+                headers: { "content-type": file.type },
+                body: file,
+              });
+              if (!put.ok) {
+                setNote({
+                  good: false,
+                  text: "The photo could not be stored. Check the connection and try again.",
+                });
+                return;
+              }
+              onUploaded(permit.publicUrl);
               formEl.reset();
               setTooSmall(null);
               setNote({

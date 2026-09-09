@@ -231,6 +231,100 @@ async function uploadTeacherPhotoImpl(formData: FormData): Promise<string> {
   return data.publicUrl;
 }
 
+/**
+ * Hands the browser a one-time, one-path permit to upload a teacher photo
+ * straight to storage - because sending the photo THROUGH this server is what
+ * was breaking it.
+ *
+ * THE BUG THIS EXISTS TO FIX. The owner reported the uploader dead, and his
+ * screenshot showed "Could not reach the server. Nothing was changed." - the
+ * editor's own catch, which only runs when the action call itself throws.
+ * Next.js caps a Server Action's request body at 1 MB by default, and nothing
+ * in next.config.ts raises it. A studio portrait is several times that, so the
+ * framework rejected the request before a line of uploadTeacherPhoto ran.
+ *
+ * Which also explains the part that looked contradictory: the bucket happily
+ * accepts 5 MB, and the friendly "That photo is larger than 5 MB" refusal in
+ * uploadTeacherPhotoImpl could NEVER appear, because a file has to arrive to
+ * be measured. Every photo between 1 MB and 5 MB failed with a message about
+ * the network instead.
+ *
+ * WHY A SIGNED URL RATHER THAN A BIGGER LIMIT. Raising bodySizeLimit would
+ * move the ceiling, not remove it - the file would still travel to Netlify,
+ * into a function, and back out to Supabase, paying for the bytes twice and
+ * running against the platform's own request cap. A signed upload URL sends a
+ * few hundred bytes through here and lets the browser put the file where it is
+ * going. It is faster for the owner on an Uzbek connection and it cannot hit
+ * either limit.
+ *
+ * NOTHING IS TRUSTED THAT WAS NOT TRUSTED BEFORE. requireAdmin still runs
+ * first. The path is still built by teacherPhotoObjectPath, so the teacher id
+ * is still checked against SAFE_TEACHER_ID and the type against the allow-list,
+ * and the browser still cannot choose where its bytes land - the permit is for
+ * exactly one path this server generated. The size is checked here instead of
+ * after the upload, and the bucket enforces its own 5 MB ceiling and the same
+ * three MIME types besides, so a forged size claim buys nothing.
+ */
+export async function createTeacherPhotoUpload(
+  teacherId: string,
+  contentType: string,
+  byteSize: number,
+): Promise<
+  { ok: true; uploadUrl: string; publicUrl: string } | { ok: false; message: string }
+> {
+  let uploadUrl = "";
+  let publicUrl = "";
+  const result = await runAdminAction(async () => {
+    await requireAdmin();
+
+    if (!Number.isFinite(byteSize) || byteSize <= 0) {
+      throw new AdminRefusal("Choose a photo first.");
+    }
+    if (byteSize > MAX_TEACHER_PHOTO_BYTES) {
+      throw new AdminRefusal("That photo is larger than 5 MB. Please use a smaller one.");
+    }
+
+    const objectPath = await teacherPhotoObjectPath(teacherId, contentType);
+    const supabase = createServerSupabaseClient();
+    const { data, error } = await supabase.storage
+      .from(TEACHER_PHOTO_BUCKET)
+      .createSignedUploadUrl(objectPath);
+    if (error || !data) {
+      console.error("[site-content] could not sign a teacher photo upload:", error);
+      throw new AdminRefusal(uploadFailureMessage(error?.message ?? ""));
+    }
+
+    // RESOLVED DEFENSIVELY, because getting this wrong fails in a way that
+    // looks like something else entirely. Supabase returns this path in more
+    // than one shape depending on which layer answers: absolute, rooted at
+    // /storage/v1, or rooted at /object. Building it by simply prepending the
+    // project URL to the third shape produces a URL that signs correctly and
+    // then 404s on upload with "requested path is invalid" - which reads like
+    // a permissions problem and is really a missing prefix. Measured against
+    // the live project while writing this, so all three are handled.
+    const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+    const signed = data.signedUrl;
+    uploadUrl = signed.startsWith("http")
+      ? signed
+      : signed.startsWith("/storage/v1")
+        ? `${base}${signed}`
+        : `${base}/storage/v1${signed.startsWith("/") ? "" : "/"}${signed}`;
+
+    const { data: pub } = supabase.storage.from(TEACHER_PHOTO_BUCKET).getPublicUrl(objectPath);
+    // Same refusal uploadTeacherPhotoImpl makes, and for the same reason: a URL
+    // next/image cannot render would take the whole landing page down rather
+    // than break one card. Checked BEFORE the bytes are sent now, so a bad host
+    // costs nothing.
+    if (!isSafePhotoUrl(pub.publicUrl)) {
+      throw new AdminRefusal(
+        "This site is not allowed to show images from that address, so nothing was uploaded. Send this to your developer, with the address it came back on.",
+      );
+    }
+    publicUrl = pub.publicUrl;
+  });
+  return result.ok ? { ok: true, uploadUrl, publicUrl } : result;
+}
+
 // No saveFeaturesSection: "admins should not touch features section,
 // features should stay inherent in the website" (the owner's own words).
 // Features is hardcoded in components/landing/Features.tsx instead of

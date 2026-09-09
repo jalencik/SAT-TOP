@@ -386,7 +386,7 @@ describe("the admin screen the owner will actually use", () => {
   const action = read("src/lib/site-content-admin.ts");
 
   test("every teacher card offers an upload", () => {
-    assert.match(editor, /uploadTeacherPhoto/, "the editor never calls the upload action");
+    assert.match(editor, /createTeacherPhotoUpload/, "the editor never calls the upload action");
     assert.match(editor, /type="file"/, "there is no file picker on the teachers screen");
     assert.match(editor, /accept="image\/png,image\/jpeg,image\/webp"/, "the picker does not steer him to the types the server accepts");
   });
@@ -442,5 +442,64 @@ describe("the admin screen the owner will actually use", () => {
   test("no raw hex anywhere in the editor", () => {
     // CLAUDE.md: design tokens only, never a raw hex in a component.
     assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(editor.replace(/rounded-\[2px\]/g, "")), "a raw hex colour reached the editor");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// THE PHOTO MUST NOT TRAVEL THROUGH A SERVER ACTION.
+//
+// The owner reported the uploader dead, with "Could not reach the server.
+// Nothing was changed." on screen - which is this editor's own catch, and it
+// only runs when the action call THROWS. Next.js caps a Server Action's
+// request body at 1 MB by default and nothing in next.config.ts raises it, so
+// every photo above that was rejected by the framework before a line of our
+// code ran. An ordinary studio portrait is several times 1 MB.
+//
+// The tell was a contradiction sitting in plain sight: the bucket accepts 5 MB
+// and the action has a friendly "larger than 5 MB" refusal that could never
+// once have been shown, because a file has to arrive to be measured.
+//
+// So the file now goes straight from the browser to storage under a one-time
+// permit the server signs, and only a few hundred bytes cross the action
+// boundary. This test exists so nobody reintroduces the convenient version.
+
+describe("the teacher photo does not go through a Server Action", () => {
+  // read() normalises CRLF, which matters here: this repo checks out with
+  // core.autocrlf=true and a slice or an anchored match against a CRLF file
+  // silently misses.
+  const editor = read("src/components/admin/SiteContentEditor.tsx");
+  const admin = read("src/lib/site-content-admin.ts");
+
+  test("no File is handed to an action", () => {
+    // FormData carrying the file was the whole mechanism of the bug.
+    assert.doesNotMatch(
+      editor,
+      /await\s+\w*[Uu]pload\w*\(\s*formData\s*\)/,
+      "the file is being posted to a Server Action again; anything over Next's " +
+        "1 MB action body limit will fail as a network error the owner cannot act on"
+    );
+  });
+
+  test("the bytes are PUT straight to the signed URL", () => {
+    assert.match(editor, /method:\s*"PUT"/);
+    assert.match(editor, /uploadUrl/, "the editor does not use the signed upload URL");
+  });
+
+  test("the server signs a permit instead of receiving the photo", () => {
+    assert.match(admin, /createSignedUploadUrl/);
+    // The permit is worth nothing if the caller picks the path.
+    assert.match(
+      admin,
+      /teacherPhotoObjectPath\(teacherId, contentType\)/,
+      "the upload path must still be built by the server, not chosen by the browser"
+    );
+    assert.match(admin, /await requireAdmin\(\)/, "the permit must still be admin-only");
+  });
+
+  test("the size is refused before any bytes are sent", () => {
+    // Checked on both sides: instantly in the browser so the message names the
+    // real problem, and again on the server because a browser can lie.
+    assert.match(editor, /5 \* 1024 \* 1024/);
+    assert.match(admin, /byteSize > MAX_TEACHER_PHOTO_BYTES/);
   });
 });
