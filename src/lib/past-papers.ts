@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { breakAtLineNumbers, renderableHtml } from "@/lib/mathml";
+import { PAST_PAPER_SUBJECT_LABEL, type PastPaperSubject } from "@/lib/past-paper-subject";
 
 // Phase 7 schema (supabase/migrations/20260805210000_create_past_paper_tables.sql),
 // read-only helpers. Deliberately separate from src/lib/practice-session.ts's
@@ -21,18 +22,17 @@ export type PastPaperSectionKind = "math" | "rw";
 //     Reading               65 min / 52 questions / 5 passages
 //     Writing and Language  35 min / 44 questions / 4 passages
 //
-// So everything a student sees - the label, the clock, the passage chain -
-// has to be decided by subject, never by section. Stored in its own column
+// So everything a student sees - the label, the clock, the passage chain - has
+// to be decided by subject, never by section. Stored in its own column
 // (migration 20260909120000) rather than read off the id slug, for the same
-// reason unitIndex is not read off it: a slug is a key, and the next import
-// may shape it differently.
-export type PastPaperSubject = "math" | "reading" | "writing";
-
-export const PAST_PAPER_SUBJECT_LABEL: Record<PastPaperSubject, string> = {
-  math: "Math",
-  reading: "Reading",
-  writing: "Writing",
-};
+// reason unitIndex is not read off it: a slug is a key, and the next import may
+// shape it differently.
+//
+// Defined in its own module and re-exported here, because the components that
+// print these labels are client components and this file is not safe for them
+// to import - see the note in past-paper-subject.ts.
+export type { PastPaperSubject } from "@/lib/past-paper-subject";
+export { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
 export type PastPaperRegion = "USA" | "INT" | "other";
 
 export type PastPaper = {

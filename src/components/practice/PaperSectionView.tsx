@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
-import type { PastPaperSubject } from "@/lib/past-papers";
+import type { PastPaperSubject } from "@/lib/past-paper-subject";
 import { parseRationale } from "@/lib/rationale-parse";
 
 // THE PAPER SAT READING SURFACE.
@@ -376,10 +376,11 @@ export function PaperSectionView({
                   do - see the licensing note in docs. */}
               {subject === "writing" ? (
                 <p className="mt-2 text-sm leading-6 text-text-2">
-                  Some questions below ask you to improve an underlined part of the passage. The
-                  numbered box beside an underline says which question it belongs to — pick NO
-                  CHANGE when the original wording is already the best one. Other questions point
-                  at a numbered place in the passage, or ask about the passage as a whole.
+                  Some questions ask you to improve an underlined part of the passage — the
+                  numbered box just before an underline says which question it belongs to, and NO
+                  CHANGE means the wording is already the best of the four. Other questions point
+                  at a numbered place in the passage, or ask about the passage as a whole. A
+                  passage or a question may come with a table or graph to weigh as you decide.
                 </p>
               ) : (
                 <p className="mt-2 text-sm leading-6 text-text-2">

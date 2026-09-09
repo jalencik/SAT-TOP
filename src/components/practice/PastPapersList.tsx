@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
 import type { PastPaperListRow, PastPaperRegion } from "@/lib/past-papers";
 
 // TYPE-ONLY IMPORT, DELIBERATELY. src/lib/past-papers.ts builds its Supabase
@@ -415,13 +416,17 @@ export function PastPapersList({
            phone, two from sm, three from lg. */
         <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((row) => {
-            const subject = row.section === "math" ? "Math" : "Reading";
-            // 'rw' is Reading only here, and one 'rw' section is one PASSAGE,
-            // not the whole Reading test - so a sitting contributes up to five
-            // cards that would otherwise be indistinguishable. Numbered from
-            // the order the sections appear in the source PDF; see
-            // listPastPaperSections().
-            const unitWord = row.section === "rw" ? "Passage" : "Part";
+            // Named by SUBJECT. Derived from row.section, this printed
+            // "Reading" on every card of the Writing tab - the section value
+            // is 'rw' for both tests, so sixteen Writing passages introduced
+            // themselves as Reading on the one screen a student uses to choose
+            // what to practise.
+            const subject = PAST_PAPER_SUBJECT_LABEL[row.subject];
+            // One 'rw' section is one PASSAGE, not a whole test - a sitting
+            // contributes four or five cards that would otherwise be
+            // indistinguishable. Numbered within the subject, in the order the
+            // sections appear in the source PDF; see listPastPaperSections().
+            const unitWord = row.subject === "math" ? "Part" : "Passage";
             const unit =
               row.unitCount > 1 ? ` · ${unitWord} ${row.unitIndex} of ${row.unitCount}` : "";
             const paperLabel = `${MONTHS[row.paper.month]} ${row.paper.year} ${row.paper.region}`;
