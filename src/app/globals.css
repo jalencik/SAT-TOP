@@ -695,6 +695,52 @@ html {
   vertical-align: baseline;
   font-variant-numeric: tabular-nums;
 }
+/* WRITING AND LANGUAGE: THE NUMBERED, UNDERLINED PORTION.
+   A Reading question quotes a line number. A Writing and Language question does
+   something different - it points at a specific run of words inside the passage
+   and asks what should replace it, and on the printed test that run is
+   UNDERLINED with a small boxed number sitting just before it. Without both
+   marks the question is unanswerable: "A) NO CHANGE" has nothing to refer to.
+   So the passage carries, at the exact spot:
+       <span class="q-num">7</span><u>the underlined words</u>
+   and some questions carry only the number, because they ask about a LOCATION
+   rather than a replacement ("which choice best introduces the paragraph").
+   The number is a small filled box rather than the Reading superscript,
+   because here it is not a quiet lookup aid the eye should skip - it is the
+   thing the question is about, and a student has to find it fast among four
+   numbers on one page. Not yellow: a passage can hold eleven of these, and
+   CLAUDE.md allows yellow twice a screen. Blue is the app's "this is
+   interactive/important" colour and is already used that way on the answer
+   letters beside it.
+   The underline is drawn with text-decoration rather than a border so it
+   follows the words across a line break, which a border-bottom would not - and
+   an eleven-word underlined run wrapping mid-phrase is normal on a phone. */
+.prose-question .q-num {
+  display: inline-block;
+  min-width: 1.25em;
+  padding: 0 0.25em;
+  margin-right: 0.25em;
+  border-radius: 2px;
+  background: var(--color-blue);
+  color: var(--color-canvas);
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  vertical-align: baseline;
+  font-variant-numeric: tabular-nums;
+  /* The number is a marker, not prose: a student dragging a highlight across
+     the sentence should not pick it up, exactly as .line-num is excluded. */
+  user-select: none;
+}
+.prose-question u {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  /* Far enough from the baseline that a descender does not sit on the line. */
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--color-text-2);
+}
+
 /* FIGURES. 449 questions embed an <img> and 246 an inline <svg> (matplotlib
    exports, wrapped in <figure class="image">). College Board draws them as
    black strokes on a transparent background, so on the dark canvas they are
