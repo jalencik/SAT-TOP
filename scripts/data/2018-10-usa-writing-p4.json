@@ -1,0 +1,242 @@
+{
+  "paper": {
+    "id": "2018-10-usa",
+    "year": 2018,
+    "month": 10,
+    "region": "USA",
+    "title": "October 2018 USA"
+  },
+  "section": {
+    "id": "2018-10-usa-writing-p4",
+    "section": "rw",
+    "source_page_start": 1482,
+    "source_page_end": 1497
+  },
+  "questions": [
+    {
+      "position": 34,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "<p>Which choice provides the most effective transition from the previous sentence to the information that immediately follows in this sentence?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "In addition to the 2014 report,"
+        },
+        {
+          "label": "C",
+          "html": "Although these levels are impressive,"
+        },
+        {
+          "label": "D",
+          "html": "Whether they want to or not,"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Transition sentence. “More than half of the companies surveyed provide tuition support to their employees, and below, more companies should consider providing appropriate financial support to their employees, so choose C.”</p>"
+    },
+    {
+      "position": 35,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "<p>Which choice most effectively establishes the main idea of the passage?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "solve the problem of rising tuition costs"
+        },
+        {
+          "label": "C",
+          "html": "strengthen the US economy"
+        },
+        {
+          "label": "D",
+          "html": "attract and retain employees"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>The main content of the article is to explain the benefits of providing tuition to employees, so choosing D, retain means retaining (employees).</p>"
+    },
+    {
+      "position": 36,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "workers opportunities’"
+        },
+        {
+          "label": "C",
+          "html": "workers opportunities"
+        },
+        {
+          "label": "D",
+          "html": "worker’s opportunity’s"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>The examination of the plule of nouns and all grid distinctions. Opportunities should appear in plus in this article, and here is a fixed match offer somebody something</p>"
+    },
+    {
+      "position": 37,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "stressed"
+        },
+        {
+          "label": "C",
+          "html": "stressing"
+        },
+        {
+          "label": "D",
+          "html": "and he stressed"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Sentence structure test points. The dash section should appear as a predicate verb in the sentence, with John Fox as the host, so select B</p>"
+    },
+    {
+      "position": 38,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "<p>Which choice most effectively combines the sentences at the underlined portion?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "employees, and this retention"
+        },
+        {
+          "label": "B",
+          "html": "employees, the retaining of whom"
+        },
+        {
+          "label": "C",
+          "html": "employees, which"
+        },
+        {
+          "label": "D",
+          "html": "employees; that"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Merge sentence questions. Which replaces retaining employees to make the sentence structure cleaner</p>"
+    },
+    {
+      "position": 39,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "degrees: because"
+        },
+        {
+          "label": "C",
+          "html": "degrees because"
+        },
+        {
+          "label": "D",
+          "html": "degrees; because"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Sentence Structure and logical semantic questions. Because and the rest of it make up the reason why employees don’t leave the company after they finish school</p>"
+    },
+    {
+      "position": 40,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "(UTC)—"
+        },
+        {
+          "label": "C",
+          "html": "(UTC):"
+        },
+        {
+          "label": "D",
+          "html": "(UTC),"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Punctuation problem. An employee ... (UTC) This part is an insertion that requires a comma before and after, so select D</p>"
+    },
+    {
+      "position": 41,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "hidden"
+        },
+        {
+          "label": "C",
+          "html": "large"
+        },
+        {
+          "label": "D",
+          "html": "spacious"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Idiom matching questions. Have a deep understanding of something, a deep knowledge of something</p>"
+    },
+    {
+      "position": 42,
+      "stimulus_html": "<p><b>An Employee Benefit That Benefits Employers</b></p><p><b>1</b></p><p>According to a 2014 report from the Society for Human Resource Management, 54 percent of surveyed companies provide tuition assistance to employees pursuing an undergraduate degree, and 50 percent do so for employees working toward a graduate degree. <span class=\"q-num\">34</span><u>Despite these findings,</u> more companies should consider helping employees pay for education because doing so helps <span class=\"q-num\">35</span><u>increase customer satisfaction and improve the quality of the companies’ business</u>.</p><p><b>2</b></p><p>Tuition-reimbursement programs signal that employers offer their <span class=\"q-num\">36</span><u>workers’ opportunities</u> for personal and professional development. According to professor of management Peter Cappelli, such opportunities are appealing to highly motivated and disciplined individuals and may attract applicants with these desirable qualities. Many in the business community concur. Explaining his company’s decision to expand its tuition-assistance program, John Fox, the director of dealer training at Fiat Chrysler Automobiles in the United States, <span class=\"q-num\">37</span><u>who stressed</u> the importance of drawing skilled employees to Fiat Chrysler’s car dealerships: “This is a benefit that can surely bring top talent to our dealers,” he said.</p><p><b>3</b></p><p>Paying for tuition also helps businesses retain <span class=\"q-num\">38</span><u>employees. Retaining employees</u> is important not only because it ensures a skilled and experienced workforce, but also because it mitigates the considerable costs of finding, hiring, and training new workers. Employees whose tuition is reimbursed often stay with their employer even after they complete their <span class=\"q-num\">39</span><u>degrees. Because</u> their new qualifications give them opportunities for advancement within the company. The career of Valerie Lincoln, an employee at the aerospace company United Technologies Corporation <span class=\"q-num\">40</span><u>(UTC)</u> is a significant success story for her company’s tuition-reimbursement program. In eight years at UTC, Lincoln earned associate and bachelor’s degrees in business and advanced from an administrative assistant position to an accounting associate position. This allowed UTC to retain an employee with a <span class=\"q-num\">41</span><u>deep</u> knowledge of her industry and years of valuable experience.</p><p><b>4</b></p><p>Tuition reimbursement can be expensive, and many companies would find it impractical to pay for multiple degrees for all employees. Businesses have succeeded in <span class=\"q-num\">42</span><u>minimizing and keeping down costs</u> and ensuring the relevance of employees’ coursework by offering fixed amounts of reimbursement each year and stipulating which subjects workers can study.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "minimizing costs associated with employees’ coursework"
+        },
+        {
+          "label": "C",
+          "html": "being effective at keeping down costs"
+        },
+        {
+          "label": "D",
+          "html": "keeping down costs"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Simple test point. The four options mean the same thing, meaning “cost reduction” and the simplest choice</p>"
+    }
+  ]
+}

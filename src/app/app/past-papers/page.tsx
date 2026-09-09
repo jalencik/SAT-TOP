@@ -1,33 +1,53 @@
 import Link from "next/link";
-import { listPastPaperSections, type PastPaperSectionKind } from "@/lib/past-papers";
+import { listPastPaperSections, type PastPaperSubject } from "@/lib/past-papers";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 import { MountainIcon } from "@/components/app/icons";
 import { PastPapersList } from "@/components/practice/PastPapersList";
 
 export const metadata = { title: "Past Papers" };
 
-type Subject = PastPaperSectionKind;
+type Subject = PastPaperSubject;
 
-// The 'rw' section kind holds Reading-only content here, not Writing &
-// Language - the paper SAT splits those into two separate tests, and the
-// owner explicitly asked for Reading only ("noone needs old math [or old
-// grammar drills]"). Kept the DB value 'rw' rather than widening the enum -
-// see the stimulus_html migration's comment for why this is still the right
-// category - but the label a student sees says what is actually here.
+// THREE TESTS, THREE TABS, IN THE ORDER THE BOOKLET PRINTS THEM.
 //
-// WHICH IS WHY THE SHARED SectionChip IS NOT USED ANYWHERE ON THIS SCREEN.
+// The paper SAT is four tests in one booklet: Reading, then Writing and
+// Language, then the two Math tests, which this app stores as one Math unit.
+// Reading and Writing share the database's 'rw' section value, and for a long
+// time that was harmless because only Reading had been transcribed. It is not
+// harmless now, so the tab a student picks is the SUBJECT column added by
+// migration 20260909120000, not the section value.
+//
+// WHICH IS WHY THE SHARED SectionChip IS STILL NOT USED ON THIS SCREEN.
 // That chip (src/components/practice/QuestionChips.tsx) prints "English" for
-// 'rw', and it is right to: in the digital bank 'rw' really is Reading AND
-// Writing, and the same chip labels the Mistakes and Saved lists, which are
-// full of Writing questions. Here it would be wrong twice over - there is no
-// Writing and Language content in this table at all, and every other word on
-// this screen already says Reading: this link, the subtitle on each card, both
-// empty states, and "Passage 2 of 5" inside a sitting. One screen, one word
-// for one thing; the bank keeps its own word for its own thing.
+// 'rw', and for the digital bank it is right to: there, one test really does
+// cover reading and writing together, and the same chip labels the Mistakes
+// and Saved lists. The paper SAT is not that exam. Its Reading test and its
+// Writing and Language test were sat separately, timed separately and keyed
+// separately, and collapsing them into one word here would tell a student
+// they are one thing when the whole reason this page exists is to show them
+// the real papers. One screen, one word for one thing.
 const SUBJECTS: { subject: Subject; label: string }[] = [
   { subject: "math", label: "Math" },
-  { subject: "rw", label: "Reading" },
+  { subject: "reading", label: "Reading" },
+  { subject: "writing", label: "Writing" },
 ];
+
+// Old links said ?subject=rw, back when 'rw' meant Reading and nothing else.
+// Those are in students' history and in any link they have shared, so they
+// keep working and land where they always did.
+const SUBJECT_FROM_URL: Record<string, Subject> = {
+  math: "math",
+  reading: "reading",
+  writing: "writing",
+  rw: "reading",
+};
+
+const EMPTY_MESSAGE: Record<Subject, string> = {
+  math: "No Math past papers yet. Check back soon.",
+  reading: "No Reading past papers yet. Check back soon.",
+  writing:
+    "No Writing and Language past papers yet. Check back soon.",
+};
 
 export default async function PastPapersPage({
   searchParams,
@@ -35,7 +55,7 @@ export default async function PastPapersPage({
   searchParams: Promise<{ subject?: string }>;
 }) {
   const { subject: rawSubject } = await searchParams;
-  const activeSubject: Subject = rawSubject === "rw" ? "rw" : "math";
+  const activeSubject: Subject = SUBJECT_FROM_URL[rawSubject ?? ""] ?? "math";
   const sections = await listPastPaperSections(activeSubject);
 
   return (
@@ -136,11 +156,7 @@ export default async function PastPapersPage({
 
       <PastPapersList
         sections={sections}
-        emptyMessage={
-          activeSubject === "rw"
-            ? "No Reading past papers yet. Math sittings transfer 1:1 to the digital exam and were digitized first — Reading is next."
-            : "No Math past papers yet. Check back soon."
-        }
+        emptyMessage={EMPTY_MESSAGE[activeSubject]}
       />
 
       {/* DIGITAL SAT PAST PAPERS - PRESENT, EMPTY, AND HONEST ABOUT WHY.

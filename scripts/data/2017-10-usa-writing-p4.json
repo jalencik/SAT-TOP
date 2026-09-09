@@ -1,0 +1,267 @@
+{
+  "paper": {
+    "id": "2017-10-usa",
+    "year": 2017,
+    "month": 10,
+    "region": "USA",
+    "title": "October 2017 USA"
+  },
+  "section": {
+    "id": "2017-10-usa-writing-p4",
+    "section": "rw",
+    "source_page_start": 555,
+    "source_page_end": 570
+  },
+  "questions": [
+    {
+      "position": 34,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "<p>The writer is considering revising the underlined portion to the following.</p><p>cities by excavating artifacts that have accumulated over centuries of land development.</p><p>Should the writer make this revision here?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Yes, because it helps set up the rest of the passage by explaining what urban archaeologists do."
+        },
+        {
+          "label": "B",
+          "html": "Yes, because it identifies the characteristics that make particular cities worthy of archaeological study."
+        },
+        {
+          "label": "C",
+          "html": "No, because it does not give enough detail about the kinds of artifacts that urban archaeologists typically find."
+        },
+        {
+          "label": "D",
+          "html": "No, because it does not explain how excavation benefits the study of a city’s history."
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Parsing: The later\" by excavating artifacts that have accumulated over centuries of land development\" complements the specific way of studying urban history and can pave the way for the next sentence (the next sentence says that any construction project must take into account whether historical artifacts will be affected during construction, and To consult urban archaeologists) it is precisely because the study of urban history needs to be done by excavating historical artifacts in this way that construction must take into account whether there will be an impact on the study of urban history, so the\" by-artifacts that accumulated over the centuries of land development\" is necessary to pave the way for the following content. Select A.</p>"
+    },
+    {
+      "position": 35,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "have been"
+        },
+        {
+          "label": "C",
+          "html": "is"
+        },
+        {
+          "label": "D",
+          "html": "were"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: The trunk of the line is Any New York City construction project___required to consider... Here the project is sing sing sing, so use is. Select C.</p>"
+    },
+    {
+      "position": 36,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "exists potentially,"
+        },
+        {
+          "label": "C",
+          "html": "exists, it is necessary that"
+        },
+        {
+          "label": "D",
+          "html": "exists,"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Analysis: Examine simplicity. Whether it exists is a possibility in itself. Exist and possible in A are repeated. The potentially meaning in B is that it is possible, potentially, to duplicate the exist edict. It is necessary that in C is not concise enough to be too long.</p>"
+    },
+    {
+      "position": 37,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "though,"
+        },
+        {
+          "label": "C",
+          "html": "meanwhile,"
+        },
+        {
+          "label": "D",
+          "html": "similarly,"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Analysis: This is the first sentence of the second paragraph, we need to take into account the link with the above. In the previous paragraph, Alyssa Loorya and her team worked with great anticipation, and you can see from words like \"anticipated\" andit’s’sour job that there is still a positive attitude toward the it project. At the end of the second paragraph, it is mentioned that the difficulty of\" the team faced\" is negative, so use the weak twist \"though\". It can be understood that we are looking forward to the project will be very good results, but in the course of our work we still encounter difficulties. Select B.</p>"
+    },
+    {
+      "position": 38,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "halted;"
+        },
+        {
+          "label": "C",
+          "html": "halted,"
+        },
+        {
+          "label": "D",
+          "html": "halted"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Resolution:\" ... Wassely halted by stormy weather \"sth.be done by something. By and the later ingredients do not need to be marked with any punctuation. Select D.</p>"
+    },
+    {
+      "position": 39,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "the noise of pedestrians"
+        },
+        {
+          "label": "C",
+          "html": "pedestrians"
+        },
+        {
+          "label": "D",
+          "html": "that of pedestrians"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: Here construction vehicles, car horns, and pedestrians(A, B, and C)are all side by side,forming a relationship with noise. So it’s the noise of construction vehicles, car horns, and pedestrians. Select C.</p>"
+    },
+    {
+      "position": 40,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "site, among these were"
+        },
+        {
+          "label": "C",
+          "html": "site, including"
+        },
+        {
+          "label": "D",
+          "html": "site; including"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: including... Contains ... Not a complete sentence, but the equivalent of a preposition phrase used to modify the previous noun, in this question is also mentioned above the site, for example, what is specifically included in the site. Site and including are connected with commas, select C. A including this sentence is incomplete. B appears with 2 sentences(among these were...). is a complete sentence) and is not separated by a connecting or connecting word. The same sentence as A in D is incomplete. Select C.</p>"
+    },
+    {
+      "position": 42,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "<p>Which choice best maintains the style and tone of the passage?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "blood, sweat, and tears"
+        },
+        {
+          "label": "C",
+          "html": "hassle"
+        },
+        {
+          "label": "D",
+          "html": "feats of strength and fortitude"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Analysis: Ask which option is most in line with the style of this article, the whole article with more written formal words, the narrative is also more objective without a particularly strong emotional color. A best fits the description of the article’s tiled narrative. B and C are less formal, and D is overblown. Select A.</p>"
+    },
+    {
+      "position": 43,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "we"
+        },
+        {
+          "label": "C",
+          "html": "colonial-era New Yorkers"
+        },
+        {
+          "label": "D",
+          "html": "urban archaeologists"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Analysis: Investigation refers to. The full text is about a project made by urban archaeologists, in which theyrefer to the actions described after the urban archeologist and conform to the actions issued by urban archaeologists. \"Tell the story of a city’s’ history.\" Select D.</p>"
+    },
+    {
+      "position": 44,
+      "stimulus_html": "<p><b>Digging Up Cities</b></p><p>In 2010, as a construction crew began to tear up sidewalks in New York City’s South Street Seaport to replace a water pipe, Alyssa Loorya and her team watched eagerly, picks and brushes in hand. Loorya, an urban archaeologist, studies the history of <span class=\"q-num\">34</span><u>cities.</u> Any New York City construction project using municipal funds <span class=\"q-num\">35</span><u>are</u> required to consider whether historical artifacts will be affected during construction, and if that possibility <span class=\"q-num\">36</span><u>exists or is possible,</u> an urban archaeologist must be consulted. Since the South Street Seaport area was a bustling commercial center for early colonists, Loorya anticipated that a rich history lay beneath the pavement. “It’s our job to document and recover that history before it’s lost,” she said.</p><p>As the work continued, <span class=\"q-num\">37</span><u>therefore,</u> the team faced obstacles. Fieldwork in a city has to be done intermittently: the construction crew had to proceed one block at a time to avoid interrupting traffic, and the archaeology team’s work was periodically <span class=\"q-num\">38</span><u>halted—</u>by stormy weather and the discovery of toxic materials underground. Moreover, as archaeologists underground attempted to relay information to those at the surface, they had to contend with the noise of construction vehicles, car horns, and <span class=\"q-num\">39</span><u>pedestrians’ noise</u> on the busy New York City streets.</p><p>Despite these setbacks, Loorya and her team eventually began to uncover some interesting artifacts. In 2012, the team discovered a foundation wall, a network of wooden pipes, and several well bases dating to the eighteenth century. In August 2013, the archaeologists discovered thousands of objects in a single fifteen-foot stretch that was likely a garbage disposal <span class=\"q-num\">40</span><u>site. Including</u> buttons from Revolutionary War uniforms, clay pipes, and an imported mineral water bottle from Germany.</p><p>As they cleaned and catalogued the artifacts, the archaeologists took stock of their findings. The team’s discoveries provided a snapshot of <span class=\"q-num\">41</span><u>the various kinds of construction materials that were used in the eighteenth century</u>. Colonial-era New Yorkers went to great lengths to secure fresh drinking water, Loorya noted, given the <span class=\"q-num\">42</span><u>effort</u> involved in laying wooden pipes to bring in fresh water from surrounding areas, digging very deep wells, brewing alcohol to mask the water’s salty taste, and even importing bottled water.</p><p>Through such discoveries, <span class=\"q-num\">43</span><u>they</u> tell the story of a city’s history in a new way. <span class=\"q-num\">44</span><u>“One of my favorite things is putting together someone’s life,”</u> Loorya said.</p>",
+      "stem_html": "<p>The writer wants to conclude the passage with a quotation from Loorya that illustrates the broad impact of her team’s work. Which choice most effectively accomplishes this goal?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "“New York City construction has a lot of stops and starts,”"
+        },
+        {
+          "label": "C",
+          "html": "“Finding the bits and pieces that were actually used by the people in the past makes New York City’s history real,”"
+        },
+        {
+          "label": "D",
+          "html": "“We call our archaeological technique ‘monitoring,’ and we work hand-in-hand with the contractors and are a part of their team,”"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Analysis: Ask the author what she wants to end the article with L’s extensive reference to her group’s work. Which of the following options does this? We need to find an option that has the meaning of\" broad impact of her team’s work\". C happens to have the meaning of\" makes New YorkCity’shistory real\", which is the influence on New York’s history. Select C.</p>"
+    }
+  ]
+}

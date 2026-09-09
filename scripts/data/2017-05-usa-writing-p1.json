@@ -1,0 +1,242 @@
+{
+  "paper": {
+    "id": "2017-05-usa",
+    "year": 2017,
+    "month": 5,
+    "region": "USA",
+    "title": "May 2017 USA"
+  },
+  "section": {
+    "id": "2017-05-usa-writing-p1",
+    "section": "rw",
+    "source_page_start": 194,
+    "source_page_end": 208
+  },
+  "questions": [
+    {
+      "position": 1,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "for its having"
+        },
+        {
+          "label": "C",
+          "html": "that has"
+        },
+        {
+          "label": "D",
+          "html": "for it has"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: Historical significance is land a modification of land, so use restrictive clauses</p>"
+    },
+    {
+      "position": 2,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "type of protected area"
+        },
+        {
+          "label": "C",
+          "html": "type of protected areas"
+        },
+        {
+          "label": "D",
+          "html": "protected area types"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Parsing:Side-by-side structure, a national park, (a) national park, or other type of of protected area,all in sing singration</p>"
+    },
+    {
+      "position": 3,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "being"
+        },
+        {
+          "label": "C",
+          "html": "to have"
+        },
+        {
+          "label": "D",
+          "html": "some"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Parsing: Both before and after are full sentences, here is the modifier with the connection</p>"
+    },
+    {
+      "position": 4,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "is too much of an excess of"
+        },
+        {
+          "label": "C",
+          "html": "are, in abundance, too many"
+        },
+        {
+          "label": "D",
+          "html": "are too many"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing:Concise expression, ABC repeats, and the noun is plunted with are</p>"
+    },
+    {
+      "position": 5,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "communities; while visitors"
+        },
+        {
+          "label": "C",
+          "html": "communities, visitors"
+        },
+        {
+          "label": "D",
+          "html": "communities. Visitors"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing:Where protection does have a major economic impact is the main phrase of the sentence, the two full sentences are connected by a period</p>"
+    },
+    {
+      "position": 6,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "<p>Which choice provides the best introduction to the paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "The influx of money from tourism is particularly important in areas such as the western United States, where most federally protected lands are located."
+        },
+        {
+          "label": "C",
+          "html": "The national park that has the most dramatic economic impact on the surrounding area is Yellowstone National Park, which is spread across parts of Wyoming, Montana, and Idaho."
+        },
+        {
+          "label": "D",
+          "html": "It is often a challenge to balance the interests of local industries with those of visitors to federally protected lands."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Analysis: Which sentence is the best lead out of this paragraph, in fact, is to find the paragraph meaning. This paragraph is mainly about the economic benefits that protected lands can bring, corresponding to B's the influx of money,A wrong in the political projectory has nothing to do with the meaning of the paragraph,C wrong does not emphasize the impact of Yellowstone is the greatest,D wrong does not mention this challenge B</p>"
+    },
+    {
+      "position": 8,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "<p>Which choice most effectively combines the sentences at the underlined portion?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "tourist, the ones who spent"
+        },
+        {
+          "label": "B",
+          "html": "tourists; spent was"
+        },
+        {
+          "label": "C",
+          "html": "tourists, who spent"
+        },
+        {
+          "label": "D",
+          "html": "tourists, but they spent"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Analysis: merge sentences, before and after the main language is consistent, with the most simple sentence connection</p>"
+    },
+    {
+      "position": 10,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "revenue, if sites of natural beauty,"
+        },
+        {
+          "label": "C",
+          "html": "revenue if sites of natural beauty,"
+        },
+        {
+          "label": "D",
+          "html": "revenue if sites of natural beauty"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: Conditional adverb follows the sentence after the main sentence if can be without a comma,A error after the beauty after a comma</p>"
+    },
+    {
+      "position": 11,
+      "stimulus_html": "<p><b>New National Parks</b></p><p>Under the Antiquities Act of 1906, the Organic Act of 1916, and other federal laws, the US government has the power to take custody of land <span class=\"q-num\">1</span><u>when having</u> historical significance or great natural beauty. The designation of a territory as a national park, national monument, or other <span class=\"q-num\">2</span><u>types of protected area</u> can limit activities such as oil drilling and logging and provide funding for staff to work on preservation, maintenance, and visitor assistance. Federally protected lands are extremely popular, <span class=\"q-num\">3</span><u>with</u> 270 million visitors each year to national parks alone, but in recent years critics have complained that these public lands are a burden on the federal budget that limits economic development. In fact, however, maintaining and expanding the land under public protection would be an economic benefit to many parts of the United States.</p><p>Some commentators claim that there <span class=\"q-num\">4</span><u>is an excess of too many</u> pressing constraints on the federal budget to commit funds to federal land protection. But the 2014 budgets of the National Park Service, Fish and Wildlife Service, Forest Service, and Bureau of Land Management totaled significantly less than 1 percent of the national budget—hardly enough to make a considerable difference in overall government spending. Where protection does have a major economic impact is in local <span class=\"q-num\">5</span><u>communities visitors</u> to protected lands need food, fuel, and lodging, and businesses that cater to these needs provide job opportunities in the surrounding communities.</p><p><span class=\"q-num\">6</span><u>In the western United States, federal control of large areas of land has been a source of political controversy.</u> According to a report from Headwaters Economics, a research group that studies land management in the West, rural counties with more than 30 percent of their land under federal protection <span class=\"q-num\">7</span><u>saw job growth of more than 300 percent from 1970 to 2010</u>. Rural counties with no protected land saw smaller increases in employment than did counties with protected land. A look at the economic effects of Yellowstone National Park reveals the profound impact protected lands can have in a rural region. In 2013 Yellowstone had more than 3 million <span class=\"q-num\">8</span><u>tourists. They spent</u> a total of nearly $380 million in and around the park. <span class=\"q-num\">9</span></p><p>Many communities in the United States could gain significant tourist <span class=\"q-num\">10</span><u>revenue: if sites of natural beauty</u> or historical significance—such as Idaho’s Boulder-White Clouds and Utah’s Cedar Mesa Plateau—were granted national park status. Given the economic benefits of protecting these and other proposed wilderness areas around the country, <span class=\"q-num\">11</span><u>additional laws are needed to ensure that the natural and historical legacy of the United States is preserved for future generations</u>.</p>",
+      "stem_html": "<p>Which choice most logically concludes the passage?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "national parks would provide more economic gains if they were managed more like businesses"
+        },
+        {
+          "label": "C",
+          "html": "It is time for the federal government to consider an additional investment in protected lands."
+        },
+        {
+          "label": "D",
+          "html": "Protected lands should be extended to more urban parts of the country as well."
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Analysis: The trunk requires the most logical summary statement, that is, the central argument of the article, since protecting these areas can bring so many benefits, the government should naturally consider providing more investment, corresponding to C. A wrong in the article emphasizes not to increase legislation to protect, but more investment,B wrong in the emergence of irrelevant comparisons,D wrong in the article did not mention urban parts</p>"
+    }
+  ]
+}

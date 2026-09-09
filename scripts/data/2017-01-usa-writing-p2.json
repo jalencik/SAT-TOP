@@ -1,0 +1,292 @@
+{
+  "paper": {
+    "id": "2017-01-usa",
+    "year": 2017,
+    "month": 1,
+    "region": "USA",
+    "title": "January 2017 USA"
+  },
+  "section": {
+    "id": "2017-01-usa-writing-p2",
+    "section": "rw",
+    "source_page_start": 22,
+    "source_page_end": 39
+  },
+  "questions": [
+    {
+      "position": 12,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "<p>Which choice most effectively combines the sentences at the underlined portion?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "red,"
+        },
+        {
+          "label": "B",
+          "html": "red; in addition, red is"
+        },
+        {
+          "label": "C",
+          "html": "red; in other words, red is"
+        },
+        {
+          "label": "D",
+          "html": "red, the color; that is"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>You need to make this sentence effective, so you can’t repeat words like red, and the expression is to describe this red, so choose A</p>"
+    },
+    {
+      "position": 13,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "draped, with festive red banners,"
+        },
+        {
+          "label": "C",
+          "html": "draped with festive red banners—"
+        },
+        {
+          "label": "D",
+          "html": "draped with festive red banners"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Festive and red are two adjectives to describe banners, so the period does not need to be separated by a comma, and banners and garlands are side by side, so there is no need to add a comma, so select D</p>"
+    },
+    {
+      "position": 14,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "<p>Which choice most effectively completes the explanation of a possible origin of the lion dance?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "the evil spirit was called Nian."
+        },
+        {
+          "label": "C",
+          "html": "villagers dressed in lion costumes to scare the spirit away."
+        },
+        {
+          "label": "D",
+          "html": "the precise location of the village remains lost to history."
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>two sentences side by side, the previous sentence is to say that dancing is to exorcise evil, so the next is to supplement the previous sentence, expand, so choose C</p>"
+    },
+    {
+      "position": 15,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "<p>Which choice most effectively concludes the paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "It turns out that the origins of the lion dance are irrelevant."
+        },
+        {
+          "label": "C",
+          "html": "Whatever its origins, today the lion dance is a joyous spectacle, a celebration of the promise of the New Year."
+        },
+        {
+          "label": "D",
+          "html": "Things are different these days, of course."
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Before the whole dance’s cause TD, now to write the meaning of the dance, C option is written now dance’s role, so choose C</p>"
+    },
+    {
+      "position": 16,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "of which both"
+        },
+        {
+          "label": "C",
+          "html": "both of them"
+        },
+        {
+          "label": "D",
+          "html": "both"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>This side of the who refers to two dancers, they are hidden under the clothes, so choose A</p>"
+    },
+    {
+      "position": 17,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "the disciplines of martial arts and acrobatics."
+        },
+        {
+          "label": "C",
+          "html": "martial artists and acrobats."
+        },
+        {
+          "label": "D",
+          "html": "those in martial arts and acrobatics."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>This side needs to be compared, moves can not be compared with other subjects, so certainly with these things moves, so choose D</p>"
+    },
+    {
+      "position": 18,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "<p>Which choice provides information that is most consistent in style and content with the information about the symbolism of the tortoise?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "(for new beginnings)"
+        },
+        {
+          "label": "C",
+          "html": "(from Chinese mythology)"
+        },
+        {
+          "label": "D",
+          "html": "(for symbolic reasons)"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Phoenix is a symbol of life, so choose B</p>"
+    },
+    {
+      "position": 19,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "<p>To make this paragraph most logical, sentence 5 should be placed</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "where it is now."
+        },
+        {
+          "label": "B",
+          "html": "after sentence 1."
+        },
+        {
+          "label": "C",
+          "html": "after sentence 3."
+        },
+        {
+          "label": "D",
+          "html": "after sentence 7."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>The old counterparts are relative to the black lions, so the selection is placed after the black lions, otherwise it cannot correspond, so select D</p>"
+    },
+    {
+      "position": 20,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "its"
+        },
+        {
+          "label": "C",
+          "html": "there"
+        },
+        {
+          "label": "D",
+          "html": "their"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>This side is to use its, which is all the grid forms of it, meaning its climax, so select B it</p>"
+    },
+    {
+      "position": 21,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "lion snares the envelope with its teeth."
+        },
+        {
+          "label": "C",
+          "html": "envelope is snared by the lion with its teeth."
+        },
+        {
+          "label": "D",
+          "html": "teeth of the lion snare the envelope."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Only lion can approach a doorway, so be sure to choose lion as the primary language, so choose B</p>"
+    },
+    {
+      "position": 22,
+      "stimulus_html": "<p><b>A Lion’s Share of Luck</b></p><p>It’s the beginning of February, and as they do every year, thousands of people line H Street, the heart of Chinatown in Washington, DC. The crowd has gathered to celebrate Lunar New Year. The street is a sea of <span class=\"q-num\">12</span><u>red. Red is</u> the traditional Chinese color of luck and happiness. Buildings are <span class=\"q-num\">13</span><u>draped with festive, red, banners,</u> and garlands. Lampposts are strung with crimson paper lanterns, which bob in the crisp winter breeze. The eager spectators await the highlight of the New Year parade: the lion dance.</p><p>Experts agree that the lion dance originated in the Han dynasty (206 BCE–220 CE); however, there is little agreement about the dance’s original purpose. Some evidence suggests that the earliest version of the dance was an attempt to ward off an evil spirit; <span class=\"q-num\">14</span><u>lions are obviously very fierce.</u> Another theory is that an emperor, upon waking from a dream about a lion, hired an artist to choreograph the dance. <span class=\"q-num\">15</span><u>The current function of the dance is celebration.</u></p><p>The lion dance requires the strength, grace, and coordination of two dancers, <span class=\"q-num\">16</span><u>both of whom</u> are almost completely hidden by the elaborate bamboo and papier-mâché lion costume that they maneuver. One person operates the lion’s head as the other guides the torso and tail. Many of the moves in the dance, such as jumps, rolls, and kicks, are similar to <span class=\"q-num\">17</span><u>martial arts and acrobatics.</u> The dancers must be synchronized with the music accompanying the dance—drums, cymbals, and gongs that supply the lion’s roar—as well as with each other.</p><p>[1] While there are many regional variations of the lion dance costume, all make extensive use of symbols and colors. [2] The lion’s head is often adorned with a phoenix <span class=\"q-num\">18</span><u>(a mythical bird)</u> or a tortoise (for longevity). [3] Green lions encourage friendliness. [4] Golden and red lions represent liveliness and bravery, respectively. [5] Their older counterparts, yellow and white lions, dance more slowly and deliberately. [6] In some variations, lions of different colors are different ages, and they move accordingly. [7] Black lions are the youngest; therefore, they dance quickly and playfully. [8] The appearance of the lions varies, but their message is consistent: Happy New Year. <span class=\"q-num\">19</span></p><p>As the parade winds its way through Chinatown, the music crescendos, and the lion dance reaches <span class=\"q-num\">20</span><u>it’s</u> climax with the “plucking of the greens.” Approaching a doorway in which dangles a red envelope filled with green paper money, the <span class=\"q-num\">21</span><u>lion’s teeth snare the envelope.</u> It then chews up the bills and spits out the <span class=\"q-num\">22</span><u>money-filled envelope instead of chewing it up.</u> The crowd cheers for the lion dancers and for the prosperity and good fortune their dance foretells.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "envelope that had been dangling from the doorway."
+        },
+        {
+          "label": "C",
+          "html": "envelope that had the money in it."
+        },
+        {
+          "label": "D",
+          "html": "envelope."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Don’t make redundant expressions, envelopes are money-filled, so you don’t need to add this information, so choose D envelope</p>"
+    }
+  ]
+}

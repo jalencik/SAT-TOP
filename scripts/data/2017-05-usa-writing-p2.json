@@ -1,0 +1,267 @@
+{
+  "paper": {
+    "id": "2017-05-usa",
+    "year": 2017,
+    "month": 5,
+    "region": "USA",
+    "title": "May 2017 USA"
+  },
+  "section": {
+    "id": "2017-05-usa-writing-p2",
+    "section": "rw",
+    "source_page_start": 194,
+    "source_page_end": 208
+  },
+  "questions": [
+    {
+      "position": 12,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "<p>Which choice most effectively combines the sentences at the underlined portion?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "projects, while others assign tasks"
+        },
+        {
+          "label": "B",
+          "html": "projects, but some historical consultants have filmmakers give them tasks"
+        },
+        {
+          "label": "C",
+          "html": "projects; meanwhile, other filmmakers give historical consultants other tasks"
+        },
+        {
+          "label": "D",
+          "html": "projects; there are also tasks given by filmmakers"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Parsing: Merge sentences, the original sentence is before and after the transition relationship, with while connection is correct, other options have duplicate and unnecessary separation</p>"
+    },
+    {
+      "position": 13,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "<p>Which choice gives a second example that best supports the point the writer is making in this paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "even wrote the film’s concluding credits about the mystery surrounding Northup’s disappearance in 1857."
+        },
+        {
+          "label": "C",
+          "html": "has also authored numerous books on African American literature and culture."
+        },
+        {
+          "label": "D",
+          "html": "played a large role in discovering and disseminating the earliest novels written by African Americans in the 1850s."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Parsing: The dry question requires a second supporting example, that is, to be similar to the structure or meaning of the first example that has already appeared, which supports the view that the work of a historical consultant always improvesthe accuracy of a movie, and option B means that he tells the secret about Northup's disappearance at the end of the film, in keeping with the original meaning. ACD is his personal achievement and has nothing to do with movies.</p>"
+    },
+    {
+      "position": 14,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "<p>Which choice most effectively sets up the example discussed in this paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "many actors struggle with finding a balance between being historically accurate and conveying emotion."
+        },
+        {
+          "label": "C",
+          "html": "audiences often don’t realize when there are errors in a historical film."
+        },
+        {
+          "label": "D",
+          "html": "other concerns may take precedence."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Analysis: The question is asked which option is the best example of the below, the focus of this paragraph is that although the historical accuracy of the film is important, but often in the process of filming, the director would prefer to show the dramatic stress of the story, the two will produce a conflict between the two, so choose D. A wrong in this paragraph does not say that the director pays great attention to the accuracy of the film,B is wrong in the actors, although the statement behind is very correct, but this paragraph is about the director and historical consultant,C wrong is not the focus of the audience's feelings</p>"
+    },
+    {
+      "position": 15,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "said"
+        },
+        {
+          "label": "C",
+          "html": "had been saying"
+        },
+        {
+          "label": "D",
+          "html": "will have said"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Parsing: Verb tenses, the whole example is a past pattern.</p>"
+    },
+    {
+      "position": 16,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "ditching"
+        },
+        {
+          "label": "C",
+          "html": "scrapping"
+        },
+        {
+          "label": "D",
+          "html": "disregarding"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Analysis: Vocabulary questions. The original sentence means that regardless of the social etiquette of that time,disregard expresses disregard, expresses the most formal</p>"
+    },
+    {
+      "position": 18,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "therefore,"
+        },
+        {
+          "label": "C",
+          "html": "likewise,"
+        },
+        {
+          "label": "D",
+          "html": "particularly,"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Parsing: The connector. The original meaning is, however, that giving up historical accuracy for the sake of film effects may lead to public criticism, with a twisting tone in choosing However. B is therefore,C is the same,andD is special</p>"
+    },
+    {
+      "position": 19,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "consultant, who defended"
+        },
+        {
+          "label": "C",
+          "html": "consultant, defended"
+        },
+        {
+          "label": "D",
+          "html": "consultant to defend"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Resolution:And connects two full sentences before and after, the content between the double commas can be omitted, and the main sentence is goodwin defended Kushner's script</p>"
+    },
+    {
+      "position": 20,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "<p>Which choice provides the most effective transition from the previous paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "What about directors who are less concerned about historical accuracy?"
+        },
+        {
+          "label": "C",
+          "html": "Consequently, do movies that take place in the very recent past require historical consultants?"
+        },
+        {
+          "label": "D",
+          "html": "What sources should filmmakers consult to ensure historical accuracy in their films?"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Analysis: The question is the most effective transition, is to use the question to lead out the following content. The next paragraph focuses on the importance of historical accuracy in the film, so choose A</p>"
+    },
+    {
+      "position": 21,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "historian"
+        },
+        {
+          "label": "C",
+          "html": "historian,"
+        },
+        {
+          "label": "D",
+          "html": "historian;"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing:a British historian does non-restrictive aditation modification of this person, which can be omitted between double commas</p>"
+    },
+    {
+      "position": 22,
+      "stimulus_html": "<p><b>Going into Historical Detail</b></p><p>Many films depict a historical figure, event, or time period. Take, for example, Steven Spielberg’s 2012 historical drama <i>Lincoln</i>, a film focused on the life of former president Abraham Lincoln, or Steve McQueen’s 2013 film <i>12 Years a Slave</i>, based on an 1853 memoir by former American slave Solomon Northup. Both Spielberg and McQueen hired historical consultants to provide expert opinion on the costumes, props, and dialogue used in these films.</p><p>Some filmmakers expect historical consultants to commit to long-term <span class=\"q-num\">12</span><u>projects. Other filmmakers give historical consultants tasks</u> that can be completed in a short period of time. In the 2003 historical film <i>Master and Commander</i>, a team of consultants was tasked with re-creating life aboard an 1805 warship. One of these consultants spent months training actors to operate cannons. Regardless of a project’s scope, however, the task of a historical consultant is always the same: to enhance the accuracy of a film. Henry Louis Gates Jr., a prominent scholar of African American history, vetted the script of <i>12 Years a Slave</i> and <span class=\"q-num\">13</span><u>serves as the director of Harvard University’s Hutchins Center for African and African American Research.</u></p><p>While historical integrity is important, <span class=\"q-num\">14</span><u>some directors spend too much time worrying about it.</u> For instance, a historical consultant for <i>Master and Commander</i> <span class=\"q-num\">15</span><u>will say</u> the director’s desire to emphasize the camaraderie of the ship’s officers meant <span class=\"q-num\">16</span><u>dumping</u> the period’s formal social protocol. Duncan Henderson, the film’s producer, acknowledged this tension between the competing demands of accuracy and <span class=\"q-num\">17</span><u>art: “The</u> more real it is, the more the movie moves effortlessly forward because people are quickly taken into that world. [But] you don’t want to give up the drama of the story just to be technically correct.”</p><p>This deliberate decision to forgo accuracy for cinematic effect, <span class=\"q-num\">18</span><u>however,</u> may be met with public criticism. When Tony Kushner, the screenwriter for <i>Lincoln</i>, portrayed two Connecticut congressmen as voting against the Thirteenth Amendment to the US Constitution, a current Connecticut congressman wrote a letter to the movie studio urging it to correct this error. Kushner responded by stating <i>Lincoln</i> upheld the expectations of a dramatic film because it illustrated the amendment’s narrow vote, and Doris Kearns Goodwin, the film’s historical <span class=\"q-num\">19</span><u>consultant, defending</u> Kushner’s script.</p><p><span class=\"q-num\">20</span><u>Why, then, is historical accuracy important in films?</u> Kate Williams, a British <span class=\"q-num\">21</span><u>historian—</u>believes that “filmmakers have a great responsibility. How they present the past is how it gets remembered.” Historical consultants must <span class=\"q-num\">22</span><u>assure that</u> filmmakers take this responsibility seriously. As films continue to engage with history, historical consultants will continue to preserve history’s intricacies.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "ensure that"
+        },
+        {
+          "label": "C",
+          "html": "ensure for"
+        },
+        {
+          "label": "D",
+          "html": "insure for"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Parsing: guarantee is to ensure, followed by that clause;assure is to ensure, and object verbs, followed by sb ;insure is insured and is not followed by for</p>"
+    }
+  ]
+}

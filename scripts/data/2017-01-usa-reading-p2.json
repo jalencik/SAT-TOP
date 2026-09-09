@@ -111,7 +111,7 @@
         }
       ],
       "correct_answer": "A",
-      "rationale_html": "<p>Select A &#8212; explained in detail under question 15.</p>"
+      "rationale_html": "<p>This question and the next one are an evidence pair, and the source explains them together. Its explanation, printed under the next question, reads:</p><p>Lines 59-62 explain that if researchers publish significant results from similar experiments, those results can look stronger than they should because the earlier null results were ignored &#8212; meaning related studies&#8217; conclusions can be misleading. So choose D (for questions 14 and 15).</p>"
     },
     {
       "position": 5,
@@ -161,7 +161,7 @@
         }
       ],
       "correct_answer": "B",
-      "rationale_html": "<p>Select B &#8212; explained in detail under question 17.</p>"
+      "rationale_html": "<p>This question and the next one are an evidence pair, and the source explains them together. Its explanation, printed under the next question, reads:</p><p>Lines 62-68 describe two scientists whose initial studies produced null results; they then ran the study again on a smaller sample and got a publishable result. Malhotra found this troubling, since it means the earlier null result was effectively erased from the record. This matches lines 62-68, so choose C (for questions 16 and 17).</p>"
     },
     {
       "position": 7,

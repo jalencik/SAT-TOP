@@ -1,0 +1,292 @@
+{
+  "paper": {
+    "id": "2017-01-usa",
+    "year": 2017,
+    "month": 1,
+    "region": "USA",
+    "title": "January 2017 USA"
+  },
+  "section": {
+    "id": "2017-01-usa-writing-p4",
+    "section": "rw",
+    "source_page_start": 22,
+    "source_page_end": 39
+  },
+  "questions": [
+    {
+      "position": 34,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "however,"
+        },
+        {
+          "label": "C",
+          "html": "accordingly,"
+        },
+        {
+          "label": "D",
+          "html": "subsequently,"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>The previous talk is about the formation of fire on Earth, now talk about a fire formation process in the universe, the difference between the two is relatively large, so choose however, showing a twisting relationship</p>"
+    },
+    {
+      "position": 35,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "strove for a method to make their study of biofuel combustion"
+        },
+        {
+          "label": "C",
+          "html": "looked for a method to study biofuel combustion"
+        },
+        {
+          "label": "D",
+          "html": "sought a method to study combustion of biofuels"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>study sth of sth, do not overlay nouns with nouns, so select D</p>"
+    },
+    {
+      "position": 36,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "<p>Which choice provides the most precise description of the phenomenon depicted in the previous sentence?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "alteration"
+        },
+        {
+          "label": "C",
+          "html": "transformation"
+        },
+        {
+          "label": "D",
+          "html": "modification"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>B option: change, C option: change; D option: modification, deformation means decomposition, and the entire previous description is written fuel decomposition, so select A</p>"
+    },
+    {
+      "position": 37,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "cause uneven heat flow and limit"
+        },
+        {
+          "label": "C",
+          "html": "cause uneven heat flow and limits"
+        },
+        {
+          "label": "D",
+          "html": "has caused uneven heat flow and has limited"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>This host is variations, plute, so excluding A/D, the limits of the C option are three singles and are also excluded, so B is selected</p>"
+    },
+    {
+      "position": 38,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "intended for this use"
+        },
+        {
+          "label": "C",
+          "html": "constructed for this function"
+        },
+        {
+          "label": "D",
+          "html": "DELETE the underlined portion."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>As already said earlier, it is Specially designed, indicating that it is already customized and there is no need to say that it is for a purpose or function, so choose D</p>"
+    },
+    {
+      "position": 39,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "<p>Which choice provides the most effective transition between ideas in the paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "The UCSD group sought to overcome these difficulties by participating in NASA’s Microgravity University program."
+        },
+        {
+          "label": "C",
+          "html": "The engineering group realized that aircraft might be the tools they were looking for."
+        },
+        {
+          "label": "D",
+          "html": "Thus, for the UCSD group, drop towers were not an adequate solution."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Now the previous mentioned a lot of difficulties, and now continue to overcome, so need to find someone else’s help, the 3d is also written in a program to improve their skills, so choose a B with two meanings B</p>"
+    },
+    {
+      "position": 40,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "“weightlessness” or microgravity, similar to what is experienced, in space"
+        },
+        {
+          "label": "C",
+          "html": "“weightlessness” or, microgravity, similar to what is experienced in space"
+        },
+        {
+          "label": "D",
+          "html": "“weightlessness,” or microgravity similar to what is experienced in space,"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Weightlessness and microgravity are the same concept, which needs to be separated by or, and microgravity is the back to describe the previous, so write correctly, select D</p>"
+    },
+    {
+      "position": 41,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "<p>At this point, the writer is considering adding the following.</p><p>and perform their experiment without traveling into space</p><p>Should the writer make this addition here?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Yes, because it elaborates on the advantage the students gained from the flights."
+        },
+        {
+          "label": "B",
+          "html": "Yes, because it reveals that the students did not actually go into space, a point that the previous paragraph does not address."
+        },
+        {
+          "label": "C",
+          "html": "No, because it shifts focus away from the students’ experiences while on the flights."
+        },
+        {
+          "label": "D",
+          "html": "No, because it restates what has already been said in the sentence."
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>need to add, because this is written a lot of students after learning new things to get good grades, get the harvest, so it is necessary to add, A option meets.</p>"
+    },
+    {
+      "position": 42,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "could investigate"
+        },
+        {
+          "label": "C",
+          "html": "were investigating"
+        },
+        {
+          "label": "D",
+          "html": "were able to investigate"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>By trying to finally do something with be able to, and eventually they get it, and they get the method of research, so they choose D</p>"
+    },
+    {
+      "position": 43,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "<p>Which choice most effectively establishes that the UCSD students’ approach had solved a problem, mentioned earlier in the passage, relating to burning fuel on Earth?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "combustible"
+        },
+        {
+          "label": "C",
+          "html": "microgravity-influenced"
+        },
+        {
+          "label": "D",
+          "html": "biofuel-derived"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>To say the characteristics of burning on earth, that is, the characteristics of spherically symmetric, can refer to droplet, so choose A</p>"
+    },
+    {
+      "position": 44,
+      "stimulus_html": "<p><b>Fire in Space</b></p><p>On Earth, fire provides light, heat, and comfort. Its creation, by a process called combustion, requires a chemical reaction between a fuel source and oxygen. The shape that fire assumes on Earth is a result of gravitational influence and the movement of molecules. In the microgravity environment of space, <span class=\"q-num\">34</span><u>moreover,</u> combustion and the resulting fire behave in fundamentally different ways than they do on Earth—differences that have important implications for researchers.</p><p>A group of engineering students from the University of California at San Diego (UCSD), for example, <span class=\"q-num\">35</span><u>tried to find a method to make their biofuel combustion study</u> (fuels derived from once-living material) free of the drawbacks researchers face on Earth. The standard method involves burning droplets of fuel, but Earth’s gravitational influence causes the droplets to lose spherical symmetry while burning. This <span class=\"q-num\">36</span><u>deformation</u> results in subtle variations in density that both <span class=\"q-num\">37</span><u>causes uneven heat flow and limits</u> the size of the droplets that can be tested. Specially designed “drop towers” <span class=\"q-num\">38</span><u>built for this purpose</u> reduce these problems, but they provide no more than 10 seconds of microgravity, and droplet size is still too small to produce accurate models of combustion rates. <span class=\"q-num\">39</span><u>The UCSD students understood that these limitations had to be surmounted.</u> As part of the program, researchers fly their experiments aboard aircraft that simulate the microgravity environment of space. The aircraft accomplish this feat by flying in parabolic paths instead of horizontal ones. On the plane’s ascent, passengers feel twice Earth’s gravitational pull, but for brief periods at the peak of the trajectory, <span class=\"q-num\">40</span><u>“weightlessness” or microgravity similar to what is experienced in space,</u> is achieved.</p><p>These flights allowed the UCSD students to experience microgravity <span class=\"q-num\">41</span>. Specifically, they <span class=\"q-num\">42</span><u>investigated</u> the combustion of biofuel droplets in microgravity for twice as long as could be accomplished in drop towers and to perform tests with larger droplets. The larger, <span class=\"q-num\">43</span><u>spherically symmetric</u> droplets burned longer and gave the students more reliable data on combustion rates of biofuels because the droplets’ uniform shape reduced the variations in density that hinder tests performed in normal gravity. The students hope the new data will aid future research by improving theoretical models of biofuel combustion. Better combustion-rate models may even lead to the production of more fuel-efficient engines and improved <span class=\"q-num\">44</span><u>techniques, for fighting fires in space or at future outposts</u> on the Moon and Mars.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "techniques for fighting fires, in space or at future outposts"
+        },
+        {
+          "label": "C",
+          "html": "techniques for fighting fires in space or at future outposts"
+        },
+        {
+          "label": "D",
+          "html": "techniques for fighting fires in space, or at future outposts,"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Content after for is used to describe the ties, so there is no need to add a comma, select C</p>"
+    }
+  ]
+}

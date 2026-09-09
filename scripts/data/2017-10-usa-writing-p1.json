@@ -1,0 +1,292 @@
+{
+  "paper": {
+    "id": "2017-10-usa",
+    "year": 2017,
+    "month": 10,
+    "region": "USA",
+    "title": "October 2017 USA"
+  },
+  "section": {
+    "id": "2017-10-usa-writing-p1",
+    "section": "rw",
+    "source_page_start": 555,
+    "source_page_end": 570
+  },
+  "questions": [
+    {
+      "position": 1,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "watch"
+        },
+        {
+          "label": "C",
+          "html": "observe to see"
+        },
+        {
+          "label": "D",
+          "html": "visually watch"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Analysis: The investigation is concise. Watch and observe in A agree to repeat. Observe and see in C agree to repeat. Visually and watch in D agree watch to repeat. B is the most concise and appropriate, choose B.</p>"
+    },
+    {
+      "position": 2,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "<p>To make the paragraph most logical, sentence 5 should be placed</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "where it is now."
+        },
+        {
+          "label": "B",
+          "html": "after sentence 1."
+        },
+        {
+          "label": "C",
+          "html": "after sentence 2."
+        },
+        {
+          "label": "D",
+          "html": "after sentence 3."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>that Parsing: The 5th sentence object is water pressure in the deep sea, and the fifth sentence begins with the reference to water pressure suppresses the explosive force of the volcano’\" at that depth\" here, referring specifically to the more than 1,700 feet under the ocean’s surface in the first sentence; Eruptions\" pressure inhibited volcanic eruptions. The second sentence also says that the volcano is active and uses the\" surprisingly\" connection to explain the opposite \"meaning. In summary, sentence 5 is best inserted between sentences 1 and 2.</p>"
+    },
+    {
+      "position": 3,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "afterward,"
+        },
+        {
+          "label": "C",
+          "html": "furthermore,"
+        },
+        {
+          "label": "D",
+          "html": "similarly,"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Parsing: Examine logical connectors. To insert a connection before it is said that NW Rota-1 is located below the ocean light transmission layer so there is no sunlight for photoalysis;</p>"
+    },
+    {
+      "position": 4,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "one."
+        },
+        {
+          "label": "C",
+          "html": "them."
+        },
+        {
+          "label": "D",
+          "html": "it."
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Analysis: Examine pronouns. The insertion here refers to bacteria, noting that bacteria is a plumer noun and the singerum form is bacterium. So use them here.</p>"
+    },
+    {
+      "position": 5,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "it also removes"
+        },
+        {
+          "label": "C",
+          "html": "also removing"
+        },
+        {
+          "label": "D",
+          "html": "and"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: The side-by-side here is remove A, B, and C (A,B, C are 3 nouns, respectively) so the dash should be filled in and; remove oxygen, sulfates, other and chemicals from the water.</p>"
+    },
+    {
+      "position": 6,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "Hawaii;"
+        },
+        {
+          "label": "C",
+          "html": "Hawaii—"
+        },
+        {
+          "label": "D",
+          "html": "Hawaii"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: Investigate the use of punctuation. The phrase\" originally thought to exist only around an undersea volcano near Hawaii\" Hawaiiis used as an insertion and is preceded by a dash so that itis also connected with a dash. The backbone of this sentence is Loihi shrimp survive. . The insertion\" originally thought to exist only around an undersea volcano near Hawaii\" is used to add the words Loihi shrimp (which was originally thought to exist in an undersea volcano near Hawaii).</p>"
+    },
+    {
+      "position": 7,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "<p>Which choice most effectively sets up the information in the next sentence?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "but their adaptations are not yet fully understood by the scientific community."
+        },
+        {
+          "label": "C",
+          "html": "thriving in an unusual ecosystem that also includes crabs, limpets, and barnacles."
+        },
+        {
+          "label": "D",
+          "html": "but as adults, their claws are large enough for the shrimp to be predators."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: Ask which sentence of the option can pave the way for the next sentence. The next sentence is () eating loihi shrimp and other creatures, and the \"for the shrimp to be predators\" In D \"just serves as the basis for the next sentence. (And the \"but as adults\" in D can also be a comparison of the ad sentence \"as villages\"\" which the young shrimp feeds on the d’adjunx, but as the age paws can become large \"enough for the shrimp to become a shrimp predator.) .</p>"
+    },
+    {
+      "position": 8,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "<p>Which choice most effectively combines the sentences at the underlined portion?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "condenses and leaves"
+        },
+        {
+          "label": "B",
+          "html": "condenses, having to leave"
+        },
+        {
+          "label": "C",
+          "html": "condenses, thereafter leaving"
+        },
+        {
+          "label": "D",
+          "html": "condenses, and then, after this, it leaves"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Analysis: Examine sentence merge questions. A The most concise. BCD is syntax correct but not concise enough.</p>"
+    },
+    {
+      "position": 9,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "those of stomach"
+        },
+        {
+          "label": "C",
+          "html": "the acid from stomach"
+        },
+        {
+          "label": "D",
+          "html": "stomach"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: Here’s a comparison between the water near NW Rota-1 and stomach acid, directly with stomach acid.</p>"
+    },
+    {
+      "position": 10,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "world’s oceans’"
+        },
+        {
+          "label": "C",
+          "html": "world’s oceans"
+        },
+        {
+          "label": "D",
+          "html": "worlds oceans"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: Examine all the grids. The ocean and the world are related to the ocean of the world, so the world’s world oceans verb is added directly after the oceans. So it’s the world’s’oceans absorb more carbon carbon. dioxide</p>"
+    },
+    {
+      "position": 11,
+      "stimulus_html": "<p><b>Survival in the Hostile Environment of NW Rota-1</b></p><p>[1] Sixty miles north of Guam and more than 1,700 feet under the ocean’s surface is the summit of NW Rota-1, an undersea volcano discovered in 2003. [2] Surprisingly, the volcano appears to have been continuously active; it even grew 130 feet in height between 2006 and 2009. [3] Yet despite the hostile environment created by the constant volcanic activity, life is thriving there. [4] Special adaptations are the key to survival. [5] At that depth, water pressure suppresses the explosive force of the volcano’s eruptions, allowing scientists to <span class=\"q-num\">1</span><u>watch and observe</u> them up close via remotely operated vehicles. <span class=\"q-num\">2</span></p><p>NW Rota-1 is far below the ocean’s photic zone where sunlight drives photosynthesis; <span class=\"q-num\">3</span><u>nevertheless,</u> bacteria supporting a unique food web have adapted to this perpetually dark environment. The bacteria have evolved to use hydrogen sulfide instead of sunlight for the energy that drives their metabolic processes, and hydrothermal venting is the source of the chemical soup necessary to support <span class=\"q-num\">4</span><u>him or her.</u> Seawater seeping into fissures in the ocean floor is heated by underlying magma, and the heat drives chemical reactions that remove oxygen, sulfates, <span class=\"q-num\">5</span><u>and remove</u> other chemicals from the water. Once the superheated water (up to 750°F) rises through vents in the ocean floor, additional reactions cause minerals and compounds to precipitate onto the seafloor, where bacteria feed on them.</p><p>Loihi shrimp—originally thought to exist only around an undersea volcano near <span class=\"q-num\">6</span><u>Hawaii,</u> survive by using tiny, shear-like claws to harvest rapidly growing bacterial filaments covering rocks near NW Rota-1’s hydrothermal vents. The Loihi shrimp spend most of their time grazing on the bacteria and evading another, previously unknown, species of shrimp. Shrimp of that species also graze on bacterial filaments as juveniles, <span class=\"q-num\">7</span><u>resulting from their ability to cope with the noxious environment around the volcano.</u> They feed on the Loihi shrimp and other organisms that are overcome by the toxic plumes of volcanic gas and ash.</p><p>During an underwater eruption, steam quickly <span class=\"q-num\">8</span><u>condenses. The steam leaves</u> only carbon dioxide bubbles and droplets of molten sulfur. This means that the water near NW Rota-1 is more acidic than <span class=\"q-num\">9</span><u>that of stomach</u> acid, presenting yet another challenge to life-forms living nearby. As the carbon dioxide level in Earth’s atmosphere rises, the <span class=\"q-num\">10</span><u>worlds’ ocean’s</u> absorb more carbon <span class=\"q-num\">11</span><u>dioxide.</u> Organisms flourishing near the volcano may help biologists understand how life adjusts to very acidic conditions. In addition, NW Rota-1 is a natural laboratory where scientists can study conditions that may be similar to those that gave rise to life on Earth and perhaps even other worlds.</p>",
+      "stem_html": "<p>The writer is considering revising the underlined portion to the following.</p><p>dioxide, which increases their acidity.</p><p>Should the writer make this revision here?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Yes, because it explains the relevance of this sentence to the point made in the paragraph."
+        },
+        {
+          "label": "B",
+          "html": "Yes, because it helps the reader understand why organisms near NW Rota-1 evolved the way they did."
+        },
+        {
+          "label": "C",
+          "html": "No, because it merely repeats information provided earlier in the passage without contributing to the paragraph’s main idea."
+        },
+        {
+          "label": "D",
+          "html": "No, because it interrupts discussion of oceanic life-forms with an irrelevant detail."
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Analysis: add and delete questions, generally incomplete sentences tend to join. Added is the result of increased co2 content(increased their acidity)and the\" very acidic conditions\" mentioned before and after, \"more acidic\" that is, associated with the \"acidic environment in this paragraph. So here \"which increases their acidity\" is necessary to supplement the need to add, excluding CDs. CD A’s explanation is appropriate (because this section explains the relevance of this sentence to the entire passage) B’sB explanation is incorrect (because this section helps the reader understand why organisms close to NW Rota-1 exist) choose A.</p>"
+    }
+  ]
+}

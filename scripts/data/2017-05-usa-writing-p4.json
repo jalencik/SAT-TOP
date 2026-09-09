@@ -1,0 +1,217 @@
+{
+  "paper": {
+    "id": "2017-05-usa",
+    "year": 2017,
+    "month": 5,
+    "region": "USA",
+    "title": "May 2017 USA"
+  },
+  "section": {
+    "id": "2017-05-usa-writing-p4",
+    "section": "rw",
+    "source_page_start": 194,
+    "source_page_end": 208
+  },
+  "questions": [
+    {
+      "position": 35,
+      "stimulus_html": "<p><b>Petrified Lightning</b></p><p>Scientists estimate that <span class=\"q-num\">34</span><u>two thousand is roughly the number of thunderstorms that</u> rage over Earth at any given time and that lightning strikes the ground twenty times every second. Lightning bolts can be up to five times hotter than the surface of the <span class=\"q-num\">35</span><u>Sun. This is</u> far hotter than the melting point of silica, the compound that is the primary constituent of sand and most types of rock. (Silica is also the essential ingredient used in making glass.) Under certain circumstances, when lightning strikes sand or rock, evidence of the strike is left behind in the form of a fulgurite, sometimes called petrified lightning.</p><p>[1] First discovered in 1706, these formations are found in two varieties; sand fulgurites and the much less common rock fulgurites. [2] As it cools, the silica lining forms a glass-walled cavity that may look like <span class=\"q-num\">36</span><u>a plants’ root system</u>. [3] Sand that adhered to the molten silica as it solidified forms a casing around the fragile glassy structure. [4] Sand fulgurites form when the intense energy of a lightning bolt rapidly heats moist air trapped in sandy soil and the resulting explosive expansion creates a void lined with melted silica. [5] Rock fulgurites, found almost exclusively on the peaks of mountains, appear as a thin, glassy crust on <span class=\"q-num\">37</span><u>the surface of a rock</u> or along fractures within them. <span class=\"q-num\">38</span></p><p>Because glass is very resistant to weathering, fulgurites may last a very long <span class=\"q-num\">39</span><u>time; the</u> oldest example is estimated to be 250 million years old—and give scientists a unique window into the past. The formation of a fulgurite occurs in only a fraction of a second, so air bubbles are often trapped in the cooling glass and can be analyzed to reveal the atmospheric composition at the time the fulgurite was created. <span class=\"q-num\">40</span></p><p>There is also a practical reason for studying fulgurites. <span class=\"q-num\">41</span><u>When researchers dig them up very carefully, fulgurites can remain intact after they are extracted from the ground.</u> Aboveground power lines are often struck by lightning, causing power outages, but the <span class=\"q-num\">42</span><u>affects of</u> lightning on buried power lines were not investigated until the 1990s. Research at the University of Florida has shown that lightning can also disable underground power systems because the strikes keep moving below ground. Examination of fulgurites around buried power systems <span class=\"q-num\">43</span><u>help</u> scientists determine the most effective shielding materials for power lines. Florida averages about twenty-five to forty lightning strikes per square mile each <span class=\"q-num\">44</span><u>year, so the scientists hope their work can help mitigate the damage caused by so many strikes.</u></p>",
+      "stem_html": "<p>Which choice most effectively combines the sentences at the underlined portion?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Sun; this temperature of the lightning bolts is"
+        },
+        {
+          "label": "B",
+          "html": "Sun, and this temperature is"
+        },
+        {
+          "label": "C",
+          "html": "Sun; however, this is"
+        },
+        {
+          "label": "D",
+          "html": "Sun—"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: Merge sentences, single dash connection for explanation, the most concise</p>"
+    },
+    {
+      "position": 37,
+      "stimulus_html": "<p><b>Petrified Lightning</b></p><p>Scientists estimate that <span class=\"q-num\">34</span><u>two thousand is roughly the number of thunderstorms that</u> rage over Earth at any given time and that lightning strikes the ground twenty times every second. Lightning bolts can be up to five times hotter than the surface of the <span class=\"q-num\">35</span><u>Sun. This is</u> far hotter than the melting point of silica, the compound that is the primary constituent of sand and most types of rock. (Silica is also the essential ingredient used in making glass.) Under certain circumstances, when lightning strikes sand or rock, evidence of the strike is left behind in the form of a fulgurite, sometimes called petrified lightning.</p><p>[1] First discovered in 1706, these formations are found in two varieties; sand fulgurites and the much less common rock fulgurites. [2] As it cools, the silica lining forms a glass-walled cavity that may look like <span class=\"q-num\">36</span><u>a plants’ root system</u>. [3] Sand that adhered to the molten silica as it solidified forms a casing around the fragile glassy structure. [4] Sand fulgurites form when the intense energy of a lightning bolt rapidly heats moist air trapped in sandy soil and the resulting explosive expansion creates a void lined with melted silica. [5] Rock fulgurites, found almost exclusively on the peaks of mountains, appear as a thin, glassy crust on <span class=\"q-num\">37</span><u>the surface of a rock</u> or along fractures within them. <span class=\"q-num\">38</span></p><p>Because glass is very resistant to weathering, fulgurites may last a very long <span class=\"q-num\">39</span><u>time; the</u> oldest example is estimated to be 250 million years old—and give scientists a unique window into the past. The formation of a fulgurite occurs in only a fraction of a second, so air bubbles are often trapped in the cooling glass and can be analyzed to reveal the atmospheric composition at the time the fulgurite was created. <span class=\"q-num\">40</span></p><p>There is also a practical reason for studying fulgurites. <span class=\"q-num\">41</span><u>When researchers dig them up very carefully, fulgurites can remain intact after they are extracted from the ground.</u> Aboveground power lines are often struck by lightning, causing power outages, but the <span class=\"q-num\">42</span><u>affects of</u> lightning on buried power lines were not investigated until the 1990s. Research at the University of Florida has shown that lightning can also disable underground power systems because the strikes keep moving below ground. Examination of fulgurites around buried power systems <span class=\"q-num\">43</span><u>help</u> scientists determine the most effective shielding materials for power lines. Florida averages about twenty-five to forty lightning strikes per square mile each <span class=\"q-num\">44</span><u>year, so the scientists hope their work can help mitigate the damage caused by so many strikes.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "the rocky surface"
+        },
+        {
+          "label": "C",
+          "html": "a rock’s surface"
+        },
+        {
+          "label": "D",
+          "html": "the surface of rocks"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: Note the later along fractures with them, provingthat the previous rock must be pluchroid and only D can be selected</p>"
+    },
+    {
+      "position": 38,
+      "stimulus_html": "<p><b>Petrified Lightning</b></p><p>Scientists estimate that <span class=\"q-num\">34</span><u>two thousand is roughly the number of thunderstorms that</u> rage over Earth at any given time and that lightning strikes the ground twenty times every second. Lightning bolts can be up to five times hotter than the surface of the <span class=\"q-num\">35</span><u>Sun. This is</u> far hotter than the melting point of silica, the compound that is the primary constituent of sand and most types of rock. (Silica is also the essential ingredient used in making glass.) Under certain circumstances, when lightning strikes sand or rock, evidence of the strike is left behind in the form of a fulgurite, sometimes called petrified lightning.</p><p>[1] First discovered in 1706, these formations are found in two varieties; sand fulgurites and the much less common rock fulgurites. [2] As it cools, the silica lining forms a glass-walled cavity that may look like <span class=\"q-num\">36</span><u>a plants’ root system</u>. [3] Sand that adhered to the molten silica as it solidified forms a casing around the fragile glassy structure. [4] Sand fulgurites form when the intense energy of a lightning bolt rapidly heats moist air trapped in sandy soil and the resulting explosive expansion creates a void lined with melted silica. [5] Rock fulgurites, found almost exclusively on the peaks of mountains, appear as a thin, glassy crust on <span class=\"q-num\">37</span><u>the surface of a rock</u> or along fractures within them. <span class=\"q-num\">38</span></p><p>Because glass is very resistant to weathering, fulgurites may last a very long <span class=\"q-num\">39</span><u>time; the</u> oldest example is estimated to be 250 million years old—and give scientists a unique window into the past. The formation of a fulgurite occurs in only a fraction of a second, so air bubbles are often trapped in the cooling glass and can be analyzed to reveal the atmospheric composition at the time the fulgurite was created. <span class=\"q-num\">40</span></p><p>There is also a practical reason for studying fulgurites. <span class=\"q-num\">41</span><u>When researchers dig them up very carefully, fulgurites can remain intact after they are extracted from the ground.</u> Aboveground power lines are often struck by lightning, causing power outages, but the <span class=\"q-num\">42</span><u>affects of</u> lightning on buried power lines were not investigated until the 1990s. Research at the University of Florida has shown that lightning can also disable underground power systems because the strikes keep moving below ground. Examination of fulgurites around buried power systems <span class=\"q-num\">43</span><u>help</u> scientists determine the most effective shielding materials for power lines. Florida averages about twenty-five to forty lightning strikes per square mile each <span class=\"q-num\">44</span><u>year, so the scientists hope their work can help mitigate the damage caused by so many strikes.</u></p>",
+      "stem_html": "<p>To make this paragraph most logical, sentence 4 should be placed</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "where it is now."
+        },
+        {
+          "label": "B",
+          "html": "after sentence 1."
+        },
+        {
+          "label": "C",
+          "html": "after sentence 2."
+        },
+        {
+          "label": "D",
+          "html": "after sentence 5."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Parsing: Sentence sorting. The main language of sentence 4 is sand fulgurites, followed by the production of melted silica, then it is natural to place after sentence 1, which also refers to sand fulgurites, and the main language of sentence 2 is silica. This is all about the formation process, in order to infer</p>"
+    },
+    {
+      "position": 39,
+      "stimulus_html": "<p><b>Petrified Lightning</b></p><p>Scientists estimate that <span class=\"q-num\">34</span><u>two thousand is roughly the number of thunderstorms that</u> rage over Earth at any given time and that lightning strikes the ground twenty times every second. Lightning bolts can be up to five times hotter than the surface of the <span class=\"q-num\">35</span><u>Sun. This is</u> far hotter than the melting point of silica, the compound that is the primary constituent of sand and most types of rock. (Silica is also the essential ingredient used in making glass.) Under certain circumstances, when lightning strikes sand or rock, evidence of the strike is left behind in the form of a fulgurite, sometimes called petrified lightning.</p><p>[1] First discovered in 1706, these formations are found in two varieties; sand fulgurites and the much less common rock fulgurites. [2] As it cools, the silica lining forms a glass-walled cavity that may look like <span class=\"q-num\">36</span><u>a plants’ root system</u>. [3] Sand that adhered to the molten silica as it solidified forms a casing around the fragile glassy structure. [4] Sand fulgurites form when the intense energy of a lightning bolt rapidly heats moist air trapped in sandy soil and the resulting explosive expansion creates a void lined with melted silica. [5] Rock fulgurites, found almost exclusively on the peaks of mountains, appear as a thin, glassy crust on <span class=\"q-num\">37</span><u>the surface of a rock</u> or along fractures within them. <span class=\"q-num\">38</span></p><p>Because glass is very resistant to weathering, fulgurites may last a very long <span class=\"q-num\">39</span><u>time; the</u> oldest example is estimated to be 250 million years old—and give scientists a unique window into the past. The formation of a fulgurite occurs in only a fraction of a second, so air bubbles are often trapped in the cooling glass and can be analyzed to reveal the atmospheric composition at the time the fulgurite was created. <span class=\"q-num\">40</span></p><p>There is also a practical reason for studying fulgurites. <span class=\"q-num\">41</span><u>When researchers dig them up very carefully, fulgurites can remain intact after they are extracted from the ground.</u> Aboveground power lines are often struck by lightning, causing power outages, but the <span class=\"q-num\">42</span><u>affects of</u> lightning on buried power lines were not investigated until the 1990s. Research at the University of Florida has shown that lightning can also disable underground power systems because the strikes keep moving below ground. Examination of fulgurites around buried power systems <span class=\"q-num\">43</span><u>help</u> scientists determine the most effective shielding materials for power lines. Florida averages about twenty-five to forty lightning strikes per square mile each <span class=\"q-num\">44</span><u>year, so the scientists hope their work can help mitigate the damage caused by so many strikes.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "time. The"
+        },
+        {
+          "label": "C",
+          "html": "time, the"
+        },
+        {
+          "label": "D",
+          "html": "time—the"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing:There is also a dash after 250 years old, which should be a double-appearing table explanation</p>"
+    },
+    {
+      "position": 41,
+      "stimulus_html": "<p><b>Petrified Lightning</b></p><p>Scientists estimate that <span class=\"q-num\">34</span><u>two thousand is roughly the number of thunderstorms that</u> rage over Earth at any given time and that lightning strikes the ground twenty times every second. Lightning bolts can be up to five times hotter than the surface of the <span class=\"q-num\">35</span><u>Sun. This is</u> far hotter than the melting point of silica, the compound that is the primary constituent of sand and most types of rock. (Silica is also the essential ingredient used in making glass.) Under certain circumstances, when lightning strikes sand or rock, evidence of the strike is left behind in the form of a fulgurite, sometimes called petrified lightning.</p><p>[1] First discovered in 1706, these formations are found in two varieties; sand fulgurites and the much less common rock fulgurites. [2] As it cools, the silica lining forms a glass-walled cavity that may look like <span class=\"q-num\">36</span><u>a plants’ root system</u>. [3] Sand that adhered to the molten silica as it solidified forms a casing around the fragile glassy structure. [4] Sand fulgurites form when the intense energy of a lightning bolt rapidly heats moist air trapped in sandy soil and the resulting explosive expansion creates a void lined with melted silica. [5] Rock fulgurites, found almost exclusively on the peaks of mountains, appear as a thin, glassy crust on <span class=\"q-num\">37</span><u>the surface of a rock</u> or along fractures within them. <span class=\"q-num\">38</span></p><p>Because glass is very resistant to weathering, fulgurites may last a very long <span class=\"q-num\">39</span><u>time; the</u> oldest example is estimated to be 250 million years old—and give scientists a unique window into the past. The formation of a fulgurite occurs in only a fraction of a second, so air bubbles are often trapped in the cooling glass and can be analyzed to reveal the atmospheric composition at the time the fulgurite was created. <span class=\"q-num\">40</span></p><p>There is also a practical reason for studying fulgurites. <span class=\"q-num\">41</span><u>When researchers dig them up very carefully, fulgurites can remain intact after they are extracted from the ground.</u> Aboveground power lines are often struck by lightning, causing power outages, but the <span class=\"q-num\">42</span><u>affects of</u> lightning on buried power lines were not investigated until the 1990s. Research at the University of Florida has shown that lightning can also disable underground power systems because the strikes keep moving below ground. Examination of fulgurites around buried power systems <span class=\"q-num\">43</span><u>help</u> scientists determine the most effective shielding materials for power lines. Florida averages about twenty-five to forty lightning strikes per square mile each <span class=\"q-num\">44</span><u>year, so the scientists hope their work can help mitigate the damage caused by so many strikes.</u></p>",
+      "stem_html": "<p>Which choice best introduces the information that follows?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "Lightning plays a major role in power distribution system failures in areas where thunderstorm activity is high."
+        },
+        {
+          "label": "C",
+          "html": "One project conducted in 1996 excavated the world’s longest known fulgurite, which has three branches measuring eight, fourteen, and sixteen feet."
+        },
+        {
+          "label": "D",
+          "html": "Seasonal variations in storms mean that certain times of the year are best for collecting data on lightning."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Parsing: The dry question requires finding the best sentence below, which is mainly about the important role of lightning, corresponding to the B option</p>"
+    },
+    {
+      "position": 42,
+      "stimulus_html": "<p><b>Petrified Lightning</b></p><p>Scientists estimate that <span class=\"q-num\">34</span><u>two thousand is roughly the number of thunderstorms that</u> rage over Earth at any given time and that lightning strikes the ground twenty times every second. Lightning bolts can be up to five times hotter than the surface of the <span class=\"q-num\">35</span><u>Sun. This is</u> far hotter than the melting point of silica, the compound that is the primary constituent of sand and most types of rock. (Silica is also the essential ingredient used in making glass.) Under certain circumstances, when lightning strikes sand or rock, evidence of the strike is left behind in the form of a fulgurite, sometimes called petrified lightning.</p><p>[1] First discovered in 1706, these formations are found in two varieties; sand fulgurites and the much less common rock fulgurites. [2] As it cools, the silica lining forms a glass-walled cavity that may look like <span class=\"q-num\">36</span><u>a plants’ root system</u>. [3] Sand that adhered to the molten silica as it solidified forms a casing around the fragile glassy structure. [4] Sand fulgurites form when the intense energy of a lightning bolt rapidly heats moist air trapped in sandy soil and the resulting explosive expansion creates a void lined with melted silica. [5] Rock fulgurites, found almost exclusively on the peaks of mountains, appear as a thin, glassy crust on <span class=\"q-num\">37</span><u>the surface of a rock</u> or along fractures within them. <span class=\"q-num\">38</span></p><p>Because glass is very resistant to weathering, fulgurites may last a very long <span class=\"q-num\">39</span><u>time; the</u> oldest example is estimated to be 250 million years old—and give scientists a unique window into the past. The formation of a fulgurite occurs in only a fraction of a second, so air bubbles are often trapped in the cooling glass and can be analyzed to reveal the atmospheric composition at the time the fulgurite was created. <span class=\"q-num\">40</span></p><p>There is also a practical reason for studying fulgurites. <span class=\"q-num\">41</span><u>When researchers dig them up very carefully, fulgurites can remain intact after they are extracted from the ground.</u> Aboveground power lines are often struck by lightning, causing power outages, but the <span class=\"q-num\">42</span><u>affects of</u> lightning on buried power lines were not investigated until the 1990s. Research at the University of Florida has shown that lightning can also disable underground power systems because the strikes keep moving below ground. Examination of fulgurites around buried power systems <span class=\"q-num\">43</span><u>help</u> scientists determine the most effective shielding materials for power lines. Florida averages about twenty-five to forty lightning strikes per square mile each <span class=\"q-num\">44</span><u>year, so the scientists hope their work can help mitigate the damage caused by so many strikes.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "affects from"
+        },
+        {
+          "label": "C",
+          "html": "effects of"
+        },
+        {
+          "label": "D",
+          "html": "effects by"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: effect is a noun and usage is the effects of something. affectis a verb</p>"
+    },
+    {
+      "position": 43,
+      "stimulus_html": "<p><b>Petrified Lightning</b></p><p>Scientists estimate that <span class=\"q-num\">34</span><u>two thousand is roughly the number of thunderstorms that</u> rage over Earth at any given time and that lightning strikes the ground twenty times every second. Lightning bolts can be up to five times hotter than the surface of the <span class=\"q-num\">35</span><u>Sun. This is</u> far hotter than the melting point of silica, the compound that is the primary constituent of sand and most types of rock. (Silica is also the essential ingredient used in making glass.) Under certain circumstances, when lightning strikes sand or rock, evidence of the strike is left behind in the form of a fulgurite, sometimes called petrified lightning.</p><p>[1] First discovered in 1706, these formations are found in two varieties; sand fulgurites and the much less common rock fulgurites. [2] As it cools, the silica lining forms a glass-walled cavity that may look like <span class=\"q-num\">36</span><u>a plants’ root system</u>. [3] Sand that adhered to the molten silica as it solidified forms a casing around the fragile glassy structure. [4] Sand fulgurites form when the intense energy of a lightning bolt rapidly heats moist air trapped in sandy soil and the resulting explosive expansion creates a void lined with melted silica. [5] Rock fulgurites, found almost exclusively on the peaks of mountains, appear as a thin, glassy crust on <span class=\"q-num\">37</span><u>the surface of a rock</u> or along fractures within them. <span class=\"q-num\">38</span></p><p>Because glass is very resistant to weathering, fulgurites may last a very long <span class=\"q-num\">39</span><u>time; the</u> oldest example is estimated to be 250 million years old—and give scientists a unique window into the past. The formation of a fulgurite occurs in only a fraction of a second, so air bubbles are often trapped in the cooling glass and can be analyzed to reveal the atmospheric composition at the time the fulgurite was created. <span class=\"q-num\">40</span></p><p>There is also a practical reason for studying fulgurites. <span class=\"q-num\">41</span><u>When researchers dig them up very carefully, fulgurites can remain intact after they are extracted from the ground.</u> Aboveground power lines are often struck by lightning, causing power outages, but the <span class=\"q-num\">42</span><u>affects of</u> lightning on buried power lines were not investigated until the 1990s. Research at the University of Florida has shown that lightning can also disable underground power systems because the strikes keep moving below ground. Examination of fulgurites around buried power systems <span class=\"q-num\">43</span><u>help</u> scientists determine the most effective shielding materials for power lines. Florida averages about twenty-five to forty lightning strikes per square mile each <span class=\"q-num\">44</span><u>year, so the scientists hope their work can help mitigate the damage caused by so many strikes.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "have helped"
+        },
+        {
+          "label": "C",
+          "html": "are helping"
+        },
+        {
+          "label": "D",
+          "html": "is helping"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: The main language is examination,sing sing sing, only D can be selected</p>"
+    },
+    {
+      "position": 44,
+      "stimulus_html": "<p><b>Petrified Lightning</b></p><p>Scientists estimate that <span class=\"q-num\">34</span><u>two thousand is roughly the number of thunderstorms that</u> rage over Earth at any given time and that lightning strikes the ground twenty times every second. Lightning bolts can be up to five times hotter than the surface of the <span class=\"q-num\">35</span><u>Sun. This is</u> far hotter than the melting point of silica, the compound that is the primary constituent of sand and most types of rock. (Silica is also the essential ingredient used in making glass.) Under certain circumstances, when lightning strikes sand or rock, evidence of the strike is left behind in the form of a fulgurite, sometimes called petrified lightning.</p><p>[1] First discovered in 1706, these formations are found in two varieties; sand fulgurites and the much less common rock fulgurites. [2] As it cools, the silica lining forms a glass-walled cavity that may look like <span class=\"q-num\">36</span><u>a plants’ root system</u>. [3] Sand that adhered to the molten silica as it solidified forms a casing around the fragile glassy structure. [4] Sand fulgurites form when the intense energy of a lightning bolt rapidly heats moist air trapped in sandy soil and the resulting explosive expansion creates a void lined with melted silica. [5] Rock fulgurites, found almost exclusively on the peaks of mountains, appear as a thin, glassy crust on <span class=\"q-num\">37</span><u>the surface of a rock</u> or along fractures within them. <span class=\"q-num\">38</span></p><p>Because glass is very resistant to weathering, fulgurites may last a very long <span class=\"q-num\">39</span><u>time; the</u> oldest example is estimated to be 250 million years old—and give scientists a unique window into the past. The formation of a fulgurite occurs in only a fraction of a second, so air bubbles are often trapped in the cooling glass and can be analyzed to reveal the atmospheric composition at the time the fulgurite was created. <span class=\"q-num\">40</span></p><p>There is also a practical reason for studying fulgurites. <span class=\"q-num\">41</span><u>When researchers dig them up very carefully, fulgurites can remain intact after they are extracted from the ground.</u> Aboveground power lines are often struck by lightning, causing power outages, but the <span class=\"q-num\">42</span><u>affects of</u> lightning on buried power lines were not investigated until the 1990s. Research at the University of Florida has shown that lightning can also disable underground power systems because the strikes keep moving below ground. Examination of fulgurites around buried power systems <span class=\"q-num\">43</span><u>help</u> scientists determine the most effective shielding materials for power lines. Florida averages about twenty-five to forty lightning strikes per square mile each <span class=\"q-num\">44</span><u>year, so the scientists hope their work can help mitigate the damage caused by so many strikes.</u></p>",
+      "stem_html": "<p>Which choice most effectively completes the paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "year, and lightning strikes are dangerous to residents of the state as well as damaging to its infrastructure."
+        },
+        {
+          "label": "C",
+          "html": "year, but it is difficult to determine precisely how many of those strikes leave behind fulgurites."
+        },
+        {
+          "label": "D",
+          "html": "year."
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Parsing: The dry question is the best option to complete the paragraph. According to the previous sentence, Florida's lightning strikes are frequent, which suggests that scientists need experiments to help alleviate the situation, since the previous statement said thatscientists' efforts to study the situation, BCD cannot express the central idea of the paragraph very well</p>"
+    }
+  ]
+}

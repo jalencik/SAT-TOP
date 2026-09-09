@@ -1,0 +1,242 @@
+{
+  "paper": {
+    "id": "2017-05-usa",
+    "year": 2017,
+    "month": 5,
+    "region": "USA",
+    "title": "May 2017 USA"
+  },
+  "section": {
+    "id": "2017-05-usa-writing-p3",
+    "section": "rw",
+    "source_page_start": 194,
+    "source_page_end": 208
+  },
+  "questions": [
+    {
+      "position": 24,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "it’s ends"
+        },
+        {
+          "label": "C",
+          "html": "its’ ends"
+        },
+        {
+          "label": "D",
+          "html": "its ends"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: With plus noun modifiers, and singative all the grids</p>"
+    },
+    {
+      "position": 25,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "is appearing"
+        },
+        {
+          "label": "C",
+          "html": "has appeared"
+        },
+        {
+          "label": "D",
+          "html": "appears"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: The host is curve,and the verb uses three singles</p>"
+    },
+    {
+      "position": 26,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "at any rate,"
+        },
+        {
+          "label": "C",
+          "html": "though,"
+        },
+        {
+          "label": "D",
+          "html": "therefore,"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: Though here does a tone word, a subtle twist of the table</p>"
+    },
+    {
+      "position": 28,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "art—could"
+        },
+        {
+          "label": "C",
+          "html": "art could"
+        },
+        {
+          "label": "D",
+          "html": "art could,"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Resolve: Twofull sentences are connected before and after but, without the need for a pointless comma interval</p>"
+    },
+    {
+      "position": 29,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "its"
+        },
+        {
+          "label": "C",
+          "html": "one’s"
+        },
+        {
+          "label": "D",
+          "html": "his"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Parsing: The corresponding spoken language is industrial materials,which are plunted with them</p>"
+    },
+    {
+      "position": 30,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "secure"
+        },
+        {
+          "label": "C",
+          "html": "land"
+        },
+        {
+          "label": "D",
+          "html": "gather up"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Analysis: Vocabulary questions. The original sentence means that Brancusi wants to ensure that his work is recognized as a work of art and that it is most formal and reasonable to express it in secure</p>"
+    },
+    {
+      "position": 31,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "well-known and famous"
+        },
+        {
+          "label": "C",
+          "html": "famously well-known"
+        },
+        {
+          "label": "D",
+          "html": "famous"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: Concise expression. The other options are repeated</p>"
+    },
+    {
+      "position": 32,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "the ruling of the court was in favor of Brancusi."
+        },
+        {
+          "label": "C",
+          "html": "the court ruled in favor of Brancusi."
+        },
+        {
+          "label": "D",
+          "html": "Brancusi was the favorable receiver of the court’s ruling."
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: the front after the string is followed by a string of phrases, this sentence should have the main predicate of the full sentence, so choose C</p>"
+    },
+    {
+      "position": 33,
+      "stimulus_html": "<p><b>Legal Nonrepresentation</b></p><p>“All my life,” the sculptor Constantin Brancusi remarked, “I have been seeking to capture the essence of flight.” <span class=\"q-num\">23</span><i>Bird in Space</i> is a work of abstract art: it is not a readily recognizable representation of the bird in its title but rather a polished arc of bronze that calls to mind the animal’s graceful airborne motion. With <span class=\"q-num\">24</span><u>it’s end’s</u> tapering into points, much of the slender 53-inch curve <span class=\"q-num\">25</span><u>appear</u> suspended in the air above its marble base. More than just a visually arresting sculpture, <span class=\"q-num\">26</span><u>then,</u> <i>Bird in Space</i> was responsible for changing how the US government recognizes art.</p><p>In the 1920s, abstract art like Brancusi’s was a new phenomenon, a sharp contrast to more traditionally representational paintings and statues, so it is perhaps unsurprising that <i>Bird in Space</i> received a mixed reception. The general public struggled to find artistic value in the sculpture; indeed, many struggled to see it as a work of art at all. One newspaper likened it to “half an airplane propeller,” while <span class=\"q-num\">27</span><u>also calling it “a tall, slender, highly polished object.”</u> Within the art world, however, <i>Bird in Space</i> was recognized as a beautiful and innovative work of modern sculpture. Such recognition led the art collector Edward Steichen to buy the piece and have it shipped to his New York City home from Brancusi’s Paris studio.</p><p>The importation of the sculpture brought it to the attention of the US Customs Bureau. The agency’s view reflected that of the general public: when <i>Bird in Space</i> came to the United States from France, the Customs Bureau classified it not as a work of art but as an industrial object. That classification carried with it substantial consequences. Works of <span class=\"q-num\">28</span><u>art, could</u> be imported to the United States duty-free, but industrial materials were taxed at rates of up to 40 percent of <span class=\"q-num\">29</span><u>their</u> purchase value. As a result, <i>Bird in Space</i> faced an import tax of $229.35—more than a third of the $600 Steichen paid for it.</p><p>Brancusi, in turn, sued the US government, aiming to <span class=\"q-num\">30</span><u>score</u> recognition of his sculpture as art. The resultant 1927 court case, <i>Brancusi v. United States</i>, attempted to answer for the American public the question of whether abstract works like Brancusi’s should be considered art. After hearing a lineup of <span class=\"q-num\">31</span><u>well-known, famous</u> art critics testify to the aesthetic value and originality of nonrepresentational art like <i>Bird in Space</i>, <span class=\"q-num\">32</span><u>the courts ruling was in favor of Brancusi.</u> The decision <span class=\"q-num\">33</span><u>meant that the public had finally come to recognize the artistic value of nonrepresentational art.</u></p>",
+      "stem_html": "<p>The writer wants a conclusion that reiterates the main idea expressed in the passage. Which choice best accomplishes this goal?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "was a great victory for art collectors like Steichen: a major impediment to their ability to import artworks from Europe had been eliminated."
+        },
+        {
+          "label": "C",
+          "html": "would forever broaden the range of art acknowledged by the US government: from then on, customs law would recognize both abstract and traditional works within the category of art"
+        },
+        {
+          "label": "D",
+          "html": "concerning the value of abstract works such as <i>Bird in Space</i> would take many more years to be made in the court of public opinion, however."
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Analysis: The question is which sentence reaffirms the main thrust of the article, back to the last sentence of the first paragraph, Bird in Space was responsible for changing howhow the US government recognizes art, the article is mainly about how this work affects the government's judgment of the arts, which corresponds to the C-range of the greatness of art. A is wrong to focus on public, B is wrongto focus on not removing the obstacles to imported art,D is wrong in this art finally got the government's approval.</p>"
+    }
+  ]
+}

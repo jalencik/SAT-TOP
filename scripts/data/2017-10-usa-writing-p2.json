@@ -1,0 +1,292 @@
+{
+  "paper": {
+    "id": "2017-10-usa",
+    "year": 2017,
+    "month": 10,
+    "region": "USA",
+    "title": "October 2017 USA"
+  },
+  "section": {
+    "id": "2017-10-usa-writing-p2",
+    "section": "rw",
+    "source_page_start": 555,
+    "source_page_end": 570
+  },
+  "questions": [
+    {
+      "position": 12,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "ridership, and while"
+        },
+        {
+          "label": "C",
+          "html": "ridership,"
+        },
+        {
+          "label": "D",
+          "html": "ridership;"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: The sentence in which the dash is located is a concession clause. While A,B. There are already conjunctions at the beginning, only commas required, and no other conjunctions are required to connect the two sentences. ABDs have grammatical errors and incomplete sentences.</p>"
+    },
+    {
+      "position": 13,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "<p>Which choice is the most effective version of the underlined portion?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "more people use public transportation if they do not have to pay a fare."
+        },
+        {
+          "label": "C",
+          "html": "if people do not have to pay a fare, more of those people use public transportation."
+        },
+        {
+          "label": "D",
+          "html": "using public transportation is done by more people when they do not have to pay a fare."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Analysis: Examine simplicity. In the same sentence in A, people and people repeat, the pronoun they should be used instead of the second people that appear, and A uses a passive tense (... is used by... Not as concise as B's active tense. B Appropriate. C is also the people appear 2 words are not as concise as B refers to the second appearance of people. D There is a passive tense (... is done by... Not as concise as the active tense in B. Select B.</p>"
+    },
+    {
+      "position": 14,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "declined:"
+        },
+        {
+          "label": "C",
+          "html": "declined,"
+        },
+        {
+          "label": "D",
+          "html": "declined. As"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Parsing: The sentence must be complete before and after the half sign, and the sentenceafter the A option half sign is incomplete (as the guide clause, the individual clause is not the complete sentence). The C option comma cannot connect two complete sentences. D option as clauses cannot be grouped into sentences alone. B That's right.</p>"
+    },
+    {
+      "position": 15,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "that"
+        },
+        {
+          "label": "C",
+          "html": "one"
+        },
+        {
+          "label": "D",
+          "html": "the policy"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: The ABC options all appear it refers to unknown, and many sing sings have appeared before. The D option refers explicitly to the policy and is therefore correct.</p>"
+    },
+    {
+      "position": 16,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "<p>Which choice best introduces the paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "also requires planners to make careful considerations about changes in service."
+        },
+        {
+          "label": "C",
+          "html": "might also have a negative impact on the environment as more service is added."
+        },
+        {
+          "label": "D",
+          "html": "also has the drawback of increasing crowding on public transportation."
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Parsing: Ask which sentence is best to lead to the beginning. \"The government probably funds the public transport system (free transport system) to a certain extent, but the large system requires a lot of running costs; that is, less revenue but more expenditure (more money is needed to maintain operations), and then mentions \"they are losing a key source offunding\",which is consistent with the generalization of this paragraph, \"have A a massive effect on thecity's\" transport\" transportation budget B option service is not addressed in this paragraph, this paragraph service focuses only Transportation budget. The negative impact of option C on the environment is also not available. D's \"drawback of increasing crowding\" congestion \"drawbacks. Select A.</p>"
+    },
+    {
+      "position": 17,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "savings,"
+        },
+        {
+          "label": "C",
+          "html": "savings, but"
+        },
+        {
+          "label": "D",
+          "html": "savings; and"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: However in option A is an adverb, there is no connection between two separate sentences, run-on occurs,so the error occurs. Run-on also appears in the B option for comma connections to two separate sentences. The C option is correct, and here but as a fanboy (for, and, nor, but, or, yet) a conjunction can connect two complete sentences. The D sign is followed by two separate complete sentences, and here and is a conjunction in fanboy that causes the following sentence to be incomplete. Select C.</p>"
+    },
+    {
+      "position": 18,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "looking too much on the bright side."
+        },
+        {
+          "label": "C",
+          "html": "pretty upbeat."
+        },
+        {
+          "label": "D",
+          "html": "overly optimistic."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: The ABC option is more spoken, and D writing is more contextual in terms of words.</p>"
+    },
+    {
+      "position": 19,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "<p>Which choice provides an accurate interpretation of the chart?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "and save an additional $112 million from lost fares,"
+        },
+        {
+          "label": "C",
+          "html": "but result in a total increase of $184 million per year in operating costs,"
+        },
+        {
+          "label": "D",
+          "html": "and save $72 million per year in costs related to adding service,"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Parsing: Chart questions. The first example here is San Francisco for the line \"Muni, San Francisco, CA\"A wrong lost fare should be 112;B error should be 8.4,C right; D error is not\" save\" but \" lose. Select C.</p>"
+    },
+    {
+      "position": 20,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "<p>The writer is considering adding the following sentence based on information from the chart.</p><p>By contrast, Lane Transit in Eugene, OR, would lose only $5 million in fares if it instituted a fare-free system.</p><p>Should the writer make this addition here?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "Yes, because it proves how little money Eugene would lose under a fare-free system compared with San Francisco."
+        },
+        {
+          "label": "B",
+          "html": "Yes, because it reinforces the claim made by advocates of fare-free policies mentioned earlier in the paragraph."
+        },
+        {
+          "label": "C",
+          "html": "No, because it does not support the argument that fare-free systems cause a substantial loss for governments."
+        },
+        {
+          "label": "D",
+          "html": "No, because it contradicts a point about fare collection made earlier in the paragraph."
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Analysis: The main idea of the article is that free fare will cause a relatively large loss to the government, and the data quoted in the inserted sentence\" only 5 million\" is far from\"big\",soit does not support this view.</p>"
+    },
+    {
+      "position": 21,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "do not have"
+        },
+        {
+          "label": "C",
+          "html": "did not have"
+        },
+        {
+          "label": "D",
+          "html": "will not have"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Parsing: When the entire tense is generally present, it is usually usually 20years old to use \"do not have\". The other tenses of the ACD do not match.</p>"
+    },
+    {
+      "position": 22,
+      "stimulus_html": "<p><b>Free Public Transportation</b></p><p>City planners, concerned about vehicle traffic clogging their cities’ roadways, are trying to find ways to get people out of their cars and onto buses and trains. One radical proposal some planners have considered is to make public transportation free to passengers. While fare-free policies do increase <span class=\"q-num\">12</span><u>ridership, but</u> they have not been found to be an effective way to address traffic problems. Moreover, these policies may result in serious budget shortfalls.</p><p>Not surprisingly, <span class=\"q-num\">13</span><u>public transportation is used by more people when people do not have to pay a fare.</u> According to a report by the Center for Urban Transportation Research, public transit systems that abolish fares typically see a short-term increase in ridership of about 50 percent. However, this increase does not necessarily correlate with a decrease in car traffic. Evidence suggests that when buses and subways are free, people often take bus and train trips they would not have taken otherwise while still using their cars nearly as much as they did before. In 2013 Tallinn, Estonia, instituted fare-free rides for city residents (becoming the largest city in the world to do so), but car use in Tallinn has only slightly <span class=\"q-num\">14</span><u>declined; as</u> a 2014 study by the KTH Royal Institute of Technology in Sweden found that car traffic in Tallinn was down less than 3 percent since <span class=\"q-num\">15</span><u>it</u> was enacted.</p><p>Instituting a fare-free system <span class=\"q-num\">16</span><u>can also have a devastating effect on a city’s transportation budget.</u> All public transportation systems are subsidized by the government to some extent, but large systems gain a substantial portion of their operating revenue from fares. Since systems that go fare-free see increases in ridership, they often must operate more buses and trains and hire more drivers and other personnel at the same time that they are losing a key source of funding. Advocates of fare-free policies claim that the costs of these policies are largely offset by various <span class=\"q-num\">17</span><u>savings, however,</u> a recent study comparing projected results of fare-free policies in different cities found this outlook to be <span class=\"q-num\">18</span><u>way too sunny.</u> For example, in San Francisco, CA, fare-free public transit was projected to save $8.4 million per year in fare collection costs <span class=\"q-num\">19</span><u>but create a deficit of $72 million per year in lost fares,</u> on top of capital investments in new equipment and infrastructure. <span class=\"q-num\">20</span></p><p><b>Projected Yearly Savings and Costs of Implementing a Fare-Free Policy</b></p><table><thead><tr><th>Transit agency</th><th>Savings from eliminating fare collection</th><th>Cost in lost fares</th><th>Cost of adding service</th><th>Total additional operating costs</th></tr></thead><tbody><tr><td>Lane Transit, Eugene, OR</td><td>$100,000 to $500,000</td><td>$5 million</td><td>not provided</td><td>$5 million</td></tr><tr><td>Muni, San Francisco, CA</td><td>$8.4 million</td><td>$112 million</td><td>$72 million*</td><td>$184 million</td></tr><tr><td>Public Transit, Hamilton, Canada</td><td>not provided</td><td>$900,000</td><td>$30 million</td><td>$30.9 million</td></tr></tbody></table><p style=\"font-size:0.85em\">*plus $512 million in capital investments</p><p style=\"font-size:0.85em\">Adapted from Transportation Research Board, “Implementation and Outcomes of Fare-Free Transit Systems.” ©2012 by Transportation Research Board.</p><p>This is not to say that fare-free public transportation is always a bad idea. Some college towns and resort communities embrace the model because buses can go faster when drivers <span class=\"q-num\">21</span><u>would not have had</u> to collect fares. For large cities looking to reduce automobile traffic, though, <span class=\"q-num\">22</span><u>research about Tallinn, Estonia, could be instructive.</u></p>",
+      "stem_html": "<p>Which choice provides the best conclusion to the passage?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "subways will prove to be more important than buses."
+        },
+        {
+          "label": "C",
+          "html": "public transportation should be cheaper but not free."
+        },
+        {
+          "label": "D",
+          "html": "fare-free public transportation is not the answer."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parsing: Ask which option provides the best ending. The structure of the entire article is largely the first paragraph to raise questions (urban planners are concerned that traffic congestion is trying to get more people to use public transport instead of private cars) and the second paragraph refers to a proposal that is fare-free policy, pointing out directly that the proposal would create a serious funding shorting. The first disadvantage of the third paragraph of the proposal (fare-free policy) is that the number of people using free public transport has increased but traffic has not decreased and some evidence has since been cited to support this argument. The fourth paragraph discusses the negative impact on urban transportation funds. A concession came at the beginning of the fifth paragraph (\"This is not to say that far-free pubic transportation is always a bad idea. Some college towns and resortsies embrace the model... That is not to say that free public transport is a bad idea. Some university cities and resorts still use this option . . But eventually turning around is still an open-ended proposition in big cities, where the \"fare-free public transportation is not the answer \"\"D option is most appropriate.</p>"
+    }
+  ]
+}

@@ -44,6 +44,51 @@ type SittingFile = {
   questions: QuestionInput[];
 };
 
+// WHICH OF THE THREE TESTS THIS SECTION IS.
+//
+// past_paper_sections.subject is NOT NULL as of migration 20260909120000,
+// because 'rw' names two different tests: the 65-minute Reading test and the
+// 35-minute Writing and Language test. The transcription files do not carry a
+// subject, so the import has to establish one.
+//
+// It reads the section id, and this is the ONE place in the codebase allowed
+// to read meaning out of these slugs. Everywhere else refuses on principle -
+// see the unitIndex note in src/lib/past-papers.ts, "not from parsing the id
+// slug" - because a slug is a key, and a later import is free to shape it
+// differently. Here it is not being reverse-engineered: this script writes
+// that id, on the same statement that writes the subject, so it is reading
+// back its own naming convention rather than trusting somebody else's.
+//
+// And it refuses rather than guesses, which is the part that matters. A
+// section filed under the wrong subject is wrong in four places at once and
+// loud in none of them: it takes the other test's clock, the other test's
+// name, a slot in the other test's passage chain, and it points "the paper's
+// other subject" somewhere else again.
+function subjectOf(section: SittingFile["section"]): "math" | "reading" | "writing" {
+  const looksReading = /-reading-/.test(section.id);
+  const looksWriting = /-writing-/.test(section.id);
+  if (section.section === "math") {
+    if (looksReading || looksWriting) {
+      throw new Error(
+        `${section.id}: section says "math" but the id says ` +
+          `${looksWriting ? "writing" : "reading"} - one of the two is wrong, and importing it ` +
+          `either way files this section under the wrong test`
+      );
+    }
+    return "math";
+  }
+  if (looksWriting && looksReading) {
+    throw new Error(`${section.id}: the id claims to be both reading and writing`);
+  }
+  if (looksWriting) return "writing";
+  if (looksReading) return "reading";
+  throw new Error(
+    `${section.id}: section is "rw", but the id names neither reading nor writing, so there is ` +
+      `no way to tell which of the two tests it is. Name the section id ` +
+      `"<paper>-reading-pN" or "<paper>-writing-pN".`
+  );
+}
+
 const DATA_URI_RE = /data:image\/[a-zA-Z0-9+.-]+;base64,/;
 
 function findStrayBase64(input: SittingFile): string[] {
@@ -94,14 +139,15 @@ async function main() {
       continue;
     }
 
-    console.log(`\nImporting ${input.paper.title} (${input.section.section}), ${input.questions.length} questions...`);
+    const subject = subjectOf(input.section);
+    console.log(`\nImporting ${input.paper.title} (${subject}), ${input.questions.length} questions...`);
 
     const { error: paperError } = await supabase.from("past_papers").upsert(input.paper, { onConflict: "id" });
     if (paperError) throw new Error(`past_papers upsert failed for ${input.paper.id}: ${paperError.message}`);
 
     const { error: sectionError } = await supabase
       .from("past_paper_sections")
-      .upsert({ ...input.section, past_paper_id: input.paper.id }, { onConflict: "id" });
+      .upsert({ ...input.section, subject, past_paper_id: input.paper.id }, { onConflict: "id" });
     if (sectionError) throw new Error(`past_paper_sections upsert failed for ${input.section.id}: ${sectionError.message}`);
 
     const rows = input.questions.map((q) => ({

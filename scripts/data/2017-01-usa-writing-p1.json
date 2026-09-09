@@ -1,0 +1,242 @@
+{
+  "paper": {
+    "id": "2017-01-usa",
+    "year": 2017,
+    "month": 1,
+    "region": "USA",
+    "title": "January 2017 USA"
+  },
+  "section": {
+    "id": "2017-01-usa-writing-p1",
+    "section": "rw",
+    "source_page_start": 22,
+    "source_page_end": 39
+  },
+  "questions": [
+    {
+      "position": 1,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "However,"
+        },
+        {
+          "label": "C",
+          "html": "Furthermore,"
+        },
+        {
+          "label": "D",
+          "html": "For example,"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>The opening sentence is written that Americans have become accustomed to garbage sorting, followed by the writing of paper will go to a certain garbage can, so this is the total sub-structure, so it will be for example.</p>"
+    },
+    {
+      "position": 2,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "<p>Which choice best maintains the style and tone of the passage?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "eliminating"
+        },
+        {
+          "label": "C",
+          "html": "ousting"
+        },
+        {
+          "label": "D",
+          "html": "closing the door on"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>To be consistent with the rhythm of the entire article, so it is a relaxed tone, option A means annihilation not in line with the context, while option B is very consistent, meaning elimination, correct, and the last two options are more spoken, can not be used, select B</p>"
+    },
+    {
+      "position": 3,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "savings increase"
+        },
+        {
+          "label": "C",
+          "html": "increases savings"
+        },
+        {
+          "label": "D",
+          "html": "also it increases savings"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>This increase is corresponding to the previous littles, and the later helps, because of the consistency principle, so choose C</p>"
+    },
+    {
+      "position": 4,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "quantities (which"
+        },
+        {
+          "label": "C",
+          "html": "quantities which"
+        },
+        {
+          "label": "D",
+          "html": "quantities; (which"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>There is a parenthesis after it, there must be a parenthesis in front of it, so exclude A/C, and because this parenthesis can be omitted, so there is no need for a seal to boot before then, so select B</p>"
+    },
+    {
+      "position": 7,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "worse than"
+        },
+        {
+          "label": "C",
+          "html": "worse then"
+        },
+        {
+          "label": "D",
+          "html": "worse, than"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>The original meaning is worse than squandering these useful resources is that degradation can’t be done, so choose worse than, choose B</p>"
+    },
+    {
+      "position": 8,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "are contributing"
+        },
+        {
+          "label": "C",
+          "html": "contributes"
+        },
+        {
+          "label": "D",
+          "html": "have contributed"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>The host is organic material, so it is a third-person sing sing number, select contributes, C</p>"
+    },
+    {
+      "position": 9,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "sturdy"
+        },
+        {
+          "label": "C",
+          "html": "influential"
+        },
+        {
+          "label": "D",
+          "html": "commanding"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Option A is strong, powerful, Option B is robust, Option C is influential, Option D is majesty, we need to choose a strong, very major greenhouse gas, so choose A</p>"
+    },
+    {
+      "position": 10,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "<p>Which choice provides the most effective transition from the previous paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "Though government regulations vary,"
+        },
+        {
+          "label": "C",
+          "html": "Armed with these facts,"
+        },
+        {
+          "label": "D",
+          "html": "Mindful of this setback,"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Which option is the best to take on? The last paragraph mainly said that the current garbage situation, is a factual argument, so choose C, with these facts, some cities began to change</p>"
+    },
+    {
+      "position": 11,
+      "stimulus_html": "<p><b>Compost: Don’t Waste This Waste</b></p><p>Over the past generation, people in many parts of the United States have become accustomed to dividing their household waste products into different categories for recycling. <span class=\"q-num\">1</span><u>Regardless,</u> paper may go in one container, glass and aluminum in another, regular garbage in a third. Recently, some US cities have added a new category: compost, organic matter such as food scraps and yard debris. Like paper or glass recycling, composting demands a certain amount of effort from the public in order to be successful. But the inconveniences of composting are far outweighed by its benefits.</p><p>Most people think of banana peels, eggshells, and dead leaves as “waste,” but compost is actually a valuable resource with multiple practical uses. When utilized as a garden fertilizer, compost provides nutrients to soil and improves plant growth while deterring or killing pests and preventing some plant diseases. It also enhances soil texture, encouraging healthy roots and minimizing or <span class=\"q-num\">2</span><u>annihilating</u> the need for chemical fertilizers. Better than soil at holding moisture, compost minimizes water waste and storm runoff, <span class=\"q-num\">3</span><u>it increases savings</u> on watering costs, and helps reduce erosion on embankments near bodies of water. In large <span class=\"q-num\">4</span><u>quantities, which</u> one would expect to see when it is collected for an entire municipality), compost can be converted into a natural gas that can be used as fuel for transportation or heating and cooling systems.</p><p>In spite of all compost’s potential uses, however, most of this so-called waste is wasted. According to the Environmental Protection Agency (EPA), over <span class=\"q-num\">5</span><u>13 million tons of metal</u> ended up in US landfills in 2009, along with over 13 million tons of yard debris. Remarkably, <span class=\"q-num\">6</span><u>less glass</u> was discarded in landfills in that year than any other substance, including plastics or paper. Even <span class=\"q-num\">7</span><u>worse, then</u> the squandering of this useful resource is the fact that compost in landfills cannot break down due to the lack of necessary air and moisture. As a result, organic material that is sent to landfills <span class=\"q-num\">8</span><u>contribute</u> to the release of methane, a very <span class=\"q-num\">9</span><u>potent</u> greenhouse gas.</p><p><span class=\"q-num\">10</span><u>While composting can sometimes lead to accidental pollution through the release of methane gas,</u> cities such as San Francisco and Seattle have instituted mandatory composting laws requiring individuals and businesses to use separate bins for compostable waste. This strict approach may not work everywhere. However, given the clear benefits of composting and the environmental costs of not composting, all municipalities should encourage their residents either to create their own compost piles for use in backyard gardens <span class=\"q-num\">11</span><u>or</u> to dispose of compostable materials in bins for collection.</p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "nor"
+        },
+        {
+          "label": "C",
+          "html": "but"
+        },
+        {
+          "label": "D",
+          "html": "and"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>This side is a structure of either or, so select A</p>"
+    }
+  ]
+}

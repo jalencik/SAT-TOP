@@ -1,0 +1,242 @@
+{
+  "paper": {
+    "id": "2018-10-usa",
+    "year": 2018,
+    "month": 10,
+    "region": "USA",
+    "title": "October 2018 USA"
+  },
+  "section": {
+    "id": "2018-10-usa-writing-p3",
+    "section": "rw",
+    "source_page_start": 1482,
+    "source_page_end": 1497
+  },
+  "questions": [
+    {
+      "position": 23,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "will long be believing"
+        },
+        {
+          "label": "C",
+          "html": "have long believed"
+        },
+        {
+          "label": "D",
+          "html": "long believe"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Tense. It means that scientists have long believed that the tense is used to complete</p>"
+    },
+    {
+      "position": 24,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "and favor the use of one hand over the other,"
+        },
+        {
+          "label": "C",
+          "html": "one hand over the other that could be chosen,"
+        },
+        {
+          "label": "D",
+          "html": "one hand on a regular basis,"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>The principle of simplicity. It means one hand instead of the other.</p>"
+    },
+    {
+      "position": 25,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "trait,"
+        },
+        {
+          "label": "C",
+          "html": "trait;"
+        },
+        {
+          "label": "D",
+          "html": "trait:"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>The two test points are parallel. Two parallel structures connected by Other than</p>"
+    },
+    {
+      "position": 26,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "correlates with"
+        },
+        {
+          "label": "C",
+          "html": "correlates from"
+        },
+        {
+          "label": "D",
+          "html": "links on"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Fixed match. Correlate with is about something.</p>"
+    },
+    {
+      "position": 28,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "kangaroo, and"
+        },
+        {
+          "label": "C",
+          "html": "kangaroo; and"
+        },
+        {
+          "label": "D",
+          "html": "kangaroo—and,"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>Multiple parallel structural test points. A, b, c, and d</p>"
+    },
+    {
+      "position": 30,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "<p>Which choice provides the best transition from the previous paragraph?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "Like most other mammals,"
+        },
+        {
+          "label": "C",
+          "html": "In contrast to their bipedal counterparts,"
+        },
+        {
+          "label": "D",
+          "html": "While using their forelimbs for eating,"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>The context discussion object is inconsistent, above is two-footed marsupials,below is four-footed walking,in contrast to reflect the context.</p>"
+    },
+    {
+      "position": 31,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "<p>Which choice presents a main claim of the passage?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "For the marsupials in the study, then, handedness seems to be associated with bipedalism."
+        },
+        {
+          "label": "C",
+          "html": "There are many things scientists do not understand about the marsupial brain."
+        },
+        {
+          "label": "D",
+          "html": "Additional studies on this phenomenon will need to be performed with other mammals."
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>The full text is mainly about bipedalism and handedness</p>"
+    },
+    {
+      "position": 32,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "which"
+        },
+        {
+          "label": "C",
+          "html": "what"
+        },
+        {
+          "label": "D",
+          "html": "whose"
+        }
+      ],
+      "correct_answer": "B",
+      "rationale_html": "<p>The choice of a clause guide word. The dash section refers to tasks,describing the handness in these tasks as an evolutionary advantage.</p>"
+    },
+    {
+      "position": 33,
+      "stimulus_html": "<p><b>Marsupials Lend a Hand to Science</b></p><p>Marsupials (mammals that carry their young in a pouch) are a curiosity among biologists because they lack a corpus callosum, the collection of nerve fibers connecting the two hemispheres of the brain. In most other mammals, the left hemisphere of the brain controls the right side of the body, the right hemisphere controls the left, and the corpus callosum allows communication between the hemispheres. Scientists <span class=\"q-num\">23</span><u>are long believing</u> that this structure enables complex tasks by sequestering skilled movement to a single hemisphere without sacrificing coordination between both sides of the body; this sequestration would explain handedness, the tendency to consistently prefer <span class=\"q-num\">24</span><u>one hand over the other,</u> in humans. However, a recent finding of handedness in marsupials suggests that a <span class=\"q-num\">25</span><u>trait</u> other than the presence of a corpus callosum <span class=\"q-num\">26</span><u>links as</u> handedness: bipedalism.</p><p>Researchers at Saint Petersburg State University and the University of Tasmania observed marsupials walking on either two legs (bipeds) or four (quadrupeds) and performing tasks such as bringing food to their mouths. The scientists employed a mean handedness index: <span class=\"q-num\">27</span><u>negative scores indicated a left-forelimb preference and positive scores indicated a right-forelimb preference.</u> While eating, the eastern gray kangaroo, red-necked wallaby, red <span class=\"q-num\">28</span><u>kangaroo and,</u> brush-tailed bettong, all bipedal marsupials, preferred using their left forelimb, as revealed by <span class=\"q-num\">29</span><u>positive mean handedness index values less than 0.2</u> for all four species. These results suggest handedness among these animals.</p><p><span class=\"q-num\">30</span><u>Having four feet,</u> quadrupedal marsupials in the study did not show a strong preference for the use of one forelimb. For instance, gray short-tailed opossums and sugar gliders were assigned mean handedness values very close to zero—they used their right and left forelimbs nearly equally. In effect, the study provided no evidence of handedness among quadrupedal marsupials.</p><p><span class=\"q-num\">31</span><u>Kangaroos, though, still do not exhibit handedness to the extent that humans do.</u> As the researchers noted, the quadrupeds typically live in trees and employ all four limbs in climbing. The bipeds, on the other hand, are far less arboreal, leaving their forelimbs relatively free for tasks in <span class=\"q-num\">32</span><u>whom</u> handedness may confer an evolutionary advantage. Why the majority of marsupials studied preferred their left forelimbs while the majority of humans prefer their right remains a mystery, however, <span class=\"q-num\">33</span><u>as does the mechanism by which, in the absence of a corpus callosum, the hemispheres of the marsupial brain communicate.</u></p>",
+      "stem_html": "<p>The writer wants to conclude the passage by recalling a topic from the first paragraph that requires additional research. Which choice best accomplishes this goal?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "though researchers should not neglect the sizable minority of humans who are left handed."
+        },
+        {
+          "label": "C",
+          "html": "and scientists believe that studies like this one may someday yield insights into the causes of certain neurological disorders."
+        },
+        {
+          "label": "D",
+          "html": "and an additional study is planned to study handedness in other animals that stand upright only some of the time."
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>One outstanding question in the first paragraph is how the two parts of the brain write and communicate, so choose A</p>"
+    }
+  ]
+}

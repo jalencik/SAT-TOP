@@ -1,0 +1,16 @@
+[
+  {
+    "file": "2017-01-usa-writing-p3.json",
+    "positions": [23, 24, 26, 27, 28, 29, 30, 31, 32, 33],
+    "notTranscribed": [25],
+    "whyThisFileNeedsAnOverride": "The transcriber numbered this passage's questions 1..10 - the convention the Reading files use - instead of using the paper's own numbers 23-33, AND dropped one question. normalise-writing-positions.ts refuses that combination on purpose: when a renumbered file is also short, the nth question is NOT reliably the nth mark, and guessing would silently attach a question to the wrong underlined phrase. So the mapping below was established from the source PDF instead of inferred, and is recorded here rather than edited quietly into the data file.",
+    "howItWasEstablished": [
+      "Two readers went to the PDF independently. Neither was allowed to read scripts/data/, so neither could copy the transcription or each other. Both located the passage ('Court Reporting: Humans v. Machines', PDF pp. 31-35) and both read the printed answer key at PDF p.74, headed 'PASSAGE 3 WRITING'. They reported the same eleven letters with no disagreement: 23 A, 24 C, 25 C, 26 A, 27 C, 28 C, 29 B, 30 B, 31 B, 32 D, 33 D. Both also confirmed the key against the chapter's separate prose explanations (PDF pp. 89-92), which give the same eleven letters.",
+      "THE ANSWER KEY ALONE IS NOT ENOUGH, and this is the part worth remembering. Our ten letters in order are A C A C C B B B D D. Removing Q25 from the key reproduces that exactly - but so does removing Q24, because the key's 24th and 25th letters are both C. The key is genuinely ambiguous between two different mappings, and a check that stopped here would have had a 50% chance of attaching every question from position 2 onward to the wrong words.",
+      "The tie is broken by a property the key does not carry. Both readers report that Q24 has NO stem and Q25 HAS one ('At this point, the writer is considering adding the following graph...'). Our positions 2 and 3 both have empty stems, which is consistent only with Q25 being the missing question.",
+      "Confirmed a third way, on content. Our position 2's four choices are Q24's verbatim, including the distinction that only the real question has - B is 'hearings; depositions;' and D is 'hearings, depositions;'. Our position 3's choices are Q26's ('subjected to' / 'subjected from' / 'subject for'). Our position 10's are Q33's.",
+      "Corroborated by cause. Both readers independently name Q25 as the ONLY question in 23-33 that depends on a figure - a bar chart, 'Salary Comparison: Court Reporters versus Other Occupations' - and both report that text extraction recovers its title, axis label and category names but NOT the bar heights. That is exactly the condition the transcribers were told to drop a question over, so the one question missing from this file is the one question that could not be read."
+    ],
+    "provenanceNote": "The key at PDF p.74 carries a third-party compiler's watermark; it is not a College Board-printed key page, and this PDF contains no other key for this sitting. Both readers noted it. That matches what the Past Papers page already tells students about where these explanations come from, and it is why two readers were used rather than one."
+  }
+]

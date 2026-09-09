@@ -1,16 +1,39 @@
 {
-  "paper": { "id": "2017-01-usa", "year": 2017, "month": 1, "region": "USA", "title": "January 2017 USA" },
-  "section": { "id": "2017-01-usa-reading-p1", "section": "rw", "source_page_start": 6, "source_page_end": 8 },
+  "paper": {
+    "id": "2017-01-usa",
+    "year": 2017,
+    "month": 1,
+    "region": "USA",
+    "title": "January 2017 USA"
+  },
+  "section": {
+    "id": "2017-01-usa-reading-p1",
+    "section": "rw",
+    "source_page_start": 6,
+    "source_page_end": 8
+  },
   "questions": [
     {
       "position": 1,
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>Over the course of the passage, the main focus shifts from a</p>",
       "choices": [
-        { "label": "A", "html": "general discussion of the narrator’s love of reading to a portrayal of an influential incident." },
-        { "label": "B", "html": "depiction of the narrator’s father to an examination of an author with whom the narrator becomes enchanted." },
-        { "label": "C", "html": "symbolic representation of a skill the narrator possesses to an example of its application." },
-        { "label": "D", "html": "tale about the hardships of the narrator’s childhood to an analysis of the effects of those hardships." }
+        {
+          "label": "A",
+          "html": "general discussion of the narrator’s love of reading to a portrayal of an influential incident."
+        },
+        {
+          "label": "B",
+          "html": "depiction of the narrator’s father to an examination of an author with whom the narrator becomes enchanted."
+        },
+        {
+          "label": "C",
+          "html": "symbolic representation of a skill the narrator possesses to an example of its application."
+        },
+        {
+          "label": "D",
+          "html": "tale about the hardships of the narrator’s childhood to an analysis of the effects of those hardships."
+        }
       ],
       "correct_answer": "A",
       "rationale_html": "<p>The hero’s experience in Barcelona as a child. When the hero was a child and other children are not the same, when others can not read when he read a million volumes. But his father didn’t like him reading, he could only read secretly. Then he talked about the hero reading Charles Dickens in his favorite bookstore and thought it was the best gift. Option A is the hero’s love of reading, and one thing that affects him very much, A conforms. Option B mentions an introduction to the father, and the main content of this article barely mentions his father, so don’t choose. Choice C speaks symbolically, and this article is a narrative article, so don’t choose, option D is about the hero’s poverty, suffering, and for his analysis, which is incorrect because it mainly wants to read, so don’t choose this option.</p>"
@@ -20,10 +43,22 @@
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>The main purpose of lines 1-10 (“Even . . . awaited me”) is to</p>",
       "choices": [
-        { "label": "A", "html": "introduce the characters who play a part in the narrator’s story." },
-        { "label": "B", "html": "list the difficult conditions the narrator endured in childhood." },
-        { "label": "C", "html": "describe the passion that drives the actions the narrator recounts." },
-        { "label": "D", "html": "depict the narrator’s aspirations before he met Sempere." }
+        {
+          "label": "A",
+          "html": "introduce the characters who play a part in the narrator’s story."
+        },
+        {
+          "label": "B",
+          "html": "list the difficult conditions the narrator endured in childhood."
+        },
+        {
+          "label": "C",
+          "html": "describe the passion that drives the actions the narrator recounts."
+        },
+        {
+          "label": "D",
+          "html": "depict the narrator’s aspirations before he met Sempere."
+        }
       ],
       "correct_answer": "C",
       "rationale_html": "<p>Lines 1-10 say that the author and other children are not the same — other children do not recognize words, and the author likes to read; a lot of text is very attractive to the author’s attention. This is the author’s own memory, but it also shows that what the author really likes to do is reading, he is really passionate in this regard, so choose C.</p>"
@@ -33,23 +68,47 @@
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>With which of the following statements about his father would the narrator most likely agree?</p>",
       "choices": [
-        { "label": "A", "html": "He lacked affection for the narrator." },
-        { "label": "B", "html": "He disliked any unnecessary use of money." },
-        { "label": "C", "html": "He would not have approved of Sempere’s gift." },
-        { "label": "D", "html": "He objected to the writings of Charles Dickens." }
+        {
+          "label": "A",
+          "html": "He lacked affection for the narrator."
+        },
+        {
+          "label": "B",
+          "html": "He disliked any unnecessary use of money."
+        },
+        {
+          "label": "C",
+          "html": "He would not have approved of Sempere’s gift."
+        },
+        {
+          "label": "D",
+          "html": "He objected to the writings of Charles Dickens."
+        }
       ],
       "correct_answer": "C",
-      "rationale_html": "<p>Select C, detailed in the fourth question.</p>"
+      "rationale_html": "<p>This question and the next one are an evidence pair, and the source explains them together. Its explanation, printed under the next question, reads:</p><p>In lines 59-61, when the author comes home, he hides his book under his clothes and doesn’t let his father see it, so we can see how much the author’s father doesn’t want him to read, so choose D. Some students will choose lines 37-38, but this question asks for the choice that best reflects the father’s feelings, so choose the best option, D.</p>"
     },
     {
       "position": 4,
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>Which choice provides the best evidence for the answer to the previous question?</p>",
       "choices": [
-        { "label": "A", "html": "Lines 24-27 (“My father . . . children”)" },
-        { "label": "B", "html": "Lines 35-37 (“The bookseller . . . content”)" },
-        { "label": "C", "html": "Lines 37-38 (“He hardly . . . hands”)" },
-        { "label": "D", "html": "Lines 59-61 (“That afternoon . . . see it”)" }
+        {
+          "label": "A",
+          "html": "Lines 24-27 (“My father . . . children”)"
+        },
+        {
+          "label": "B",
+          "html": "Lines 35-37 (“The bookseller . . . content”)"
+        },
+        {
+          "label": "C",
+          "html": "Lines 37-38 (“He hardly . . . hands”)"
+        },
+        {
+          "label": "D",
+          "html": "Lines 59-61 (“That afternoon . . . see it”)"
+        }
       ],
       "correct_answer": "D",
       "rationale_html": "<p>In lines 59-61, when the author comes home, he hides his book under his clothes and doesn’t let his father see it, so we can see how much the author’s father doesn’t want him to read, so choose D. Some students will choose lines 37-38, but this question asks for the choice that best reflects the father’s feelings, so choose the best option, D.</p>"
@@ -59,23 +118,47 @@
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>It can reasonably be inferred from the passage that the main reason that the narrator considers <i>Great Expectations</i> to be the best gift he ever received is because</p>",
       "choices": [
-        { "label": "A", "html": "reading the book convinced him that he wanted to be a writer." },
-        { "label": "B", "html": "he’d only ever been given sweets and snacks as gifts in the past." },
-        { "label": "C", "html": "the gift meant that Sempere held him in high regard." },
-        { "label": "D", "html": "Sempere was a friend of the book’s author." }
+        {
+          "label": "A",
+          "html": "reading the book convinced him that he wanted to be a writer."
+        },
+        {
+          "label": "B",
+          "html": "he’d only ever been given sweets and snacks as gifts in the past."
+        },
+        {
+          "label": "C",
+          "html": "the gift meant that Sempere held him in high regard."
+        },
+        {
+          "label": "D",
+          "html": "Sempere was a friend of the book’s author."
+        }
       ],
       "correct_answer": "A",
-      "rationale_html": "<p>Select A, as detailed in Question 6.</p>"
+      "rationale_html": "<p>This question and the next one are an evidence pair, and the source explains them together. Its explanation, printed under the next question, reads:</p><p>In lines 66-68, the author says he doesn’t want to do anything but learn what Dickens did. This was an expression of his obvious reverence for Dickens and a hint that he wanted to be a writer, as Dickens did. So question 5 selects A and question 6 selects D.</p>"
     },
     {
       "position": 6,
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>Which choice provides the best evidence for the answer to the previous question?</p>",
       "choices": [
-        { "label": "A", "html": "Lines 38-40 (“when . . . left”)" },
-        { "label": "B", "html": "Lines 48-49 (“It was . . . full”)" },
-        { "label": "C", "html": "Lines 52-55 (“I was . . . them”)" },
-        { "label": "D", "html": "Lines 66-68 (“Soon . . . done”)" }
+        {
+          "label": "A",
+          "html": "Lines 38-40 (“when . . . left”)"
+        },
+        {
+          "label": "B",
+          "html": "Lines 48-49 (“It was . . . full”)"
+        },
+        {
+          "label": "C",
+          "html": "Lines 52-55 (“I was . . . them”)"
+        },
+        {
+          "label": "D",
+          "html": "Lines 66-68 (“Soon . . . done”)"
+        }
       ],
       "correct_answer": "D",
       "rationale_html": "<p>In lines 66-68, the author says he doesn’t want to do anything but learn what Dickens did. This was an expression of his obvious reverence for Dickens and a hint that he wanted to be a writer, as Dickens did. So question 5 selects A and question 6 selects D.</p>"
@@ -85,10 +168,22 @@
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>The narrator indicates that he pays Sempere</p>",
       "choices": [
-        { "label": "A", "html": "less than Sempere expects him to pay for the books." },
-        { "label": "B", "html": "nothing, because Sempere won’t take his money." },
-        { "label": "C", "html": "the money he makes selling sweets to the other children." },
-        { "label": "D", "html": "much less for the books than they are worth." }
+        {
+          "label": "A",
+          "html": "less than Sempere expects him to pay for the books."
+        },
+        {
+          "label": "B",
+          "html": "nothing, because Sempere won’t take his money."
+        },
+        {
+          "label": "C",
+          "html": "the money he makes selling sweets to the other children."
+        },
+        {
+          "label": "D",
+          "html": "much less for the books than they are worth."
+        }
       ],
       "correct_answer": "D",
       "rationale_html": "<p>After line 37, the bookstore owner almost never lets him pay for the book — he gets to keep the book, and it’s almost as if he doesn’t need to pay, so choose D: the actual payment is less than the books’ value.</p>"
@@ -98,10 +193,22 @@
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>As used in line 44, “weight” most nearly means</p>",
       "choices": [
-        { "label": "A", "html": "bulk." },
-        { "label": "B", "html": "burden." },
-        { "label": "C", "html": "force." },
-        { "label": "D", "html": "clout." }
+        {
+          "label": "A",
+          "html": "bulk."
+        },
+        {
+          "label": "B",
+          "html": "burden."
+        },
+        {
+          "label": "C",
+          "html": "force."
+        },
+        {
+          "label": "D",
+          "html": "clout."
+        }
       ],
       "correct_answer": "B",
       "rationale_html": "<p>The original means a burden on his spirit. Bulk means a large quantity, burden means something heavy to carry, force is power, clout is a heavy influence — the meaning closest to the original is B.</p>"
@@ -111,10 +218,22 @@
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>The word “friend” is used twice in lines 57-58 to</p>",
       "choices": [
-        { "label": "A", "html": "underline the importance of the narrator’s connection to Sempere." },
-        { "label": "B", "html": "stress how friendships helped the narrator deal with his difficult home situation." },
-        { "label": "C", "html": "emphasize the emotional connection Sempere feels to reading." },
-        { "label": "D", "html": "imply that the narrator’s sentiments caused him to make an irrational decision." }
+        {
+          "label": "A",
+          "html": "underline the importance of the narrator’s connection to Sempere."
+        },
+        {
+          "label": "B",
+          "html": "stress how friendships helped the narrator deal with his difficult home situation."
+        },
+        {
+          "label": "C",
+          "html": "emphasize the emotional connection Sempere feels to reading."
+        },
+        {
+          "label": "D",
+          "html": "imply that the narrator’s sentiments caused him to make an irrational decision."
+        }
       ],
       "correct_answer": "C",
       "rationale_html": "<p>This shows Dickens is very important in the author’s mind — the author regards him as a good friend for life, indicating that there is that kind of emotional connection between the two of them, so choose C.</p>"
@@ -124,10 +243,22 @@
       "stimulus_html": "<p><i>This passage is from Carlos Ruiz Zafón, </i>The Angel’s Game<i>. ©2008 by Dragonworks, S.L. Translation ©2009 by Lucia Graves. The narrator, a writer, recalls his childhood in early twentieth-century Barcelona.</i></p><p>Even then my only friends were made of paper and ink. At school I had learned to read and write long before the other children. Where my school friends saw notches of ink on incomprehensible <span class=\"line-num\">5</span> pages, I saw light, streets, and people. Words and the mystery of their hidden science fascinated me, and I saw in them a key with which I could unlock a boundless world, a safe haven from that home, those streets, and those troubled days in which even I <span class=\"line-num\">10</span> could sense that only a limited fortune awaited me.</p><p>My father didn’t like to see books in the house. There was something about them—apart from the letters he could not decipher—that offended him. He used to tell me that as soon as I was ten he would <span class=\"line-num\">15</span> send me off to work and that I’d better get rid of all my scatterbrained ideas if I didn’t want to end up a loser, a nobody. I used to hide my books under the mattress and wait for him to go out or fall asleep so that I could read. Once he caught me reading at night <span class=\"line-num\">20</span> and flew into a rage. He tore the book from my hands and flung it out of the window.</p><p>“If I catch you wasting electricity again, reading all this nonsense, you’ll be sorry.”</p><p>My father was not a miser and, despite the <span class=\"line-num\">25</span> hardships we suffered, whenever he could he gave me a few coins so that I could buy myself some treats like the other children. He was convinced that I spent them on licorice sticks, sunflower seeds, or sweets, but I would keep them in a coffee tin under the bed, <span class=\"line-num\">30</span> and when I’d collected four or five reales I’d secretly rush out to buy myself a book.</p><p>My favorite place in the whole city was the Sempere &amp; Sons bookshop on Calle Santa Ana. It smelled of old paper and dust and it was my <span class=\"line-num\">35</span> sanctuary, my refuge. The bookseller would let me sit on a chair in a corner and read any book I liked to my heart’s content. He hardly ever allowed me to pay for the books he placed in my hands, but when he wasn’t looking I’d leave the coins I’d managed to <span class=\"line-num\">40</span> collect on the counter before I left. It was only small change—if I’d had to buy a book with that pittance, I would probably have been able to afford only a booklet of cigarette papers. When it was time for me to leave, I would do so dragging my feet, a weight on <span class=\"line-num\">45</span> my soul. If it had been up to me, I would have stayed there forever.</p><p>One Christmas Sempere gave me the best gift I have ever received. It was an old volume, read and experienced to the full.</p><p><span class=\"line-num\">50</span> “<i>Great Expectations</i>, by Charles Dickens,” I read on the cover.</p><p>I was aware that Sempere knew a few authors who frequented his establishment and, judging by the care with which he handled the volume, I thought <span class=\"line-num\">55</span> perhaps this Mr. Dickens was one of them.</p><p>“A friend of yours?”</p><p>“A lifelong friend. And from now on, he’s your friend too.”</p><p>That afternoon I took my new friend home, <span class=\"line-num\">60</span> hidden under my clothes so that my father wouldn’t see it. It was a rainy winter, with days as gray as lead, and I read <i>Great Expectations</i> about nine times, partly because I had no other book at hand, partly because I did not think there could be a better one in <span class=\"line-num\">65</span> the whole world and I was beginning to suspect that Mr. Dickens had written it just for me. Soon I was convinced that I didn’t want to do anything else in life but learn to do what Mr. Dickens had done.</p>",
       "stem_html": "<p>Which statement best characterizes the relationship between Sempere and Charles Dickens?</p>",
       "choices": [
-        { "label": "A", "html": "Sempere models his own writing after Dickens’s style." },
-        { "label": "B", "html": "Sempere is an avid admirer of Dickens’s work." },
-        { "label": "C", "html": "Sempere feels a personal connection to details of Dickens’s biography." },
-        { "label": "D", "html": "Sempere considers himself to be Dickens’s most appreciative reader." }
+        {
+          "label": "A",
+          "html": "Sempere models his own writing after Dickens’s style."
+        },
+        {
+          "label": "B",
+          "html": "Sempere is an avid admirer of Dickens’s work."
+        },
+        {
+          "label": "C",
+          "html": "Sempere feels a personal connection to details of Dickens’s biography."
+        },
+        {
+          "label": "D",
+          "html": "Sempere considers himself to be Dickens’s most appreciative reader."
+        }
       ],
       "correct_answer": "B",
       "rationale_html": "<p>Dickens holds a very large place in the author’s mind — the author is a fan of Dickens’s work and is very keen to read it, so choose B. The author has not yet begun to write literature himself, so there is no question of him modeling his writing after Dickens, so don’t choose A.</p>"

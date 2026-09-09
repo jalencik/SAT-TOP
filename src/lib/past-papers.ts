@@ -11,6 +11,28 @@ import { breakAtLineNumbers, renderableHtml } from "@/lib/mathml";
 // AGENT_BRIEF.md, SAT-TOP-BUILD-SPEC-v2.md section D).
 
 export type PastPaperSectionKind = "math" | "rw";
+
+// WHAT A STUDENT CALLS THIS, WHICH IS NOT WHAT THE COLUMN CALLS IT.
+//
+// 'rw' is one value covering two different tests. The 2017-2020 paper SAT is
+// four tests in a booklet, and Reading and Writing and Language are two of
+// them - printed apart, timed apart, keyed apart:
+//
+//     Reading               65 min / 52 questions / 5 passages
+//     Writing and Language  35 min / 44 questions / 4 passages
+//
+// So everything a student sees - the label, the clock, the passage chain -
+// has to be decided by subject, never by section. Stored in its own column
+// (migration 20260909120000) rather than read off the id slug, for the same
+// reason unitIndex is not read off it: a slug is a key, and the next import
+// may shape it differently.
+export type PastPaperSubject = "math" | "reading" | "writing";
+
+export const PAST_PAPER_SUBJECT_LABEL: Record<PastPaperSubject, string> = {
+  math: "Math",
+  reading: "Reading",
+  writing: "Writing",
+};
 export type PastPaperRegion = "USA" | "INT" | "other";
 
 export type PastPaper = {
@@ -25,6 +47,7 @@ export type PastPaperSection = {
   id: string;
   pastPaperId: string;
   section: PastPaperSectionKind;
+  subject: PastPaperSubject;
   sourcePageStart: number;
   sourcePageEnd: number;
   questionCount: number;
@@ -131,21 +154,26 @@ const MAX_SCORE = 1600;
 // 65-minute Reading test. Deriving it from the question count rather than
 // hard-coding a figure per section also means a part-imported section reports
 // a shorter time instead of overstating it.
-const SECTION_CLOCK: Record<PastPaperSectionKind, { minutes: number; questions: number }> = {
+const SECTION_CLOCK: Record<PastPaperSubject, { minutes: number; questions: number }> = {
   math: { minutes: 25 + 55, questions: 20 + 38 },
-  rw: { minutes: 65, questions: 52 },
+  reading: { minutes: 65, questions: 52 },
+  // Writing and Language is a SHORTER test with MORE questions than Reading,
+  // so sharing Reading's clock did not merely mislabel it - it inflated every
+  // Writing passage by half. Eleven questions is 9 minutes of the 35-minute
+  // test, not the 14 the Reading clock would have claimed.
+  writing: { minutes: 35, questions: 44 },
 };
 
-function sectionDurationMinutes(section: PastPaperSectionKind, questionCount: number): number {
+function sectionDurationMinutes(subject: PastPaperSubject, questionCount: number): number {
   if (questionCount <= 0) return 0;
-  const clock = SECTION_CLOCK[section];
+  const clock = SECTION_CLOCK[subject];
   // Never round down to zero - a one-question section is still worth a minute,
   // and "0 min" on a card reads as broken rather than as short.
   return Math.max(1, Math.round((clock.minutes * questionCount) / clock.questions));
 }
 
 const PAPER_COLUMNS = "id, year, month, region, title";
-const SECTION_COLUMNS = "id, past_paper_id, section, source_page_start, source_page_end";
+const SECTION_COLUMNS = "id, past_paper_id, section, subject, source_page_start, source_page_end";
 
 function mapPaper(row: {
   id: string;
@@ -288,13 +316,13 @@ export async function savePastPaperScore(
 // Every section a student can open, grouped by the paper it belongs to,
 // newest first - most students want the most recent sitting.
 export async function listPastPaperSections(
-  subject: PastPaperSectionKind
+  subject: PastPaperSubject
 ): Promise<PastPaperListRow[]> {
   const supabase = createServerSupabaseClient();
   const { data: sections, error: sectionError } = await supabase
     .from("past_paper_sections")
     .select(SECTION_COLUMNS)
-    .eq("section", subject);
+    .eq("subject", subject);
   if (sectionError) throw sectionError;
   if (!sections || sections.length === 0) return [];
 
@@ -351,6 +379,7 @@ export async function listPastPaperSections(
         id: s.id,
         pastPaperId: s.past_paper_id,
         section: s.section as PastPaperSectionKind,
+        subject: s.subject as PastPaperSubject,
         sourcePageStart: s.source_page_start,
         sourcePageEnd: s.source_page_end,
         questionCount: countBySection.get(s.id) ?? 0,
@@ -368,21 +397,30 @@ export async function listPastPaperSections(
         a.sourcePageStart - b.sourcePageStart
     );
 
+  // COUNTED WITHIN THE SUBJECT, NOT WITHIN THE SITTING.
+  //
+  // "Passage 3 of 5" means the third of the Reading test's five passages. Key
+  // this on the paper alone and a sitting holding both Reading and Writing
+  // numbers them 1..9 in one run, so the first Writing passage - the first
+  // page of a different 35-minute test - announces itself as "Passage 6 of 9"
+  // of a test that does not exist.
+  const unitKey = (s: { pastPaperId: string; subject: PastPaperSubject }) =>
+    `${s.pastPaperId}:${s.subject}`;
   const unitsPerPaper = new Map<string, number>();
   for (const s of ordered) {
-    unitsPerPaper.set(s.pastPaperId, (unitsPerPaper.get(s.pastPaperId) ?? 0) + 1);
+    unitsPerPaper.set(unitKey(s), (unitsPerPaper.get(unitKey(s)) ?? 0) + 1);
   }
   const seenPerPaper = new Map<string, number>();
 
   return ordered.map((s) => {
-    const unitIndex = (seenPerPaper.get(s.pastPaperId) ?? 0) + 1;
-    seenPerPaper.set(s.pastPaperId, unitIndex);
+    const unitIndex = (seenPerPaper.get(unitKey(s)) ?? 0) + 1;
+    seenPerPaper.set(unitKey(s), unitIndex);
     const summary = averages.get(s.pastPaperId);
     return {
       ...s,
-      durationMinutes: sectionDurationMinutes(s.section, s.questionCount),
+      durationMinutes: sectionDurationMinutes(s.subject, s.questionCount),
       unitIndex,
-      unitCount: unitsPerPaper.get(s.pastPaperId) ?? 1,
+      unitCount: unitsPerPaper.get(unitKey(s)) ?? 1,
       averageScore: summary?.average ?? null,
       scoreCount: summary?.count ?? 0,
       myScore: myScores.get(s.pastPaperId) ?? null,
@@ -421,6 +459,7 @@ export async function getSectionWithPaper(
     id: section.id,
     pastPaperId: section.past_paper_id,
     section: section.section as PastPaperSectionKind,
+    subject: section.subject as PastPaperSubject,
     sourcePageStart: section.source_page_start,
     sourcePageEnd: section.source_page_end,
     questionCount: count ?? 0,
@@ -488,9 +527,7 @@ export async function getSectionAttempts(
 }
 
 export function formatSectionLabel(section: PastPaperSectionWithPaper): string {
-  // 'rw' is Reading only here - see TABS's comment in past-papers/page.tsx.
-  const subject = section.section === "math" ? "Math" : "Reading";
-  return `${section.paper.title} — ${subject}`;
+  return `${section.paper.title} — ${PAST_PAPER_SUBJECT_LABEL[section.subject]}`;
 }
 
 // THE OTHER PASSAGES IN THE SAME PAPER.
@@ -532,25 +569,44 @@ export async function getSectionNeighbours(section: PastPaperSectionWithPaper): 
     .from("past_paper_sections")
     .select("id, source_page_start")
     // Same paper AND same subject: a Reading passage's neighbour is the next
-    // Reading passage, never the Math section that happens to share the paper.
+    // READING passage - never the Math test that shares the booklet, and (since
+    // 20260909120000) never the Writing and Language test either, which is a
+    // different 35-minute paper that merely shares the 'rw' section value.
     .eq("past_paper_id", section.pastPaperId)
-    .eq("section", section.section)
+    .eq("subject", section.subject)
     .order("source_page_start", { ascending: true });
   if (error) throw error;
 
-  // The other subject's FIRST section in this same paper, if the paper has one.
-  // Ordered so "first" is the earliest printed page, matching how the passages
-  // themselves are ordered.
+  // THE NEXT SUBJECT IN THE BOOKLET, rather than merely "the other one".
+  //
+  // With two subjects there was only one possible answer. With three there is
+  // not: a sitting is printed Reading, then Writing and Language, then Math,
+  // and simply taking the earliest page would send a student who has just
+  // finished Writing back to Reading - which they sat before it.
+  //
+  // So this walks the booklet forward. It offers the first section of the next
+  // subject printed AFTER this one, and wraps round to the first subject when
+  // this is the last, so the link is never dead.
   const { data: otherRows } = await supabase
     .from("past_paper_sections")
-    .select("id, section")
+    .select("id, subject, source_page_start")
     .eq("past_paper_id", section.pastPaperId)
-    .neq("section", section.section)
-    .order("source_page_start", { ascending: true })
-    .limit(1);
-  const other = (otherRows ?? [])[0] as { id: string; section: string } | undefined;
+    .neq("subject", section.subject)
+    .order("source_page_start", { ascending: true });
+  const others = (otherRows ?? []) as {
+    id: string;
+    subject: PastPaperSubject;
+    source_page_start: number;
+  }[];
+  // One entry per subject: its earliest page, which is where that test starts.
+  const startOfEachSubject = others.filter(
+    (o, i) => others.findIndex((x) => x.subject === o.subject) === i
+  );
+  const other =
+    startOfEachSubject.find((o) => o.source_page_start > section.sourcePageEnd) ??
+    startOfEachSubject[0];
   const otherSubject: PaperNeighbour | null = other
-    ? { id: other.id, label: other.section === "math" ? "Math" : "Reading" }
+    ? { id: other.id, label: PAST_PAPER_SUBJECT_LABEL[other.subject] }
     : null;
 
   const rows = (data ?? []) as { id: string }[];
@@ -559,8 +615,9 @@ export async function getSectionNeighbours(section: PastPaperSectionWithPaper): 
     return { previous: null, next: null, otherSubject, position: 1, total: rows.length || 1 };
   }
 
+  // Reading and Writing are both read as passages; Math is not.
   const label = (i: number): string =>
-    section.section === "rw" ? `Passage ${i + 1}` : `Section ${i + 1}`;
+    section.subject === "math" ? `Section ${i + 1}` : `Passage ${i + 1}`;
 
   return {
     previous: index > 0 ? { id: rows[index - 1].id, label: label(index - 1) } : null,

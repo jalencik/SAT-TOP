@@ -61,7 +61,7 @@
         }
       ],
       "correct_answer": "C",
-      "rationale_html": "<p>Select C &#8212; explained in detail under question 44.</p>"
+      "rationale_html": "<p>This question and the next one are an evidence pair, and the source explains them together. Its explanation, printed under the next question, reads:</p><p>Question 43 asks about the advantage of requiring multiple triggers. The first paragraph explains why, in lines 3-7: closing the trap uses a huge amount of energy, so the plant only wants to spring shut when it&#8217;s sure a large enough insect is present &#8212; this conserves the plant&#8217;s energy. So choose A (for questions 43 and 44).</p>"
     },
     {
       "position": 3,
@@ -236,7 +236,7 @@
         }
       ],
       "correct_answer": "B",
-      "rationale_html": "<p>Select B &#8212; explained in detail under question 51.</p>"
+      "rationale_html": "<p>This question and the next one are an evidence pair, and the source explains them together. Its explanation, printed under the next question, reads:</p><p>Lines 71-74 explain that Volkov&#8217;s electrical current made the trap close without any direct touch to its trigger hairs, and although calcium levels weren&#8217;t measured, they likely increased. This means Volkov&#8217;s test didn&#8217;t actually confirm the central claim of Hodick and Sievers&#8217;s model &#8212; that a second physical touch is required &#8212; so it doesn&#8217;t corroborate that part of the model. So choose C (for questions 50 and 51).</p>"
     },
     {
       "position": 10,

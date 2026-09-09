@@ -396,20 +396,69 @@ describe("a paper's other subject is reachable from its last section", () => {
 
   test("the neighbour query finds the other subject in the same paper", () => {
     const fn = lib.slice(lib.indexOf("export async function getSectionNeighbours"));
-    assert.match(fn, /\.neq\("section", section\.section\)/, "it must look at the OTHER subject");
+    // Asked of SUBJECT, not of section. Once Writing and Language was
+    // imported, 'rw' stopped naming one test: .neq("section", ...) from a
+    // Reading passage would have skipped straight past that sitting's Writing
+    // test to Math, because Writing shares Reading's section value.
+    assert.match(fn, /\.neq\("subject", section\.subject\)/, "it must look at the OTHER subject");
     assert.match(fn, /\.eq\("past_paper_id", section\.pastPaperId\)/, "and only within this paper");
     assert.match(fn, /otherSubject/);
     // Ordered, so "first" means the earliest printed page rather than whatever
     // Postgres returned first.
-    const other = fn.slice(fn.indexOf('.neq("section"'));
-    assert.match(other.slice(0, 200), /\.order\("source_page_start", \{ ascending: true \}\)/);
+    const other = fn.slice(fn.indexOf('.neq("subject"'));
+    assert.match(other.slice(0, 260), /\.order\("source_page_start", \{ ascending: true \}\)/);
   });
 
   test("the within-subject chain is unchanged", () => {
     // The Reading chain must still be Reading-only, or a passage's "next"
-    // could become the Math test.
+    // could become the Math test. Filtered on subject rather than section,
+    // because section no longer identifies one test: a Reading passage
+    // filtered by section would chain into Writing and Language, and a
+    // student on the last Reading passage would be handed page one of a
+    // different, shorter exam labelled "Passage 6 of 9".
     const fn = lib.slice(lib.indexOf("export async function getSectionNeighbours"));
-    assert.match(fn, /\.eq\("section", section\.section\)/);
+    assert.match(fn, /\.eq\("subject", section\.subject\)/);
+    assert.doesNotMatch(
+      fn,
+      /\.eq\("section", section\.section\)/,
+      "filtering the chain by section would put Reading and Writing in one run"
+    );
+  });
+
+  test("Writing and Language is timed as itself, not as Reading", () => {
+    // The two tests are not the same shape and are not close: Reading is 65
+    // minutes for 52 questions, Writing 35 for 44. Sharing Reading's clock
+    // does not merely mislabel a Writing passage, it inflates it by half -
+    // an 11-question passage would claim 14 minutes instead of 9 - and a
+    // student pacing against that number practises at the wrong speed on the
+    // one screen whose job is to feel like the real paper.
+    assert.match(lib, /writing: \{ minutes: 35, questions: 44 \}/);
+    assert.match(lib, /reading: \{ minutes: 65, questions: 52 \}/);
+    assert.match(
+      lib,
+      /function sectionDurationMinutes\(subject: PastPaperSubject/,
+      "the clock must be chosen by subject; 'rw' cannot pick between two tests"
+    );
+  });
+
+  test("passages are counted within their own test", () => {
+    // "Passage 3 of 5" means the third of Reading's five. Counted per paper
+    // instead of per subject, a sitting holding both tests numbers them 1..9
+    // in one run, so Writing's first passage announces itself as "Passage 6
+    // of 9" of a test nobody ever sat.
+    const fn = lib.slice(lib.indexOf("export async function listPastPaperSections"));
+    assert.match(fn, /unitKey/, "the unit counter must be keyed by subject as well as paper");
+    assert.match(fn, /\$\{s\.pastPaperId\}:\$\{s\.subject\}/);
+  });
+
+  test("the catalogue filters by subject, so the tabs are three real tests", () => {
+    const fn = lib.slice(lib.indexOf("export async function listPastPaperSections"));
+    assert.match(fn, /\.eq\("subject", subject\)/);
+    assert.doesNotMatch(
+      fn.slice(0, fn.indexOf("Promise.all")),
+      /\.eq\("section", subject\)/,
+      "filtering by section would put Reading and Writing behind one tab"
+    );
   });
 
   test("it renders only when there is no next passage", () => {

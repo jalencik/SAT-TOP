@@ -1,0 +1,267 @@
+{
+  "paper": {
+    "id": "2018-10-usa",
+    "year": 2018,
+    "month": 10,
+    "region": "USA",
+    "title": "October 2018 USA"
+  },
+  "section": {
+    "id": "2018-10-usa-writing-p1",
+    "section": "rw",
+    "source_page_start": 1482,
+    "source_page_end": 1497
+  },
+  "questions": [
+    {
+      "position": 1,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "and with"
+        },
+        {
+          "label": "C",
+          "html": "and also"
+        },
+        {
+          "label": "D",
+          "html": "and competing with"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Examine parallel structures: a, b, and c</p>"
+    },
+    {
+      "position": 2,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "<p>The writer wants to include a quotation by Hersey that supports the topic of the passage. Which choice best accomplishes this goal?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "interesting, since “learning starts with failure; the first failure is the beginning of education.”"
+        },
+        {
+          "label": "C",
+          "html": "interesting because “journalism allows its readers to witness history; fiction gives its readers an opportunity to live it.”"
+        },
+        {
+          "label": "D",
+          "html": "interesting with “drawings like those of the wonderfully imaginative geniuses among children’s illustrators.”"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>The article says that the way to make the book itself more interesting is to use simple language and illustration, so D is correct, and the rest of the options are irrelevant to the subject matter of the article.</p>"
+    },
+    {
+      "position": 3,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "Spaulding the director"
+        },
+        {
+          "label": "C",
+          "html": "Spaulding, the director,"
+        },
+        {
+          "label": "D",
+          "html": "Spaulding—the director"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Insert a language test point. The director ... Miflin is an insertion that decorates Spaulding, before and after commas</p>"
+    },
+    {
+      "position": 5,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "<p>Which choice best supports the information that follows in the sentence?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "acquired a reputation for perfectionism and for setting high standards for his work,"
+        },
+        {
+          "label": "C",
+          "html": "been interested in politics before breaking into the game of children’s literature,"
+        },
+        {
+          "label": "D",
+          "html": "published nine children’s books and having received three nominations for the prestigious Caldecott Medal,"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>The second half emphasizes that Geisel is an experienced writer and illustrator, so the dash section should focus on Geisel's outstanding achievements in writing, so choose D</p>"
+    },
+    {
+      "position": 6,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "For example,"
+        },
+        {
+          "label": "C",
+          "html": "Furthermore,"
+        },
+        {
+          "label": "D",
+          "html": "At any rate,"
+        }
+      ],
+      "correct_answer": "A",
+      "rationale_html": "<p>Relationship test points between sentences. The former sentence says that Geisel is experienced, and the second sentence says that there are difficulties, so it is a turning point.</p>"
+    },
+    {
+      "position": 7,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "an image that Geisel finally hit upon became the basis of his story:"
+        },
+        {
+          "label": "C",
+          "html": "Geisel finally hit upon the image that became the basis for his story:"
+        },
+        {
+          "label": "D",
+          "html": "the story was finally based on an image that Geisel hit upon:"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Retouching language test points. On the verge of giving up retouching the text of the sentence,Geisel is on the verge of giving up, so Geisel is the host, select C</p>"
+    },
+    {
+      "position": 8,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "After thirty-six weeks—or nine months—had passed,"
+        },
+        {
+          "label": "C",
+          "html": "After a length of nine months had elapsed,"
+        },
+        {
+          "label": "D",
+          "html": "Nine months later,"
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Simple test point. The semantics of the four options are basically the same, selecting the most concise D</p>"
+    },
+    {
+      "position": 9,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "was"
+        },
+        {
+          "label": "C",
+          "html": "has been"
+        },
+        {
+          "label": "D",
+          "html": "DELETE the underlined portion."
+        }
+      ],
+      "correct_answer": "D",
+      "rationale_html": "<p>Parallel structure and main meaning consistent test point, the topic is children, pludic,Complex, therefore ABC is not right,entertained and captivated parallel</p>"
+    },
+    {
+      "position": 10,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "followed; many"
+        },
+        {
+          "label": "C",
+          "html": "followed, many"
+        },
+        {
+          "label": "D",
+          "html": "followed—many"
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>Punctuation test points. In the years that followed is a modifier, with the main sentence many talented writers ... There should be a comma between the artworks, so C artwork</p>"
+    },
+    {
+      "position": 11,
+      "stimulus_html": "<p><b>How a Cat in a Hat Changed Children’s Education</b></p><p>In a 1954 <i>Life</i> magazine article, author John Hersey expressed concern that children in the United States were disengaged from learning how to read. Among other problems, Hersey noted, the reading material available to grade-schoolers had a hard time competing with television, radio, <span class=\"q-num\">1</span><u>and</u> other media for children’s attention. One solution he proposed was to make children’s books more <span class=\"q-num\">2</span><u>interesting, since “an individual’s sense of wholeness... follows, and cannot precede, a sense of accomplishment.”</u></p><p>The story of <i>The Cat in the Hat</i>’s publication began when William <span class=\"q-num\">3</span><u>Spaulding, the director</u> of the education division at the publishing company Houghton Mifflin, read Hersey’s article and had an idea. Spaulding agreed that there was a need for appealing books for beginning <span class=\"q-num\">4</span><u>readers. He</u> thought he knew who should write one. He arranged to have dinner with Theodor Geisel, who wrote and illustrated children’s books under the name “Dr. Seuss,” and issued him a challenge: “Write me a story that first graders can’t put down!”</p><p>Having <span class=\"q-num\">5</span><u>known Spaulding for many years and having maintained a professional relationship with him,</u> Geisel was an experienced writer and illustrator. <span class=\"q-num\">6</span><u>However,</u> this new project presented him with an obstacle. Spaulding told Geisel to write his entire book using a restricted vocabulary from an elementary school list of 348 words. Geisel started two stories, only to abandon them when he found that he needed to use words that were not on the list. On the verge of giving up, <span class=\"q-num\">7</span><u>Geisel’s story finally hit upon an image that became its basis:</u> a cat wearing a battered stovepipe hat. His main character established, Geisel commenced the difficult task of writing a book with a limited vocabulary. <span class=\"q-num\">8</span><u>At the end of a duration nine months long,</u> <i>The Cat in the Hat</i> was complete.</p><p>The book was a hit. Children were entertained by its plot about the antics of a mischievous cat and <span class=\"q-num\">9</span><u>is</u> captivated by its eye-catching illustrations and memorable rhythms and rhymes. Its sales inspired another publishing company, Random House, to establish a series for early readers called Beginner Books, which featured works by Geisel and other writers, and other publishers quickly followed suit. In the years that <span class=\"q-num\">10</span><u>followed. Many</u> talented writers and illustrators of children’s books imitated Geisel’s formula of restricted vocabulary and whimsical artwork. But perhaps the best proof of <i>The Cat in the Hat</i>’s success is not its influence on other books but its <span class=\"q-num\">11</span><u>limited vocabulary and appealing word choices.</u></p>",
+      "stem_html": "<p>The writer wants a conclusion that restates the main themes of the passage. Which choice best accomplishes this goal?</p>",
+      "choices": [
+        {
+          "label": "A",
+          "html": "NO CHANGE"
+        },
+        {
+          "label": "B",
+          "html": "impressive worldwide sales that continue to remain high to this day."
+        },
+        {
+          "label": "C",
+          "html": "enduring ability to delight children and engage them in learning how to read."
+        },
+        {
+          "label": "D",
+          "html": "important role in the history of illustration in the twentieth century."
+        }
+      ],
+      "correct_answer": "C",
+      "rationale_html": "<p>The main topic of the full text. The whole article focuses on thinking of a way to get first readers to read, so choose C</p>"
+    }
+  ]
+}
