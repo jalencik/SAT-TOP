@@ -56,3 +56,6 @@ next-env.d.ts
 
 # Landing page spec PDF is a large local reference, not source code
 LANDING-PAGE-SPEC.pdf
+
+# Scratch dumps from schema spelunking - never part of the app.
+scratch_*.json
