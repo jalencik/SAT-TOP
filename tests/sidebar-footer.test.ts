@@ -158,3 +158,51 @@ describe("only one Settings entry claims the current page", () => {
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE RAIL MUST NOT LEAK SCROLL HEIGHT INTO THE DOCUMENT.
+//
+// The app shell is pinned to exactly one viewport - `flex h-dvh
+// overflow-hidden` - so the document should never scroll at all on a signed-in
+// screen. It did. Measured on the owner's own machine, where Windows display
+// scaling makes the viewport a fractional 757.333px:
+//
+//     window                 757px
+//     rail                   757px   (80 header + 564 list + 113 footer)
+//     the nav list           564px visible, 924px of content
+//     document.scrollHeight  950px   <- 193px of nothing
+//
+// The list overflows by 360px and scrolls itself, which is correct, but 193px
+// of that reached the ROOT scroller, so the whole site could be scrolled up
+// off the screen leaving bare canvas underneath. Layout containment is what
+// removed it; overflow:hidden on the nav, on body and on html each did not.
+//
+// This is the kind of class that looks like clutter to the next person reading
+// the file, so the reason lives here as well as beside it.
+
+describe("the sidebar does not make the document scrollable", () => {
+  test("the nav list contains its own layout", () => {
+    const scroller = SRC.match(/className="min-h-0 flex-1 overflow-y-auto[^"]*"/)?.[0];
+    assert.ok(scroller, "the sidebar's scrolling nav list has moved or been renamed");
+    assert.match(
+      scroller,
+      /\[contain:layout\]/,
+      "without layout containment this list leaks scroll height into the document, " +
+        "and the whole app can be scrolled up off the screen into empty canvas"
+    );
+  });
+
+  test("containment is on the list, not on the nav", () => {
+    // Layout containment makes an element the containing block for FIXED
+    // descendants, and SocialModal - `fixed inset-0 z-50` - renders inside the
+    // <nav>. Contained there it would be trapped inside a 288px rail instead
+    // of covering the screen.
+    const navTag = SRC.slice(SRC.indexOf("<nav"), SRC.indexOf(">", SRC.indexOf("<nav")) + 1);
+    assert.doesNotMatch(
+      navTag,
+      /contain:layout/,
+      "containing the whole nav traps the social modal inside the rail"
+    );
+    assert.match(SRC, /<SocialModal/, "the modal this guards is gone; re-check the note above");
+  });
+});

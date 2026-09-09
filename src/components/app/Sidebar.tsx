@@ -165,7 +165,44 @@ export function Sidebar({
         {!collapsed && <span className="font-heading text-lg tracking-wide text-text">SAT TOP</span>}
       </Link>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      {/* [contain:layout] IS WHAT STOPS THE PAGE SCROLLING INTO EMPTY BLACK.
+          The owner: "it is being scrolled down too much, in a point where
+          there is a whole blank below the website is visible... it should be
+          adaptable and it should never let that blank space to happen".
+
+          It took measuring on his own machine to see, because it does not
+          happen on mine. His Windows display scaling makes the viewport a
+          FRACTIONAL height - 757.333px, not 757 - and everything here is sized
+          off that: the shell is h-dvh, this rail is h-full of the shell, and
+          this list is flex-1 of the rail. Measured live on that page:
+
+              window                    757px
+              rail                      757px   (80 header + 564 list + 113 footer)
+              this list                 564px visible, 924px of content
+              document.scrollHeight     950px   <- 193px that is not there
+
+          The rail does not overflow. This list does, by 360px, and it has
+          overflow-y-auto so it scrolls itself - correctly. But Chrome still
+          let 193px of that leak into the ROOT scroller, so the whole document
+          became scrollable past the bottom of an app whose shell is pinned to
+          exactly one viewport. Scrolling there moves the entire site up and
+          leaves the canvas showing underneath, which is the blank he saw. It
+          is on every signed-in screen, because the sidebar is.
+
+          Verified by elimination on the live page: hiding this rail dropped
+          the document from 950 back to 757. overflow:hidden on the nav, on
+          body and on html each changed NOTHING - they stop the scroll without
+          removing the phantom height. Layout containment removes it: this
+          list's layout stops being the root scroller's business, and the
+          document measures 757 again.
+
+          Applied to the LIST and not to the <nav>, deliberately. Layout
+          containment makes an element the containing block for fixed
+          descendants, and SocialModal - `fixed inset-0 z-50` - renders inside
+          that nav; contained there it would be trapped inside a 288px rail
+          instead of covering the screen. Nothing inside this list is fixed or
+          absolute, so containing it costs nothing. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 [contain:layout]">
         {groups.map((group) => (
           <div key={group.title} className="mb-6">
             {!collapsed && (
