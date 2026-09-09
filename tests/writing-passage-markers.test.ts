@@ -74,3 +74,57 @@ describe("the underlined portion", () => {
     assert.match(rule(".prose-question u"), /text-underline-offset/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A NUMBER MARKED IN THE PASSAGE THAT NO QUESTION ANSWERS TO.
+//
+// Readers were told to drop a question they could not transcribe rather than
+// guess at it. That is the right instruction and it leaves a mark behind: the
+// passage is transcribed whole, so it still carries the numbered box for a
+// question the file does not have. 18 across the paper bank are missing this
+// way, nearly all of them graph questions.
+//
+// 2017-01 Writing passage 1 is the worst of them - it marks 5 and 6 over
+// underlined words, and neither question exists. On screen that was a blue
+// chip identical to every answerable one, so a student hunted for a question
+// that was never there and could not tell whether the paper skipped it or the
+// app had lost their work.
+//
+// Fixed in the RENDERER, not the data (CLAUDE.md #8): the passage is faithful,
+// and the numbering has to stay so a student comparing against a real printed
+// paper finds the same numbers.
+
+const view = readFileSync(
+  path.join(ROOT, "src/components/practice/PaperSectionView.tsx"),
+  "utf8"
+);
+
+describe("a question the transcription could not supply is shown as absent", () => {
+  test("the view works out which marked numbers have no question", () => {
+    assert.match(view, /const present = new Set\(questions\.map\(\(q\) => q\.position\)\)/);
+    assert.match(view, /const absent = markedInPassage\.filter/);
+  });
+
+  test("their markers are re-tagged rather than removed", () => {
+    // Removed, the passage would stop matching the printed paper. Left alone,
+    // they look answerable.
+    assert.match(view, /q-num q-num-absent/);
+    assert.doesNotMatch(
+      view,
+      /passageHtml\.replace\(\/<span class="q-num">[^/]*\/g, ""\)/,
+      "the marker must not be deleted from the passage"
+    );
+  });
+
+  test("the student is told which ones, in words", () => {
+    assert.match(view, /is not included here/);
+    assert.match(view, /are not included here/);
+  });
+
+  test("the absent marker is drawn differently from an answerable one", () => {
+    const rule = /\.prose-question \.q-num-absent\s*\{([^}]*)\}/.exec(css);
+    assert.ok(rule, "globals.css has no .q-num-absent rule, so it looks identical to a real one");
+    assert.match(rule[1], /background:\s*transparent/);
+    assert.ok(!/#[0-9a-fA-F]{3,8}/.test(rule[1]), "raw hex in a component-level rule");
+  });
+});

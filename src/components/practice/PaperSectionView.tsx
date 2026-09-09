@@ -128,6 +128,40 @@ export function PaperSectionView({
   // callers still choose it; it is simply no longer a starting point that the
   // student can move away from.
 
+  // A NUMBER MARKED IN THE PASSAGE THAT NO QUESTION ON SCREEN ANSWERS TO.
+  //
+  // Readers were told to drop a question they could not transcribe rather than
+  // guess at it, which is right - 18 across the whole paper bank are missing
+  // for that reason, most of them because they depend on a graph the source
+  // could not give up. But the PASSAGE still carries their marks, because the
+  // passage is transcribed whole. So 2017-01 Writing passage 1 paints a blue
+  // chip reading 5 over underlined words, and there is no question 5 anywhere
+  // on the screen. A student hunts for it, does not find it, and cannot tell
+  // whether the paper skips that number or the app lost their question.
+  //
+  // Computed here rather than cleaned out of the data, per CLAUDE.md #8: the
+  // passage is faithful and the renderer is what was wrong. The marks stay
+  // where the printed page puts them - a student comparing against a real
+  // paper should find the same numbering - but they are drawn as absent, and
+  // the directions say plainly which ones are not here.
+  const markedInPassage = [
+    ...(passageHtml ?? "").matchAll(/<span class="q-num">\s*(\d+)\s*<\/span>/g),
+  ].map((m) => Number(m[1]));
+  const present = new Set(questions.map((q) => q.position));
+  const absent = markedInPassage.filter((n) => !present.has(n));
+  // Rewritten before the passage is handed to renderPassage, so the marker
+  // carries its own state rather than needing the renderer to know about it.
+  const passageForDisplay =
+    absent.length === 0
+      ? passageHtml
+      : (passageHtml ?? "").replace(
+          /<span class="q-num">\s*(\d+)\s*<\/span>/g,
+          (whole, digits) =>
+            present.has(Number(digits))
+              ? whole
+              : `<span class="q-num q-num-absent" title="Question ${digits} is not included">${digits}</span>`
+        );
+
   // "Questions 1-10", taken from the questions actually on screen rather than
   // hardcoded - a paired-passage sitting carries twenty, and one section runs
   // 11 rather than 10. Null when there are none, so the line is not drawn
@@ -412,7 +446,18 @@ export function PaperSectionView({
                 </p>
               )}
             </div>
-            {renderPassage(passageHtml!)}
+            {absent.length > 0 && (
+              // Said once, under the directions, where a student reads before
+              // they start hunting. Not an apology and not an error - the
+              // printed paper has these questions and this transcription does
+              // not, and saying so is the only honest option.
+              <p className="mb-4 border-l-2 border-divider pl-2.5 text-xs leading-5 text-text-3">
+                {absent.length === 1
+                  ? `Question ${absent[0]} is not included here — it could not be read from the source paper. Its place is still marked in the passage.`
+                  : `Questions ${absent.slice(0, -1).join(", ")} and ${absent[absent.length - 1]} are not included here — they could not be read from the source paper. Their places are still marked in the passage.`}
+              </p>
+            )}
+            {renderPassage(passageForDisplay!)}
           </div>
         </div>
 
