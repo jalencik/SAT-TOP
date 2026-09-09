@@ -965,7 +965,11 @@ export function PastPaperRunner({
     // still a readable measure rather than one 1800px line.
     <div
       ref={containerRef}
-      className={`flex w-full flex-1 flex-col px-4 py-5 ${
+      // py-3 in paper mode, py-5 outside it. Outside, this sits in the app
+      // shell and the padding separates it from the furniture around it. In
+      // paper mode there is no furniture - the surface IS the screen - so the
+      // same padding is just two strips of empty canvas top and bottom.
+      className={`flex w-full flex-1 flex-col px-4 ${focus.active ? "py-3" : "py-5"} ${
         focus.active
           ? "fixed inset-0 z-50 overflow-y-auto bg-canvas"
           : `mx-auto ${isSplit ? "max-w-6xl" : "max-w-2xl"}`
@@ -1020,10 +1024,24 @@ export function PastPaperRunner({
           every past-paper screen. It sits in the scroll flow rather than
           pinned, so it is there when the student arrives and scrolls away
           while they work. */}
-      <h1 className="font-heading mt-3 text-lg text-text">{sectionLabel}</h1>
-      <div className="mt-2 rounded-[2px] border border-yellow/40 bg-yellow/10 p-3 text-sm text-text">
-        Paper SAT, 2017–2020 format. Useful for content practice. The section
-        timing and passage length differ from the digital exam you&apos;ll sit.
+      {/* ONE BAND, NOT TWO. The owner: "buttons above and below is covering
+          whole lot of space... they should basically cover the whole screen".
+          The title was an 18px heading on its own line and the disclosure a
+          padded, bordered, three-line box under it - together about 110px of a
+          757px screen, before the passage had started.
+          They say different things and belong on the same line: which paper
+          this is, and what it is not. The disclosure keeps every word - it is
+          required verbatim on every past-paper screen by
+          SAT-TOP-BUILD-SPEC-v2.md section D, and tests/copy.test.ts checks the
+          runner still carries it whole and inside the fullscreen surface - but
+          a rule down its left edge says "notice" as clearly as a filled box
+          did, in a third of the height. It wraps below the title on a phone. */}
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
+        <h1 className="font-heading shrink-0 text-base text-text sm:text-lg">{sectionLabel}</h1>
+        <p className="min-w-0 flex-1 border-l-2 border-yellow/60 pl-2.5 text-xs leading-5 text-text-2">
+          Paper SAT, 2017–2020 format. Useful for content practice. The section
+          timing and passage length differ from the digital exam you&apos;ll sit.
+        </p>
       </div>
 
       {/* NO INTERRUPTION BANNER HERE, deliberately.
@@ -1231,7 +1249,7 @@ export function PastPaperRunner({
           printed rule work. The words are the SAT's standard end-of-section
           instruction, which is what makes the boundary unmistakable. */}
       {sectionPosition === sectionTotal ? (
-        <div className="mt-6 border-t border-divider pt-6 text-center">
+        <div className="mt-4 border-t border-divider pt-4 text-center">
           <p className="font-heading text-lg tracking-[0.2em] text-text">STOP</p>
           <p className="mx-auto mt-2 max-w-md text-sm text-text-2">
             If you finish before time is called, you may check your work on this section only.
@@ -1239,7 +1257,7 @@ export function PastPaperRunner({
           </p>
         </div>
       ) : (
-        <div className="mt-6 flex justify-end border-t border-divider pt-4">
+        <div className="mt-3 flex justify-end border-t border-divider pt-3">
           <span className="font-heading text-xs tracking-[0.18em] text-text-3 uppercase">
             Continue &rarr;
           </span>

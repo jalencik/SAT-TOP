@@ -3,6 +3,7 @@ import { listPastPaperSections, type PastPaperSubject } from "@/lib/past-papers"
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 import { MountainIcon } from "@/components/app/icons";
 import { PastPapersList } from "@/components/practice/PastPapersList";
+import { SubjectTabLabel } from "@/components/practice/SubjectTabLabel";
 
 export const metadata = { title: "Past Papers" };
 
@@ -140,13 +141,14 @@ export default async function PastPapersPage({
                 <Link
                   href={`/app/past-papers?subject=${subject}`}
                   aria-current={isActive ? "page" : undefined}
-                  className={`flex min-h-11 items-center border-b-2 px-4 text-sm font-medium ${
+                  prefetch
+                  className={`relative flex min-h-11 items-center border-b-2 px-4 text-sm font-medium ${
                     isActive
                       ? "border-blue text-text"
                       : "border-transparent text-text-2 hover:text-text"
                   }`}
                 >
-                  {label}
+                  <SubjectTabLabel label={label} isActive={isActive} />
                 </Link>
               </li>
             );

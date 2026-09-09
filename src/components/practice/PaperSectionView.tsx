@@ -162,7 +162,23 @@ export function PaperSectionView({
                 and 52 all occupy the same box and the stem below never shifts
                 sideways between questions. That was the whole point of
                 checking 1 / 9 / 10 / 11 / 52 / 58. */}
-            <span className="flex h-7 min-w-8 shrink-0 items-center justify-center rounded-[2px] bg-text px-1.5 font-heading text-xs tabular-nums text-canvas">
+            {/* BLUE, NOT bg-text, AND FOR TWO REASONS.
+                The owner: "in past papers section that icon is white, while
+                the background is black, this is bad man". bg-text is #F2F4F7,
+                so on the dark theme this printed a near-white block on a
+                near-black page - the brightest thing on the screen, above
+                every question, drawing the eye to a number rather than to the
+                words. On paper the ink is dark on white and the box reads as
+                weight; inverted onto a dark screen the same idea reads as a
+                lamp.
+                The second reason is the one that matters more. A Writing and
+                Language question is unanswerable unless the student connects
+                the number on the card to the SAME number marked in the
+                passage, and that marker - .prose-question .q-num in
+                globals.css - is blue on canvas. They were two different
+                colours for one number. Now they match, so the eye can follow
+                23 from the question to the words it is about. */}
+            <span className="flex h-7 min-w-8 shrink-0 items-center justify-center rounded-[2px] bg-blue px-1.5 font-heading text-xs tabular-nums text-canvas">
               {q.position}
             </span>
             <span aria-hidden className="h-px min-w-4 flex-1 bg-divider" />
