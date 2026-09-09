@@ -2,6 +2,7 @@
 
 import { type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
+import type { PastPaperSubject } from "@/lib/past-papers";
 import { parseRationale } from "@/lib/rationale-parse";
 
 // THE PAPER SAT READING SURFACE.
@@ -36,6 +37,22 @@ import { parseRationale } from "@/lib/rationale-parse";
 // this renders the single scrolling column the printed math section actually
 // is - see the layout note on `hasPassage` below.
 
+// IS THERE A QUESTION TO PRINT ABOVE THE CHOICES, OR ONLY THE CHOICES?
+//
+// Decided from the stem itself rather than carried down as a flag, because the
+// slot already holds it and a flag is one more thing that can disagree with
+// the data it describes.
+//
+// Emptiness is judged on the TEXT, not the markup: a stem of "<p></p>" is
+// empty and would otherwise count as present. But markup that IS the content -
+// an equation, a figure - counts even with no text of its own, which is why
+// this asks about those tags before stripping them.
+const stemIsPresent = (html: string): boolean => {
+  if (!html) return false;
+  if (/<(?:img|math|svg|table)/i.test(html)) return true;
+  return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim().length > 0;
+};
+
 export type PaperQuestionSlot = {
   id: string;
   position: number;
@@ -68,6 +85,7 @@ export function PaperSectionView({
   eliminateVisible,
   defaultSplitPercent = 55,
   renderPassage,
+  subject,
   renderStem,
   onPick,
   onSprChange,
@@ -79,6 +97,7 @@ export function PaperSectionView({
   headerBar,
   notesPanel,
 }: {
+  subject: PastPaperSubject;
   passageHtml: string | null;
   questions: PaperQuestionSlot[];
   eliminateVisible: boolean;
@@ -195,8 +214,15 @@ export function PaperSectionView({
           {/* mt-4, matching every other gap inside this card (the choices, the
               way out, the alert). It was mt-3, which was the one 12px step in
               a card built on 16px ones and left the stem sitting closer to the
-              number than the answers sit to the stem. */}
-          <div className="mt-4">{renderStem(q.id)}</div>
+              number than the answers sit to the stem.
+
+              MOST WRITING QUESTIONS HAVE NO STEM AT ALL - 101 of the 156
+              transcribed. That is faithful: on the printed test the question
+              IS the underlined phrase, and the four choices sit directly under
+              the number. Rendered unconditionally, those questions each got an
+              empty div carrying a 16px margin, so the gap between the number
+              and the answers silently doubled on two thirds of the test. */}
+          {stemIsPresent(q.stemHtml) ? <div className="mt-4">{renderStem(q.id)}</div> : null}
 
           {q.choices ? (
             <div className="mt-4">
@@ -333,12 +359,36 @@ export function PaperSectionView({
               <p className="font-heading text-[11px] font-semibold tracking-[0.14em] text-text-3 uppercase">
                 Directions
               </p>
-              <p className="mt-2 text-sm leading-6 text-text-2">
-                Each passage or pair of passages below is followed by a number of questions. After
-                reading each passage or pair, choose the best answer to each question based on what
-                is stated or implied in the passage or passages and in any accompanying graphics
-                (such as a table or graph).
-              </p>
+              {/* TWO TESTS, TWO SETS OF DIRECTIONS.
+                  These were the Reading test's directions, hardcoded, back when
+                  every passage on this screen was a Reading passage. Left alone,
+                  they would now sit above a Writing and Language passage telling
+                  a student to answer "based on what is stated or implied" - which
+                  is not what that test asks at all, and never mentions the one
+                  convention a Writing question cannot be answered without: that
+                  the four choices replace an underlined run of words, and that
+                  the first of them means leaving it as it is.
+
+                  The Writing wording is this app's own, not the booklet's. It
+                  says the same thing in fewer words, for a student reading
+                  English as a second language on a phone, and it keeps us from
+                  reproducing more of the College Board's page than we already
+                  do - see the licensing note in docs. */}
+              {subject === "writing" ? (
+                <p className="mt-2 text-sm leading-6 text-text-2">
+                  Some questions below ask you to improve an underlined part of the passage. The
+                  numbered box beside an underline says which question it belongs to — pick NO
+                  CHANGE when the original wording is already the best one. Other questions point
+                  at a numbered place in the passage, or ask about the passage as a whole.
+                </p>
+              ) : (
+                <p className="mt-2 text-sm leading-6 text-text-2">
+                  Each passage or pair of passages below is followed by a number of questions. After
+                  reading each passage or pair, choose the best answer to each question based on what
+                  is stated or implied in the passage or passages and in any accompanying graphics
+                  (such as a table or graph).
+                </p>
+              )}
               {questionRange && (
                 <p className="mt-3 text-sm font-medium text-text">
                   Questions {questionRange} are based on the following passage.

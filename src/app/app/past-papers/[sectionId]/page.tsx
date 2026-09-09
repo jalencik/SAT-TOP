@@ -41,7 +41,10 @@ export default async function PastPaperSectionPage({
     if (firstUnanswered === -1 && a?.selectedChoice == null) firstUnanswered = i;
   });
   const initialIndex = firstUnanswered === -1 ? 0 : firstUnanswered;
-  const backHref = `/app/past-papers?subject=${section.section}`;
+  // BY SUBJECT, not by section. section is 'rw' for both Reading and Writing,
+  // so a student leaving a Writing passage was sent back to the Reading tab -
+  // the one place on the catalogue where their passage is not listed.
+  const backHref = `/app/past-papers?subject=${section.subject}`;
   // The other passages in this same booklet, so finishing one leads to the
   // next instead of back to a catalogue. See getSectionNeighbours.
   const neighbours = await getSectionNeighbours(section);
@@ -55,6 +58,7 @@ export default async function PastPaperSectionPage({
           visible on every past-paper screen. */}
       <PastPaperRunner
         sectionKind={section.section}
+        subject={section.subject}
         sectionLabel={formatSectionLabel(section)}
         questions={questions}
         initialAttempts={initialAttempts}

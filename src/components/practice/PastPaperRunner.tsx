@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
-import type { PaperNeighbour, PastPaperQuestion, PastPaperSectionKind } from "@/lib/past-papers";
+import type {
+  PaperNeighbour,
+  PastPaperQuestion,
+  PastPaperSectionKind,
+  PastPaperSubject,
+} from "@/lib/past-papers";
 import { BackLink } from "@/components/app/BackLink";
 import { useFocusMode } from "@/components/practice/useFocusMode";
 import { MoreMenu } from "@/components/practice/MoreMenu";
@@ -90,6 +95,11 @@ export function PastPaperRunner({
   // sectionKind is still part of the props the page passes, but the layout no
   // longer branches on rw vs math - whether the group HAS a passage is what
   // decides one column or two, which is the real distinction.
+  //
+  // subject IS read, and has to be: 'rw' covers two tests whose printed
+  // directions differ, and the directions are the part of the furniture that
+  // tells a student what they are being asked to do.
+  subject,
   questions,
   initialAttempts,
   initialIndex,
@@ -103,6 +113,7 @@ export function PastPaperRunner({
   sectionTotal = 1,
 }: {
   sectionKind: PastPaperSectionKind;
+  subject: PastPaperSubject;
   questions: PastPaperQuestion[];
   initialAttempts: Record<
     string,
@@ -1094,6 +1105,7 @@ export function PastPaperRunner({
         }`}
       >
         <PaperSectionView
+          subject={subject}
           passageHtml={group.passage}
           eliminateVisible={eliminateVisible}
           // The passage takes a little over half. These are the long

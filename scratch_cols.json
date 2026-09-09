@@ -1,0 +1,385 @@
+{
+ "questions": [
+  "choices",
+  "correct_answer",
+  "difficulty",
+  "domain",
+  "id",
+  "question_type",
+  "rationale_html",
+  "section",
+  "skill",
+  "source",
+  "stem_html",
+  "stimulus_html"
+ ],
+ "courses": [
+  "cover_url",
+  "created_at",
+  "currency",
+  "id",
+  "price",
+  "start_time_sec",
+  "status",
+  "subject",
+  "summary",
+  "teacher_name",
+  "teacher_title",
+  "title",
+  "video_id"
+ ],
+ "mocks": [
+  "created_at",
+  "id",
+  "kind",
+  "status",
+  "title"
+ ],
+ "mock_modules": [
+  "id",
+  "mock_id",
+  "module_no",
+  "question_count",
+  "section",
+  "time_limit_sec",
+  "variant"
+ ],
+ "mock_questions": [
+  "mock_module_id",
+  "position",
+  "question_id"
+ ],
+ "mock_sessions": [
+  "current_module_id",
+  "expires_at",
+  "id",
+  "mock_id",
+  "started_at",
+  "status",
+  "user_id"
+ ],
+ "mock_answers": [
+  "answered_at",
+  "choice",
+  "marked_for_review",
+  "question_id",
+  "session_id"
+ ],
+ "course_chapters": [
+  "course_id",
+  "id",
+  "label",
+  "sort_order",
+  "start_time_sec"
+ ],
+ "vocabulary_words": [
+  "created_at",
+  "definition",
+  "example",
+  "id",
+  "image_url",
+  "status",
+  "user_id",
+  "word"
+ ],
+ "vocabulary_progress": [
+  "next_review_at",
+  "rating",
+  "updated_at",
+  "user_id",
+  "word_id"
+ ],
+ "past_papers": [
+  "id",
+  "month",
+  "region",
+  "title",
+  "year"
+ ],
+ "past_paper_sections": [
+  "id",
+  "past_paper_id",
+  "section",
+  "source_page_end",
+  "source_page_start"
+ ],
+ "past_paper_questions": [
+  "choices",
+  "correct_answer",
+  "id",
+  "position",
+  "rationale_html",
+  "section_id",
+  "stem_html",
+  "stimulus_html"
+ ],
+ "profiles": [
+  "avatar_url",
+  "created_at",
+  "email",
+  "exam_date",
+  "figure_theme",
+  "id",
+  "name",
+  "role",
+  "target_score",
+  "updated_at"
+ ],
+ "bug_reports": [
+  "attachment_url",
+  "created_at",
+  "description",
+  "id",
+  "status",
+  "urgency",
+  "user_id"
+ ],
+ "question_attempts": [
+  "answered_at",
+  "answered_days",
+  "created_at",
+  "first_answered_at",
+  "id",
+  "is_correct",
+  "marked_for_review",
+  "question_id",
+  "saved",
+  "selected_choice",
+  "updated_at",
+  "user_id",
+  "wrong_count"
+ ],
+ "support_threads": [
+  "created_at",
+  "id",
+  "last_message_at",
+  "last_read_by_staff_at",
+  "status",
+  "topic",
+  "user_id"
+ ],
+ "support_messages": [
+  "author_id",
+  "body",
+  "created_at",
+  "from_admin",
+  "id",
+  "read_by_user",
+  "thread_id"
+ ],
+ "sat_exam_dates": [
+  "exam_date",
+  "is_confirmed",
+  "label",
+  "region",
+  "registration_deadline"
+ ],
+ "mock_session_modules": [
+  "ended_by",
+  "expires_at",
+  "id",
+  "mock_module_id",
+  "raw_score",
+  "seq",
+  "session_id",
+  "started_at",
+  "submitted_at",
+  "violation_count"
+ ],
+ "site_content": [
+  "data",
+  "section",
+  "updated_at",
+  "updated_by"
+ ],
+ "ai_explanations": [
+  "created_at",
+  "model",
+  "question_id",
+  "simplified_text"
+ ],
+ "ai_explain_requests": [
+  "id",
+  "question_id",
+  "requested_at",
+  "user_id"
+ ],
+ "question_annotations": [
+  "colour",
+  "created_at",
+  "end_offset",
+  "id",
+  "note",
+  "question_id",
+  "quoted_text",
+  "start_offset",
+  "target",
+  "underline_style",
+  "updated_at",
+  "user_id"
+ ],
+ "ai_refusals": [
+  "feature",
+  "id",
+  "question_id",
+  "reason",
+  "refused_at",
+  "user_id"
+ ],
+ "practice_sessions": [
+  "created_at",
+  "current_index",
+  "eliminated",
+  "filters",
+  "id",
+  "last_seen_at",
+  "paused_at",
+  "paused_ms",
+  "pool_size",
+  "question_ids",
+  "reusing_answered",
+  "section",
+  "session_length",
+  "started_at",
+  "status",
+  "timing_mode",
+  "updated_at",
+  "user_id"
+ ],
+ "mock_annotations": [
+  "colour",
+  "created_at",
+  "end_offset",
+  "id",
+  "note",
+  "question_id",
+  "quoted_text",
+  "session_id",
+  "start_offset",
+  "target",
+  "underline_style",
+  "updated_at",
+  "user_id"
+ ],
+ "course_resources": [
+  "course_id",
+  "created_at",
+  "id",
+  "kind",
+  "sort_order",
+  "title",
+  "url"
+ ],
+ "past_paper_attempts": [
+  "answered_at",
+  "created_at",
+  "id",
+  "is_correct",
+  "question_id",
+  "selected_choice",
+  "updated_at",
+  "user_id"
+ ],
+ "course_quizzes": [
+  "course_id",
+  "created_at",
+  "id",
+  "title"
+ ],
+ "course_quiz_questions": [
+  "choices",
+  "correct_choice_index",
+  "created_at",
+  "id",
+  "prompt",
+  "quiz_id",
+  "sort_order"
+ ],
+ "community_messages": [
+  "author_id",
+  "body",
+  "created_at",
+  "deleted_at",
+  "deleted_by",
+  "id"
+ ],
+ "community_message_reads": [
+  "message_id",
+  "read_at",
+  "user_id"
+ ],
+ "community_blocks": [
+  "blocked_at",
+  "blocked_by",
+  "reason",
+  "user_id"
+ ],
+ "community_rate_limits": [
+  "last_posted_at",
+  "user_id"
+ ],
+ "practice_checkpoints": [
+  "correct_count",
+  "created_at",
+  "domain_breakdown",
+  "id",
+  "questions_answered",
+  "section",
+  "session_id",
+  "user_id"
+ ],
+ "past_paper_annotations": [
+  "colour",
+  "created_at",
+  "end_offset",
+  "id",
+  "note",
+  "question_id",
+  "quoted_text",
+  "start_offset",
+  "target",
+  "underline_style",
+  "updated_at",
+  "user_id"
+ ],
+ "past_paper_scores": [
+  "created_at",
+  "id",
+  "past_paper_id",
+  "score",
+  "updated_at",
+  "user_id"
+ ],
+ "client_errors": [
+  "boundary",
+  "created_at",
+  "digest",
+  "id",
+  "message",
+  "path",
+  "resolved_at",
+  "server_message",
+  "user_agent",
+  "user_id"
+ ],
+ "community_message_reports": [
+  "category",
+  "created_at",
+  "id",
+  "message_id",
+  "reporter_id",
+  "reviewed_at",
+  "reviewed_by",
+  "status"
+ ],
+ "community_report_rate_limits": [
+  "reports_in_window",
+  "user_id",
+  "window_started_at"
+ ],
+ "dictionary_entries": [
+  "entry",
+  "fetched_at",
+  "word"
+ ]
+}
