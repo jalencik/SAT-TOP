@@ -189,3 +189,55 @@ describe("one word for one thing on the Past Papers screen", () => {
     assert.match(page, /Reading/, "the 'rw' subject still needs its name");
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE PAST-PAPER EXPLANATIONS ARE NOT ALL COLLEGE BOARD'S, SO THE PAGE MUST NOT
+// SAY THEY ARE.
+//
+// Measured against the live database on 2026-09-09:
+//
+//     Math     174 questions   132 in College Board's own phrasing
+//                              ("Choices A, B and C are incorrect because..."),
+//                              average 690 characters, shortest 124.
+//     Reading  250 questions   ONE in that phrasing. The rest are the source
+//                              PDF's own third-party analysis - by its own
+//                              header, "an elite of Sat teachers from the whole
+//                              world". Average 395 characters, shortest 36,
+//                              fourteen under 120, two that only point at
+//                              another question. One reads, in full:
+//                              "Select C, detailed in the fourth question."
+//
+// The subtitle said "each question with its official explanation", which is
+// true of the Maths half and false of the larger half - on the screen whose
+// whole job is to be believed about what a student is getting.
+//
+// Every question DOES have a written explanation and none is empty. That is
+// what the line is allowed to claim.
+//
+// This does not touch the question bank, which is a different corpus: CLAUDE.md
+// records official rationales for 100% of its 3,287 questions.
+
+describe("the past-papers page does not overclaim its explanations", () => {
+  const page = read("src/app/app/past-papers/page.tsx");
+  const copy = page.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+
+  test("the subtitle does not call them official", () => {
+    assert.ok(
+      !/official explanation/i.test(copy),
+      "only the Maths half carries College Board's own prose; the Reading half does not"
+    );
+  });
+
+  test("it still promises what is actually true - an explanation on every question", () => {
+    assert.match(copy, /written explanation/i);
+  });
+
+  test("the reasoning and the measurement are written down, not just the change", () => {
+    // The next person to read this line will want to make it sound stronger
+    // again. The numbers are here so they can see why it is worded this way.
+    assert.match(page, /third-party/i);
+    // The quote wraps across two comment lines, so match across whitespace and
+    // the comment prefix rather than pinning one exact line.
+    assert.match(page, /Select C, detailed in the[\s\S]{0,60}fourth question/);
+  });
+});

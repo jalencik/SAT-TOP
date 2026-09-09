@@ -47,9 +47,35 @@ export default async function PastPapersPage({
           something underneath it. The disclosure is required verbatim and
           cannot move, so the subtitle is what changed: it now says the thing
           the disclosure does not, which is what a student actually gets when
-          they open one. Every past-paper question has College Board's own
-          written explanation attached - measured across all 424 of them, none
-          is empty.
+          they open one.
+
+          "A written explanation", NOT "the official explanation", and the word
+          that came out is the important one. Measured against the live database
+          on 2026-09-09, the two halves of this bank do not have the same
+          provenance:
+
+              Math     174 questions   132 in College Board's own phrasing
+                                       ("Choices A, B and C are incorrect
+                                       because..."), average 690 characters,
+                                       shortest 124, no cross-references.
+              Reading  250 questions   1 in that phrasing. The rest are the
+                                       source PDF's own third-party analysis,
+                                       written by - its words - "an elite of Sat
+                                       teachers from the whole world". Average
+                                       395 characters, shortest 36, fourteen
+                                       under 120, and two that are only a
+                                       pointer to another question. One reads,
+                                       in full: "Select C, detailed in the
+                                       fourth question."
+
+          So the line said something true of the Maths half and false of the
+          larger half, on the screen whose whole job is to be believed. Every
+          question does have a written explanation and none is empty - that part
+          was always true, and it is what the line claims now.
+
+          The question bank is a different matter and keeps its own wording:
+          CLAUDE.md's data rules record official rationales for 100% of those
+          3,287 questions, and verify-bank checks it.
 
           "One passage at a time", not "whole sittings": the cards below this
           line are individual PASSAGES within a sitting - "October 2017,
@@ -58,8 +84,8 @@ export default async function PastPapersPage({
           sitting and then listing passages is a claim the screen disproves
           two hundred pixels lower. */}
       <p className="mt-1 text-text-2">
-        Real printed SAT papers, one passage at a time, each question with its
-        official explanation.
+        Real printed SAT papers, one passage at a time, every question with a
+        written explanation.
       </p>
 
       {/* SAT-TOP-BUILD-SPEC-v2.md section D: this exact disclosure line has
