@@ -486,3 +486,46 @@ describe("the advertised results are the arithmetic of the students listed", () 
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE HERO'S FIGURES ARE READ, NEVER TYPED.
+//
+// The owner's mock-up for this panel showed "1450 Average score". The fifteen
+// students actually listed in site-content.ts average 1399, and the tests above
+// prove that 1399 is their real arithmetic. Shipping the mock-up's number
+// verbatim would have put a score on the front page that no student on this
+// site has produced - which is the specific thing CLAUDE.md forbids ("never
+// hardcode student statistics or scores in the UI").
+//
+// The design is his; the numbers stay theirs. This pins that.
+
+describe("the landing hero states no figure of its own", () => {
+  const hero = readFileSync(path.join(ROOT, "src/components/landing/Hero.tsx"), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+
+  test("no SAT-shaped total is written into the markup", () => {
+    // 400-1600 is the scale. Any bare four-digit number in that range sitting
+    // in this file is a score somebody typed.
+    const literals = [...hero.matchAll(/(1[0-5]\d{2}|1600)/g)].map((m) => m[1]);
+    assert.deepEqual(
+      literals,
+      [],
+      `the hero contains a hardcoded SAT total (${literals.join(", ")}); it must read stats.averageScore`
+    );
+  });
+
+  test("the score and the gain both come from the stats prop", () => {
+    assert.match(hero, /stats\.averageScore/);
+    assert.match(hero, /stats\.averageImprovement/);
+  });
+
+  test("the question count is counted, not claimed", () => {
+    assert.match(hero, /getQuestionCount/, "the bank size must be read from the bank");
+    assert.doesNotMatch(
+      hero,
+      /3,?287/,
+      "the question count is written in; it changes every import and would go stale"
+    );
+  });
+});

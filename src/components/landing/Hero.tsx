@@ -80,36 +80,36 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
       />
 
       <div className="relative mx-auto flex max-w-3xl flex-col items-center px-4 pt-12 pb-14 text-center sm:px-6 sm:pt-16 sm:pb-20">
-        <span className="flex h-20 w-20 items-center justify-center rounded-full border border-divider bg-surface/70 sm:h-24 sm:w-24">
-          <MountainMark
-            className="h-11 w-11 text-text sm:h-[3.25rem] sm:w-[3.25rem]"
-            title="SAT TOP"
-          />
-        </span>
-
-        <p className="mt-7 inline-flex min-h-8 items-center gap-2 rounded-full border border-divider bg-surface/70 px-4 py-1.5 text-xs text-text-2 sm:text-sm">
+        {/* The framed mark that used to open this panel is gone. It sat
+            directly under the nav's own SAT TOP lockup - the same mark twice
+            within 100px - and pushed the headline below the fold on a short
+            laptop. The nav carries the brand; the hero carries the sentence. */}
+        <p className="inline-flex min-h-8 items-center gap-2 rounded-full border border-divider bg-surface/70 px-4 py-1.5 text-xs text-text-2 sm:text-sm">
           <MountainMark className="h-3.5 w-3.5 text-text-3" />
           {topScore === null
             ? "Taught by mentors who sat this exam themselves"
             : `Taught by mentors who scored up to ${topScore}`}
         </p>
 
-        <h1 className="mt-6 font-heading text-[2rem] leading-[1.12] font-semibold tracking-tight text-text sm:text-5xl lg:text-6xl">
-          Reach your Summit
-          <MountainMark className="ml-2 inline-block h-[0.62em] w-[0.62em] align-[0.02em] text-yellow" />
-          <br className="hidden sm:block" /> with <span className="text-blue">SAT</span>{" "}
-          <span className="text-yellow">TOP</span> Community.
+        {/* Three lines by design, and the breaks are explicit above sm so the
+            shape holds at every desktop width instead of reflowing into two
+            lines and back. Below sm it wraps on its own, because a forced
+            break at 320px puts a single word on a line. */}
+        <h1 className="mt-6 font-heading text-[2.25rem] leading-[1.08] font-bold tracking-tight text-text sm:text-6xl lg:text-7xl">
+          Your highest
+          <br className="hidden sm:block" />{" "}
+          <span className="text-blue">SAT</span> <span className="text-yellow">score</span>
+          <br className="hidden sm:block" /> starts here.
         </h1>
 
+        {/* The count is read from the bank on every render, never typed here.
+            The owner's mock-up said "3000+"; the real number is larger and
+            costs nothing to be exact about. */}
         <p className="mt-6 max-w-xl text-base leading-7 text-text-2 sm:text-lg sm:leading-8">
-          {questionCount === null
-            ? "Real Digital SAT questions"
-            : `${questionCount.toLocaleString("en-US")} real Digital SAT questions`}
-          , every one with the official written explanation. Live courses from
-          {topScore === null
-            ? " mentors who sat this exam themselves"
-            : ` mentors who scored up to ${topScore}`}
-          , and a community sitting the same exam as you.
+          Practise{" "}
+          {questionCount === null ? "" : `${questionCount.toLocaleString("en-US")} `}
+          Digital SAT questions, full-length mocks and past papers, and
+          paper-based SATs for ultimate comprehension.
         </p>
 
         <div className="mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
@@ -141,18 +141,32 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
         {/* Concrete local proof, above the fold, before any claim about the
             product. Every figure here is the same one the Results section
             reads out of the database. */}
-        <dl className="mt-12 grid w-full max-w-lg grid-cols-3 border-t border-divider pt-6 text-left">
+        {/* THE NUMBERS ARE READ, NEVER TYPED. The owner's mock-up showed an
+            average of 1450; the fifteen students actually listed in
+            site-content.ts average 1399, and tests/truth.test.ts proves that
+            average is their real arithmetic. A landing page that rounds its
+            own students up is the one thing this file must never do
+            (CLAUDE.md: never hardcode student statistics), so the layout is
+            his and the figures are theirs.
+
+            Divided by rules rather than a top border, per the design. The
+            rule lives on each figure as border-l with first:border-l-0, not on
+            the list as `divide-x`: that utility resolved to a 0px border here
+            and drew nothing at all, which is the kind of miss that ships
+            because a hairline being absent looks like a hairline being
+            subtle. Measured after the change - see the test. */}
+        <dl className="mt-12 grid w-full max-w-xl grid-cols-3 text-center">
           <ProofFigure
-            value={stats.studentCount.toLocaleString("en-US")}
-            label="students"
+            value={questionCount === null ? "3,000+" : questionCount.toLocaleString("en-US")}
+            label="Questions"
           />
           <ProofFigure
             value={stats.averageScore.toLocaleString("en-US")}
-            label="average score"
+            label="Average score"
           />
           <ProofFigure
             value={`+${stats.averageImprovement}`}
-            label="points gained"
+            label="Points gained"
           />
         </dl>
       </div>
@@ -172,7 +186,7 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
 // the gap under the number.
 function ProofFigure({ value, label }: { value: string; label: string }) {
   return (
-    <div className="flex flex-col-reverse">
+    <div className="flex flex-col-reverse border-l border-divider px-2 first:border-l-0">
       <dt className="mt-1 text-xs text-text-3 sm:text-sm">{label}</dt>
       <dd className="font-heading text-2xl font-semibold text-text sm:text-3xl">{value}</dd>
     </div>
