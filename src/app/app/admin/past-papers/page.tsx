@@ -30,10 +30,13 @@ export default async function AdminPastPapersPage() {
           ? "No sittings yet. Add one below and it appears on the student Past Papers page straight away."
           : `${papers.length} sitting${papers.length === 1 ? "" : "s"}, ${totalQuestions} question${totalQuestions === 1 ? "" : "s"} total.`}
       </p>
+      {/* This line used to name a source file in a monospace box. The owner
+          cannot run a script and cannot read code, so all it told him was
+          that this screen was not for him - on the one screen that is. It now
+          says what the screen does, in his terms, and names nothing. */}
       <p className="mt-1 text-xs text-text-3">
-        Reuses the same tables{" "}
-        <code className="rounded-[2px] bg-canvas px-1 py-0.5">scripts/import-past-papers.ts</code> writes
-        to - content added here or by that script both show up on the student page.
+        Everything you add here shows up for students straight away. Papers that were loaded in
+        bulk are in this same list, so you can fix or finish them here too.
       </p>
 
       <div className="mt-6">

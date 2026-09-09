@@ -93,7 +93,7 @@ async function createCourseImpl(formData: FormData): Promise<void> {
   await requireCourseAccess(input.subject);
 
   const videoId = await extractYouTubeId(input.videoUrlOrId);
-  if (!videoId) throw new AdminRefusal("Enter a valid YouTube link or 11-character video id.");
+  if (!videoId) throw new AdminRefusal("Paste the full YouTube link for this lesson, for example https://youtu.be/AbC123.");
 
   const supabase = createServerSupabaseClient();
   // Starts as a draft - see 20260809100000_add_status_to_courses.sql. An
@@ -140,57 +140,187 @@ async function setCourseStatusImpl(id: string, status: "draft" | "published"): P
   revalidatePath("/app/admin/courses");
 }
 
+// Course covers: a real per-course picture on the public /courses page, so
+// the bucket is PUBLIC (see the 20260810220000 migration) - unlike
+// bug-reports.ts private attachments bucket.
 const COVER_BUCKET = "course-covers";
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 const ALLOWED_COVER_TYPES = ["image/png", "image/jpeg", "image/webp"];
+// Every extension a cover can be stored under. The object is named after the
+// course and the extension follows the picture's type, so replacing a PNG
+// cover with a JPEG leaves TWO objects, not one - see sweepStaleCovers below.
+const COVER_EXTENSIONS = ["png", "jpg", "webp"];
+// The course id becomes the object name, and it always arrives from the
+// browser. A value like "../teacher-photos/ulugbek" would write into a
+// different bucket folder entirely, so it is checked rather than trusted.
+// Real ids are uuids; this accepts those and nothing exotic.
+const SAFE_COURSE_ID = /^[A-Za-z0-9-]{1,64}$/;
+// What the owner sees when Storage refuses. The old code pasted Supabase own
+// message straight into a sentence, which put text like "new row violates
+// row-level security policy" in front of a man who cannot read code and can do
+// nothing with it. The console.error calls below keep the real text.
+const COVER_STORAGE_FAILURE =
+  "The picture could not be stored. Try again, and if it happens twice tell your developer.";
 
-// Public bucket (see the 20260810220000 migration) - course covers are shown
-// on /courses to signed-out visitors, unlike bug-reports.ts's private
-// attachments bucket. Same file-size/type validation shape as that file:
-// file.type and file.name come from the browser and cannot be trusted.
-export async function uploadCourseCover(formData: FormData): Promise<AdminResult> {
-  return runAdminAction(() => uploadCourseCoverImpl(formData));
+/**
+ * Where one course's cover lives: `<course id>.<extension>`, decided here and
+ * nowhere else.
+ *
+ * Both halves of an upload call this - the permit that signs the write, and
+ * the step that saves the address afterwards - so the browser never names
+ * either one. Exported only so the test can exercise the rule directly; it
+ * reads nothing and writes nothing, so the most a stranger who posts to it can
+ * get back is a filename.
+ */
+export async function courseCoverObjectPath(courseId: string, contentType: string): Promise<string> {
+  if (!SAFE_COURSE_ID.test(courseId)) {
+    throw new AdminRefusal("That course could not be found. Reload the page and try again.");
+  }
+  if (!ALLOWED_COVER_TYPES.includes(contentType)) {
+    throw new AdminRefusal("Covers must be a PNG, JPEG or WebP image.");
+  }
+  const extension = contentType.split("/")[1].replace("jpeg", "jpg");
+  return `${courseId}.${extension}`;
 }
 
-async function uploadCourseCoverImpl(formData: FormData): Promise<void> {
-  const id = String(formData.get("courseId") ?? "");
-  const file = formData.get("cover");
-  if (!id) throw new AdminRefusal("Course not found.");
-  if (!(file instanceof File) || file.size === 0) throw new AdminRefusal("Choose an image first.");
+/**
+ * Signs a one-time permit letting the browser put ONE picture at ONE path.
+ *
+ * WHY THE PICTURE NO LONGER COMES THROUGH HERE. This used to be
+ * uploadCourseCover(formData), taking the whole File. Next.js caps a Server
+ * Action's request body at 1 MB and next.config.ts does not raise it, so every
+ * cover over that was rejected by the framework before a line of this file
+ * ran. What reached the owner was CourseEditor's own catch - "Could not reach
+ * the server. Nothing was changed." - for an ordinary phone photo. The tell
+ * was sitting in plain sight: the friendly "larger than 5 MB" refusal below
+ * could never once have been shown, because a file has to arrive to be
+ * measured. Same bug, same fix, as createTeacherPhotoUpload in
+ * site-content-admin.ts, which is proven against the live project.
+ *
+ * NOTHING IS TRUSTED THAT WAS TRUSTED BEFORE. The role is still re-checked
+ * here, against this course's own subject. The path is still built by
+ * courseCoverObjectPath, so the browser still cannot choose where its bytes
+ * land - the permit is for exactly one path this server generated. The size is
+ * checked from the browser's claim instead of after the fact, and the bucket
+ * enforces its own ceiling and MIME types besides, so a forged claim buys
+ * nothing.
+ */
+export async function createCourseCoverUpload(
+  courseId: string,
+  contentType: string,
+  byteSize: number,
+): Promise<{ ok: true; uploadUrl: string } | { ok: false; message: string }> {
+  let uploadUrl = "";
+  const result = await runAdminAction(async () => {
+    const existing = await getCourseById(courseId);
+    if (!existing) throw new AdminRefusal("That course could not be found. Reload the page and try again.");
+    await requireCourseAccess(existing.subject);
 
-  const existing = await getCourseById(id);
-  if (!existing) throw new AdminRefusal("Course not found.");
+    if (!Number.isFinite(byteSize) || byteSize <= 0) {
+      throw new AdminRefusal("Choose an image first.");
+    }
+    if (byteSize > MAX_COVER_BYTES) {
+      throw new AdminRefusal("That image is larger than 5 MB. Please use a smaller one.");
+    }
+
+    const objectPath = await courseCoverObjectPath(courseId, contentType);
+    const supabase = createServerSupabaseClient();
+    // upsert, unlike the teacher photo's permit, and the difference is not
+    // cosmetic: a teacher photo gets a fresh uuid every time, but this path is
+    // the course's id. Without this, Storage refuses to sign over an object
+    // that already exists and a course could be given a cover exactly once.
+    const { data, error } = await supabase.storage
+      .from(COVER_BUCKET)
+      .createSignedUploadUrl(objectPath, { upsert: true });
+    if (error || !data) {
+      console.error("[courses] could not sign a cover upload:", error);
+      throw new AdminRefusal(COVER_STORAGE_FAILURE);
+    }
+
+    // RESOLVED DEFENSIVELY, for the reason written out at length in
+    // site-content-admin.ts: Supabase hands this path back in more than one
+    // shape depending on which layer answers, and prepending the project URL
+    // to the wrong one produces a URL that signs correctly and then 404s on
+    // upload with "requested path is invalid" - which reads like a permissions
+    // problem and is really a missing prefix. All three shapes are handled.
+    const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+    const signed = data.signedUrl;
+    uploadUrl = signed.startsWith("http")
+      ? signed
+      : signed.startsWith("/storage/v1")
+        ? `${base}${signed}`
+        : `${base}/storage/v1${signed.startsWith("/") ? "" : "/"}${signed}`;
+  });
+  return result.ok ? { ok: true, uploadUrl } : result;
+}
+
+/**
+ * Saves the address of a cover the browser has just uploaded.
+ *
+ * A teacher photo needs nothing like this - its URL only fills a form field
+ * the owner then saves himself. A course cover is written straight to
+ * courses.cover_url, and that is why this takes a content type rather than a
+ * URL: it rebuilds the path with courseCoverObjectPath, exactly as the permit
+ * did. A browser that could hand in the address to store could point any
+ * course's picture at anything on the internet, on a page signed-out visitors
+ * see.
+ */
+export async function finishCourseCoverUpload(courseId: string, contentType: string): Promise<AdminResult> {
+  return runAdminAction(() => finishCourseCoverUploadImpl(courseId, contentType));
+}
+
+async function finishCourseCoverUploadImpl(courseId: string, contentType: string): Promise<void> {
+  const existing = await getCourseById(courseId);
+  if (!existing) throw new AdminRefusal("That course could not be found. Reload the page and try again.");
   await requireCourseAccess(existing.subject);
 
-  if (file.size > MAX_COVER_BYTES) throw new AdminRefusal("That image is larger than 5 MB. Please use a smaller one.");
-  const contentType = ALLOWED_COVER_TYPES.includes(file.type) ? file.type : null;
-  if (!contentType) throw new AdminRefusal("Covers must be a PNG, JPEG or WebP image.");
-
+  const objectPath = await courseCoverObjectPath(courseId, contentType);
   const supabase = createServerSupabaseClient();
-  // A generated name, not the admin's original filename - same reasoning as
-  // bug-reports.ts's attachments. One cover per course: re-uploading reuses
-  // the same path, so the old file is simply overwritten rather than
-  // accumulating orphaned objects in the bucket every time an admin swaps it.
-  const extension = contentType.split("/")[1].replace("jpeg", "jpg");
-  const path = `${id}.${extension}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const { error: uploadError } = await supabase.storage
-    .from(COVER_BUCKET)
-    .upload(path, buffer, { contentType, upsert: true });
-  if (uploadError) throw new AdminRefusal(`Upload failed: ${uploadError.message}`);
-
-  const { data: publicUrlData } = supabase.storage.from(COVER_BUCKET).getPublicUrl(path);
-  // Cache-bust: the path is stable per course, so an unchanged URL string
-  // would keep serving a browser's already-cached old image after a
-  // re-upload.
+  const { data: publicUrlData } = supabase.storage.from(COVER_BUCKET).getPublicUrl(objectPath);
+  // Cache-bust: the path is keyed on the course, so an unchanged URL string
+  // would keep every browser showing the picture it already has - the owner
+  // would upload a new cover and watch nothing happen.
   const coverUrl = `${publicUrlData.publicUrl}?v=${Date.now()}`;
 
-  const { error } = await supabase.from("courses").update({ cover_url: coverUrl }).eq("id", id);
+  const { error } = await supabase.from("courses").update({ cover_url: coverUrl }).eq("id", courseId);
   if (error) throw error;
 
+  await sweepStaleCovers(supabase, courseId, objectPath);
+
   revalidatePath("/courses");
-  revalidatePath(`/courses/${id}`);
+  revalidatePath(`/courses/${courseId}`);
   revalidatePath("/app/admin/courses");
+}
+
+/**
+ * Removes the cover objects for a course that are not the one it is using.
+ *
+ * The comment that used to sit here claimed re-uploading "simply overwrote"
+ * the old file. It did not: the extension follows the picture's type, so a PNG
+ * cover replaced by a JPEG left `<id>.png` in a PUBLIC bucket, reachable at a
+ * guessable address, for good. Pass keepPath null to sweep all of them, which
+ * is what deleting a course does.
+ *
+ * Best effort on purpose. By the time this runs the new picture is already
+ * stored and already saved on the course; telling the owner his upload failed
+ * because tidying up did would be a lie. The real error goes to the log.
+ */
+async function sweepStaleCovers(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  courseId: string,
+  keepPath: string | null,
+): Promise<void> {
+  if (!SAFE_COURSE_ID.test(courseId)) return;
+  const stale = COVER_EXTENSIONS.map((extension) => `${courseId}.${extension}`).filter(
+    (objectPath) => objectPath !== keepPath,
+  );
+  if (stale.length === 0) return;
+  try {
+    const { error } = await supabase.storage.from(COVER_BUCKET).remove(stale);
+    if (error) console.error("[courses] could not remove an old cover file:", error);
+  } catch (error) {
+    console.error("[courses] could not remove an old cover file:", error);
+  }
 }
 
 export async function updateCourse(formData: FormData): Promise<AdminResult> {
@@ -199,7 +329,7 @@ export async function updateCourse(formData: FormData): Promise<AdminResult> {
 
 async function updateCourseImpl(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
-  if (!id) throw new AdminRefusal("Missing course id.");
+  if (!id) throw new AdminRefusal("That course could not be found. Reload the page and try again.");
   const input = readCourseForm(formData);
   if (!input.title || !input.teacherName) throw new AdminRefusal("Title and teacher are required.");
 
@@ -212,7 +342,7 @@ async function updateCourseImpl(formData: FormData): Promise<void> {
   await requireCourseAccess(input.subject);
 
   const videoId = await extractYouTubeId(input.videoUrlOrId);
-  if (!videoId) throw new AdminRefusal("Enter a valid YouTube link or 11-character video id.");
+  if (!videoId) throw new AdminRefusal("Paste the full YouTube link for this lesson, for example https://youtu.be/AbC123.");
 
   const supabase = createServerSupabaseClient();
   const { error } = await supabase
@@ -246,12 +376,21 @@ async function deleteCourseImpl(id: string): Promise<void> {
   await requireCourseAccess(existing.subject);
 
   const supabase = createServerSupabaseClient();
-  // Chapters first: course_chapters.course_id has no ON DELETE CASCADE, so
-  // deleting the course alone would either fail the constraint or orphan them.
+  // Chapters explicitly, even though course_chapters.course_id does cascade -
+  // this runs first so a course is never left half-deleted if the row delete
+  // below fails. Resources and the quiz (and its questions) cascade from the
+  // courses row itself, which is what the confirmation on screen promises.
   const { error: chapterError } = await supabase.from("course_chapters").delete().eq("course_id", id);
   if (chapterError) throw chapterError;
   const { error } = await supabase.from("courses").delete().eq("id", id);
   if (error) throw error;
+
+  // The cover is a file in a PUBLIC bucket. Nothing points at it any more, but
+  // it stays reachable at a guessable address for good unless it is removed -
+  // a picture of a course that no longer exists, still on the internet. Best
+  // effort: see sweepStaleCovers. A file left behind is untidy; a delete that
+  // fails because tidying up did would be a course the owner cannot get rid of.
+  await sweepStaleCovers(supabase, id, null);
 
   revalidatePath("/courses");
   revalidatePath("/app/admin/courses");
@@ -265,7 +404,7 @@ async function addChapterImpl(formData: FormData): Promise<void> {
   const courseId = String(formData.get("courseId") ?? "");
   const label = String(formData.get("label") ?? "").trim();
   const startTime = String(formData.get("startTime") ?? "0").trim();
-  if (!courseId || !label) throw new AdminRefusal("Chapter needs a course and a label.");
+  if (!courseId || !label) throw new AdminRefusal("Give the chapter a name, for example Linear equations.");
 
   const existing = await getCourseById(courseId);
   if (!existing) throw new AdminRefusal("Course not found.");
@@ -336,8 +475,8 @@ async function addResourceImpl(formData: FormData): Promise<void> {
   const title = String(formData.get("title") ?? "").trim();
   const url = String(formData.get("url") ?? "").trim();
   const kind = String(formData.get("kind") ?? "pdf") === "link" ? "link" : "pdf";
-  if (!courseId || !title || !url) throw new AdminRefusal("A resource needs a course, a title and a URL.");
-  if (!isHttpUrl(url)) throw new AdminRefusal("Enter a valid http(s) URL.");
+  if (!courseId || !title || !url) throw new AdminRefusal("Give the file a name and paste its link.");
+  if (!isHttpUrl(url)) throw new AdminRefusal("Paste the full web address, starting with https://.");
 
   const existing = await getCourseById(courseId);
   if (!existing) throw new AdminRefusal("Course not found.");
@@ -559,7 +698,7 @@ async function addQuizQuestionImpl(formData: FormData): Promise<void> {
   const choices = [0, 1, 2, 3].map((i) => String(formData.get(`choice${i}`) ?? "").trim());
   const correctChoiceIndex = Number(formData.get("correctChoiceIndex") ?? "-1");
 
-  if (!quizId || !prompt) throw new AdminRefusal("A question needs a quiz and prompt.");
+  if (!quizId || !prompt) throw new AdminRefusal("Type the question students will answer.");
   if (choices.some((c) => !c)) throw new AdminRefusal("All four choices are required.");
   if (!Number.isInteger(correctChoiceIndex) || correctChoiceIndex < 0 || correctChoiceIndex > 3) {
     throw new AdminRefusal("Mark one choice as correct.");

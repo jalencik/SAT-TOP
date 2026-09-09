@@ -92,7 +92,13 @@ export default async function AdminAccountsPage({
       <p className="mt-4 text-sm text-text-3">
         {result.total === 0
           ? query
-            ? `No accounts match "${query}".`
+            ? // A dead end with no next step. Most accounts arrive through
+              // Google with no display name at all (profiles.name is null
+              // until someone fills it in), so searching a student's name is
+              // the search most likely to find nobody - and the old sentence
+              // reported that as a fact about the roster rather than as
+              // something to try differently.
+              "Nobody matches that. Try part of an email address instead of a name — many accounts have no name."
             : "No accounts yet."
           : `Showing ${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")} of ${result.total.toLocaleString("en-US")}${query ? ` matching "${query}"` : ""}`}
       </p>

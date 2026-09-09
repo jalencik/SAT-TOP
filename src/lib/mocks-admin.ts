@@ -16,9 +16,16 @@ import { requireStaffAdmin } from "@/lib/require-admin";
 // modules (two sections x two module slots, the second slot split into an
 // easy and a hard variant for adaptive routing - see MODULE_ORDER and the
 // variant lookup in src/lib/mock-session.ts). A stub created here has no
-// modules and cannot be played; publishToMock() below refuses to publish
+// modules and cannot be played; setMockStatusImpl() below refuses to publish
 // one that isn't actually complete, so this shell can never put a broken
 // exam in front of a real student.
+//
+// NOTHING THIS FILE SAYS OUT LOUD MAY NAME A SCRIPT. The one person who reads
+// these messages cannot open a terminal, so "Run scripts/generate-mock.ts"
+// was, to him, "this is broken and there is nothing you can do". Comments in
+// here still name it, because whoever maintains this needs to know where a
+// real mock comes from; the strings that reach the screen must not.
+// tests/mocks-admin-usability.test.ts holds that line.
 
 export type AdminMockModule = {
   id: string;
@@ -41,13 +48,24 @@ export type AdminMock = {
 // The six module slots a mock needs before it is actually playable - see the
 // comment above. Module 1 of each section is always 'base'; module 2 is only
 // ever looked up as 'easy' or 'hard' once routing kicks in (never 'base').
-const REQUIRED_SLOTS: { section: "rw" | "math"; moduleNo: 1 | 2; variant: "base" | "easy" | "hard" }[] = [
-  { section: "rw", moduleNo: 1, variant: "base" },
-  { section: "rw", moduleNo: 2, variant: "easy" },
-  { section: "rw", moduleNo: 2, variant: "hard" },
-  { section: "math", moduleNo: 1, variant: "base" },
-  { section: "math", moduleNo: 2, variant: "easy" },
-  { section: "math", moduleNo: 2, variant: "hard" },
+//
+// `label` rides along rather than sitting in a lookup table of its own, so a
+// seventh slot cannot be added without a name and print "undefined" at the one
+// person who reads these. 'rw', 'base' and "module 2" are column values: they
+// mean nothing to him and he cannot act on them. MockEditor.tsx names the same
+// six the same way, so a refusal and the table under it agree word for word.
+const REQUIRED_SLOTS: {
+  section: "rw" | "math";
+  moduleNo: 1 | 2;
+  variant: "base" | "easy" | "hard";
+  label: string;
+}[] = [
+  { section: "rw", moduleNo: 1, variant: "base", label: "Reading and Writing part 1" },
+  { section: "rw", moduleNo: 2, variant: "easy", label: "Reading and Writing part 2 (easier)" },
+  { section: "rw", moduleNo: 2, variant: "hard", label: "Reading and Writing part 2 (harder)" },
+  { section: "math", moduleNo: 1, variant: "base", label: "Math part 1" },
+  { section: "math", moduleNo: 2, variant: "easy", label: "Math part 2 (easier)" },
+  { section: "math", moduleNo: 2, variant: "hard", label: "Math part 2 (harder)" },
 ];
 
 export async function listMocksAdmin(): Promise<AdminMock[]> {
@@ -170,11 +188,11 @@ async function setMockStatusImpl(id: string, status: "draft" | "published"): Pro
     const have = new Set((modules ?? []).map((m) => `${m.section}:${m.module_no}:${m.variant}`));
     const missing = REQUIRED_SLOTS.filter((slot) => !have.has(`${slot.section}:${slot.moduleNo}:${slot.variant}`));
     if (missing.length > 0) {
-      const names = missing
-        .map((s) => `${s.section === "rw" ? "R&W" : "Math"} module ${s.moduleNo} (${s.variant})`)
-        .join(", ");
+      const names = missing.map((s) => s.label).join(", ");
       throw new AdminRefusal(
-        `Can't publish - missing modules: ${names}. Run scripts/generate-mock.ts or add them directly before publishing.`
+        `This mock is not finished. ${missing.length === 1 ? "This part is" : "These parts are"} ` +
+          `still empty: ${names}. A mock can only go on the students' Mocks page once all six ` +
+          `parts have their questions - ask your developer to fill them in, then publish it.`
       );
     }
   }
@@ -201,7 +219,10 @@ async function deleteMockImpl(id: string): Promise<void> {
     // design: a finished attempt's record must outlive the mock it was
     // taken from). That is a normal, expected block, not a server error.
     if (error.code === "23503") {
-      throw new AdminRefusal("Can't delete - students have already taken this mock.");
+      throw new AdminRefusal(
+        "This mock can't be deleted - students have already sat it, and their results have to keep " +
+          "pointing at it. Unpublish it instead and it disappears from their Mocks page."
+      );
     }
     throw error;
   }

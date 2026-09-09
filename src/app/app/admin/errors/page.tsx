@@ -119,11 +119,22 @@ export default async function AdminClientErrorsPage({
                         instrumentation.ts captures the real one and matches it
                         by digest. break-words because an exception message can
                         be one very long unbroken token. */}
+                    {/* WHOSE WORDS THESE ARE, said out loud. The sentence
+                        below is the only thing on this screen the owner
+                        cannot read, and unlabelled it looked like something
+                        he was failing to understand rather than something
+                        that was never addressed to him. */}
+                    <p className="mt-2 text-xs text-text-3">
+                      The computer&apos;s own words. You are not meant to understand this - your
+                      developer will.
+                    </p>
                     <p className="mt-1 text-sm break-words text-text">
                       {e.serverMessage ?? e.message}
                     </p>
                     {e.serverMessage && (
-                      <p className="mt-1 text-xs text-text-3">Reported by the browser as: {e.message}</p>
+                      <p className="mt-1 text-xs text-text-3">
+                        What the student&apos;s phone said: {e.message}
+                      </p>
                     )}
                     {/* WHOSE WORDS THESE ARE. reportClientError is reachable
                         without a session - it has to be, or a crash on the
@@ -139,19 +150,38 @@ export default async function AdminClientErrorsPage({
                         the occasional invented sentence. */}
                     {!e.userId && !e.serverMessage && (
                       <p className="mt-1 text-xs text-text-3">
-                        Sent without a signed-in session - treat the wording above as unverified.
+                        Nobody was signed in when this was sent, so the wording above may not be
+                        reliable.
                       </p>
                     )}
                     {e.digest && (
-                      <p className="mt-1 text-xs text-text-3">
+                      <p className="mt-1 text-xs break-words text-text-3">
                         {/* The digest is what ties this to the server log line
                             for the same failure - the most useful field here
-                            when the throw happened during a server render. */}
-                        Reference: {e.digest}
+                            when the throw happened during a server render. It
+                            was labelled "Reference:", which told him it
+                            mattered but not to whom or what to do with it. */}
+                        Give your developer this code if you ask about it: {e.digest}
                       </p>
                     )}
+                    {/* ~200 characters of unbroken machine text, printed
+                        inline, on a phone. It is worth keeping - it is how you
+                        tell an iPhone fault from an Android one - but it was
+                        burying the four lines above it. A native <details> is
+                        a toggle with no JavaScript and no client component;
+                        the summary carries the tap target. */}
                     {e.userAgent && (
-                      <p className="mt-1 text-xs break-words text-text-3">{e.userAgent}</p>
+                      <details className="mt-2">
+                        {/* Shaped like the Resolve button below it and the
+                            filter above it - a bordered 44px box - because
+                            any display other than list-item drops the
+                            disclosure triangle, and a bare blue phrase does
+                            not read as something you can tap. */}
+                        <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text">
+                          Device details
+                        </summary>
+                        <p className="mt-1 text-xs break-words text-text-3">{e.userAgent}</p>
+                      </details>
                     )}
                     {!e.resolvedAt && (
                       <div className="mt-2">

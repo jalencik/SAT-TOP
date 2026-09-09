@@ -7,7 +7,7 @@ import { requireStaffAdmin } from "@/lib/require-admin";
 import { requireRole } from "@/lib/require-role";
 import { mentorSubject, ROLE_LABELS } from "@/lib/roles";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
-import type { PastPaperChoice } from "@/lib/past-papers";
+import type { PastPaperChoice, PastPaperSubject } from "@/lib/past-papers";
 
 // Staff write path for past papers (Developer, Owner, Math Mentor, English
 // Mentor). Mentors are scoped to their OWN section - see
@@ -33,23 +33,65 @@ import type { PastPaperChoice } from "@/lib/past-papers";
 // measured on the live database as 3 math and 23 rw sections.
 //
 // The owner's decision, asked and answered directly: a math mentor edits Math
-// only, an english mentor edits Reading only. Same shape as
+// only, an english mentor edits the English tests only. Same shape as
 // requireCourseAccess in courses-admin.ts, which already scopes mentors on
 // courses - past papers were simply the place it had not been applied.
 //
-// mentorSubject() speaks in course subjects ('math' | 'english') and sections
-// are stored as ('math' | 'rw'), so the one mapping lives here rather than
-// being re-derived by each caller.
+// That decision was first written as "an english mentor edits Reading only",
+// because at the time 'rw' held nothing but Reading. It now holds Writing and
+// Language as well, and both are English, so the rule below is expressed in
+// subjects - see SUBJECTS_FOR_MENTOR.
+
+// WHICH OF THE THREE TESTS A SECTION IS, AND WHAT THE DATABASE CALLS IT.
+//
+// past_paper_sections carries BOTH columns and refuses to let them disagree
+// (migration 20260909120000):
+//
+//     (section = 'math' and subject = 'math')
+//     or (section = 'rw' and subject in ('reading', 'writing'))
+//
+// So the form asks the one question a person can actually answer - which test
+// is this - and `section` is derived from the answer here. Sending both from
+// the browser would let a mismatched pair reach that CHECK, and a constraint
+// violation reaches the owner as "Something went wrong on our side", which
+// tells him to retry something that can never work.
+const SECTION_FOR_SUBJECT: Record<PastPaperSubject, "math" | "rw"> = {
+  math: "math",
+  reading: "rw",
+  writing: "rw",
+};
+
+// What each mentor may touch, in subjects rather than in sections.
+//
+// 'rw' cannot express this: it is ONE value covering Reading and Writing and
+// Language, which are two separately printed, separately timed, separately
+// keyed tests. Scoping an English Mentor to "rw" was right by accident while
+// 'rw' meant Reading only; now that it does not, the subject is the only
+// honest unit for the rule.
+const SUBJECTS_FOR_MENTOR: Record<"math" | "english", PastPaperSubject[]> = {
+  math: ["math"],
+  english: ["reading", "writing"],
+};
+
+// The same scope, in words, for the refusal the mentor reads.
+const MENTOR_SCOPE_LABEL: Record<"math" | "english", string> = {
+  math: "Math",
+  english: "Reading and Writing and Language",
+};
+
+// mentorSubject() speaks in course subjects ('math' | 'english'), so the one
+// mapping onto paper-SAT subjects lives here rather than being re-derived by
+// each caller.
 async function requireSectionAccess(sectionId: string): Promise<void> {
   const { role } = await requireRole(["developer", "owner", "math_mentor", "english_mentor"]);
-  const subject = mentorSubject(role);
+  const mentor = mentorSubject(role);
   // Developer and Owner are unrestricted, exactly as on courses.
-  if (!subject) return;
+  if (!mentor) return;
 
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("past_paper_sections")
-    .select("section")
+    .select("subject")
     .eq("id", sectionId)
     .maybeSingle();
   if (error) throw error;
@@ -57,10 +99,10 @@ async function requireSectionAccess(sectionId: string): Promise<void> {
   // than allowed through on the grounds that there is nothing to protect.
   if (!data) throw new AdminRefusal("That past-paper section does not exist.");
 
-  const allowed = subject === "math" ? "math" : "rw";
-  if (data.section !== allowed) {
-    const label = allowed === "math" ? "Math" : "Reading";
-    throw new AdminRefusal(`${ROLE_LABELS[role]} can only edit ${label} past-paper questions.`);
+  if (!SUBJECTS_FOR_MENTOR[mentor].includes(data.subject as PastPaperSubject)) {
+    throw new AdminRefusal(
+      `${ROLE_LABELS[role]} accounts can only edit ${MENTOR_SCOPE_LABEL[mentor]} past-paper questions.`
+    );
   }
 }
 
@@ -76,6 +118,11 @@ export type AdminPastPaperQuestion = {
 export type AdminPastPaperSection = {
   id: string;
   section: "math" | "rw";
+  // Which of the three tests this is. `section` cannot say: it collapses
+  // Reading and Writing and Language into one value, so an admin list that
+  // labels from it calls every Writing passage "Reading" - on the one screen
+  // the owner uses to check that an import worked.
+  subject: PastPaperSubject;
   sourcePageStart: number;
   sourcePageEnd: number;
   questions: AdminPastPaperQuestion[];
@@ -103,7 +150,7 @@ export async function listPastPapersAdmin(): Promise<AdminPastPaper[]> {
       supabase.from("past_papers").select("id, year, month, region, title").order("year", { ascending: false }).order("month", { ascending: false }),
       supabase
         .from("past_paper_sections")
-        .select("id, past_paper_id, section, source_page_start, source_page_end"),
+        .select("id, past_paper_id, section, subject, source_page_start, source_page_end"),
     ]);
   if (paperError) throw paperError;
   if (sectionError) throw sectionError;
@@ -172,6 +219,7 @@ export async function listPastPapersAdmin(): Promise<AdminPastPaper[]> {
     list.push({
       id: s.id,
       section: s.section as "math" | "rw",
+      subject: s.subject as PastPaperSubject,
       sourcePageStart: s.source_page_start,
       sourcePageEnd: s.source_page_end,
       questions: questionsBySection.get(s.id) ?? [],
@@ -260,37 +308,100 @@ export async function createPastPaperSection(formData: FormData): Promise<AdminR
   return runAdminAction(() => createPastPaperSectionImpl(formData));
 }
 
+// THE ID A NEW SECTION GETS, AND WHY IT IS NOT `<paper>-<section>`.
+//
+// It was exactly that, and it collided the moment a sitting held more than one
+// English passage - which is every sitting: a paper SAT carries five Reading
+// passages and four Writing and Language ones. The second one added claimed
+// the first one's primary key.
+//
+// scripts/import-past-papers.ts already names these, and spells the convention
+// out in its own refusal - "<paper>-reading-pN" or "<paper>-writing-pN", with
+// Math as "<paper>-math". Every imported section on the live database is named
+// that way, so this follows it rather than inventing a second scheme: a
+// section added here has to be indistinguishable from an imported one.
+async function newSectionId(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  pastPaperId: string,
+  subject: PastPaperSubject
+): Promise<string> {
+  // One Math section per sitting, so it needs no number - and a second one is
+  // refused by the primary key, with a sentence, below.
+  if (subject === "math") return `${pastPaperId}-math`;
+
+  const { data, error } = await supabase
+    .from("past_paper_sections")
+    .select("id")
+    .eq("past_paper_id", pastPaperId)
+    .eq("subject", subject);
+  if (error) throw error;
+
+  // The first FREE number, not a row count. Delete passage 2 of 3 and a count
+  // of 2 would hand the next one "-p3", which is taken - the exact collision
+  // this is here to end.
+  const taken = new Set((data ?? []).map((row) => row.id as string));
+  for (let n = 1; n <= 99; n += 1) {
+    const candidate = `${pastPaperId}-${subject}-p${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  throw new AdminRefusal("This sitting already has 99 passages for that test, which cannot be right.");
+}
+
 async function createPastPaperSectionImpl(formData: FormData): Promise<void> {
   const pastPaperId = String(formData.get("pastPaperId") ?? "");
-  const section = String(formData.get("section") ?? "math") === "rw" ? "rw" : "math";
+  const chosen = String(formData.get("subject") ?? "");
+  if (chosen !== "math" && chosen !== "reading" && chosen !== "writing") {
+    throw new AdminRefusal("Choose which test this is: Math, Reading, or Writing and Language.");
+  }
+  const subject: PastPaperSubject = chosen;
+  const section = SECTION_FOR_SUBJECT[subject];
+
   // Subject-scoped like every other write here: a mentor adds sections for
   // their own subject only. Paper-level create/delete stays staff-wide on
-  // purpose - a paper is just the container for one math and one rw section,
-  // creating one is harmless, and deleting one is refused below until it is
-  // empty - so the subject line is drawn at the section, where the content is.
+  // purpose - a paper is just the container for its sections, creating one is
+  // harmless, and deleting one is refused below until it is empty - so the
+  // subject line is drawn at the section, where the content is.
   const { role } = await requireRole(["developer", "owner", "math_mentor", "english_mentor"]);
-  const subject = mentorSubject(role);
-  if (subject && (subject === "math" ? "math" : "rw") !== section) {
+  const mentor = mentorSubject(role);
+  if (mentor && !SUBJECTS_FOR_MENTOR[mentor].includes(subject)) {
     throw new AdminRefusal(
-      `${ROLE_LABELS[role]} accounts can only add ${subject === "math" ? "Math" : "Reading"} sections.`
+      `${ROLE_LABELS[role]} accounts can only add ${MENTOR_SCOPE_LABEL[mentor]} sections.`
     );
   }
   const sourcePageStart = Number(formData.get("sourcePageStart"));
   const sourcePageEnd = Number(formData.get("sourcePageEnd"));
-  if (!pastPaperId) throw new AdminRefusal("Missing paper.");
+  if (!pastPaperId) {
+    throw new AdminRefusal("That sitting could not be found. Go back to Past papers and open it again.");
+  }
   if (!Number.isFinite(sourcePageStart) || !Number.isFinite(sourcePageEnd)) {
-    throw new AdminRefusal("Source page range is required.");
+    throw new AdminRefusal("Fill in the first and last page numbers from the paper's PDF.");
   }
 
-  const id = `${pastPaperId}-${section}`;
   const supabase = createServerSupabaseClient();
+  const id = await newSectionId(supabase, pastPaperId, subject);
   const { error } = await supabase.from("past_paper_sections").insert({
     id,
     past_paper_id: pastPaperId,
     section,
+    // NOT NULL, no default, as of migration 20260909120000. Leaving it out is
+    // what made every single "Add section" click fail.
+    subject,
     source_page_start: sourcePageStart,
     source_page_end: sourcePageEnd,
   });
+  // The id above is chosen by reading what already exists, so a duplicate here
+  // means either a second Math section or two people adding at once. Both are
+  // sentences, not 'duplicate key value violates unique constraint'.
+  if (error?.code === "23505") {
+    throw new AdminRefusal(
+      subject === "math"
+        ? "This sitting already has a Math section. Open that one instead of adding another."
+        : "Someone else just added a section here. Reload the page and try again."
+    );
+  }
+  if (error?.code === "23503") {
+    throw new AdminRefusal("That sitting could not be found. Go back to Past papers and open it again.");
+  }
   if (error) throw error;
 
   revalidatePath("/app/admin/past-papers");
@@ -351,7 +462,7 @@ function readChoicesFromForm(formData: FormData): PastPaperChoice[] | null {
 // Fails closed: an id that resolves to no question is refused. Returns the
 // real section id so callers revalidate the right page.
 async function requireQuestionAccess(questionId: string): Promise<string> {
-  if (!questionId) throw new AdminRefusal("Missing question.");
+  if (!questionId) throw new AdminRefusal("That question could not be found. Reload the page and try again.");
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("past_paper_questions")
@@ -386,12 +497,14 @@ async function savePastPaperQuestionImpl(formData: FormData): Promise<void> {
   if (existingId) {
     const ownerSection = await requireQuestionAccess(existingId);
     if (ownerSection !== sectionId) {
-      throw new AdminRefusal("That question belongs to a different section.");
+      throw new AdminRefusal(
+        "That question lives in another section. Open it from the section it belongs to."
+      );
     }
   }
 
   if (!sectionId || !Number.isFinite(position) || position < 1) {
-    throw new AdminRefusal("A valid section and position are required.");
+    throw new AdminRefusal("Give this question a number, starting from 1.");
   }
   if (!stemHtml || !correctAnswer || !rationaleHtml) {
     throw new AdminRefusal("Question text, correct answer and rationale are all required.");

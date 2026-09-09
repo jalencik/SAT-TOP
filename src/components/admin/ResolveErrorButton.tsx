@@ -9,6 +9,17 @@ import { resolveClientError } from "@/lib/client-errors";
 // small admin controls: a transition, an inline failure message, and a
 // router.refresh() rather than local state, so the row's resolved styling
 // comes from the server's own view of the row.
+//
+// This is the screen the owner opens BECAUSE something is already broken, so
+// it is the last place that can afford to answer with framework text. The
+// refusal arrives as a value (see src/lib/admin-result.ts); the catch below is
+// only for the request never reaching the server, which is a different fact
+// and gets a different sentence.
+const NETWORK = "Could not reach the server. Nothing was changed.";
+// Keeps the old meaning - the error is still sitting on the list - and adds
+// what to do about it.
+const FALLBACK = "Could not mark that resolved. Try again, and if it happens twice tell your developer.";
+
 export function ResolveErrorButton({ id }: { id: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -23,10 +34,14 @@ export function ResolveErrorButton({ id }: { id: string }) {
           setError(null);
           startTransition(async () => {
             try {
-              await resolveClientError(id);
+              const result = await resolveClientError(id);
+              if (!result.ok) {
+                setError(result.message || FALLBACK);
+                return;
+              }
               router.refresh();
-            } catch (err) {
-              setError(err instanceof Error ? err.message : "Could not mark that resolved.");
+            } catch {
+              setError(NETWORK);
             }
           });
         }}
@@ -34,7 +49,11 @@ export function ResolveErrorButton({ id }: { id: string }) {
       >
         {pending ? "Saving…" : "Mark resolved"}
       </button>
-      {error && <span className="text-sm text-red">{error}</span>}
+      {error && (
+        <span role="alert" className="text-sm text-red">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

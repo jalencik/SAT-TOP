@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { requireRole } from "@/lib/require-role";
+import { runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { sendEmail } from "@/lib/email";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import {
@@ -468,7 +469,16 @@ export async function blockUser(targetUserId: string, reason: string): Promise<v
   revalidatePath("/app/admin/community");
 }
 
-export async function unblockUser(targetUserId: string): Promise<void> {
+// Hands back a value like the four moderation actions further down, and for
+// the identical reason (see the ModerationResult header): a refusal thrown out
+// of a server action is stripped in a production build. AdminResult rather than
+// this file's own ModerationResult because the caller is an admin-panel
+// control, not the room - the two types are the same shape.
+export async function unblockUser(targetUserId: string): Promise<AdminResult> {
+  return runAdminAction(() => unblockUserImpl(targetUserId));
+}
+
+async function unblockUserImpl(targetUserId: string): Promise<void> {
   await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("community_blocks").delete().eq("user_id", targetUserId);

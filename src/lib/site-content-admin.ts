@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/require-admin";
-import { AdminRefusal, runAdminAction } from "@/lib/admin-result";
+import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { isSafePhotoUrl } from "@/lib/site-content-format";
 import {
   getSiteContent,
@@ -55,19 +55,40 @@ export async function loadSiteContentForAdmin(): Promise<SiteContent> {
   return getSiteContent();
 }
 
-export async function saveTeachersSection(data: unknown): Promise<void> {
-  const userId = await requireAdmin();
-  await writeSection("teachers", data, userId);
+// WHY THESE THREE RETURN A VALUE INSTEAD OF THROWING.
+//
+// They used to be three lines each, ending in a throw. In development that
+// reads beautifully; in production Next strips the message off anything thrown
+// out of a Server Action, so the ENTIRE landing-page editor had no error state
+// the owner could read. Even requireAdmin's carefully worded "You do not have
+// permission to do that." reached him as a framework paragraph - and he cannot
+// read code, so that screen just says "broken".
+//
+// runAdminAction is the project's one answer to that (see admin-result.ts, and
+// courses-admin.ts for the same shape). A refusal comes back as a sentence
+// written for him; anything genuinely unexpected goes to the server log and he
+// gets one plain sentence telling him to send a bug report. The guard itself is
+// untouched: still requireAdmin, still the first thing that runs, still
+// Developer/Owner only.
+export async function saveTeachersSection(data: unknown): Promise<AdminResult> {
+  return runAdminAction(async () => {
+    const userId = await requireAdmin();
+    await writeSection("teachers", data, userId);
+  });
 }
 
-export async function saveResultsSection(data: unknown): Promise<void> {
-  const userId = await requireAdmin();
-  await writeSection("results", data, userId);
+export async function saveResultsSection(data: unknown): Promise<AdminResult> {
+  return runAdminAction(async () => {
+    const userId = await requireAdmin();
+    await writeSection("results", data, userId);
+  });
 }
 
-export async function saveCoursesSection(data: unknown): Promise<void> {
-  const userId = await requireAdmin();
-  await writeSection("courses", data, userId);
+export async function saveCoursesSection(data: unknown): Promise<AdminResult> {
+  return runAdminAction(async () => {
+    const userId = await requireAdmin();
+    await writeSection("courses", data, userId);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -154,84 +175,6 @@ function uploadFailureMessage(message: string): string {
 }
 
 /**
- * Stores one teacher's photo and hands back the link to it.
- *
- * It deliberately does NOT write that link into site_content. The editor puts
- * it into the teacher's Photo field, and the section's own Save button - the
- * one the owner already uses - is what publishes it. Writing it here instead
- * would mean an upload silently publishing whatever half-typed name or blurb
- * happened to be on screen at the time, and would race the Save he presses a
- * moment later over the same JSON row.
- */
-export async function uploadTeacherPhoto(
-  formData: FormData,
-): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
-  // runAdminAction is what turns a refusal into something the browser can
-  // read: Next strips the message off an error thrown out of a server action
-  // in production, so a thrown sentence reaches the owner as a masked
-  // placeholder (see admin-result.ts). It hands back a bare {ok:true} though,
-  // and this action has a URL to return, so the URL comes out through a
-  // closure rather than by widening the shared AdminResult type for one
-  // caller.
-  let url = "";
-  const result = await runAdminAction(async () => {
-    url = await uploadTeacherPhotoImpl(formData);
-  });
-  return result.ok ? { ok: true, url } : result;
-}
-
-async function uploadTeacherPhotoImpl(formData: FormData): Promise<string> {
-  // First line of the function, before the form is even read. This action is a
-  // public endpoint the moment SiteContentEditor imports it; the /app/admin
-  // layout only hides the screen.
-  //
-  // requireAdmin, not requireStaffAdmin - Developer and Owner only. A teacher
-  // photo is landing-page content, and the owner's rule for mentors is that
-  // they do everything "except assigning role, changing landing page info".
-  await requireAdmin();
-
-  const teacherId = String(formData.get("teacherId") ?? "");
-  const file = formData.get("photo");
-  if (!(file instanceof File) || file.size === 0) {
-    throw new AdminRefusal("Choose a photo first.");
-  }
-  if (file.size > MAX_TEACHER_PHOTO_BYTES) {
-    throw new AdminRefusal("That photo is larger than 5 MB. Please use a smaller one.");
-  }
-
-  // Refuses an unusable id or a file type that is not on the allow-list, so by
-  // the line after this one file.type is one of three vetted strings.
-  const objectPath = await teacherPhotoObjectPath(teacherId, file.type);
-
-  const supabase = createServerSupabaseClient();
-  const { error: uploadError } = await supabase.storage
-    .from(TEACHER_PHOTO_BUCKET)
-    // Storage serves this Content-Type straight back on the public URL, which
-    // is exactly why it may never be the browser's unchecked word for what it
-    // sent. It is safe here only because teacherPhotoObjectPath just vetted it.
-    .upload(objectPath, Buffer.from(await file.arrayBuffer()), { contentType: file.type });
-  if (uploadError) {
-    console.error("[site-content] teacher photo upload failed:", uploadError);
-    throw new AdminRefusal(uploadFailureMessage(uploadError.message));
-  }
-
-  const { data } = supabase.storage.from(TEACHER_PHOTO_BUCKET).getPublicUrl(objectPath);
-  // The same check parseTeachers and the editor already run, applied one step
-  // earlier. next/image throws on a host that is not in next.config.ts's
-  // remotePatterns, and there is no error boundary anywhere in src/app, so a
-  // URL this action produced but the landing page could not render would not
-  // break one card - it would take the whole page down for every visitor. If
-  // the project ever moves to a different Supabase host, the honest outcome is
-  // a refusal he can read, not a stored URL that fails hours later.
-  if (!isSafePhotoUrl(data.publicUrl)) {
-    throw new AdminRefusal(
-      "The photo was stored, but this site is not allowed to show images from that address, so it was not used. Send this to your developer, with the address it came back on.",
-    );
-  }
-  return data.publicUrl;
-}
-
-/**
  * Hands the browser a one-time, one-path permit to upload a teacher photo
  * straight to storage - because sending the photo THROUGH this server is what
  * was breaking it.
@@ -241,13 +184,15 @@ async function uploadTeacherPhotoImpl(formData: FormData): Promise<string> {
  * editor's own catch, which only runs when the action call itself throws.
  * Next.js caps a Server Action's request body at 1 MB by default, and nothing
  * in next.config.ts raises it. A studio portrait is several times that, so the
- * framework rejected the request before a line of uploadTeacherPhoto ran.
+ * framework rejected the request before a line of the old action ran.
  *
  * Which also explains the part that looked contradictory: the bucket happily
- * accepts 5 MB, and the friendly "That photo is larger than 5 MB" refusal in
- * uploadTeacherPhotoImpl could NEVER appear, because a file has to arrive to
- * be measured. Every photo between 1 MB and 5 MB failed with a message about
- * the network instead.
+ * accepts 5 MB, and that action's friendly "That photo is larger than 5 MB"
+ * refusal could NEVER appear, because a file has to arrive to be measured.
+ * Every photo between 1 MB and 5 MB failed with a message about the network
+ * instead. The action that took the File is now deleted rather than left
+ * sitting unused - a dead export of a "use server" module is still a live
+ * public endpoint.
  *
  * WHY A SIGNED URL RATHER THAN A BIGGER LIMIT. Raising bodySizeLimit would
  * move the ceiling, not remove it - the file would still travel to Netlify,
@@ -311,10 +256,13 @@ export async function createTeacherPhotoUpload(
         : `${base}/storage/v1${signed.startsWith("/") ? "" : "/"}${signed}`;
 
     const { data: pub } = supabase.storage.from(TEACHER_PHOTO_BUCKET).getPublicUrl(objectPath);
-    // Same refusal uploadTeacherPhotoImpl makes, and for the same reason: a URL
-    // next/image cannot render would take the whole landing page down rather
-    // than break one card. Checked BEFORE the bytes are sent now, so a bad host
-    // costs nothing.
+    // The same check parseTeachers and the editor already run, applied one
+    // step earlier: a URL next/image cannot render would take the whole landing
+    // page down rather than break one card, because next/image THROWS on a host
+    // outside next.config.ts's remotePatterns and there is no error boundary
+    // anywhere in src/app. Checked BEFORE the bytes are sent, so a project that
+    // has moved to a different Supabase domain costs a readable refusal rather
+    // than a stored URL that fails hours later.
     if (!isSafePhotoUrl(pub.publicUrl)) {
       throw new AdminRefusal(
         "This site is not allowed to show images from that address, so nothing was uploaded. Send this to your developer, with the address it came back on.",

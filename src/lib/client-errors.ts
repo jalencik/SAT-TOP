@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
+import { runAdminAction, type AdminResult } from "@/lib/admin-result";
 // The write budget and the dedupe, shared with the only other writer to this
 // table (src/instrumentation.ts's onRequestError). They live over there rather
 // than here because THIS file is "use server": Next allows it to export only
@@ -233,8 +234,20 @@ export async function countUnresolvedClientErrors(): Promise<number> {
   return count ?? 0;
 }
 
-/** Mark one as dealt with, so the list stays a to-do rather than a history. */
-export async function resolveClientError(id: string): Promise<void> {
+/**
+ * Mark one as dealt with, so the list stays a to-do rather than a history.
+ *
+ * Returns its outcome rather than throwing it. This is the screen the owner
+ * opens BECAUSE something is already broken, so it is the last place that can
+ * afford to answer a refusal with more framework text - which is exactly what
+ * a throw out of a server action becomes in production. See
+ * src/lib/admin-result.ts; the wrapper/Impl split is courses-admin.ts's shape.
+ */
+export async function resolveClientError(id: string): Promise<AdminResult> {
+  return runAdminAction(() => resolveClientErrorImpl(id));
+}
+
+async function resolveClientErrorImpl(id: string): Promise<void> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase

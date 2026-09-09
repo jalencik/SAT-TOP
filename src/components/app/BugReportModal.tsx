@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type DragEvent } from "react";
-import { submitBugReport } from "@/lib/bug-reports";
+import { createBugReportAttachmentUpload, submitBugReport } from "@/lib/bug-reports";
 import { useDialog } from "@/components/app/useDialog";
 
 const URGENCY_OPTIONS = [
@@ -9,6 +9,14 @@ const URGENCY_OPTIONS = [
   { value: "important", label: "Important" },
   { value: "annoying", label: "Just annoying" },
 ] as const;
+
+// The same four the server accepts (ALLOWED_IMAGE_TYPES in src/lib/bug-reports.ts),
+// and the same string the file picker is given below. Checked here as well as
+// on the server so the answer is instant and names the real problem instead of
+// describing a failure - tests/bug-report-attachment.test.ts ties the two
+// lists together so they cannot drift apart again.
+const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 export function BugReportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [urgency, setUrgency] = useState<string>("important");
@@ -53,20 +61,66 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
   async function handleSubmit(formData: FormData) {
     setState("submitting");
     formData.set("urgency", urgency);
-    if (file) formData.set("attachment", file);
-    // WHY THIS try/catch IS NOT OPTIONAL.
+    // WHY THIS try/catch IS NOT OPTIONAL, and why it matters more now.
     //
-    // submitBugReport throws on a failed storage upload and on a failed
-    // insert. This is a React 19 <form action>, so an uncaught throw here goes
-    // to the nearest error boundary - and this modal is mounted INSIDE the
-    // mock exam surface (ExamScreen renders it deliberately, so the dialog is
-    // painted while the exam is fullscreen).
+    // submitBugReport returns its refusals as values, but the call itself can
+    // still reject, and so can the two new network steps below. This is a
+    // React 19 <form action>, so an uncaught throw here goes to the nearest
+    // error boundary - and this modal is mounted INSIDE the mock exam surface
+    // (ExamScreen renders it deliberately, so the dialog is painted while the
+    // exam is fullscreen).
     //
     // So one Supabase blip while a student reported a problem would replace a
     // running 2h14m mock exam with an error page. The one control whose entire
     // job is "something is broken, tell someone" was the control most able to
     // destroy an attempt.
+    //
+    // The screenshot upload is a whole extra round trip to a different host,
+    // on a mobile connection, so it is the most likely thing in here to fail -
+    // which is exactly why it sits INSIDE this try, not before it.
     try {
+      // THE SCREENSHOT DOES NOT GO THROUGH THE SERVER ACTION, and that is the
+      // whole fix. This used to be formData.set("attachment", file). Next.js
+      // caps a Server Action's request body at 1 MB and nothing raises it, so
+      // every screenshot over that died in the framework before a line of
+      // submitBugReport ran - and a modern Android screenshot is 1-3 MB. The
+      // student got the catch below, "check your connection", forever.
+      //
+      // Now the action signs a permit for a path it chose in this student's
+      // own folder, the browser PUTs the bytes straight to storage, and only
+      // the object key crosses the action boundary.
+      if (file) {
+        // Checked here as well as on the server: instant, and it names the
+        // actual problem rather than describing a failure.
+        if (!ACCEPTED_IMAGE_TYPES.split(",").includes(file.type)) {
+          setState("error");
+          setErrorMsg("Attachments must be a PNG, JPEG, WebP or GIF image.");
+          return;
+        }
+        if (file.size > MAX_ATTACHMENT_BYTES) {
+          const mb = (file.size / (1024 * 1024)).toFixed(1);
+          setState("error");
+          setErrorMsg(`That image is ${mb} MB, and the limit is 5 MB. Please attach a smaller screenshot.`);
+          return;
+        }
+        const permit = await createBugReportAttachmentUpload(file.type, file.size);
+        if (!permit.ok) {
+          setState("error");
+          setErrorMsg(permit.error);
+          return;
+        }
+        const put = await fetch(permit.uploadUrl, {
+          method: "PUT",
+          headers: { "content-type": file.type },
+          body: file,
+        });
+        if (!put.ok) {
+          setState("error");
+          setErrorMsg("The screenshot could not be uploaded. Check your connection, or send the report without it.");
+          return;
+        }
+        formData.set("attachment", permit.path);
+      }
       const result = await submitBugReport(formData);
       if (result.ok) {
         setState("done");
@@ -164,7 +218,11 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
                 id="bug-report-file"
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                // NOT image/*, which was a lie the picker told. image/* offers
+                // HEIC - the iOS camera default - so a student could choose a
+                // file the picker said was fine and get a refusal from the
+                // server for it. This is exactly the server's allow-list.
+                accept={ACCEPTED_IMAGE_TYPES}
                 className="sr-only"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />

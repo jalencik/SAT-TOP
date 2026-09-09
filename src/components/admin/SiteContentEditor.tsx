@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   saveTeachersSection,
   saveResultsSection,
   saveCoursesSection,
   createTeacherPhotoUpload,
 } from "@/lib/site-content-admin";
+import type { AdminResult } from "@/lib/admin-result";
 import { formatUzs, isSafePhotoUrl } from "@/lib/site-content-format";
 import type {
   Course,
@@ -31,24 +32,66 @@ import {
 // section saves on its own, so a half-finished edit to the courses cannot
 // take the teachers down with it.
 
-/** Shared save plumbing: pending state, and a message that says which it was. */
-function useSectionSave(save: (data: unknown) => Promise<void>) {
+/**
+ * Shared save plumbing: pending state, a message that says which it was, and a
+ * record of what was last actually published.
+ *
+ * The catch used to read `error.message` and show it. That never worked in
+ * production: Next strips the message off anything thrown out of a Server
+ * Action, so the sentence the action wrote for the owner arrived as a framework
+ * placeholder. The three save actions now hand back an AdminResult instead - a
+ * value survives the round trip, an exception does not. See admin-result.ts.
+ *
+ * The remaining catch is for the case a value cannot cover: the request never
+ * arrived at all.
+ */
+function useSectionSave(save: (data: unknown) => Promise<AdminResult>) {
   const [status, setStatus] = useState<string | null>(null);
+  // What the site is showing, as far as this screen knows. null means "still
+  // whatever was on the page when it loaded".
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function run(data: unknown) {
     setStatus(null);
     startTransition(async () => {
       try {
-        await save(data);
-        setStatus("Saved — live on the site");
-      } catch (error) {
-        setStatus(error instanceof Error ? error.message : "Could not save");
+        const result = await save(data);
+        if (result.ok) {
+          setSavedSnapshot(JSON.stringify(data));
+          setStatus("Saved — live on the site");
+        } else {
+          setStatus(result.message);
+        }
+      } catch {
+        setStatus("Could not reach the server. Nothing was saved.");
       }
     });
   }
 
-  return { status, pending, run };
+  return { status, pending, run, savedSnapshot };
+}
+
+/**
+ * Asks before the tab closes on work that is only in this browser.
+ *
+ * EVERY EDIT ON THIS SCREEN IS LOCAL UNTIL SAVE. Adding a teacher, removing a
+ * course, retyping a price - all of it lives in React state, and closing the
+ * tab throws the lot away without a word. Removing a card is the sharp edge:
+ * it looks like a deletion and is nothing of the sort, in either direction.
+ *
+ * Deliberately cheap: one listener, and only while there is something to lose.
+ * The browser shows its own wording here - no page may choose that text - so
+ * this cannot say WHAT is unsaved. The "Not saved yet" line beside each Save
+ * button is the part that can, and it is why both exist.
+ */
+function useUnsavedGuard(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 }
 
 function move<T>(items: T[], index: number, direction: -1 | 1): T[] {
@@ -87,8 +130,10 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
 
 function TeachersEditor({ initial }: { initial: TeachersSection }) {
   const [section, setSection] = useState(initial);
-  const { status, pending, run } = useSectionSave(saveTeachersSection);
+  const { status, pending, run, savedSnapshot } = useSectionSave(saveTeachersSection);
   const items = section.items;
+  const unsaved = JSON.stringify(section) !== (savedSnapshot ?? JSON.stringify(initial));
+  useUnsavedGuard(unsaved);
 
   // TAKES AN UPDATER AS WELL AS A VALUE, because one caller finishes LATER.
   //
@@ -120,20 +165,28 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
   // saves, by name, rather than quietly losing the photo he just pasted.
   const badPhoto = items.find((t) => !isSafePhotoUrl(t.photoUrl));
 
+  // WHY THIS SENTENCE IS SHAPED LIKE THIS. Its predecessor sat in the status
+  // slot while Save stayed enabled and did nothing when pressed, and it told
+  // him to "upload the photo to the site files" - a job that needs a developer
+  // and a deploy, which is exactly why the picker below this field was built.
+  // So: name the teacher, because a section holds four cards; say the button
+  // is off rather than letting him press a dead one; and point at the one
+  // control that actually fixes it.
+  const blockedName = badPhoto ? badPhoto.name || "this teacher" : "";
+  const saveBlocked = badPhoto
+    ? `Save is off because ${blockedName}'s picture link cannot be shown on this site. ` +
+      `Use the Choose a picture button under ${blockedName} instead, then press Save.`
+    : null;
+
   return (
     <SectionShell
       title="Teachers"
-      description="The Meet our teachers cards. Photos live at /teachers/… in the site files, or paste a full image link."
-      status={
-        badPhoto
-          ? `${badPhoto.name || "This teacher"}'s photo link is not one this site can display, so it has not been saved. Upload the photo to the site files and use its /teachers/… path instead.`
-          : status
-      }
+      description="The Meet our teachers cards. Add a picture with the Choose a picture button on each card."
+      status={status}
+      unsaved={unsaved}
+      saveBlocked={saveBlocked}
       pending={pending}
-      onSave={() => {
-        if (badPhoto) return;
-        run(section);
-      }}
+      onSave={() => run(section)}
       addLabel="Add a teacher"
       onAdd={() =>
         setItems([
@@ -167,6 +220,7 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
         <EntryCard
           key={teacher.id}
           title={teacher.name}
+          noun="Teacher"
           index={i}
           total={items.length}
           onMove={(d) => setItems(move(items, i, d))}
@@ -194,20 +248,19 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
               />
             </Field>
             <Field
-              label="Photo"
-              hint="A path like /teachers/name.png, or a full link — only one from img.clerk.com or the Supabase storage link works. Any other link breaks the live page."
+              label="Picture"
+              hint="Leave this alone — use Choose a picture below and it fills in by itself."
             >
               <TextInput
                 value={teacher.photoUrl}
                 onChange={(photoUrl) => setItems(replaceAt(items, i, { photoUrl }))}
-                placeholder="/teachers/name.png"
               />
               {teacher.photoUrl !== "" && (
                 <div className="mt-2 flex items-start gap-2">
                   {/* Plain img, not next/image: this preview's whole job is to
-                      show the admin what a URL from ANY host looks like,
-                      including the unsafe ones next/image would refuse to
-                      render at all - see isSafePhotoUrl's comment above. */}
+                      show the admin what a link from ANYWHERE looks like,
+                      including the ones next/image would refuse to render at
+                      all - see isSafePhotoUrl's comment above. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={teacher.photoUrl}
@@ -216,9 +269,8 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
                   />
                   {!isSafePhotoUrl(teacher.photoUrl) && (
                     <p className="text-[11px] text-red">
-                      This link&apos;s host is not allowed for site images and will break the
-                      live page for every visitor. Use a path under /teachers/…, or ask the
-                      developer to add this host.
+                      This picture cannot be shown on the site, and it is why Save is
+                      switched off. Use Choose a picture below instead.
                     </p>
                   )}
                 </div>
@@ -311,9 +363,20 @@ function TeacherPhotoUpload({
 
   return (
     <div className="rounded-[2px] border border-divider p-3">
-      <p className="text-xs font-medium text-text-2">Photo file</p>
+      {/* Named exactly what the rest of the screen calls it. The refusal beside
+          a switched-off Save button tells him to "use the Choose a picture
+          button under {name}", so that phrase has to be findable here - it is
+          this box's heading and the picker's own accessible name. */}
+      <p className="text-xs font-medium text-text-2">Choose a picture</p>
       <p className="mt-0.5 text-xs text-text-3">
-        Choose a picture from this phone or computer. It fills in the Photo box above for you.
+        Pick a photo from this phone or computer. It fills in the Picture box above for you.
+      </p>
+      {/* ABOVE the picker, not below it. This is what tells him whether the
+          file in his hand will work at all, and he was being shown it only
+          after he had already chosen one. */}
+      <p className="mt-2 text-xs text-text-3">
+        PNG, JPEG or WebP, up to 5 MB. Portrait photos work best — at least {PHOTO_SLOT.width} by{" "}
+        {PHOTO_SLOT.height} pixels.
       </p>
 
       <form
@@ -399,7 +462,7 @@ function TeacherPhotoUpload({
           name="photo"
           accept="image/png,image/jpeg,image/webp"
           required
-          aria-label="Teacher photo file"
+          aria-label="Choose a picture"
           onChange={(e) => void measureChosenPhoto(e.target.files?.[0] ?? null)}
           // min-w-0 is load-bearing on a narrow phone. A file input is a
           // replaced element whose min-content width includes the chosen
@@ -418,10 +481,6 @@ function TeacherPhotoUpload({
         </button>
       </form>
 
-      <p className="mt-2 text-xs text-text-3">
-        PNG, JPEG or WebP, up to 5 MB. Portrait photos work best — at least {PHOTO_SLOT.width} by{" "}
-        {PHOTO_SLOT.height} pixels.
-      </p>
       {/* Orange, the same colour the Results section uses for "these two
           numbers disagree": this is not an error and the upload will go
           through, it is a warning that the result will look worse than it
@@ -438,8 +497,10 @@ function TeacherPhotoUpload({
 
 function ResultsEditor({ initial }: { initial: ResultsSection }) {
   const [section, setSection] = useState(initial);
-  const { status, pending, run } = useSectionSave(saveResultsSection);
+  const { status, pending, run, savedSnapshot } = useSectionSave(saveResultsSection);
   const students = section.students;
+  const unsaved = JSON.stringify(section) !== (savedSnapshot ?? JSON.stringify(initial));
+  useUnsavedGuard(unsaved);
 
   function setStudents(next: StudentResult[]) {
     setSection({ ...section, students: next });
@@ -469,6 +530,7 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
       title="Results"
       description="The headline numbers, and the individual score reports students agree to publish."
       status={status}
+      unsaved={unsaved}
       pending={pending}
       onSave={() => run(section)}
       addLabel="Add a student result"
@@ -532,7 +594,7 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
             onChange={(v) => setStat("maxImprovement", v)}
           />
         </Field>
-        <Field label="Comparison score">
+        <Field label="The national average we compare against">
           <NumberInput
             value={section.stats.benchmarkScore}
             onChange={(v) => setStat("benchmarkScore", v)}
@@ -549,14 +611,14 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="What the comparison score is called">
+        <Field label="What that average is called">
           <TextInput
             value={section.stats.benchmarkLabel}
             onChange={(v) => setStat("benchmarkLabel", v)}
           />
         </Field>
         <Field
-          label="Where the comparison score comes from"
+          label="Where that average comes from"
           hint="Printed under the chart. If you cannot name a source, do not print a number."
         >
           <TextInput
@@ -577,6 +639,7 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
         <EntryCard
           key={student.id}
           title={student.name}
+          noun="Result"
           index={i}
           total={students.length}
           onMove={(d) => setStudents(move(students, i, d))}
@@ -649,8 +712,10 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
 
 function CoursesEditor({ initial }: { initial: CoursesSection }) {
   const [section, setSection] = useState(initial);
-  const { status, pending, run } = useSectionSave(saveCoursesSection);
+  const { status, pending, run, savedSnapshot } = useSectionSave(saveCoursesSection);
   const items = section.items;
+  const unsaved = JSON.stringify(section) !== (savedSnapshot ?? JSON.stringify(initial));
+  useUnsavedGuard(unsaved);
 
   function setItems(next: Course[]) {
     setSection({ ...section, items: next });
@@ -661,6 +726,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
       title="Courses and prices"
       description="Prices are in so'm, digits only — 1400000 prints as 1 400 000 so'm."
       status={status}
+      unsaved={unsaved}
       pending={pending}
       onSave={() => run(section)}
       addLabel="Add a course"
@@ -699,6 +765,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
         <EntryCard
           key={course.id}
           title={course.title}
+          noun="Course"
           index={i}
           total={items.length}
           onMove={(d) => setItems(move(items, i, d))}
@@ -711,7 +778,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
                 onChange={(title) => setItems(replaceAt(items, i, { title }))}
               />
             </Field>
-            <Field label="Strapline">
+            <Field label="One short line under the name">
               <TextInput
                 value={course.subtitle}
                 onChange={(subtitle) => setItems(replaceAt(items, i, { subtitle }))}
@@ -733,7 +800,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Heading for the second list">
+            <Field label="Title for the 'who this suits' list">
               <TextInput
                 value={course.bestForLabel}
                 onChange={(bestForLabel) =>
@@ -741,14 +808,14 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
                 }
               />
             </Field>
-            <Field label="Ribbon" hint="e.g. Most popular. Leave empty for none.">
+            <Field label="Corner label" hint="e.g. Most popular. Leave empty for none.">
               <TextInput
                 value={course.badge}
                 onChange={(badge) => setItems(replaceAt(items, i, { badge }))}
               />
             </Field>
           </div>
-          <Field label="Second list" hint="One per line">
+          <Field label="Who this course suits (one per line)">
             <LineListInput
               values={course.bestFor}
               onChange={(bestFor) => setItems(replaceAt(items, i, { bestFor }))}

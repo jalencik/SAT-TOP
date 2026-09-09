@@ -21,7 +21,7 @@ export default async function AdminVocabularyPage() {
       <BackLink href="/app/admin" label="Admin" />
 
       <h1 className="mt-3 font-heading text-2xl text-text">Vocabulary</h1>
-      <p className="mt-1 text-text-2">Vocab bank management.</p>
+      <p className="mt-1 text-text-2">Nothing to manage here yet.</p>
 
       <div className="mt-6 rounded-[2px] border border-divider bg-surface p-6">
         <p className="text-sm text-text">Not built yet.</p>
@@ -30,8 +30,7 @@ export default async function AdminVocabularyPage() {
           <span className="text-text-3">Vocab</span>. There is no shared bank an admin uploads or edits.
         </p>
         <p className="mt-2 text-sm text-text-2">
-          Bulk-uploading a source word list (with definitions and example sentences) for students to draw
-          from is a real feature request, but it needs its own data model and is not part of this change.
+          Uploading a shared word list for every student is on the list, but it is not built yet.
         </p>
       </div>
     </div>

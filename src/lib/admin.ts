@@ -338,8 +338,22 @@ export async function listBugReports(): Promise<AdminBugReport[]> {
   });
 }
 
-export async function setBugReportStatus(id: string, status: BugReportStatus): Promise<void> {
+// The bug-reports screen is the owner's whole diagnostic surface, so this is
+// one of the controls he taps on his worst days - and until now it was one of
+// the four left throwing. See src/lib/admin-result.ts: a thrown message is
+// deleted on its way out of a server action in production, so being refused
+// here looked identical to the panel being broken.
+export async function setBugReportStatus(id: string, status: BugReportStatus): Promise<AdminResult> {
+  return runAdminAction(() => setBugReportStatusImpl(id, status));
+}
+
+async function setBugReportStatusImpl(id: string, status: BugReportStatus): Promise<void> {
   await requireStaffAdmin();
+  // The status arrives from the browser and this export is a public endpoint,
+  // so it is narrowed to the two values the column allows rather than passed
+  // through - the same reason community.ts's setReportStatus narrows its own.
+  // Raw, an unknown value came back as a Postgres check-constraint message.
+  if (status !== "open" && status !== "resolved") throw new AdminRefusal("Unknown status.");
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("bug_reports").update({ status }).eq("id", id);
   if (error) throw error;

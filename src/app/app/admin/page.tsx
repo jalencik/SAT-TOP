@@ -7,8 +7,8 @@ import { getCommunityAdminSummary } from "@/lib/community";
 import { countUnresolvedClientErrors } from "@/lib/client-errors";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isAdminLevel, isStaffRole, mentorSubject } from "@/lib/roles";
-import { listPastPapersAdmin } from "@/lib/past-papers-admin";
 import { listMocksAdmin } from "@/lib/mocks-admin";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 // Every staff role lands here with the same dashboard. The /app/admin layout
 // turns students away with notFound(), and that is still what a student
@@ -23,6 +23,11 @@ import { listMocksAdmin } from "@/lib/mocks-admin";
 // site-content-admin.ts) and the Video courses card is scoped to their own
 // subject (mentorSubject), matching the same scoping /app/admin/courses
 // itself enforces server-side.
+//
+// TILE ORDER IS BY HOW OFTEN THE OWNER NEEDS THEM, not by when each feature
+// was built. The three that can ask him for something - Messages, Bug
+// reports, Community - come first, because those are the only tiles whose
+// number going up means a person is waiting.
 export default async function AdminOverviewPage() {
   const profile = await syncCurrentProfile();
   if (!isStaffRole(profile.role)) notFound();
@@ -47,23 +52,22 @@ export default async function AdminOverviewPage() {
     listAllThreads(),
     countUnreadThreadsForStaff(),
     getCourses(subject ?? undefined),
-    listPastPapersAdmin(),
+    countPastPapers(),
     listMocksAdmin(),
     getCommunityAdminSummary(),
     countUnresolvedClientErrors(),
   ]);
-  const pastPaperQuestionCount = pastPapers.reduce(
-    (sum, p) => sum + p.sections.reduce((s, sec) => s + sec.questions.length, 0),
-    0
-  );
   const openReports = reports.filter((r) => r.status === "open").length;
   const activeStudents = accounts.active;
   const publishedMocks = mocks.filter((m) => m.status === "published").length;
+  const publishedCourses = courses.filter((c) => c.status === "published").length;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <h1 className="font-heading text-2xl text-text">Admin</h1>
-      <p className="mt-1 text-text-2">Manage students, answer questions, and keep an eye on reported issues.</p>
+      <p className="mt-1 text-text-2">
+        See who has signed up, reply to students, and check what is broken.
+      </p>
 
       {admin && (
         <Link
@@ -88,87 +92,131 @@ export default async function AdminOverviewPage() {
       <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${admin ? "mt-4" : "mt-6"}`}>
         <Card
           index={0}
-          href="/app/admin/accounts"
-          title="Accounts"
-          value={accounts.registered}
-          note={`${activeStudents} practicing`}
-        />
-        <Card
-          index={1}
           href="/app/admin/messages"
           title="Messages"
           value={unreadThreads}
-          note={`unread of ${threads.length}`}
           highlight={unreadThreads > 0}
+          note={
+            unreadThreads === 0
+              ? `nothing waiting · ${threads.length} conversation${threads.length === 1 ? "" : "s"} so far`
+              : `waiting for your reply, out of ${threads.length}`
+          }
         />
         <Card
-          index={2}
+          index={1}
           href="/app/admin/bug-reports"
           title="Bug reports"
           value={openReports}
-          note={`open of ${reports.length}`}
           highlight={openReports > 0}
+          note={
+            openReports === 0
+              ? `nothing to fix · ${reports.length} reported so far`
+              : `still to fix, out of ${reports.length} reported`
+          }
+        />
+        <Card
+          index={2}
+          href="/app/admin/community"
+          // The reports waiting, not the total ever posted. A message count
+          // only ever goes up and never asks for anything, so this was the one
+          // card on the page that could not tell the owner something needed
+          // doing - while Messages and Bug reports beside it both can. The
+          // totals move into the note.
+          title="Community"
+          value={community.openReports}
+          highlight={community.openReports > 0}
+          note={
+            community.openReports === 0
+              ? `nothing reported · ${community.totalMessages} message${community.totalMessages === 1 ? "" : "s"}, ${community.blockedCount} blocked`
+              : `waiting to be looked at · ${community.blockedCount} blocked`
+          }
         />
         <Card
           index={3}
-          href="/app/admin/courses"
-          title="Video courses"
-          value={courses.length}
-          note={
-            courses.length === 0
-              ? "none published yet"
-              : `${courses.filter((c) => c.status === "published").length} published`
-          }
+          href="/app/admin/accounts"
+          title="Accounts"
+          value={accounts.registered}
+          note={`signed up · ${activeStudents} have started practicing`}
         />
         <Card
           index={4}
           href="/app/admin/past-papers"
           title="Past papers"
-          value={pastPapers.length}
-          note={`${pastPaperQuestionCount} question${pastPaperQuestionCount === 1 ? "" : "s"}`}
+          value={pastPapers.papers}
+          note={`sittings · ${pastPapers.questions.toLocaleString("en-US")} question${
+            pastPapers.questions === 1 ? "" : "s"
+          } inside`}
         />
         <Card
           index={5}
           href="/app/admin/mocks"
           title="Mocks"
           value={mocks.length}
-          note={`${publishedMocks} published`}
+          note={mocks.length === 0 ? "none built yet" : `${publishedMocks} of them published`}
         />
         <Card
           index={6}
-          href="/app/admin/community"
-          title="Community"
-          // The reports waiting, not the total ever posted. A message count
-          // only ever goes up and never asks for anything, so this was the one
-          // card on the page that could not tell the owner something needed
-          // doing - while Messages and Bug reports beside it both can. The
-          // totals move into the note.
-          value={community.openReports}
-          note={
-            community.openReports === 0
-              ? `${community.totalMessages} message${community.totalMessages === 1 ? "" : "s"}, ${community.blockedCount} blocked`
-              : `report${community.openReports === 1 ? "" : "s"} waiting · ${community.blockedCount} blocked`
-          }
-          highlight={community.openReports > 0}
+          href="/app/admin/courses"
+          title="Video courses"
+          value={courses.length}
+          note={courses.length === 0 ? "none added yet" : `${publishedCourses} of them published`}
         />
         <Card
           index={7}
           href="/app/admin/errors"
           title="Errors"
           value={clientErrors}
-          note={clientErrors === 0 ? "nothing outstanding" : "pages that failed"}
           highlight={clientErrors > 0}
+          note={
+            clientErrors === 0
+              ? "nothing broken right now"
+              : `page${clientErrors === 1 ? "" : "s"} that failed for a student`
+          }
         />
-        <Card
-          index={8}
-          href="/app/admin/vocabulary"
-          title="Vocabulary"
-          value="—"
-          note="Vocab bank tools coming soon"
-        />
+        {/* NOT A LINK, and deliberately dimmer than the eight above it. The
+            page behind it says "Not built yet." in its own words - there is no
+            admin-facing vocab bank data model at all yet - so a tile of the
+            same size, weight and colour as eight working ones was telling the
+            owner he had nine tools when he has eight. Kept visible rather than
+            deleted so the gap is a known gap, not a forgotten one. */}
+        <div
+          className="animate-rise block rounded-[2px] border border-divider bg-surface p-5 opacity-60"
+          style={{ animationDelay: "320ms" }}
+        >
+          <p className="text-sm text-text-3">Vocabulary</p>
+          <p className="font-heading text-2xl text-text-3">—</p>
+          <p className="mt-0.5 text-xs text-text-3">Not built yet</p>
+        </div>
       </div>
     </div>
   );
+}
+
+// TWO NUMBERS, COUNTED IN POSTGRES.
+//
+// This tile used to call listPastPapersAdmin(). That function assembles the
+// whole past-paper content tree - every question's full stem_html, choices,
+// correct_answer and rationale_html, paged 1000 rows at a time - and its own
+// comment in src/lib/past-papers-admin.ts says as much. It is the right shape
+// for /app/admin/past-papers, which renders that content. Here it was
+// hundreds of kilobytes of exam HTML fetched to print "3" and "424", on the
+// first screen the owner opens, on a mobile connection.
+//
+// head: true means PostgREST returns the count in a header and no rows at
+// all, the same technique getSectionCounts uses on the student question-bank
+// page. Declared below the component on purpose: tests/a11y.test.ts (ROLE-05)
+// pins that the isStaffRole guard appears before the first Promise.all in
+// this file, and a helper defined above it would take that position. Function
+// declarations hoist, so the call site above still resolves.
+async function countPastPapers(): Promise<{ papers: number; questions: number }> {
+  const supabase = createServerSupabaseClient();
+  const [papers, questions] = await Promise.all([
+    supabase.from("past_papers").select("id", { count: "exact", head: true }),
+    supabase.from("past_paper_questions").select("id", { count: "exact", head: true }),
+  ]);
+  if (papers.error) throw papers.error;
+  if (questions.error) throw questions.error;
+  return { papers: papers.count ?? 0, questions: questions.count ?? 0 };
 }
 
 function Card({

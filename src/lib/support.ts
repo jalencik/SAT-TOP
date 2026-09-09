@@ -6,6 +6,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getCurrentUserId } from "@/lib/current-user";
 import { SUPPORT_TOPICS } from "@/lib/support-topics";
 import { requireRole } from "@/lib/require-role";
+import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import { sendEmail } from "@/lib/email";
 
@@ -540,8 +541,20 @@ export async function listAllThreads(): Promise<AdminThread[]> {
   });
 }
 
-export async function setThreadStatus(threadId: string, status: "open" | "closed"): Promise<void> {
+// Returns its outcome for the same reason startThread and replyToThread above
+// already do, and the same reason src/lib/admin-result.ts exists: a message
+// thrown out of a server action is stripped in a production build, so a staff
+// member refused here saw framework text instead of "You do not have
+// permission to do that." The wrapper/Impl split is courses-admin.ts's shape.
+export async function setThreadStatus(threadId: string, status: "open" | "closed"): Promise<AdminResult> {
+  return runAdminAction(() => setThreadStatusImpl(threadId, status));
+}
+
+async function setThreadStatusImpl(threadId: string, status: "open" | "closed"): Promise<void> {
   await requireRole(STAFF_ROLES);
+  // Narrowed here, not trusted: this export is a public HTTP endpoint and the
+  // value comes from a <select> in the browser.
+  if (status !== "open" && status !== "closed") throw new AdminRefusal("Unknown status.");
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("support_threads").update({ status }).eq("id", threadId);
   if (error) throw error;

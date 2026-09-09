@@ -13,6 +13,10 @@ import {
   type AdminPastPaperQuestion,
 } from "@/lib/past-papers-admin";
 import type { PastPaperChoice } from "@/lib/past-papers";
+// A type-only import, and from the client-safe module rather than from
+// past-papers.ts - see that file's own note about why the labels live apart
+// from the server code.
+import type { PastPaperSubject } from "@/lib/past-paper-subject";
 
 
 // TWO TAPS, NOT ONE.
@@ -101,6 +105,30 @@ const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+// The month box was a number field placeholdered "1-12", while the card
+// beside it prints "Jan". So the owner typed a number to produce a name, and
+// nothing on the screen said which number was which month. A list of months
+// asks for the thing he actually knows.
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+// THE THREE TESTS, NAMED THE WAY THE OWNER NAMES THEM.
+//
+// Not PAST_PAPER_SUBJECT_LABEL: that map says "Writing", which is what a
+// student's card has room for. On this screen the whole point is telling
+// Reading apart from Writing and Language, so it is spelled out.
+//
+// The list used to label from `section`, which is "math" or "rw" - and "rw"
+// cannot tell those two tests apart, so all sixteen imported Writing and
+// Language passages read "Reading" here.
+const SUBJECT_LABEL: Record<PastPaperSubject, string> = {
+  math: "Math",
+  reading: "Reading",
+  writing: "Writing and Language",
+};
+
 // A section's content-health at a glance - the same checks
 // scripts/verify-past-papers.ts runs on the full bank, minus the slow
 // per-image HTTP round trip, cheap enough to compute on every admin page
@@ -111,7 +139,9 @@ function sectionHealth(section: AdminPastPaperSection): string[] {
   const positions = section.questions.map((q) => q.position).sort((a, b) => a - b);
   for (let i = 0; i < positions.length; i++) {
     if (positions[i] !== i + 1) {
-      problems.push("positions have a gap or duplicate");
+      problems.push(
+        "Question numbers skip or repeat — every question needs its own number, 1, 2, 3 and so on."
+      );
       break;
     }
   }
@@ -163,7 +193,14 @@ export function PastPaperEditor({ papers }: { papers: AdminPastPaper[] }) {
                     return;
                   }
                   formEl.reset();
-                  setAddingPaper(papers.length === 0);
+                  // `papers` is the prop this render was given, and the new
+                  // sitting is not in it yet - so `papers.length === 0` was
+                  // still true the moment the FIRST sitting was added, the
+                  // form stayed open and blank, and it looked as though
+                  // nothing had happened. The sitting was saved; the screen
+                  // just did not say so. Closing it is the honest answer
+                  // either way: the list below re-renders with the new row.
+                  setAddingPaper(false);
                 } catch {
                   setError("Could not reach the server. Nothing was changed.");
                 }
@@ -181,13 +218,19 @@ export function PastPaperEditor({ papers }: { papers: AdminPastPaper[] }) {
             </div>
             <div>
               <label className={LABEL} htmlFor="new-paper-month">Month</label>
-              <input id="new-paper-month" name="month" required inputMode="numeric" placeholder="1-12" className={FIELD} />
+              <select id="new-paper-month" name="month" defaultValue="1" className={FIELD}>
+                {MONTH_NAMES.map((name, i) => (
+                  <option key={name} value={i + 1}>
+                    {name}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className={LABEL} htmlFor="new-paper-region">Region</label>
               <select id="new-paper-region" name="region" defaultValue="USA" className={FIELD}>
                 <option value="USA">USA</option>
-                <option value="INT">INT</option>
+                <option value="INT">International</option>
                 <option value="other">Other</option>
               </select>
             </div>
@@ -251,7 +294,7 @@ function PaperCard({ paper }: { paper: AdminPastPaper }) {
 
           {paper.sections.length === 0 && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-text-3">No sections yet - this sitting can be deleted.</p>
+              <p className="text-xs text-text-3">No sections yet. Add one below, or delete this sitting.</p>
               <ConfirmDelete
                 label="Delete sitting"
                 confirm={`Delete "${paper.title}"?`}
@@ -304,27 +347,42 @@ function AddSectionForm({ pastPaperId }: { pastPaperId: string }) {
       className="mt-3 flex flex-wrap items-end gap-2 rounded-[2px] border border-dashed border-divider p-3"
     >
       <input type="hidden" name="pastPaperId" value={pastPaperId} />
-      <div className="w-32">
-        <label className={LABEL} htmlFor={`section-subject-${pastPaperId}`}>Subject</label>
-        <select id={`section-subject-${pastPaperId}`} name="section" defaultValue="math" className={FIELD}>
+      {/* ONE QUESTION, ASKED IN THE OWNER'S WORDS.
+          It used to be a "Subject" box offering "Math" or "Reading & Writing",
+          and it posted the database's own `section` value. Two things were
+          wrong with that. "Reading & Writing" is not one test on a paper SAT -
+          it is Reading and Writing and Language, printed, timed and keyed
+          apart - so the box could not say which one was being added. And the
+          server needs a subject as well as a section: the column is NOT NULL
+          and the form never sent one, so every press of this button failed. */}
+      <div className="w-full sm:w-56">
+        <label className={LABEL} htmlFor={`section-subject-${pastPaperId}`}>Which test is this?</label>
+        <select id={`section-subject-${pastPaperId}`} name="subject" defaultValue="math" className={FIELD}>
           <option value="math">Math</option>
-          <option value="rw">Reading &amp; Writing</option>
+          <option value="reading">Reading</option>
+          <option value="writing">Writing and Language</option>
         </select>
       </div>
-      <div className="w-24">
-        <label className={LABEL} htmlFor={`section-start-${pastPaperId}`}>Page start</label>
+      {/* grow from a 7rem basis, so at 375px the two page boxes sit side by
+          side on their own line under the subject, and neither is squeezed
+          below a tappable width. */}
+      <div className="min-w-0 grow basis-28 sm:grow-0 sm:basis-36">
+        <label className={LABEL} htmlFor={`section-start-${pastPaperId}`}>First page in the PDF</label>
         <input id={`section-start-${pastPaperId}`} name="sourcePageStart" required inputMode="numeric" className={FIELD} />
       </div>
-      <div className="w-24">
-        <label className={LABEL} htmlFor={`section-end-${pastPaperId}`}>Page end</label>
+      <div className="min-w-0 grow basis-28 sm:grow-0 sm:basis-36">
+        <label className={LABEL} htmlFor={`section-end-${pastPaperId}`}>Last page in the PDF</label>
         <input id={`section-end-${pastPaperId}`} name="sourcePageEnd" required inputMode="numeric" className={FIELD} />
       </div>
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+        className="min-h-11 w-full rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60 sm:w-auto"
       >
-        Add section
+        {/* It was disabled with static text, so on a slow connection - which
+            is the normal one here - the only feedback was a button that had
+            gone grey and dead. */}
+        {pending ? "Adding…" : "Add section"}
       </button>
       {error && <p className="w-full text-sm text-red">{error}</p>}
     </form>
@@ -346,7 +404,7 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
         className="flex w-full items-center justify-between gap-3 text-left"
       >
         <span className="text-sm text-text">
-          {section.section === "math" ? "Math" : "Reading"} · pages{" "}
+          {SUBJECT_LABEL[section.subject]} · pages{" "}
           {section.sourcePageStart}-{section.sourcePageEnd} · {section.questions.length} question
           {section.questions.length === 1 ? "" : "s"}
         </span>
@@ -396,7 +454,7 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
 
           {section.questions.length === 0 && !addingQuestion && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-text-3">No questions yet - this section can be deleted.</p>
+              <p className="text-xs text-text-3">No questions yet. Add one below, or delete this section.</p>
               <ConfirmDelete
                 label="Delete section"
                 confirm={`Delete the ${section.section === "math" ? "Math" : "Reading"} section?`}
@@ -543,7 +601,7 @@ function QuestionForm({
 
       <div className="grid gap-3 sm:grid-cols-4">
         <div>
-          <label className={LABEL} htmlFor={`position-${question?.id ?? "new"}`}>Position</label>
+          <label className={LABEL} htmlFor={`position-${question?.id ?? "new"}`}>Question number</label>
           <input
             id={`position-${question?.id ?? "new"}`}
             name="position"

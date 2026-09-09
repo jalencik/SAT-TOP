@@ -10,7 +10,8 @@ import {
   addResource,
   deleteResource,
   setCourseStatus,
-  uploadCourseCover,
+  createCourseCoverUpload,
+  finishCourseCoverUpload,
   createQuiz,
   deleteQuiz,
   addQuizQuestion,
@@ -163,7 +164,7 @@ function CourseForm({
         </div>
         <div>
           <label className={LABEL} htmlFor={`price-${course?.id ?? "new"}`}>
-            Price
+            Price (leave 0 for free)
           </label>
           <input
             id={`price-${course?.id ?? "new"}`}
@@ -178,12 +179,19 @@ function CourseForm({
           <label className={LABEL} htmlFor={`currency-${course?.id ?? "new"}`}>
             Currency
           </label>
-          <input
+          {/* A list to pick from, not a box to type in. Typed by hand, "sum"
+              went straight onto the public Courses page as "500,000 sum" for
+              every visitor to read. These two are the only currencies this
+              app has ever formatted a price in. */}
+          <select
             id={`currency-${course?.id ?? "new"}`}
             name="currency"
             defaultValue={course?.currency ?? "UZS"}
             className={FIELD}
-          />
+          >
+            <option value="UZS">so&rsquo;m</option>
+            <option value="USD">US dollars</option>
+          </select>
         </div>
       </div>
 
@@ -244,16 +252,33 @@ function CourseForm({
 }
 
 // Real per-course image, replacing the shared math/English illustration once
-// uploaded. One cover per course - re-uploading overwrites the same Storage
-// path (see uploadCourseCover), so this form always reads "Change cover",
-// never accumulates old files.
+// uploaded. One cover per course: the object is named after the course, and
+// finishCourseCoverUpload removes the leftovers if the picture's type changes.
+//
+// THE PICTURE DOES NOT TRAVEL THROUGH A SERVER ACTION, and that is the whole
+// fix. This used to build a FormData with the File in it and hand it to
+// uploadCourseCover. Next.js caps a Server Action's request body at 1 MB and
+// nothing in next.config.ts raises it, so every cover bigger than that was
+// rejected by the framework before a line of our code ran - and what the owner
+// saw was the catch below, "Could not reach the server. Nothing was changed.",
+// for an ordinary photo off his phone. The friendly "larger than 5 MB" refusal
+// in courses-admin.ts had never once been shown, because a file has to arrive
+// to be measured.
+//
+// Now the server signs a one-time permit, the browser puts the file straight
+// into Supabase Storage, and a second small action saves the address - which
+// the server rebuilds from the course id, so nothing here gets to say where a
+// course's picture points.
 function CoverImageUpload({ course }: { course: Course }) {
-  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<{ good: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   return (
     <div className="mt-4 border-t border-divider pt-4">
       <p className="text-sm font-medium text-text-2">Cover image</p>
+      {/* Above the picker, not below it: the rule is no use to him after he has
+          already chosen the wrong file. */}
+      <p className="mt-0.5 text-[11px] text-text-3">PNG, JPEG or WebP, up to 5 MB.</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <CourseCover
           subject={course.subject}
@@ -264,25 +289,68 @@ function CoverImageUpload({ course }: { course: Course }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            // Held in a variable because e.currentTarget is null again by the
+            // time the awaits below come back.
             const formEl = e.currentTarget;
-            const formData = new FormData(formEl);
+            const file = new FormData(formEl).get("cover");
             startTransition(async () => {
-              setError(null);
+              setNote(null);
+              // Checked here as well as on the server, so the answer is
+              // instant and names the actual problem instead of describing a
+              // failure. The server checks all of it again - a browser can lie.
+              if (!(file instanceof File) || file.size === 0) {
+                setNote({ good: false, text: "Choose an image first." });
+                return;
+              }
+              if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+                setNote({ good: false, text: "The cover has to be a PNG, JPEG or WebP image." });
+                return;
+              }
+              if (file.size > 5 * 1024 * 1024) {
+                const mb = (file.size / (1024 * 1024)).toFixed(1);
+                setNote({
+                  good: false,
+                  text: `That picture is ${mb} MB, and the limit is 5 MB. Please use a smaller one.`,
+                });
+                return;
+              }
               try {
-                const result = await uploadCourseCover(formData);
-                if (!result.ok) {
-                  setError(result.message);
+                const permit = await createCourseCoverUpload(course.id, file.type, file.size);
+                if (!permit.ok) {
+                  // A sentence written for him by the action itself - see
+                  // admin-result.ts for why refusals come back as values.
+                  setNote({ good: false, text: permit.message });
+                  return;
+                }
+                const put = await fetch(permit.uploadUrl, {
+                  method: "PUT",
+                  headers: { "content-type": file.type },
+                  body: file,
+                });
+                if (!put.ok) {
+                  setNote({
+                    good: false,
+                    text: "The picture could not be stored. Check the connection and try again.",
+                  });
+                  return;
+                }
+                // The picture is in storage; this is what puts it on the
+                // course. Unlike a teacher photo, there is no separate Save
+                // button here, so it happens straight away.
+                const saved = await finishCourseCoverUpload(course.id, file.type);
+                if (!saved.ok) {
+                  setNote({ good: false, text: saved.message });
                   return;
                 }
                 formEl.reset();
+                setNote({ good: true, text: "Cover saved. It is on the course now." });
               } catch {
-                setError("Could not reach the server. Nothing was changed.");
+                setNote({ good: false, text: "Could not reach the server. Nothing was changed." });
               }
             });
           }}
           className="flex flex-wrap items-center gap-2"
         >
-          <input type="hidden" name="courseId" value={course.id} />
           <input
             type="file"
             name="cover"
@@ -300,8 +368,9 @@ function CoverImageUpload({ course }: { course: Course }) {
           </button>
         </form>
       </div>
-      <p className="mt-1 text-[11px] text-text-3">PNG, JPEG or WebP, up to 5 MB.</p>
-      {error && <p className="mt-2 text-sm text-red">{error}</p>}
+      {note && (
+        <p className={note.good ? "mt-2 text-sm text-green" : "mt-2 text-sm text-red"}>{note.text}</p>
+      )}
     </div>
   );
 }
@@ -402,7 +471,7 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
           disabled={pending}
           className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
         >
-          Add chapter
+          {pending ? "Adding…" : "Add chapter"}
         </button>
       </form>
 
@@ -502,7 +571,7 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
         </div>
         <div className="min-w-48 flex-[2]">
           <label className={LABEL} htmlFor={`resource-url-${course.id}`}>
-            URL
+            Web address
           </label>
           <input
             id={`resource-url-${course.id}`}
@@ -512,13 +581,13 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
             className={FIELD}
           />
         </div>
-        <div className="w-28">
+        <div className="w-36">
           <label className={LABEL} htmlFor={`resource-kind-${course.id}`}>
-            Kind
+            What is it
           </label>
           <select id={`resource-kind-${course.id}`} name="kind" defaultValue="pdf" className={FIELD}>
-            <option value="pdf">PDF</option>
-            <option value="link">Link</option>
+            <option value="pdf">A PDF file</option>
+            <option value="link">A web link</option>
           </select>
         </div>
         <button
@@ -526,7 +595,7 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
           disabled={pending}
           className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
         >
-          Add resource
+          {pending ? "Adding…" : "Add resource"}
         </button>
       </form>
 
@@ -874,7 +943,7 @@ export function CourseEditor({
         </div>
         {addingNew && (
           <div className="mt-4">
-            <CourseForm lockedSubject={lockedSubject} onDone={() => setAddingNew(courses.length === 0)} />
+            <CourseForm lockedSubject={lockedSubject} onDone={() => setAddingNew(false)} />
           </div>
         )}
       </div>
@@ -891,13 +960,13 @@ export function CourseEditor({
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-text">{course.title}</span>
                       <span
-                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-medium tracking-wide uppercase ${
+                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-medium tracking-wide ${
                           course.status === "published"
                             ? "border-green/40 text-green"
                             : "border-text-3/40 text-text-3"
                         }`}
                       >
-                        {course.status}
+                        {course.status === "published" ? "Published" : "Draft"}
                       </span>
                     </p>
                     <p className="mt-0.5 text-sm text-text-2">
@@ -908,8 +977,18 @@ export function CourseEditor({
                         : `${course.price.toLocaleString("en-US")} ${course.currency}`}
                     </p>
                     <p className="mt-0.5 text-xs text-text-3">
-                      Video {course.videoId} · starts {formatSeconds(course.startTimeSec)}
+                      Video starts at {formatSeconds(course.startTimeSec)}
                     </p>
+                    {/* The id itself said nothing to him and there was no way
+                        to check the video was even the right one. */}
+                    <a
+                      href={`https://www.youtube.com/watch?v=${course.videoId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 inline-flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-xs text-blue"
+                    >
+                      Watch on YouTube
+                    </a>
                     {course.summary && (
                       <p className="mt-1 text-xs text-text-3">{course.summary}</p>
                     )}
@@ -954,11 +1033,17 @@ export function CourseEditor({
                   </div>
                 </div>
 
+                <p className="mt-2 text-[11px] text-text-3">
+                  Published means anyone can watch it on the Courses page. Unpublished means only you
+                  can see it.
+                </p>
+
                 {confirmingDeleteId === course.id && (
                   <div className="mt-3 rounded-[2px] border border-red/40 bg-red/10 p-3">
                     <p className="text-sm text-text">
-                      Delete &ldquo;{course.title}&rdquo; and all its chapters?
+                      Delete &ldquo;{course.title}&rdquo;? Its chapters, worksheets and quiz go with it.
                     </p>
+                    <p className="mt-1 text-xs text-text-2">Students lose access straight away.</p>
                     <div className="mt-2 flex gap-2">
                       <button
                         type="button"

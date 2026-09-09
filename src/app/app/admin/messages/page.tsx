@@ -8,12 +8,23 @@ import { BackLink } from "@/components/app/BackLink";
 // listAllThreads() already throws for students, but an uncaught throw shows
 // Next's generic error screen rather than the clean notFound() every other
 // admin page gives a wrong-role visitor. All four staff roles share this inbox.
-export default async function AdminMessagesPage() {
+export default async function AdminMessagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ all?: string | string[] }>;
+}) {
   const profile = await syncCurrentProfile();
   if (!isStaffRole(profile.role)) notFound();
 
+  const params = await searchParams;
+  const includeClosed = (Array.isArray(params.all) ? params.all[0] : params.all) === "1";
   const threads = await listAllThreads();
   const open = threads.filter((t) => t.status === "open").length;
+  // Same control, same address as the Errors and Bug reports screens - in this
+  // screen's own vocabulary, because a conversation closes rather than gets
+  // resolved. Filtered here, not in the query, so the counts above stay honest
+  // whichever way the filter is set.
+  const visible = includeClosed ? threads : threads.filter((t) => t.status === "open");
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -22,12 +33,26 @@ export default async function AdminMessagesPage() {
       <p className="mt-1 text-text-2">
         {open} open of {threads.length} conversation{threads.length === 1 ? "" : "s"}.
       </p>
+      {/* A LINK, not a button: ?all=1 has to survive a reload and a shared
+          address. inline-flex + min-h-11 makes it a real tap target. */}
+      <p className="mt-3">
+        <a
+          href={includeClosed ? "/app/admin/messages" : "/app/admin/messages?all=1"}
+          className="inline-flex min-h-11 items-center rounded-[2px] border border-divider bg-surface px-4 text-sm text-blue"
+        >
+          {includeClosed ? "Show open only" : "Show closed too"}
+        </a>
+      </p>
 
-      {threads.length === 0 ? (
-        <p className="mt-10 text-center text-text-2">No student has written in yet.</p>
+      {visible.length === 0 ? (
+        <p className="mt-8 rounded-[2px] border border-divider bg-surface p-5 text-text-2">
+          {threads.length === 0
+            ? "No student has written in yet."
+            : "Nothing outstanding. Every conversation has been closed."}
+        </p>
       ) : (
         <ul className="mt-6 flex flex-col gap-3">
-          {threads.map((t) => (
+          {visible.map((t) => (
             <li key={t.id}>
               <Link
                 href={`/app/admin/messages/${t.id}`}
@@ -40,7 +65,9 @@ export default async function AdminMessagesPage() {
                       t.status === "open" ? "border-green/50 text-green" : "border-divider text-text-3"
                     }`}
                   >
-                    {t.status}
+                    {/* The database word, printed raw, was the only lowercase
+                        status in the whole panel. */}
+                    {t.status === "open" ? "Open" : "Closed"}
                   </span>
                 </div>
                 <span className="text-xs text-text-3">{t.topic}</span>
