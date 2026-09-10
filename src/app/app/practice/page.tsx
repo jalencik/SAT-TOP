@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getSavedQuestions, getMistakeQuestions } from "@/lib/practice-session";
+import { getSavedQuestionIds, getMistakeQuestionIds } from "@/lib/practice-session";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 
 // Question ids are 36-char UUIDs, so a student with 100 saved questions would
@@ -11,9 +11,23 @@ import { QuestionScreen } from "@/components/practice/QuestionScreen";
 // meets the same one here.
 const SESSION_SIZE = 50;
 
+// IDS, NOT ROWS.
+//
+// This used to call the same loader /app/saved and /app/mistakes call, then
+// throw everything away except `.id` on the very next line. That loader also
+// selects stem_html so those two screens can print a preview - 2,565 bytes on
+// average across the real bank, 47,314 at p99 - and it chunks a second read of
+// the questions table 400 ids at a time to get it. So "Practice them all
+// (183)" spent an extra round trip and hundreds of KB of question HTML that
+// never reached the student and was never rendered.
+//
+// getSavedQuestionIds/getMistakeQuestionIds are the narrow siblings of those
+// loaders in src/lib/practice-session.ts: same predicate, same paging, same
+// order, decided in one shared place so the list a student browses and the
+// sitting this page builds can never disagree about which questions count.
 const SOURCES = {
-  saved: { load: getSavedQuestions, label: "Saved" },
-  mistakes: { load: getMistakeQuestions, label: "Mistakes" },
+  saved: { loadIds: getSavedQuestionIds, label: "Saved" },
+  mistakes: { loadIds: getMistakeQuestionIds, label: "Mistakes" },
 } as const;
 
 type SourceName = keyof typeof SOURCES;
@@ -31,9 +45,8 @@ export default async function SourcePracticePage({
   const source = first(sp.source);
   if (!source || !(source in SOURCES)) notFound();
 
-  const { load, label } = SOURCES[source as SourceName];
-  const items = await load();
-  const ids = items.map((q) => q.id);
+  const { loadIds, label } = SOURCES[source as SourceName];
+  const ids = await loadIds();
 
   if (ids.length === 0) {
     return (
@@ -62,8 +75,9 @@ export default async function SourcePracticePage({
   // AND IT HAS TO ROTATE, or the cap makes the rest of the backlog
   // unreachable from this button.
   //
-  // getAttemptQuestionList returns updated_at DESCENDING - most recently
-  // touched first - which is the right order for BROWSING the list. It is the
+  // fetchAttemptRows - the shared read behind both the list screens and the
+  // ids above - orders updated_at DESCENDING, most recently touched first,
+  // which is the right order for BROWSING the list. It is the
   // worst possible order for a capped sitting: the 50 a student just worked
   // are still at the front, so "Practice them all (183)" would hand back the
   // same 50 for ever and the other 133 could never be reached. A mistake also

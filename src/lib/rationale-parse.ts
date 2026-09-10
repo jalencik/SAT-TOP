@@ -52,7 +52,49 @@ export type ParsedRationale = {
   // True when the "Choice X is correct" grammar was found. False means the
   // caller must fall back to rendering the whole rationale untouched.
   parsed: boolean;
+  // TWO ROWS IN THE BANK NAME A DIFFERENT LETTER AS CORRECT THAN THE KEY DOES.
+  //
+  // 610781bd-312c-4ee8-b488-02beef6bb456 (key A) opens "Choice D is correct"
+  // and closes "Choices A, B, and C are incorrect";
+  // b77ba45d-6acc-4b11-b5f2-81b7b6546fd9 (key B) opens "Choice C is correct".
+  //
+  // Both keys are RIGHT and both rationales are RIGHT: only the letters are
+  // stale, left over from an option ordering the bank no longer uses. 610781bd
+  // says in prose "the point (-4, 0)", which is exactly what choice A shows on
+  // screen; b77ba45d derives "b = 5", and choice B is 5. So neither the answer
+  // key nor the rationale text may be touched - and the student must not be
+  // shown, under the words "Official explanation", a letter that contradicts
+  // the tick they just got.
+  //
+  // `parsed: false` alone could not say this: it is also what an unrecognised
+  // grammar returns, and the caller cannot tell the two apart. This flag does,
+  // so the caller can print the official prose with a line about its letters
+  // instead of printing a flat contradiction.
+  letterMismatch: boolean;
 };
+
+// Does the caller still have to print the whole official rationale itself?
+//
+// It always did whenever `steps` was empty, and that quietly doubled the sheet
+// on 449 bank questions: their working is a single sentence, which is below
+// MIN_STEPS, so `steps` came back empty even though the parse SUCCEEDED and the
+// correct answer's card had already shown that very sentence. The student read
+// the card, scrolled, and met the same words again inside a longer paragraph.
+//
+// The rule is about content, not layout, which is why it lives here beside the
+// parse rather than in a component: print the official text whole exactly when
+// nothing else on the panel is carrying it.
+export function needsWholeRationale(parsed: ParsedRationale): boolean {
+  // Numbered steps already are the official text, in order. This covers
+  // student-produced-response questions too, which get steps with parsed:false.
+  if (parsed.steps.length > 0) return false;
+  // Nothing was recognised - the whole rationale is all there is to show.
+  if (!parsed.parsed) return true;
+  // Parsed, but too short to number. The choice cards carry it, as long as the
+  // correct answer actually got a reason; if it did not, a blank panel would be
+  // the alternative, and the official paragraph beats a blank every time.
+  return !parsed.choices.some((choice) => choice.isCorrect && choice.reasonHtml);
+}
 
 // CLAUDE.md: "Yellow appears at most twice per screen." The owner asked for the
 // key phrase of each step's quotation highlighted in yellow, and a six-step
@@ -77,8 +119,40 @@ const MAX_STEPS = 8;
 // highlighting a phrase in the middle of 400 characters helps nobody.
 const MAX_QUOTE_CHARS = 260;
 
-const CHOICE_MARKER =
-  /Choices?\s+([A-D])(?:\s*,\s*([A-D]))?(?:\s*,?\s*and\s+([A-D]))?\s+(?:is|are)\s+(the best answer|correct|incorrect)/gi;
+// A SPACE IN THIS CORPUS IS NOT ALWAYS A SPACE.
+//
+// findMarkers runs on the RAW rationale HTML, and JS `\s` matches the character
+// U+00A0 but not the six literal characters `&nbsp;`. Six live rows spell a
+// space inside the marker itself as that entity, measured over all 3,287 rows:
+//   "Choice&nbsp;B is incorrect"        56a86147, c344bb34
+//   "Choice C&nbsp;is incorrect"        35add8a9 (and its D marker)
+//   "Choices A and B are&nbsp;incorrect" 84c39d57
+//   "Choice A&nbsp;is the best answer"  20ab53a7
+//   "Choice A is&nbsp;the best answer"  cea5f5ab
+// On 35add8a9 that cost a student the truth: C's and D's markers were invisible,
+// so their reasons were welded onto the end of B's card and the panel told the
+// student the official explanation gave no reason for C - which it plainly did.
+//
+// One further row, 351701f2, writes "Choice B incorrect" with no verb at all,
+// so `is|are` is optional. That widening is only safe because of the trailing
+// \b: without it "Choice A correctly identifies..." would be read as a marker
+// saying A is correct, and the sentence would be eaten as a reason.
+//
+// Matching happens on the untouched HTML, never on a normalised copy, so every
+// index this yields still points into the original string and every slice taken
+// from it is byte-identical to the official rationale.
+//
+// Measured before and after over the whole bank: 0 markers lost, 7 gained -
+// exactly the seven above.
+const MARKER_SPACE = String.raw`(?:\s|&nbsp;|&#160;|&#xa0;)`;
+const CHOICE_MARKER = new RegExp(
+  `Choices?${MARKER_SPACE}+([A-D])` +
+    `(?:${MARKER_SPACE}*,${MARKER_SPACE}*([A-D]))?` +
+    `(?:${MARKER_SPACE}*,?${MARKER_SPACE}*and${MARKER_SPACE}+([A-D]))?` +
+    `${MARKER_SPACE}+(?:(?:is|are)${MARKER_SPACE}+)?` +
+    `(the best answer|correct|incorrect)\\b`,
+  "gi"
+);
 
 // ------------------------------------------------------------ html plumbing
 
@@ -407,6 +481,8 @@ export function parseRationale(args: {
       // is no per-choice card to show - only the caller's plain fallback or
       // the steps above ever render for this question.
       parsed: false,
+      // There are no letters to disagree about.
+      letterMismatch: false,
     };
   }
 
@@ -417,7 +493,17 @@ export function parseRationale(args: {
   // correct than the answer key does. Either way this parser has misread it,
   // and a misread explanation is worse than an unsegmented one.
   if (!correctMarker) {
-    return { choices: [], steps: [], parsed: false };
+    return {
+      choices: [],
+      steps: [],
+      parsed: false,
+      // The difference between the two cases: some marker in this rationale
+      // declares a letter correct, and it is not the one the key names. That is
+      // a contradiction the caller has to warn about, not a shape nobody
+      // recognised. A rationale that only ever says which choices are INCORRECT
+      // contradicts nothing, so it is not flagged.
+      letterMismatch: markers.some((m) => m.correct),
+    };
   }
 
   const reasons = new Map<string, string>();
@@ -465,8 +551,10 @@ export function parseRationale(args: {
   return {
     choices,
     // One sentence is a paragraph, not a set of steps. Below the floor the
-    // caller shows the correct answer's text whole, which is what it is.
+    // correct answer's card carries it instead - see needsWholeRationale.
     steps: steps.length >= MIN_STEPS ? steps : [],
     parsed: true,
+    // The marker that was found names the same letter the key does.
+    letterMismatch: false,
   };
 }

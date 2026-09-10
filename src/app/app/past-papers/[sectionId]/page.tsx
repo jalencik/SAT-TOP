@@ -16,13 +16,48 @@ export default async function PastPaperSectionPage({
 }) {
   const { sectionId } = await params;
 
-  const section = await getSectionWithPaper(sectionId);
+  // SEVEN SERIAL ROUND TRIPS BECAME THREE LAYERS.
+  //
+  // This screen used to wait for the section, THEN its questions, THEN the
+  // student's attempts, THEN the neighbouring passages - and getSectionWithPaper
+  // was itself three trips and getSectionNeighbours two, none of them waiting
+  // on anything. That is the lag the owner reported next door on the catalogue
+  // ("turning between math and reading ... taking sooo much fucking time"), on
+  // the screen a student then sits on for 35-65 minutes.
+  //
+  // The dependency graph, established before parallelising anything - a read
+  // fired with a stale or missing id would be far worse than a slow page:
+  //
+  //   sectionId                     from params, before any read
+  //     |-- getSectionWithPaper     needs sectionId only  ->  layer 1
+  //     |-- getSectionQuestions     needs sectionId only  ->  layer 1
+  //   section        (layer 1's result)
+  //     `-- getSectionNeighbours    needs section only    ->  layer 2
+  //   questions      (layer 1's result)
+  //     `-- getSectionAttempts      needs the ids only    ->  layer 2
+  //
+  // getSectionQuestions never needed the section row and getSectionNeighbours
+  // never needed the questions; they were sequential only because they were
+  // written in that order. All four are pure reads of four different tables -
+  // the test src/lib/past-papers.ts applies to its own Promise.all above.
+  const [section, questions] = await Promise.all([
+    getSectionWithPaper(sectionId),
+    getSectionQuestions(sectionId),
+  ]);
   if (!section) notFound();
-
-  const questions = await getSectionQuestions(sectionId);
   if (questions.length === 0) notFound();
 
-  const attemptsMap = await getSectionAttempts(questions.map((q) => q.id));
+  // Layer 2, and note the ordering that is NOT an optimisation: the only
+  // user-scoped read on this route (getSectionAttempts, filtered by the
+  // signed-in id inside past-papers.ts) sits BEHIND the notFound() guards
+  // above, never alongside them. Same rule ROLE-05 pins for the admin
+  // overview - a guard must not race the reads it gates.
+  const [attemptsMap, neighbours] = await Promise.all([
+    getSectionAttempts(questions.map((q) => q.id)),
+    // The other passages in this same booklet, so finishing one leads to the
+    // next instead of back to a catalogue. See getSectionNeighbours.
+    getSectionNeighbours(section),
+  ]);
   const initialAttempts: Record<
     string,
     { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean }
@@ -45,9 +80,6 @@ export default async function PastPaperSectionPage({
   // so a student leaving a Writing passage was sent back to the Reading tab -
   // the one place on the catalogue where their passage is not listed.
   const backHref = `/app/past-papers?subject=${section.subject}`;
-  // The other passages in this same booklet, so finishing one leads to the
-  // next instead of back to a catalogue. See getSectionNeighbours.
-  const neighbours = await getSectionNeighbours(section);
 
   return (
     <div className="flex flex-1 flex-col">

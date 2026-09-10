@@ -21,6 +21,37 @@ function revalidateVocabPaths(): void {
   for (const path of VOCAB_PATHS) revalidatePath(path);
 }
 
+// THE ONLY STUDENT PATHS THAT SPEND SOMEONE ELSE'S QUOTA.
+//
+// searchDictionary and quickAddWord both reach outside SAT TOP - Wikimedia /
+// dictionaryapi.dev for the headword, Datamuse for spelling suggestions - and
+// every distinct miss also writes a negative-cache row into
+// public.dictionary_entries, a table with no user_id at all that every student
+// shares. A server action is a public endpoint, so one signed-in account in a
+// devtools loop was an unmetered way to spend a quota nobody here controls and
+// to fill a shared table with junk strings. searchDictionary's own comment
+// below already said as much; the ordering fix it describes stopped anonymous
+// abuse, not signed-in abuse.
+//
+// TWO KINDS, NOT ONE. rate_limit_slots is keyed on (user_id, kind), so a
+// student who has been refused a Bank lookup can still collect a word while
+// practising - and neither can eat the budget that lets them tell the owner the
+// site is broken.
+//
+// THE NUMBERS ARE CHOSEN SO HONEST WORK NEVER MEETS THEM. Forty lookups a
+// minute is one every second and a half, sustained for a whole minute, each one
+// typed into a box by hand; a student reading a passage and checking words as
+// they go is nowhere near that, and the "did you mean" buttons and the error
+// card's Try again both fit inside the headroom. A thousand a day is several
+// times the heaviest vocabulary day anyone has had here. The collect-word modal
+// is slower still - it closes itself after 1.4 seconds and has to be reopened -
+// so twenty-five a minute cannot be reached by hand either.
+const DICTIONARY_WINDOW_SECS = 60;
+const MAX_DICTIONARY_LOOKUPS_PER_MINUTE = 40;
+const MAX_DICTIONARY_LOOKUPS_PER_DAY = 1000;
+const MAX_QUICK_ADDS_PER_MINUTE = 25;
+const MAX_QUICK_ADDS_PER_DAY = 400;
+
 export type VocabularyWord = {
   id: string;
   word: string;
@@ -204,6 +235,35 @@ export async function quickAddWord(word: string, skipLookup = false): Promise<Qu
       : { status: outcome, word: trimmed };
   }
 
+  // METERED BEFORE THE OUTBOUND CALL - see the constants at the top of this
+  // file for the numbers and why honest use never reaches them. The bypass
+  // above sits deliberately outside it: it makes no outbound call at all, and
+  // it is the escape hatch a student needs exactly when this claim refuses.
+  const supabase = createServerSupabaseClient();
+  const { data: claimed, error: claimError } = await supabase.rpc("claim_rate_limit_slot", {
+    p_user_id: userId,
+    p_kind: "dictionary_quick_add",
+    p_short_window_secs: DICTIONARY_WINDOW_SECS,
+    p_max_in_short: MAX_QUICK_ADDS_PER_MINUTE,
+    p_day_window_secs: 24 * 60 * 60,
+    p_max_in_day: MAX_QUICK_ADDS_PER_DAY,
+  });
+  // Fails closed - an unreadable claim is not permission to spend a quota
+  // nobody here controls - but the refusal still STORES the word. The
+  // collect-word modal has no refusal state: every result that is not "invalid"
+  // prints a green tick, so a new status would thank a student for a word that
+  // was never written. Losing what they typed mid-passage to a limit they will
+  // never otherwise notice would be the worse bug. What they get instead is the
+  // truth the outage branch below already tells them: the word is in My
+  // library, it has no meaning yet, write one.
+  if (claimError) console.error("[vocabulary] could not claim a quick-add slot:", claimError);
+  if (claimError || claimed !== true) {
+    const outcome = await insertWord(userId, { word: trimmed, definition: "" });
+    return outcome === "added"
+      ? { status: "added", word: trimmed, defined: false }
+      : { status: outcome, word: trimmed };
+  }
+
   const lookup = await lookupWord(trimmed);
   if (lookup.status === "not-found") {
     const suggestions = await suggestSpelling(trimmed);
@@ -306,6 +366,33 @@ export async function searchDictionary(word: string): Promise<BankResult> {
 
   const trimmed = word.trim();
   if (!trimmed) return { status: "empty" };
+
+  // ...AND METERED, which is the other half of what the comment above asks for.
+  // Ordering alone only decides WHO may spend the quota; this decides how much.
+  //
+  // Claimed after the empty-input return, so mashing the button on an empty box
+  // costs a student nothing, and before BOTH outbound calls, because a claim
+  // taken afterwards protects nothing: the request has gone and, on a miss,
+  // dictionary.ts has already written its negative-cache row.
+  const supabase = createServerSupabaseClient();
+  const { data: claimed, error: claimError } = await supabase.rpc("claim_rate_limit_slot", {
+    p_user_id: userId,
+    p_kind: "dictionary_lookup",
+    p_short_window_secs: DICTIONARY_WINDOW_SECS,
+    p_max_in_short: MAX_DICTIONARY_LOOKUPS_PER_MINUTE,
+    p_day_window_secs: 24 * 60 * 60,
+    p_max_in_day: MAX_DICTIONARY_LOOKUPS_PER_DAY,
+  });
+  // Fails closed, and refuses as "error" rather than as a new status. BankResult
+  // is a closed union and BankSearch.tsx draws exactly three of its members, so
+  // a fourth would render nothing at all - a student would watch "Looking it
+  // up" disappear and be left with a blank card. The error card is the closest
+  // honest shape available from here: it says the lookup did not happen, offers
+  // Try again, and offers the "add it with my own definition" form. Its wording
+  // still blames the dictionary service, which is not what happened; correcting
+  // that needs BankSearch.tsx, which this change deliberately does not touch.
+  if (claimError) console.error("[vocabulary] could not claim a dictionary slot:", claimError);
+  if (claimError || claimed !== true) return { status: "error" };
 
   const lookup = await lookupWord(trimmed);
   if (lookup.status === "error") return { status: "error" };

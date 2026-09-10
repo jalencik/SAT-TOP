@@ -62,6 +62,107 @@ import {
 // included. Same reasoning as QuestionScreen's own NO_ANNOTATIONS.
 const NO_ANNOTATIONS: Annotation[] = [];
 
+// A mark that has been DRAWN but whose row the server has not minted yet. The
+// prefix is what keeps an invented id from ever being posted back as though it
+// were a real one - see handleSaveHighlight and the three edit handlers.
+const PENDING_PREFIX = "pending-";
+function isPendingAnnotationId(id: string): boolean {
+  return id.startsWith(PENDING_PREFIX);
+}
+
+// THE PRINTED SHAPE OF A 2017-2020 PAPER SAT, which the app otherwise has no
+// way to know.
+//
+// getSectionNeighbours computes `total` from the rows that were IMPORTED, never
+// from what the booklet holds - so 2017-06-usa, whose Reading test stops after
+// three of its five passages, reports "3 of 3" and this runner printed STOP at
+// the end of it: "Do not turn to any other section", after 32 of the test's 52
+// questions. The same screen is scrupulous one level down, naming every single
+// question the transcription could not supply, which is what made the silence
+// here read as the app not knowing rather than the app not saying.
+//
+// Reading is five passages, Writing and Language four, Math one unit of 58 -
+// the same shape SECTION_CLOCK encodes as 52 / 44 / 58 questions.
+const PRINTED_UNITS: Record<PastPaperSubject, number> = { reading: 5, writing: 4, math: 1 };
+
+// A HEADING THAT CONTRADICTS THE NUMBER ON ITS OWN CARD.
+//
+// A math section here is the 20-question no-calculator test and the
+// 38-question calculator test as one 58-question unit, so positions run 1-58.
+// Ten calculator-test stems still carry the printed booklet's own numbering
+// inside them - 2017-10-usa-math-057 opens "Questions 37 and 38 refer to the
+// following information." while the blue chip above that very sentence says
+// 57. The offset is exactly +20 every time, because the calculator test is
+// numbered from 1 on paper. 2017-01 was transcribed the other way and is
+// already continuous, so it must come out of here untouched.
+//
+// FIXED IN THE RENDERER, NOT THE DATA (CLAUDE.md #8). The ten stems are
+// FAITHFUL to the booklet; it is this app that renumbered the unit, and it
+// renumbered the chip without renumbering the sentence. Nothing is invented:
+// the sentence keeps every word and only the two numerals move onto the
+// numbering already on screen.
+//
+// THE OFFSET IS DERIVED, NOT THE CONSTANT 20. For each printed span, the
+// offset is (position of the FIRST question carrying that heading) minus its
+// printed start. That reads +20 for the calculator test and 0 for 2017-01, and
+// it survives the awkward case: 2018-10-usa-math-033 carries "Questions 13 and
+// 14" while -034 does not (its stem says "see the graph accompanying the
+// previous question"), so a rule that counted how many questions repeat the
+// heading would have left that one wrong.
+//
+// Two guards against inventing numbers: nothing moves when the offset is zero,
+// and nothing moves unless BOTH renumbered values exist as positions in this
+// section.
+//
+// One cost, stated rather than hidden: an annotation's offsets are character
+// counts into the plain text of a block, so a stem where "5 and 6" becomes
+// "25 and 26" shifts every offset after it by two. That affects highlights
+// saved on nine math STEMS before this change, and AnnotatableHtml drops a
+// highlight whose quoted text no longer matches rather than painting it on the
+// wrong words.
+//
+// Module scope with its types in the signature and none in its body, so
+// tests/paper-mode-phone.test.ts can lift it out and run it against the real
+// 2017-01 paper - a "use client" file cannot be imported by the suite.
+type SharedHeadingItem = { id: string; position: number; stemHtml: string };
+function renumberSharedHeadings(items: SharedHeadingItem[]): Map<string, string> {
+  // Declared inside, so the lifted copy is self-contained and so the /g
+  // regex's lastIndex can never be inherited from another call.
+  const heading =
+    /(Questions(?:\s|&nbsp;)+)(\d+)((?:\s|&nbsp;)*(?:and|-|–|—|to)(?:\s|&nbsp;)*)(\d+)((?:\s|&nbsp;)+refer(?:\s|&nbsp;)+to(?:\s|&nbsp;)+the(?:\s|&nbsp;)+following)/gi;
+  const positions = new Set(items.map((q) => q.position));
+  const firstAt = new Map();
+  for (const q of items) {
+    heading.lastIndex = 0;
+    let match = heading.exec(q.stemHtml);
+    while (match) {
+      const key = match[2] + "-" + match[4];
+      if (!firstAt.has(key)) firstAt.set(key, q.position);
+      match = heading.exec(q.stemHtml);
+    }
+  }
+  const out = new Map();
+  for (const q of items) {
+    heading.lastIndex = 0;
+    const rewritten = q.stemHtml.replace(heading, (whole, lead, a, join, b, tail) => {
+      const from = Number(a);
+      const to = Number(b);
+      if (to <= from) return whole;
+      const first = firstAt.get(from + "-" + to);
+      if (first === undefined) return whole;
+      const offset = first - from;
+      if (offset === 0) return whole;
+      if (!positions.has(from + offset) || !positions.has(to + offset)) return whole;
+      // Rebuilt from the captured parts rather than patched with a string
+      // replace, which on "Questions 5 and 6" would have to guess which "5" it
+      // meant.
+      return lead + String(from + offset) + join + String(to + offset) + tail;
+    });
+    if (rewritten !== q.stemHtml) out.set(q.id, rewritten);
+  }
+  return out;
+}
+
 type PerQuestionState = {
   selectedChoice: string | null;
   // "Checked, judged, and now revealed". The `solved` flag is derived from it,
@@ -81,6 +182,11 @@ type PerQuestionState = {
   // Per question, not per screen: an entire group is on display at once here,
   // so a failure has to point at the question it belongs to.
   saveFailed: boolean;
+  // Check has been pressed on a grid-in and the server has not answered yet.
+  // Nothing else on this screen waits on the network to respond to a tap -
+  // multiple choice is judged locally - so this is the only control that had
+  // no way to acknowledge being pressed.
+  checking: boolean;
   // EVERY option this student has tried and got wrong on this question, not
   // just the latest. Crossing wrong answers off IS the work of a
   // multiple-choice question, and erasing the last one the moment they picked
@@ -264,6 +370,7 @@ export function PastPaperRunner({
         serverCorrect: a?.isCorrect ?? null,
         checked: solvedBefore,
         saveFailed: false,
+        checking: false,
         wrongChoices: missedBefore ? [a!.selectedChoice as string] : [],
         gaveUp: false,
       };
@@ -307,6 +414,25 @@ export function PastPaperRunner({
   // twice - with the id alone the second press would not change the prop and
   // the panel would have nothing to react to.
   const [noteFocus, setNoteFocus] = useState<{ id: string; nonce: number } | null>(null);
+  // WHEN A MARK OR A NOTE DOES NOT REACH THE SERVER, SAY SO.
+  //
+  // Every annotation write on this screen was fired as `void handler(...)` and
+  // every handler awaited a server action that throws on any Supabase error.
+  // There is no unhandledrejection listener anywhere in src/, so a failure on
+  // Uzbek mobile data went nowhere at all: nothing appeared, nothing was said,
+  // and the student tapped again. A failed ANSWER already tells them ("That
+  // answer did not save"); their own notes were the one thing that could
+  // vanish in silence.
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  // The counter behind a pending mark's client-side id. A ref, not state:
+  // bumping it must not re-render, and react-hooks/purity rejects Date.now()
+  // reachable from render for the same reason noteFocusNonceRef exists.
+  const pendingIdRef = useRef(0);
+  // Pending marks the student took away again before the server answered. The
+  // reconcile below reads it so a highlight they deleted does not come back,
+  // and so the row that was nevertheless created gets deleted rather than
+  // reappearing on the next visit.
+  const removedPendingRef = useRef<Set<string>>(new Set());
   // A plain incrementing counter rather than Date.now(): react-hooks/purity
   // flags Date.now() as an impure call reachable from render.
   const noteFocusNonceRef = useRef(0);
@@ -414,21 +540,90 @@ export function PastPaperRunner({
     // for a stem mark it is that stem's own question.
     const savedFor = ownerQuestionId;
     const groupKey = anchorId;
-    // The server returns the row it actually stored, including its id, so the
-    // mark that appears is the mark that persisted. An optimistic insert would
-    // have to invent an id and could show a highlight that never saved.
-    const created = await savePastPaperHighlight({
-      questionId: savedFor,
+    // PAINT FIRST. THE SERVER STILL DECIDES; IT JUST DOES NOT DECIDE ALONE.
+    //
+    // This used to await the insert before touching state, and the comment
+    // that stood here defended it: "the server returns the row it actually
+    // stored... an optimistic insert would have to invent an id and could show
+    // a highlight that never saved." The first half is still true and is why
+    // the pending row is REPLACED below rather than merged. The second half
+    // was the whole defect. applyColour calls onSave and then dismiss(), and
+    // dismiss() does removeAllRanges() - so between the tap and the server's
+    // reply the student's selection is gone, the toolbar is gone, and nothing
+    // has been drawn. On a queued server action over slow mobile data that is
+    // one to several seconds of a pen that did nothing, and if the request
+    // dropped, for ever. It is also the one annotation path that behaved this
+    // way: restyle, note and delete have always painted locally first.
+    //
+    // So the mark is drawn immediately under a client-side id, the write goes
+    // out in the same breath (CLAUDE.md rule 5 - nothing here is deferred or
+    // debounced), and one of two things then happens: the stored row replaces
+    // the pending one, or the pending one is taken back off the screen and the
+    // student is told. What can no longer happen is nothing.
+    pendingIdRef.current += 1;
+    const pendingId = `${PENDING_PREFIX}${pendingIdRef.current}`;
+    // The marks this one is about to swallow, kept so a failed save can put
+    // them back. Painting optimistically means the merge happens on screen
+    // before the server has agreed to it, and dropping only the pending mark
+    // on failure would leave the student's earlier highlights gone from the
+    // screen while they are still on the server.
+    const swallowed = (groupRows?.[savedFor] ?? []).filter((a) =>
+      request.replaceIds.includes(a.id)
+    );
+    const optimistic: Annotation = {
+      id: pendingId,
       target,
       startOffset: request.startOffset,
       endOffset: request.endOffset,
       quotedText: request.quotedText,
+      note: request.note,
       colour: request.colour,
       underline: request.underline,
-      note: request.note,
-      replaceIds: request.replaceIds,
+    };
+    setLoadedAnnotations((prev) => {
+      if (prev.key !== groupKey && prev.key !== "") return prev;
+      const kept = (prev.byQuestion[savedFor] ?? []).filter(
+        (a) => !request.replaceIds.includes(a.id)
+      );
+      return {
+        key: groupKey,
+        byQuestion: { ...prev.byQuestion, [savedFor]: [...kept, optimistic] },
+      };
     });
-    if (!created) return;
+
+    let created: Annotation | null = null;
+    try {
+      created = await savePastPaperHighlight({
+        questionId: savedFor,
+        target,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset,
+        quotedText: request.quotedText,
+        colour: request.colour,
+        underline: request.underline,
+        note: request.note,
+        replaceIds: request.replaceIds,
+      });
+    } catch {
+      // savePastPaperHighlight throws on any Supabase error, and a dropped
+      // server-action POST rejects too.
+      dropPendingHighlight(pendingId, savedFor, swallowed);
+      setSaveNotice("That highlight did not save - check your connection and try again.");
+      return;
+    }
+    if (!created) {
+      dropPendingHighlight(pendingId, savedFor, swallowed);
+      setSaveNotice("That highlight did not save - check your connection and try again.");
+      return;
+    }
+    const stored = created;
+    // Deleted while it was still in flight. The row exists on the server and
+    // would come back on the next visit, so it goes now.
+    if (removedPendingRef.current.has(pendingId)) {
+      removedPendingRef.current.delete(pendingId);
+      void removePastPaperAnnotation(stored.id).catch(() => {});
+      return;
+    }
     // Re-tagged with the question id on every write, so a highlight made before
     // the initial read landed is still kept rather than dropped for belonging
     // to the placeholder "" question. The filter is the local half of the
@@ -443,15 +638,38 @@ export function PastPaperRunner({
     // normally next time this question is opened.
     setLoadedAnnotations((prev) => {
       if (prev.key !== groupKey && prev.key !== "") return prev;
-      const kept = (prev.byQuestion[savedFor] ?? []).filter(
-        (a) => !request.replaceIds.includes(a.id)
-      );
+      const rows = prev.byQuestion[savedFor] ?? [];
+      // Swapped in place, so the mark does not blink and its position in the
+      // list does not change. If the pending row has gone the student removed
+      // it, and it must not be resurrected.
+      if (!rows.some((a) => a.id === pendingId)) return prev;
       return {
         key: groupKey,
-        byQuestion: { ...prev.byQuestion, [savedFor]: [...kept, created] },
+        byQuestion: {
+          ...prev.byQuestion,
+          [savedFor]: rows.map((a) => (a.id === pendingId ? stored : a)),
+        },
       };
     });
-    if (openNote) focusNote(created.id);
+    if (openNote) focusNote(stored.id);
+  }
+
+  // Takes a mark that was drawn optimistically back off the screen, and puts
+  // back the marks it had swallowed on the way in. Only ever called with an id
+  // this component invented, so there is nothing on the server to undo - and
+  // the restored rows are the ones the server still holds, because the write
+  // that would have deleted them is the write that just failed.
+  function dropPendingHighlight(pendingId: string, questionId: string, restore: Annotation[]) {
+    setLoadedAnnotations((prev) => {
+      const rows = prev.byQuestion[questionId];
+      if (!rows) return prev;
+      const without = rows.filter((a) => a.id !== pendingId);
+      const back = restore.filter((a) => !without.some((kept) => kept.id === a.id));
+      return {
+        ...prev,
+        byQuestion: { ...prev.byQuestion, [questionId]: [...without, ...back] },
+      };
+    });
   }
 
   // The three edit-in-place handlers below do not know, and do not need to
@@ -476,7 +694,15 @@ export function PastPaperRunner({
     mapLoadedRows((rows) =>
       rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a))
     );
-    await setPastPaperAnnotationStyle(annotationId, colour, underline);
+    // A mark still waiting for its row carries an id this component invented.
+    // The colour it is now wearing is already in the request that is in
+    // flight, so there is nothing to send and nothing lost by not sending it.
+    if (isPendingAnnotationId(annotationId)) return;
+    try {
+      await setPastPaperAnnotationStyle(annotationId, colour, underline);
+    } catch {
+      setSaveNotice("That change to your highlight did not save - check your connection.");
+    }
   }
 
   async function handleSaveNote(annotationId: string, note: string) {
@@ -484,12 +710,27 @@ export function PastPaperRunner({
     mapLoadedRows((rows) =>
       rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a))
     );
-    await setPastPaperAnnotationNote(annotationId, trimmed);
+    if (isPendingAnnotationId(annotationId)) return;
+    try {
+      await setPastPaperAnnotationNote(annotationId, trimmed);
+    } catch {
+      setSaveNotice("That note did not save - check your connection and write it again.");
+    }
   }
 
   async function handleRemoveAnnotation(annotationId: string) {
     mapLoadedRows((rows) => rows.filter((a) => a.id !== annotationId));
-    await removePastPaperAnnotation(annotationId);
+    if (isPendingAnnotationId(annotationId)) {
+      // Its insert is still in flight. handleSaveHighlight reads this and
+      // deletes the row the server is about to hand back.
+      removedPendingRef.current.add(annotationId);
+      return;
+    }
+    try {
+      await removePastPaperAnnotation(annotationId);
+    } catch {
+      setSaveNotice("That highlight was not removed - check your connection and try again.");
+    }
   }
 
   // Fullscreen is requested on the runner itself, not on <html>: both hide the
@@ -638,7 +879,7 @@ export function PastPaperRunner({
 
   async function handleCheck(id: string) {
     const st = states[id];
-    if (st?.checked) return;
+    if (st?.checked || st?.checking) return;
     const q = questions.find((item) => item.id === id);
     if (!q) return;
     if (q.choices) {
@@ -688,7 +929,17 @@ export function PastPaperRunner({
     } else {
       const draft = sprDrafts[id] ?? "";
       if (!draft.trim()) return;
-      updateState(id, { saveFailed: false });
+      // THE PRESS IS ANSWERED NOW; THE ANSWER IS ANSWERED WHEN IT IS ANSWERED.
+      //
+      // The only pre-await write here used to be `saveFailed: false`, which
+      // paints nothing at all unless the red alert happened to be showing - so
+      // every visible consequence of pressing Check (lock the box, print the
+      // verdict, open the explanation) sat behind a server action queued
+      // behind every other action in flight, usually including this same
+      // question's own blur flush. Two chained round trips on slow mobile
+      // data, and the button did not so much as dim. `checking` is what the
+      // Check button reads to say it heard.
+      updateState(id, { saveFailed: false, checking: true });
       let isCorrect: boolean;
       try {
         // revealed: pressing Check IS the student asking to be told.
@@ -697,11 +948,17 @@ export function PastPaperRunner({
         // Worse than the multiple-choice path before this: the throw escaped
         // an uncaught await, so `checked` was never set and pressing Check did
         // nothing at all, for ever, with nothing on screen to explain it.
-        updateState(id, { saveFailed: true });
+        updateState(id, { saveFailed: true, checking: false });
         return;
       }
       if (isCorrect) {
-        updateState(id, { selectedChoice: draft, isCorrect, serverCorrect: isCorrect, checked: true });
+        updateState(id, {
+          selectedChoice: draft,
+          isCorrect,
+          serverCorrect: isCorrect,
+          checked: true,
+          checking: false,
+        });
       } else {
         // A grid-in has no options to strike, so the miss is recorded and the
         // box stays open for another value.
@@ -709,6 +966,7 @@ export function PastPaperRunner({
         updateState(id, {
           isCorrect,
           serverCorrect: isCorrect,
+          checking: false,
           wrongChoices: already.includes(draft) ? already : [...already, draft],
         });
       }
@@ -797,6 +1055,13 @@ export function PastPaperRunner({
     const st = states[questionId];
     // `checked` means solved or shown - handleCheck already wrote it.
     if (st?.checked) return;
+    // AND STAND DOWN WHILE A CHECK IS RUNNING. saveAnswer's dedupe key is
+    // `${value}::${revealed}`, deliberately, so a flush of the same value with
+    // revealed:false is a SECOND write - and queued behind Check's
+    // revealed:true one it lands last and un-reveals the attempt on the
+    // server, so the question resumes with the explanation shut on a student
+    // who had asked for it.
+    if (st?.checking) return;
     const draft = (sprDrafts[questionId] ?? "").trim();
     if (!draft) return;
     // Already the stored answer; nothing to write.
@@ -930,9 +1195,52 @@ export function PastPaperRunner({
   // inventing categories that do not exist in the source.
   const rawScore = questions.filter((q) => states[q.id]?.serverCorrect === true).length;
 
+  // Does this chain of passages actually cover the printed test? See
+  // PRINTED_UNITS. Only the last passage asks - everywhere else the foot says
+  // CONTINUE, which is true either way.
+  const chainCoversTest = sectionTotal >= PRINTED_UNITS[subject];
+  // Math never reaches the shortfall sentence - its printed unit count is 1 -
+  // so this only ever names one of the two reading tests.
+  const printedTestName = subject === "writing" ? "Writing and Language" : "Reading";
+
   // A group with a passage gets the two panes; a math group has nothing to
   // put beside its questions and stays one column.
   const isSplit = Boolean(group.passage);
+
+  // Computed over the WHOLE section rather than the group on screen: the
+  // heading and the questions that share its information block are always in
+  // one section, and a math section is one group anyway. Empty for every
+  // Reading and Writing section, and for 2017-01 math.
+  const stemOverrides = useMemo(() => renumberSharedHeadings(questions), [questions]);
+
+  // THE SLOTS ARE BUILT ONCE PER ANSWER, NOT ONCE PER CHARACTER.
+  //
+  // This was inline in the JSX, so every render allocated a fresh array of up
+  // to 58 objects carrying two fresh Sets each - 116 Sets per keystroke on a
+  // math section, since the grid-in draft lives in this component's state.
+  // sprDrafts is deliberately not a dependency: the draft reaches the input
+  // through sprValueFor, which is where it belongs.
+  const slots = useMemo(
+    () =>
+      group.questions.map((q) => ({
+        id: q.id,
+        position: q.position,
+        choices: q.choices,
+        correctAnswer: q.correctAnswer,
+        rationaleHtml: q.rationaleHtml,
+        stemHtml: stemOverrides.get(q.id) ?? q.stemHtml,
+        selectedChoice: states[q.id]?.selectedChoice ?? null,
+        isCorrect: states[q.id]?.isCorrect ?? null,
+        checked: states[q.id]?.checked ?? false,
+        checking: states[q.id]?.checking ?? false,
+        saveFailed: states[q.id]?.saveFailed ?? false,
+        wrongChoices: new Set(states[q.id]?.wrongChoices ?? []),
+        gaveUp: states[q.id]?.gaveUp ?? false,
+        solved: states[q.id]?.isCorrect === true,
+        eliminated: new Set(eliminatedMap[q.id] ?? []),
+      })),
+    [group, states, eliminatedMap, stemOverrides]
+  );
 
   return (
     // max-w-2xl (672px) was strangling the split reading layout. QuestionBody
@@ -1036,9 +1344,21 @@ export function PastPaperRunner({
           runner still carries it whole and inside the fullscreen surface - but
           a rule down its left edge says "notice" as clearly as a filled box
           did, in a third of the height. It wraps below the title on a phone. */}
-      <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
-        <h1 className="font-heading shrink-0 text-base text-text sm:text-lg">{sectionLabel}</h1>
-        <p className="min-w-0 flex-1 border-l-2 border-yellow/60 pl-2.5 text-xs leading-5 text-text-2">
+      {/* ONE BAND FROM md UP, TWO LINES ON A PHONE - AND IT HAD TO BE MEASURED.
+          "It wraps below the title on a phone" was the intention above and it
+          was never true. `flex-wrap` cannot wrap an item whose flex base size
+          is 0, and `flex-1 min-w-0` gives the disclosure exactly that, so per
+          the flex line-breaking algorithm it ALWAYS fit on line one while
+          `shrink-0` held the title at its full width. Measured at 375x667
+          against the live production stylesheet with the real Unbounded face:
+          the title took 285.5px of the 343px row, the disclosure got 41.7px
+          and grew to 440px TALL, its words spilling past the right edge
+          (clientWidth 40, scrollWidth 59), and the band came out at 444px of a
+          667px screen - before the paper had started.
+          Stacked, the same band measures 90px and nothing is clipped. */}
+      <div className="mt-3 flex flex-col gap-1.5 md:flex-row md:items-baseline md:gap-x-4">
+        <h1 className="font-heading min-w-0 text-base text-text sm:text-lg">{sectionLabel}</h1>
+        <p className="min-w-0 border-l-2 border-yellow/60 pl-2.5 text-xs leading-5 text-text-2 md:flex-1">
           Paper SAT, 2017–2020 format. Useful for content practice. The section
           timing and passage length differ from the digital exam you&apos;ll sit.
         </p>
@@ -1118,7 +1438,24 @@ export function PastPaperRunner({
         //
         // So in paper mode the card simply takes the space that is left, which
         // is the whole viewport minus this screen's own header.
-        className={`mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2px] border border-divider bg-surface ${
+        //
+        // AND BELOW md THE CARD IS NOT A FLEX CHILD AT ALL.
+        //
+        // `min-h-0 flex-1 overflow-hidden` was unconditional - only the md:
+        // variants branched - so at every width the card was the one sibling
+        // in a `fixed inset-0` column that could absorb a height deficit, and
+        // it absorbed all of it. Measured at 375x667 on the real stylesheet:
+        // band 444px, top row 44px, STOP 113px, nav 56px, and the card came
+        // out at 1.6px with its passage scroller at 0px. The page could not be
+        // scrolled to reach the paper because there was no paper to reach.
+        // Seven of ten real (paper x subject) pages measured a 0px scroller.
+        //
+        // The comment further up already said what a phone should do: "below
+        // md it stays unbounded on purpose... the two panes are one continuous
+        // scroll". That is now what the classes do. The card takes its content
+        // height, the surface's own overflow-y-auto scrolls it, and from md up
+        // every bound comes back exactly as it was.
+        className={`mt-4 flex flex-col rounded-[2px] border border-divider bg-surface md:overflow-hidden ${
           focus.active ? "md:min-h-0 md:flex-1" : "md:h-[calc(100dvh-13rem)] md:min-h-[30rem] md:flex-none"
         }`}
       >
@@ -1132,22 +1469,7 @@ export function PastPaperRunner({
           // than one, so it needs more room than the old 62/38 gave it.
           // Draggable from 25% to 75% either way.
           defaultSplitPercent={55}
-          questions={group.questions.map((q) => ({
-            id: q.id,
-            position: q.position,
-            choices: q.choices,
-            correctAnswer: q.correctAnswer,
-            rationaleHtml: q.rationaleHtml,
-            stemHtml: q.stemHtml,
-            selectedChoice: states[q.id]?.selectedChoice ?? null,
-            isCorrect: states[q.id]?.isCorrect ?? null,
-            checked: states[q.id]?.checked ?? false,
-            saveFailed: states[q.id]?.saveFailed ?? false,
-            wrongChoices: new Set(states[q.id]?.wrongChoices ?? []),
-            gaveUp: states[q.id]?.gaveUp ?? false,
-            solved: states[q.id]?.isCorrect === true,
-            eliminated: new Set(eliminatedMap[q.id] ?? []),
-          }))}
+          questions={slots}
           onPick={handlePick}
           onToggleEliminate={toggleEliminate}
           onCheck={handleCheck}
@@ -1195,7 +1517,10 @@ export function PastPaperRunner({
             return (
               <AnnotatableHtml
                 key={`${id}-stem`}
-                html={q.stemHtml}
+                // The SAME text the slot above carries, so the stem a student
+                // reads and the stem parseRationale quotes back at them can
+                // never disagree about which questions the heading names.
+                html={stemOverrides.get(id) ?? q.stemHtml}
                 className="prose-question"
                 annotations={stemAnnotationsByQuestion[id] ?? NO_ANNOTATIONS}
                 onSave={(request, openNote) =>
@@ -1249,13 +1574,22 @@ export function PastPaperRunner({
           printed rule work. The words are the SAT's standard end-of-section
           instruction, which is what makes the boundary unmistakable. */}
       {sectionPosition === sectionTotal ? (
-        <div className="mt-4 border-t border-divider pt-4 text-center">
-          <p className="font-heading text-lg tracking-[0.2em] text-text">STOP</p>
-          <p className="mx-auto mt-2 max-w-md text-sm text-text-2">
-            If you finish before time is called, you may check your work on this section only.
-            Do not turn to any other section.
+        chainCoversTest ? (
+          <div className="mt-4 border-t border-divider pt-4 text-center">
+            <p className="font-heading text-lg tracking-[0.2em] text-text">STOP</p>
+            <p className="mx-auto mt-2 max-w-md text-sm text-text-2">
+              If you finish before time is called, you may check your work on this section only.
+              Do not turn to any other section.
+            </p>
+          </div>
+        ) : (
+          <p className="mx-auto mt-4 max-w-md border-t border-divider pt-4 text-center text-sm leading-6 text-text-2">
+            The printed {printedTestName} Test has {PRINTED_UNITS[subject]} passages and this
+            sitting has {sectionTotal} — the rest
+            could not be read from the source paper. This is where the transcription ends, not
+            where the test does.
           </p>
-        </div>
+        )
       ) : (
         <div className="mt-3 flex justify-end border-t border-divider pt-3">
           <span className="font-heading text-xs tracking-[0.18em] text-text-3 uppercase">
@@ -1475,6 +1809,29 @@ export function PastPaperRunner({
           would simply not be painted. Both the header's flag and the overflow
           menu's "Report a problem" row open this one modal, exactly as on the
           question bank screen. */}
+      {/* THE ONE THING ON THIS SCREEN THAT HAS TO FIND THE STUDENT WHEREVER
+          THEY ARE. Below md the paper is one long scroll, so an alert in the
+          flow would be announced at the top of a 7,000px page while the
+          student is reading line 40. `fixed` inside a surface that is itself
+          `fixed inset-0` puts it against the viewport. It stays until it is
+          dismissed - a highlight that did not save is worth one tap to
+          acknowledge, and it must not race a student who is mid-sentence. */}
+      {saveNotice && (
+        <div
+          role="alert"
+          className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-[2px] border border-red/40 bg-surface px-4 py-3"
+        >
+          <p className="min-w-0 flex-1 text-sm text-red">{saveNotice}</p>
+          <button
+            type="button"
+            onClick={() => setSaveNotice(null)}
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider px-3 text-xs font-medium text-text-2 hover:text-text"
+          >
+            Close
+          </button>
+        </div>
+      )}
+
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
     </div>
   );

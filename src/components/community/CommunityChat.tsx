@@ -436,13 +436,28 @@ export function CommunityChat({
     }
   }
 
+  // The same split sendMessage above already makes, now on the two moderation
+  // controls. A refusal - "You do not have permission to do that." from
+  // requireRole, "Only students can be blocked from Community." - comes back as
+  // a VALUE and is shown as written. The catch is kept for the other, genuinely
+  // different failure: the request never left the phone, so nothing was even
+  // asked. `err.message` was never a third option; in a production build it is
+  // "Failed to fetch" or a minified React error code.
+  const MODERATION_NETWORK = "Could not reach the server. Nothing was changed.";
+
   async function handleDelete(id: string) {
     if (!window.confirm("Delete this message for everyone?")) return;
     try {
-      await deleteMessage(id);
+      const result = await deleteMessage(id);
+      if (!result.ok) {
+        setErrorMsg(
+          result.message || "Could not delete that message. Try again, and if it happens twice tell your developer."
+        );
+        return;
+      }
       router.refresh();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not delete that message.");
+    } catch {
+      setErrorMsg(MODERATION_NETWORK);
     }
   }
 
@@ -451,10 +466,16 @@ export function CommunityChat({
     if (reason === null) return; // cancelled
     setBlockActionId(userId);
     try {
-      await blockUser(userId, reason);
+      const result = await blockUser(userId, reason);
+      if (!result.ok) {
+        setErrorMsg(
+          result.message || "Could not block that student. Try again, and if it happens twice tell your developer."
+        );
+        return;
+      }
       router.refresh();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not block that student.");
+    } catch {
+      setErrorMsg(MODERATION_NETWORK);
     } finally {
       setBlockActionId(null);
     }

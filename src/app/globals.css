@@ -476,6 +476,36 @@ html {
 .prose-question p {
   margin-bottom: 0.75em;
 }
+/* ...but not after the LAST one, where there is nothing to separate from.
+   0.75em at the 18px above is 13.5px, and it was landing at the bottom of
+   every block this class renders. 9,828 of the bank's 9,916 answer choices are
+   <p>-wrapped (9,767 are a single <p> around the whole option), and the choice
+   text is a flex item of the option button - so the margin is counted into the
+   row's height rather than collapsing out of it. Four choices = 54px, plus
+   13.5px under the stem: 67.5px of a 667px phone, on every question in the
+   product. Measured on the deploy, an option row went 112.8px -> 99.3px.
+
+   Exactly the mechanism the `li > p` rule below already patches ("every bullet
+   gained a blank line under it"), one level up. This is the renderer, not the
+   data - CLAUDE.md rule 8; the question HTML is correct.
+
+   `> *:last-child`, not `:last-child`, so it reaches only the block's own last
+   child: a <p> nested inside an <li> or a <td> is still that element's
+   business, which is why the li carve-out below stays load-bearing.
+
+   Specificity (0,2,0) beats the (0,1,1) of `p`, `ul, ol`, `figure` and
+   `table`, so it wins on a trailing list or figure too without depending on
+   source order. margin-bottom ONLY, never the shorthand: a trailing <table> is
+   centred by `margin: 1rem auto` and writing `margin: 0` here would drag it
+   back to the left edge.
+
+   Nothing loses a gap it needed. Every block that follows a .prose-question
+   block owns its own spacing - the choice list is mt-5, the paper stem mt-4,
+   the explanation's steps gap-5 and its per-option cards p-3, the passage pane
+   py-6 - so this removes dead space at the bottom of a box and nothing else. */
+.prose-question > *:last-child {
+  margin-bottom: 0;
+}
 /* LISTS INSIDE QUESTION HTML, which had no styling at all until now.
    429 questions in the bank carry a <ul> or an <ol>. Tailwind's Preflight
    (node_modules/tailwindcss/preflight.css) sets `ol, ul, menu { list-style:

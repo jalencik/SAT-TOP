@@ -1071,21 +1071,24 @@ function stripHtmlPreview(html: string, maxLen = 140): string {
 // re-pick had erased from the list.
 type AttemptListKind = "saved" | "mistakes";
 
-async function getAttemptQuestionList(
-  userId: string,
-  kind: AttemptListKind
-): Promise<QuestionListItem[]> {
+type AttemptRow = { question_id: string; updated_at: string; wrong_count: number };
+
+// WHICH OF THIS STUDENT'S ATTEMPTS BELONG TO THE LIST - the only copy.
+//
+// Two callers below need the same answer and must never disagree about it:
+// getAttemptQuestionList, which the Saved and Mistakes SCREENS render, and
+// getAttemptQuestionIds, which /app/practice turns into a sitting. A second
+// copy of "which questions count as mistakes" is exactly the drift that would
+// show a student one list and then practise a different one, so the predicate,
+// the paging and the ordering all live here and nowhere else.
+async function fetchAttemptRows(userId: string, kind: AttemptListKind): Promise<AttemptRow[]> {
   const supabase = createServerSupabaseClient();
   // Paged: a student working through a 3,287-question bank at 60% accuracy has
   // well over 1,000 incorrect attempts, and an unbounded select would silently
   // return only the first 1,000 - the Mistakes list would quietly stop showing
   // the rest with no error anywhere. This is the same truncation that already
   // shipped once on the dashboard.
-  const attempts = await fetchAllRows<{
-    question_id: string;
-    updated_at: string;
-    wrong_count: number;
-  }>((from, to) => {
+  return fetchAllRows<AttemptRow>((from, to) => {
     const mine = supabase
       .from("question_attempts")
       .select("question_id, updated_at, wrong_count")
@@ -1106,6 +1109,17 @@ async function getAttemptQuestionList(
       .order("question_id")
       .range(from, to);
   });
+}
+
+// THE WIDE SIBLING: everything the Saved and Mistakes screens draw in a row -
+// the preview, the domain, the skill, the difficulty chip. It pays for a
+// second read of the bank because it renders what that read returns.
+async function getAttemptQuestionList(
+  userId: string,
+  kind: AttemptListKind
+): Promise<QuestionListItem[]> {
+  const supabase = createServerSupabaseClient();
+  const attempts = await fetchAttemptRows(userId, kind);
   const ids = attempts.map((a) => a.question_id);
   if (ids.length === 0) return [];
   const wrongById = new Map(attempts.map((a) => [a.question_id, a.wrong_count]));
@@ -1139,6 +1153,27 @@ async function getAttemptQuestionList(
     }));
 }
 
+// THE NARROW SIBLING: the same rows, decided by the same predicate, minus the
+// second read entirely.
+//
+// /app/practice loaded the wide one and then used nothing but `.id`. That read
+// asks Postgres for stem_html, which averages 2,565 bytes across the real bank
+// and reaches 108,015 on its worst row, so a student tapping "Practice them
+// all (183)" waited on the server detoasting and JSON-shipping hundreds of KB
+// it discarded on the next line - and the harder they had worked, the longer
+// they waited.
+//
+// Dropping the lookup is safe rather than merely cheaper: question_attempts
+// .question_id is `references public.questions(id)` with no ON DELETE clause
+// (supabase/migrations/20260806002000_create_question_attempts_table.sql), so
+// Postgres refuses to delete a question any attempt points at. An id from this
+// list always resolves; the wide sibling's `.filter(q => q != null)` is
+// defending against a row the schema cannot produce.
+async function getAttemptQuestionIds(userId: string, kind: AttemptListKind): Promise<string[]> {
+  const attempts = await fetchAttemptRows(userId, kind);
+  return attempts.map((a) => a.question_id);
+}
+
 export async function getSavedQuestions(): Promise<QuestionListItem[]> {
   const userId = await getCurrentUserId();
   return getAttemptQuestionList(userId, "saved");
@@ -1147,6 +1182,19 @@ export async function getSavedQuestions(): Promise<QuestionListItem[]> {
 export async function getMistakeQuestions(): Promise<QuestionListItem[]> {
   const userId = await getCurrentUserId();
   return getAttemptQuestionList(userId, "mistakes");
+}
+
+// The ids-only pair, for callers that build a sitting rather than a screen.
+// No argument, so - like the two above - this endpoint can only ever return
+// the signed-in student's own rows (CLAUDE.md non-negotiable #3).
+export async function getSavedQuestionIds(): Promise<string[]> {
+  const userId = await getCurrentUserId();
+  return getAttemptQuestionIds(userId, "saved");
+}
+
+export async function getMistakeQuestionIds(): Promise<string[]> {
+  const userId = await getCurrentUserId();
+  return getAttemptQuestionIds(userId, "mistakes");
 }
 
 // Community stat: % of students who currently have each choice selected.

@@ -20,6 +20,29 @@ export type DomainBreakdown = Record<string, { correct: number; total: number }>
 
 export type CheckpointEntry = { questionId: string; correct: boolean };
 
+// THE CEILING ON A WRITE ANY SIGNED-IN STUDENT CAN POST.
+//
+// recordCheckpoint is a server action, so its id ships in the practice bundle
+// and anything the screen can call a student can call in a loop. Every other
+// student-triggerable write in this codebase claims a slot first -
+// bug-reports.ts, support.ts, community.ts, client-errors.ts - and this one did
+// not.
+//
+// The numbers are far above real work and cannot fire during honest use. One
+// checkpoint is one FINISHED batch of practice questions: twenty of those in a
+// minute is not something a person can do, and five hundred in a day is around
+// ten times the busiest day of practice anyone has had on this platform.
+const CHECKPOINT_WINDOW_SECS = 60;
+const MAX_CHECKPOINTS_PER_MINUTE = 20;
+const MAX_CHECKPOINTS_PER_DAY = 500;
+
+// What the server was able to make of a run. "unknown-session" and
+// "unreadable" are deliberately different answers - see entriesFromSession.
+type SessionAccount =
+  | { kind: "entries"; entries: CheckpointEntry[] }
+  | { kind: "unknown-session" }
+  | { kind: "unreadable" };
+
 // Writes one checkpoint row. Domain is looked up server-side from the
 // questions table rather than trusted from the caller - QuestionScreen
 // already only holds questionId/correct per answer (SessionResult), so this
@@ -33,11 +56,16 @@ export type CheckpointEntry = { questionId: string; correct: boolean };
 //
 // Returns whether this run now HAS a checkpoint - true whether the row was
 // inserted here, updated here, or written a moment earlier by another tab that
-// won the race. False only for an empty batch (a student can reach the last
-// question of a batch having answered nothing, e.g. by paging through without
-// checking any of them; the table's own questions_answered > 0 check would
-// reject that insert anyway). The caller uses this to decide whether to offer
-// a "saved" link, so an empty batch is never claimed as saved.
+// won the race. The caller uses this to decide whether to offer a "saved"
+// link, so nothing is ever claimed as saved that was not.
+//
+// It is false for an empty batch (a student can reach the last question of a
+// batch having answered nothing, e.g. by paging through without checking any
+// of them; the table's own questions_answered > 0 check would reject that
+// insert anyway), and false for the three refusals added below: no session id,
+// a session the server cannot attribute to this student, and a rate-limit
+// claim that was refused or could not be read. All four are the same promise
+// kept - no row was written, so none is claimed.
 // What the SERVER knows this run answered, which is the only trustworthy
 // account of it.
 //
@@ -51,24 +79,32 @@ export type CheckpointEntry = { questionId: string; correct: boolean };
 // question of it.
 //
 // Scoped to the run's own started_at so a question answered in an EARLIER
-// session is not swept into this batch. Returns null when the session row
-// cannot be read, and the caller then falls back to the client's array rather
-// than recording nothing at all.
+// session is not swept into this batch.
+//
+// THREE ANSWERS, NOT TWO. This used to return null both for "the read failed"
+// and for "this student has no such session", and the caller treated the two
+// identically: fall back to the numbers the browser sent. That made ANY random
+// UUID a way to have ANY numbers recorded, because a session that does not
+// exist read exactly like a session that could not be read. They are separate
+// answers now, and only the genuinely transient one still permits the fallback.
 async function entriesFromSession(
   supabase: ReturnType<typeof createServerSupabaseClient>,
   userId: string,
   sessionId: string
-): Promise<CheckpointEntry[] | null> {
+): Promise<SessionAccount> {
   const { data: session, error: sErr } = await supabase
     .from("practice_sessions")
     .select("question_ids, started_at")
     .eq("id", sessionId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (sErr || !session) return null;
+  if (sErr) return { kind: "unreadable" };
+  if (!session) return { kind: "unknown-session" };
 
   const questionIds = (session.question_ids as string[] | null) ?? [];
-  if (questionIds.length === 0) return null;
+  // A session that was handed no questions answered none, and that is a real
+  // account of the run rather than a failure to read it.
+  if (questionIds.length === 0) return { kind: "entries", entries: [] };
 
   let query = supabase
     .from("question_attempts")
@@ -80,12 +116,15 @@ async function entriesFromSession(
   if (session.started_at) query = query.gte("answered_at", session.started_at as string);
 
   const { data: attempts, error: aErr } = await query;
-  if (aErr || !attempts) return null;
+  if (aErr || !attempts) return { kind: "unreadable" };
 
-  return attempts.map((a) => ({
-    questionId: a.question_id as string,
-    correct: Boolean(a.is_correct),
-  }));
+  return {
+    kind: "entries",
+    entries: attempts.map((a) => ({
+      questionId: a.question_id as string,
+      correct: Boolean(a.is_correct),
+    })),
+  };
 }
 
 export async function recordCheckpoint(
@@ -94,12 +133,60 @@ export async function recordCheckpoint(
   entries: CheckpointEntry[]
 ): Promise<boolean> {
   const userId = await getCurrentUserId();
+
+  // NO SESSION, NO CHECKPOINT.
+  //
+  // The index that makes a run's checkpoint singular is PARTIAL - migration
+  // 20260906184000 ends "where session_id is not null" - and in Postgres every
+  // NULL is distinct, so a row with no session id conflicted with nothing and
+  // this insert could run without limit. Nothing legitimate reaches it: the one
+  // caller is QuestionScreen.handleAdvance, which sits inside `else if
+  // (session?.id)` and always passes the id, and Saved/Mistakes practice never
+  // calls this at all. The path existed only for a hand-built POST.
+  //
+  // This does not weaken CLAUDE.md #5. A student's ANSWERS are already on the
+  // server the moment they are given - question_attempts, one write per answer,
+  // and handleAdvance awaits the last one before getting here. A checkpoint is
+  // a summary derived from those rows afterwards, and the summary is what this
+  // function now declines to take on trust.
+  if (!sessionId) return false;
+
   const supabase = createServerSupabaseClient();
 
-  // Server first, browser only as a fallback. A run with a session id is the
-  // normal case; the fallback covers a checkpoint written without one.
-  const fromServer = sessionId ? await entriesFromSession(supabase, userId, sessionId) : null;
-  const resolved = fromServer && fromServer.length > 0 ? fromServer : entries;
+  // Claimed atomically, both windows in one call - see submitBugReport for why
+  // counting first and inserting afterwards is not a limit at all. Its own
+  // kind, so a refused checkpoint cannot eat the budget of a bug report or a
+  // dictionary lookup.
+  //
+  // A refusal returns false, which the summary screen already handles honestly:
+  // it stops offering the "saved" link rather than claiming a row that is not
+  // there. And because handleRestart only sets its replay flag when the write
+  // succeeded, a refused checkpoint can still be written on the next finish.
+  const { data: claimed, error: claimError } = await supabase.rpc("claim_rate_limit_slot", {
+    p_user_id: userId,
+    p_kind: "practice_checkpoint",
+    p_short_window_secs: CHECKPOINT_WINDOW_SECS,
+    p_max_in_short: MAX_CHECKPOINTS_PER_MINUTE,
+    p_day_window_secs: 24 * 60 * 60,
+    p_max_in_day: MAX_CHECKPOINTS_PER_DAY,
+  });
+  if (claimError) console.error("[performance] could not claim a checkpoint slot:", claimError);
+  if (claimError || claimed !== true) return false;
+
+  // THE SERVER'S ACCOUNT OF THE RUN, OR NOTHING.
+  //
+  // resolved used to prefer the server's list only when it was non-empty and
+  // otherwise take the caller's array - so a run the server could read
+  // perfectly well, and read as empty, was recorded from whatever the browser
+  // posted. The Performance page adds these rows up and presents the total as
+  // what the student did. Numbers a client can choose are not that.
+  //
+  // The browser's array survives for the one case it was written for and no
+  // other: a read that genuinely errored, which no caller can bring about on
+  // demand. A session this student does not own is not that case.
+  const fromServer = await entriesFromSession(supabase, userId, sessionId);
+  if (fromServer.kind === "unknown-session") return false;
+  const resolved = fromServer.kind === "unreadable" ? entries : fromServer.entries;
   if (resolved.length === 0) return false;
 
   const { data: questions, error: qErr } = await supabase
@@ -153,33 +240,31 @@ export async function recordCheckpoint(
   // (possibly remount-truncated) write happened to say. It never shrinks one:
   // a client-array fallback arriving after a good server-derived row must not
   // overwrite it with less.
-  if (sessionId) {
-    const { data: existing, error: existingError } = await supabase
-      .from("practice_checkpoints")
-      .select("id, questions_answered")
-      .eq("user_id", userId)
-      .eq("session_id", sessionId)
-      .order("created_at")
-      .limit(1)
-      .maybeSingle();
-    // A FAILED read is not "no row yet", but it must not swallow a checkpoint
-    // either: a student who finishes their first ten questions while this read
-    // has a bad moment should still get the row. So it falls through to the
-    // insert and lets the unique index be the judge - if a row for this
-    // session is already there, the insert comes back 23505 and is read below
-    // as "the row I wanted exists". Errors are only skipped here, never
-    // treated as an answer.
-    if (existing && !existingError) {
-      if (resolved.length >= (existing.questions_answered as number)) {
-        const { error: updateError } = await supabase
-          .from("practice_checkpoints")
-          .update(payload)
-          .eq("id", existing.id as string)
-          .eq("user_id", userId);
-        if (updateError) throw updateError;
-      }
-      return true;
+  const { data: existing, error: existingError } = await supabase
+    .from("practice_checkpoints")
+    .select("id, questions_answered")
+    .eq("user_id", userId)
+    .eq("session_id", sessionId)
+    .order("created_at")
+    .limit(1)
+    .maybeSingle();
+  // A FAILED read is not "no row yet", but it must not swallow a checkpoint
+  // either: a student who finishes their first ten questions while this read
+  // has a bad moment should still get the row. So it falls through to the
+  // insert and lets the unique index be the judge - if a row for this
+  // session is already there, the insert comes back 23505 and is read below
+  // as "the row I wanted exists". Errors are only skipped here, never
+  // treated as an answer.
+  if (existing && !existingError) {
+    if (resolved.length >= (existing.questions_answered as number)) {
+      const { error: updateError } = await supabase
+        .from("practice_checkpoints")
+        .update(payload)
+        .eq("id", existing.id as string)
+        .eq("user_id", userId);
+      if (updateError) throw updateError;
     }
+    return true;
   }
 
   const { error } = await supabase
@@ -190,7 +275,7 @@ export async function recordCheckpoint(
     // turns the loser's insert into a 23505. The winner wrote this same batch
     // a moment ago, so the row the student needs is there - the same reading
     // createPracticeSession gives its own 23505.
-    if (error.code === "23505" && sessionId) return true;
+    if (error.code === "23505") return true;
     throw error;
   }
   return true;

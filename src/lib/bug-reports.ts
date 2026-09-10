@@ -293,7 +293,19 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
     urgency,
     attachment_url: attachmentPath,
   });
-  if (error) return { ok: false, error: error.message };
+  // The detail goes to the server log, never to the student. This is the one
+  // screen whose whole job is telling the owner something is broken, so it is
+  // the worst screen in the app to look broken itself - and error.message here
+  // is a raw Postgres sentence, e.g. 'new row for relation "bug_reports"
+  // violates check constraint "bug_reports_urgency_check"', or "TypeError:
+  // fetch failed" when Supabase is unreachable. Same rule as
+  // src/lib/admin-result.ts: the details where they are useful, a sentence for
+  // the person reading. The wording is the one this function already uses
+  // fourteen lines above, so there is one sentence for one situation.
+  if (error) {
+    console.error("[bug-reports] could not save the report:", error);
+    return { ok: false, error: "Something went wrong sending that. Please try again in a moment." };
+  }
 
   // The report is already safely stored above. Email is a notification on top
   // of that, so a failure here is logged inside sendEmail and deliberately not

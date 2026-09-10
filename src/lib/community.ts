@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { requireRole } from "@/lib/require-role";
-import { runAdminAction, type AdminResult } from "@/lib/admin-result";
+import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { sendEmail } from "@/lib/email";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import {
@@ -304,7 +304,18 @@ export async function postMessage(body: string): Promise<PostMessageResult> {
 // gone, and the strongest version of that is the words being gone. See
 // 20260809140000_null_community_message_body_on_delete.sql, which also
 // dropped body's NOT NULL constraint so this update can succeed.
-export async function deleteMessage(messageId: string): Promise<void> {
+// Hands back a value rather than throwing, for the reason unblockUser below
+// gives and admin-result.ts's header states as measured fact: a refusal thrown
+// out of a server action is stripped in a production build, so every sentence
+// on this path - requireRole's "You do not have permission to do that." most
+// of all - reached the moderator as framework text. The guard itself has not
+// moved: it is still the first line of the Impl, which is what makes this a
+// staff-only endpoint.
+export async function deleteMessage(messageId: string): Promise<AdminResult> {
+  return runAdminAction(() => deleteMessageImpl(messageId));
+}
+
+async function deleteMessageImpl(messageId: string): Promise<void> {
   const { userId } = await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
   const { error } = await supabase
@@ -439,7 +450,11 @@ export async function getReadReceiptDetail(messageId: string): Promise<ReadRecei
 // Community-only pause, not a platform ban - the student keeps everything
 // else. Restricted to targets who are currently students so a moderation
 // click can never accidentally silence another staff member.
-export async function blockUser(targetUserId: string, reason: string): Promise<void> {
+export async function blockUser(targetUserId: string, reason: string): Promise<AdminResult> {
+  return runAdminAction(() => blockUserImpl(targetUserId, reason));
+}
+
+async function blockUserImpl(targetUserId: string, reason: string): Promise<void> {
   const { userId } = await requireRole(STAFF_ROLES);
   const supabase = createServerSupabaseClient();
 
@@ -450,7 +465,11 @@ export async function blockUser(targetUserId: string, reason: string): Promise<v
     .maybeSingle();
   if (tErr) throw tErr;
   if (!target || target.role !== "student") {
-    throw new Error("Only students can be blocked from Community.");
+    // AdminRefusal, not Error: this sentence was written to be read, and only
+    // the refusal branch of runAdminAction passes a message through unchanged.
+    // A plain Error would come back as the generic "something went wrong",
+    // which is true but says nothing about what the moderator did.
+    throw new AdminRefusal("Only students can be blocked from Community.");
   }
 
   const trimmedReason = reason.trim();
@@ -911,7 +930,12 @@ export async function deleteReportedMessage(messageId: string): Promise<Moderati
     return { ok: false, message: "That message is no longer in the room." };
   }
 
-  await deleteMessage(messageId);
+  // deleteMessage hands back a result now instead of throwing. Looked at, not
+  // discarded: an ignored failure would close the report and turn the card
+  // green over a delete that never happened, which is the exact lie the
+  // reports-resolving change further up was made to stop.
+  const deleted = await deleteMessage(messageId);
+  if (!deleted.ok) return { ok: false, message: deleted.message };
   const supabase = createServerSupabaseClient();
   await resolveReportsFor(supabase, messageId, "action_taken", userId);
   revalidatePath("/app/admin/community");
@@ -966,8 +990,19 @@ export async function blockReportedAuthor(messageId: string, reason: string): Pr
   // so if the block below were to fail the message is already gone and the
   // report is closed honestly. The other order could close a report whose
   // message is still visible - exactly the state this fixes.
-  await deleteMessage(messageId);
-  await blockUser(message.author_id as string, reason);
+  const deleted = await deleteMessage(messageId);
+  if (!deleted.ok) return { ok: false, message: deleted.message };
+  const blocked = await blockUser(message.author_id as string, reason);
+  if (!blocked.ok) {
+    // Not blocked.message. The message really is gone by now, so the generic
+    // "nothing was changed" sentence that wraps an unexpected failure would be
+    // a false statement on the one screen the owner uses to see what happened.
+    return {
+      ok: false,
+      message:
+        "The message was deleted, but that student was not blocked. Try Block again, and if it happens twice tell your developer.",
+    };
+  }
   await resolveReportsFor(supabase, messageId, "action_taken", userId);
   revalidatePath("/app/admin/community");
   revalidatePath("/app", "layout");

@@ -38,13 +38,26 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
       // pinned in tests/truth.test.ts against the code that would have to
       // exist first.
       //
-      // What the courses actually are, and no more: video lessons split into
-      // chapters (getChaptersForCourse), one quiz per COURSE - not per chapter
-      // - from src/lib/course-quiz.ts, and downloadable resources
-      // (getResourcesForCourse).
+      // Then it promised a third. "with a quiz and downloadable resources for
+      // each course" was written from the CODE - course-quiz.ts and
+      // getResourcesForCourse both exist and both render - and the code was
+      // never the question. On 2026-09-10 the two published courses held zero
+      // quiz questions and zero resources between them, so a student who read
+      // that sentence and opened a course found one video and nothing else.
+      // It is the only claim on this page a fifteen-year-old can disprove in
+      // two taps, and it sits directly under the alumni figures, which are
+      // real.
+      //
+      // So the card now says what a student is actually handed: the video,
+      // and the chapter markers on the lessons that carry them - the hedge is
+      // deliberate, because CoursePlayer only draws the list when
+      // chapters.length > 0 and one of the two courses has none. When the
+      // owner fills both tables from the admin panel the quiz and the
+      // resources can be claimed again; tests/truth.test.ts explains what has
+      // to be true first, and refuses the words until then.
       id: "courses",
       title: "Courses at your own pace",
-      body: "Video lessons split into chapters, with a quiz and downloadable resources for each course.",
+      body: "Video lessons from our own teachers, with chapter markers where a lesson has them, so you can jump to the part you need.",
       status: "live",
     },
     {

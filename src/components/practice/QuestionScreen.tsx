@@ -1681,9 +1681,44 @@ export function QuestionScreen({
                 {/* Two columns that collapse to two rows on a phone. The
                     countdown is a peer of the Math/Hard chips rather than fine
                     print beneath them - it was an 11px grey line here and the
-                    owner reported never noticing the mode was on at all. */}
+                    owner reported never noticing the mode was on at all.
+
+                    THE COLLAPSE NEEDS A REAL BASIS, AND FOR A LONG TIME IT DID
+                    NOT HAVE ONE. This column was `min-w-0 flex-1`. `flex-1` is
+                    `flex: 1 1 0%`, so its flex base size is 0, and `min-w-0`
+                    removes the automatic min-content floor that would otherwise
+                    lift its outer hypothetical main size back up - and that
+                    hypothetical size is the number flexbox uses to decide where
+                    a flex line breaks. A zero-wide item cannot push a sibling
+                    onto a second line, so `flex-wrap` had nothing to act on and
+                    the clock never left row 1. The comment above described
+                    behaviour the classes could not produce.
+
+                    What the student got instead, arithmetic off the classes:
+                    the row is viewport - 48 (QuestionBody's answer pane px-6)
+                    - 32 (this panel's px-4) - 2 (its border) = 293px at 375px
+                    and 238px at 320px, and the countdown is `shrink-0` at
+                    ~211px, so the credentials were left 293-16-211 = ~66px and
+                    238-16-211 = ~11px. Measured in a browser against the
+                    production stylesheet: 62.8px and 11.3px. Into that went a
+                    `whitespace-nowrap` "Medium" chip ~76px wide and a topic
+                    label up to 105 characters, which break-words then shattered
+                    mid-word - 12 lines at 375px, 68 at 320px, for a panel 385px
+                    and 1473px tall. The question itself was below the fold.
+
+                    `grow basis-64` (16rem = 256px) is the fix: 256 + 16 + 211 =
+                    483px, so the line breaks on any row narrower than that and
+                    the credentials take the whole 293px / 238px, with the clock
+                    on its own row under them. Deliberately NOT an `sm:` stack:
+                    at md+ a Reading & Writing question splits into two panes
+                    and this panel is ~302px wide inside the answer pane, so a
+                    viewport-keyed rule would put the same sliver back on a
+                    laptop. The break has to follow the width that actually
+                    varies. min-w-0 stays for the wrapped row, where it is what
+                    lets a long unbroken token wrap instead of overflowing.
+                    Covered by tests/question-screen-space.test.ts. */}
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 grow basis-64">
                     <QuestionChips
                       section={question.section}
                       domain={question.domain}

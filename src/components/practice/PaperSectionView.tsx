@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
 import type { PastPaperSubject } from "@/lib/past-paper-subject";
 import { parseRationale } from "@/lib/rationale-parse";
@@ -53,6 +53,39 @@ const stemIsPresent = (html: string): boolean => {
   return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim().length > 0;
 };
 
+// IS THIS STIMULUS SOMETHING A STUDENT CAN READ, OR A NOTE THE IMPORTER LEFT?
+//
+// Nine live rows - 2017-05-usa-reading-p2-012 through -020 - carry the ten
+// characters "SAME_AS_P2" as their entire stimulus, and this screen printed
+// them: one line of text, centred in the passage pane, under the heading
+// "Questions 12-20 are based on the following passage." Nine questions asking
+// what "faculties" means in line 20 sat under it with no passage and no line
+// numbers to work from.
+//
+// The rows themselves are a data repair and are being made elsewhere. This is
+// the renderer's half, and per CLAUDE.md #8 the renderer is the part that has
+// to stop presenting a placeholder as a passage - whatever the next one is
+// called.
+//
+// SO THE TEST IS A LENGTH FLOOR, NOT THE STRING. Measured over every stimulus
+// in scripts/data - 397 of them across the Reading and Writing bank - the
+// SHORTEST real passage is 2,487 characters of text, and the nine placeholders
+// are the only stimuli under 300 characters anywhere in the live table. A floor
+// of 200 sits twelve times below the smallest real passage and above every
+// placeholder, which is the margin that keeps this from ever suppressing
+// something a student was supposed to read. A figure counts as a passage even
+// with no words of its own, the same exception stemIsPresent makes.
+//
+// Deliberately a module-scope function whose types are in the signature and
+// nowhere in its body: tests/paper-mode-phone.test.ts lifts it out of this file
+// and RUNS it against the whole import bank, because a "use client" component
+// cannot be imported under --conditions=react-server.
+function passageIsReadable(html: string): boolean {
+  if (/<(?:img|math|svg|table)/i.test(html)) return true;
+  const text = html.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim();
+  return text.length >= 200;
+}
+
 export type PaperQuestionSlot = {
   id: string;
   position: number;
@@ -76,6 +109,11 @@ export type PaperQuestionSlot = {
   // Set when an answer did not reach the server. Per question, because a
   // whole passage group is on screen here at once.
   saveFailed: boolean;
+  // A grid-in whose Check has been pressed and whose verdict has not come back
+  // yet. Multiple choice is judged on the client, so only this answer type can
+  // be waiting on anything - and it was waiting with nothing on screen to say
+  // so. See the Check button below.
+  checking: boolean;
 };
 
 
@@ -116,7 +154,25 @@ export function PaperSectionView({
   headerBar?: ReactNode;
   notesPanel?: ReactNode;
 }) {
-  const hasPassage = Boolean(passageHtml);
+  // A stimulus that is not readable is NOT a passage, and the layout follows
+  // from that: an unreadable one takes the single-column branch, so the
+  // student gets the questions and an honest sentence rather than a 55%-wide
+  // pane holding an import placeholder.
+  const hasStimulus = Boolean(passageHtml);
+  const passageMissing = hasStimulus && !passageIsReadable(passageHtml!);
+  const hasPassage = hasStimulus && !passageMissing;
+  // THE DIRECTIONS ARE FORMALITY, AND ON A PHONE THEY WERE THE WHOLE SCREEN.
+  //
+  // Measured at 375x667 against the live stylesheet: this block is 261.3px of
+  // a 667px screen, 168px of which is the directions paragraph alone. The
+  // owner asked for "these kind of formality things" and they stay - but below
+  // md the paragraph opens on a tap instead of standing between the student
+  // and the first word of the passage every time they open a section.
+  //
+  // Collapsed by default below md and ALWAYS open from md up, which is why the
+  // open state only has to hide, never show: `hidden md:block`. A `<details>`
+  // could not do that - its openness cannot vary by viewport without script.
+  const [directionsOpen, setDirectionsOpen] = useState(false);
   // THE SPLIT IS FIXED. It used to be a draggable separator.
   //
   // The owner's instruction: "that line in the middle should not be
@@ -312,12 +368,28 @@ export function PaperSectionView({
                 className="min-h-11 w-40 rounded-[2px] border border-input-border bg-surface px-3 text-text disabled:opacity-60"
               />
               {!q.checked && (
+                // THE PRESS IS ACKNOWLEDGED IN THE SAME FRAME; THE VERDICT IS
+                // NOT, AND MUST NOT BE.
+                //
+                // A grid-in is the one control on this screen that cannot be
+                // judged on the client - there is no option list to compare
+                // against, so handleCheck awaits the server. That await is a
+                // Next server action, queued behind every other in-flight
+                // action, and on this screen a blur flush is usually already
+                // in front of it: two round trips on Uzbek mobile data with
+                // nothing happening on screen. The button sat there, pressable
+                // again, looking dead. Multiple choice next to it is instant.
+                //
+                // So the button reports itself immediately and stops taking
+                // presses; the answer is still what the server says it is.
                 <button
                   type="button"
                   onClick={() => onCheck(q.id)}
-                  className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
+                  disabled={q.checking}
+                  aria-busy={q.checking}
+                  className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
                 >
-                  Check
+                  {q.checking ? "Checking…" : "Check"}
                 </button>
               )}
             </div>
@@ -355,12 +427,31 @@ export function PaperSectionView({
 
   // NO PASSAGE (every math section): one column, nothing to put beside it.
   // The printed math section is exactly this - a numbered list you scroll.
+  //
+  // BELOW md NOTHING HERE SETS A HEIGHT OR A SCROLLER. That is not a
+  // simplification, it is the fix: `min-h-0 flex-1 overflow-y-auto` at every
+  // width made this a bounded scroller inside a card that was itself a
+  // squeezable flex child of a `fixed inset-0` column, and on a 375x667 phone
+  // the card measured 1.6px and this scroller 0px. From md up the bounded
+  // panes come back, which is what keeps the passage still while the question
+  // column moves.
   if (!hasPassage) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-col md:min-h-0 md:flex-1">
         {headerBar}
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="p-4 sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
           <div className="mx-auto w-full max-w-2xl">
+            {passageMissing && (
+              // SAID PLAINLY, IN THE WORDS THE ABSENT-QUESTION NOTICE ALREADY
+              // USES. The alternative shipped for weeks: the pane printed the
+              // database's own placeholder as though it were the reading.
+              <p className="mb-5 border-l-2 border-divider pl-2.5 text-sm leading-6 text-text-2">
+                {questionRange
+                  ? `Questions ${questionRange} are based on a passage that could not be read from the source paper, so it is not shown here.`
+                  : "These questions are based on a passage that could not be read from the source paper, so it is not shown here."}{" "}
+                Anything they quote from it — a line number, a phrase — is not on this screen.
+              </p>
+            )}
             {notesPanel}
             {questionColumn}
           </div>
@@ -370,14 +461,24 @@ export function PaperSectionView({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex flex-col md:min-h-0 md:flex-1">
       {headerBar}
       {/* Below md the two panes become one continuous scroll, passage first.
           A 375px phone cannot show two columns of prose, and splitting the
           viewport in half vertically would leave the student reading a
           passage through a letterbox. One scroll is also how the paper reads
-          in the hand. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+          in the hand.
+
+          THAT SENTENCE WAS TRUE OF THE COMMENT AND FALSE OF THE CLASSES. This
+          row was `min-h-0 flex-1 overflow-y-auto` at EVERY width, so below md
+          it was a bounded scroller inside a card that was itself squeezable -
+          and measured at 375x667 with the real production stylesheet, the
+          scroller came out at 0px on the majority of the paper bank. Now the
+          vertical sizing is md-only and below md this is ordinary block flow:
+          the passage runs its full height, the questions follow it, and the
+          page - PastPaperRunner's `fixed inset-0 overflow-y-auto` surface -
+          is what scrolls. */}
+      <div className="flex flex-col md:min-h-0 md:flex-1 md:flex-row md:overflow-hidden">
         {/* The width is handed over as a CSS VARIABLE read by .paper-pane-left
             behind a min-width:48rem media query, not as an inline flexBasis.
             An inline style cannot carry a media query, so `flexBasis: 55%`
@@ -390,7 +491,7 @@ export function PaperSectionView({
             QuestionBody solved the identical problem the identical way - see
             .split-pane-left in globals.css. */}
         <div
-          className="paper-pane-left min-h-0 border-b border-divider p-4 sm:p-5 md:overflow-y-auto md:border-r md:border-b-0"
+          className="paper-pane-left border-b border-divider p-4 sm:p-5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0"
           style={{ "--paper-split": `${defaultSplitPercent}%` } as CSSProperties}
         >
           <div className="mx-auto w-full max-w-2xl">
@@ -406,9 +507,25 @@ export function PaperSectionView({
                 this passage is carrying before they start reading it. Both are
                 on the paper in front of anyone sitting the real thing. */}
             <div className="mb-5 border-b border-divider pb-4">
-              <p className="font-heading text-[11px] font-semibold tracking-[0.14em] text-text-3 uppercase">
-                Directions
-              </p>
+              {/* The label and, below md only, the tap that opens the wording.
+                  -my-2 keeps the row visually at its old 16px height while the
+                  button itself stays a real 44px target (CLAUDE.md rule 6):
+                  the negative margin trims what it contributes to the row, not
+                  what a thumb can hit. */}
+              <div className="flex items-center justify-between gap-3">
+                <p className="font-heading text-[11px] font-semibold tracking-[0.14em] text-text-3 uppercase">
+                  Directions
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDirectionsOpen((open) => !open)}
+                  aria-expanded={directionsOpen}
+                  aria-controls="paper-directions"
+                  className="-my-2 flex min-h-11 min-w-11 items-center justify-center rounded-[2px] px-2 text-xs font-medium text-text-2 hover:text-text md:hidden"
+                >
+                  {directionsOpen ? "Hide" : "Show"}
+                </button>
+              </div>
               {/* TWO TESTS, TWO SETS OF DIRECTIONS.
                   These were the Reading test's directions, hardcoded, back when
                   every passage on this screen was a Reading passage. Left alone,
@@ -424,6 +541,7 @@ export function PaperSectionView({
                   English as a second language on a phone, and it keeps us from
                   reproducing more of the College Board's page than we already
                   do - see the licensing note in docs. */}
+              <div id="paper-directions" className={directionsOpen ? "block" : "hidden md:block"}>
               {subject === "writing" ? (
                 <p className="mt-2 text-sm leading-6 text-text-2">
                   Some questions ask you to improve an underlined part of the passage — the
@@ -440,6 +558,10 @@ export function PaperSectionView({
                   (such as a table or graph).
                 </p>
               )}
+              </div>
+              {/* OUTSIDE the collapsible, always. The directions are advice; this
+                  is the one sentence a student needs before they start - which
+                  of the test's questions this passage is carrying. */}
               {questionRange && (
                 <p className="mt-3 text-sm font-medium text-text">
                   Questions {questionRange} are based on the following passage.
@@ -466,7 +588,7 @@ export function PaperSectionView({
             being told there is a line. Hidden below md, where the two panes
             are one continuous scroll and there is no line to draw. */}
         <div aria-hidden className="hidden w-px shrink-0 bg-divider md:block" />
-        <div className="min-h-0 flex-1 p-4 sm:p-5 md:overflow-y-auto">
+        <div className="p-4 sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
           {notesPanel}
           {questionColumn}
         </div>
@@ -499,13 +621,29 @@ export function PaperSectionView({
 // When the grammar is not there (the other 237), parsed comes back false and
 // the whole rationale is rendered untouched. That is the honest fallback -
 // better a plain paragraph than invented per-choice reasons.
+// ONCE PER QUESTION, NOT ONCE PER KEYSTROKE.
+//
+// This ran in the render body. A Math section is ONE group of up to 58
+// questions, all mounted at once, and the grid-in draft lives in the runner's
+// state - so every character a student typed re-rendered all 58 cards and
+// re-parsed every rationale already open. Measured on desktop Node, a full
+// pass over the real 58-question paper is ~4.4ms of parsing; a low-end Android
+// is several times slower, and that is on top of reconciling ~1,800 elements.
+//
+// The four inputs are all stable across a keystroke: three are strings off the
+// row and `choices` is the array the runner passes straight through from
+// PastPaperQuestion, so its identity does not change either.
 function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
-  const parsed = parseRationale({
-    rationaleHtml: question.rationaleHtml,
-    correctAnswer: question.correctAnswer,
-    choiceLabels: question.choices?.map((c) => c.label) ?? [],
-    stemHtml: question.stemHtml,
-  });
+  const parsed = useMemo(
+    () =>
+      parseRationale({
+        rationaleHtml: question.rationaleHtml,
+        correctAnswer: question.correctAnswer,
+        choiceLabels: question.choices?.map((c) => c.label) ?? [],
+        stemHtml: question.stemHtml,
+      }),
+    [question.rationaleHtml, question.correctAnswer, question.choices, question.stemHtml]
+  );
 
   return (
     <div className="mt-5 border-t border-divider pt-4">

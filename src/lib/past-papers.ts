@@ -433,12 +433,26 @@ export async function getSectionWithPaper(
   sectionId: string
 ): Promise<PastPaperSectionWithPaper | null> {
   const supabase = createServerSupabaseClient();
-  const { data: section, error: sectionError } = await supabase
-    .from("past_paper_sections")
-    .select(SECTION_COLUMNS)
-    .eq("id", sectionId)
-    .maybeSingle();
+  // THREE SEQUENTIAL ROUND TRIPS BECAME TWO.
+  //
+  // The section row and the question count key on `sectionId` alone - the
+  // argument, known before either call - so the count was waiting on the
+  // section for no reason at all, and then the paper was waiting on the count
+  // for no reason either. Same test listPastPaperSections applies above: both
+  // are pure reads, of two different tables, and neither reads what the other
+  // writes, because neither writes. Nothing here can race.
+  //
+  // Only the paper read genuinely has to wait, and it still does: it is keyed
+  // on section.past_paper_id, which does not exist until the section is back.
+  const [{ data: section, error: sectionError }, { count, error: countError }] = await Promise.all([
+    supabase.from("past_paper_sections").select(SECTION_COLUMNS).eq("id", sectionId).maybeSingle(),
+    supabase
+      .from("past_paper_questions")
+      .select("id", { count: "exact", head: true })
+      .eq("section_id", sectionId),
+  ]);
   if (sectionError) throw sectionError;
+  if (countError) throw countError;
   if (!section) return null;
 
   const { data: paper, error: paperError } = await supabase
@@ -448,12 +462,6 @@ export async function getSectionWithPaper(
     .maybeSingle();
   if (paperError) throw paperError;
   if (!paper) return null;
-
-  const { count, error: countError } = await supabase
-    .from("past_paper_questions")
-    .select("id", { count: "exact", head: true })
-    .eq("section_id", sectionId);
-  if (countError) throw countError;
 
   return {
     id: section.id,
@@ -565,18 +573,13 @@ export async function getSectionNeighbours(section: PastPaperSectionWithPaper): 
   total: number;
 }> {
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("past_paper_sections")
-    .select("id, source_page_start")
-    // Same paper AND same subject: a Reading passage's neighbour is the next
-    // READING passage - never the Math test that shares the booklet, and (since
-    // 20260909120000) never the Writing and Language test either, which is a
-    // different 35-minute paper that merely shares the 'rw' section value.
-    .eq("past_paper_id", section.pastPaperId)
-    .eq("subject", section.subject)
-    .order("source_page_start", { ascending: true });
-  if (error) throw error;
-
+  // TWO SEQUENTIAL ROUND TRIPS BECAME ONE.
+  //
+  // Both are keyed on `section`, which the caller already holds; neither reads
+  // a column the other produces. The second one is the OTHER subject's rows -
+  // by construction it cannot overlap the first, so there is not even a shared
+  // row between them to go stale. Same pure-read test as listPastPaperSections.
+  //
   // THE NEXT SUBJECT IN THE BOOKLET, rather than merely "the other one".
   //
   // With two subjects there was only one possible answer. With three there is
@@ -587,12 +590,26 @@ export async function getSectionNeighbours(section: PastPaperSectionWithPaper): 
   // So this walks the booklet forward. It offers the first section of the next
   // subject printed AFTER this one, and wraps round to the first subject when
   // this is the last, so the link is never dead.
-  const { data: otherRows } = await supabase
-    .from("past_paper_sections")
-    .select("id, subject, source_page_start")
-    .eq("past_paper_id", section.pastPaperId)
-    .neq("subject", section.subject)
-    .order("source_page_start", { ascending: true });
+  const [{ data, error }, { data: otherRows }] = await Promise.all([
+    supabase
+      .from("past_paper_sections")
+      .select("id, source_page_start")
+      // Same paper AND same subject: a Reading passage's neighbour is the next
+      // READING passage - never the Math test that shares the booklet, and (since
+      // 20260909120000) never the Writing and Language test either, which is a
+      // different 35-minute paper that merely shares the 'rw' section value.
+      .eq("past_paper_id", section.pastPaperId)
+      .eq("subject", section.subject)
+      .order("source_page_start", { ascending: true }),
+    supabase
+      .from("past_paper_sections")
+      .select("id, subject, source_page_start")
+      .eq("past_paper_id", section.pastPaperId)
+      .neq("subject", section.subject)
+      .order("source_page_start", { ascending: true }),
+  ]);
+  if (error) throw error;
+
   const others = (otherRows ?? []) as {
     id: string;
     subject: PastPaperSubject;

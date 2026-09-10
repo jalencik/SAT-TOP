@@ -19,8 +19,17 @@ export function WordCard({ word }: { word: VocabularyWord }) {
     startTransition(async () => {
       try {
         await deleteWordForever(word.id);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not delete this word.");
+      } catch {
+        // Deliberately not the thrown message, for the reason spelled out on
+        // the save handler below: deleteWordForever is a server action, and
+        // Next strips the message off anything thrown out of one in a
+        // production build. `e.message` here was never a sentence - it was
+        // "Minified React error #441; visit https://react.dev/errors/441 ..."
+        // on a server fault and "Failed to fetch" on the dropped mobile
+        // connection that is the ordinary case for this audience. The honest
+        // fallback beside it was the branch that could never run, because
+        // everything arriving here is an Error.
+        setError("Could not delete this word. Check your connection and try again.");
         setConfirmingDelete(false);
       }
     });

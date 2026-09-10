@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { parseRationale } from "@/lib/rationale-parse";
+import { needsWholeRationale, parseRationale } from "@/lib/rationale-parse";
 import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
 import { DifficultyChip } from "@/components/practice/QuestionChips";
 import { useDialog } from "@/components/app/useDialog";
@@ -96,6 +96,26 @@ export function ExplanationPanel({
 
   const active = parsed.choices.find((c) => c.label === option);
   const activeChoiceHtml = question.choices?.find((c) => c.label === option)?.html ?? null;
+
+  // WHAT STILL HAS TO BE PRINTED WHOLE, AND WHAT ALREADY IS ON SCREEN.
+  //
+  // This block used to be one ternary on `parsed.steps.length > 0`, which meant
+  // 449 questions - the ones whose working is a single sentence, below the
+  // parser's floor for numbering - printed the ENTIRE rationale underneath a
+  // card that had just shown that same sentence. On a 375px phone that doubled
+  // the sheet. needsWholeRationale answers the question the ternary was really
+  // asking: is anything else on this panel carrying the official text?
+  const showWholeRationale = needsWholeRationale(parsed);
+
+  // The correct answer's working when there are no numbered steps. It is
+  // already on the card when the student is looking at the correct option, so
+  // this only fills the gap for a student reading a DIFFERENT option's card -
+  // who would otherwise be told "the steps below show why A is right" with
+  // nothing below. Still a slice of the official rationale, never a rewrite.
+  const shortWorkingHtml =
+    parsed.parsed && parsed.steps.length === 0 && !active?.isCorrect
+      ? parsed.choices.find((c) => c.isCorrect)?.reasonHtml ?? null
+      : null;
 
   // On a phone this panel becomes a full-screen sheet, so it needs the same
   // focus trap, Escape-to-close and body-scroll lock as every other overlay
@@ -272,7 +292,7 @@ export function ExplanationPanel({
             )}
 
             {/* the working, as numbered steps */}
-            {parsed.steps.length > 0 ? (
+            {parsed.steps.length > 0 && (
               // Rebuilt around one question: what does a student who just got
               // this wrong actually need to see?
               //
@@ -308,11 +328,58 @@ export function ExplanationPanel({
                   </li>
                 ))}
               </ol>
-            ) : (
-              // Either the rationale had a shape this parser does not know, or
-              // it is a single paragraph with nothing to number. Both get the
-              // official text whole, which is what it always was.
+            )}
+
+            {/* The one-sentence working, for a student reading a distractor's
+                card. Same type as a step body so the two read as one voice. */}
+            {shortWorkingHtml && (
               <div>
+                <p className="font-heading text-base text-text">
+                  Why {question.correctAnswer} is right
+                </p>
+                <div
+                  className="prose-question mt-2 text-base leading-relaxed text-text-2"
+                  dangerouslySetInnerHTML={{ __html: shortWorkingHtml }}
+                />
+              </div>
+            )}
+
+            {/* The rationale had a shape this parser does not know, or it named
+                a letter the answer key does not - either way the official text
+                is shown whole, which is what it always was. */}
+            {showWholeRationale && (
+              <div>
+                {parsed.letterMismatch && (
+                  // TWO QUESTIONS IN THE BANK, AND THE WORST THING ON THE SCREEN
+                  // WITHOUT THIS.
+                  //
+                  // Their rationale opens "Choice D is correct" over an answer
+                  // key of A. The key is right and the reasoning is right - the
+                  // letters are stale, left from an option order the bank no
+                  // longer uses - but a student who has just been ticked green
+                  // for A reads "Choice D is correct" under the words "Official
+                  // explanation" and has no way to tell which half to believe.
+                  //
+                  // The official text still prints in full below, untouched:
+                  // CLAUDE.md is absolute that these are shown, and this one is
+                  // mislabelled rather than wrong. What changes is that the app
+                  // says so first, in the student's own terms.
+                  //
+                  // Orange, not yellow: CLAUDE.md caps yellow at twice a screen
+                  // and the English chip and the mark-for-review star already
+                  // spend both. Same border/wash/ink shape as every other notice
+                  // in the app (see src/app/app/mistakes/page.tsx).
+                  <div className="mb-4 rounded-[2px] border border-orange/40 bg-orange/10 p-3">
+                    <p className="mb-1 text-xs font-medium tracking-wide text-orange uppercase">
+                      About the letters below
+                    </p>
+                    <p className="text-sm text-text-2">
+                      This explanation names the choices in a different order from the options
+                      above, so its letters do not match this question. The correct answer here is{" "}
+                      {question.correctAnswer}. Follow its reasoning, not its letters.
+                    </p>
+                  </div>
+                )}
                 <p className="mb-2 text-xs font-medium tracking-wide text-text-3 uppercase">
                   Official explanation
                 </p>
