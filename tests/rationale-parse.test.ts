@@ -446,3 +446,207 @@ describe("finding 19 - the whole rationale is never printed a second time", () =
     assert.equal(hits.length, 1, "the whole rationale is rendered from more than one branch");
   });
 });
+
+describe('the spelling this bank’s past papers use: "Choice A is wrong"', () => {
+  // MEASURED, not guessed. Over the 571 live past_paper_questions rows, 52
+  // rationales spell the verdict "wrong" rather than "incorrect" - 156 markers
+  // in all, "Choice A is wrong" through "Choice D is wrong" - and CHOICE_MARKER
+  // could not see one of them. Over the 3,287 digital-bank rows the spelling
+  // does not occur at all, which is why widening it cannot disturb that surface.
+  //
+  // 2017-05-usa-reading-p1 question 1, shortened but shape-faithful. Key D, and
+  // note what the source paper does NOT do: it never writes "Choice D is
+  // correct". It names the answer in prose and then gives a reason per
+  // distractor - which is why the widening alone frees nothing. See the
+  // elimination block below.
+  const WRONG_PER_OPTION =
+    "<p>The passage centers on the narrator running into the Swede, a famous athlete from his " +
+    "childhood. That matches choice D: an accidental meeting that reveals a relationship.</p>" +
+    "<p>Choice A is wrong because the narrator never re-examines his own childhood.</p>" +
+    "<p>Choice B is wrong because the passage does not explain how the past shaped the future.</p>" +
+    "<p>Choice C is wrong because the passage never suggests either man gave up his dreams.</p>";
+
+  test('"Choice A is wrong" is a marker, and A gets the reason the paper gave it', () => {
+    assert.match(reasonFor(WRONG_PER_OPTION, "A", "D")!, /never re-examines his own childhood/);
+  });
+
+  test("each of the other options gets its own reason too", () => {
+    const p = parse(WRONG_PER_OPTION, "D");
+    assert.match(p.choices.find((c) => c.label === "B")!.reasonHtml!, /shaped the future/);
+    assert.match(p.choices.find((c) => c.label === "C")!.reasonHtml!, /gave up his dreams/);
+  });
+
+  test('"wrong" is a verdict of INCORRECT - it must never be read as "correct"', () => {
+    // The trap this test exists for: adding "wrong" to the marker's verdict
+    // list without also adding it to the set of verdicts that mean incorrect.
+    // findMarkers would then call all three of these letters CORRECT, none of
+    // them would be the key, and the panel would print a letter-mismatch
+    // warning over a rationale that contradicts nobody.
+    const p = parse(WRONG_PER_OPTION, "D");
+    assert.equal(p.letterMismatch, false, '"is wrong" was counted as a marker calling a letter correct');
+    assert.equal(p.choices.filter((c) => c.isCorrect).length, 1);
+    assert.equal(p.choices.find((c) => c.isCorrect)!.label, "D");
+  });
+
+  test("a key the source paper calls wrong is a contradiction, and nothing is segmented", () => {
+    // Same rationale, but the key names an option the paper says is wrong. The
+    // parser must not hand that student a card headed "Correct" over the words
+    // "the narrator never re-examines his own childhood".
+    const p = parse(WRONG_PER_OPTION, "A");
+    assert.equal(p.parsed, false);
+    assert.deepEqual(p.choices, []);
+  });
+
+  // The third trap, and it is in the live data: 2017-10-usa-reading-p1
+  // question 2 writes "Choice C wrongly turns the lesson into one about
+  // material reward." That is prose, exactly as "incorrectly" is, and the
+  // trailing \b on the verdict is what keeps it out.
+  test('prose like "Choice C wrongly turns" is not a marker', () => {
+    const html =
+      `<p>Choice A is correct. ${WORKING}</p>` +
+      "<p>Choice C wrongly turns the lesson into one about material reward.</p>";
+    assert.equal(reasonFor(html, "C"), null, '"wrongly" was read as the marker word "wrong"');
+  });
+
+  test('"Choice B wrongly assumes" does not become a second marker either', () => {
+    const html = `<p>Choice A is correct. ${WORKING}</p><p>Choice B wrongly assumes the lines meet.</p>`;
+    assert.equal(reasonFor(html, "B"), null, '"wrongly" was read as the marker word "wrong"');
+  });
+});
+
+describe("the correct answer named by elimination, when the source never marks it", () => {
+  // WHY THIS EXISTS. Widening CHOICE_MARKER to accept "wrong" adds 156 markers
+  // across the live past-paper bank and frees EXACTLY ZERO questions on its
+  // own - measured, before and after, over all 571 rows. The reason is this
+  // corpus's shape: it explains the answer in prose ("That matches choice D:")
+  // and only ever uses the marker grammar on the options it is rejecting. So
+  // findMarkers finds three markers, none of them says "correct", and
+  // parseRationale falls straight out at `!correctMarker`.
+  //
+  // The rule that fixes it is arithmetic over the markers, not a new guess at
+  // the prose: when every option on screen EXCEPT the key carries a marker
+  // saying it is wrong, and the key carries none, and nothing anywhere claims a
+  // letter is correct, then the paper has named the answer by elimination. The
+  // letter shown as correct is still the answer key's, never the parser's.
+  //
+  // Measured over the live banks: 441 past-paper MCQs did not parse before,
+  // 358 after - 83 freed, 0 lost. Zero of the 3,287 digital-bank questions
+  // change at all.
+
+  // 2017-01-usa-math-001, verbatim shape. Key D. The source paper's own
+  // wording, with the grouped "Choices A, B, and C are incorrect" the digital
+  // bank uses too - so this half of the win needs no "wrong" spelling at all.
+  const NAMED_BY_ELIMINATION =
+    "<p>Combining like terms on each side of the given equation yields 6x - 5 = 7 + 2x. " +
+    "Adding 5 to both sides and subtracting 2x from both sides yields 4x = 12. " +
+    "Dividing both sides of 4x = 12 by 4 yields x = 3.</p>" +
+    "<p>Choices A, B, and C are incorrect because substituting those values into the equation " +
+    "will result in a false statement.</p>";
+
+  test("the rationale now parses instead of falling out as an unknown shape", () => {
+    const p = parse(NAMED_BY_ELIMINATION, "D");
+    assert.equal(p.parsed, true);
+    assert.equal(p.letterMismatch, false);
+  });
+
+  test("the key's card carries the working the source paper actually wrote for it", () => {
+    const p = parse(NAMED_BY_ELIMINATION, "D");
+    const d = p.choices.find((c) => c.label === "D")!;
+    assert.equal(d.isCorrect, true);
+    assert.match(d.reasonHtml!, /Dividing both sides of 4x = 12 by 4 yields x = 3/);
+  });
+
+  test("the distractors keep their own grouped reason", () => {
+    const p = parse(NAMED_BY_ELIMINATION, "D");
+    for (const label of ["A", "B", "C"]) {
+      assert.match(p.choices.find((c) => c.label === label)!.reasonHtml!, /false statement/);
+    }
+  });
+
+  test("the working is numbered from the paragraph above the first marker", () => {
+    const p = parse(NAMED_BY_ELIMINATION, "D");
+    assert.equal(p.steps.length >= 2, true);
+    assert.equal(needsWholeRationale(p), false);
+  });
+
+  test("what it emits is still a slice of the official text, byte for byte", () => {
+    const p = parse(NAMED_BY_ELIMINATION, "D");
+    const source = htmlToPlainText(NAMED_BY_ELIMINATION);
+    for (const choice of p.choices) {
+      if (!choice.reasonHtml) continue;
+      assert.equal(
+        source.includes(htmlToPlainText(choice.reasonHtml)),
+        true,
+        `choice ${choice.label}'s reason is not a slice of the official rationale`
+      );
+    }
+  });
+
+  test("the same rule frees the reading rows, where the verdict word is 'wrong'", () => {
+    const html =
+      "<p>The suit fit him extremely well. That matches choice B.</p>" +
+      "<p>Choice A is wrong because skillfully describes something else.</p>" +
+      "<p>Choice C is wrong because the passage does not say it.</p>" +
+      "<p>Choice D is wrong because nothing supports it.</p>";
+    const p = parse(html, "B");
+    assert.equal(p.parsed, true);
+    assert.match(p.choices.find((c) => c.label === "B")!.reasonHtml!, /suit fit him extremely well/);
+  });
+
+  // ---- the gates. Each one is a way this rule could name the wrong letter.
+
+  test("a key the markers call wrong is never resolved by elimination", () => {
+    const p = parse(NAMED_BY_ELIMINATION, "B");
+    assert.equal(p.parsed, false, "B is one of the letters the paper calls incorrect");
+    assert.deepEqual(p.choices, []);
+  });
+
+  test("elimination needs EVERY other option named, not most of them", () => {
+    // C is never mentioned, so two letters are unaccounted for and the paper
+    // has not narrowed anything down.
+    const html =
+      "<p>Combining like terms yields 4x = 12, so x = 3.</p>" +
+      "<p>Choices A and B are incorrect because substituting gives a false statement.</p>";
+    assert.equal(parse(html, "D").parsed, false);
+  });
+
+  test("a rationale that DOES name a letter correct is never second-guessed", () => {
+    // The letter-mismatch path owns this case and must keep owning it: a paper
+    // that says "Choice D is correct" over a key of A is a contradiction to
+    // report, not a gap for elimination to fill in.
+    const html =
+      "<p>Choice D is correct. For a point to be a solution the y-coordinate must be smaller. " +
+      "This is true of the point (-4, 0).</p>" +
+      "<p>Choices B and C are incorrect. Neither point is a solution.</p>";
+    const p = parse(html, "A");
+    assert.equal(p.parsed, false);
+    assert.equal(p.letterMismatch, true);
+  });
+
+  test("a typed-answer question is never resolved by elimination - it has no letters", () => {
+    const p = parseRationale({
+      rationaleHtml: NAMED_BY_ELIMINATION,
+      correctAnswer: "3",
+      choiceLabels: [],
+      stemHtml: STEM,
+    });
+    assert.equal(p.parsed, false);
+    assert.deepEqual(p.choices, []);
+  });
+
+  test("a key that is not one of the options on screen cannot be elected", () => {
+    const p = parseRationale({
+      rationaleHtml: NAMED_BY_ELIMINATION,
+      correctAnswer: "E",
+      choiceLabels: ["A", "B", "C", "D"],
+      stemHtml: STEM,
+    });
+    assert.equal(p.parsed, false);
+  });
+
+  test("the parser still edits nothing it was handed", () => {
+    const before = NAMED_BY_ELIMINATION;
+    parse(NAMED_BY_ELIMINATION, "D");
+    assert.equal(NAMED_BY_ELIMINATION, before);
+  });
+});

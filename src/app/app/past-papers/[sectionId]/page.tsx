@@ -4,6 +4,7 @@ import {
   getSectionAttempts,
   getSectionQuestions,
   getSectionNeighbours,
+  getSectionSatTopExplanations,
   getSectionWithPaper,
 } from "@/lib/past-papers";
 import { PastPaperRunner } from "@/components/practice/PastPaperRunner";
@@ -47,17 +48,44 @@ export default async function PastPaperSectionPage({
   if (!section) notFound();
   if (questions.length === 0) notFound();
 
-  // Layer 2, and note the ordering that is NOT an optimisation: the only
-  // user-scoped read on this route (getSectionAttempts, filtered by the
-  // signed-in id inside past-papers.ts) sits BEHIND the notFound() guards
-  // above, never alongside them. Same rule ROLE-05 pins for the admin
-  // overview - a guard must not race the reads it gates.
+  const questionIds = questions.map((q) => q.id);
+
+  // LAYER 2 IS THREE READS WIDE, AND STILL ONE WAIT.
+  //
+  // past_paper_explanations is keyed on question_id, so SAT TOP's own
+  // explanations need the ids and nothing else - precisely what this layer
+  // already holds. Fired here, it is in flight beside the two reads below and
+  // the page waits once for all three; fired after them it would be a fourth
+  // serial round trip on a screen that was cut from seven to three this
+  // morning.
+  //
+  // Kept out of the Promise.all below rather than added to it, for two
+  // reasons that are both about not weakening something: that statement's
+  // exact shape is what tests/student-route-reads.test.ts pins as the guard
+  // against sliding back to seven round trips, and an additive explanation
+  // layer is no reason to loosen that guard. And a rejection here could not
+  // take the other two down with it even if getSectionSatTopExplanations
+  // could reject, which it cannot - it returns an empty map on failure,
+  // because a missing SAT TOP row is the ordinary case and must never cost a
+  // student the screen they sit on for 35-65 minutes.
+  const satTopRead = getSectionSatTopExplanations(questionIds);
+
+  // And note the ordering that is NOT an optimisation: the only user-scoped
+  // read on this route (getSectionAttempts, filtered by the signed-in id
+  // inside past-papers.ts) sits BEHIND the notFound() guards above, never
+  // alongside them. Same rule ROLE-05 pins for the admin overview - a guard
+  // must not race the reads it gates.
   const [attemptsMap, neighbours] = await Promise.all([
-    getSectionAttempts(questions.map((q) => q.id)),
+    getSectionAttempts(questionIds),
     // The other passages in this same booklet, so finishing one leads to the
     // next instead of back to a catalogue. See getSectionNeighbours.
     getSectionNeighbours(section),
   ]);
+
+  // A plain object rather than the Map the reader returns: this crosses the
+  // server/client boundary into PastPaperRunner, and a Map is not part of what
+  // React can serialise into the RSC payload.
+  const satTopExplanations = Object.fromEntries(await satTopRead);
   const initialAttempts: Record<
     string,
     { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean }
@@ -93,6 +121,10 @@ export default async function PastPaperSectionPage({
         subject={section.subject}
         sectionLabel={formatSectionLabel(section)}
         questions={questions}
+        // SAT TOP's own explanations, keyed by question id. Empty for every
+        // question that has none, which is all of them until the backfill has
+        // run - and an absent one draws nothing at all.
+        satTopExplanations={satTopExplanations}
         initialAttempts={initialAttempts}
         initialIndex={initialIndex}
         backHref={backHref}

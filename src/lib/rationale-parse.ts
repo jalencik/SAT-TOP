@@ -144,15 +144,41 @@ const MAX_QUOTE_CHARS = 260;
 //
 // Measured before and after over the whole bank: 0 markers lost, 7 gained -
 // exactly the seven above.
+//
+// AND ONE MORE VERDICT WORD: "wrong".
+//
+// The past papers are a different corpus from the digital bank and they say it
+// differently. Measured over all 571 live past_paper_questions rows on
+// 2026-09-10: 52 rationales write "Choice A is wrong" rather than "Choice A is
+// incorrect", 156 markers in all, and not one of them was visible here. Over
+// all 3,287 digital-bank rows the spelling does not occur once, which is why
+// this widening cannot move that surface - measured, not assumed: every one of
+// those 3,287 parses is byte-identical before and after.
+//
+// The trap it brings with it is "wrongly", and it is in the live data:
+// 2017-10-usa-reading-p1 question 2 writes "Choice C wrongly turns the lesson
+// into one about material reward." The trailing \b is what keeps that out, the
+// same way it keeps out "correctly" and "incorrectly" - the verdict has to end
+// where the word ends.
+//
+// The OTHER half of adding it is NOT_CORRECT below. A verdict word that is not
+// listed there is read as a verdict of CORRECT, and "Choice A is wrong" read as
+// "A is the answer" would be the worst bug this file could carry.
 const MARKER_SPACE = String.raw`(?:\s|&nbsp;|&#160;|&#xa0;)`;
 const CHOICE_MARKER = new RegExp(
   `Choices?${MARKER_SPACE}+([A-D])` +
     `(?:${MARKER_SPACE}*,${MARKER_SPACE}*([A-D]))?` +
     `(?:${MARKER_SPACE}*,?${MARKER_SPACE}*and${MARKER_SPACE}+([A-D]))?` +
     `${MARKER_SPACE}+(?:(?:is|are)${MARKER_SPACE}+)?` +
-    `(the best answer|correct|incorrect)\\b`,
+    `(the best answer|correct|incorrect|wrong)\\b`,
   "gi"
 );
+
+// The verdicts that REJECT an option. Everything else CHOICE_MARKER can match
+// endorses it. Kept as a list beside the regex rather than as a comparison
+// buried in findMarkers, because the two must be edited together: a verdict
+// word added to the regex and forgotten here silently becomes an endorsement.
+const NOT_CORRECT = new Set(["incorrect", "wrong"]);
 
 // ------------------------------------------------------------ html plumbing
 
@@ -417,7 +443,7 @@ function findMarkers(html: string): Marker[] {
       index: match.index,
       length: match[0].length,
       letters,
-      correct: match[4].toLowerCase() !== "incorrect",
+      correct: !NOT_CORRECT.has(match[4].toLowerCase()),
     });
   }
   return markers;
@@ -489,10 +515,51 @@ export function parseRationale(args: {
   const markers = findMarkers(rationaleHtml);
   const correctMarker = markers.find((m) => m.correct && m.letters.includes(correctAnswer));
 
+  // THE ANSWER NAMED BY ELIMINATION, WHEN THE SOURCE NEVER MARKS IT.
+  //
+  // Widening CHOICE_MARKER to accept "wrong" adds 156 markers to the live
+  // past-paper bank and, on its own, frees EXACTLY ZERO questions - measured
+  // over all 571 rows, before and after. That is not a disappointment, it is
+  // the corpus telling us its shape: these papers explain the answer in prose
+  // ("That matches choice D:", "matching choice C") and use the marker grammar
+  // only on the options they are REJECTING. So findMarkers found three markers,
+  // none of them said "correct", and every one of those rationales fell out of
+  // the line below as an unrecognised shape.
+  //
+  // The rule that opens them is arithmetic over the markers, not a second guess
+  // at the prose - which is the part that matters, because guessing at "matching
+  // choice C" is how a student ends up reading the word "Correct" over the
+  // wrong letter. When every option on screen EXCEPT the key carries a marker
+  // rejecting it, and the key carries none, and nothing anywhere claims a
+  // letter is correct, the paper has named its answer by elimination and the
+  // arithmetic agrees with the key by construction.
+  //
+  // Every clause below is a way this could name the wrong letter:
+  //   no correct marker anywhere  - a paper that DOES name one and names a
+  //                                 different letter than the key is a
+  //                                 contradiction to report (letterMismatch),
+  //                                 never a gap to fill in.
+  //   the key is on screen        - a grid-in's "12" is not an option letter.
+  //   the key is never rejected   - if the paper calls the key wrong, it and
+  //                                 the answer key disagree; nothing is shown.
+  //   every other option rejected - two unaccounted letters is not elimination.
+  //
+  // Measured over the live banks: 441 past-paper MCQs did not parse before,
+  // 358 after - 83 freed, none lost - and 0 of the 3,287 digital-bank questions
+  // change at all, because 99.8% of them name their answer outright.
+  const rejected = new Set(markers.filter((m) => !m.correct).flatMap((m) => m.letters));
+  const namedByElimination =
+    !correctMarker &&
+    !markers.some((m) => m.correct) &&
+    choiceLabels.length > 1 &&
+    choiceLabels.includes(correctAnswer) &&
+    !rejected.has(correctAnswer) &&
+    choiceLabels.every((label) => label === correctAnswer || rejected.has(label));
+
   // No recognisable grammar, or a rationale that names a different letter as
   // correct than the answer key does. Either way this parser has misread it,
   // and a misread explanation is worse than an unsegmented one.
-  if (!correctMarker) {
+  if (!correctMarker && !namedByElimination) {
     return {
       choices: [],
       steps: [],
@@ -521,6 +588,16 @@ export function parseRationale(args: {
     }
   }
 
+  // The elected letter has no marker of its own, so the reason the paper gave
+  // it is everything printed above the first rejection - which is where these
+  // papers put it. Without this the one card the student most needs would say
+  // "the source paper's explanation does not discuss this option separately"
+  // over a paragraph that discusses nothing else.
+  if (namedByElimination) {
+    const beforeFirstRejection = tidyReason(rationaleHtml.slice(0, markers[0].index));
+    if (beforeFirstRejection) reasons.set(correctAnswer, beforeFirstRejection);
+  }
+
   const choices: ChoiceExplanation[] = choiceLabels.map((label) => ({
     label,
     isCorrect: label === correctAnswer,
@@ -530,9 +607,16 @@ export function parseRationale(args: {
   // The correct answer's working is everything between its marker and the next
   // one - which, in this corpus, is the whole derivation before the distractors
   // are dealt with at the end.
-  const afterCorrect = markers.find((m) => m.index > correctMarker.index);
+  //
+  // When the answer was named by elimination there is no marker to start from,
+  // so the working is everything above the first rejection - the same slice the
+  // elected letter's card carries, exactly as the marked branch already puts
+  // its slice in both places.
+  const afterCorrect = correctMarker
+    ? markers.find((m) => m.index > correctMarker.index)
+    : markers[0];
   const workingHtml = rationaleHtml.slice(
-    correctMarker.index + correctMarker.length,
+    correctMarker ? correctMarker.index + correctMarker.length : 0,
     afterCorrect ? afterCorrect.index : rationaleHtml.length
   );
 

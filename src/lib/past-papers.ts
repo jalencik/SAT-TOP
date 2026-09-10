@@ -4,6 +4,7 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { breakAtLineNumbers, renderableHtml } from "@/lib/mathml";
 import { PAST_PAPER_SUBJECT_LABEL, type PastPaperSubject } from "@/lib/past-paper-subject";
+import type { SatTopExplanation, SatTopProvenance } from "@/lib/paper-explanations";
 
 // Phase 7 schema (supabase/migrations/20260805210000_create_past_paper_tables.sql),
 // read-only helpers. Deliberately separate from src/lib/practice-session.ts's
@@ -532,6 +533,97 @@ export async function getSectionAttempts(
     });
   }
   return map;
+}
+
+// SAT TOP'S OWN EXPLANATIONS FOR A SECTION, IN ONE READ.
+//
+// public.past_paper_explanations (migration 20260910140000) holds what SAT TOP
+// wrote about a past-paper question, in a table of its own so that nothing here
+// can reach the source paper's rationale_html. Until this reader existed the
+// table was inert: PaperSectionView.tsx has drawn a badged SAT TOP block for a
+// while, but only ever when something handed it `question.satTop`, and nothing
+// did.
+//
+// KEYED ON THE QUESTION, NOT ON THE STUDENT. This is the second read in this
+// file that is not scoped to the signed-in user (readPaperScoreAverages is the
+// other) and, like it, it reads no student's work: the same row is shown to
+// everybody, exactly as the source paper's own explanation is. CLAUDE.md #3
+// exists to stop one student reading another's; there is nothing of any
+// student's here to read. getSectionAttempts, three functions up, IS user data
+// and is unchanged.
+//
+// ONE ROUND TRIP, whatever the section holds. The ids come in as an array and
+// go out as a single `in` filter - never a query per question, which on a
+// 58-question math section would be 58 round trips on a slow Uzbek mobile
+// connection, on the screen a student then sits on for 35-65 minutes.
+//
+// The row count can never exceed questionIds.length, because question_id is
+// this table's primary key - so, unlike the reads paged with fetchAllRows
+// above, this one cannot silently run into PostgREST's 1,000-row cap while a
+// section holds fewer questions than that.
+type SatTopExplanationRow = {
+  question_id: string;
+  provenance: SatTopProvenance;
+  summary_html: string | null;
+  choices: unknown;
+  cross_reference_html: string | null;
+};
+
+// A STORED ROW BECOMES A SAT TOP EXPLANATION ONLY IF IT SAYS SAT TOP WROTE IT.
+//
+// The table's check constraint already refuses any provenance outside the
+// sat_top_ vocabulary, so this is the second lock and it is on the way OUT: the
+// thing that must never happen is the SAT TOP badge appearing over words SAT
+// TOP did not write, and the owner's instruction on that is absolute. A row
+// this cannot vouch for is dropped, not rendered.
+//
+// Deliberately a module-scope function whose types are all in its signature and
+// none in its body, closing over nothing: this file imports the service-role
+// client and so cannot be imported under --conditions=react-server, and
+// tests/paper-explanations-wiring.test.ts lifts this function out of the source
+// and RUNS it. Same technique as passageIsReadable in PaperSectionView.tsx.
+function satTopRowToExplanation(row: SatTopExplanationRow): SatTopExplanation | null {
+  if (!row.question_id) return null;
+  if (!String(row.provenance).startsWith("sat_top_")) return null;
+  return {
+    questionId: row.question_id,
+    provenance: row.provenance,
+    summaryHtml: row.summary_html ?? "",
+    // The renderer asks this for its .length. A null column, or a jsonb value
+    // that is somehow not an array, must arrive as an empty array rather than
+    // as a thrown error inside a student's explanation panel.
+    choices: Array.isArray(row.choices) ? row.choices : [],
+    crossReferenceHtml: row.cross_reference_html ?? null,
+  };
+}
+
+export async function getSectionSatTopExplanations(
+  questionIds: string[]
+): Promise<Map<string, SatTopExplanation>> {
+  if (questionIds.length === 0) return new Map();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("past_paper_explanations")
+    .select("question_id, provenance, summary_html, choices, cross_reference_html")
+    .in("question_id", questionIds);
+
+  // RETURNED EMPTY, NEVER THROWN. Every other read on this route is load-
+  // bearing - without the section, the questions or the attempts there is no
+  // screen to draw - so those throw. This one is an ADDITION to an explanation
+  // the student already has, and a question with no SAT TOP row is not an
+  // error, it is Tuesday: the table holds zero rows today. Throwing here would
+  // turn a missing extra into a 500 on a 65-minute exam surface.
+  if (error) {
+    console.error("[past-papers] could not read the SAT TOP explanation layer:", error.message);
+    return new Map();
+  }
+
+  const byQuestion = new Map<string, SatTopExplanation>();
+  for (const row of (data ?? []) as SatTopExplanationRow[]) {
+    const explanation = satTopRowToExplanation(row);
+    if (explanation) byQuestion.set(explanation.questionId, explanation);
+  }
+  return byQuestion;
 }
 
 export function formatSectionLabel(section: PastPaperSectionWithPaper): string {

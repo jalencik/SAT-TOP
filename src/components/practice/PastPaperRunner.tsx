@@ -10,6 +10,10 @@ import type {
   PastPaperSectionKind,
   PastPaperSubject,
 } from "@/lib/past-papers";
+// From the pure module, never from past-papers.ts: this is a "use client" file
+// and src/lib/past-papers.ts holds the service-role Supabase client behind
+// `server-only`, so only its TYPES may ever be named here.
+import type { SatTopExplanation } from "@/lib/paper-explanations";
 import { BackLink } from "@/components/app/BackLink";
 import { useFocusMode } from "@/components/practice/useFocusMode";
 import { MoreMenu } from "@/components/practice/MoreMenu";
@@ -207,6 +211,7 @@ export function PastPaperRunner({
   // tells a student what they are being asked to do.
   subject,
   questions,
+  satTopExplanations = {},
   initialAttempts,
   initialIndex,
   backHref,
@@ -221,6 +226,17 @@ export function PastPaperRunner({
   sectionKind: PastPaperSectionKind;
   subject: PastPaperSubject;
   questions: PastPaperQuestion[];
+  // SAT TOP'S OWN EXPLANATIONS, KEYED BY QUESTION ID - AND USUALLY EMPTY.
+  //
+  // Read for the whole section in one query on the server
+  // (getSectionSatTopExplanations). Most questions have no row and never will
+  // until the backfill has run for them, which is why the default is {} and
+  // why the slot below resolves a miss to null: an absent explanation must
+  // draw nothing whatsoever, not an empty box and not a placeholder.
+  //
+  // A plain object rather than a Map because this crosses the server/client
+  // boundary and has to survive React's serialisation.
+  satTopExplanations?: Record<string, SatTopExplanation>;
   initialAttempts: Record<
     string,
     { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean }
@@ -1238,8 +1254,16 @@ export function PastPaperRunner({
         gaveUp: states[q.id]?.gaveUp ?? false,
         solved: states[q.id]?.isCorrect === true,
         eliminated: new Set(eliminatedMap[q.id] ?? []),
+        // Null, not undefined, when the question has no SAT TOP row - which
+        // is the ordinary case. PaperSectionView draws the badged block only
+        // for a truthy value, so a miss renders exactly what this screen
+        // rendered before the layer existed.
+        satTop: satTopExplanations[q.id] ?? null,
       })),
-    [group, states, eliminatedMap, stemOverrides]
+    // satTopExplanations is a prop, so its identity is stable across a
+    // keystroke; it is listed because a slot now shows it, and a dependency
+    // that is missing is a card showing the wrong question's explanation.
+    [group, states, eliminatedMap, stemOverrides, satTopExplanations]
   );
 
   return (
