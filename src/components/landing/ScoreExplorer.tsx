@@ -21,6 +21,52 @@ function gainOf(student: StudentResult): number | null {
   return student.total - student.fromScore;
 }
 
+// THE RULED GRID ALWAYS FINISHES ITS LAST ROW.
+//
+// Measured at 375px on 2026-09-10: fifteen published students in a
+// two-column grid leave one card alone on the last row and a 171 x 71px hole
+// beside it, so the block of hairlines that is meant to read as a score table
+// stops half way across its own bottom edge. Features.tsx already names this
+// as "the single ugliest thing a bordered grid can do" and solves it by
+// having exactly eight cards; this grid cannot, because the count is whatever
+// the owner has published and changes every time a student agrees to be
+// listed.
+//
+// So the shortfall is filled rather than designed around. The awkward part is
+// that this grid is 2 across below sm and 3 across from sm up, and one list
+// leaves a DIFFERENT remainder at each width - fifteen is short by one at two
+// columns and short by nothing at three. A single set of filler cells cannot
+// satisfy both, so each filler carries the breakpoint it belongs to:
+//
+//   ""               drawn at both widths
+//   "sm:hidden"      drawn only in the two-column grid
+//   "hidden sm:block" drawn only in the three-column grid
+//
+// The three strings are written out whole. Tailwind finds classes by scanning
+// source text, so a class assembled with `${}` has no CSS behind it and the
+// fillers would either never appear or never leave - the same trap
+// Teachers.tsx documents for its grid options.
+//
+// Filler cells are inert: no button, no tab stop, aria-hidden, no text. They
+// are the rule continuing to the edge of the table, which is all the eye
+// wants from them.
+export function scoreGridFillers(count: number): string[] {
+  if (count <= 0) return [];
+  const shortAt = (columns: number) => (columns - (count % columns)) % columns;
+  const narrow = shortAt(2);
+  const wide = shortAt(3);
+
+  const fillers: string[] = [];
+  for (let i = 0; i < Math.max(narrow, wide); i++) {
+    const inNarrow = i < narrow;
+    const inWide = i < wide;
+    if (inNarrow && inWide) fillers.push("");
+    else if (inNarrow) fillers.push("sm:hidden");
+    else fillers.push("hidden sm:block");
+  }
+  return fillers;
+}
+
 /**
  * The spec's results panel: a headline score for whichever student is
  * selected, a grid of every published score, and a report for whichever one
@@ -105,6 +151,13 @@ export function ScoreExplorer({ students }: { students: StudentResult[] }) {
                 </button>
               );
             })}
+            {scoreGridFillers(students.length).map((visibility, i) => (
+              <div
+                key={`filler-${i}`}
+                aria-hidden
+                className={`min-h-16 border-r border-b border-divider ${visibility}`}
+              />
+            ))}
           </div>
         </div>
 

@@ -72,6 +72,19 @@ const stripComments = (src: string) =>
 const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const questionBody = stripComments(read("src/components/practice/QuestionBody.tsx"));
 const answerChoice = stripComments(read("src/components/practice/AnswerChoice.tsx"));
+// The three files that decide what a figure looks like BEFORE any CSS runs:
+// the pre-paint script that sets the attribute, the switch that writes the
+// browser copy, and the account copy that outranks both.
+const layout = stripComments(read("src/app/layout.tsx"));
+const toggle = stripComments(read("src/components/app/FigureThemeToggle.tsx"));
+const profile = stripComments(read("src/lib/profile.ts"));
+
+// The blocking script in <head>, as it is actually shipped to the browser.
+const prePaintScript = (() => {
+  const found = layout.match(/__html:\s*`([\s\S]*?)`/);
+  assert.ok(found, "the root layout no longer ships a pre-paint theme script");
+  return found[1];
+})();
 
 // The declarations of the first rule whose selector list contains `selector`.
 // Deliberately dumb - comments are already gone and no rule in this file nests
@@ -335,5 +348,169 @@ describe("the question-to-question transition", () => {
       atLeast(specificity(gateSelector), specificity(TICK_A)),
       `"${gateSelector}" is weaker than "${TICK_A}", so reduced motion loses`
     );
+  });
+});
+
+describe("nothing stored means DARK, in every place that resolves the value", () => {
+  // The CSS default is only one of three answers to "what does this student
+  // see", and it is the last one consulted. Before it there is a blocking
+  // script that may stamp an attribute onto <html>, and behind both there is
+  // an account row. All three have to agree that absent means dark, or the
+  // flip of 2026-09-10 is a coin toss decided by whichever one speaks first.
+
+  test("the pre-paint script stamps an attribute only for the two words it knows", () => {
+    // ABSENT OR UNRECOGNISED MUST SET NOTHING. The stylesheet's default is
+    // keyed on the ABSENCE of data-figure-theme="light", so the one way this
+    // script can break the shipped default is by writing an attribute for a
+    // value it does not understand. It writes only for the literal 'light' and
+    // the literal 'dark'; anything else - empty, missing, 'auto', a value from
+    // some future version - falls through and the stylesheet decides.
+    const figureBranch = prePaintScript.slice(prePaintScript.indexOf("data-figure-theme") - 200);
+    assert.match(
+      prePaintScript,
+      /f==='light'\|\|f==='dark'/,
+      "the figure-theme branch no longer gates on the two known words"
+    );
+    assert.ok(
+      figureBranch.includes("setAttribute('data-figure-theme',f)"),
+      "the script writes something other than the value it just checked"
+    );
+    assert.doesNotMatch(
+      prePaintScript,
+      /data-figure-theme['"],'light'/,
+      "the script hardcodes a light default onto the page"
+    );
+  });
+
+  test("the account copy narrows an unknown value to dark, not to light", () => {
+    // profiles.figure_theme is NOT NULL and check-constrained to the two
+    // words, but lib/profile.ts still has to pick a side for a row it cannot
+    // read, and which side it picks IS the default for every student whose
+    // browser has nothing stored. It was the other way round when light was
+    // the shipped default; reversing the switch without reversing this would
+    // have left the account quietly voting light for ever.
+    assert.match(
+      profile,
+      /figure_theme === "light" \? "light" : "dark"/,
+      "an unreadable figure_theme no longer resolves to dark"
+    );
+  });
+
+  test("the three answers agree, so no screen can disagree with another", () => {
+    // Stated as one assertion because the failure this guards against is not
+    // any single file being wrong - it is two of them being right in
+    // different directions, which shows up as "Settings says dark and my
+    // questions are white" and is invisible in any one file on its own.
+    assert.ok(
+      css.includes(DEFAULT_ON_SELECTOR),
+      "the stylesheet's no-attribute default is no longer the inverting one"
+    );
+    assert.match(prePaintScript, /f==='light'\|\|f==='dark'/);
+    assert.match(profile, /figure_theme === "light" \? "light" : "dark"/);
+  });
+});
+
+describe("a browser that stored 'light' before the flip does not get to keep it", () => {
+  // THE BUG THIS CLOSES, in the words of the person who would report it:
+  // "Settings says dark figures are on and every question is still white."
+  //
+  // Light was the shipped default until 2026-09-10, and FigureThemeToggle
+  // wrote that default out as an explicit 'light' into localStorage the first
+  // time a student opened Settings. The account rows were all backfilled to
+  // 'dark' (20260910200000), and the stylesheet now defaults to dark - but the
+  // pre-paint script reads localStorage, finds that pre-flip 'light', stamps
+  // data-figure-theme="light" onto <html> before the first frame, and the
+  // student's questions stay on white cards on every screen. Nothing in the
+  // app rewrites that copy until they happen to open Settings again.
+  //
+  // THE FIX IS A VERSION ON THE KEY, and the reason it has to be a version
+  // rather than a one-off "ignore light once" rule is the sentence the
+  // migration ends on: from 2026-09-10, a stored 'light' means a student
+  // chose it. A rule that discarded 'light' would keep discarding the real
+  // choices made from now on. A new key discards the old value exactly once -
+  // there is nothing under the new name yet - and then never interferes again.
+  const key = toggle.match(/const STORAGE_KEY = "([^"]+)"/)?.[1] ?? "";
+
+  test("the key carries a version, so the pre-flip value lives under a name nothing reads", () => {
+    assert.ok(key, "FigureThemeToggle no longer declares STORAGE_KEY");
+    assert.match(
+      key,
+      /^sat-top-figure-theme-v[2-9]\d*$/,
+      `"${key}" is not a versioned figure-theme key, so a pre-flip 'light' is still read`
+    );
+  });
+
+  test("the script that runs before first paint reads the versioned key and nothing else", () => {
+    // The whole defect was one getItem. A fallback to the old key "so nobody
+    // loses their setting" would restore the bug in full.
+    assert.ok(
+      prePaintScript.includes(`getItem('${key}')`),
+      "the pre-paint script reads a different key than the switch writes"
+    );
+    assert.ok(
+      !prePaintScript.includes("getItem('sat-top-figure-theme')"),
+      "the pre-paint script still reads the pre-flip key"
+    );
+  });
+
+  test("the stale value is cleared rather than left to confuse the next person", () => {
+    // Not required for correctness - nothing reads it any more - but a dead
+    // key sitting in devtools next to a live one is exactly the thing that
+    // sends the next person looking in the wrong place, which is the failure
+    // mode CLAUDE.md is written against.
+    assert.ok(
+      prePaintScript.includes("removeItem('sat-top-figure-theme')"),
+      "the pre-flip key is left in every student's browser for ever"
+    );
+  });
+
+  test("a choice made AFTER the flip is written under the versioned key, so it is permanent", () => {
+    // The half that is easy to get wrong: bumping the key in the reader and
+    // not in the writer would mean the switch saves to a name nothing reads,
+    // and a student who genuinely wants the white card would find it gone on
+    // every reload with no way to make it stick.
+    const writer = toggle.slice(toggle.indexOf("export function applyFigureTheme"));
+    assert.match(writer.slice(0, 400), /localStorage\.setItem\(STORAGE_KEY, theme\)/);
+    assert.ok(
+      !toggle.includes('"sat-top-figure-theme"'),
+      "the switch still writes the pre-flip key somewhere"
+    );
+  });
+});
+
+describe("the switch's help text describes the switch as it is now", () => {
+  // A control that is already ON, above a sentence explaining what turning it
+  // on would do, is worse than no help text at all - it tells the student the
+  // opposite of what they are looking at. The wording was reversed on
+  // 2026-09-10 along with the default; this is what stops it drifting back.
+  const help = (() => {
+    const at = toggle.indexOf('id="figure-theme-help"');
+    assert.notEqual(at, -1, "the help paragraph lost its id, so aria-describedby points at nothing");
+    return toggle.slice(at, toggle.indexOf("</p>", at)).replace(/\s+/g, " ");
+  })();
+
+  test("it says how to turn the setting OFF, because it ships on", () => {
+    assert.match(help, /Turn this off/i, "the help text does not say how to undo the default");
+  });
+
+  test("it never offers to turn on something that is already on", () => {
+    assert.doesNotMatch(
+      help,
+      /turn (this|it) on/i,
+      "the help text describes the pre-2026-09-10 direction"
+    );
+  });
+
+  test("it describes the shipped state as the dark one", () => {
+    // Present tense, about what the student is looking at right now - not
+    // "this draws them light on dark instead", which describes a state they
+    // would first have to reach.
+    assert.match(help, /are drawn light on dark/i);
+    assert.match(help, /white card/i, "the help text does not say what the other state is");
+  });
+
+  test("the preview caption names both states, so the switch is never ambiguous", () => {
+    assert.match(toggle, /Preview: dark figures are on\./);
+    assert.match(toggle, /Preview: figures on the white card\./);
   });
 });

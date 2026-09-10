@@ -64,6 +64,94 @@ const NO_ANNOTATIONS: Annotation[] = [];
 // short enough to catch a stuck one while the student is still looking at it.
 const QUESTION_LOAD_TIMEOUT_MS = 15_000;
 
+// EVERY PICTURE FOUND IN A QUESTION'S HTML.
+//
+// The bank holds exactly two <img> shapes and nothing else - counted
+// 2026-09-10 over questions/questions.db, across stimulus, stem, choices and
+// rationale:
+//
+//   4,053  <img align= role= class="math-img" src= alt=>   formula glyphs
+//     110  <img src= alt= width= height=>                  real figures
+//
+// `src` is the FOURTH attribute in the first shape, which is why this cannot
+// be anchored on `<img src=`: doing that would find the 110 graphs and miss
+// all 4,053 formulas. `\bsrc` rather than `src` so a <source> or the word in
+// a sentence is not mistaken for one, and `[^>]*?` so a match can never run
+// past the end of its own tag. tests/next-question-figures.test.ts lifts this
+// literal out of the file and runs it against both shapes.
+const FIGURE_SRC = /<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi;
+
+// The most pictures this screen will warm for one question.
+//
+// The worst question in the bank carries 10 <img>s (median 1, p90 3), so this
+// ceiling never bites today. It is here so that a bad import - one question
+// that somehow acquires fifty formula glyphs - cannot turn a single Next press
+// into fifty speculative requests on a phone paying for every byte.
+const MAX_WARMED_FIGURES = 12;
+
+// The URLs QuestionBody will paint the moment the next question arrives.
+//
+// Stimulus, stem and answer choices - the three fields that are on screen at
+// the top of a question. rationaleHtml is deliberately absent: the explanation
+// panel loads collapsed (setExplanationExpanded(false) on every load), so a
+// rationale figure is bytes for something the student has not opened and may
+// never open.
+//
+// A data: URI is skipped because it is not a network resource at all -
+// scripts/import-questions.ts leaves the original data-URI in place whenever a
+// storage upload failed, and those bytes are already sitting in the payload we
+// are reading them out of.
+function figureSources(question: QuestionData): string[] {
+  const html = [
+    question.stimulusHtml ?? "",
+    question.stemHtml,
+    ...(question.choices ?? []).map((choice) => choice.html),
+  ].join("");
+  const urls: string[] = [];
+  for (const match of html.matchAll(FIGURE_SRC)) {
+    const src = match[1].replace(/&amp;/g, "&");
+    if (!/^https?:/i.test(src)) continue;
+    // The same picture can appear in the stem and in an answer choice, and
+    // the import gives each copy its own object only when it is a separate
+    // upload - one request per distinct URL either way.
+    if (urls.includes(src)) continue;
+    urls.push(src);
+    if (urls.length === MAX_WARMED_FIGURES) break;
+  }
+  return urls;
+}
+
+// Whether this connection is one we may spend speculative bytes on.
+//
+// These students are on cheap Android phones on Uzbek mobile data that they
+// pay for by the megabyte, and a warmed figure for a question they never reach
+// is money taken from them for nothing. Two signals say plainly that they do
+// not want that trade, and both are honoured:
+//
+//   saveData        the student turned Data Saver on. An explicit instruction.
+//   effectiveType   'slow-2g' or '2g'. On a link that slow the prefetch stops
+//                   being free - it competes with the question in front of
+//                   them for the only bandwidth there is.
+//
+// FEATURE-DETECTED, AND ABSENCE MEANS GO AHEAD. navigator.connection is a
+// Chromium API; Safari and Firefox do not ship it. Reading "no connection
+// object" as "assume the worst" would switch this off for every iPhone in
+// Tashkent because of an API their browser never had.
+//
+// This gate covers the PICTURES only. The bundle prefetch below it is
+// untouched and still runs: it is a few kilobytes of text for the question the
+// student is about to open, it is what makes Next paint instantly, and turning
+// it off on 2g would make Next slowest for exactly the students on the worst
+// connections.
+function mayWarmFigures(): boolean {
+  const connection = (
+    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection;
+  if (!connection) return true;
+  if (connection.saveData) return false;
+  return connection.effectiveType !== "slow-2g" && connection.effectiveType !== "2g";
+}
+
 // Describes the student's place in a run of practice sessions. Optional: the
 // Saved and Mistakes lists render this same screen over a fixed set of
 // questions, where "the next session" means nothing, and they simply omit it.
@@ -463,6 +551,13 @@ export function QuestionScreen({
   // stale one after the student answered would be worse than being slow.
   const bundleCache = useRef<Map<string, Awaited<ReturnType<typeof getQuestionBundle>>>>(new Map());
 
+  // Every figure URL this screen has already handed to the browser. A run is
+  // walked forwards and backwards - Previous, the navigator, Review - so
+  // without this the same graph would be re-requested every time the student
+  // passed the question before it. The browser's own cache would usually
+  // absorb that, but "usually" is not a reason to make the request.
+  const warmedFigures = useRef<Set<string>>(new Set());
+
   useEffect(() => {
     if (!currentId) return;
     let cancelled = false;
@@ -570,14 +665,67 @@ export function QuestionScreen({
   // serialises server actions per router, so firing this immediately would put
   // it in the queue ahead of nothing useful and behind the question the
   // student is actually waiting for. A second of reading time is plenty.
+  //
+  // AND THEN THE PICTURES IN IT, which is the half that was missing.
+  //
+  // The bundle alone made Next paint instantly and then leave a hole where the
+  // graph goes, because every figure is a fetch to a DIFFERENT origin
+  // (Supabase Storage) that only begins once the <img> is in the document.
+  // Measured 2026-09-10 against the live bucket: 0.64-0.74s for a cold figure
+  // with 0.44-0.51s of that being the TCP+TLS handshake, 0.41-0.47s once the
+  // connection is warm, and 1.11s cold / 0.22s warm on the connection the
+  // owner was actually on. It is round trips, not bytes - the whole bank of
+  // 4,163 images is 4.5 MB, about a kilobyte a picture.
+  //
+  // ONE QUESTION AHEAD, NEVER A WINDOW. The student is already reading the
+  // question before this one, so the odds they reach it are near certain. Two
+  // ahead doubles the speculative bytes and is only reached if they answer the
+  // next one too - and these are metered phones.
+  //
+  // NO EXTRA ROUND TRIP TO LEARN THE URLS. The pictures are read out of a
+  // bundle that is already in hand: either the one this effect fetched for its
+  // own sake, or one already in bundleCache from an earlier pass. Nothing is
+  // fetched early merely to discover what it points at.
+  //
+  // NOTHING HERE CAN DELAY THE CURRENT QUESTION. It starts 900ms after the
+  // question settles, it is skipped entirely on Data Saver and 2g
+  // (mayWarmFigures above), and every request goes out at fetchPriority "low"
+  // so the figures of the question actually on screen outrank it.
   useEffect(() => {
     const nextId = questionIds[index + 1];
-    if (!nextId || bundleCache.current.has(nextId)) return;
+    if (!nextId) return;
     let cancelled = false;
+
+    const warm = (next: QuestionData) => {
+      if (cancelled || !mayWarmFigures()) return;
+      for (const url of figureSources(next)) {
+        if (warmedFigures.current.has(url)) continue;
+        warmedFigures.current.add(url);
+        // A detached Image is the same no-cors request the <img> in
+        // QuestionBody will make - same URL, same mode, same cache entry - so
+        // the picture that eventually renders is served from cache instead of
+        // the wire. A <link rel="prefetch"> would not be: it is ignored by
+        // some engines and lands in a different bucket on others.
+        const img = new Image();
+        img.fetchPriority = "low";
+        img.src = url;
+      }
+    };
+
     const timer = setTimeout(() => {
+      // Already in hand - warm its pictures and make no request for the data.
+      // The bundle can be here from an earlier pass over the same run, and its
+      // figures may still never have been asked for.
+      const cached = bundleCache.current.get(nextId);
+      if (cached) {
+        warm(cached.question);
+        return;
+      }
       getQuestionBundle(nextId)
         .then((bundle) => {
-          if (!cancelled) bundleCache.current.set(nextId, bundle);
+          if (cancelled) return;
+          bundleCache.current.set(nextId, bundle);
+          warm(bundle.question);
         })
         .catch(() => {
           // A failed prefetch is a non-event: the real load will run normally.

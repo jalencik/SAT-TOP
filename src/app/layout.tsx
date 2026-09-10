@@ -282,7 +282,37 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             handshake instead of saving one.
 
             In the root layout rather than on the auth pages: ClerkProvider
-            wraps the whole signed-in app, so every route pays this. */}
+            wraps the whole signed-in app, so every route pays this.
+
+            crossOrigin="" STAYS, AND THAT WAS CHECKED, NOT ASSUMED.
+            The image host directly below carries the opposite instruction, and
+            the obvious next move is to "fix" this tag the same way. Do not.
+            The two hosts are fetched differently and the tag must match the
+            fetch, which is the whole rule.
+
+            A preconnect carrying crossorigin warms the ANONYMOUS connection
+            pool; one without it warms the credentialed pool. Clerk's FIRST and
+            blocking request to this host is its own script, and it asks for it
+            anonymously. Read off the production HTML of https://sattop.uz on
+            2026-09-10, verbatim:
+
+              <script src="https://clerk.sattop.uz/npm/@clerk/clerk-js@6/dist/
+                clerk.browser.js" data-clerk-js-script="true" async
+                crossorigin="anonymous" ...>
+              <link rel="preload" href="https://clerk.sattop.uz/npm/@clerk/ui@1
+                /dist/ui.browser.js" as="script" crossorigin="anonymous"/>
+
+            Both anonymous, and not by our choice: @clerk/shared hardcodes
+            crossOrigin: "anonymous" in loadClerkJsScript (node_modules/@clerk/
+            shared/dist/loadClerkJsScript.mjs, for clerk-js and for clerk-ui
+            alike). So this tag warms exactly the pool the sign-in form's
+            critical path uses.
+
+            Clerk's later /v1/* calls ARE credentialed and do use the other
+            pool - but they cannot start until that script has downloaded and
+            run, by which point the DNS answer is cached and the TLS session is
+            resumable. The handshake worth buying in advance is the script's.
+            tests/performance.test.ts asserts this attribute is here. */}
         {clerkFapiHost && (
           <>
             <link rel="preconnect" href={`https://${clerkFapiHost}`} crossOrigin="" />
@@ -360,15 +390,40 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             figure back on the white card, here and in lib/profile.ts, which
             resolves the account copy the same way round.
 
-            THE ONE PLACE TO LOOK if a student says their figures are still on
-            white cards: a browser that stored 'light' back when light was the
-            shipped default still has it, and nothing rewrites that copy until
-            they open Settings, where FigureThemeToggle re-seeds it from the
-            account. Their account row is already 'dark'; this browser has not
-            heard yet. */}
+            WHY THE FIGURE KEY CARRIES A VERSION AND THE SITE-THEME KEY DOES
+            NOT. This block used to end by saying that a student whose figures
+            were still on white cards had a browser holding a pre-flip 'light',
+            that nothing would rewrite it until they opened Settings, and that
+            their account row already said 'dark'. That was a live bug, not a
+            note: a preference the student never expressed, outvoting the
+            account on every screen, silently, for ever.
+
+            'sat-top-figure-theme' was written by the OLD default. Until
+            2026-09-10 light was what shipped, and FigureThemeToggle wrote it
+            out as an explicit 'light' the first time a student opened Settings
+            - so that stored word records what the app used to do, not what
+            anybody chose. Reading it now would be reading a stale default as
+            if it were a decision.
+
+            'sat-top-figure-theme-v2' has never been written by anything but a
+            tap on the switch. So the old name is dropped on the way past and
+            the new one starts empty: the pre-flip value is discarded EXACTLY
+            ONCE, the stylesheet's dark default takes over, and the account
+            copy - backfilled to 'dark' by 20260910200000 - agrees with what
+            the student sees. A student who taps the switch to light AFTER
+            today writes v2, and nothing here ever second-guesses that again.
+
+            A rule that just ignored 'light' would have been the wrong shape:
+            from 2026-09-10 a stored 'light' IS a real choice, and a rule would
+            go on discarding real choices for ever. Only the name is stale, so
+            only the name is retired.
+
+            'sat-top-theme' is untouched because nothing about its meaning
+            moved - light still means light. Bump a key only when the value
+            under it has changed meaning underneath the student. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('sat-top-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}var f=localStorage.getItem('sat-top-figure-theme');if(f==='light'||f==='dark'){document.documentElement.setAttribute('data-figure-theme',f);}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('sat-top-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}var f=localStorage.getItem('sat-top-figure-theme-v2');if(f==='light'||f==='dark'){document.documentElement.setAttribute('data-figure-theme',f);}localStorage.removeItem('sat-top-figure-theme');}catch(e){}})();`,
           }}
         />
       </head>

@@ -29,7 +29,17 @@ export function Results({ content }: { content: ResultsSection }) {
         <h2 className="mt-3 max-w-2xl font-heading text-2xl leading-tight font-semibold tracking-tight text-text sm:text-4xl">
           {content.heading}
         </h2>
-        <p className="mt-4 max-w-2xl text-base leading-7 text-text-2">
+        {/* max-w-xl, not the heading's max-w-2xl. A heading and its standfirst
+            do not want the same measure: at 672px this sentence set 87
+            characters to the line, and past roughly 75 the eye loses its place
+            on the return sweep - which is the whole reason a long line reads
+            as unedited. Measured at 1280 with Range rects over the real line
+            boxes, not estimated from the block height: 87 characters on the
+            longest line before, 76 after, over three lines instead of two.
+            The heading above keeps its wider measure on purpose,
+            because a two-line heading is scanned, not read. Nothing moves
+            below sm, where both caps are already wider than the screen. */}
+        <p className="mt-4 max-w-xl text-base leading-7 text-text-2">
           {stats.studentCount} students have sat the exam after preparing with
           us. They averaged{" "}
           <span className="text-text">
@@ -80,7 +90,18 @@ export function Results({ content }: { content: ResultsSection }) {
               className="absolute top-6 w-28 -translate-x-1/2 text-center text-[0.6875rem] leading-4 text-text-3 sm:w-36 sm:text-xs"
               style={{ left: `${benchmarkAt}%` }}
             >
-              <span className="block font-heading text-sm text-text-2">
+              {/* font-semibold, like every other number on this page. These
+                  two chart labels were the ONLY places Unbounded was set at
+                  weight 400: counted at 1280, twenty-nine distinct
+                  size/weight/family combinations were in play and two of them
+                  existed solely for these numbers. Unbounded at 400 beside
+                  Unbounded at 600 does not read as a quieter number, it reads
+                  as a different typeface, which is exactly what makes a chart
+                  look assembled from parts. The hierarchy here is already
+                  carried by size and by colour - text-2 against text - so the
+                  weight was spending a type style to say something that was
+                  said twice over. */}
+              <span className="block font-heading text-sm font-semibold text-text-2">
                 {stats.benchmarkScore.toLocaleString("en-US")}
               </span>
               {stats.benchmarkLabel}
@@ -95,17 +116,47 @@ export function Results({ content }: { content: ResultsSection }) {
               className="absolute bottom-6 w-24 -translate-x-1/2 text-center text-[0.6875rem] leading-4 text-text-3 sm:w-32 sm:text-xs"
               style={{ left: `${oursAt}%` }}
             >
-              <span className="block font-heading text-base text-text sm:text-lg">
+              {/* The other half of the pair above. */}
+              <span className="block font-heading text-base font-semibold text-text sm:text-lg">
                 {stats.averageScore.toLocaleString("en-US")}
               </span>
               SAT TOP average
             </span>
           </div>
 
-          <p className="border-t border-divider pt-4 text-xs leading-5 text-text-3">
-            Benchmark: {stats.benchmarkSource}. Scale runs across the full SAT
-            range, {SCALE_MIN}&ndash;{SCALE_MAX}.
-          </p>
+          {/* THE WORST LINE ON THE PAGE BEFORE THIS CAP, and it was the
+              smallest type on it. Uncapped, the sentence ran the full 1086px
+              inside the panel: 113 characters on ONE 12px line, half as long
+              again as the ~75 ceiling - so the line doing the work of a
+              citation, the one that says where the benchmark comes from, was
+              the hardest thing on the page to actually read.
+
+              max-w-md, and the first attempt at this was max-w-2xl, which
+              changed NOTHING - 12px Onest averages just under 6px a
+              character, so the whole 113-character sentence still fitted on
+              one line inside 672px. A measure cap only does anything once it
+              is narrower than the longest line the text would set anyway,
+              which is the reason to measure the rendered line boxes rather
+              than trust the class name. At 448px it breaks in two.
+              Measured at 1280 with Range rects over the real line boxes:
+              113 characters on one line before, 77 on the longer of two
+              after. 77 is still a whisker over the ceiling and the next step
+              down, max-w-sm, would set this on three lines - which for a
+              two-clause citation reads worse than one long-ish line. Left
+              where it is deliberately, not overlooked.
+
+              THE CAP IS ON THE TEXT, NOT ON THE RULE. Putting max-w-2xl on
+              the element that also carries border-t would have pulled the
+              hairline in to 672px and left it stopping two thirds of the way
+              across a bordered panel, which looks like a broken border rather
+              than a considered measure. The rule spans the panel; the
+              sentence hangs under it. */}
+          <div className="border-t border-divider pt-4">
+            <p className="max-w-md text-xs leading-5 text-text-3">
+              Benchmark: {stats.benchmarkSource}. Scale runs across the full
+              SAT range, {SCALE_MIN}&ndash;{SCALE_MAX}.
+            </p>
+          </div>
         </div>
       </div>
     </section>

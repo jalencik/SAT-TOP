@@ -5,11 +5,34 @@ import { setFigureTheme, type FigureTheme } from "@/lib/profile";
 
 // Mirrors the value into the browser as well as the account. The account copy
 // (profiles.figure_theme) is what follows a student between devices; this copy
-// is what a future one-line addition to the root layout's pre-paint script can
-// read to set the attribute before the first frame, exactly the way
-// 'sat-top-theme' already does for the site theme. Same key shape on purpose,
-// so the two are obviously siblings when someone finds them in devtools.
-const STORAGE_KEY = "sat-top-figure-theme";
+// is what the root layout's pre-paint script reads to set the attribute before
+// the first frame, exactly the way 'sat-top-theme' already does for the site
+// theme. Same key shape on purpose, so the two are obviously siblings when
+// someone finds them in devtools.
+//
+// "-v2" IS NOT DECORATION, AND IT MUST NOT BE DROPPED BACK TO THE BARE NAME.
+//
+// Until 2026-09-10 light was the shipped default, and this component wrote
+// that default out as an explicit 'light' the first time a student opened
+// Settings - see the migration 20260910200000 for how that was killing the
+// preference. The default is dark now and every account row was backfilled to
+// 'dark', but a browser that stored the old 'light' still has it, and the
+// pre-paint script would still read it and stamp data-figure-theme="light"
+// onto <html> before anything else runs. That student's account says dark and
+// every question screen stays white, on every load, with nothing on any screen
+// explaining why.
+//
+// A NEW NAME IS THE FIX, and it has to be a new name rather than a rule that
+// discards 'light'. From 2026-09-10 a stored 'light' means a student chose it
+// (the migration's closing sentence), so a rule would go on throwing away real
+// choices for ever. A new key throws away the pre-flip value EXACTLY ONCE -
+// there is nothing under this name until someone taps the switch - and then
+// never interferes again. The pre-paint script clears the old name on its way
+// past so nothing is left behind to confuse anyone.
+//
+// Bump this again only for the same reason: a stored value whose MEANING has
+// changed underneath it. tests/question-figure-paint.test.ts holds the shape.
+const STORAGE_KEY = "sat-top-figure-theme-v2";
 
 // The attribute is the single source of truth for the CSS (see globals.css,
 // "STUDENT-CHOSEN DARK FIGURES"). ABSENT MEANS DARK: the stylesheet arms the
