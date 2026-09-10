@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { createMockStub, deleteMock, setMockStatus, type AdminMock } from "@/lib/mocks-admin";
+import {
+  buildMockParts,
+  createMockStub,
+  deleteMock,
+  setMockStatus,
+  type AdminMock,
+} from "@/lib/mocks-admin";
 
 // EVERY SENTENCE ON THIS SCREEN IS READ BY ONE PERSON WHO CANNOT READ CODE.
 //
@@ -50,10 +56,15 @@ const WHAT_DELETE_LOSES =
   "already sat this mock, SAT TOP will refuse and nothing will be deleted.";
 
 const WHAT_ADDING_DOES =
-  "This saves the mock’s name and nothing else. A mock a student can actually sit also needs six " +
-  "parts of real questions - Reading and Writing and Math, each with an easier and a harder second " +
-  "part. This screen cannot fill those in yet, so ask your developer to fill them in; until then " +
-  "the mock stays a draft and cannot be published.";
+  "This saves the mock’s name. A mock a student can actually sit also needs six parts of real " +
+  "questions - Reading and Writing and Math, each with an easier and a harder second part. Once " +
+  "the mock is created, press “Add the questions” on it and SAT TOP fills all six from the " +
+  "question bank. It stays a draft until you publish it.";
+
+const WHAT_BUILDING_DOES =
+  "SAT TOP will pick 147 questions from the bank and fill all six parts - the right number from " +
+  "each topic, at the right difficulty, in the right order. It takes a few seconds. No question is " +
+  "ever used in two mocks, so these 147 leave the pool for good.";
 
 function formatMinutes(sec: number): string {
   return `${Math.round(sec / 60)} min`;
@@ -91,7 +102,7 @@ function PartsTable({ parts }: { parts: AdminMock["modules"] }) {
   );
 }
 
-function MockCard({ mock }: { mock: AdminMock }) {
+function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -153,6 +164,42 @@ function MockCard({ mock }: { mock: AdminMock }) {
 
       <PartsTable parts={mock.modules} />
 
+      {/* THE BUTTON THAT USED TO BE A TERMINAL COMMAND. Only offered while the
+          mock is empty: build_mock_parts refuses a mock that already has parts,
+          so showing it afterwards would be offering an action that can only
+          fail. A build that cannot succeed - because the bank is short - is
+          disabled here AND refused on the server, since a disabled button is a
+          courtesy and not a guarantee. */}
+      {mock.modules.length === 0 && (
+        <div className="mt-3 rounded-[2px] border border-divider bg-canvas p-3">
+          <p className="text-xs text-text-3">{WHAT_BUILDING_DOES}</p>
+          {!canBuildAnother && (
+            <p className="mt-2 text-xs text-yellow">
+              There are not enough unused questions left to fill a whole mock. The question bank has to
+              grow before another mock can be built.
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={pending || !canBuildAnother}
+            onClick={() =>
+              startTransition(async () => {
+                setError(null);
+                try {
+                  const result = await buildMockParts(mock.id);
+                  if (!result.ok) setError(result.message);
+                } catch {
+                  setError("Could not reach the server. Nothing was changed.");
+                }
+              })
+            }
+            className="mt-3 min-h-11 w-full rounded-[2px] bg-blue-button px-4 text-sm font-medium text-text disabled:opacity-50 sm:w-auto"
+          >
+            {pending ? "Adding the questions…" : "Add the questions"}
+          </button>
+        </div>
+      )}
+
       <p className="mt-3 text-xs text-text-3">{published ? WHAT_UNPUBLISH_DOES : WHAT_PUBLISH_DOES}</p>
 
       {confirmingDelete && (
@@ -198,7 +245,14 @@ function MockCard({ mock }: { mock: AdminMock }) {
   );
 }
 
-export function MockEditor({ mocks }: { mocks: AdminMock[] }) {
+export function MockEditor({
+  mocks,
+  canBuildAnother,
+}: {
+  mocks: AdminMock[];
+  /** False once the bank can no longer supply a whole mock - see getMockBuildHeadroom. */
+  canBuildAnother: boolean;
+}) {
   const [addingNew, setAddingNew] = useState(mocks.length === 0);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -283,7 +337,7 @@ export function MockEditor({ mocks }: { mocks: AdminMock[] }) {
 
       <div className="mt-4 flex flex-col gap-4">
         {mocks.map((mock) => (
-          <MockCard key={mock.id} mock={mock} />
+          <MockCard key={mock.id} mock={mock} canBuildAnother={canBuildAnother} />
         ))}
       </div>
     </div>

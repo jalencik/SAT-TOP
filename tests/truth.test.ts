@@ -344,8 +344,16 @@ describe("the mock exams keep one name across the data and the screens", () => {
     // directly above that title. The failure this guards is the old one - the
     // script leaking its build-artefact word ("Generated Mock N") into a name
     // 300 students read.
+    // The extraction tolerates anything before the template literal - the
+    // script now accepts a --title override and falls back to the default -
+    // but the assertion underneath it is unchanged: whatever name the script
+    // MAKES BY ITSELF is the one 300 students read, and it may not carry the
+    // build-artefact word.
     const script = read("scripts/generate-mock.ts");
-    const title = script.match(/const title = `([^`]+)`/)?.[1];
+    // The prefix excludes backticks as well as ; and newline: without that it
+    // matches greedily past the template's OWN closing backtick and captures
+    // the rest of the file instead of the title.
+    const title = script.match(/const title = [^;\n`]*`([^`]+)`/)?.[1];
     assert.ok(title, "generate-mock.ts no longer builds a title literal");
     assert.doesNotMatch(title, /generated/i);
     const page = read("src/app/app/mocks/page.tsx");

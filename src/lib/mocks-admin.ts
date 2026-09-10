@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
+import { QUESTIONS_PER_MOCK, mockBlueprintSpec } from "@/lib/mock-blueprint";
 
 // Staff CRUD shell for mocks (Developer, Owner, Math Mentor, English Mentor -
 // mocks cover both R&W and Math in one exam, so there's no per-subject split
@@ -170,6 +171,110 @@ async function renameMockImpl(id: string, title: string): Promise<void> {
 // Publishing is guarded: a mock missing any of the six required module slots
 // would 500 the exam screen the moment a real student's routing decision
 // needed the missing one, so this refuses rather than trusting the caller.
+// FILLING A MOCK WITH QUESTIONS, FROM THE ADMIN PANEL.
+//
+// Until now this shell could create a mock's title and nothing else, so every
+// mock the owner made was permanently unpublishable and the screen's advice
+// amounted to "ask a developer". The six parts now come from the same
+// blueprint the command line uses - src/lib/mock-blueprint.ts, the only copy -
+// handed to a database function that picks the questions and writes all 153
+// rows in one transaction. See the migration for why the picking happens in
+// Postgres rather than here: it is ~57 round trips from Node, it has to be
+// all-or-nothing, and the exclusion list outgrew PostgREST's 1000-row cap.
+
+/** How many more full mocks the unused bank can still supply, and what runs out first. */
+export type MockBuildHeadroom = {
+  mocksRemaining: number;
+  questionsPerMock: number;
+  tightest: {
+    section: "rw" | "math";
+    domain: string;
+    difficulty: "E" | "M" | "H";
+    unused: number;
+    needPerMock: number;
+  } | null;
+};
+
+const SECTION_WORD: Record<string, string> = { rw: "Reading and Writing", math: "Math" };
+const DIFFICULTY_WORD: Record<string, string> = { E: "easier", M: "medium", H: "harder" };
+
+/**
+ * Turns the database function's failure into a sentence the owner can act on.
+ *
+ * The bank is finite, so running out of one kind of question is an ordinary
+ * outcome, not a fault - and "something went wrong" would send him to a
+ * developer for news he could have read himself.
+ */
+function refusalForBuildError(message: string): AdminRefusal {
+  if (message.includes("MOCK_NOT_FOUND")) {
+    return new AdminRefusal("That mock could not be found. Reload the page and try again.");
+  }
+  if (message.includes("MOCK_ALREADY_BUILT")) {
+    return new AdminRefusal(
+      "This mock already has its questions. If you want a different set of questions, delete it and make a new one."
+    );
+  }
+  const short = message.match(/NOT_ENOUGH_QUESTIONS\|([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(\d+)/);
+  if (short) {
+    const [, section, domain, difficulty, need, found] = short;
+    return new AdminRefusal(
+      `There are not enough questions left to build a whole mock. This one needs ${need} ` +
+        `${DIFFICULTY_WORD[difficulty] ?? difficulty} "${domain}" questions from ` +
+        `${SECTION_WORD[section] ?? section}, and only ${found} ${Number(found) === 1 ? "is" : "are"} ` +
+        `still unused. Every mock uses a question only once, so the bank has to grow before another ` +
+        `mock can be built. Nothing was changed.`
+    );
+  }
+  console.error("[mocks] build_mock_parts failed:", message);
+  return new AdminRefusal(
+    "The questions could not be added. Nothing was changed - try again, and if it happens twice tell your developer."
+  );
+}
+
+export async function buildMockParts(id: string): Promise<AdminResult> {
+  return runAdminAction(() => buildMockPartsImpl(id));
+}
+
+async function buildMockPartsImpl(id: string): Promise<void> {
+  await requireStaffAdmin();
+  const supabase = createServerSupabaseClient();
+
+  // One call. The function refuses a mock that already has parts, so pressing
+  // the button twice can never double a paper or quietly replace one a student
+  // has already sat.
+  const { error } = await supabase.rpc("build_mock_parts", {
+    p_mock_id: id,
+    p_spec: mockBlueprintSpec(),
+  });
+  if (error) throw refusalForBuildError(error.message ?? "");
+
+  revalidatePath("/app/admin/mocks");
+  revalidatePath("/app/admin");
+  revalidatePath("/app/mocks");
+}
+
+/**
+ * Read before the owner presses anything, so the screen can say how many more
+ * mocks are possible rather than letting him find out from a refusal.
+ */
+export async function getMockBuildHeadroom(): Promise<MockBuildHeadroom> {
+  await requireStaffAdmin();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("mock_build_headroom", { p_spec: mockBlueprintSpec() });
+  if (error) {
+    // Not worth failing the whole screen over: the number is a courtesy, and
+    // the build itself refuses safely on its own if the bank is short.
+    console.error("[mocks] could not read build headroom:", error);
+    return { mocksRemaining: 0, questionsPerMock: QUESTIONS_PER_MOCK, tightest: null };
+  }
+  const row = (data ?? {}) as { mocksRemaining?: number; tightest?: MockBuildHeadroom["tightest"] };
+  return {
+    mocksRemaining: row.mocksRemaining ?? 0,
+    questionsPerMock: QUESTIONS_PER_MOCK,
+    tightest: row.tightest ?? null,
+  };
+}
+
 export async function setMockStatus(id: string, status: "draft" | "published"): Promise<AdminResult> {
   return runAdminAction(() => setMockStatusImpl(id, status));
 }
@@ -181,18 +286,38 @@ async function setMockStatusImpl(id: string, status: "draft" | "published"): Pro
   if (status === "published") {
     const { data: modules, error: modError } = await supabase
       .from("mock_modules")
-      .select("section, module_no, variant")
+      .select("id, section, module_no, variant")
       .eq("mock_id", id);
     if (modError) throw modError;
 
-    const have = new Set((modules ?? []).map((m) => `${m.section}:${m.module_no}:${m.variant}`));
+    // A PART THAT EXISTS IS NOT A PART THAT HAS QUESTIONS. This guard used to
+    // count module rows alone, so a mock whose parts had been created but not
+    // filled - which is exactly what a half-finished build leaves behind -
+    // passed it, went on the students' Mocks page, and would have dropped a
+    // student into an empty exam part with a running clock. The questions
+    // themselves are now what is counted.
+    const rowIds = (modules ?? []).map((m) => m.id as string);
+    const filled = new Set<string>();
+    if (rowIds.length > 0) {
+      const { data: questionRows, error: qError } = await supabase
+        .from("mock_questions")
+        .select("mock_module_id")
+        .in("mock_module_id", rowIds);
+      if (qError) throw qError;
+      for (const row of questionRows ?? []) filled.add(row.mock_module_id as string);
+    }
+
+    const have = new Set(
+      (modules ?? [])
+        .filter((m) => filled.has(m.id as string))
+        .map((m) => `${m.section}:${m.module_no}:${m.variant}`)
+    );
     const missing = REQUIRED_SLOTS.filter((slot) => !have.has(`${slot.section}:${slot.moduleNo}:${slot.variant}`));
     if (missing.length > 0) {
       const names = missing.map((s) => s.label).join(", ");
       throw new AdminRefusal(
-        `This mock is not finished. ${missing.length === 1 ? "This part is" : "These parts are"} ` +
-          `still empty: ${names}. A mock can only go on the students' Mocks page once all six ` +
-          `parts have their questions - ask your developer to fill them in, then publish it.`
+        `This mock is not finished. ${missing.length === 1 ? "This part has" : "These parts have"} ` +
+          `no questions yet: ${names}. Press "Add the questions" on this mock, then publish it.`
       );
     }
   }

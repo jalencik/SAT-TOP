@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { listMocksAdmin } from "@/lib/mocks-admin";
+import { getMockBuildHeadroom, listMocksAdmin } from "@/lib/mocks-admin";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { MockEditor } from "@/components/admin/MockEditor";
@@ -13,7 +13,10 @@ export default async function AdminMocksPage() {
   const profile = await syncCurrentProfile();
   if (!isStaffRole(profile.role)) notFound();
 
-  const mocks = await listMocksAdmin();
+  // Both reads are guarded by requireStaffAdmin inside, and neither depends on
+  // the other, so they go together rather than one after the other - this page
+  // is opened on the same slow connection everything else here runs on.
+  const [mocks, headroom] = await Promise.all([listMocksAdmin(), getMockBuildHeadroom()]);
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
@@ -26,9 +29,20 @@ export default async function AdminMocksPage() {
               mocks.filter((m) => m.status === "published").length
             } published on the Mocks page.`}
       </p>
+      {/* Said before anything is pressed. A mock spends 147 questions that can
+          never be used in another mock, so how many are left is a real limit -
+          and finding it out from a refusal, after naming a mock, is a worse way
+          to learn it. */}
+      <p className="mt-1 text-sm text-text-3">
+        {headroom.mocksRemaining > 0
+          ? `There are enough unused questions left for ${headroom.mocksRemaining} more mock${
+              headroom.mocksRemaining === 1 ? "" : "s"
+            }. Each one uses ${headroom.questionsPerMock} questions, and never uses the same question twice.`
+          : "There are not enough unused questions left to build another mock. The question bank needs to grow first."}
+      </p>
 
       <div className="mt-6">
-        <MockEditor mocks={mocks} />
+        <MockEditor mocks={mocks} canBuildAnother={headroom.mocksRemaining > 0} />
       </div>
     </div>
   );
