@@ -34,7 +34,7 @@ import path from "node:path";
 // went red over a file nobody had touched. Normalising at the single point
 // every assertion reads through fixes all of them at once.
 const ROOT = path.resolve(__dirname, "..");
-const readFileSync = (p: string, _enc?: BufferEncoding): string =>
+const readFileSync = (p: string, ..._rest: unknown[]): string =>
   readFileSyncRaw(p, "utf8").split("\r\n").join("\n");
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
 const stripComments = (src: string) =>
