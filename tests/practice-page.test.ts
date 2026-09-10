@@ -595,17 +595,26 @@ describe("switching subject in Past Papers costs two round trips, not four", () 
   test("the three reads that only need the sections run together", () => {
     // The owner: "when I am actually moving in between Math and English, it is
     // kinda lagging... no matter how many times I am clicking it is being
-    // unclickable". Switching subject is a full server navigation into
+    // unclickable". Switching subject was a full server navigation into
     // listPastPaperSections, which waited for sections, THEN papers, THEN a
-    // question count, THEN the score reads. Everything after the first depends
+    // question count, THEN two more reads. Everything after the first depends
     // only on the sections and none of them writes anything.
+    //
+    // THE TWO READS NAMED HERE CHANGED, AND THE SUITE'S TITLE IS NOW HALF
+    // RIGHT. Parallelising was the first fix and it was not enough - "it is
+    // still lagging... specifically in between switching between math reading
+    // and writing" - so the subject switch no longer reaches the server at all
+    // (tests/past-papers-list.test.ts pins that). These reads still run once
+    // per VISIT, and they still must not run one after another: the two
+    // hand-typed-score reads became the two counted-result reads when the owner
+    // deleted the typed score.
     const fn = lib.slice(lib.indexOf("export async function listPastPaperSections"));
     const parallel = fn.indexOf("await Promise.all([");
     assert.notEqual(parallel, -1, "the independent reads must be issued together");
     const block = fn.slice(parallel, parallel + 900);
     assert.match(block, /from\("past_papers"\)/);
-    assert.match(block, /readPaperScoreAverages/);
-    assert.match(block, /readMyPaperScores/);
+    assert.match(block, /readMyPastPaperResults/);
+    assert.match(block, /readSectionTakerCounts/);
   });
 
   test("the question count is paged, not capped at 1000", () => {

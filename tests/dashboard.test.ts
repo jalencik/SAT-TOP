@@ -27,22 +27,86 @@ import path from "node:path";
 // house pattern - see tests/seo.test.ts and tests/practice-page.test.ts.
 
 const ROOT = path.resolve(__dirname, "..");
-const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+// core.autocrlf=true on this repo, so the same file is LF in one checkout and
+// CRLF in the next. Every assertion here is on source text, so a regex written
+// with \n has to be given \n.
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").split("\r\n").join("\n");
 const stripComments = (src: string) =>
   src
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
+// SQL comments open with "--", not "//", so they need their own stripper - and
+// they matter more here than usual, because the migration below writes out the
+// reason for each rule in prose directly above the line that encodes it. An
+// assertion that matched the prose would keep passing over a gutted function.
+const stripSql = (src: string) => src.replace(/^\s*--.*$/gm, "");
 
 const dashboard = stripComments(read("src/lib/dashboard.ts"));
 
+// ---------------------------------------------------------------------------
+// WHY HALF OF THIS FILE NOW READS SQL.
+//
+// On 2026-09-10 the home screen stopped being a JavaScript fold. /app used to
+// read the student's ENTIRE answer history - up to 3,287 rows over four serial
+// pages - plus two counts, two dependent mock reads and a past-paper read, and
+// reduce all of it to about ten scalars in dashboard.ts. It is one RPC now:
+// dashboard_stats(text), defined in the migration named below and already
+// applied to the live database.
+//
+// NOT ONE RULE IN THIS FILE WAS DROPPED. Every assertion below still asserts
+// the same thing it asserted on 2026-09-06 - the ever-wrong mistake rule,
+// "correct" meaning the answer standing now, a day that can never be un-marked,
+// mock modules and past papers counting as practice, and CLAUDE.md
+// non-negotiable #3 on every user-owned table. What changed is only WHERE each
+// one is written down, so each ported test says so in its own comment. A test
+// about SQL living in a file named after a TypeScript module is confusing
+// exactly once; a rule quietly deleted because its file moved is confusing for
+// ever.
+const COUNTING_MIGRATION = "20260910190000_the_database_does_the_counting.sql";
+const counting = stripSql(read(`supabase/migrations/${COUNTING_MIGRATION}`));
+
+function sqlFunction(name: string): string {
+  const found = counting.match(
+    new RegExp(`create or replace function public\\.${name}[\\s\\S]*?\\$\\$;`, "i")
+  );
+  if (!found) throw new Error(`${name} is not in ${COUNTING_MIGRATION} any more`);
+  return found[0];
+}
+
+const statsFn = sqlFunction("dashboard_stats");
+
+// The CTE the streak, the heatmap and "practised today" are all counted from.
+// Sliced rather than matched: it is a UNION of eight selects across four
+// tables, and no single readable pattern describes the whole of it.
+const daysCte = statsFn.slice(statsFn.indexOf("days as ("), statsFn.indexOf("streak_anchor as ("));
+
+// One scalar out of dashboard_stats's final select list, by the name it is
+// returned under. Each item of that list begins at column 4 with "(" or
+// "case"; every continuation line is indented further, which is what makes the
+// last such start before "as <name>" the beginning of that expression.
+function scalarExpr(name: string): string {
+  const at = statsFn.indexOf(` as ${name}`);
+  assert.notEqual(at, -1, `dashboard_stats no longer returns ${name}`);
+  const before = statsFn.slice(0, at);
+  const starts = [...before.matchAll(/\n {4}(?=\(|case\b)/g)];
+  const last = starts[starts.length - 1];
+  assert.ok(last, `could not find where the expression for ${name} begins`);
+  return before.slice(last.index);
+}
+
+const countOf = (src: string, needle: string) => src.split(needle).length - 1;
+
 describe("the Mistakes tile counts what the Mistakes page counts", () => {
   test("the attempts read asks for wrong_count", () => {
-    // Without this column in the payload the ever-wrong rule cannot be
-    // evaluated at all - the old select asked only for is_correct.
-    assert.match(dashboard, /select\(\s*ATTEMPT_COLUMNS|wrong_count/);
-    assert.ok(
-      /wrong_count/.test(dashboard),
-      "dashboard.ts must read wrong_count - it is the only column that survives a correct re-pick"
+    // MOVED to SQL. dashboard.ts selects no columns at all any more; the read
+    // is the `mine` CTE inside dashboard_stats. The rule is untouched: without
+    // this column in the payload the ever-wrong rule cannot be evaluated at
+    // all, and the select it replaced asked only for is_correct.
+    const mine = statsFn.slice(statsFn.indexOf("mine as ("), statsFn.indexOf("answered as ("));
+    assert.match(
+      mine,
+      /a\.wrong_count/,
+      "dashboard_stats must read wrong_count - it is the only column that survives a correct re-pick"
     );
   });
 
@@ -54,12 +118,15 @@ describe("the Mistakes tile counts what the Mistakes page counts", () => {
     // `else if`, which made it a test of the SHAPE of the code. It passed
     // while the numbers were wrong and failed when they were fixed, which is
     // the wrong way round.
-    // Greedy up to the last ")" on the line: the predicate itself contains
-    // parentheses - `(a.wrong_count ?? 0) > 0` - so a [^)]* class stops short.
-    const line = dashboard.match(/if\s*\((.*)\)\s*mistakeCount\+\+/);
-    assert.ok(line, "expected a single predicate that increments mistakeCount");
-    assert.match(line[1], /wrong_count/, "must consider wrong_count - it is what survives a correct re-pick");
-    assert.match(line[1], /is_correct/);
+    //
+    // MOVED to SQL: the counting loop is a `count(*) where <predicate>` inside
+    // dashboard_stats now, so the predicate is asserted where it is written -
+    // and for the same reason as before, on the counted expression itself
+    // rather than on any name given to it.
+    const expr = scalarExpr("mistake_count");
+    assert.match(expr, /wrong_count/, "must consider wrong_count - it is what survives a correct re-pick");
+    assert.match(expr, /is_correct/);
+    assert.match(expr, /count\(\*\)/, "mistake_count must still be a count of this student's answers");
   });
 
   // THE TEST THAT WOULD HAVE CAUGHT BOTH BUGS.
@@ -76,41 +143,70 @@ describe("the Mistakes tile counts what the Mistakes page counts", () => {
   test("`correct` means the same thing on the dashboard as on the Performance page", () => {
     const performance = read("src/lib/performance.ts");
     // performance.ts: correct: Boolean(a.is_correct) - standing now, no wrong_count.
+    // Still TypeScript, still the same line; only the dashboard's half moved.
     assert.match(
       performance,
       /correct:\s*Boolean\(\s*a\.is_correct\s*\)/,
       "performance.ts is expected to define correct as the answer standing now"
     );
-    // dashboard.ts must therefore NOT qualify totalCorrect with wrong_count.
-    const totalCorrect = dashboard.match(/if\s*\((.*)\)\s*totalCorrect\+\+/);
-    assert.ok(totalCorrect, "expected a single predicate that increments totalCorrect");
+    // MOVED to SQL. dashboard_stats must therefore NOT qualify total_correct
+    // with wrong_count.
     assert.doesNotMatch(
-      totalCorrect[1],
+      scalarExpr("total_correct"),
       /wrong_count/,
-      "totalCorrect must stay on `standing now` unless performance.ts and admin_account_stats move with it - otherwise the Accuracy tile and the page it links to disagree"
+      "total_correct must stay on `standing now` unless performance.ts and admin_account_stats move with it - otherwise the Accuracy tile and the page it links to disagree"
     );
-    // And they are deliberately not a partition, which is worth stating.
+    // And they are deliberately not a partition, which is worth stating. In
+    // JavaScript that was an `else if` this asserted was absent; in SQL it is
+    // the shape of the expression - mistake_count is its own count over the
+    // same rows, never total_answered minus total_correct.
     assert.doesNotMatch(
-      dashboard,
-      /else\s+if\s*\(.*\)\s*totalCorrect\+\+/,
-      "mistakeCount and totalCorrect are independent questions, not two halves of one"
+      scalarExpr("mistake_count"),
+      /total_correct|total_answered/,
+      "mistake_count and total_correct are independent questions, not two halves of one"
     );
   });
 });
 
 describe("a day once practised is never un-marked", () => {
   test("practice days come from first_answered_at before answered_at", () => {
-    assert.match(dashboard, /tashkentDayKey\(\s*a\.first_answered_at\s*\?\?\s*a\.answered_at\s*\)/);
+    // MOVED to SQL: tashkentDayKey(a.first_answered_at ?? a.answered_at) is
+    // now a coalesce inside the days CTE, with the same fallback in the same
+    // order and the same time zone.
+    assert.match(
+      daysCte,
+      /coalesce\(first_answered_at, answered_at\) at time zone 'Asia\/Tashkent'/,
+      "the pinned first day must still be preferred to the overwritable one"
+    );
   });
 
-  test("the read degrades if the column is not there yet", () => {
-    // The column arrives with a hand-applied migration, so the code can be
-    // live before the column is. Asking for a column that does not exist
-    // fails the whole select, and a dead dashboard is far worse than a
-    // heatmap that is briefly as wrong as it was yesterday.
+  test("the column cannot be missing when the fold runs", () => {
+    // MOVED, AND HARDENED - this is the one rule in the file whose SHAPE
+    // changed, so read this before assuming the old assertion was dropped.
+    //
+    // dashboard.ts used to carry ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED, a
+    // second column list to retry with, because the code could ship before the
+    // hand-applied migration did and asking Postgres for a column that does
+    // not exist fails the WHOLE select - a dead home screen, which is far
+    // worse than a heatmap that is briefly as wrong as it was yesterday.
+    //
+    // There is no column list here to fall back FROM any more, and there is
+    // also nothing left to fall back from: a `language sql` body is parsed and
+    // its column references resolved when the function is CREATED, so
+    // 20260910190000 simply cannot be applied to a database that lacks
+    // first_answered_at. The window the fallback existed to cover is closed by
+    // ordering instead - the migration that adds the column sorts first, so it
+    // is applied first - and the failure it guarded against now surfaces at
+    // apply time, to whoever is applying it, instead of at 3am to a student.
+    assert.match(statsFn, /language sql/i, "a plpgsql body would defer the check to run time");
+    assert.match(statsFn, /first_answered_at/);
+    const adder = readdirSync(path.join(ROOT, "supabase/migrations")).filter((f) =>
+      f.includes("first_answered_at")
+    );
+    assert.equal(adder.length, 1, "expected exactly one migration adding first_answered_at");
     assert.ok(
-      /ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED/.test(dashboard),
-      "expected a fallback column list for the pre-migration database"
+      adder[0] < COUNTING_MIGRATION,
+      `${adder[0]} must sort before ${COUNTING_MIGRATION}, or the fold can be applied to a database without the column`
     );
   });
 
@@ -134,25 +230,40 @@ describe("a day once practised is never un-marked", () => {
 
 describe("a mock exam counts as practising", () => {
   test("the dashboard reads mock activity", () => {
-    assert.match(dashboard, /mock_sessions/);
-    assert.match(dashboard, /mock_session_modules/);
+    // MOVED to SQL: the two dependent round trips dashboard.ts used to make
+    // are two selects inside the days CTE.
+    assert.match(statsFn, /public\.mock_sessions/);
+    assert.match(statsFn, /public\.mock_session_modules/);
+    // Both ends of each module, so an exam started at 23:50 and submitted
+    // after midnight credits both days.
+    assert.match(daysCte, /m\.started_at at time zone 'Asia\/Tashkent'/);
+    assert.match(daysCte, /m\.submitted_at at time zone 'Asia\/Tashkent'/);
   });
 
   test("mock days feed the streak set, so they cannot be double-counted", () => {
-    // practiceDays is a Set: a day with both a mock module and a practice
-    // answer is one day, not two.
-    assert.match(dashboard, /for\s*\(const day of mockDays\)\s*practiceDays\.add\(day\)/);
+    // MOVED to SQL. practiceDays was a Set and its replacement is a UNION -
+    // the same guarantee spelled a different way: a day with both a mock
+    // module and a practice answer is one day, not two. UNION ALL here would
+    // be the bug, so it is asserted absent.
+    assert.ok(
+      daysCte.includes("public.mock_session_modules"),
+      "mock modules must feed the same day set the streak is counted from"
+    );
+    assert.doesNotMatch(daysCte, /union\s+all/i, "UNION ALL would let one day be counted twice");
+    assert.match(daysCte, /\bunion\b/i);
+    // ...and what actually reads it counts DISTINCT days, never rows.
+    assert.match(statsFn, /select distinct d from days/);
   });
 
   test("mock days do NOT inflate the question count in the 7-day strip", () => {
     // answeredLast7Days is "N questions in the last 7 days" (StreakCard.tsx)
-    // and mock answers are not question-bank questions.
-    const loop = dashboard.match(/for\s*\(const day of mockDays\)[\s\S]{0,200}/);
-    assert.ok(loop);
-    assert.ok(
-      !/answeredLast7Days/.test(loop[0]),
-      "mock days must not be added to answeredLast7Days"
-    );
+    // and mock answers are not question-bank questions. MOVED to SQL, where
+    // the line is drawn by which CTE the count reads: `answered`, which is
+    // question_attempts alone, and never `days`.
+    const expr = scalarExpr("answered_last_7_days");
+    assert.match(expr, /from answered\b/, "the 7-day count must stay on question-bank answers");
+    assert.doesNotMatch(expr, /mock/i, "mock days must not be added to answered_last_7_days");
+    assert.doesNotMatch(expr, /from days\b/, "counting the day set here would count mock days as questions");
   });
 });
 
@@ -171,33 +282,44 @@ describe("every day a student practised is kept, not only the first and the last
   // everything between unrecorded.
 
   test("the read asks for answered_days", () => {
-    assert.match(dashboard, /answered_days/);
+    // MOVED to SQL: the `mine` CTE is the read now.
+    const mine = statsFn.slice(statsFn.indexOf("mine as ("), statsFn.indexOf("answered as ("));
+    assert.match(mine, /a\.answered_days/);
   });
 
   test("every recorded day joins the streak set", () => {
+    // MOVED to SQL. The JavaScript spread each row's array into practiceDays;
+    // the SQL unnests it into the same UNION the streak counts from.
     assert.match(
-      dashboard,
-      /for \(const day of a\.answered_days \?\? \[\]\) practiceDays\.add\(day\)/,
-      "the append-only day list must feed the same Set the streak is counted from"
+      daysCte,
+      /select unnest\(answered_days\) as d from answered/,
+      "the append-only day list must feed the same set the streak is counted from"
     );
   });
 
   test("the first/last pair is kept alongside it, not replaced", () => {
     // answered_days is backfilled only as far back as each row could prove, so
-    // the two derived days stay as the floor. A Set makes the overlap free.
-    assert.match(dashboard, /practiceDays\.add\(tashkentDayKey\(a\.first_answered_at \?\? a\.answered_at\)\)/);
-    assert.match(dashboard, /practiceDays\.add\(tashkentDayKey\(a\.answered_at\)\)/);
+    // the two derived days stay as the floor. MOVED to SQL, where UNION does
+    // for free what the Set did - the overlap costs nothing and the floor
+    // still holds.
+    assert.match(daysCte, /coalesce\(first_answered_at, answered_at\) at time zone 'Asia\/Tashkent'\)::date\s+from answered/);
+    assert.match(daysCte, /select \(answered_at at time zone 'Asia\/Tashkent'\)::date\s+from answered/);
   });
 
-  test("the read still degrades if the column is not there yet", () => {
-    // Same hazard as first_answered_at: the column arrives with a hand-applied
-    // migration, so the code can be live before it is, and asking for a column
-    // that does not exist fails the WHOLE select - a dead dashboard is far
-    // worse than a heatmap that is briefly as wrong as it was yesterday.
-    assert.match(dashboard, /ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED/);
-    const fallback = dashboard.match(/const ATTEMPT_COLUMNS_WITHOUT_FIRST_ANSWERED = "([^"]*)"/);
-    assert.ok(fallback);
-    assert.doesNotMatch(fallback[1], /answered_days/, "the fallback list must not ask for the new column");
+  test("this column cannot be missing when the fold runs either", () => {
+    // MOVED AND HARDENED, exactly as first_answered_at above - read that
+    // comment for why the fallback column list is gone rather than dropped.
+    // Same hazard, same closure: a `language sql` body resolves answered_days
+    // at CREATE time, and the migration that adds the column sorts first.
+    assert.match(statsFn, /answered_days/);
+    const adder = readdirSync(path.join(ROOT, "supabase/migrations")).filter((f) =>
+      f.includes("record_every_practice_day")
+    );
+    assert.equal(adder.length, 1, "expected exactly one migration adding answered_days");
+    assert.ok(
+      adder[0] < COUNTING_MIGRATION,
+      `${adder[0]} must sort before ${COUNTING_MIGRATION}, or the fold can be applied to a database without the column`
+    );
   });
 
   test("a migration records the days in the database, by trigger", () => {
@@ -337,42 +459,131 @@ describe("only an answer marks a practice day", () => {
 
 describe("past papers count as practising", () => {
   test("the dashboard reads past-paper activity", () => {
-    assert.match(dashboard, /past_paper_attempts/);
+    // MOVED to SQL: the separate round trip is three selects in the days CTE.
+    assert.match(statsFn, /public\.past_paper_attempts/);
   });
 
   test("past-paper days feed the same Set, so a day is never counted twice", () => {
     // One day carrying a bank question, a mock module and a past-paper answer
-    // is ONE day. The streak reads days, never a count of things done.
-    assert.match(dashboard, /for\s*\(const day of paperDays\)\s*practiceDays\.add\(day\)/);
+    // is ONE day. The streak reads days, never a count of things done. MOVED
+    // to SQL: the Set became the same UNION the mock days join.
+    assert.ok(
+      daysCte.includes("public.past_paper_attempts"),
+      "past-paper days must feed the same day set as bank answers and mock modules"
+    );
+    assert.doesNotMatch(daysCte, /union\s+all/i, "UNION ALL would let one day be counted twice");
   });
 
   test("past-paper days do NOT inflate the question count in the 7-day strip", () => {
     // answeredLast7Days is "N questions in the last 7 days" (StreakCard.tsx),
     // and it counts question-bank questions. Past-paper questions live in
     // past_paper_questions and are not among them - the same line the mock fix
-    // was careful not to cross.
-    const loop = dashboard.match(/for\s*\(const day of paperDays\)[\s\S]{0,200}/);
-    assert.ok(loop);
-    assert.ok(
-      !/answeredLast7Days/.test(loop[0]),
-      "past-paper days must not be added to answeredLast7Days"
+    // was careful not to cross. MOVED to SQL, and drawn the same way: the
+    // count reads `answered`, which is question_attempts alone.
+    const expr = scalarExpr("answered_last_7_days");
+    assert.match(expr, /from answered\b/);
+    assert.doesNotMatch(expr, /past_paper/i, "past-paper days must not be added to answered_last_7_days");
+  });
+
+  test("a past-paper row with no usable date costs a day, never the whole home screen", () => {
+    // MOVED, AND ITS SHAPE CHANGED - the second of the two rules in this file
+    // that is not a like-for-like port, so read this before assuming it was
+    // weakened.
+    //
+    // The old rule was about a FAILED ROUND TRIP: pastPaperPracticeDays caught
+    // its own error and returned [], because the home screen is the first
+    // thing every student sees and one struggling table must not blank it.
+    // There is no separate round trip left to fail - the whole home screen is
+    // one statement - and a past_paper_attempts that did not exist could not
+    // reach a student at all, because the function would fail to be created.
+    //
+    // What survives, and is still worth pinning, is the smaller version of the
+    // same rule: a row that yields no usable date is dropped rather than
+    // carried into the day set as a null...
+    assert.match(daysCte, /where d is not null/, "a null date must be dropped, not counted as a day");
+    // ...and a student with nothing in past_paper_attempts at all still gets a
+    // seven-day strip, not a null one.
+    assert.match(
+      statsFn,
+      /coalesce\(\s*\(select array_agg\(distinct d order by d\) from days/,
+      "an empty day set must come back as an empty array, not null"
     );
   });
 
-  test("a past-paper read that fails costs a day, never the whole home screen", () => {
-    // Same rule mockPracticeDays follows: the home screen is the first thing
-    // every student sees, and one struggling table must not blank it.
-    const fn = dashboard.slice(dashboard.indexOf("async function pastPaperPracticeDays"));
-    assert.ok(fn.length > 0, "pastPaperPracticeDays not found");
-    const body = fn.slice(0, fn.indexOf("\n}"));
-    assert.match(body, /return \[\]/);
+  test("the past-paper read is filtered by the signed-in student", () => {
+    // CLAUDE.md non-negotiable #3. past_paper_attempts carries user_id on the
+    // row itself, so each of these is one read and one filter. MOVED to SQL,
+    // and asserted on EVERY read of the table rather than on one function, so
+    // a fourth select added later cannot slip through unfiltered.
+    const reads = daysCte.split("public.past_paper_attempts").slice(1);
+    assert.ok(reads.length >= 1, "expected past_paper_attempts to be read");
+    for (const read of reads) {
+      assert.match(
+        read,
+        /^\s*p\s+where p\.user_id = p_user_id/,
+        "every read of past_paper_attempts must filter by p_user_id"
+      );
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// NO READ IN THE FOLD CAN REACH ANOTHER STUDENT'S ROWS (CLAUDE.md #3).
+//
+// Its own block because it is now the thing this migration could get most
+// catastrophically wrong. While the home screen was JavaScript, each of these
+// reads was a separate `.eq("user_id", userId)` sitting next to the function
+// that made it, and the three tests above each carried their own copy of the
+// rule. They are one statement over four tables now, so the rule is one thing
+// and belongs in one place.
+//
+// tests/scale-under-load.test.ts pins the grants and counts the filters. This
+// block pins them read by read, so a missing one names the table it is missing
+// from.
+describe("no read in the home-screen fold can reach another student's rows", () => {
+  // THE SUBTLE ONE.
+  //
+  // Of the four tables dashboard_stats touches, three carry user_id and are
+  // filtered in their own WHERE. mock_session_modules carries NO user_id: a
+  // module row knows only which session it belongs to. So it is the one read
+  // in the whole fold that cannot be checked by reading its own WHERE clause,
+  // and the one a later edit could widen to every student in the product
+  // without looking wrong. The TypeScript did this as two round trips - read
+  // my sessions, then read those sessions' modules - and a join is the same
+  // two-step, but only for as long as the join is actually there.
+  test("mock_session_modules is only ever reached through a filtered join", () => {
+    const reads = daysCte.split("public.mock_session_modules").slice(1);
+    assert.ok(reads.length >= 2, "expected both ends of a mock module to be read");
+    for (const read of reads) {
+      assert.match(
+        read,
+        /^\s*m\s+join public\.mock_sessions s on s\.id = m\.session_id\s+where s\.user_id = p_user_id/,
+        "mock_session_modules has no user_id - it must be joined to a mock_sessions filtered by p_user_id, never read on its own"
+      );
+    }
+    // ...and it is read nowhere else in the fold, joined or otherwise.
+    assert.equal(countOf(statsFn, "public.mock_session_modules"), reads.length);
   });
 
-  test("the past-paper read is filtered by the signed-in student", () => {
-    // CLAUDE.md non-negotiable #3. past_paper_attempts carries user_id
-    // directly, so this is one read and one filter.
-    const fn = dashboard.slice(dashboard.indexOf("async function pastPaperPracticeDays"));
-    const body = fn.slice(0, fn.indexOf("\n}"));
-    assert.match(body, /\.eq\("user_id", userId\)/);
+  test("the answer history itself is filtered by the signed-in student", () => {
+    // The first and largest of the four reads, and the one every count above
+    // is derived from.
+    const mine = statsFn.slice(statsFn.indexOf("mine as ("), statsFn.indexOf("answered as ("));
+    assert.match(mine, /from public\.question_attempts a/);
+    assert.match(mine, /where a\.user_id = p_user_id/);
+    // The bank it joins is shared content and deliberately unfiltered, so the
+    // only unfiltered read in this body is public.questions.
+    assert.match(mine, /join public\.questions q on q\.id = a\.question_id/);
+  });
+
+  test("and the id it filters on is never the caller's to choose", () => {
+    // p_user_id is a parameter, so the filters above are only worth anything
+    // if the server is what fills it in. getDashboardStats takes no argument
+    // and passes the id Clerk verified; the browser cannot call the function
+    // at all. (tests/scale-under-load.test.ts pins the grants; this pins the
+    // one line that connects them to this file's rules.)
+    assert.match(dashboard, /export async function getDashboardStats\(\s*\)/);
+    assert.match(dashboard, /"dashboard_stats",\s*\{\s*p_user_id:\s*userId\s*\}/);
+    assert.match(dashboard, /const userId = await getCurrentUserId\(\)/);
   });
 });

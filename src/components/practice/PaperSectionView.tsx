@@ -1,7 +1,16 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
+import { useDialog } from "@/components/app/useDialog";
 import type { PastPaperSubject } from "@/lib/past-paper-subject";
 import { parseRationale } from "@/lib/rationale-parse";
 import {
@@ -103,6 +112,129 @@ function passageIsReadable(html: string): boolean {
   if (/<(?:img|math|svg|table)/i.test(html)) return true;
   const text = html.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim();
   return text.length >= 200;
+}
+
+// ---------------------------------------------------------------------------
+// A GRAPH THE STUDENT CANNOT READ.
+// ---------------------------------------------------------------------------
+//
+// The owner, with a screenshot of a Reading passage carrying a bar chart -
+// "Results of Experiment 4: Memory of Statements and Folder Locations", its
+// category labels rotated, tiny and clipped at the pane edge:
+//
+//   "for some passages there is going to be graph, and when graph is clicked
+//    it should get big, and number and everything there should be visible
+//    there man, and we are gonna include some kind of hint with an icon of
+//    clicking below the graph so that student is gonna click it and he is
+//    gonna see that"
+//
+// Those labels are what the questions are about, so this is not polish.
+//
+// The question bank has had exactly this since Wave 5 - QuestionBody marks
+// each figure in the DOM and opens a dialog - but Past Papers renders its
+// passage through this file, which never had one. The same chart in the same
+// app was tappable on one screen and frozen at 180px on the other.
+//
+// WHY IT IS BUILT AGAIN HERE RATHER THAN IMPORTED. QuestionBody's copy is
+// private to that component: the marking effect, the delegated handlers and
+// the dialog are all inside its body, and none of them is exported. Lifting
+// them into a shared module would mean editing QuestionBody, which is owned
+// elsewhere this wave. What IS shared is everything that a student can see
+// going out of step - the `.question-figures` size floor, the `zoom-in`
+// cursor, the `.figure-zoom-plate` geometry and the `--figure-zoom` contract
+// are all globals.css rules this reuses byte for byte, and useDialog is the
+// same primitive the app's other five overlays run on.
+
+// Written by the sweep below, never by the question data, so nothing here
+// depends on the export format. The value is `paper` rather than QuestionBody's
+// `1` so that the two can never be mistaken for each other in a debugger; the
+// globals.css rule that draws the zoom-in cursor matches on the attribute's
+// presence and is indifferent to which.
+const PAPER_FIGURE_SELECTOR = '[data-figure-zoom="paper"]';
+const PAPER_FIGURE_HINT_SELECTOR = "[data-paper-figure-hint]";
+
+// THE HINT, IN THE WORDS A 14-YEAR-OLD READING ENGLISH AS A SECOND LANGUAGE
+// WOULD USE. Not "zoom", not "enlarge", not "expand" - the owner asked for
+// "some kind of hint... so that student is gonna click it", and a student who
+// has to decode the verb has not been hinted at. It names both gestures
+// because the same screen is used on a phone and on a school desktop.
+const FIGURE_HINT_TEXT = "Tap or click to see it bigger";
+
+// The enlarged figure's zoom. 1 fits the dialog exactly - already the biggest
+// this figure has ever been - and above that it overflows and the stage pans,
+// which is the only way to read a rotated axis label on a 450px chart inside a
+// 375px phone. Same three numbers as the question bank's dialog, deliberately.
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 4;
+const ZOOM_STEP = 0.5;
+
+// THE HINT MUST NOT CONTRIBUTE A SINGLE CHARACTER OF TEXT, and that is the
+// whole reason this function is shaped the way it is.
+//
+// It is inserted INSIDE AnnotatableHtml's host, and that component addresses
+// every saved highlight by a character offset counted over the live DOM's text
+// nodes (textNodesOf / offsetWithin). An <img> contributes zero characters; a
+// <span> carrying real words contributes all of them - so one hint under the
+// first chart in a passage would shift every highlight after it, each one
+// would fail to match on repaint, and a student's marks would disappear with
+// nothing on screen to explain why. QuestionBody's broken-image notice hit the
+// identical wall and its comment says so.
+//
+// An <input type="button"> renders its `value`, and a value is an ATTRIBUTE:
+// it is never a DOM text node, so it cannot appear in a Range. Verified in
+// Chrome before this was written - a container's TreeWalker text and its
+// Range.toString() were byte-identical before and after inserting this hint.
+//
+// The input is `disabled` and `pointer-events: none` on purpose. The figure
+// above is already the button (role, name and tab stop), so a second focusable
+// control here would be a second tab stop announcing the same thing - and an
+// aria-hidden element that can take focus is its own accessibility bug. With
+// pointer events off, a tap on the words hit-tests through to the wrapper,
+// which is what the delegated handler below is watching for.
+function buildFigureHint(): HTMLElement {
+  const hint = document.createElement("span");
+  hint.setAttribute("data-paper-figure-hint", "1");
+  hint.setAttribute("aria-hidden", "true");
+  hint.className =
+    "mt-1 mb-4 flex min-h-11 cursor-zoom-in items-center justify-center gap-2 text-xs text-text-2";
+
+  // A finger over a card - the click icon the owner asked for, drawn rather
+  // than typed so it costs no text node and no webfont.
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("fill", "none");
+  icon.setAttribute("stroke", "currentColor");
+  icon.setAttribute("stroke-width", "1.6");
+  icon.setAttribute("stroke-linecap", "round");
+  icon.setAttribute("stroke-linejoin", "round");
+  // Inline, not a class: `.prose-question svg` gives every svg in here the
+  // white figure plate, 14px of padding and a 20rem width floor. An inline
+  // style attribute is the one thing that beats a class rule without needing
+  // !important, and this icon is not a figure.
+  icon.setAttribute(
+    "style",
+    "display:block;width:16px;height:16px;min-width:0;max-width:none;margin:0;padding:0;border:0;background:transparent;filter:none;pointer-events:none;flex:none"
+  );
+  const pointer = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  pointer.setAttribute("d", "M9 11V5.5a1.5 1.5 0 0 1 3 0V11");
+  const hand = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  hand.setAttribute(
+    "d",
+    "M12 11V9.5a1.5 1.5 0 0 1 3 0V11m0 0V10a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5.2-3l-1.6-2.8a1.5 1.5 0 0 1 2.4-1.8L9 15.5"
+  );
+  icon.append(pointer, hand);
+
+  const label = document.createElement("input");
+  label.type = "button";
+  label.disabled = true;
+  label.value = FIGURE_HINT_TEXT;
+  label.setAttribute(
+    "style",
+    "pointer-events:none;appearance:none;-webkit-appearance:none;border:0;background:transparent;padding:0;margin:0;font:inherit;color:inherit;opacity:1;cursor:inherit"
+  );
+
+  hint.append(icon, label);
+  return hint;
 }
 
 export type PaperQuestionSlot = {
@@ -260,6 +392,286 @@ export function PaperSectionView({
       : questions.length === 1
         ? `${questions[0].position}`
         : `${questions[0].position}-${questions[questions.length - 1].position}`;
+  // -------------------------------------------------------------------------
+  // TAP THE GRAPH, GET THE GRAPH.
+  // -------------------------------------------------------------------------
+  //
+  // A figure arrives inside a raw HTML string and is injected with
+  // dangerouslySetInnerHTML, so there is no React element to hang a handler
+  // on. Two halves solve that, the same two QuestionBody uses: an effect MARKS
+  // each figure in the DOM and hangs the hint under it, and one delegated
+  // click/keydown pair on the surface opens whichever marked figure was hit.
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  // The MARKUP of the figure, not a handle on the live node: AnnotatableHtml
+  // rebuilds the passage's DOM underneath us whenever a highlight is saved,
+  // and a detached node renders as an empty box.
+  const [zoomFigure, setZoomFigure] = useState<{ html: string; description: string } | null>(null);
+  const [zoom, setZoom] = useState(ZOOM_MIN);
+  const zoomOpen = zoomFigure !== null;
+  const closeZoom = useCallback(() => setZoomFigure(null), []);
+  // WHICH figure was tapped, kept as a key rather than as the element itself.
+  // useDialog restores document.activeElement on close, but if the passage
+  // repainted while the dialog was open that element is detached and .focus()
+  // on it is a silent no-op - which drops a keyboard student at <body>. The
+  // key survives a repaint because the sweep re-assigns keys in document
+  // order, so the figure can be found again whatever happened underneath.
+  const openerKeyRef = useRef<string | null>(null);
+
+  // The app's one dialog primitive (src/components/app/useDialog.ts), which is
+  // where Escape, the focus trap and the scroll lock come from. Writing a
+  // sixth by hand is how the six drift apart.
+  const { ref: zoomDialogRef, dialogProps: zoomDialogProps } = useDialog({
+    open: zoomOpen,
+    onClose: closeZoom,
+    labelledBy: "paper-figure-zoom-title",
+  });
+
+  useEffect(() => {
+    const root = surfaceRef.current;
+    if (!root) return;
+
+    function markFigures() {
+      if (!root) return;
+      // Scoped to `.question-figures`, which this file puts on the passage and
+      // on the stem and nowhere else - the same scope QuestionBody chose, and
+      // for the same reason: that class also carries the 20rem size floor, and
+      // a 320px floor inside a 375px answer option is not a bigger figure, it
+      // is an option list that stopped fitting.
+      const figures = root.querySelectorAll<HTMLElement>(
+        ".question-figures svg, .question-figures img"
+      );
+      let index = 0;
+      figures.forEach((el) => {
+        // Our own click icon, which is an svg living inside a hint.
+        if (el.closest(PAPER_FIGURE_HINT_SELECTOR)) return;
+        // THE CARVE-OUT. 437 questions carry a formula as an <img> inside a
+        // <span class="math-container"> instead of as MathML. Those are glyphs
+        // in the middle of a sentence, not figures - globals.css already
+        // strips the card and the floor off them, and "Tap or click to see it
+        // bigger" four times inside one sentence is not a thing a student
+        // wants. Identical to the bank's carve-out, deliberately.
+        if (el.classList.contains("math-img") || el.closest(".math-container")) return;
+        // Assigned to every zoomable figure on every sweep, before the
+        // already-marked check, so the keys stay in document order across a
+        // repaint and the focus restoration above can rely on them.
+        const key = `paper-figure-${index}`;
+        index += 1;
+        if (el.getAttribute("data-figure-zoom") === "paper") return;
+        // The source paper's own description is the figure's accessible name
+        // today. Stash it, so the dialog can print it and the clone can be
+        // handed it back, then replace it with one that says what a press does.
+        const description = el.getAttribute("aria-label") ?? el.getAttribute("alt") ?? "";
+        el.setAttribute("data-figure-description", description);
+        el.setAttribute("data-figure-role", el.getAttribute("role") ?? "");
+        el.setAttribute("data-figure-key", key);
+        el.setAttribute("role", "button");
+        el.setAttribute(
+          "aria-label",
+          description ? `Enlarge figure: ${description}` : "Enlarge figure"
+        );
+        el.setAttribute("tabindex", "0");
+        el.setAttribute("data-figure-zoom", "paper");
+        if (!el.nextElementSibling?.hasAttribute?.("data-paper-figure-hint")) {
+          el.after(buildFigureHint());
+        }
+      });
+    }
+
+    markFigures();
+
+    // AnnotatableHtml sets `host.innerHTML = html` on every annotations
+    // change, which throws away both the marks and the hints - so a student
+    // who highlights one sentence would find every graph on the page had
+    // quietly stopped opening. Re-marking on mutation is what makes that
+    // impossible.
+    //
+    // childList/subtree only, never `attributes`: the sweep's own
+    // setAttribute calls would otherwise re-enter it forever. Appending a hint
+    // IS a childList change, so it runs the sweep once more - which finds the
+    // figure already marked and the hint already there, and stops.
+    const observer = new MutationObserver(markFigures);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
+  const openZoom = useCallback((figure: Element) => {
+    const el = figure as HTMLElement;
+    const description = el.getAttribute("data-figure-description") ?? "";
+    openerKeyRef.current = el.getAttribute("data-figure-key");
+    const clone = figure.cloneNode(true) as Element;
+    // The clone is the CONTENT of a dialog that is already labelled and
+    // already has a Close button, so it goes back to being exactly what the
+    // paper authored - not a second, nested button inside the first.
+    clone.removeAttribute("tabindex");
+    clone.removeAttribute("data-figure-zoom");
+    clone.removeAttribute("data-figure-description");
+    clone.removeAttribute("data-figure-key");
+    const role = el.getAttribute("data-figure-role");
+    clone.removeAttribute("data-figure-role");
+    if (role) clone.setAttribute("role", role);
+    else clone.removeAttribute("role");
+    if (description) clone.setAttribute("aria-label", description);
+    else clone.removeAttribute("aria-label");
+    setZoom(ZOOM_MIN);
+    setZoomFigure({ html: clone.outerHTML, description });
+  }, []);
+
+  // BACK CLOSES THE PICTURE, NOT THE PASSAGE.
+  //
+  // On the phones this is built for, back is the first thing a student
+  // reaches for to dismiss anything covering the screen. With no entry of our
+  // own to pop it would take them off the paper entirely and lose their place
+  // in a fifty-eight question section. So one entry goes on while the dialog
+  // is up and comes back off when it closes: pressing back pops it and the
+  // popstate handler shuts the dialog, and closing any other way pops it
+  // ourselves so the student's next back press means what it always meant.
+  //
+  // The current state is spread rather than replaced, so the App Router's own
+  // routing state rides along and going back lands on the identical tree.
+  useEffect(() => {
+    if (!zoomOpen) return;
+    let closedByBack = false;
+    window.history.pushState({ ...window.history.state, paperFigureZoom: true }, "");
+    function onPopState() {
+      closedByBack = true;
+      setZoomFigure(null);
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      // Only ours, and only if it is still the entry on top. Anything else and
+      // this would be walking a student backwards through their own history.
+      if (!closedByBack && window.history.state?.paperFigureZoom) window.history.back();
+    };
+  }, [zoomOpen]);
+
+  // Runs after useDialog's own cleanup has restored document.activeElement,
+  // because a cleanup from the previous commit always runs before this commit's
+  // effects - so this is the last word on where focus lands, which is what the
+  // detached-node case above needs it to be.
+  useEffect(() => {
+    if (zoomOpen) return;
+    const key = openerKeyRef.current;
+    if (!key) return;
+    openerKeyRef.current = null;
+    surfaceRef.current
+      ?.querySelector<HTMLElement>(`[data-figure-key="${CSS.escape(key)}"]`)
+      ?.focus();
+  }, [zoomOpen]);
+
+  const onSurfaceClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      // Delegated rather than bound per figure, because the figures are not
+      // React's to bind to. Everything that is not a marked figure and not its
+      // hint - the passage text, the answer choices, the rule down the middle -
+      // falls straight through this.
+      const target = event.target as Element | null;
+      const hint = target?.closest?.(PAPER_FIGURE_HINT_SELECTOR);
+      // The hint is drawn as the figure's next sibling, so from the hint the
+      // picture it belongs to is one step away and no state has to remember
+      // which is which.
+      const figure = hint ? hint.previousElementSibling : target?.closest?.(PAPER_FIGURE_SELECTOR);
+      if (figure?.matches?.(PAPER_FIGURE_SELECTOR)) openZoom(figure);
+    },
+    [openZoom]
+  );
+
+  const onSurfaceKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const figure = (event.target as Element | null)?.closest?.(PAPER_FIGURE_SELECTOR);
+      if (!figure) return;
+      // Space scrolls the pane if it is left alone, which would move the
+      // figure out from under the student at the moment they open it.
+      event.preventDefault();
+      openZoom(figure);
+    },
+    [openZoom]
+  );
+
+  const figureZoomOverlay = zoomFigure ? (
+    // The same shell as the app's other overlays (fixed inset-0 z-50 over
+    // bg-black/60), so a student meets one kind of dialog on this app.
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-0 sm:p-6"
+      onClick={closeZoom}
+    >
+      <div
+        ref={zoomDialogRef}
+        {...zoomDialogProps}
+        // Without this, a click anywhere on the figure would bubble to the
+        // backdrop above and shut the dialog the student just opened.
+        onClick={(event) => event.stopPropagation()}
+        // A GRID, where the app's other dialogs are a flex column, and not by
+        // preference: this file is held to "no unprefixed flex-1 anywhere",
+        // because one on the paper's own column is what collapsed the section
+        // to 1.6px at 375x667 (tests/paper-mode-phone.test.ts). A dialog is
+        // two rows - a bar and a stage - and saying that in grid-template-rows
+        // needs no growth factor at all.
+        className="grid h-full w-full max-w-4xl grid-rows-[auto_1fr] rounded-[2px] border border-divider bg-surface"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-divider px-3 py-2">
+          <h2 id="paper-figure-zoom-title" className="text-sm font-medium text-text">
+            Figure
+          </h2>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_STEP))}
+              disabled={zoom <= ZOOM_MIN}
+              aria-label="Show the figure smaller"
+              className="flex h-11 w-11 items-center justify-center rounded-[2px] text-lg text-text-2 hover:text-text disabled:opacity-40"
+            >
+              &minus;
+            </button>
+            {/* Hidden on a phone purely for width: three 44px controls and a
+                readout do not fit beside the heading at 375px. */}
+            <span aria-hidden="true" className="hidden w-12 text-center text-xs text-text-2 sm:block">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))}
+              disabled={zoom >= ZOOM_MAX}
+              aria-label="Show the figure bigger"
+              className="flex h-11 w-11 items-center justify-center rounded-[2px] text-lg text-text-2 hover:text-text disabled:opacity-40"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={closeZoom}
+              // Named, not "Close": this app can have four crosses on screen
+              // at once and a screen reader reads them all the same way.
+              aria-label="Close the enlarged figure"
+              className="flex h-11 min-w-11 items-center justify-center rounded-[2px] px-3 text-sm font-medium text-text-2 hover:text-text"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+        {/* The stage. overflow-auto in BOTH directions: above 1x the plate is
+            wider than this box on purpose and the student pans it, which is
+            how a rotated axis label finally becomes readable. */}
+        <div className="min-h-0 overflow-auto p-3">
+          <div
+            className="figure-zoom-plate"
+            style={{ "--figure-zoom": String(zoom) } as CSSProperties}
+            dangerouslySetInnerHTML={{ __html: zoomFigure.html }}
+          />
+          {zoomFigure.description && (
+            // aria-hidden because the clone above already carries these very
+            // words as its accessible name. This copy is for the student who
+            // can see the chart but cannot read the tiny labels on it.
+            <p aria-hidden="true" className="mt-3 text-xs leading-relaxed text-text-2">
+              {zoomFigure.description}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   const questionColumn = (
     <div className="flex flex-col gap-5">
       {questions.map((q) => (
@@ -360,7 +772,17 @@ export function PaperSectionView({
               the number. Rendered unconditionally, those questions each got an
               empty div carrying a 16px margin, so the gap between the number
               and the answers silently doubled on two thirds of the test. */}
-          {stemIsPresent(q.stemHtml) ? <div className="mt-4">{renderStem(q.id)}</div> : null}
+          {/* `question-figures` is the scope for the size floor and the tap
+              affordance (globals.css). It goes on the stem and on the passage
+              ONLY - .prose-question is also worn by the answer choices and the
+              explanation panel, and a 320px floor inside a 375px option row is
+              not a figure that got bigger, it is an option list that stopped
+              fitting. Added to the div that was already here rather than as a
+              wrapper of its own, so the DOM the annotation offsets are counted
+              over is exactly the DOM it was before. */}
+          {stemIsPresent(q.stemHtml) ? (
+            <div className="question-figures mt-4">{renderStem(q.id)}</div>
+          ) : null}
 
           {q.choices ? (
             <div className="mt-4">
@@ -469,7 +891,12 @@ export function PaperSectionView({
   // column moves.
   if (!hasPassage) {
     return (
-      <div className="flex flex-col md:min-h-0 md:flex-1">
+      <div
+        ref={surfaceRef}
+        onClick={onSurfaceClick}
+        onKeyDown={onSurfaceKeyDown}
+        className="flex flex-col md:min-h-0 md:flex-1"
+      >
         {headerBar}
         <div className="p-4 sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
           <div className="mx-auto w-full max-w-2xl">
@@ -488,12 +915,18 @@ export function PaperSectionView({
             {questionColumn}
           </div>
         </div>
+        {figureZoomOverlay}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col md:min-h-0 md:flex-1">
+    <div
+      ref={surfaceRef}
+      onClick={onSurfaceClick}
+      onKeyDown={onSurfaceKeyDown}
+      className="flex flex-col md:min-h-0 md:flex-1"
+    >
       {headerBar}
       {/* Below md the two panes become one continuous scroll, passage first.
           A 375px phone cannot show two columns of prose, and splitting the
@@ -526,7 +959,7 @@ export function PaperSectionView({
           className="paper-pane-left border-b border-divider p-4 sm:p-5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0"
           style={{ "--paper-split": `${defaultSplitPercent}%` } as CSSProperties}
         >
-          <div className="mx-auto w-full max-w-2xl">
+          <div className="question-figures mx-auto w-full max-w-2xl">
             {/* THE FURNITURE OF THE PRINTED TEST, which was missing entirely.
                 The owner asked for "these kind of formality things" above the
                 reading, with the scan of a real paper attached: a DIRECTIONS
@@ -625,6 +1058,7 @@ export function PaperSectionView({
           {questionColumn}
         </div>
       </div>
+      {figureZoomOverlay}
     </div>
   );
 }

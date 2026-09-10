@@ -74,6 +74,26 @@ async function extractImages(html: string | null, uId: string, fieldTag: string)
         const { error } = await supabase.storage.from(BUCKET).upload(objectPath, webp, {
           contentType: "image/webp",
           upsert: true,
+          // 30 DAYS, AND NOT A YEAR.
+          //
+          // Without this the object carries supabase-js's default of one hour
+          // and a returning student revalidates every figure they look at.
+          // Measured 2026-09-10 against the live bucket: 1.11s for a cold
+          // figure, 0.22s warm, and 0.67-1.64s for a 304 that returns no bytes
+          // at all - the round trip is the cost, and on Uzbek mobile data it
+          // is most of what the owner means by "these are loading so fucking
+          // slowly".
+          //
+          // Thirty days rather than a year because these paths are NOT
+          // content-addressed: the name is <questionId>/<field>-<n>.webp, so
+          // re-importing a corrected figure reuses the path (upsert: true
+          // above) and every browser that already has the old one keeps
+          // serving it until its copy expires. A year would mean a wrong
+          // figure staying wrong on a student's phone for a year, with no way
+          // to reach it. A month is long enough that a student sitting a
+          // month of practice pays the round trip roughly once per figure, and
+          // short enough that a correction lands.
+          cacheControl: "2592000",
         });
         if (error) throw error;
         totalImagesExtracted++;

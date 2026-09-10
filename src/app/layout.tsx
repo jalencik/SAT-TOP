@@ -303,19 +303,33 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             the average figure is about a kilobyte. It is round trips, and on
             Uzbek mobile data one is 200-400ms.
 
-            Measured and NOT fixed here, honestly: Supabase serves these with
-            `Cache-Control: no-cache` (CF-Cache-Status: REVALIDATED), so a
-            returning student revalidates every figure. The stored object
-            metadata says max-age=3600 and the served header ignores it - I
-            changed one object's metadata to a long cache and the response
-            header did not move, so this cannot be fixed from the database. It
-            needs either the storage objects re-uploaded with an explicit
-            cacheControl or the figures routed through Next's image optimizer,
-            and neither is worth doing to 4,163 files on the eve of a launch.
-            The handshake is the part that can be removed safely today. */}
+            Supabase serves these with `Cache-Control: no-cache`
+            (CF-Cache-Status: REVALIDATED), so a returning student revalidates
+            every figure: measured 2026-09-10, 1.11s cold, 0.22s warm, and
+            0.67-1.64s for a 304 that returns no bytes at all. Editing one
+            object's metadata after the fact did not move the served header, so
+            it cannot be fixed from the database - the upload has to carry the
+            header. scripts/import-questions.ts now does, and it takes effect
+            for each figure the next time that figure is imported.
+
+            NO crossOrigin ON THE PRECONNECT, deliberately, and this is the
+            second time that sentence has had to be written in this repo. A
+            `rel=preconnect` carrying a crossorigin attribute warms the
+            ANONYMOUS connection pool; one without it warms the credentialed
+            pool. A question figure is a plain <img> with no crossorigin
+            attribute of its own, so the browser fetches it no-cors, and this
+            host sets a cookie on the way (__cf_bm; HttpOnly; SameSite=None;
+            Secure - verified against the live origin 2026-09-10), which puts
+            those fetches in the credentialed pool. So `crossOrigin=""` opened
+            a connection nothing on the page ever used, and the first figure
+            still paid for its own handshake: a preconnect that cost a
+            handshake instead of saving one. The tag and the fetches have to
+            agree - DesmosCalculator.tsx says the same thing about its own
+            script. Put it back only if the figures ever grow a crossorigin
+            attribute. */}
         {supabaseOrigin && (
           <>
-            <link rel="preconnect" href={supabaseOrigin} crossOrigin="" />
+            <link rel="preconnect" href={supabaseOrigin} />
             <link rel="dns-prefetch" href={supabaseOrigin} />
           </>
         )}
@@ -333,8 +347,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
             Reading localStorage rather than the profile because this has to
             run before the first frame, and the account copy is what restores
-            the localStorage one on a new device. Absent or unrecognised means
-            light, which is the shipped default. */}
+            the localStorage one on a new device.
+
+            ABSENT OR UNRECOGNISED MEANS DARK. This comment said "light, which
+            is the shipped default" until 2026-09-10 and would now send the
+            next reader looking in the wrong place, so: the script sets no
+            data-figure-theme at all unless it finds one of the two words, and
+            globals.css arms the figure ink for a root that has NOT been told
+            to draw figures light. "Nothing stored" therefore lands on whatever
+            the stylesheet defaults to, and since 2026-09-10 that is dark -
+            the way the owner asked for it. Only an explicit 'light' puts a
+            figure back on the white card, here and in lib/profile.ts, which
+            resolves the account copy the same way round.
+
+            THE ONE PLACE TO LOOK if a student says their figures are still on
+            white cards: a browser that stored 'light' back when light was the
+            shipped default still has it, and nothing rewrites that copy until
+            they open Settings, where FigureThemeToggle re-seeds it from the
+            account. Their account row is already 'dark'; this browser has not
+            heard yet. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('sat-top-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}var f=localStorage.getItem('sat-top-figure-theme');if(f==='light'||f==='dark'){document.documentElement.setAttribute('data-figure-theme',f);}}catch(e){}})();`,

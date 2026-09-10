@@ -13,11 +13,22 @@ import type { Role } from "@/lib/roles";
 // of the first: a student can want a dark app and white figures, or the
 // reverse, and plenty do.
 //
-// "light" is the default and means the figure sits on the white card it ships
-// on. "dark" flips it. It is a STUDENT-SET preference and never automatic:
-// the flip is an inversion, and inverting a scatterplot moves its colours, so
-// nobody but the student gets to decide that trade (see globals.css,
-// "STUDENT-CHOSEN DARK FIGURES").
+// "dark" is the DEFAULT: the figure is drawn light-on-dark like everything
+// around it. "light" is the OPT-OUT, and puts it back on the white card it
+// ships on. That is the way round the owner asked for on 2026-09-10, looking
+// at a Geometry question on his phone - "by default, those kind of things or
+// small images background black, you know which can be changed through
+// settings section, it should stay inherently black" - and it is already what
+// globals.css paints (see "STUDENT-CHOSEN DARK FIGURES" and the 2026-09-10
+// note inside that block).
+//
+// It was the other way round until then, opt-IN, because inverting a figure
+// moves its colours and nobody but the student should decide that trade. That
+// worry was right and has since been measured: of 110 figure images and 266
+// inline SVGs in the bank, none carries a colour whose meaning the inversion
+// changes (tests/question-figure-paint.test.ts holds the counts). The switch
+// stays, because a student who prefers paper should have it; what changed is
+// which side of it they start on.
 export type FigureTheme = "light" | "dark";
 
 export type Profile = {
@@ -241,10 +252,25 @@ function toProfile(row: {
     role: row.role,
     examDate: row.exam_date,
     targetScore: row.target_score,
-    // The column is NOT NULL DEFAULT 'light', so this can only ever be one of
-    // the two. Narrowed rather than cast because the row arrives as a plain
-    // string and the rest of the app switches on this value.
-    figureTheme: row.figure_theme === "dark" ? "dark" : "light",
+    // ABSENT MEANS DARK, and which way round this test is written is the
+    // whole rule - so do not "simplify" it back.
+    //
+    // Only an explicit stored 'light' gives a student the white card. Null, an
+    // unrecognised value, and a row read from a database whose column has not
+    // been defaulted yet all resolve to dark, which is what globals.css paints
+    // when no data-figure-theme attribute is on the page at all.
+    //
+    // The old direction - `=== "dark" ? "dark" : "light"` - is what made the
+    // new default die on contact, and it did so silently. Every row still
+    // carrying the old NOT NULL DEFAULT 'light' narrowed to "light" here,
+    // FigureThemeToggle wrote data-figure-theme="light" onto <html> and into
+    // localStorage the moment it mounted, and so one visit to the Settings
+    // screen turned dark figures off for that student for ever, on every
+    // screen, with nothing on screen saying anything had happened.
+    //
+    // Narrowed rather than cast because the row arrives as a plain string and
+    // the rest of the app switches on this value.
+    figureTheme: row.figure_theme === "light" ? "light" : "dark",
   };
 }
 
@@ -343,6 +369,12 @@ export async function setTargetScore(targetScore: number | null): Promise<void> 
 // (20260903090000_past_paper_annotations_scores_and_figure_theme.sql). Checked
 // here too, the same way setTargetScore checks its range, so a bad value fails
 // with a sentence instead of an opaque Postgres constraint error.
+//
+// This writes whichever of the two the student picked, always - it is the one
+// place a 'light' can enter the column now that the column's own default is
+// 'dark' (20260910200000_figures_are_dark_unless_a_student_says_otherwise.sql).
+// So a stored 'light' means a student chose it, which is exactly what
+// toProfile above relies on.
 export async function setFigureTheme(figureTheme: FigureTheme): Promise<void> {
   if (figureTheme !== "light" && figureTheme !== "dark") {
     throw new Error("Figure theme must be 'light' or 'dark'.");

@@ -473,13 +473,33 @@ describe("a paper's other subject is reachable from its last section", () => {
     assert.match(fn, /\$\{s\.pastPaperId\}:\$\{s\.subject\}/);
   });
 
-  test("the catalogue filters by subject, so the tabs are three real tests", () => {
+  test("the catalogue never filters by SECTION, because 'rw' is two tests", () => {
+    // This used to assert .eq("subject", subject) - that the catalogue filtered
+    // server-side. It no longer does, and that reversal is the point: the owner
+    // came back with "it is still lagging... specifically in between switching
+    // between math reading and writing", so the whole catalogue (42 sections,
+    // 16 KB) is now sent once and the subject is chosen in the browser. There
+    // is no server-side subject filter left to pin, and
+    // tests/past-papers-list.test.ts pins its absence.
+    //
+    // What this test was really protecting survives untouched: filtering by the
+    // SECTION column would put Reading and Writing behind one tab, because 'rw'
+    // is the section value for both. That must never come back, wherever the
+    // filtering happens.
     const fn = lib.slice(lib.indexOf("export async function listPastPaperSections"));
-    assert.match(fn, /\.eq\("subject", subject\)/);
     assert.doesNotMatch(
       fn.slice(0, fn.indexOf("Promise.all")),
-      /\.eq\("section", subject\)/,
+      /\.eq\("section",/,
       "filtering by section would put Reading and Writing behind one tab"
+    );
+    const list = readFileSync(
+      path.join(ROOT, "src/components/practice/PastPapersList.tsx"),
+      "utf8"
+    );
+    assert.match(
+      list,
+      /s\.subject === subject/,
+      "the browser must choose the tab by subject, not by section"
     );
   });
 

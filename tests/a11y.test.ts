@@ -966,13 +966,21 @@ describe("motion and paging invariants", () => {
     assert.match(gate, /\.animate-spin/, "animate-spin is not gated");
   });
 
-  test("the past-paper average is paged, not silently truncated at 1000 rows", () => {
+  test("the past-paper result count is paged, not silently truncated at 1000 rows", () => {
     // PostgREST caps an unbounded select at 1,000 rows with no error. The
-    // failure here is not slowness - it is a WRONG AVERAGE printed as fact.
+    // failure here is not slowness - it is a WRONG NUMBER printed as fact on
+    // the card that tells a student how they did.
+    //
+    // This used to guard readPaperScoreAverages, the mean of the composite
+    // scores students typed in by hand. The owner deleted that whole idea -
+    // "students should not add their scores themselves, rather, it should
+    // calculate automatically" - so the read this guards is now the one that
+    // counts their actual answers, which grows far faster than the score table
+    // ever would have. Same cap, same silence, higher stakes.
     const lib = read("src/lib/past-papers.ts");
-    const fn = lib.slice(lib.indexOf("async function readPaperScoreAverages"));
+    const fn = lib.slice(lib.indexOf("async function readMyPastPaperResults"));
     const body = fn.slice(0, fn.indexOf("\n}"));
-    assert.match(body, /fetchAllRows</, "the score read is unpaged");
+    assert.match(body, /fetchAllRows</, "the result read is unpaged");
     assert.match(body, /\.order\("id"\)/, "a paged read needs a unique tiebreak");
   });
 });

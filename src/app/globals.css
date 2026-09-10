@@ -439,6 +439,70 @@ html {
   }
 }
 
+/* ONE QUESTION BECOMING THE NEXT ONE.
+   The owner: "do you know if the transition between question can be made more
+   smoother, and faster". Before this, pressing Next swapped the passage, the
+   stem and four answer options in a single frame with nothing in between - a
+   hard cut, which on a phone reads as the screen glitching rather than as
+   having moved on.
+
+   WHY AN ATTRIBUTE TICK AND NOT A REACT KEY, which is the obvious way to do
+   this. QuestionBody is NOT remounted between questions - its scroll-reset
+   effect exists precisely because the panes persist - so there is no mount for
+   an animation to hang off. A `key` would manufacture one, at the cost of
+   tearing down and rebuilding the passage, the stem and every option on every
+   Next: work added to the exact moment he is telling us is already too slow,
+   and on the annotated passage it would throw away AnnotatableHtml's DOM as
+   well. A CSS animation restarts when its animation-NAME changes and at no
+   other time, so these are two identical keyframes under two names and
+   QuestionBody flips one attribute between them. One attribute write, no React
+   tree churn, no DOM churn.
+
+   OPACITY ONLY, and that is the interactivity guarantee. An element at opacity
+   0 is still hit-testable, so a thumb already travelling toward where Next
+   used to be is never rejected; a transform would have moved a 44px target
+   under it mid-flight, and visibility or pointer-events would have made the
+   question briefly untappable. 140ms on the same cubic-bezier as every other
+   entrance in this file - inside the 150ms budget, which is roughly the point
+   at which a transition stops reading as "smooth" and starts reading as "slow"
+   to someone pressing Next forty times in a session.
+
+   Gated by name below, like everything else here. */
+@keyframes question-in-a {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes question-in-b {
+  from {
+    opacity: 0;
+  }
+}
+/* `backwards` and not the `both` the four entrance animations above use, and
+   the difference is deliberate. `both` holds the last keyframe for ever, which
+   on an overlay that opens now and then costs nothing. These two boxes are the
+   passage pane and the answer pane, they re-animate on EVERY question - forty
+   times in a session - and a permanently-filling opacity animation is a
+   compositing layer the browser has no reason to release, on two of the
+   largest scroll containers on the screen. backwards covers the only phase
+   that needs covering (before the first frame, so there is no flash at full
+   opacity) and then gets out of the way. Measured in a browser: opacity 0.47
+   one frame in, 1 by the end, hit-testable the whole way through. */
+.animate-question-in[data-question-tick="0"] {
+  animation: question-in-a 140ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.animate-question-in[data-question-tick="1"] {
+  animation: question-in-b 140ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* [data-question-tick] and not a bare class: the two rules above are two
+     compound parts each, so a bare .animate-question-in here would lose on
+     specificity and the gate would silently do nothing. */
+  .animate-question-in[data-question-tick] {
+    animation: none;
+  }
+}
+
 /* The blocks above gate every keyframe animation this file defines, but three
    CSS TRANSITIONS written straight onto components were never gated: the
    vocabulary flashcard's 500ms flip (FlashcardSession, transition-transform),
@@ -1005,8 +1069,65 @@ html {
 
    These two are the only tokens touched, and --figure-ink is read by exactly
    three rules: the figure card above, the zoom plate below, and the settings
-   preview. No other element in the app inherits a filter from this. */
-:root[data-figure-theme="dark"] {
+   preview. No other element in the app inherits a filter from this.
+
+   ─────────────────────────────────────────────────────────────────────────
+   2026-09-10: THIS IS NOW THE DEFAULT, NOT THE OPT-IN.
+
+   The owner, looking at a Geometry question on his phone: "by default, those
+   kind of things or small images background black, you know which can be
+   changed through settings section, it should stay inherently black". The
+   screenshot is a white rectangle with a black-on-white graph in it, sitting
+   on the #0A0C10 canvas. He is right that it looks pasted on.
+
+   Nothing about the FILTER changed. What changed is the selector: the ink is
+   armed for a root that has not been told to draw figures light, instead of
+   for one that has been told to draw them dark. `light` is the opt-out now.
+
+   The block above says inverting is dangerous because it "silently changes
+   colours on scatterplots and shaded regions". That was the right worry and
+   it was never measured. It has been now - every image in the bank decoded,
+   2026-09-10, tests/question-figure-paint.test.ts carries the counts:
+
+     110 figure <img>s, ALL fully opaque, ALL with a near-white baked-in
+         background of rgb(248,248,248) - that white paper is the slab in the
+         screenshot, and invert turns it into rgb(7,7,7), i.e. the canvas.
+       0 of the 110 carry a genuinely coloured region.
+     266 inline <svg> figures and exactly TWO non-grey inks between them:
+         `#176` teal, twice, and `red`, seventeen times. Measured hue drift
+         through invert(1) hue-rotate(180deg): 0 degrees for both. Teal stays
+         teal (lighter), red stays red (salmon).
+
+   So the class of figure this was guarding against - one whose colour carries
+   meaning - does not exist in this bank, and no "which figures may be
+   inverted" rule is needed. If the bank ever gains one, that test is where
+   the counts are and this is the rule to narrow.
+
+   TWO SELECTORS, and both are load-bearing:
+
+     [data-figure-theme="dark"]      the explicit choice. Kept so a student on
+                                     the LIGHT site theme, whom the default
+                                     below deliberately skips, can still ask
+                                     for dark figures and get them.
+     :not([data-theme="light"])      the default. Skips the light canvas: there
+     :not([data-figure-theme=        a figure is already black on white and
+      "light"])                      inverting it would BE the bug. And it is
+                                     keyed on "not light" rather than on "no
+                                     attribute at all", so a student who has
+                                     explicitly chosen dark still matches.
+
+   WHAT SETTINGS STILL OWES THIS RULE. profiles.figure_theme is NOT NULL
+   DEFAULT 'light' and lib/profile.ts narrows anything that is not 'dark' to
+   'light', so FigureThemeToggle's mount effect writes data-figure-theme="light"
+   onto <html> - and into localStorage, where the root layout's pre-paint
+   script reads it - for every student whose row still holds the old default.
+   That means the first visit to Settings silently turns this back off, for
+   ever. The column default, that narrowing line and the toggle's own wording
+   have to move with this rule; they are named in the report that shipped it.
+   Until they do, this default holds for every student who has not opened
+   Settings and for nobody else. */
+:root[data-figure-theme="dark"],
+:root:not([data-theme="light"]):not([data-figure-theme="light"]) {
   --figure-ink: invert(1) hue-rotate(180deg);
   --color-figure-plate: #ebebeb;
   --color-figure-frame: #a3a3a3;

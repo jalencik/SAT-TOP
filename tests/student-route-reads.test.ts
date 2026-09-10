@@ -55,6 +55,11 @@ function body(src: string, decl: string): string {
 
 const count = (src: string, needle: string) => src.split(needle).length - 1;
 
+// SQL comments open with "--", not "//". One rule below moved out of
+// TypeScript entirely and is asserted against the migration that now holds it.
+const COUNTING_MIGRATION = "supabase/migrations/20260910190000_the_database_does_the_counting.sql";
+const counting = read(COUNTING_MIGRATION).replace(/^\s*--.*$/gm, "");
+
 describe("/app/practice loads the ids it uses, not the question HTML behind them", () => {
   const lib = stripComments(read("src/lib/practice-session.ts"));
   const page = stripComments(read("src/app/app/practice/page.tsx"));
@@ -76,12 +81,52 @@ describe("/app/practice loads the ids it uses, not the question HTML behind them
   });
 
   test("the list screens keep every column they render, and only they read it", () => {
-    // /app/saved and /app/mistakes DO need stem_html - practice-session.ts
-    // builds their preview out of it. One reader, not two.
+    // MOVED to SQL, and this is the only rule in this file that did.
+    //
+    // /app/saved and /app/mistakes still draw a preview, a domain, a skill and
+    // a difficulty chip for every row - what changed on 2026-09-10 is where
+    // those come from. The list used to select stem_html for every attempt and
+    // cut it to 140 characters on the next line; now attempt_question_previews
+    // strips and cuts it in Postgres and ships back the short string. So the
+    // assertion has the same two halves it always had, one on each side of the
+    // move: every column is still there, and there is still exactly ONE reader.
+    //
+    // (The bytes this saved, and the HeadersOverflowError the old 400-id chunk
+    // actually threw, are written up in the migration itself.)
+    const fn = counting.match(
+      /create or replace function public\.attempt_question_previews[\s\S]*?\$\$;/i,
+    );
+    assert.ok(fn, "attempt_question_previews is not in the migration any more");
+    const returns = fn[0].match(/returns table \(([\s\S]*?)\)\s*language sql/i);
+    assert.ok(returns, "attempt_question_previews no longer declares what it returns");
+    for (const column of ["id", "section", "domain", "skill", "difficulty", "stem_preview"]) {
+      assert.match(
+        returns[1],
+        new RegExp(`\\b${column}\\b`),
+        `the list rows lost ${column}, which the Saved and Mistakes screens render`,
+      );
+    }
+
+    // ONE reader, not two - the whole point of the assertion this replaces.
     assert.equal(
-      count(lib, '.select("id, section, domain, skill, difficulty, stem_html")'),
+      count(lib, '.rpc("attempt_question_previews"'),
       1,
       "the heavy questions read exists in more than one place",
+    );
+    // ...and it is the WIDE sibling that makes it, the one that renders what
+    // comes back. The ids path making this call would be the old bug wearing
+    // the new read.
+    assert.match(body(lib, "async function getAttemptQuestionList("), /attempt_question_previews/);
+    assert.doesNotMatch(
+      body(lib, "async function getAttemptQuestionIds("),
+      /attempt_question_previews/,
+      "the ids path is paying for the preview again",
+    );
+    // And the select it replaced has not crept back in beside it.
+    assert.equal(
+      count(lib, '.select("id, section, domain, skill, difficulty, stem_html")'),
+      0,
+      "the whole-bank list read is back - the preview is built in SQL now",
     );
   });
 

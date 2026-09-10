@@ -35,7 +35,40 @@ export type AutosaveStatus = {
   lastError: "network" | "module_closed" | null;
 };
 
-const RETRY_MS = 5000;
+// RETRIES BACK OFF. THE FIRST ATTEMPT DOES NOT.
+//
+// This file used to retry every 5,000ms, unconditionally, for as long as
+// anything was queued - no back-off and no jitter. One student on a bad
+// connection is invisible. 10,000 students sitting an exam while the server is
+// slow is ~2,000 requests a second of pure retry, all of them arriving in the
+// same 5-second lockstep, and none of them stopping until the server they are
+// hammering recovers. That is the shape that turns a slowdown into an outage:
+// the retries are what keep it slow.
+//
+// So the delay doubles with each CONSECUTIVE failure and is capped near a
+// minute, and every delay is jittered so a herd of clients spreads out instead
+// of arriving together. The curve, before jitter:
+//
+//   failure 1 -> 5s    failure 2 -> 10s   failure 3 -> 20s
+//   failure 4 -> 40s   failure 5+ -> 60s (capped)
+//
+// ...and jitter then picks a point in the upper half of that window, so the
+// real spread is 2.5-5s, 5-10s, 10-20s, 20-40s, 30-60s.
+//
+// WHAT THIS DOES NOT TOUCH, and must not: the first attempt. An answer is
+// still sent the instant it is picked (CLAUDE.md non-negotiable #5) - enqueue
+// calls flush() synchronously, coming back online calls it, and picking the
+// queue up on mount calls it. Only the safety-net timer beneath them backs
+// off, and only after a request has actually failed.
+const RETRY_BASE_MS = 5000;
+const RETRY_CAP_MS = 60_000;
+
+function retryDelayMs(consecutiveFailures: number): number {
+  const window = Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 ** Math.max(0, consecutiveFailures - 1));
+  // Jitter across the upper half of the window. Half rather than the whole of
+  // it so a retry is never nearly instant, which would put the herd back.
+  return window / 2 + Math.random() * (window / 2);
+}
 
 function storageKey(sessionId: string): string {
   return `sat-top-exam-queue:${sessionId}`;
@@ -51,6 +84,11 @@ export function useExamAutosave(sessionId: string) {
   // The promise of the flush currently draining the queue, so a concurrent
   // caller can await the real work instead of getting an instant resolve.
   const activeFlushRef = useRef<Promise<void> | null>(null);
+  // How many flushes in a row could not reach the server. A ref, not state,
+  // because the retry timer reads it when it fires - re-rendering the exam
+  // screen because a retry failed is exactly the cost the setStatus bail-out
+  // below exists to avoid.
+  const consecutiveFailuresRef = useRef(0);
   const [status, setStatus] = useState<AutosaveStatus>({
     pendingCount: 0,
     online: true,
@@ -100,10 +138,18 @@ export function useExamAutosave(sessionId: string) {
               : await setExamMarked(sessionId, write.questionId, write.marked);
         } catch {
           // Could not reach the server. Keep the write and stop - retrying the
-          // rest now would just fail too.
+          // rest now would just fail too. One more consecutive failure, which
+          // is what widens the retry window; see retryDelayMs.
+          consecutiveFailuresRef.current++;
           setStatus((s) => ({ ...s, lastError: "network", pendingCount: queueRef.current.size }));
           return;
         }
+
+        // The server answered - saved or refused, it does not matter which.
+        // The connection is working, so the back-off starts again from the
+        // beginning rather than punishing the student for an outage that is
+        // over.
+        consecutiveFailuresRef.current = 0;
 
         if (!result.saved) {
           // The server refused it - the module had already closed, almost
@@ -196,6 +242,10 @@ export function useExamAutosave(sessionId: string) {
   useEffect(() => {
     function goOnline() {
       setStatus((s) => ({ ...s, online: true }));
+      // The browser just told us the network changed, which is better evidence
+      // than any timer has. Clear the back-off so this attempt goes now and,
+      // if it fails, the next one is a short wait rather than a long one.
+      consecutiveFailuresRef.current = 0;
       void flush();
     }
     function goOffline() {
@@ -209,12 +259,33 @@ export function useExamAutosave(sessionId: string) {
     };
   }, [flush]);
 
-  // navigator.onLine lies often enough that a plain retry loop is the real
-  // safety net: while anything is queued, keep trying.
+  // navigator.onLine lies often enough that a retry loop is the real safety
+  // net: while anything is queued, keep trying.
+  //
+  // A self-rescheduling setTimeout rather than setInterval, because the whole
+  // point is that the gap is not constant - it is read from
+  // consecutiveFailuresRef each time the timer fires, so a run of failures
+  // widens it and the first success narrows it again. setInterval cannot do
+  // that, and it would also stack callbacks on top of a flush that is still
+  // waiting on a slow request, which is the other half of a retry storm.
   useEffect(() => {
     if (status.pendingCount === 0) return;
-    const timer = setInterval(() => void flush(), RETRY_MS);
-    return () => clearInterval(timer);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      timer = setTimeout(async () => {
+        // flush() never rejects - every failure path inside it returns - but
+        // awaiting it here is what makes the next delay start after this
+        // attempt finishes rather than while it is still in flight.
+        await flush();
+        if (!cancelled) schedule();
+      }, retryDelayMs(consecutiveFailuresRef.current + 1));
+    };
+    schedule();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [status.pendingCount, flush]);
 
   return { status, enqueue, flush };

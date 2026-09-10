@@ -74,6 +74,64 @@ function isPendingAnnotationId(id: string): boolean {
   return id.startsWith(PENDING_PREFIX);
 }
 
+// THE SELECTION THAT WOULD NOT GO AWAY.
+//
+// The owner, with a screenshot of Paper Mode painted end to end in selection
+// blue - the passage, the headings, every answer choice, the buttons:
+//
+//   "when this kind of thing happens when everything is parsed or covered or
+//    whatever, it should go away wherever I click man, that kind of thing
+//    should not happen this is so frustrating especially if the student cannot
+//    make it go away"
+//
+// WHAT IT ACTUALLY IS, measured in Chrome rather than reasoned about. It is an
+// ordinary browser text selection - nothing in the app paints it, and the
+// highlight layer is not involved. Chrome collapses a selection on mousedown
+// ONLY when the press lands on SELECTABLE content. With a whole-container
+// selection in place:
+//
+//   press a <button>                     selection SURVIVES  (376 -> 376 chars)
+//   press a user-select:none element     selection SURVIVES  (376 -> 376)
+//   press plain selectable text          selection cleared   (376 -> 0)
+//   press an empty selectable <div>      selection cleared   (376 -> 0)
+//
+// Paper Mode is almost entirely the first two. Every answer choice is a
+// <button>; so are Check, Show the answer, the cross-out circles, the
+// Directions toggle, the passage tabs and every control in the header bar. The
+// passage's own question markers and line numbers are user-select:none in
+// globals.css. So a student who drags across the screen by accident and then
+// taps an answer to get on with it has picked the one gesture that CANNOT
+// clear it, and nothing on screen tells them to press the prose instead.
+//
+// WHAT THIS IS NOT ALLOWED TO BE. Turning selection off would end the
+// complaint and end highlighting with it - selecting passage text is how a
+// student makes a highlight on this screen, and there is a three-pen toolbar,
+// a notes panel and a whole annotations table behind that. So this does not
+// forbid selecting; it makes a plain press do what a press on prose already
+// does.
+//
+// Three presses are deliberately left alone:
+//   * anything but the primary button - a right-click on a selection is how a
+//     student copies it, and clearing it first would delete the thing they
+//     were about to copy;
+//   * a shift-press, which EXTENDS a selection rather than ending one;
+//   * the highlight toolbar, which is on screen because of the selection it
+//     is about to act on. (That last one is a courtesy, not a correctness
+//     requirement: AnnotatableHtml's buttons work off the span they captured
+//     when the toolbar opened, not off the live selection.)
+//
+// Module scope, so its identity is stable across every render of a screen that
+// re-renders on each keystroke of a grid-in.
+function clearStuckSelection(event: PointerEvent): void {
+  if (event.button !== 0) return;
+  if (event.shiftKey) return;
+  const target = event.target as Element | null;
+  if (target?.closest?.('[aria-label="Highlight this text"]')) return;
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+  selection.removeAllRanges();
+}
+
 // THE PRINTED SHAPE OF A 2017-2020 PAPER SAT, which the app otherwise has no
 // way to know.
 //
@@ -790,6 +848,17 @@ export function PastPaperRunner({
     paperModeArmedRef.current = true;
     focus.enter();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // "It should go away wherever I click man." On the document rather than on
+  // this screen's container, so it holds for the sidebar and the mobile bar
+  // too on the widths where paper mode has not covered them - the promise is
+  // "wherever", and a container listener would have quietly meant "wherever,
+  // except there". Capture phase, so it runs before anything on the way down
+  // can stop it. See clearStuckSelection above for what it will not touch.
+  useEffect(() => {
+    document.addEventListener("pointerdown", clearStuckSelection, true);
+    return () => document.removeEventListener("pointerdown", clearStuckSelection, true);
   }, []);
 
   function updateState(id: string, patch: Partial<PerQuestionState>) {

@@ -865,6 +865,31 @@ export async function submitAnswer(
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
+  // THE COUNT THAT COULD BE LOST, and how it stopped being losable.
+  //
+  // This used to read wrong_count, add one to it in JavaScript, and write it
+  // back in an upsert. The only serialisation was a queue ref inside ONE React
+  // component, so two tabs - or a client retry after a timeout whose first
+  // write actually landed - both read the same stored value and both wrote the
+  // same incremented one. One of the two misses simply vanished.
+  //
+  // wrong_count carries more weight than its name suggests. is_correct only
+  // ever holds the answer STANDING right now, so once a student who missed a
+  // question re-picks and gets it right, is_correct flips to true and every
+  // trace of the miss is gone from that column - the question leaves Mistakes
+  // and stops counting against accuracy. wrong_count is the one field that
+  // survives the re-pick, which makes it the ONLY way first-attempt
+  // correctness is recoverable at all. Measured against the live table:
+  // 41 rows have is_correct = false while 48 have wrong_count > 0, and 0 rows
+  // have is_correct = false with wrong_count = 0.
+  //
+  // record_question_answer (migration 20260910190000) does the increment in
+  // one INSERT ... ON CONFLICT DO UPDATE that computes the new value FROM THE
+  // STORED ONE, inside the row lock that statement takes - the same shape as
+  // claim_rate_limit_slot. There is no read here any more, so there is also
+  // nothing left that could fail a read and reset a student's history to zero,
+  // which is what the old `wrongCountPatch` had to defend against.
+  //
   // THE SAME DOOR getQuestionWithAttempt CLOSES, which this function left open.
   //
   // getQuestionWithAttempt refuses to hand over a question that belongs to a
@@ -884,13 +909,6 @@ export async function submitAnswer(
   // in getQuestionWithAttempt: Promise.all rejects as soon as either does, so
   // the guard still completes before isCorrect can be returned, and a student
   // on a slow phone does not pay for two sequential round trips on every tap.
-  const existingAttemptRead = supabase
-    .from("question_attempts")
-    .select("wrong_count")
-    .eq("user_id", userId)
-    .eq("question_id", questionId)
-    .maybeSingle();
-
   const [, { data: key, error: keyError }] = await Promise.all([
     assertNotInLiveExam(supabase, userId, questionId),
     supabase
@@ -902,59 +920,17 @@ export async function submitAnswer(
   if (keyError) throw keyError;
   const isCorrect = isAnswerCorrect(key.question_type, choice, key.correct_answer);
 
-  // "How many times I have mistaken" is a running total across attempts, so it
-  // has to be read before the upsert overwrites the row. A student can only
-  // answer one question at a time, so a read-then-write is safe here.
-  //
-  // wrong_count carries more weight than its name suggests. is_correct only
-  // ever holds the answer STANDING right now, so once a student who missed a
-  // question re-picks and gets it right, is_correct flips to true and every
-  // trace of the miss is gone from that column - the question leaves Mistakes
-  // and stops counting against accuracy. wrong_count is the one field that
-  // survives the re-pick (incremented on the miss, carried through untouched
-  // by the correct answer), which makes it the ONLY way first-attempt
-  // correctness is recoverable at all. Measured against the live table:
-  // 41 rows have is_correct = false while 48 have wrong_count > 0, and 0 rows
-  // have is_correct = false with wrong_count = 0 - so the increment itself is
-  // correct on a re-pick, and those 7 extra rows are misses only this column
-  // still remembers.
-  //
-  // Which is why the error is now checked instead of discarded. This read used
-  // to be destructured as `{ data: existing }` alone, so a FAILED read was
-  // indistinguishable from "no row yet": wrong_count was recomputed from zero
-  // and written back, wiping the student's accumulated miss count. On a
-  // re-pick that lands correct, that reset is unrecoverable - is_correct is
-  // true and wrong_count is 0, so nothing anywhere still records that the
-  // question was ever missed.
-  // Read in the SAME wave as the guard and the answer key above, not after
-  // them. It depends on nothing either of them returns - only on userId and
-  // questionId, both arguments - and only the arithmetic below needs
-  // isCorrect, which is plain JavaScript. Awaiting it separately cost one
-  // Supabase round trip on every single answer a student gives, anywhere in
-  // practice, which is the hottest write in the product.
-  const { data: existing, error: existingError } = await existingAttemptRead;
-
-  // A failed read must not abort the write: the answer itself has to reach the
-  // server the moment it is given (CLAUDE.md non-negotiable #5). The column is
-  // left out of the payload instead - an upsert that omits a column leaves
-  // whatever is already stored alone - so the worst case is this one miss
-  // going uncounted, never the whole history being reset.
-  const wrongCountPatch = existingError
-    ? {}
-    : { wrong_count: (existing?.wrong_count ?? 0) + (isCorrect ? 0 : 1) };
-
-  const { error } = await supabase.from("question_attempts").upsert(
-    {
-      user_id: userId,
-      question_id: questionId,
-      selected_choice: choice,
-      is_correct: isCorrect,
-      ...wrongCountPatch,
-      answered_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,question_id" }
-  );
+  // ONE call, and the increment happens inside Postgres. See the long note at
+  // the top of this function for why a JavaScript read-then-write was losable
+  // and why this is not. The answer still reaches the server the moment it is
+  // given (CLAUDE.md non-negotiable #5) - this is the same single round trip
+  // the upsert was, not a batch and not a deferred write.
+  const { error } = await supabase.rpc("record_question_answer", {
+    p_user_id: userId,
+    p_question_id: questionId,
+    p_choice: choice,
+    p_is_correct: isCorrect,
+  });
   if (error) throw error;
 
   return { isCorrect };
@@ -1040,16 +1016,27 @@ function decodeHtmlEntities(text: string): string {
   });
 }
 
-// Flattening MathML into plain text produces garbage: a fraction like 3 over 2
-// loses its bar and reads as "3 2", and "12x+28 over 4" became
-// "12 x + 28 4". Whole <math> blocks are dropped instead, leaving the readable
-// prose - a preview is for recognising the question, not for doing it.
-function stripHtmlPreview(html: string, maxLen = 140): string {
-  const withoutMath = html.replace(/<math[\s\S]*?<\/math>/gi, " ");
-  const text = decodeHtmlEntities(withoutMath.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
+// THE HALF OF THE PREVIEW THAT STAYS IN TYPESCRIPT.
+//
+// The other half - dropping whole <math> blocks, dropping the remaining tags,
+// collapsing whitespace, and cutting to 400 characters - now happens in
+// Postgres, in attempt_question_previews (migration 20260910190000), so the
+// bank stops travelling over the wire to be thrown away here. Flattening
+// MathML into plain text produces garbage either way: a fraction like 3 over 2
+// loses its bar and reads as "3 2", so whole <math> blocks are dropped, leaving
+// the readable prose - a preview is for recognising the question, not for
+// doing it.
+//
+// Splitting it there and not somewhere else is deliberate: entity decoding and
+// the two length rules are the parts a student actually SEES, so they stay in
+// one readable place, while the part that only exists to shed bytes is the
+// part that moved. Verified byte-for-byte against the old whole-HTML version
+// on all 3,287 rows of the live bank before switching.
+function previewFromStrippedText(text: string, maxLen = 140): string {
+  const t = decodeHtmlEntities(text).trim();
   // Some questions are nothing but an equation; say so rather than show "".
-  if (text.length < 12) return "Equation-only question — open to view it.";
-  return text.length > maxLen ? `${text.slice(0, maxLen).trimEnd()}…` : text;
+  if (t.length < 12) return "Equation-only question — open to view it.";
+  return t.length > maxLen ? `${t.slice(0, maxLen).trimEnd()}…` : t;
 }
 
 // Saved and Mistakes are one function on purpose - two lists that must never
@@ -1124,19 +1111,39 @@ async function getAttemptQuestionList(
   if (ids.length === 0) return [];
   const wrongById = new Map(attempts.map((a) => [a.question_id, a.wrong_count]));
 
-  // .in() with several thousand ids also overflows the request URL, so the
-  // lookup is chunked rather than sent as one enormous filter.
-  const CHUNK = 400;
-  const questions: { id: string; section: Section; domain: string; skill: string; difficulty: "E" | "M" | "H"; stem_html: string }[] = [];
-  for (let i = 0; i < ids.length; i += CHUNK) {
-    const slice = ids.slice(i, i + CHUNK);
-    const { data, error: qErr } = await supabase
-      .from("questions")
-      .select("id, section, domain, skill, difficulty, stem_html")
-      .in("id", slice);
-    if (qErr) throw qErr;
-    questions.push(...((data ?? []) as typeof questions));
-  }
+  // ONE round trip, and the bank stays in the database.
+  //
+  // WHAT THIS USED TO DO. It selected stem_html for every attempt and then
+  // truncated it to 140 characters on the line below. stem_html averages
+  // 2,557 bytes across the live bank's 3,287 rows and reaches 108,015 on its
+  // worst; a 400-id chunk measured 400,947 bytes. A student with 1,500
+  // mistakes paid for four of those - about 6 MB - to render 1,500 short
+  // strings. The harder they had worked, the longer they waited.
+  //
+  // AND IT DID NOT MERELY COST TIME. The chunking above was sized at 400 to
+  // stay under the request-URL limit, and 400 is over it: measured on
+  // 2026-09-10, 400 uuids build a 14,876-byte request line and Node's HTTP
+  // client refuses it with HeadersOverflowError before it leaves the machine.
+  // The Mistakes screen did not get slow at 400 mistakes, it threw. An RPC is
+  // a POST with a JSON body, so the ids travel where no such limit applies and
+  // the chunk loop is gone with it.
+  //
+  // The RPC is scoped to this student as well as to these ids (CLAUDE.md
+  // non-negotiable #3): it joins question_attempts, so a question this student
+  // has never attempted cannot come back through it.
+  const { data: previewRows, error: qErr } = await supabase.rpc("attempt_question_previews", {
+    p_user_id: userId,
+    p_question_ids: ids,
+  });
+  if (qErr) throw qErr;
+  const questions = (previewRows ?? []) as {
+    id: string;
+    section: Section;
+    domain: string;
+    skill: string;
+    difficulty: "E" | "M" | "H";
+    stem_preview: string;
+  }[];
 
   const byId = new Map(questions.map((q) => [q.id, q]));
   return ids
@@ -1148,7 +1155,7 @@ async function getAttemptQuestionList(
       domain: q.domain,
       skill: q.skill,
       difficulty: q.difficulty,
-      preview: stripHtmlPreview(q.stem_html),
+      preview: previewFromStrippedText(q.stem_preview),
       wrongCount: wrongById.get(q.id) ?? 0,
     }));
 }

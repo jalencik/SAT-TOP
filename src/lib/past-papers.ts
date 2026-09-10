@@ -1,4 +1,3 @@
-import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -35,6 +34,34 @@ export type PastPaperSectionKind = "math" | "rw";
 export type { PastPaperSubject } from "@/lib/past-paper-subject";
 export { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
 export type PastPaperRegion = "USA" | "INT" | "other";
+
+// WHAT KIND OF READING PASSAGE THIS IS.
+//
+// The owner: "there is specifically gonna be 5 types man, Literature, History,
+// Social Science, Science, and Paired passages and you are gonna divide the
+// passages into those categories... the more categories student chooses the
+// narrower it is gonna get".
+//
+// FIVE VALUES, BUT NOT FIVE BUCKETS - a passage carries a SET of them, and that
+// is the whole reason "the more categories the narrower" is achievable at all.
+// A printed Reading Test is one Literature passage, one History or Social
+// Science pair of slots, and two Science, and ONE of those is a paired set.
+// "Paired" is not a sixth genre competing with the other four; it is a property
+// the Lincoln-Douglas debates have ON TOP of being History and the teixobactin
+// articles have on top of being Science. Model it as one exclusive bucket and a
+// student who ticks Science and Paired gets an empty screen, because no row
+// could ever be both.
+//
+// So a passage stores ["history", "paired"], the filter keeps a row only when it
+// carries EVERY type ticked, and each extra tick can only ever remove rows. See
+// matchesPassageTypes in PastPapersList.tsx, which is the one place that rule
+// lives.
+export type ReadingPassageType =
+  | "literature"
+  | "history"
+  | "social_science"
+  | "science"
+  | "paired";
 
 export type PastPaper = {
   id: string;
@@ -105,30 +132,35 @@ export type PastPaperListRow = PastPaperSectionWithPaper & {
   // in the source PDF (source_page_start), not from parsing the id slug.
   unitIndex: number;
   unitCount: number;
-  // Mean of every student-reported composite for this PAPER (not this
-  // section - a composite score belongs to a whole sitting). null when
-  // nobody has reported one; the card must then say so, never show a
-  // placeholder number (CLAUDE.md "Never hardcode student statistics").
-  averageScore: number | null;
-  scoreCount: number;
-  // This student's own reported score for the paper, or null.
-  myScore: number | null;
-  // A Server Action, already bound to this row's paper id, handed down as a
-  // prop. Two reasons it is bound here rather than exported for the client to
-  // call with an id: a "use client" file cannot import a VALUE out of this
-  // module at all (see the type comment above), and a client that is never
-  // told the paper id cannot post a score against somebody else's paper. Next
-  // encrypts bound arguments, so the id cannot be tampered with in transit.
-  saveScore: (score: number) => Promise<SavePastPaperScoreResult>;
+  // Empty for Math and Writing, and null for a Reading passage nobody has
+  // classified yet - which is a real state, not a bug.
+  // scripts/classify-reading-passages.ts refuses to guess, so a passage it
+  // could not place comes out unclassified rather than forced into a bucket,
+  // and the filter hides it the moment any type is ticked rather than
+  // pretending.
+  readingPassageTypes: ReadingPassageType[] | null;
+  // HOW THIS STUDENT DID, COUNTED - NEVER TYPED.
+  //
+  // The owner: "students should not add their scores themselves, rather, it
+  // should calculate automatically for paper based sat, it should show how many
+  // correct out of how many and how many students have taken that".
+  //
+  // So the card shows myCorrect out of questionCount. Both come from rows this
+  // app already writes: past_paper_attempts holds the choice the student made
+  // the instant they made it, and past_paper_questions holds the keyed answer,
+  // so is_correct is decided on the server at answer time and merely counted
+  // here. myAnswered exists so a half-finished passage can say "so far"
+  // instead of reporting 3 out of 52 as though the student had sat all 52.
+  //
+  // Scoped to the signed-in student in readMyPastPaperResults - CLAUDE.md
+  // non-negotiable #3.
+  myCorrect: number;
+  myAnswered: number;
+  // How many students have opened this section. An AGGREGATE, and it is the
+  // one number on this card that is not the signed-in student's own: see
+  // readSectionTakerCounts for what it is and is not allowed to know.
+  takerCount: number;
 };
-
-export type SavePastPaperScoreResult = { ok: true } | { ok: false; message: string };
-
-// The composite scale of the paper SAT. Mirrors the `check (score between 400
-// and 1600)` on past_paper_scores - the database is the real gate, this is so
-// a student gets a sentence instead of a 500.
-const MIN_SCORE = 400;
-const MAX_SCORE = 1600;
 
 // PAPER SAT SECTION TIMING.
 //
@@ -193,177 +225,277 @@ function mapPaper(row: {
 }
 
 type SupabaseServerClient = ReturnType<typeof createServerSupabaseClient>;
-
-type ScoreSummary = { average: number; count: number };
-
-// THE ONE READ IN THIS FILE THAT IS NOT SCOPED TO THE SIGNED-IN STUDENT, and
-// it cannot be: the card shows what everybody who sat this paper scored, which
-// is by definition other people's rows (CLAUDE.md non-negotiable #3 exists to
-// stop one student reading another's work - this reads no student's work).
-// Kept as narrow as an average can be: only past_paper_id and score are
-// selected, never user_id, so nothing identifying leaves the database and no
-// individual score can be attributed to anybody.
+// EVERY QUESTION IN THIS SECTION THAT THIS STUDENT GOT RIGHT.
 //
-// Averaged in JS rather than in Postgres because there are six papers and, at
-// the time of writing, zero score rows. If this ever becomes thousands of rows
-// per paper, replace it with a Postgres aggregate (a view or an RPC) - the
-// shape of what this returns should not have to change.
-async function readPaperScoreAverages(
-  supabase: SupabaseServerClient,
-  paperIds: string[]
-): Promise<Map<string, ScoreSummary>> {
-  // PAGED, because PostgREST caps an unbounded select at 1,000 rows and says
-  // nothing about it. The comment above is right that six papers and zero
-  // rows do not need a Postgres aggregate yet - but the failure mode if this
-  // is left unpaged is not slowness, it is a WRONG AVERAGE printed as fact:
-  // 300 students each recording a score on one paper passes 1,000 rows in
-  // three papers' worth, and the number just quietly starts averaging the
-  // first thousand.
-  const data = await fetchAllRows<{ past_paper_id: string; score: number }>((from, to) =>
+// Scoped by user_id, and the id comes from the session rather than from an
+// argument - CLAUDE.md non-negotiable #3, and the same rule
+// submitPastPaperAnswer already lives by.
+//
+// ONE ROUND TRIP FOR EVERY SECTION AT ONCE. past_paper_attempts stores a
+// question id, not a section id, so the obvious shape is "fetch the question
+// ids, then fetch the attempts" - two waves, the second waiting on the first,
+// on the connections this product is built for. question_id is a foreign key
+// into past_paper_questions, so PostgREST can walk it: the embedded
+// past_paper_questions!inner(section_id) below returns each attempt already
+// carrying the section it belongs to, and the whole catalogue costs one call.
+//
+// PAGED. There are 76 attempt rows in the live database today (measured
+// 2026-09-10), well under PostgREST's silent 1,000-row cap - but this table
+// grows with every answer every student gives, so it is the fastest-growing
+// table on this screen. The failure mode when it passes the cap is not an
+// error, it is a student being told they got 40 right when they got 55.
+// .order("id") gives the pages a unique tiebreak so no row is skipped or
+// repeated.
+type AttemptSectionRow = {
+  is_correct: boolean | null;
+  past_paper_questions: { section_id: string } | { section_id: string }[] | null;
+};
+
+// PostgREST returns an embedded to-one relationship as an object, but the
+// generated types allow an array, and one shape silently reading as the other
+// is how a count quietly becomes zero. Both are handled, once, here.
+function sectionIdOf(row: {
+  past_paper_questions: { section_id: string } | { section_id: string }[] | null;
+}): string | null {
+  const embedded = row.past_paper_questions;
+  if (!embedded) return null;
+  const one = Array.isArray(embedded) ? embedded[0] : embedded;
+  return one?.section_id ?? null;
+}
+
+export type PastPaperSectionResult = { correct: number; answered: number };
+
+async function readMyPastPaperResults(
+  supabase: SupabaseServerClient
+): Promise<Map<string, PastPaperSectionResult>> {
+  const userId = await getCurrentUserId();
+  const rows = await fetchAllRows<AttemptSectionRow>((from, to) =>
     supabase
-      .from("past_paper_scores")
-      .select("past_paper_id, score")
-      // A unique tiebreak, so a row cannot be skipped or repeated between
-      // pages when two share a past_paper_id - the house pattern.
-      .order("past_paper_id")
+      .from("past_paper_attempts")
+      .select("is_correct, past_paper_questions!inner(section_id)")
+      .eq("user_id", userId)
       .order("id")
-      .in("past_paper_id", paperIds)
       .range(from, to)
   );
 
-  const totals = new Map<string, { sum: number; count: number }>();
-  for (const row of data ?? []) {
-    const acc = totals.get(row.past_paper_id) ?? { sum: 0, count: 0 };
-    acc.sum += row.score;
-    acc.count += 1;
-    totals.set(row.past_paper_id, acc);
+  const bySection = new Map<string, PastPaperSectionResult>();
+  for (const row of rows) {
+    const sectionId = sectionIdOf(row);
+    if (!sectionId) continue;
+    const acc = bySection.get(sectionId) ?? { correct: 0, answered: 0 };
+    acc.answered += 1;
+    if (row.is_correct === true) acc.correct += 1;
+    bySection.set(sectionId, acc);
   }
-
-  const summaries = new Map<string, ScoreSummary>();
-  for (const [paperId, acc] of totals) {
-    summaries.set(paperId, { average: Math.round(acc.sum / acc.count), count: acc.count });
-  }
-  return summaries;
+  return bySection;
 }
 
-// This student's own reported scores. Scoped by user_id, unlike the average
-// above, because this one IS user data.
-async function readMyPaperScores(
-  supabase: SupabaseServerClient,
-  paperIds: string[]
-): Promise<Map<string, number>> {
-  const userId = await getCurrentUserId();
-  const { data, error } = await supabase
-    .from("past_paper_scores")
-    .select("past_paper_id, score")
-    .eq("user_id", userId)
-    .in("past_paper_id", paperIds);
-  if (error) throw error;
-  return new Map((data ?? []).map((row) => [row.past_paper_id, row.score]));
-}
-
-// The student's own composite for one whole paper, reported by hand after they
-// have sat it. One row per student per paper (unique constraint on
-// past_paper_scores), so a correction REPLACES their previous number instead
-// of adding a second one and skewing the average - somebody who types 12000
-// for 1200 has to be able to fix it.
+// HOW MANY STUDENTS HAVE OPENED EACH SECTION.
 //
-// Inline "use server" rather than a "use server" file: this module also
-// exports types and the synchronous formatSectionLabel(), and a "use server"
-// file may only export async functions. Verified that the inline form is
-// hoisted and registered as a server reference on the React server layer, and
-// that the same source is a hard compile error if it ever reaches the client
-// layer - which is the guarantee that stops this file's service-role Supabase
-// client following it into the browser.
-export async function savePastPaperScore(
-  pastPaperId: string,
-  score: number
-): Promise<SavePastPaperScoreResult> {
-  "use server";
-  // A server action is a public endpoint, so identity is established here and
-  // never taken from the caller (same rule as submitPastPaperAnswer).
-  const userId = await getCurrentUserId();
-
-  // Validated here as well as by the database's own check constraint. The
-  // constraint is the guarantee; this is so a rejection comes back as a
-  // sentence the student can act on instead of a thrown Postgres error.
-  if (!Number.isInteger(score) || score < MIN_SCORE || score > MAX_SCORE) {
-    return { ok: false, message: `Enter a whole score between ${MIN_SCORE} and ${MAX_SCORE}.` };
-  }
-
-  const supabase = createServerSupabaseClient();
-  const { error } = await supabase.from("past_paper_scores").upsert(
-    {
-      user_id: userId,
-      past_paper_id: pastPaperId,
-      score,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,past_paper_id" }
+// THE ONE READ IN THIS FILE THAT IS NOT SCOPED TO THE SIGNED-IN STUDENT, and it
+// cannot be: "how many students have taken that" is by definition a question
+// about other people's rows. CLAUDE.md non-negotiable #3 exists to stop one
+// student reading another's work, and the way this obeys it is by reading no
+// work at all.
+//
+// WHAT IT SELECTS IS THE WHOLE GUARANTEE. Two things: user_id, which it needs
+// to tell two students apart, and the section the attempt belongs to. It does
+// NOT select is_correct, selected_choice, checked_at or answered_at, so there
+// is nothing here to attribute to anybody even in memory - a student's identity
+// and a student's marks are never in the same row this function can see. What
+// leaves the function is a Map of section id to a NUMBER; no user id is
+// returned, so none can be serialised into the page (PastPaperListRow has no
+// field one could travel in, and tests/past-papers-list.test.ts pins that).
+//
+// Counted in JS rather than by a Postgres aggregate because there are 42
+// sections and 76 attempt rows in the live database today. If this ever becomes
+// hundreds of thousands of rows, replace it with a view or an RPC returning
+// (section_id, takers) - what this returns should not have to change.
+async function readSectionTakerCounts(
+  supabase: SupabaseServerClient
+): Promise<Map<string, number>> {
+  const rows = await fetchAllRows<{
+    user_id: string;
+    past_paper_questions: { section_id: string } | { section_id: string }[] | null;
+  }>((from, to) =>
+    supabase
+      .from("past_paper_attempts")
+      .select("user_id, past_paper_questions!inner(section_id)")
+      .order("id")
+      .range(from, to)
   );
-  if (error) {
-    // Returned, not thrown: the card has a real failure state to show, and a
-    // student on a flaky Uzbek mobile connection sees "try again" instead of
-    // an error page that loses the number they just typed.
-    return { ok: false, message: "Could not save your score. Check your connection and try again." };
-  }
 
-  // Every other card for the same sitting shows the same average, so the whole
-  // list has to be rebuilt, not just the card that was edited.
-  revalidatePath("/app/past-papers");
-  return { ok: true };
+  // A student who answered eleven questions in a passage has taken it once.
+  const seen = new Set<string>();
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const sectionId = sectionIdOf(row);
+    if (!sectionId) continue;
+    const key = `${sectionId}:${row.user_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    counts.set(sectionId, (counts.get(sectionId) ?? 0) + 1);
+  }
+  return counts;
 }
 
-// Every section a student can open, grouped by the paper it belongs to,
-// newest first - most students want the most recent sitting.
-export async function listPastPaperSections(
-  subject: PastPaperSubject
-): Promise<PastPaperListRow[]> {
+// A STORED TYPE IS ONLY A TYPE IF IT IS ONE OF THE FIVE.
+//
+// The column's check constraint already refuses anything else, and this is the
+// second lock, on the way OUT: a value nobody has heard of must not reach a
+// filter that would then show a passage under a heading that does not exist.
+// Anything unrecognised drops out, and a passage left with nothing reads as
+// unclassified - a state the screen already handles honestly.
+//
+// Null, never [], when the column is absent or holds nothing: "nobody has
+// classified this passage" and "this is a Math section" are different facts,
+// and only the first is a gap worth showing the owner.
+const READING_PASSAGE_TYPES: readonly string[] = [
+  "literature",
+  "history",
+  "social_science",
+  "science",
+  "paired",
+];
+
+function readingTypesOf(row: {
+  reading_passage_types?: string[] | null;
+}): ReadingPassageType[] | null {
+  const stored = row.reading_passage_types;
+  if (!Array.isArray(stored)) return null;
+  const kept = stored.filter((t): t is ReadingPassageType =>
+    READING_PASSAGE_TYPES.includes(t)
+  );
+  return kept.length > 0 ? kept : null;
+}
+
+// THE SECTION ROWS, WITH THEIR READING TYPES IF THE COLUMN IS THERE YET.
+//
+// past_paper_sections.reading_passage_types arrives with migration
+// 20260910180000, and the owner applies migrations by hand. Between this code
+// shipping and that SQL being run, selecting a column that does not exist is
+// not a degraded catalogue - PostgREST answers 42703 and the whole screen is a
+// 500. Measured against the live database on 2026-09-10: the column is not
+// there yet, and the error really is 42703.
+//
+// So the column is asked for, and its absence is survivable: 42703 (undefined
+// column) is the ONE error retried without it, every Reading passage then
+// reports no type, the filter offers nothing but "All types", and every other
+// thing on the page works exactly as it does now. Any other error still throws,
+// because a catalogue that cannot read its own sections has nothing to draw.
+// Once the migration is applied this costs exactly one round trip, forever.
+//
+// PAGED for the same reason the reads above are: 42 sections today, and a
+// silently truncated catalogue is a card that vanishes with no error anywhere.
+const READING_TYPE_COLUMN = "reading_passage_types";
+const SECTION_PAGE_SIZE = 1000;
+
+type SectionRow = {
+  id: string;
+  past_paper_id: string;
+  section: string;
+  subject: string;
+  source_page_start: number;
+  source_page_end: number;
+  reading_passage_types?: string[] | null;
+};
+
+async function readSectionRows(supabase: SupabaseServerClient): Promise<SectionRow[]> {
+  const rows: SectionRow[] = [];
+  let columns = `${SECTION_COLUMNS}, ${READING_TYPE_COLUMN}`;
+  let from = 0;
+  for (;;) {
+    const { data, error } = await supabase
+      .from("past_paper_sections")
+      .select(columns)
+      // A unique tiebreak, so a row cannot be skipped or repeated between
+      // pages - the house pattern.
+      .order("id")
+      .range(from, from + SECTION_PAGE_SIZE - 1);
+    if (error) {
+      if (columns !== SECTION_COLUMNS && error.code === "42703") {
+        console.warn(
+          "[past-papers] past_paper_sections.reading_passage_types is missing - " +
+            "run migration 20260910180000. Passage types are hidden until then."
+        );
+        columns = SECTION_COLUMNS;
+        // Same page again, without the column. Nothing has been pushed yet.
+        continue;
+      }
+      throw error;
+    }
+    const page = (data ?? []) as unknown as SectionRow[];
+    rows.push(...page);
+    if (page.length < SECTION_PAGE_SIZE) return rows;
+    from += SECTION_PAGE_SIZE;
+  }
+}
+
+// EVERY SECTION A STUDENT CAN OPEN - ALL THREE SUBJECTS, IN ONE READ.
+//
+// THE SUBJECT FILTER USED TO BE HERE, AND THAT IS WHAT MADE THE TAB LAG.
+//
+// The owner, twice: "when I am actually moving in between Math and English, it
+// is kinda lagging", and then, after this function had already been cut from
+// four sequential round trips to two, "it is still lagging for some parts of
+// it, specifically in between switching between math reading and writing on
+// paper sat section".
+//
+// The second complaint is the important one, because the first fix answered the
+// wrong question. Making the server side of a subject switch twice as fast
+// still leaves a subject switch that GOES to the server: a tap, a request over
+// an Uzbek mobile connection, five Supabase round trips inside the data centre,
+// a React payload back, and only then does the screen change. Nothing on the
+// page can hide that, which is why the pending bar on the tab - the previous
+// attempt - could only ever acknowledge the wait rather than end it.
+//
+// So the wait is gone rather than decorated. THE WHOLE CATALOGUE IS 42 SECTIONS
+// (3 Math, 23 Reading, 16 Writing, measured against the live database on
+// 2026-09-10) - 16 KB of JSON, less than one Reading passage's own markup. All
+// of it is sent once, and choosing a subject is an array filter in the browser:
+// no request, no spinner, no blanked list, and nothing to prefetch because
+// nothing is fetched. See PastPapersList.tsx, which does the filtering, and
+// SubjectTabLabel.tsx, where the tab is still a real link for anyone who
+// middle-clicks it.
+//
+// If this bank ever grows past a few hundred sections, put a .eq("subject", ...)
+// back and take the round trip - but measure the list first: the whole point is
+// that this one is small enough not to need it.
+//
+// TWO WAVES, FIVE READS, ONCE PER VISIT. The sections have to arrive before the
+// papers can be looked up by id, so that stays ordered. Everything in the
+// second wave depends only on the sections, depends on nothing else, and writes
+// nothing, so none of it can race - the same test applied when this was first
+// parallelised. (getExamClock is the one place in this codebase where that
+// would be a real bug: its reconcile MUTATES rows the second read fetches.)
+export async function listPastPaperSections(): Promise<PastPaperListRow[]> {
   const supabase = createServerSupabaseClient();
-  const { data: sections, error: sectionError } = await supabase
-    .from("past_paper_sections")
-    .select(SECTION_COLUMNS)
-    .eq("subject", subject);
-  if (sectionError) throw sectionError;
-  if (!sections || sections.length === 0) return [];
+  const sections = await readSectionRows(supabase);
+  if (sections.length === 0) return [];
 
   const paperIds = [...new Set(sections.map((s) => s.past_paper_id))];
   const sectionIds = sections.map((s) => s.id);
 
-  // FOUR SEQUENTIAL ROUND TRIPS BECAME TWO.
-  //
-  // The owner: "when I am actually moving in between Math and English, it is
-  // kinda lagging... no matter how many times I am clicking it is being
-  // unclickable". Switching subject is a full server navigation into this
-  // function, and it used to wait for the sections, THEN the papers, THEN the
-  // question counts, THEN (in parallel) the two score reads. Every one of
-  // those after the first depends only on the sections - none of them depends
-  // on each other, and none of them writes anything - so waiting for them one
-  // at a time was three round trips of pure latency on the mobile connections
-  // this product is built for.
-  //
-  // Checked before parallelising, because this codebase has one place where
-  // that would be a real bug: getExamClock's reconcile MUTATES rows the second
-  // read fetches, so those two must stay ordered. These four are all pure
-  // reads of different tables. Nothing here can race.
-  const [
-    { data: papers, error: paperError },
-    countRows,
-    averages,
-    myScores,
-  ] = await Promise.all([
-    supabase.from("past_papers").select(PAPER_COLUMNS).in("id", paperIds),
-    // Paged. This asked for one row per question purely to count them - 424
-    // rows today across the two subjects - and PostgREST silently caps an
-    // unbounded select at 1000. The bank is growing, and the day it passes
-    // that cap some sections would quietly start reporting fewer questions
-    // than they hold, with no error anywhere.
-    fetchAllRows<{ section_id: string }>((from, to) =>
-      supabase.from("past_paper_questions").select("section_id").in("section_id", sectionIds).range(from, to)
-    ),
-    readPaperScoreAverages(supabase, paperIds),
-    readMyPaperScores(supabase, paperIds),
-  ]);
+  const [{ data: papers, error: paperError }, countRows, myResults, takerCounts] =
+    await Promise.all([
+      supabase.from("past_papers").select(PAPER_COLUMNS).in("id", paperIds),
+      // Paged. This asks for one row per question purely to count them - 571
+      // rows today - and PostgREST silently caps an unbounded select at 1000.
+      // The bank is growing, and the day it passes that cap some sections would
+      // quietly start reporting fewer questions than they hold, with no error
+      // anywhere. .order("id") is the unique tiebreak a paged read needs so
+      // that no row is skipped or repeated between pages.
+      fetchAllRows<{ section_id: string }>((from, to) =>
+        supabase
+          .from("past_paper_questions")
+          .select("section_id")
+          .in("section_id", sectionIds)
+          .order("id")
+          .range(from, to)
+      ),
+      readMyPastPaperResults(supabase),
+      readSectionTakerCounts(supabase),
+    ]);
   if (paperError) throw paperError;
   const paperById = new Map((papers ?? []).map((p) => [p.id, mapPaper(p)]));
 
@@ -384,10 +516,17 @@ export async function listPastPaperSections(
         sourcePageStart: s.source_page_start,
         sourcePageEnd: s.source_page_end,
         questionCount: countBySection.get(s.id) ?? 0,
+        readingPassageTypes: readingTypesOf(s),
         paper,
       };
     })
-    .filter((s): s is PastPaperSectionWithPaper => s !== null)
+    .filter(
+      (
+        s
+      ): s is PastPaperSectionWithPaper & {
+        readingPassageTypes: ReadingPassageType[] | null;
+      } => s !== null
+    )
     // source_page_start breaks the tie so a paper's five Reading passages come
     // out in the order they appear in the exam, not in whatever order Postgres
     // happened to return them.
@@ -416,16 +555,15 @@ export async function listPastPaperSections(
   return ordered.map((s) => {
     const unitIndex = (seenPerPaper.get(unitKey(s)) ?? 0) + 1;
     seenPerPaper.set(unitKey(s), unitIndex);
-    const summary = averages.get(s.pastPaperId);
+    const mine = myResults.get(s.id);
     return {
       ...s,
       durationMinutes: sectionDurationMinutes(s.subject, s.questionCount),
       unitIndex,
       unitCount: unitsPerPaper.get(unitKey(s)) ?? 1,
-      averageScore: summary?.average ?? null,
-      scoreCount: summary?.count ?? 0,
-      myScore: myScores.get(s.pastPaperId) ?? null,
-      saveScore: savePastPaperScore.bind(null, s.pastPaperId),
+      myCorrect: mine?.correct ?? 0,
+      myAnswered: mine?.answered ?? 0,
+      takerCount: takerCounts.get(s.id) ?? 0,
     };
   });
 }
@@ -545,7 +683,7 @@ export async function getSectionAttempts(
 // did.
 //
 // KEYED ON THE QUESTION, NOT ON THE STUDENT. This is the second read in this
-// file that is not scoped to the signed-in user (readPaperScoreAverages is the
+// file that is not scoped to the signed-in user (readSectionTakerCounts is the
 // other) and, like it, it reads no student's work: the same row is shown to
 // everybody, exactly as the source paper's own explanation is. CLAUDE.md #3
 // exists to stop one student reading another's; there is nothing of any

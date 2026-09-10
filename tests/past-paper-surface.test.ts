@@ -147,6 +147,21 @@ describe("nothing on the past-paper surface is invented", () => {
   });
 });
 
+// THE SUBJECT STRIP MOVED OUT OF THE PAGE AND INTO THE LIST.
+//
+// It used to be rendered by page.tsx. The owner: "it is still lagging... in
+// between switching between math reading and writing on paper sat section", so
+// a tab no longer navigates - the server sends all three subjects at once and
+// the browser filters. A tab that changes what is on screen without a
+// navigation has to live beside the thing it filters, so the strip is now
+// SubjectTabLabel.tsx's SubjectTabs, rendered by PastPapersList.
+//
+// Everything these tests actually guard is unchanged and still guarded; only
+// the file the strip is read out of moved. tests/past-papers-list.test.ts pins
+// the no-round-trip half.
+const SUBJECT_TABS_FILE = "src/components/practice/SubjectTabLabel.tsx";
+const CATALOGUE_LIST = "src/components/practice/PastPapersList.tsx";
+
 describe("the catalogue promises only what it delivers", () => {
   test("the subject links are links, not a tab widget with no panels", () => {
     // Identical defect to the answer-choice toggles fixed in
@@ -155,38 +170,57 @@ describe("the catalogue promises only what it delivers", () => {
     // handler. A screen reader announced "tab, 1 of 2, selected", the student
     // pressed Left/Right, and nothing happened - and because the role
     // overrode the anchor, they were never told it was a link that navigates.
+    const tabs = withoutComments(read(SUBJECT_TABS_FILE));
     const page = withoutComments(read(CATALOGUE));
-    assert.doesNotMatch(page, /role="tablist"/, "there is no tab panel for a tablist to control");
-    assert.doesNotMatch(page, /role="tab"/, "these are navigation links");
-    assert.doesNotMatch(page, /aria-selected/, "aria-selected belongs to a real tab");
+    for (const source of [tabs, page]) {
+      assert.doesNotMatch(
+        source,
+        /role="tablist"/,
+        "there is no tab panel for a tablist to control"
+      );
+      assert.doesNotMatch(source, /role="tab"/, "these are navigation links");
+      assert.doesNotMatch(source, /aria-selected/, "aria-selected belongs to a real tab");
+    }
     assert.match(
-      page,
+      tabs,
       /aria-current/,
       "which subject is open has to be readable by something other than the eye"
     );
+    // Still a REAL anchor with a real destination, so middle-click, open-in-
+    // new-tab and copy-link-address all keep working now that the plain left
+    // click is handled in the page.
+    assert.match(tabs, /href=/, "intercepting the click is not a reason to stop being a link");
   });
 
   test("the subject links keep a 44px target", () => {
-    const page = read(CATALOGUE);
-    assert.match(page, /min-h-11/, "CLAUDE.md non-negotiable 6: 44x44 CSS pixels");
+    const tabs = read(SUBJECT_TABS_FILE);
+    assert.match(tabs, /min-h-11/, "CLAUDE.md non-negotiable 6: 44x44 CSS pixels");
   });
 });
 
 describe("one word for one thing on the Past Papers screen", () => {
   // QuestionChips.SectionChip labels the 'rw' section "English", which is
   // right for the digital bank: there, rw really is Reading AND Writing.
-  // Past Papers imported the paper SAT's READING test only - no Writing and
-  // Language at all - and every other word on this screen says so: the
-  // subject link, the card subtitle, the empty state, and "Passage 2 of 5".
-  // Reading wins here, so the word "English" must not appear beside them.
+  // The paper SAT is not that exam: its Reading test and its Writing and
+  // Language test were sat separately, timed separately and keyed separately,
+  // and every other word on this screen says so - the subject tab, the card
+  // subtitle, the empty state, and "Passage 2 of 5". So the word "English"
+  // must not appear beside them.
   test("the catalogue says Reading, and never English", () => {
     const page = withoutComments(read(CATALOGUE));
-    assert.doesNotMatch(
-      page,
-      /English/,
-      "this screen calls the 'rw' section Reading everywhere else"
-    );
-    assert.match(page, /Reading/, "the 'rw' subject still needs its name");
+    const tabs = withoutComments(read(SUBJECT_TABS_FILE));
+    const list = withoutComments(read(CATALOGUE_LIST));
+    for (const source of [page, tabs, list]) {
+      assert.doesNotMatch(
+        source,
+        /English/,
+        "this screen calls the 'rw' section Reading or Writing, never English"
+      );
+    }
+    // The tab labels live beside the list that filters on them, not in the
+    // strip that draws them - SubjectTabs is handed { subject, label } pairs.
+    assert.match(list, /label: "Reading"/, "the 'rw' subject still needs its name");
+    assert.match(list, /label: "Writing"/, "and so does the test it is not");
   });
 });
 
@@ -243,53 +277,41 @@ describe("the past-papers page does not overclaim its explanations", () => {
 });
 
 // ---------------------------------------------------------------------------
-// THE DIGITAL PAST PAPERS SECTION IS EMPTY, AND SAYS SO.
+// THE DIGITAL PAST PAPERS SECTION IS GONE, AND MUST NOT COME BACK BY ITSELF.
 //
-// The owner asked for it. There is nothing legitimate to put in it: the papers
-// on this page were printed, sat and then RELEASED by the College Board, and
-// the digital SAT is not released that way - it is taken inside Bluebook, and
-// what gets published is practice material rather than the forms students
-// actually sat.
+// It used to be a panel at the bottom of this page explaining, in four
+// paragraphs, why there were no digital papers to show. The owner: "remove that
+// bullshit man, about digital SAT, we will add this feature later".
 //
-// The two failure modes this guards are the two temptations: inventing digital
-// questions, and relabelling the 2017-2020 papers above as digital. The second
-// is the likelier one and would directly contradict the yellow disclosure at the
-// top of the same page, which exists to tell a student that those papers are a
-// DIFFERENT exam from the one they will sit.
+// The reasoning it carried was sound and is worth keeping written down
+// somewhere, so it lives here rather than on a student's screen: the papers on
+// this page were printed, sat and then RELEASED by the College Board, and the
+// digital SAT is not released that way, so there is nothing legitimate to list.
+// The two temptations that panel guarded against are still real - inventing
+// digital questions, and relabelling the 2017-2020 papers above as digital -
+// and the second would directly contradict the yellow disclosure at the top of
+// the same page. That disclosure is what this suite still pins.
+//
+// tests/past-papers-list.test.ts pins the removal itself, phrase by phrase.
 
-describe("the digital past papers section promises nothing it does not have", () => {
+describe("the removed Digital SAT panel did not take the disclosure with it", () => {
   const page = read("src/app/app/past-papers/page.tsx");
   const copy = page.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
 
-  test("the section exists and is labelled", () => {
-    assert.match(copy, /Digital past papers/);
-    assert.match(copy, /aria-labelledby="digital-past-papers"/);
-  });
-
-  test("it does not claim any digital paper is available", () => {
-    const start = copy.indexOf("Digital SAT");
-    const block = copy.slice(start, copy.indexOf("TrademarkNotice", start));
-    assert.ok(
-      !/coming soon/i.test(block),
-      "a date nobody controls is a promise this cannot keep"
-    );
-    assert.match(block, /None yet/i, "the empty state must say plainly that there are none");
-  });
-
-  test("it explains WHY, because a student will otherwise wonder", () => {
-    // Every paper on this page predates the exam they are sitting. Leaving that
-    // unexplained is worse than a slightly longer page.
-    const block = copy.slice(copy.indexOf("Digital SAT"));
-    assert.match(block, /Bluebook/);
-  });
-
-  test("it refuses to relabel the paper sittings as digital", () => {
-    const block = copy.slice(copy.indexOf("Digital SAT"));
-    assert.match(block, /not put the papers above in here and call them digital/i);
-  });
-
-  test("the yellow disclosure it leans on is still on the page", () => {
-    // If that note ever goes, this section's explanation stops making sense.
+  test("the yellow disclosure the panel leaned on is still on the page", () => {
+    // Required verbatim by SAT-TOP-BUILD-SPEC-v2.md section D, and it is now
+    // the only thing on this screen telling a student that these papers are a
+    // DIFFERENT exam from the one they will sit.
     assert.match(copy, /Paper SAT, 2017–2020 format/);
+    assert.match(copy, /differ from the digital exam/);
+  });
+
+  test("no paper sitting is relabelled as a digital one", () => {
+    assert.doesNotMatch(
+      copy,
+      /digital past papers/i,
+      "there are none, and a heading is how one starts being implied"
+    );
+    assert.doesNotMatch(copy, /coming soon/i, "a date nobody controls is a promise");
   });
 });

@@ -11,11 +11,13 @@ import { setFigureTheme, type FigureTheme } from "@/lib/profile";
 // so the two are obviously siblings when someone finds them in devtools.
 const STORAGE_KEY = "sat-top-figure-theme";
 
-// The attribute is the single source of truth for the CSS, which keys on
-// :root[data-figure-theme="dark"] (see globals.css, "STUDENT-CHOSEN DARK
-// FIGURES"). Absent means light, so a student who has never touched this - and
-// every page rendered before this component mounts - gets the shipped white
-// card rather than a half-applied state.
+// The attribute is the single source of truth for the CSS (see globals.css,
+// "STUDENT-CHOSEN DARK FIGURES"). ABSENT MEANS DARK: the stylesheet arms the
+// figure ink for a root that has not been told to draw figures light, so a
+// student who has never touched this - and every page rendered before this
+// component mounts - gets dark figures, which is the shipped default since
+// 2026-09-10. Writing "light" here is therefore a real instruction, not a
+// restatement of the default, and it is the only thing that turns the ink off.
 export function applyFigureTheme(theme: FigureTheme) {
   document.documentElement.setAttribute("data-figure-theme", theme);
   try {
@@ -126,16 +128,24 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
           <p id="figure-theme-label" className="text-sm text-text">
             Dark figures
           </p>
-          {/* Four short sentences, in this order on purpose: what it is now,
+          {/* REWORDED 2026-09-10, when dark stopped being the thing you
+              switch TO and became the thing you switch OFF. The old text
+              described the old direction - "Graphs and diagrams sit on a white
+              card ... This draws them light on dark instead" - and a switch
+              that is already on, above a sentence telling the student what
+              turning it on would do, is worse than no help text at all.
+
+              Same four short sentences, same order, same job: what it is now,
               what the switch does, what it costs, and - because the site's own
               light/dark switch is the card directly above this one - what it
               does NOT touch. "Figures" is the owner's word and stays in the
               heading; the body says graphs, which is the word a 15-year-old
               uses. */}
           <p id="figure-theme-help" className="mt-0.5 text-xs text-text-3">
-            Graphs and diagrams sit on a white card so their black lines show.
-            This draws them light on dark instead. Colours shift a little, so
-            check the preview. Nothing else on the site changes.
+            Graphs and diagrams are drawn light on dark, like the rest of the
+            app. Turn this off to put them back on a white card. Colours shift
+            a little either way, so check the preview. Nothing else on the site
+            changes.
           </p>
         </div>
         <button

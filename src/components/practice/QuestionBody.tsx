@@ -222,9 +222,27 @@ export function QuestionBody({
   // question once at the OLD split width and then again at 50/50, which is a
   // visible jump on a slow phone as well as the cascading render that
   // react-hooks/set-state-in-effect exists to prevent.
+
+  // ONE QUESTION BECOMING THE NEXT ONE - the half that lives in the component.
+  //
+  // "0" or "1", and which one it is means nothing; only that it CHANGED does.
+  // globals.css hangs two identical-but-differently-named keyframes off these
+  // two values, because a CSS animation restarts when its animation-name
+  // changes and at no other time. This component is not remounted between
+  // questions (see the scroll-reset effect below for why), so there is no
+  // mount for an animation to key off and a React `key` would have to
+  // manufacture one by rebuilding the passage, the stem and every answer
+  // option on every Next - work added to the moment the owner says is already
+  // too slow. One attribute write does the same job.
+  const [questionTick, setQuestionTick] = useState<"0" | "1">("0");
+
   if (splitOwnerId !== question.id) {
     setSplitOwnerId(question.id);
     setSplitPercent(initialSplit);
+    // Here, and nowhere else. This branch is React's documented way of
+    // reacting to a changed prop, so the tick cannot fire on a re-render
+    // caused by picking an answer, dragging the divider or opening a figure.
+    setQuestionTick((tick) => (tick === "0" ? "1" : "0"));
   }
 
   // A new question starts at the TOP of its own panes.
@@ -685,7 +703,13 @@ export function QuestionBody({
               Horizontal only, on purpose: a long passage scrolls inside this
               pane, and vertically centring it would slide the text up and down
               as its length changed. Top-aligned it stays. */}
-          <div className="mx-auto w-full max-w-2xl">
+          {/* animate-question-in goes on this wrapper rather than on the pane
+              itself so the pane's own scroll position - which the effect above
+              has just reset to 0 - is never inside an animating box. */}
+          <div
+            className="animate-question-in mx-auto w-full max-w-2xl"
+            data-question-tick={questionTick}
+          >
             {block(question.stimulusHtml!, "stimulus", "prose-question")}
           </div>
         </div>
@@ -733,10 +757,16 @@ export function QuestionBody({
         {/* This inner block, not the pane wrapper above, is the answer
             pane's own scroll region at md+ - headerBar and actionBar stay
             put outside it, so only the stem/choices scroll, independently of
-            the passage pane on the left. */}
+            the passage pane on the left.
+            It is also the box the question transition runs on, and for the
+            same reason: it holds everything that CHANGES when the question
+            changes - the stem, the options, the feedback - while headerBar and
+            actionBar are its siblings outside it, so Previous, Next, the timer
+            and Mark for Review do not blink every time a student moves on. */}
         <div
           data-question-scroll="answer"
-          className={`min-w-0 flex-1 px-6 py-6 ${actionBar ? "" : "pb-24"} ${
+          data-question-tick={questionTick}
+          className={`animate-question-in min-w-0 flex-1 px-6 py-6 ${actionBar ? "" : "pb-24"} ${
             isSplit ? "md:min-h-0 md:overflow-y-auto md:overscroll-contain" : ""
           }`}
         >
