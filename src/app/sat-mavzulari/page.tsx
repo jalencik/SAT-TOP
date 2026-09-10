@@ -79,7 +79,19 @@ export default async function SatTopicsIndexPage() {
       <main className="flex-1 px-4 py-10 sm:px-6">
         <div lang="uz" className="mx-auto w-full max-w-2xl">
           <h1 className="font-heading text-3xl text-text sm:text-4xl">SAT mavzulari</h1>
-          <p className="mt-3 text-text-2">
+          {/* max-w-[34em] CAPS THE MEASURE, and it is on the paragraph rather
+              than on the max-w-2xl column above, which has to stay 672px wide
+              for the topic rows and the section rules.
+              Measured at 1280 before the cap: this paragraph set 90, 91 and
+              86 characters per line across the full 672px. The readable range
+              is about 70-75, past which the eye loses the start of the next
+              line. 34em is 34 x this element's own font size (544px at 16px),
+              which brings it to 71, 73, 71, 67. In em rather than px so the
+              same class caps the 12px and 14px paragraphs on the topic pages
+              to the same number of CHARACTERS, not the same width.
+              At 375px the column is 343px - already narrower than the cap -
+              so the phone layout is untouched, at 34-48 characters a line. */}
+          <p className="mt-3 max-w-[34em] text-text-2">
             Digital SAT ikkita bo&apos;limdan iborat &mdash; Reading and Writing va Math &mdash; va
             har bir savol aniq bir ko&apos;nikmani tekshiradi. Quyida shu ko&apos;nikmalarning to&apos;liq
             ro&apos;yxati, har biri nima talab qilishi va unga qanday yondashish kerakligi bilan.
@@ -148,7 +160,10 @@ export default async function SatTopicsIndexPage() {
 
           <section className="mt-12 rounded-[2px] border border-divider bg-surface p-5">
             <h2 className="font-heading text-xl text-text">Bu savollar bilan qanday ishlaysiz</h2>
-            <p className="mt-2 text-text-2">
+            {/* Same cap, and on the paragraph rather than on the card: the
+                card keeps its border and its p-5. 83 and 90 characters a line
+                before; 68, 77 and 53 after. */}
+            <p className="mt-2 max-w-[34em] text-text-2">
               SAT TOP&apos;da har bir savolning rasmiy yozma izohi bor. Mavzu bo&apos;yicha filtrlab
               mashq qilasiz, xato qilgan savollaringiz alohida to&apos;planadi, to&apos;liq mock imtihonlar
               esa haqiqiy imtihon tartibida o&apos;tadi.

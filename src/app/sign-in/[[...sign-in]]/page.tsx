@@ -82,17 +82,52 @@ export default async function SignInPage() {
           <p className="text-xs text-text-3">
             Your practice history is tied to this account, so use the same one each time.
           </p>
-          <p className="text-xs text-text-3">
+          {/* THESE THREE LINKS WERE 34x16, 89x16 AND 78x16 CSS PIXELS.
+              Measured in this dev build at 1280 and at 375: 33.5x16, 88.5x16,
+              78.4x16. CLAUDE.md rule 6 puts the floor at 44x44, and this is
+              the first screen a new student touches, on a phone.
+
+              They are still inline links inside a sentence - nothing here is
+              a button, and the text sits exactly where it sat before. The
+              tap target is bigger than the ink:
+
+                py-3.5  14px above and below the 16px line box = 44px tall.
+                        Vertical padding on an INLINE box does not affect
+                        layout at all, so the sentence does not grow; only
+                        the hit area does.
+                px-1.5 -mx-1.5
+                        6px of hit area each side, cancelled by an equal
+                        negative margin, so "Terms" (33.5px of ink) is a
+                        45.5px target while the comma after it stays put.
+                leading-11
+                        44px line box. Without it the two lines of this
+                        sentence sit 16px apart and the 44px targets on line
+                        one would overlap the one on line two - the lower
+                        link would swallow taps meant for the upper. With it
+                        the boxes meet edge to edge and never overlap.
+
+              If this sentence is ever re-worded, keep the three utilities
+              together: they only work as a set. */}
+          <p className="text-xs leading-11 text-text-3">
             By continuing, you agree to our{" "}
-            <Link href="/terms" className="text-text-2 underline hover:text-text">
+            <Link
+              href="/terms"
+              className="inline -mx-1.5 px-1.5 py-3.5 text-text-2 underline hover:text-text"
+            >
               Terms
             </Link>
             ,{" "}
-            <Link href="/terms#acceptable-use" className="text-text-2 underline hover:text-text">
+            <Link
+              href="/terms#acceptable-use"
+              className="inline -mx-1.5 px-1.5 py-3.5 text-text-2 underline hover:text-text"
+            >
               Acceptable Use
             </Link>
             , and{" "}
-            <Link href="/privacy" className="text-text-2 underline hover:text-text">
+            <Link
+              href="/privacy"
+              className="inline -mx-1.5 px-1.5 py-3.5 text-text-2 underline hover:text-text"
+            >
               Privacy Policy
             </Link>
             .

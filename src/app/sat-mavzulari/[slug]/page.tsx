@@ -132,7 +132,14 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
 
           <section className="mt-8">
             <h2 className="font-heading text-xl text-text">Bu mavzu nimani tekshiradi</h2>
-            <p className="mt-2 text-text-2">{topic.what}</p>
+            {/* max-w-[34em] on every block of prose on this page - see the
+                long note in ../page.tsx for why the cap is in em and why it
+                is on the paragraph and never on the max-w-2xl column or on
+                anything carrying a border. Measured at 1280 before: 88
+                characters a line here, 84-87 in the steps below, 95 in the
+                bank note and 119 in the trademark line at the foot of the
+                page. All of them land at 71-76 after. */}
+            <p className="mt-2 max-w-[34em] text-text-2">{topic.what}</p>
           </section>
 
           <section className="mt-8">
@@ -146,7 +153,7 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
                   >
                     {i + 1}
                   </span>
-                  <span className="min-w-0 flex-1 text-text-2">{step}</span>
+                  <span className="min-w-0 flex-1 max-w-[34em] text-text-2">{step}</span>
                 </li>
               ))}
             </ul>
@@ -160,7 +167,7 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
               <Figure label="O'rta" value={topic.medium} />
               <Figure label="Qiyin" value={topic.hard} />
             </dl>
-            <p className="mt-3 text-sm text-text-3">
+            <p className="mt-3 max-w-[34em] text-sm text-text-3">
               Har bir savolning rasmiy yozma izohi bor.
               {hardShare >= 40 && (
                 <>
@@ -176,7 +183,7 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
             <h2 className="font-heading text-xl text-text">
               Shu mavzudan mashq qiling
             </h2>
-            <p className="mt-2 text-text-2">
+            <p className="mt-2 max-w-[34em] text-text-2">
               Ro&apos;yxatdan o&apos;tib, savollarni aynan shu ko&apos;nikma bo&apos;yicha
               filtrlaysiz va har bir xatodan keyin nima uchun noto&apos;g&apos;ri ekanini
               o&apos;qiysiz.
@@ -220,7 +227,7 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
             </section>
           )}
 
-          <p className="mt-10 text-xs text-text-3">
+          <p className="mt-10 max-w-[34em] text-xs text-text-3">
             Mavzu nomlari College Board&apos;ning rasmiy tasnifi bo&apos;yicha berilgan. SAT is a
             trademark registered by the College Board, which is not affiliated with, and does not
             endorse, this website.

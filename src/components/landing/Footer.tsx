@@ -69,8 +69,18 @@ export function Footer() {
               <span className="flex h-8 w-8 items-center justify-center rounded-full border border-divider">
                 <MountainMark className="h-4 w-4 text-text" />
               </span>
+              {/* NO YELLOW ON THIS LOCKUP, ON PURPOSE. CLAUDE.md allows
+                  yellow at most twice per screen. Measured at the bottom of
+                  the homepage (1280x900 and 375x812), three yellow things
+                  were on screen at once: the sticky nav's "TOP", the final
+                  call-to-action button, and this "TOP" - and this one is the
+                  least useful of the three, because the nav lockup 500px
+                  above it is already saying the same word in the same colour.
+                  Dropping it brings the footer screen to two. The nav and the
+                  hero keep theirs; which of the HERO's three should go is the
+                  owner's call, not ours. */}
               <span className="font-heading text-sm font-semibold text-text">
-                SAT <span className="text-yellow">TOP</span>
+                SAT TOP
               </span>
             </Link>
             {/* NO SCORE IN THIS SENTENCE, ON PURPOSE. It used to read "built

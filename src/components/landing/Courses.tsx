@@ -127,7 +127,21 @@ export function Courses({ content }: { content: CoursesSection }) {
           ))}
         </div>
 
-        <p className="mt-6 text-xs text-text-3">
+        {/* THE CAP IS 28em HERE AND 34em EVERYWHERE ELSE, ON PURPOSE.
+            Measured at 1280: this footnote set 81 characters on ONE line.
+            Its line box was 467.7px, not the 1152px the container gives it -
+            the sentence simply is not long enough to fill the column - so
+            "cap the container" would have done nothing at all.
+            34em (408px at 12px) does cap it to 72 characters, and breaks the
+            line between "SAT" and "TOP": the brand name split across two
+            lines is a worse defect than the long line was. 32em leaves
+            "SAT TOP team." alone on a 13-character second line. 28em (336px)
+            is the widest cap that breaks after "Telegram", giving 53 + 28
+            characters with the name intact - which is exactly how the phone
+            has always rendered this sentence, so desktop now matches it and
+            375px is untouched (the column there is 343px, and both lines
+            already fit inside 336px). */}
+        <p className="mt-6 max-w-[28em] text-xs text-text-3">
           Prices are in Uzbek so&apos;m. Enrolling opens a Telegram message to
           the SAT TOP team.
         </p>

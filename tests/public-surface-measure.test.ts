@@ -1,0 +1,129 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// The design pass on the three public surfaces - / , /sign-in and
+// /sat-mavzulari - measured four things and this file pins all four so they
+// cannot drift back. Every number quoted below was measured in a browser at
+// 1280x900 and at 375x812 against the real pages, not estimated.
+//
+// Source-text assertions, comments stripped, for the reason tests/a11y.test.ts
+// gives: under the react-server condition this runner imposes, React has no
+// createContext, so a page component cannot be imported here. Line endings are
+// normalised because the repo is checked out with core.autocrlf=true and every
+// class string below would otherwise have to be matched twice.
+//
+// The tap-target rules for OTHER components live in tests/a11y.test.ts
+// ("R5-02", "OBS-08"). This one is here because the whole set of measurements
+// belongs together; if you add a tap-target rule for a new component, either
+// file is a reasonable home as long as there is only one of them.
+
+const ROOT = path.resolve(__dirname, "..");
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").replace(/\r\n/g, "\n");
+const stripComments = (src: string) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+describe("the sign-in legal links are 44px tap targets", () => {
+  // Measured before: 33.5x16, 88.5x16 and 78.4x16 CSS pixels, at both widths.
+  // CLAUDE.md rule 6 puts the floor at 44x44, and this is the first screen a
+  // new student touches. After: 45.5x44, 100.5x44, 90.4x44, with
+  // document.elementFromPoint at every edge of every box resolving to the
+  // right link and no box overlapping its neighbour.
+  const src = stripComments(read("src/app/sign-in/[[...sign-in]]/page.tsx"));
+
+  test("each of the three links carries the full set of utilities", () => {
+    const hits = src.match(/inline -mx-1\.5 px-1\.5 py-3\.5/g) ?? [];
+    assert.equal(
+      hits.length,
+      3,
+      "Terms, Acceptable Use and Privacy Policy each need the padded hit area",
+    );
+  });
+
+  test("they are still inline links in a sentence, not buttons", () => {
+    // py-3.5 only stays invisible while the box is inline: an inline-block or
+    // a flex would push the sentence apart by 28px a line.
+    assert.doesNotMatch(src, /inline-block -mx-1\.5/);
+    for (const href of ["/terms", "/terms#acceptable-use", "/privacy"]) {
+      assert.ok(src.includes(`href="${href}"`), `the ${href} link is gone`);
+    }
+  });
+
+  test("the paragraph keeps the 44px line box the padding needs", () => {
+    // Without leading-11 the two lines sit 16px apart and the 44px targets on
+    // line one overlap the one on line two, which then swallows taps meant
+    // for the links above it.
+    assert.match(src, /className="text-xs leading-11 text-text-3"/);
+  });
+});
+
+describe("yellow appears at most twice on the footer screen", () => {
+  // CLAUDE.md: "Yellow appears at most twice per screen." Measured at the foot
+  // of the homepage, three yellow things were on screen at once - the sticky
+  // nav's "TOP", the final call-to-action, and the footer lockup's "TOP" -
+  // at 1280x900 and across scroll 10403-10803 at 375x812. The footer lockup
+  // gave up its yellow; the nav and the hero keep theirs.
+  const yellows = (src: string) => src.match(/\b(?:[a-z]+-)?yellow\b/g) ?? [];
+
+  test("the footer spends no yellow at all", () => {
+    assert.equal(yellows(stripComments(read("src/components/landing/Footer.tsx"))).length, 0);
+  });
+
+  test("the footer lockup still says SAT TOP", () => {
+    assert.match(stripComments(read("src/components/landing/Footer.tsx")), /SAT TOP/);
+  });
+});
+
+describe("long measures are capped on the text, never on a bordered box", () => {
+  // The cap is in em, so one class caps 12px, 14px and 16px prose to the same
+  // number of CHARACTERS. A max-w-* step in px cannot: 12px Onest fits 117
+  // characters inside a max-w-2xl column, which is why capping the container
+  // is not a fix.
+  test("the trademark notice is capped: 117 characters on one line, now 65 + 52", () => {
+    const src = stripComments(read("src/components/app/TrademarkNotice.tsx"));
+    assert.match(src, /max-w-\[34em\][^"`]*text-xs/);
+  });
+
+  test("the topic pages cap every block of prose", () => {
+    // Before: 88, 84, 87, 85, 95 and 119 characters a line. After: 71-76.
+    const slug = stripComments(read("src/app/sat-mavzulari/[slug]/page.tsx"));
+    assert.ok(
+      (slug.match(/max-w-\[34em\]/g) ?? []).length >= 5,
+      "a paragraph on the topic page lost its cap",
+    );
+    const index = stripComments(read("src/app/sat-mavzulari/page.tsx"));
+    assert.ok(
+      (index.match(/max-w-\[34em\]/g) ?? []).length >= 2,
+      "a paragraph on the topic index lost its cap",
+    );
+  });
+
+  test("the caps are on paragraphs, not on the columns or the cards", () => {
+    // The trap this replaces: a max-w-* put on an element with a border
+    // shortens the RULE and leaves the sentence exactly as long as it was.
+    for (const file of ["src/app/sat-mavzulari/page.tsx", "src/app/sat-mavzulari/[slug]/page.tsx"]) {
+      const src = stripComments(read(file));
+      assert.doesNotMatch(src, /max-w-\[34em\][^"]*border/);
+      assert.doesNotMatch(src, /border[^"]*max-w-\[34em\]/);
+    }
+    assert.match(
+      stripComments(read("src/app/sat-mavzulari/page.tsx")),
+      /max-w-2xl/,
+      "the 672px column stays: the topic rows and the section rules need it",
+    );
+  });
+
+  test("the courses footnote breaks after Telegram, keeping the brand whole", () => {
+    // 81 characters on one 467.7px line before. 28em rather than the 34em
+    // used elsewhere: 34em breaks the line between SAT and TOP.
+    const src = stripComments(read("src/components/landing/Courses.tsx"));
+    assert.match(src, /max-w-\[28em\] text-xs text-text-3/);
+  });
+});
+
+describe("the mocks checklist opens where its four siblings open", () => {
+  test("mt-10, the same as Features, Courses, Teachers and ScoreExplorer", () => {
+    assert.match(stripComments(read("src/components/landing/Mocks.tsx")), /"mt-10 space-y-3"/);
+  });
+});

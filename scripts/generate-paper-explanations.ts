@@ -108,6 +108,24 @@ type Section = {
 
 // ------------------------------------------------------------------ options
 
+/** How many times a TRANSIENT model failure is retried before the question is left for the next run. */
+const MODEL_RETRIES = 4;
+
+/**
+ * True when the draft failed for a reason that has nothing to do with the draft.
+ *
+ * Matched on the problem text rather than on a status code because
+ * draftWithModel already flattens the upstream outcome into a sentence. Kept
+ * deliberately narrow: every other refusal - a line citation, a summary under
+ * the length floor, a quotation that is not in the passage - is a guard doing
+ * its job, and asking again would just be rolling the dice until one slips
+ * past.
+ */
+function isTransientFailure(candidate: { problems: string[] }): boolean {
+  const first = candidate.problems[0] ?? "";
+  return /rate_limited|upstream|network|timed out|did not answer/i.test(first);
+}
+
 const argv = process.argv.slice(2);
 const flag = (name: string): boolean => argv.includes(name);
 const value = (name: string, fallback: string): string => {
@@ -525,7 +543,32 @@ async function main() {
     console.log(`\nAsking the model about ${chosen.length}, one every ${Math.round(gap / 1000)}s.`);
     for (let i = 0; i < chosen.length; i++) {
       if (i > 0) await wait(gap);
-      const candidate = await draftWithModel(chosen[i].row, chosen[i].crossReferenceHtml);
+      let candidate = await draftWithModel(chosen[i].row, chosen[i].crossReferenceHtml);
+
+      // A RATE LIMIT IS NOT A REFUSAL, AND THE DIFFERENCE MATTERS.
+      //
+      // Two runs on 2026-09-10 lost 169 questions to 429s and a stretch of
+      // upstream 403s - not because anything was wrong with the question or
+      // the draft, but because the connection from this machine was having a
+      // bad hour. Without a retry each of those is a question permanently
+      // skipped for the run, and the log reads exactly like a quality refusal.
+      //
+      // Only TRANSIENT failures come back here. A draft refused for citing a
+      // line number, or for being too short, is a real refusal and must stay
+      // refused however many times it is asked - retrying those would be
+      // asking the model to keep rolling until it slips past a guard.
+      for (let attempt = 1; attempt <= MODEL_RETRIES && isTransientFailure(candidate); attempt++) {
+        // Exponential, with jitter, capped: a fleet of retries all waking on
+        // the same second is how a rate limit becomes a rate limit again.
+        const backoff = Math.min(90_000, gap * 2 ** attempt) * (0.75 + Math.random() * 0.5);
+        console.log(
+          `    ${chosen[i].row.id}: ${candidate.problems[0]} - waiting ${Math.round(backoff / 1000)}s, ` +
+            `try ${attempt} of ${MODEL_RETRIES}`
+        );
+        await wait(backoff);
+        candidate = await draftWithModel(chosen[i].row, chosen[i].crossReferenceHtml);
+      }
+
       candidates.push(candidate);
       const state = candidate.problems.length === 0 ? "ok" : `REFUSED: ${candidate.problems[0]}`;
       console.log(`  ${i + 1}/${chosen.length} ${chosen[i].row.id} ${state}`);

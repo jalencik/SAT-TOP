@@ -84,7 +84,11 @@ export function Mocks() {
             clock does not pause.
           </p>
 
-          <ul className="mt-8 space-y-3">
+          {/* mt-10, not mt-8: the four other sections on this page all open
+              their content block at mt-10 (Features' grid, Courses' grid,
+              Teachers' grid, ScoreExplorer's panel). This one was 8px tighter
+              than every one of them for no reason anybody could name. */}
+          <ul className="mt-10 space-y-3">
             {CHECKLIST.map((item) => (
               <li key={item.label} className="flex items-start gap-3">
                 <svg
