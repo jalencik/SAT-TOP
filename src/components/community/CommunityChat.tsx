@@ -64,10 +64,23 @@ const GROUP_WINDOW_MS = 5 * 60 * 1000;
 // bottom is still following along.
 const AT_BOTTOM_SLACK_PX = 72;
 
-// Backstop pass, on top of the mount/on-change marking below - covers a
-// student who opens Community and then just leaves it open on screen
-// without any new messages arriving to re-trigger the effect.
-const MARK_READ_INTERVAL_MS = 5000;
+// How often the messages that have been on screen are sent up as read.
+//
+// This is the whole rate ceiling for the receipt write, and it is a ceiling
+// rather than an average: the observer never calls the server, it only fills a
+// set, and this timer empties it. So one tab costs at most 20 calls a minute
+// no matter how fast its reader scrolls or how busy the room is, and exactly
+// zero while there is nothing new on screen.
+//
+// 3 seconds rather than something longer because a receipt that lands a minute
+// late is a "Read by N" that visibly lags the person you are talking to; and
+// rather than something shorter because nothing here is worth more requests
+// from ten thousand phones on Uzbek mobile data.
+const SEEN_FLUSH_INTERVAL_MS = 3000;
+// How much of a message has to be on screen before it counts as read. Half,
+// so a row that clipped the edge of the viewport for one frame during a fling
+// scroll does not count, and a row somebody is actually looking at does.
+const SEEN_VISIBLE_FRACTION = 0.5;
 // How often the sender's own "Read by N" counts refresh without a full
 // page reload.
 const READ_COUNT_POLL_MS = 8000;
@@ -334,26 +347,122 @@ export function CommunityChat({
     };
   }, []);
 
-  // Mark-as-read: batched into one call, never one request per message.
-  // Runs on mount, again whenever the visible list changes (new messages via
-  // refresh or pull), and on a periodic backstop below.
-  const markVisible = useCallback(() => {
-    const unmarked = visible.filter((m) => !m.isMine && !m.deleted && !markedRef.current.has(m.id)).map((m) => m.id);
-    if (unmarked.length === 0) return;
-    for (const id of unmarked) markedRef.current.add(id);
-    markMessagesRead(unmarked).catch(() => {
-      for (const id of unmarked) markedRef.current.delete(id);
+  // WHAT COUNTS AS SEEN.
+  //
+  // Delivered is not seen. This used to mark every message the browser had
+  // LOADED: open Community on a phone, and the hundred messages the server
+  // sent - most of them far above the fold, none of them ever scrolled to -
+  // were all reported to their senders as read. "Read by 7" then meant
+  // "delivered to 7", which is not what anybody reading that sentence thinks
+  // it means. The people reading it are 13-18 and are being told whether
+  // anyone looked at what they wrote, so the number has to be true.
+  //
+  // So a message counts only when its real <li> has actually been on screen.
+  // Two gates, both needed:
+  //
+  //   the observer - at least half the row inside the scroll box, which is
+  //   what stops a row that clipped the edge by two pixels during a fling
+  //   scroll from counting as read.
+  //
+  //   document.visibilityState - checked when the entry fires AND again when
+  //   the batch is flushed. An IntersectionObserver reports layout, not
+  //   attention: a tab restored into the background lays its rows out and
+  //   would hand back a full screen of "seen" with no human in front of it.
+  //   The second check matters because a tab can be hidden between the two.
+  //
+  // A row is unobserved as soon as it is counted - the set only ever grows,
+  // read_at is a first-read time, and re-reading is not an event.
+  const seenRef = useRef<Set<string>>(new Set());
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  const markSeen = useCallback((entries: IntersectionObserverEntry[], observer: IntersectionObserver) => {
+    if (document.visibilityState !== "visible") return;
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const id = (entry.target as HTMLElement).dataset.messageId;
+      if (!id || markedRef.current.has(id) || seenRef.current.has(id)) continue;
+      seenRef.current.add(id);
+      observer.unobserve(entry.target);
+    }
+  }, []);
+
+  // One request per message scrolled past would be a request storm from every
+  // student in the room at once, so the observer only ever fills a set and
+  // this empties it on a timer.
+  //
+  // THE CEILING IS ONE CALL EVERY SEEN_FLUSH_INTERVAL_MS PER TAB - 20 a minute
+  // at 3 seconds - and it does not rise with how fast anybody scrolls, how
+  // many messages they pass, or how busy the room is. An empty set sends
+  // nothing at all, so a student sitting still costs zero. The server side
+  // holds its own limit at 30 a minute (markMessagesRead in
+  // src/lib/community.ts) rather than trusting this number to be the one
+  // running in every browser.
+  const flushSeen = useCallback(() => {
+    if (document.visibilityState !== "visible") return;
+    if (seenRef.current.size === 0) return;
+    const batch = [...seenRef.current];
+    seenRef.current.clear();
+    for (const id of batch) markedRef.current.add(id);
+    // Degrades to nothing, on purpose. A receipt that fails to save is a
+    // number that stays one lower; it must never surface to the reader, and it
+    // must never be the reason the room stops working. The ids go back so the
+    // next flush can try again.
+    markMessagesRead(batch).catch(() => {
+      for (const id of batch) markedRef.current.delete(id);
     });
-  }, [visible]);
+  }, []);
 
   useEffect(() => {
-    markVisible();
-  }, [markVisible]);
+    const interval = setInterval(flushSeen, SEEN_FLUSH_INTERVAL_MS);
+    return () => {
+      clearInterval(interval);
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+    };
+  }, [flushSeen]);
 
-  useEffect(() => {
-    const interval = setInterval(markVisible, MARK_READ_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, [markVisible]);
+  // Built lazily rather than in an effect, because a ref callback on the first
+  // render runs BEFORE any effect does - an observer created in useEffect
+  // would miss the entire first screen of messages, which is the screen that
+  // matters most. Ref callbacks only ever run in the browser, so constructing
+  // it here is also what keeps IntersectionObserver off the server render.
+  const observeMessage = useCallback(
+    (node: HTMLLIElement | null) => {
+      if (!node) return;
+      const id = node.dataset.messageId;
+      if (!id || markedRef.current.has(id) || seenRef.current.has(id)) return;
+      // The cleanup returned below is a React 19 ref cleanup, and it is not
+      // decoration: an IntersectionObserver holds its targets strongly until
+      // they are unobserved. Rows DO unmount while still unseen - a
+      // router.refresh() replaces the list with the server's newest 100 and
+      // drops whatever the poll had pulled in beyond it - so without this a
+      // room left open all evening accumulates detached <li> nodes that can
+      // never intersect and are never released.
+      if (!observerRef.current) {
+        // No observer, no receipts - and that is the right way round. Without
+        // one there is no way to tell seen from delivered, and a count that
+        // might be a lie is worse than no count. Every browser these students
+        // are on has had this since 2019.
+        if (typeof IntersectionObserver === "undefined") return;
+        // No explicit root, deliberately. The obvious choice is the scroll
+        // container (listRef), but React attaches a child's ref BEFORE its
+        // parent's, so the first <li> to reach this line runs while listRef is
+        // still null - the observer would be built against a null root and
+        // then reused for the whole session. The implicit root avoids the
+        // ordering trap and is not a compromise: the intersection rect is
+        // clipped by every ancestor's overflow on the way up, so a message
+        // scrolled out of the room's own scroll box does not intersect,
+        // exactly as it would not with the box as the root.
+        observerRef.current = new IntersectionObserver(markSeen, {
+          threshold: SEEN_VISIBLE_FRACTION,
+        });
+      }
+      const observer = observerRef.current;
+      observer.observe(node);
+      return () => observer.unobserve(node);
+    },
+    [markSeen]
+  );
 
   // Read-count polling for the viewer's own messages only - matches
   // getReadCounts()'s sender-only boundary in src/lib/community.ts.
@@ -576,7 +685,17 @@ export function CommunityChat({
                         child, never inside the bubble, and the bubble's
                         min-w-0 lets it give the 44px back on a narrow phone
                         rather than pushing the column sideways. */}
+                    {/* THE ROW IS WHAT THE READ RECEIPT OBSERVES. The id rides
+                        on the element rather than being closed over, so the
+                        observer callback stays stable for the life of the room
+                        instead of being rebuilt every time a message arrives.
+                        Only somebody else's live message is worth observing -
+                        a receipt is never written for your own or for a
+                        deleted one (markMessagesRead enforces both server-side
+                        regardless), so the other rows are not watched at all. */}
                     <li
+                      ref={!m.isMine && !m.deleted ? observeMessage : undefined}
+                      data-message-id={m.id}
                       className={`flex gap-1 ${startsGroup ? "mt-2 first:mt-0" : "mt-0.5"} ${
                         m.isMine ? "justify-end" : "justify-start"
                       }`}

@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { Suspense, cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -93,13 +93,33 @@ export default async function CourseDetailPage({
   // existed, rather than leaking unpublished content.
   if (!course || course.status === "draft") notFound();
 
-  const { userId } = await auth();
-  const [chapters, resources, quiz] = await Promise.all([
+  // TWO WAVES, NOT THREE, AND THE VIDEO IS IN THE FIRST TWO.
+  //
+  // The owner: "it is taking too much to actually enter the course as well
+  // man". Measured against the live database on 2026-09-10 this page ran
+  // three reads strictly one after another before it rendered a single pixel:
+  //
+  //   getCourseById                              756 ms
+  //   Promise.all(chapters, resources, quiz)   1,288 ms
+  //   getQuizQuestions                           416 ms
+  //   ----------------------------------------------- 2,461 ms
+  //
+  // Only the first has to be first: notFound() gates everything else on it.
+  // The third was the worst of them - it waited on quiz.id, so it could not
+  // join the wave above it, and it feeds a block that sits BELOW the video,
+  // below the chapters and below the resources. On a 375px phone it is off
+  // the bottom of the screen when the page opens. Counted the same day:
+  // course_quiz_questions holds ZERO rows site-wide, so on today's catalogue
+  // that read could only ever come back empty and delay the lesson.
+  //
+  // It is a streamed boundary now (see CourseQuizSection below), so the video
+  // paints as soon as its own chapters arrive and the quiz arrives when it
+  // arrives. auth() went with it: it is read only to decide whether the quiz
+  // shows a sign-in prompt, and nothing above the boundary needs it.
+  const [chapters, resources] = await Promise.all([
     getChaptersForCourse(course.id),
     getResourcesForCourse(course.id),
-    getQuizForCourse(course.id),
   ]);
-  const quizQuestions = quiz ? await getQuizQuestions(quiz.id) : [];
   const parsedT = t !== undefined ? Number(t) : NaN;
   const startTimeSec =
     Number.isFinite(parsedT) && parsedT >= 0 ? parsedT : course.startTimeSec;
@@ -164,32 +184,52 @@ export default async function CourseDetailPage({
         </div>
       )}
 
-      {quiz && quizQuestions.length > 0 && (
-        <div className="mt-5">
-          {userId ? (
-            <CourseQuiz quizId={quiz.id} title={quiz.title} questions={quizQuestions} />
-          ) : (
-            <div className="rounded-[2px] border border-divider bg-surface p-4">
-              <h2 className="text-sm font-medium text-text-2">{quiz.title}</h2>
-              <p className="mt-2 text-sm text-text-2">
-                {/* Carries the way back. A bare /sign-in dropped the student
-                    on the dashboard afterwards, so someone who was reading a
-                    course, hit the quiz and signed in to take it landed
-                    somewhere else entirely and had to find their way back to
-                    the course, the chapter and the quiz on their own. The
-                    sign-in page uses fallbackRedirectUrl rather than
-                    forceRedirectUrl precisely so a deep link like this one is
-                    honoured. */}
-                <Link
-                  href={`/sign-in?redirect_url=${encodeURIComponent(`/courses/${course.id}`)}`}
-                  className="text-blue hover:underline"
-                >
-                  Sign in
-                </Link>{" "}
-                to take this quiz.
-              </p>
-            </div>
-          )}
+      {/* fallback={null}, deliberately, and not a skeleton. A skeleton is the
+          right answer when the content is certain to arrive - it holds the
+          shape so nothing jumps. Here the content usually does NOT arrive:
+          most courses have no quiz at all, so a placeholder quiz card would
+          promise a section that then vanishes, which is worse than a section
+          that simply appears. It is below the fold at 375px either way. */}
+      <Suspense fallback={null}>
+        <CourseQuizSection courseId={course.id} />
+      </Suspense>
+    </div>
+  );
+}
+
+// Everything the quiz needs, read inside its own boundary so the lesson above
+// it never waits on any of it. auth() and the quiz row do not depend on each
+// other, so they go out together; the questions need quiz.id and cannot.
+async function CourseQuizSection({ courseId }: { courseId: string }) {
+  const [{ userId }, quiz] = await Promise.all([auth(), getQuizForCourse(courseId)]);
+  if (!quiz) return null;
+  const quizQuestions = await getQuizQuestions(quiz.id);
+  if (quizQuestions.length === 0) return null;
+
+  return (
+    <div className="mt-5">
+      {userId ? (
+        <CourseQuiz quizId={quiz.id} title={quiz.title} questions={quizQuestions} />
+      ) : (
+        <div className="rounded-[2px] border border-divider bg-surface p-4">
+          <h2 className="text-sm font-medium text-text-2">{quiz.title}</h2>
+          <p className="mt-2 text-sm text-text-2">
+            {/* Carries the way back. A bare /sign-in dropped the student
+                on the dashboard afterwards, so someone who was reading a
+                course, hit the quiz and signed in to take it landed
+                somewhere else entirely and had to find their way back to
+                the course, the chapter and the quiz on their own. The
+                sign-in page uses fallbackRedirectUrl rather than
+                forceRedirectUrl precisely so a deep link like this one is
+                honoured. */}
+            <Link
+              href={`/sign-in?redirect_url=${encodeURIComponent(`/courses/${courseId}`)}`}
+              className="text-blue hover:underline"
+            >
+              Sign in
+            </Link>{" "}
+            to take this quiz.
+          </p>
         </div>
       )}
     </div>

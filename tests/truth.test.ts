@@ -234,6 +234,17 @@ describe("the homepage claims only what the codebase actually does", () => {
     assert.doesNotMatch(features(), /\b1[0-6]\d0\+?\b/);
   });
 
+  test("nor does the closing panel, which makes the same claim in fewer words", () => {
+    // "Climb toward 1500+ ... and the mentors who got there first" shipped in
+    // FinalCta.tsx while the rule above was pinning the identical sentence out
+    // of Hero.tsx. Of the four teachers published on this page, two are above
+    // 1500 and two are not - one of those two is an EBRW-only 710+, a section
+    // score - so a visitor can disprove "the mentors who got there first" by
+    // scrolling up, which is exactly the defect the hero rule exists for.
+    const cta = stripComments(read("src/components/landing/FinalCta.tsx"));
+    assert.doesNotMatch(cta, /\b1[0-6]\d0\+?\b/);
+  });
+
   test("courses are not sold as matched to a student's weak points, because nothing matches them", () => {
     // getCourses filters by subject and status and nothing else - there is no
     // recommendation, no weakness input, no per-student ordering anywhere in
@@ -650,6 +661,44 @@ const CAPABILITIES: { name: string; says: RegExp; proof: () => string | null }[]
         : "the calculator is no longer mounted on both of those surfaces",
   },
   {
+    // Registered 2026-09-10 so the grid can finally SAY this. Every rule in
+    // this file until now existed to stop the page overselling; the owner's
+    // complaint was the opposite one - "it is saying coming soon for the
+    // features already has" - and the biggest thing the grid was silent about
+    // was the product's own core (CLAUDE.md: "3,287 questions that already
+    // have official written explanations. The practice engine is the
+    // product."). A grid that lists the calculator and omits the explanations
+    // undersells the site as badly as a false promise oversells it.
+    name: "the official written explanation, opened on the question itself",
+    says: /official (written )?explanation|written explanation|explanation for every/i,
+    proof: () =>
+      has("src/lib/rationale-parse.ts", /export function parseRationale/) &&
+      has("src/components/practice/ExplanationPanel.tsx", /parseRationale\(/) &&
+      has("src/components/practice/QuestionScreen.tsx", /<ExplanationPanel/)
+        ? null
+        : "nothing parses or renders the official rationale on a practice question any more",
+  },
+  {
+    // The hero has sold past papers since it was rebuilt, and the grid below
+    // it never mentioned them - a shipped surface with a route, a runner and
+    // its own explanations, invisible on the page that sells the site.
+    name: "past papers, run section by section",
+    says: /past paper/i,
+    proof: () =>
+      existsSync(path.join(ROOT, "src/app/app/past-papers/[sectionId]/page.tsx")) &&
+      has("src/lib/past-papers.ts", /export async function getSectionQuestions/) &&
+      // The card says the section is marked as you finish it and that the
+      // attempt is kept. Marking is submitPastPaperAnswer, which writes the
+      // student's choice to past_paper_attempts as it is given (CLAUDE.md
+      // rule 5: answers save to the server the moment they are given);
+      // getSectionAttempts is what reads them back afterwards.
+      has("src/lib/past-papers-answer.ts", /export async function submitPastPaperAnswer/) &&
+      has("src/lib/past-papers.ts", /export async function getSectionAttempts/) &&
+      has("src/components/practice/PaperSectionView.tsx", /export function PaperSectionView/)
+        ? null
+        : "the past papers surface no longer runs, marks and keeps a section",
+  },
+  {
     name: "flashcard drilling in the vocabulary section",
     says: /flashcard/i,
     proof: () =>
@@ -761,6 +810,63 @@ describe("every card on the feature grid, not only the ones someone pinned", () 
       cards.some((c) => c.status === "soon"),
       "no card is marked soon - check that nothing was quietly promoted to live",
     );
+  });
+
+  // -------------------------------------------------------------------------
+  // THE SAME GUARD, POINTED THE OTHER WAY (2026-09-10).
+  //
+  // Every rule above stops the grid promising more than the code does. The
+  // owner's report was the mirror image: "for some parts, it is saying coming
+  // soon for the features already has". A "Coming soon" pill on something that
+  // shipped costs exactly what a false promise costs - a student who finds the
+  // feature stops trusting the page - and until now nothing here could see it,
+  // because a soon card was simply skipped.
+
+  test("a soon card is not sitting on top of something that already ships", () => {
+    // If the sentence on a soon card names a capability whose proof PASSES,
+    // the code is there and the pill is a lie. This is the rule the owner's
+    // complaint asks for, and it is why a card cannot be promoted by editing
+    // copy alone: promotion means its capability is registered and proven.
+    for (const card of cards.filter((c) => c.status === "soon")) {
+      for (const capability of CAPABILITIES) {
+        if (!capability.says.test(card.body)) continue;
+        assert.notEqual(
+          capability.proof(),
+          null,
+          `the "${card.id}" card is marked Coming soon, but ${capability.name} is implemented ` +
+            "in this codebase. Flip it to live, or reword it so it stops describing shipped code.",
+        );
+      }
+    }
+  });
+
+  test("the grid does not stay silent about the product's own core", () => {
+    // CLAUDE.md, first paragraph: 3,287 questions that already have official
+    // written explanations, and "the practice engine is the product". The
+    // grid listed the calculator that sits BESIDE a question and never the
+    // explanation that opens under it.
+    assert.ok(
+      live.some((c) => /official (written )?explanation|written explanation/i.test(c.body)),
+      "no live card mentions the official written explanations, which every question in the bank has",
+    );
+  });
+
+  test("the grid carries a card for every surface the hero already sells", () => {
+    // The hero's one selling sentence is the promise a visitor reads first.
+    // Anything it names has to be findable in the grid underneath it, or the
+    // page contradicts itself within one scroll. Past papers were named in the
+    // hero and missing from the grid for as long as both have existed.
+    const hero = stripComments(readSource("src/components/landing/Hero.tsx"));
+    for (const [surface, pattern] of [
+      ["past papers", /past paper/i],
+      ["mocks", /\bmocks?\b/i],
+    ] as const) {
+      if (!pattern.test(hero)) continue; // the hero stopped selling it; nothing to match
+      assert.ok(
+        live.some((c) => pattern.test(c.body) || pattern.test(c.title)),
+        `the hero sells ${surface} and no live card on the grid mentions it`,
+      );
+    }
   });
 });
 

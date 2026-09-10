@@ -40,6 +40,25 @@ const MESSAGE_PAGE_SIZE = 100;
 const MAX_MARK_READ_IDS = 500;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// markMessagesRead's throttle, and the numbers are set against what the CLIENT
+// can legitimately do rather than against a guess.
+//
+// CommunityChat flushes its seen-set on a 3-second timer and only when the set
+// is non-empty, so one honest tab cannot exceed 20 calls a minute however hard
+// its reader scrolls. 30 leaves room for timer jitter and for a student with
+// the room open in two tabs, and still sits roughly 40x below what a script
+// pointed at this endpoint would do.
+//
+// The daily ceiling is what actually stops a slow grind: 2,000 accepted calls
+// is more than eleven hours of continuous scrolling at the full per-minute
+// rate, and no real reader comes close.
+//
+// A refusal here costs a read receipt, nothing else. That is the whole reason
+// this endpoint can afford a limit tight enough to be worth having.
+const READ_RECEIPT_WINDOW_SECONDS = 60;
+const READ_RECEIPT_MAX_PER_MINUTE = 30;
+const READ_RECEIPT_MAX_PER_DAY = 2000;
+
 export type CommunityMessage = {
   id: string;
   // null once deleted - normal rendering never sees the real text again.
@@ -339,10 +358,15 @@ async function deleteMessageImpl(messageId: string): Promise<void> {
   revalidatePath("/app/admin/community");
 }
 
-// Batched on purpose - CommunityChat.tsx calls this once with every
-// currently-loaded, not-mine, not-yet-read message id (on mount, whenever
-// the loaded list changes, and on a periodic interval as a backstop), never
-// once per message.
+// Batched on purpose - CommunityChat.tsx accumulates the messages that have
+// actually been on screen and flushes them on a 3-second timer, never one
+// request per message.
+//
+// "On screen" is load-bearing and used not to be. This was called with every
+// message the browser had LOADED, so opening the room reported a hundred
+// messages nobody had scrolled to as read, and "Read by 7" meant "delivered to
+// 7". The observer that fixed it lives in CommunityChat.tsx; what changed on
+// this side is only that the batches are now smaller and mean something.
 //
 // THE IDS ARE NOT TRUSTED, and this is the one function here where that
 // matters in a way the others do not. A read receipt is written for the
@@ -366,6 +390,44 @@ export async function markMessagesRead(messageIds: string[]): Promise<void> {
     .slice(0, MAX_MARK_READ_IDS);
   if (ids.length === 0) return;
   const supabase = createServerSupabaseClient();
+
+  // THROTTLED, like every other student-callable write here. This one was not,
+  // and it is the most callable of the lot: the browser fires it on its own
+  // several times a minute, so its id is in the bundle and its shape is
+  // obvious from watching the network tab for ten seconds. Unthrottled it is a
+  // free 500-row upsert per request, repeatable as fast as a phone can ask.
+  //
+  // Claimed BEFORE the scope query, deliberately - the same ordering
+  // reportMessage() uses and for the same reason. Claiming afterwards would
+  // let a caller sending 500 junk or already-read ids run the lookup every
+  // time and never spend a slot, which is a limit that only the honest client
+  // pays.
+  //
+  // EVERY REFUSAL PATH BELOW RETURNS RATHER THAN THROWING, and that is the
+  // difference between this limit and the one on bug reports. A bug report
+  // that is refused has a student waiting on an answer and a paid email
+  // channel to protect, so it fails closed and says so. Nobody asked for a
+  // read receipt: the browser did, in the background, on behalf of a student
+  // who is reading. The worst honest outcome of a refusal is that "Read by 6"
+  // stays "Read by 5" for a while. Throwing would push a minified React error
+  // into a room full of teenagers over a number that does not matter, and
+  // would make the client's catch roll the ids back and try them again next
+  // tick - a refusal that manufactures a retry storm out of a rate limit.
+  const { data: claimed, error: claimError } = await supabase.rpc("claim_rate_limit_slot", {
+    p_user_id: userId,
+    p_kind: "community_read_receipt",
+    p_short_window_secs: READ_RECEIPT_WINDOW_SECONDS,
+    p_max_in_short: READ_RECEIPT_MAX_PER_MINUTE,
+    p_day_window_secs: 24 * 60 * 60,
+    p_max_in_day: READ_RECEIPT_MAX_PER_DAY,
+  });
+  if (claimError) {
+    // Logged, not raised. The room must render and send with a broken
+    // throttle; it must not write through one it could not read.
+    console.error("[community] could not claim a read-receipt slot:", claimError);
+    return;
+  }
+  if (claimed !== true) return;
 
   const { data: markable, error: scopeError } = await supabase
     .from("community_messages")

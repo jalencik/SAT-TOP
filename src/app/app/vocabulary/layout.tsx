@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -52,13 +52,21 @@ export default function VocabularyLayout({ children }: { children: ReactNode }) 
                 <Link
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-11 items-center whitespace-nowrap border-b-2 px-2 text-sm font-medium ${
+                  // prefetch, not the default `auto`. All four are dynamic
+                  // routes behind auth, so `auto` stops at their loading.tsx
+                  // and the student still pays for the read after the tap -
+                  // listWords alone is two SERIAL queries, measured at 438
+                  // and 969 ms on 2026-09-10. Four small payloads fetched
+                  // once, against a strip a student moves across repeatedly.
+                  prefetch
+                  // relative, for the pending bar TabLabel draws below.
+                  className={`relative flex min-h-11 items-center whitespace-nowrap border-b-2 px-2 text-sm font-medium ${
                     active
                       ? "border-blue text-text"
                       : "border-transparent text-text-2 hover:text-text"
                   }`}
                 >
-                  {tab.label}
+                  <TabLabel label={tab.label} isActive={active} />
                 </Link>
               </li>
             );
@@ -67,5 +75,57 @@ export default function VocabularyLayout({ children }: { children: ReactNode }) 
       </nav>
       {children}
     </div>
+  );
+}
+
+// THE GAP BETWEEN TAPPING A TAB AND THE PAGE CHANGING.
+//
+// The owner: "The same goes for vocabulary section as well man, it is taking
+// too fucking much to actually switch in between".
+//
+// These four ARE separate route segments, each with its own loading.tsx, so
+// unlike the Past Papers subject tabs (see SubjectTabLabel.tsx, which solves
+// the same complaint where loading.tsx cannot fire at all) a fallback does
+// mount here. It just does not SHOW for a third of a second:
+// .animate-loader-appear in globals.css is `opacity: 0` with a 300ms delay,
+// on purpose, so a fast page never flashes a loader. The cost of that
+// decision is this window - the old content is gone, the loader is invisible,
+// and nothing on screen has changed since the tap. That is the moment the
+// owner is describing, and it is the moment a student taps again.
+//
+// useLinkStatus paints inside it. The hook reads the pending state the Link
+// hands its own children, which is why this is a child component rather than
+// a rewrite of the tab: the anchor, the href and the aria-current stay where
+// they were, so middle-click, open-in-new-tab and prefetch all still work and
+// the tests pinning aria-current and the 44px target keep passing untouched.
+//
+// STATIC, NOT ANIMATED, for the reason SubjectTabLabel gives: globals.css
+// nulls .animate-ring, .animate-rise, .animate-pop and .animate-spin BY NAME
+// under prefers-reduced-motion, so a pulsing bar here would be an infinite
+// animation none of those rules cover.
+//
+// FULL-STRENGTH bg-blue, not blue/50: a half-opacity blue composited on this
+// canvas lands near 2:1 against the surrounding surface, under the 3:1
+// globals.css already cites. A cue the student cannot see is not a cue.
+function TabLabel({ label, isActive }: { label: string; isActive: boolean }) {
+  const { pending } = useLinkStatus();
+  // The tab already showing is already underlined, so it has nothing to say
+  // while it reloads itself. Only the one being travelled to responds.
+  const responding = pending && !isActive;
+
+  return (
+    <>
+      <span className={responding ? "text-text" : undefined}>{label}</span>
+      {responding ? (
+        // Sits exactly on the anchor's own 2px bottom border, so the tab
+        // reads as filling in rather than growing. aria-hidden and not
+        // interactive: it is a repaint of a control that already announced
+        // itself, and the 44px target is the whole anchor around it.
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-[-2px] h-[2px] bg-blue"
+        />
+      ) : null}
+    </>
   );
 }

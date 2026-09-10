@@ -14,16 +14,35 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
   heading: "Everything the exam asks of you, in one place.",
   items: [
     {
+      // ADDED 2026-09-10, and it is the reason this grid existed at all.
+      // CLAUDE.md's first paragraph: "3,287 questions that already have
+      // official written explanations. The practice engine is the product."
+      // The grid listed the calculator that sits BESIDE a question and never
+      // the explanation that opens underneath it, so the one thing the site
+      // has that nothing else here does was the one thing it did not say.
+      // Backed in tests/truth.test.ts by parseRationale (rationale-parse.ts),
+      // ExplanationPanel.tsx, and QuestionScreen mounting it.
+      id: "question-bank",
+      title: "Every question, explained",
+      body: "Answer, and the official written explanation opens under the question. Every question in the bank has one.",
+      status: "live",
+    },
+    {
       id: "mocks",
       title: "Real exam-style mocks",
       body: "Practise in the same environment as the real exam, in a pixel-faithful test interface.",
       status: "live",
     },
     {
-      id: "study-plan",
-      title: "A study plan that adapts",
-      body: "Tell us your test date and your target, and get a day-by-day plan that changes as you improve.",
-      status: "soon",
+      // ADDED 2026-09-10. The hero has sold past papers since it was rebuilt
+      // - "full-length mocks and past papers, and paper-based SATs" - and the
+      // grid directly underneath it never mentioned them, so the page
+      // contradicted itself within one scroll. The surface is real: a route,
+      // a runner, marking and saved attempts, all pinned in truth.test.ts.
+      id: "past-papers",
+      title: "Real past papers",
+      body: "Sit real released past papers section by section, with every answer marked and kept the moment you give it.",
+      status: "live",
     },
     {
       // This card used to promise two things that do not exist. "Courses that
@@ -97,6 +116,31 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
       body: "Book one-to-one lessons and personal mentorship with the teachers whose scores are published on this page.",
       status: "live",
     },
+    {
+      // LAST ON PURPOSE, and it stays "soon".
+      //
+      // It was the SECOND cell of six - top row, directly beside the mocks -
+      // so the first thing a visitor read about this product was a caveat.
+      // That is the owner's report ("it is saying coming soon for the
+      // features already has") looked at from the page's side: the pill was
+      // not only in the wrong place, it was outnumbering everything the site
+      // does have, because the two biggest shipped surfaces were missing from
+      // the grid entirely. The one unbuilt thing now sits in the last cell,
+      // after seven that ship.
+      //
+      // CHECKED, NOT ASSUMED, on 2026-09-10. Half of this sentence IS built:
+      // the dashboard takes a test date (setExamDate, ExamCountdown.tsx) and
+      // a target score (setTargetScore, TargetScoreCard.tsx). The other half
+      // is not, and nothing in the repository writes it - no plan, roadmap,
+      // schedule or curriculum module exists anywhere under src, and nothing
+      // orders a student's next day of work. So the card keeps the pill, and
+      // tests/truth.test.ts now fails any soon card whose sentence names a
+      // capability that IS implemented, which is the guard that was missing.
+      id: "study-plan",
+      title: "A study plan that adapts",
+      body: "Tell us your test date and your target, and get a day-by-day plan that changes as you improve.",
+      status: "soon",
+    },
   ],
 };
 
@@ -166,6 +210,30 @@ function VocabIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+function ExplainedIcon(props: SVGProps<SVGSVGElement>) {
+  // A question mark answered by a rule of text underneath it - the shape of
+  // the explanation panel, not a generic speech bubble.
+  return (
+    <svg {...base} {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="1" />
+      <path d="M9.4 8.8a2.6 2.6 0 1 1 3.1 2.6v1.3" />
+      <path d="M12.5 15.6h.01" />
+      <path d="M6.5 18.2h11" />
+    </svg>
+  );
+}
+
+function PaperIcon(props: SVGProps<SVGSVGElement>) {
+  // A printed booklet with a folded corner: the past papers are paper.
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 3.5h8.5L19 9v11.5H5Z" />
+      <path d="M13.5 3.5V9H19" />
+      <path d="M8 12.5h7M8 15.5h4.5" />
+    </svg>
+  );
+}
+
 function MentorIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>
@@ -177,16 +245,28 @@ function MentorIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-// Ordered along the spectrum, as the spec asks. Six slots, five palette
-// accents plus the deeper blue-button as the indigo end - every one a design
-// token, no raw hex (CLAUDE.md).
+// Ordered along the spectrum, as the spec asks - every one a design token, no
+// raw hex (CLAUDE.md).
+//
+// YELLOW IS SPENT ONCE HERE, and that is the whole budget this screen has.
+// CLAUDE.md allows yellow twice per screen; the nav lockup is sticky, so its
+// yellow "TOP" is on every screen of this page and takes the first of the
+// two. Measured on the live page at 1280 and 375: exactly one yellow element
+// inside this section. Adding a second accent-yellow icon would break the
+// rule silently, which is why the two cards added on 2026-09-10 take blue and
+// orange and the soon card takes the muted text token rather than a colour.
 const ICONS: Record<string, { Icon: (p: SVGProps<SVGSVGElement>) => React.JSX.Element; tone: string }> = {
+  "question-bank": { Icon: ExplainedIcon, tone: "text-blue" },
   mocks: { Icon: MockIcon, tone: "text-red" },
-  "study-plan": { Icon: PlanIcon, tone: "text-orange" },
+  "past-papers": { Icon: PaperIcon, tone: "text-orange" },
   courses: { Icon: CourseIcon, tone: "text-yellow" },
   calculator: { Icon: GraphingIcon, tone: "text-green" },
   vocabulary: { Icon: VocabIcon, tone: "text-blue" },
   "live-lessons": { Icon: MentorIcon, tone: "text-blue-button" },
+  // The one thing on this grid that is not built yet is drawn in the same
+  // muted token as its own Coming soon pill, so the colour agrees with the
+  // caveat instead of competing with the seven cards that do ship.
+  "study-plan": { Icon: PlanIcon, tone: "text-text-3" },
 };
 
 const TONE_ORDER = [
@@ -211,8 +291,14 @@ export function Features() {
 
         {/* A ruled grid, not floating cards. CLAUDE.md puts radius 0 on
             tables; hairlines read as a specification sheet rather than the
-            usual three-shadowed-boxes feature strip. */}
-        <div className="mt-10 grid border-t border-l border-divider sm:grid-cols-2 lg:grid-cols-3">
+            usual three-shadowed-boxes feature strip.
+            FOUR COLUMNS AT lg, NOT THREE. A ruled grid only reads as a table
+            when every row is full: eight cards in three columns leave a
+            half-drawn last row with two cells of hairline and one of nothing,
+            which is the single ugliest thing a bordered grid can do. 8 divides
+            by 1, 2 and 4, so every row is complete at every breakpoint this
+            page has - 8 rows at 375px, 4 rows from sm, 2 rows from lg. */}
+        <div className="mt-10 grid border-t border-l border-divider sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.items.map((feature, i) => {
             // Admin-added features fall back to a neutral glyph and keep the
             // spectrum going by position, so the grid never breaks.

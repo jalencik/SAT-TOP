@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { formatPrice, getCourses, type Course, type CourseSubject } from "@/lib/courses";
+import { formatPrice, getCourses, type Course } from "@/lib/courses";
 import { CourseCover } from "@/components/app/CourseCover";
+import { CourseCatalog, type CourseTab } from "@/components/app/CourseCatalog";
 
 // Without this the page inherited the site-wide default, so every browser tab
 // and every shared link to /courses read "SAT TOP — Reach your Summit" with no
@@ -91,31 +92,26 @@ export const metadata = {
   },
 };
 
-type Tab = "all" | CourseSubject;
-
-const TABS: { tab: Tab; label: string }[] = [
-  { tab: "all", label: "All" },
-  { tab: "math", label: "Math" },
-  { tab: "english", label: "English" },
-];
-
 export default async function CoursesPage({
   searchParams,
 }: {
   searchParams: Promise<{ subject?: string }>;
 }) {
   const { subject: rawSubject } = await searchParams;
-  const activeTab: Tab =
+  // Read once, to SEED the tab strip - not to choose what is fetched. A
+  // shared or bookmarked /courses?subject=english still opens on English;
+  // from then on the tab is client state and costs nothing. See
+  // CourseCatalog.tsx for why a search-param tab can never be prefetched.
+  const initialTab: CourseTab =
     rawSubject === "math" || rawSubject === "english" ? rawSubject : "all";
 
-  // One read, filtered in memory for the "All" tab - three tabs sharing one
-  // query is simpler than branching the fetch, and the catalog is small
-  // enough (a handful of courses) that this never matters for load time.
+  // One read, for every tab. It always was one read - the page fetched the
+  // whole catalogue and filtered it in memory - so the round trip each tab
+  // used to cost was buying a second copy of two rows the browser already
+  // had. Measured 2026-09-10: 719-1287 ms per tap, for 548 bytes.
   // publishedOnly: a draft course (see src/lib/courses.ts CourseStatus) is
   // only visible from the admin panel, not this public listing.
   const allCourses = await getCourses(undefined, { publishedOnly: true });
-  const courses =
-    activeTab === "all" ? allCourses : allCourses.filter((c) => c.subject === activeTab);
 
   return (
     // A <div>, not a <main>: signed in, this page renders inside
@@ -128,36 +124,18 @@ export default async function CoursesPage({
         Recorded lessons from real SAT TOP teachers. Watch right here on the site.
       </p>
 
-      <div className="mt-6 flex gap-2 border-b border-divider" role="tablist">
-        {TABS.map(({ tab, label }) => {
-          const isActive = tab === activeTab;
-          const count = tab === "all" ? allCourses.length : allCourses.filter((c) => c.subject === tab).length;
-          return (
-            <Link
-              key={tab}
-              href={tab === "all" ? "/courses" : `/courses?subject=${tab}`}
-              role="tab"
-              aria-selected={isActive}
-              className={`flex min-h-11 items-center gap-1.5 border-b-2 px-4 text-sm font-medium transition-colors ${
-                isActive ? "border-blue text-text" : "border-transparent text-text-2 hover:text-text"
-              }`}
-            >
-              {label}
-              <span className="text-xs text-text-3">{count}</span>
-            </Link>
-          );
-        })}
-      </div>
-
-      {courses.length > 0 ? (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {courses.map((course, i) => (
-            <CourseCard key={course.id} course={course} index={i} />
-          ))}
-        </ul>
-      ) : (
-        <EmptyState tab={activeTab} />
-      )}
+      {/* Every card is rendered HERE, on the server, once - the phone is sent
+          finished markup rather than course rows plus the code to build them.
+          CourseCatalog only decides which of them the panel shows, so a tab
+          is a re-render of a list already in memory and not a request. */}
+      <CourseCatalog
+        initialTab={initialTab}
+        items={allCourses.map((course, i) => ({
+          id: course.id,
+          subject: course.subject,
+          card: <CourseCard key={course.id} course={course} index={i} />,
+        }))}
+      />
     </div>
   );
 }
@@ -178,8 +156,17 @@ function CourseCard({ course, index = 0 }: { course: Course; index?: number }) {
             flex + items-center keeps the title optically where it was while
             the hit area grows around it, and a two-line title simply makes
             the box taller than the minimum. */}
+        {/* prefetch, not the default `auto`. /courses/[id] is a dynamic route
+            (its layout reads auth()), so on `auto` Next stops the prefetch at
+            the segment's loading.tsx and the student still pays for the whole
+            read AFTER the tap - measured 2026-09-10 at 2,461 ms of serial
+            reads behind that boundary. prefetch fetches the dynamic payload
+            too, so the course is usually already in the router cache by the
+            time the card is pressed. Two links, one destination: Next dedupes
+            them into a single prefetch. */}
         <Link
           href={`/courses/${course.id}`}
+          prefetch
           className="flex min-h-11 items-center text-base font-medium text-text"
         >
           {course.title}
@@ -199,6 +186,7 @@ function CourseCard({ course, index = 0 }: { course: Course; index?: number }) {
             </span>
             <Link
               href={`/courses/${course.id}`}
+              prefetch
               className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent transition-[filter] hover:brightness-110"
             >
               Watch
@@ -207,25 +195,5 @@ function CourseCard({ course, index = 0 }: { course: Course; index?: number }) {
         </div>
       </div>
     </li>
-  );
-}
-
-function EmptyState({ tab }: { tab: Tab }) {
-  const label = tab === "all" ? "" : tab === "math" ? "Math " : "English ";
-  return (
-    <div className="mt-6 rounded-[2px] border border-divider bg-surface p-8 text-center">
-      <p className="text-sm text-text-2">
-        No {label}courses yet. Check back soon, or message us on{" "}
-        <a
-          href="https://t.me/SAT_Top"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-blue hover:underline"
-        >
-          Telegram
-        </a>
-        .
-      </p>
-    </div>
   );
 }

@@ -989,16 +989,40 @@ export function QuestionScreen({
       const typed = sprValue.trim();
       if (!typed) return;
       clearSaveFailureFor(question.id);
-      let isCorrect: boolean;
-      try {
-        ({ isCorrect } = await saveAnswer(question.id, typed));
-      } catch {
-        // Previously this threw out of an un-caught await, so pressing Check
-        // did nothing at all, forever, with no message on screen.
-        setSaveFailure({ questionId: question.id, number: index + 1 });
-        return;
-      }
-      setAttempt((prev) => (prev ? { ...prev, selectedChoice: typed, isCorrect } : prev));
+      // THE PRESS IS ANSWERED NOW. THE SERVER IS TOLD NOW TOO. NEITHER WAITS
+      // FOR THE OTHER.
+      //
+      // This branch used to open by awaiting the save, with no state written
+      // at all before it, which is the owner's report: "you cannot
+      // actually type check, even if you do so, it is responding like 5
+      // seconds afterwards". The measured sequence behind those seconds:
+      //
+      //   1. mousedown on Check pulls focus off the answer box, so the box's
+      //      BLUR fires first and starts submitAnswer - a server action.
+      //   2. click runs this function, which awaited the SAME request (that is
+      //      what saveAnswer's de-duplication does, and it is right: one write,
+      //      one wrong_count increment).
+      //   3. Next serialises server actions per router, so that request also
+      //      sits behind whatever else this screen has in flight - the next
+      //      question's prefetch, advanceSessionIndex, getCommunityStats.
+      //   4. Every visible consequence of the press - the verdict banner, the
+      //      latch, the explanation, the struck value - was below the await.
+      //
+      // So the screen was byte-for-byte identical to before the press until
+      // the whole queue drained, and the student pressed Check again.
+      //
+      // GRADED HERE, and that is not a second opinion: isAnswerCorrect is the
+      // one function that decides this in the product, and submitAnswer on the
+      // server calls it with the same two strings - the typed value and this
+      // question's own correct_answer, which getQuestionBundle already sent to
+      // this screen (revealCorrect and answeredCorrectly below have always
+      // read it). The local verdict and the stored verdict cannot disagree,
+      // because there is only one grader. Multiple choice has judged itself
+      // this way all along; this is the grid-in catching up.
+      const isCorrect = isAnswerCorrect("spr", typed, question.correctAnswer);
+      // Kept so a failed write can put this session's tally back exactly as it
+      // was, rather than leaving a row for an answer the server never got.
+      const rowBefore = results.find((r) => r.questionId === question.id) ?? null;
       recordResult(question, isCorrect);
       if (!isCorrect) setWrongChoices((prev) => (prev.includes(typed) ? prev : [...prev, typed]));
       // RIGHT OR WRONG, an answer was just judged. This one line is what puts
@@ -1016,6 +1040,36 @@ export function QuestionScreen({
       // nothing ever reset it. PastPaperRunner's grid-in branch already leaves
       // the box open on a miss; this now matches it.
       setChecked(isCorrect);
+      // AND THE WRITE LEAVES ON THIS LINE, in the same tick as the press
+      // (CLAUDE.md non-negotiable #5 - the answer reaches the server the
+      // moment it is given, and "optimistic" must never quietly become "save
+      // later"). The await now lives inside its own call so it can only hold
+      // up itself: saveAnswer still de-duplicates against the blur above, so
+      // this is one request, and it is already on its way before the browser
+      // paints the verdict.
+      const questionId = question.id;
+      const number = index + 1;
+      void (async () => {
+        try {
+          const stored = await saveAnswer(questionId, typed);
+          setAttempt((prev) =>
+            prev ? { ...prev, selectedChoice: typed, isCorrect: stored.isCorrect } : prev
+          );
+        } catch {
+          // TAKE THE VERDICT BACK. A lost request is the normal case on Uzbek
+          // mobile data, and the screen must not keep a green "Correct" over
+          // an answer question_attempts never received - that is the silent
+          // loss every other write on this screen already refuses to commit.
+          // Everything goes back to how it was a moment before the press, and
+          // the tagged banner says which answer needs giving again.
+          setChecked(false);
+          setAttempted(false);
+          setResults((prev) =>
+            rowBefore ? mergeResult(prev, rowBefore) : prev.filter((r) => r.questionId !== questionId)
+          );
+          setSaveFailure({ questionId, number });
+        }
+      })();
       return;
     } else {
       // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck

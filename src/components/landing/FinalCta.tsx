@@ -16,18 +16,36 @@ export function FinalCta() {
           <MountainMark className="h-9 w-9 text-text" title="SAT TOP" />
         </span>
 
-        <h2 className="mt-7 font-heading text-[1.75rem] leading-tight font-semibold tracking-tight text-text sm:text-4xl">
-          Your <span className="text-yellow">summit</span> is one plan away.
+        {/* text-2xl, not text-[1.75rem]. Every other section heading on this
+            page is text-2xl sm:text-4xl; this one was 28px at 375px while the
+            five above it were 24px, so the page had a sixth heading size that
+            existed only in its last panel. Measured on the live page before
+            the change: 24px x5, then 28px here. */}
+        <h2 className="mt-7 font-heading text-2xl leading-tight font-semibold tracking-tight text-text sm:text-4xl">
+          Your summit is one plan away.
         </h2>
 
+        {/* "Climb toward 1500+ ... and the mentors who got there first" was
+            the same claim tests/truth.test.ts had already pinned out of
+            Hero.tsx, shipping one component over. Of the four teachers
+            published two sections above, two are past 1500 and two are not -
+            one of those is an EBRW-only 710+, a section score, not a total -
+            so a visitor could disprove "the mentors who got there first" by
+            scrolling up. No SAT-shaped number is typed on this page any more;
+            the only score it shows is read from that list (Hero.tsx's badge),
+            and truth.test.ts now covers this file too. */}
         <p className="mt-4 max-w-md text-base leading-7 text-text-2">
-          Climb toward 1500+ with the question bank, the courses, and the
-          mentors who got there first.
+          Climb with the question bank, the past papers, the full-length mocks,
+          and the mentors who have already sat this exam.
         </p>
 
-        {/* Yellow lands exactly twice on this panel - "summit" above and this
-            button - which is the whole budget CLAUDE.md allows per screen, and
-            spends it on the word and the action that matter most. */}
+        {/* YELLOW, ONCE. This panel used to spend it twice - on "summit" above
+            and on this button - and its old note called that "the whole budget
+            CLAUDE.md allows per screen". It was not: the nav is sticky, so its
+            yellow SAT TOP lockup is on this screen too, and the footer lockup
+            sits just below this panel. Counted on the live page at 1280 with a
+            900px viewport, the last screen carried FOUR yellow elements. The
+            word gives its yellow up so the action keeps it. */}
         <Link
           href="/sign-in"
           className="mt-8 flex min-h-12 items-center justify-center gap-2 rounded-[2px] bg-yellow px-7 text-base font-semibold text-canvas transition-[filter] hover:brightness-105"

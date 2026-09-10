@@ -179,8 +179,54 @@ export function AppShellClient({
         {/* tabIndex -1 so the skip link above can actually move focus here.
             Without it the browser scrolls to the landmark but leaves focus
             where it was, and the next Tab carries on through the sidebar -
-            which is the failure mode that makes most skip links useless. */}
-        <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            which is the failure mode that makes most skip links useless.
+
+            overscroll-contain IS WHAT STOPS THE APP BOUNCING. The owner, for
+            the third time: "it is still bouncing man, it should not bounce at
+            all man".
+
+            The two earlier fixes were both about the SIZE of the document -
+            body and shell pinned to the same viewport unit (see
+            tests/app-shell-scroll.test.ts), and [contain:layout] on the
+            sidebar's list so its height stopped leaking into the root
+            scroller. Both are still in place. Neither touches this, because
+            this is not about size: it is about where a scroll GOES once this
+            scroller runs out.
+
+            When a nested scroller hits its end and the gesture keeps going,
+            the browser hands the leftover delta to the nearest scrollable
+            ancestor, by default all the way up to the viewport. This <main> is
+            the only scroller on the dashboard, so that delta lands on the
+            document. Give the document any scroll range at all - a descendant
+            leaking a few pixels, a fractional viewport height from Windows
+            display scaling, or a phone browser retracting its URL bar
+            mid-gesture and growing 100dvh underneath a shell that is pinned to
+            it - and the whole app slides up with bare canvas below it. html's
+            `scroll-behavior: smooth` then animates it back, which is the bounce
+            he is describing.
+
+            Measured in Chrome against the shipped production stylesheet, with
+            this exact markup and 200px of scroll range on the document:
+
+                overscroll-behavior: auto      window.scrollY -> 200
+                overscroll-behavior: contain   window.scrollY -> 0
+
+            `contain`, not `none`: none would also kill this scroller's own
+            rubber-band, and the springy end-of-list feel is the only signal a
+            phone student gets that there is nothing more to read. contain
+            keeps that and refuses only the handover.
+
+            The rest of the app already did this and said why - QuestionBody's
+            exam surface, CommunityChat's message log, the More sheet in
+            MobileBottomBar, ReportMessageButton's sheet. This one, the scroller
+            every screen in the product actually uses, was the one that never
+            got it. tests/no-overscroll.test.ts fails if any shell scroller
+            loses it again. */}
+        <main
+          id="main"
+          tabIndex={-1}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
+        >
           {children}
         </main>
       </div>
