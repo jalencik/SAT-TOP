@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync as readFileSyncRaw } from "node:fs";
 import path from "node:path";
 
 // Regression tests for the practice surface and the two error frames. Each
@@ -20,7 +20,22 @@ import path from "node:path";
 // pulls in a client component - so the page-level facts are asserted from
 // source text, comments stripped. See tests/seo.test.ts for the pattern.
 
+// NORMALISED ON READ, BECAUSE THE ASSERTIONS BELOW SLICE ON NEWLINES.
+//
+// This repo is core.autocrlf=true, so whether a working-tree file holds Unix
+// or Windows line endings depends on when git last materialised it, not on
+// anything in its history. Several assertions here find a function and then
+// cut its body at a literal newline-brace-newline marker; in a Windows-ending
+// file that marker does not exist, indexOf returns -1, the body becomes three
+// characters, and the test fails against code that is perfectly correct.
+//
+// That is exactly what happened: a git checkout of another branch rewrote the
+// tree, QuestionScreen.tsx stayed byte-identical in gits eyes, and two tests
+// went red over a file nobody had touched. Normalising at the single point
+// every assertion reads through fixes all of them at once.
 const ROOT = path.resolve(__dirname, "..");
+const readFileSync = (p: string, _enc?: BufferEncoding): string =>
+  readFileSyncRaw(p, "utf8").split("\r\n").join("\n");
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
 const stripComments = (src: string) =>
   src

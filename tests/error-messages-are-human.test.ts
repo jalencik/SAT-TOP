@@ -100,16 +100,19 @@ const LEAKS = [
 
 // KNOWN, STILL LEAKING, AND DELIBERATELY NOT SILENT.
 //
-// Found by widening this sweep; not fixed here because it is outside the three
-// findings this file was written for, and it is nobody's file to quietly edit.
-// friendlySaveError (BankSearch.tsx) returns e.message whenever it is not the
+// EMPTY, and it stays empty. It held one entry: friendlySaveError in
+// BankSearch.tsx, which returned e.message whenever it did not match the
 // string "unexpected response" - and addWordFromBank is a server action, so in
-// production the message is the minified React error, which passes that filter
-// and reaches the student's screen.
+// production the message is React's masked paragraph, which passes that filter
+// and reached the student's screen. Fixed on 2026-09-10 (the file now shows
+// one written sentence and nothing else), so the entry came off, which is
+// exactly what the assertion below asks for.
 //
 // This list is asserted to be EXACTLY right below: fix the file and this test
-// tells you to delete the entry; leak somewhere new and the sweep fails.
-const KNOWN_UNFIXED = ["src/components/vocabulary/BankSearch.tsx"];
+// tells you to delete the entry; leak somewhere new and the sweep fails. A new
+// entry here needs a reason written beside it and a name attached to it - it
+// is a quarantine, not a waiver.
+const KNOWN_UNFIXED: string[] = [];
 
 function leaksIn(file: string): string[] {
   const src = stripComments(read(file));
@@ -336,5 +339,84 @@ describe("finding 26 - blocking and deleting in the Community room", () => {
     }
     const block = bodyOf("blockReportedAuthor");
     assert.match(block, /if \(!blocked\.ok\)/, "blockReportedAuthor ignores a failed block");
+  });
+});
+
+// ------------------------------------------- the entry this file wrote down
+
+describe("saving a word from the Bank", () => {
+  const src = stripComments(read("src/components/vocabulary/BankSearch.tsx"));
+  const SENTENCE = "Could not save that word. Check your connection and try again.";
+
+  test("the save handler no longer mines the thrown error for words", () => {
+    // friendlySaveError kept e.message unless it matched /unexpected
+    // response/i, and addWordFromBank is a server action: in production the
+    // thrown message is React's masked paragraph, which does not match that
+    // filter. It sailed through and was printed under the card.
+    assert.doesNotMatch(src, /\be\.message\b/, "the caught error's own words still reach the student");
+    assert.doesNotMatch(
+      src,
+      /unexpected response/i,
+      "the filter that let the masked framework message through is still here",
+    );
+  });
+
+  test("it says the same kind of thing the word list beside it says", () => {
+    assert.ok(src.includes(SENTENCE), `expected the wording: ${SENTENCE}`);
+    houseStyle(SENTENCE, "BankSearch save");
+  });
+});
+
+// ------------------------------------ a refusal that named the wrong culprit
+
+describe("the dictionary refusing because a student was quick, not because it is down", () => {
+  const bank = stripComments(read("src/components/vocabulary/BankSearch.tsx"));
+  const modal = stripComments(read("src/components/practice/AddVocabWordModal.tsx"));
+  const lib = stripComments(read("src/lib/vocabulary.ts"));
+
+  test("both dictionary paths really can refuse for a second reason now", () => {
+    assert.match(lib, /p_kind: "dictionary_lookup"/, "the Bank lookup is no longer rate limited");
+    assert.match(lib, /p_kind: "dictionary_quick_add"/, "the collect-word path is no longer rate limited");
+  });
+
+  test("nothing on the wire tells the two reasons apart, so neither screen may name one", () => {
+    // searchDictionary answers a rate-limit refusal with the same bare
+    // { status: "error" } an outage gets, and quickAddWord answers one with
+    // the same definition-less "added" an outage gets. A component that named
+    // a cause would be guessing, and would be wrong half the time.
+    //
+    // THIS TEST IS THE PERMISSION SLIP. The day BankResult's error member
+    // carries a reason, this fails - and that is the signal that the wording
+    // below may be split into an outage sentence and a slow-down sentence.
+    assert.match(lib, /\|\s*\{\s*status:\s*"error"\s*\}/, "BankResult's error member changed shape");
+    assert.doesNotMatch(
+      lib,
+      /status:\s*"error";\s*reason/,
+      "the refusal now carries a reason - split the wording in BankSearch.tsx",
+    );
+  });
+
+  test("the Bank card blames nobody and tells the student the one thing that helps", () => {
+    const SENTENCE =
+      "Could not look that word up just now. Nothing is wrong with your connection - wait a moment and try again.";
+    assert.ok(bank.includes(SENTENCE), `expected the wording: ${SENTENCE}`);
+    assert.doesNotMatch(
+      bank,
+      /dictionary service is not responding/i,
+      "a rate-limited student is told a third party is down, which is not what happened",
+    );
+    assert.doesNotMatch(bank, /the problem is on the dictionary's side/i);
+    houseStyle(SENTENCE, "BankSearch lookup refusal");
+  });
+
+  test("the collect-word modal stops blaming the dictionary for a word it did save", () => {
+    const SENTENCE = "but we could not fill in the meaning, so write it yourself in My library.";
+    assert.ok(modal.includes(SENTENCE), `expected the wording: ${SENTENCE}`);
+    assert.doesNotMatch(
+      modal,
+      /could not reach the dictionary/i,
+      "the word was saved without a meaning; why is a guess, and it is the wrong guess when the refusal was a rate limit",
+    );
+    houseStyle(SENTENCE, "AddVocabWordModal saved-without-a-meaning");
   });
 });

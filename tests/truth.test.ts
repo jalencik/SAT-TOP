@@ -577,10 +577,114 @@ describe("the landing hero states no figure of its own", () => {
 // The same limit applies to every other rule here: each proves that the code
 // a sentence describes exists, never that a student's screen is not empty.
 
+// core.autocrlf=true checks these files out with CRLF, which would defeat any
+// pattern below that spans a line break.
+const readSource = (p: string) => read(p).replace(/\r\n/g, "\n");
+
+const has = (file: string, pattern: RegExp) => pattern.test(readSource(file));
+
+// Where a seeded course quiz or a seeded resource would have to live for
+// this repository to be able to show one exists. The admin panel writes
+// these tables too (src/lib/courses-admin.ts), but a row typed into the
+// admin panel leaves no trace in the repo - which is exactly why the drift
+// above was invisible to this suite.
+const seedFiles = () =>
+  [
+    ...readdirSync(path.join(ROOT, "supabase/migrations")).map((f) => `supabase/migrations/${f}`),
+    ...readdirSync(path.join(ROOT, "scripts"))
+      .filter((f) => f.endsWith(".ts"))
+      .map((f) => `scripts/${f}`),
+  ].filter((f) =>
+    /insert(\s+into)?[\s(."'`]+(public\.)?course_(quiz_questions|resources)/i.test(readSource(f)),
+  );
+
+// A capability the grid is allowed to name, and the code that has to exist
+// for it to be named. `proof` returns the reason a claim is not allowed, or
+// null when the code is there. No /g flags: a global regex carries
+// lastIndex between .test() calls and would skip cards at random.
+const CAPABILITIES: { name: string; says: RegExp; proof: () => string | null }[] = [
+  {
+    name: "mock exams in a replica of the real test interface",
+    says: /\bmocks?\b|exam-style|test interface/i,
+    proof: () =>
+      has("src/components/mock/ExamScreen.tsx", /export function ExamScreen/) &&
+      existsSync(path.join(ROOT, "src/app/app/mocks/[sessionId]/page.tsx"))
+        ? null
+        : "there is no mock exam runner any more",
+  },
+  {
+    name: "video lessons taught by a named teacher",
+    says: /video lesson/i,
+    proof: () =>
+      has("src/lib/courses.ts", /videoId: string/) &&
+      has("src/lib/courses.ts", /teacherName: string/)
+        ? null
+        : "a course no longer carries a video and a teacher",
+  },
+  {
+    name: "chapter markers that jump into the video",
+    says: /chapter/i,
+    proof: () =>
+      has("src/lib/courses.ts", /export async function getChaptersForCourse/) &&
+      has("src/components/courses/CoursePlayer.tsx", /chapters\.length > 0/)
+        ? null
+        : "nothing reads or renders chapter markers any more",
+  },
+  {
+    name: "a quiz or downloadable resources on a course",
+    says: /\bquiz|downloadable|worksheet/i,
+    proof: () =>
+      seedFiles().length > 0
+        ? null
+        : "no file in this repository writes a single row into course_quiz_questions or " +
+          "course_resources, and on 2026-09-10 both tables were empty in production for " +
+          "both published courses",
+  },
+  {
+    name: "the Desmos calculator inside practice and mock questions",
+    says: /calculator/i,
+    proof: () =>
+      has("src/components/practice/QuestionScreen.tsx", /<DesmosCalculator/) &&
+      has("src/components/mock/ExamScreen.tsx", /<DesmosCalculator/)
+        ? null
+        : "the calculator is no longer mounted on both of those surfaces",
+  },
+  {
+    name: "flashcard drilling in the vocabulary section",
+    says: /flashcard/i,
+    proof: () =>
+      has("src/app/app/vocabulary/layout.tsx", /"Flashcards"/)
+        ? null
+        : "the vocabulary section has no Flashcards tab",
+  },
+  {
+    name: "booking a one-to-one lesson with a listed teacher",
+    says: /one-to-one|mentorship/i,
+    proof: () =>
+      has("src/components/landing/Teachers.tsx", /teacherBookingMessage/) &&
+      has("src/components/landing/Teachers.tsx", /teacher\.scoreLabel/)
+        ? null
+        : "the teachers section no longer offers a booking link beside a published score",
+  },
+  {
+    name: "watching a course without paying for it",
+    says: /\bfree\b|costs? nothing/i,
+    // Not a claim about today's rows - price is still a column and the
+    // catalogue card still prints it. It is a claim about the code: the
+    // course page mounts the player with nothing in front of it, and there
+    // is no price, no payment and no enrolment anywhere on that route, so
+    // opening a course and watching it cannot cost a student anything.
+    proof: () => {
+      const detail = stripComments(readSource("src/app/courses/[id]/page.tsx"));
+      return /<CoursePlayer/.test(detail) &&
+        !/price|checkout|enrol|\bpay\b/i.test(detail)
+        ? null
+        : "the course page now puts a price or a payment in front of the video";
+    },
+  },
+];
+
 describe("every card on the feature grid, not only the ones someone pinned", () => {
-  // core.autocrlf=true checks these files out with CRLF, which would defeat
-  // any pattern below that spans a line break.
-  const readSource = (p: string) => read(p).replace(/\r\n/g, "\n");
   const featuresSrc = stripComments(readSource("src/components/landing/Features.tsx"));
 
   type Card = { id: string; title: string; body: string; status: string };
@@ -593,93 +697,6 @@ describe("every card on the feature grid, not only the ones someone pinned", () 
     status,
   }));
   const live = cards.filter((c) => c.status === "live");
-
-  const has = (file: string, pattern: RegExp) => pattern.test(readSource(file));
-
-  // Where a seeded course quiz or a seeded resource would have to live for
-  // this repository to be able to show one exists. The admin panel writes
-  // these tables too (src/lib/courses-admin.ts), but a row typed into the
-  // admin panel leaves no trace in the repo - which is exactly why the drift
-  // above was invisible to this suite.
-  const seedFiles = () =>
-    [
-      ...readdirSync(path.join(ROOT, "supabase/migrations")).map((f) => `supabase/migrations/${f}`),
-      ...readdirSync(path.join(ROOT, "scripts"))
-        .filter((f) => f.endsWith(".ts"))
-        .map((f) => `scripts/${f}`),
-    ].filter((f) =>
-      /insert(\s+into)?[\s(."'`]+(public\.)?course_(quiz_questions|resources)/i.test(readSource(f)),
-    );
-
-  // A capability the grid is allowed to name, and the code that has to exist
-  // for it to be named. `proof` returns the reason a claim is not allowed, or
-  // null when the code is there. No /g flags: a global regex carries
-  // lastIndex between .test() calls and would skip cards at random.
-  const CAPABILITIES: { name: string; says: RegExp; proof: () => string | null }[] = [
-    {
-      name: "mock exams in a replica of the real test interface",
-      says: /\bmocks?\b|exam-style|test interface/i,
-      proof: () =>
-        has("src/components/mock/ExamScreen.tsx", /export function ExamScreen/) &&
-        existsSync(path.join(ROOT, "src/app/app/mocks/[sessionId]/page.tsx"))
-          ? null
-          : "there is no mock exam runner any more",
-    },
-    {
-      name: "video lessons taught by a named teacher",
-      says: /video lesson/i,
-      proof: () =>
-        has("src/lib/courses.ts", /videoId: string/) &&
-        has("src/lib/courses.ts", /teacherName: string/)
-          ? null
-          : "a course no longer carries a video and a teacher",
-    },
-    {
-      name: "chapter markers that jump into the video",
-      says: /chapter/i,
-      proof: () =>
-        has("src/lib/courses.ts", /export async function getChaptersForCourse/) &&
-        has("src/components/courses/CoursePlayer.tsx", /chapters\.length > 0/)
-          ? null
-          : "nothing reads or renders chapter markers any more",
-    },
-    {
-      name: "a quiz or downloadable resources on a course",
-      says: /\bquiz|downloadable|worksheet/i,
-      proof: () =>
-        seedFiles().length > 0
-          ? null
-          : "no file in this repository writes a single row into course_quiz_questions or " +
-            "course_resources, and on 2026-09-10 both tables were empty in production for " +
-            "both published courses",
-    },
-    {
-      name: "the Desmos calculator inside practice and mock questions",
-      says: /calculator/i,
-      proof: () =>
-        has("src/components/practice/QuestionScreen.tsx", /<DesmosCalculator/) &&
-        has("src/components/mock/ExamScreen.tsx", /<DesmosCalculator/)
-          ? null
-          : "the calculator is no longer mounted on both of those surfaces",
-    },
-    {
-      name: "flashcard drilling in the vocabulary section",
-      says: /flashcard/i,
-      proof: () =>
-        has("src/app/app/vocabulary/layout.tsx", /"Flashcards"/)
-          ? null
-          : "the vocabulary section has no Flashcards tab",
-    },
-    {
-      name: "booking a one-to-one lesson with a listed teacher",
-      says: /one-to-one|mentorship/i,
-      proof: () =>
-        has("src/components/landing/Teachers.tsx", /teacherBookingMessage/) &&
-        has("src/components/landing/Teachers.tsx", /teacher\.scoreLabel/)
-          ? null
-          : "the teachers section no longer offers a booking link beside a published score",
-    },
-  ];
 
   test("the parser reads every card in the file", () => {
     // Guards the guard: a parser that silently matched four of six cards
@@ -744,5 +761,99 @@ describe("every card on the feature grid, not only the ones someone pinned", () 
       cards.some((c) => c.status === "soon"),
       "no card is marked soon - check that nothing was quietly promoted to live",
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// THE SAME GUARANTEE, FOR THE SENTENCE GOOGLE PRINTS (2026-09-10).
+//
+// The feature card was corrected on 2026-09-10 and /courses was not, so the
+// withdrawn promise went on shipping in the one place a student reads BEFORE
+// they ever reach the site: the page description and the og:description, i.e.
+// the search result and the Telegram share preview. The rule above could not
+// see it, because it only ever read Features.tsx.
+//
+// So the registry is applied here too. Metadata is prose rather than a card,
+// which changes the shape of the rule in one way only: a description must
+// name at least one registered capability - otherwise it is selling something
+// nobody wrote down - and every capability it does name has to be backed by
+// code, exactly as a card's is. The two texts can no longer drift apart
+// without one of them failing.
+
+describe("the /courses snippet claims only what the code can keep", () => {
+  const src = stripComments(readSource("src/app/courses/page.tsx"));
+  // Both of them. The second is what a shared link previews as, which is how
+  // most of these students meet a page at all.
+  const descriptions = [...src.matchAll(/description:\s*\n?\s*"([^"]*)"/g)].map((m) => m[1]);
+
+  test("both descriptions are still there to be checked", () => {
+    assert.equal(
+      descriptions.length,
+      2,
+      `expected the page and the openGraph description, parsed ${descriptions.length}`,
+    );
+  });
+
+  test("every description names a capability this file has registered", () => {
+    for (const d of descriptions) {
+      assert.ok(
+        CAPABILITIES.some((c) => c.says.test(d)),
+        `the /courses description sells something no rule here covers: "${d}". ` +
+          "Add it to CAPABILITIES with the code that makes it true, or take it out of the text.",
+      );
+    }
+  });
+
+  test("every capability a description names is implemented in this codebase", () => {
+    for (const d of descriptions) {
+      for (const capability of CAPABILITIES) {
+        if (!capability.says.test(d)) continue;
+        assert.equal(
+          capability.proof(),
+          null,
+          `the /courses description promises ${capability.name}, but ${capability.proof()}`,
+        );
+      }
+    }
+  });
+
+  test("neither description promises a quiz or downloadable resources", () => {
+    // The exact clause that shipped, so this reads as what it is: a claim
+    // withdrawn from the front page on 2026-09-10 and left standing here.
+    for (const d of descriptions) {
+      assert.doesNotMatch(d, /a quiz to check what stuck/i, `the withdrawn quiz claim is back: "${d}"`);
+      assert.doesNotMatch(
+        d,
+        /\bquiz|downloadable|worksheet/i,
+        `the snippet promises course content that no course has: "${d}"`,
+      );
+    }
+  });
+
+  test("it hedges chapter markers the way the feature card learned to", () => {
+    // Chapter markers are rows in course_chapters, exactly the way quiz
+    // questions are rows in course_quiz_questions: the code renders them when
+    // they exist and nothing here can show that any lesson has one. The
+    // landing card was corrected to "where a lesson has them" for that
+    // reason, and a snippet that promises them outright would be the same
+    // defect one page over.
+    const HEDGE = /where a lesson has them/;
+    assert.match(
+      stripComments(readSource("src/components/landing/Features.tsx")),
+      HEDGE,
+      "the landing card lost its hedge - re-read this rule before changing it",
+    );
+    for (const d of descriptions) {
+      if (!/chapter/i.test(d)) continue;
+      assert.match(d, HEDGE, `the snippet promises a chapter marker on every lesson: "${d}"`);
+    }
+  });
+
+  test("the description is short enough that Google prints all of it", () => {
+    // A description Google truncates is a description whose last clause -
+    // usually the honest hedge - is the part nobody sees.
+    for (const d of descriptions) {
+      assert.ok(d.length <= 165, `${d.length} characters, which gets cut off: "${d}"`);
+    }
   });
 });

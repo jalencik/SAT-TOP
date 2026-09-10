@@ -46,20 +46,39 @@ import { CourseCover } from "@/components/app/CourseCover";
 // links into the video (course_chapters.start_time_sec, which the detail page
 // turns into ?t=), and a quiz (course_quizzes).
 //
+// AND THEN THE REPLACEMENT WAS WRONG TOO (2026-09-10). What went in on
+// 2026-09-06 kept a quiz - "a quiz to check what stuck" - on the reasoning
+// that course_quizzes guarantees one per course. It guarantees a TABLE, not a
+// row. Counted in production on 2026-09-10: two published courses, zero rows
+// in course_quiz_questions, zero rows in course_resources. The same clause was
+// taken off the landing page's feature card that day
+// (src/components/landing/Features.tsx) and this copy was missed - so the
+// promise went on shipping in the one text a student reads BEFORE they ever
+// reach the site, and in the preview a shared link renders in Telegram.
+//
+// It is gone now, and chapter markers are hedged exactly the way that card
+// hedges them: chapters are rows too, and a lesson may have none.
+//
+// Both sentences below are held against the same registry of capabilities that
+// guards the feature grid (tests/truth.test.ts), so the card and the snippet
+// can no longer drift apart without a test failing.
+//
 // ONE THING TO RECHECK: "free" is true because every published course has
 // price 0 and the owner's decision was that courses stay open with no
-// enrolment gate. The schema still carries price and currency, and the cards
-// below still render a price. If a paid course is ever published, this word
-// has to go.
+// enrolment gate. It is also true of the code, which is what the test pins:
+// /courses/[id] mounts the player with no price, no payment and no sign-in in
+// front of it. The schema still carries price and currency and the cards below
+// still render a price, so if a paid course is ever published this word and
+// that card contradict each other - change them together.
 export const metadata = {
   title: "SAT Courses with Uzbek Mentors",
   description:
-    "SAT TOP's course catalogue: video lessons recorded by our own mentors, free to watch on the site, with chapter links into the video and a quiz to check what stuck.",
+    "SAT TOP's course catalogue: video lessons recorded by our own mentors, free to watch on the site, with chapter markers where a lesson has them.",
   alternates: { canonical: "/courses" },
   openGraph: {
     title: "SAT Courses with Uzbek Mentors · SAT TOP",
     description:
-      "Video lessons recorded by SAT TOP's own mentors, free to watch on the site, with chapter links into the video and a quiz to check what stuck.",
+      "Video lessons recorded by SAT TOP's own mentors, free to watch on the site, with chapter markers where a lesson has them, so you can jump to the part you need.",
     url: "https://sattop.uz/courses",
     images: [
       {

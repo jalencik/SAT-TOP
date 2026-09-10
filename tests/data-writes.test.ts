@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync as readFileSyncRaw } from "node:fs";
 import path from "node:path";
 
 // WHY THIS FILE EXISTS.
@@ -30,7 +30,22 @@ import path from "node:path";
 // does not name its conflict target is not an upsert, it is an insert with a
 // misleading name. Delete an onConflict anywhere in src/lib and this fails.
 
+// NORMALISED ON READ, BECAUSE THE ASSERTIONS BELOW SLICE ON NEWLINES.
+//
+// This repo is core.autocrlf=true, so whether a working-tree file holds Unix
+// or Windows line endings depends on when git last materialised it, not on
+// anything in its history. Several assertions here find a function and then
+// cut its body at a literal newline-brace-newline marker; in a Windows-ending
+// file that marker does not exist, indexOf returns -1, the body becomes three
+// characters, and the test fails against code that is perfectly correct.
+//
+// That is exactly what happened: a git checkout of another branch rewrote the
+// tree, QuestionScreen.tsx stayed byte-identical in gits eyes, and two tests
+// went red over a file nobody had touched. Normalising at the single point
+// every assertion reads through fixes all of them at once.
 const ROOT = path.resolve(__dirname, "..");
+const readFileSync = (p: string, _enc?: BufferEncoding): string =>
+  readFileSyncRaw(p, "utf8").split("\r\n").join("\n");
 const LIB = path.join(ROOT, "src", "lib");
 
 // Comments and string bodies are blanked (not removed) before scanning, so

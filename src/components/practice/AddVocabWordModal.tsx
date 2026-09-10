@@ -60,10 +60,20 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
   //
   // This used to print "Added 'X' - defining it now..." for every non-invalid
   // result. Two of the three were lies: a duplicate added nothing, and a word
-  // stored during a dictionary outage or through "add it anyway" has no
-  // definition and nothing was on its way to fetch one - the lookup had
+  // stored without a definition has none on its way either - the lookup had
   // already finished by the time this ran. So a student was told to expect a
   // meaning that would never appear, and had no idea they needed to write one.
+  //
+  // AND THE REPLACEMENT NAMED A CULPRIT IT COULD NOT KNOW. It said "we could
+  // not reach the dictionary", which is only one of the three ways a word
+  // lands here with no meaning. The others are "add it anyway" (no lookup was
+  // ever attempted) and, since the rate limit went in, quickAddWord refusing a
+  // student who is collecting words very fast (kind dictionary_quick_add, 25 a
+  // minute - see src/lib/vocabulary.ts). All three come back as the same
+  // definition-less "added": nothing in QuickAddResult says which, so this
+  // says only what is certain - the word is saved, it has no meaning, write
+  // one. Blaming the dictionary for a student's own pace is the version of
+  // this sentence that sends them off checking a fault that is not there.
   function finishAdded(savedWord: string, outcome: "defined" | "undefined" | "duplicate") {
     setAddedWord(savedWord);
     setAddedOutcome(outcome);
@@ -172,7 +182,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
                 ? `"${addedWord}" is already in My library.`
                 : addedOutcome === "defined"
                   ? `Added "${addedWord}" to My library.`
-                  : `Added "${addedWord}" - but we could not reach the dictionary, so write the meaning yourself in My library.`}
+                  : `Added "${addedWord}" - but we could not fill in the meaning, so write it yourself in My library.`}
             </p>
           </div>
         ) : (

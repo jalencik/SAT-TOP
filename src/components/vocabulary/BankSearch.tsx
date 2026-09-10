@@ -12,17 +12,22 @@ function useSpeechSupported(): boolean {
   return useSyncExternalStore(noopSubscribe, isSpeechSupported, () => false);
 }
 
-// addWordFromBank throws two different kinds of Error: a deliberate
-// validation message ("A word and definition are required.") meant to be
-// shown as-is, and a transport-level failure (dropped connection, a
-// session that lapsed while the tab sat backgrounded) whose message is a
-// framework-internal string that means nothing to a student.
-function friendlySaveError(e: unknown): string {
-  if (e instanceof Error && !/unexpected response/i.test(e.message)) {
-    return e.message;
-  }
-  return "Could not save that word. Check your connection and try again.";
-}
+// NOT THE THROWN MESSAGE, FOR THE REASON WordCard.tsx WRITES OUT BESIDE ITS
+// OWN SAVE. addWordFromBank is a Server Action, and Next strips the message
+// off anything thrown out of one in a production build. What reaches the
+// browser is React's masked "an error occurred in the Server Components
+// render" paragraph, or "Failed to fetch" on the dropped mobile connection
+// that is the ordinary case for this audience.
+//
+// The function this replaces returned that message to the screen whenever it
+// did not match /unexpected response/i - and the masked paragraph does not
+// match it, so the filter caught nothing and framework text was printed to a
+// student under the card.
+//
+// The one message addWordFromBank throws on purpose ("A word and definition
+// are required.") cannot arrive here: every caller below refuses to submit
+// without both fields, so there is nothing left worth showing.
+const SAVE_FAILED = "Could not save that word. Check your connection and try again.";
 
 export function BankSearch() {
   const [input, setInput] = useState("");
@@ -35,12 +40,21 @@ export function BankSearch() {
   // back would silently look up a different word than the one that broke.
   const [lastQuery, setLastQuery] = useState("");
   // Two different failures land on the same error card and they need
-  // different words. The server answering with status "error" means it
-  // reached us fine and its own dictionary lookup failed upstream - a
-  // third-party outage the student can do nothing about. A thrown action
+  // different words. The server answering with status "error" means the
+  // request reached us fine and the lookup did not happen; a thrown action
   // means the request never completed at all, which really can be their
   // connection. Telling every student to check their connection was wrong
   // for the common case and sent them chasing a fault that was not theirs.
+  //
+  // WHAT THE FIRST BRANCH MAY NOT SAY IS *WHY*. It used to blame the
+  // dictionary service. searchDictionary now also returns status "error" when
+  // it refuses a rate limit of its own (kind dictionary_lookup, 40 a minute -
+  // see src/lib/vocabulary.ts), and the two arrive here as the identical bare
+  // { status: "error" }: nothing in BankResult carries the difference. So the
+  // card says what is true of both - the lookup did not happen, it was not
+  // your connection, wait a moment - which is also the one action that fixes
+  // either. If BankResult ever grows a reason, tests/error-messages-are-human
+  // fails on purpose and the wording can be split in two.
   const [reachedServer, setReachedServer] = useState(true);
   const [isSearching, startSearch] = useTransition();
   const [isSaving, startSave] = useTransition();
@@ -82,8 +96,8 @@ export function BankSearch() {
         setMessage(
           outcome === "duplicate" ? `"${word}" is already in My library.` : `Added "${word}" to My library.`
         );
-      } catch (e) {
-        setMessage(friendlySaveError(e));
+      } catch {
+        setMessage(SAVE_FAILED);
       }
     });
   }
@@ -120,7 +134,7 @@ export function BankSearch() {
           <div className="rounded-control border border-divider bg-surface p-4">
             <p className="text-text">
               {reachedServer
-                ? "The dictionary service is not responding right now. The problem is on the dictionary's side, not your connection."
+                ? "Could not look that word up just now. Nothing is wrong with your connection - wait a moment and try again."
                 : "Could not reach the server. Try again in a moment."}
             </p>
             <ManualFallback
@@ -129,10 +143,12 @@ export function BankSearch() {
               open={showManual}
               onOpen={() => setShowManual(true)}
               pending={isSaving}
-              // The outage is usually a few seconds long, so the same search
-              // run again is the fix far more often than typing the whole
-              // definition by hand. Only this card offers it: re-running a
-              // search that came back "no entry" would just not find it again.
+              // Whichever of the two it was, waiting a few seconds and running
+              // the same search again is the fix far more often than typing
+              // the whole definition by hand - an outage is usually short, and
+              // a rate-limit window is a minute at most. Only this card offers
+              // it: re-running a search that came back "no entry" would just
+              // not find it again.
               retryAction={
                 <button
                   type="button"

@@ -4,6 +4,12 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
 import type { PastPaperSubject } from "@/lib/past-paper-subject";
 import { parseRationale } from "@/lib/rationale-parse";
+import {
+  SAT_TOP_BADGE_LABEL,
+  SAT_TOP_BADGE_NOTE,
+  SOURCE_PAPER_HEADING,
+  type SatTopExplanation,
+} from "@/lib/paper-explanations";
 
 // THE PAPER SAT READING SURFACE.
 //
@@ -47,11 +53,24 @@ import { parseRationale } from "@/lib/rationale-parse";
 // empty and would otherwise count as present. But markup that IS the content -
 // an equation, a figure - counts even with no text of its own, which is why
 // this asks about those tags before stripping them.
-const stemIsPresent = (html: string): boolean => {
+//
+// THIS LINE HELD A RAW 0x08 BYTE WHERE \b WAS MEANT, so the regex below
+// asked for a literal backspace after <img, and the figure exception could
+// never fire once in the life of the product. It is invisible in every
+// editor and in every diff. The only reason it is now impossible to
+// reintroduce is that tests/paper-explanations.test.ts reads this file as
+// bytes and fails on any control character, and RUNS this function against a
+// figure-only stem.
+//
+// Deliberately a module-scope declaration whose types are in the signature
+// and nowhere in its body, for the same reason passageIsReadable below is:
+// a "use client" component cannot be imported under --conditions=react-server,
+// so the tests lift this function out of the source and execute it.
+function stemIsPresent(html: string): boolean {
   if (!html) return false;
-  if (/<(?:img|math|svg|table)/i.test(html)) return true;
+  if (/<(?:img|math|svg|table)\b/i.test(html)) return true;
   return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim().length > 0;
-};
+}
 
 // IS THIS STIMULUS SOMETHING A STUDENT CAN READ, OR A NOTE THE IMPORTER LEFT?
 //
@@ -109,6 +128,19 @@ export type PaperQuestionSlot = {
   // Set when an answer did not reach the server. Per question, because a
   // whole passage group is on screen here at once.
   saveFailed: boolean;
+  // SAT TOP'S OWN EXPLANATION, WHEN THERE IS ONE - AND IT IS NEVER THE
+  // SOURCE PAPER'S.
+  //
+  // A separate row in past_paper_explanations, keyed to this question, whose
+  // `provenance` column can only ever say sat_top_*. It is drawn UNDER the
+  // source paper's own explanation, behind a badge that says who wrote it,
+  // and it can never take the source paper's words off the screen - see
+  // PaperExplanation at the foot of this file.
+  //
+  // Optional because the row is loaded per section and most questions will
+  // not have one until the backfill has run for them
+  // (scripts/generate-paper-explanations.ts).
+  satTop?: SatTopExplanation | null;
   // A grid-in whose Check has been pressed and whose verdict has not come back
   // yet. Multiple choice is judged on the client, so only this answer type can
   // be waiting on anything - and it was waiting with nothing on screen to say
@@ -649,6 +681,18 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
     <div className="mt-5 border-t border-divider pt-4">
       <p className="font-heading text-sm text-text">Correct answer: {question.correctAnswer}</p>
 
+      {/* WHOSE WORDS THESE ARE, SAID BEFORE THEY ARE READ.
+          This block used to carry no attribution at all, and one line inside
+          it called the text official. It is not: these explanations were
+          transcribed from the source paper PDF, whose own authors describe
+          themselves - src/app/app/past-papers/page.tsx records the phrase -
+          as "an elite of Sat teachers from the whole world". Heading it
+          honestly is what makes the SAT TOP block below readable as a
+          different voice rather than more of the same one. */}
+      <p className="mt-3 text-xs font-medium tracking-wide text-text-3 uppercase">
+        {SOURCE_PAPER_HEADING}
+      </p>
+
       {parsed.parsed ? (
         <>
           {parsed.steps.length > 0 && (
@@ -698,11 +742,13 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                       dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
                     />
                   ) : (
-                    // The rationale never singled this option out. Saying so is
-                    // the only honest thing here - inventing a reason would be
-                    // the app telling a student something nobody wrote.
+                    // The source paper never singled this option out. Saying so
+                    // is the only honest thing here - inventing a reason would
+                    // be the app telling a student something nobody wrote. If
+                    // SAT TOP has written one, it appears in its own badged
+                    // block below, never inside this card.
                     <p className="mt-1.5 text-sm text-text-3">
-                      The official explanation does not discuss this option separately.
+                      The source paper’s explanation does not discuss this option separately.
                     </p>
                   )}
                 </div>
@@ -716,6 +762,114 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
           dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
         />
       )}
+
+      {/* ADDED TO THE ABOVE, NEVER INSTEAD OF IT.
+          Everything the source paper wrote has already been drawn by the
+          time this line is reached, and nothing below can reach back up and
+          change it: the block takes a SatTopExplanation and has no way to
+          name question.rationaleHtml at all. That is the owner's rule
+          expressed as a type rather than as a promise. */}
+      {question.satTop ? <SatTopExplanationBlock explanation={question.satTop} /> : null}
     </div>
+  );
+}
+
+
+// WORDS SAT TOP WROTE, AND A BADGE THAT SAYS SO.
+//
+// The owner's standing instruction: never present a generated or re-written
+// explanation as official, as College Board wording, or as source wording.
+// So a student has to be able to tell the two apart WITHOUT reading - by
+// skimming, on a 375px phone, at eleven at night.
+//
+// Four things do that at once, and they are deliberately redundant:
+//   * the block is boxed and tinted, so it is visibly a different object
+//     from the source paper's text above it rather than a continuation;
+//   * a filled SAT TOP chip sits at its top left, which is the first thing
+//     the eye lands on inside the box;
+//   * beside the chip, in words, who wrote this and who did not;
+//   * the region is labelled for a screen reader too, so the distinction
+//     survives for a student who never sees the box or the chip.
+//
+// Blue, not yellow: CLAUDE.md allows yellow at most twice per screen and
+// this column can hold fifty-eight questions. Blue is already this screen's
+// structural colour - the question-number chip and the passage's own
+// question markers are both blue - so a blue chip reads as part of the app's
+// own furniture, which is exactly what this is.
+//
+// IT TAKES A ROW, NOT A STRING. The parameter type is SatTopExplanation,
+// whose provenance can only ever be a sat_top_* value (the table's check
+// constraint says so in SQL, src/lib/paper-explanations.ts says so in
+// TypeScript). There is no argument you can pass this function that makes it
+// print the source paper's words under a SAT TOP badge.
+function SatTopExplanationBlock({ explanation }: { explanation: SatTopExplanation }) {
+  return (
+    <section
+      aria-label="Explanation written by SAT TOP"
+      className="mt-5 rounded-[2px] border border-blue/40 bg-blue/5 p-3 sm:p-4"
+    >
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span
+          className="rounded-[2px] bg-blue px-1.5 py-0.5 font-heading text-[10px] tracking-[0.12em] text-canvas uppercase"
+        >
+          {SAT_TOP_BADGE_LABEL}
+        </span>
+        <span className="text-xs leading-5 text-text-2">{SAT_TOP_BADGE_NOTE}</span>
+      </p>
+
+      {/* THE PRINTED PAPER'S QUESTION NUMBER, TRANSLATED.
+          "Select A - explained in detail under question 29", on a screen
+          showing questions 1 to 10. First in the block because a student who
+          has just read that sentence is already hunting for a number that is
+          not there. */}
+      {explanation.crossReferenceHtml ? (
+        <div
+          className="prose-question mt-3 text-sm text-text-2"
+          dangerouslySetInnerHTML={{ __html: explanation.crossReferenceHtml }}
+        />
+      ) : null}
+
+      {explanation.summaryHtml ? (
+        <div
+          className="prose-question mt-3 text-sm text-text-2"
+          dangerouslySetInnerHTML={{ __html: explanation.summaryHtml }}
+        />
+      ) : null}
+
+      {/* THE THING THE OWNER ASKED FOR AND NEVER GOT ON THIS SCREEN:
+          "it doesn't include why one choice is correct or incorrect".
+          Either every option printed on the card gets a reason or none does -
+          validateSatTopExplanation refuses a partial set, because a student
+          who picked the one option nobody explained is exactly the student
+          this layer exists for. */}
+      {explanation.choices.length > 0 ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <p className="text-xs font-medium tracking-wide text-text-3 uppercase">Every option</p>
+          {explanation.choices.map((choice) => (
+            <div
+              key={choice.label}
+              className={`rounded-[2px] border p-3 ${
+                choice.isCorrect ? "border-green/40 bg-green/10" : "border-divider"
+              }`}
+            >
+              <p className="flex items-center gap-2 text-sm font-medium text-text">
+                <span
+                  className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[11px] ${
+                    choice.isCorrect ? "bg-green text-canvas" : "bg-divider text-text-2"
+                  }`}
+                >
+                  {choice.label}
+                </span>
+                {choice.isCorrect ? "Correct" : "Incorrect"}
+              </p>
+              <div
+                className="prose-question mt-1.5 text-sm text-text-2"
+                dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </section>
   );
 }
