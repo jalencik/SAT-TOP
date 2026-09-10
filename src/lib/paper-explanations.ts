@@ -386,12 +386,30 @@ export function withoutPassageMarkers(html: string): string {
   return (html ?? "").replace(PASSAGE_MARKER, "");
 }
 
+// WHAT IS FOLDED HERE, AND WHY IT IS NOT A LOOSENING.
+//
+// Every fold below is applied to BOTH sides - the quotation and the passage -
+// so a quotation still has to be genuinely in the source to survive. It only
+// stops the check failing on typography, and two of the refusals in the dry run
+// of 2026-09-11 were exactly that:
+//
+//   U+2011, the non-breaking hyphen. The bank contains none; a model types one
+//   inside a quotation where the passage has a plain hyphen, and the whole
+//   hyphen family is now one character here.
+//
+//   "Lincoln ,". Stripping <em> leaves a space in front of the comma, because
+//   plainText replaces a tag with a space. 22 of the 39 English passages carry
+//   an artefact like it - "drama <em>Lincoln</em>, a film" is live text - so an
+//   honest quotation across it was refused. The gap in front of punctuation is
+//   closed on both sides.
 const forComparison = (s: string): string =>
   plainText(withoutPassageMarkers(s))
     .toLowerCase()
-    .replace(/[’']/g, "'")
-    .replace(/[—–]/g, "-")
+    .replace(/[‘’ʼ´`']/g, "'")
+    .replace(/[“”„]/g, '"')
+    .replace(/[‐‑‒–—―−]/g, "-")
     .replace(/\s+/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
     .trim();
 
 export function unverifiableQuotes(html: string, sources: string[]): string[] {
@@ -399,9 +417,13 @@ export function unverifiableQuotes(html: string, sources: string[]): string[] {
   const bad: string[] = [];
   for (const match of plainText(html).matchAll(QUOTE)) {
     const quoted = match[1].trim();
-    // Trailing punctuation belongs to the sentence around the quotation, not
-    // to the words being quoted.
-    const needle = forComparison(quoted).replace(/[.,;:!?]+$/, "");
+    // Punctuation at either END belongs to the sentence around the quotation,
+    // not to the words being quoted - a comma tucked inside the closing
+    // quotation mark is the commonest of them. The words themselves are
+    // untouched, so an invented quotation is refused exactly as before.
+    const needle = forComparison(quoted)
+      .replace(/^[.,;:!?'"\s]+/, "")
+      .replace(/[.,;:!?'"\s]+$/, "");
     if (!needle) continue;
     if (!haystack.includes(needle)) bad.push(quoted);
   }
