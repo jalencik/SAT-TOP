@@ -130,7 +130,23 @@ describe("the reader", () => {
   test("it is ONE query, not one per question", () => {
     const body = reader();
     assert.equal(count(body, ".from("), 1, "the reader talks to more than one table");
-    assert.ok(body.includes('.from("past_paper_explanations")'), "it must read SAT TOP's own table");
+    // THE VIEW, NOT THE TABLE, AND THAT IS THE POINT.
+    //
+    // past_paper_explanations_publishable is `pipeline = 'v1' OR confidence =
+    // 'green'`. The three-role pipeline marks an explanation yellow when a
+    // reviewer objection could not be settled and red when the solver's own
+    // answer disagreed with the stored key - both are kept deliberately, as the
+    // record of something that needs a human, and neither may ever reach a
+    // student. Reading the raw table would put that guarantee back in the hands
+    // of whoever writes the next query, which is exactly where it must not sit.
+    assert.ok(
+      body.includes('.from("past_paper_explanations_publishable")'),
+      "the student path must read the publishable view"
+    );
+    assert.ok(
+      !body.includes('.from("past_paper_explanations")'),
+      "reading the raw table would let a yellow or red explanation reach a student"
+    );
     assert.ok(body.includes('.in("question_id"'), "the whole section's ids go in one `in` filter");
     assert.equal(
       count(body, '.eq("question_id"'),
@@ -225,9 +241,13 @@ describe("a row only becomes an explanation if it says SAT TOP wrote it", () => 
 
   test("the shape it returns is the shape the renderer takes", () => {
     const mapped = toExplanation(row())!;
+    // lessonHtml is "What the SAT is testing" - the one transferable line a
+    // student can use on the NEXT question of this type. It is optional: most
+    // stored rows predate it, and the renderer draws nothing when it is null.
     assert.deepEqual(Object.keys(mapped).sort(), [
       "choices",
       "crossReferenceHtml",
+      "lessonHtml",
       "provenance",
       "questionId",
       "summaryHtml",

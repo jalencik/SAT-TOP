@@ -705,6 +705,9 @@ type SatTopExplanationRow = {
   summary_html: string | null;
   choices: unknown;
   cross_reference_html: string | null;
+  // "What the SAT is testing". Null on every row written before the three-role
+  // pipeline existed, which is most of them, so absent is the ordinary case.
+  lesson_html: string | null;
 };
 
 // A STORED ROW BECOMES A SAT TOP EXPLANATION ONLY IF IT SAYS SAT TOP WROTE IT.
@@ -732,6 +735,10 @@ function satTopRowToExplanation(row: SatTopExplanationRow): SatTopExplanation | 
     // as a thrown error inside a student's explanation panel.
     choices: Array.isArray(row.choices) ? row.choices : [],
     crossReferenceHtml: row.cross_reference_html ?? null,
+    // Same rule as the two above: a null column becomes the renderer's own
+    // empty, never a null it has to think about. The block draws this behind
+    // `explanation.lessonHtml ?`, so null is simply nothing on the screen.
+    lessonHtml: row.lesson_html ?? null,
   };
 }
 
@@ -740,9 +747,25 @@ export async function getSectionSatTopExplanations(
 ): Promise<Map<string, SatTopExplanation>> {
   if (questionIds.length === 0) return new Map();
   const supabase = createServerSupabaseClient();
+  // THE VIEW, NEVER THE TABLE. This is the only line that decides whether a
+  // student can be shown an explanation three roles did not agree on.
+  //
+  // The editorial pipeline records what it found as well as what it wrote: a
+  // yellow row is one where the reviewer or the editor objected, a red row is a
+  // contradiction, an unsupported claim, or a solver that reached a different
+  // letter from the answer key. Those rows are kept ON PURPOSE - they are the
+  // list of questions that need a human - and none of them may ever render.
+  //
+  // Putting the filter here, as `.eq("confidence", "green")`, would work
+  // exactly once. It would hold until the next reader of this table is written,
+  // by somebody who never read this comment, in a hurry, six months from now.
+  // public.past_paper_explanations_publishable is the same filter expressed
+  // where it cannot be forgotten: a future code path has to go out of its way
+  // to name the raw table to get a yellow row, and tests/paper-explanations.
+  // test.ts fails the moment anything under src does.
   const { data, error } = await supabase
-    .from("past_paper_explanations")
-    .select("question_id, provenance, summary_html, choices, cross_reference_html")
+    .from("past_paper_explanations_publishable")
+    .select("question_id, provenance, summary_html, choices, cross_reference_html, lesson_html")
     .in("question_id", questionIds);
 
   // RETURNED EMPTY, NEVER THROWN. Every other read on this route is load-

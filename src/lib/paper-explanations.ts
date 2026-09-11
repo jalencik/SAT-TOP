@@ -77,6 +77,15 @@ export type SatTopExplanation = {
   // The one sentence that turns the printed paper's question number into the
   // number printed on this screen. Null when the source text names none.
   crossReferenceHtml: string | null;
+  // "WHAT THE SAT IS TESTING": the one transferable lesson, so a student gains
+  // something for the NEXT question of this type rather than only for this one.
+  // The owner calls this the most valuable line on the screen.
+  //
+  // Optional rather than merely nullable, and that is deliberate: only the
+  // three-role pipeline writes one, every row stored before it has none, and a
+  // row that carries nothing here is the ordinary case rather than a defect.
+  // Anything reading it must treat absent and null the same way.
+  lessonHtml?: string | null;
 };
 
 // ------------------------------------------------------------------- badging
@@ -97,6 +106,17 @@ export const SAT_TOP_BADGE_NOTE =
 // teachers from the whole world". Calling that official was the app making a
 // claim nobody could support, on the surface whose whole job is fidelity.
 export const SOURCE_PAPER_HEADING = "From the source paper";
+
+// THE HEADING OVER THE TAKEAWAY, in the owner's own plain English.
+//
+// It sits at the very end of the SAT TOP block, under the per-choice reasons,
+// because it is the thing a student carries to the next question rather than
+// one more remark about this one. Kept here beside the other two strings, not
+// inline in the component: this file is the one place the screen's own words
+// live, it is the only one a test running under --conditions=react-server can
+// import, and a heading that drifts from what the owner asked for is exactly
+// the kind of thing nobody notices in a 1,300-line component.
+export const SAT_TOP_LESSON_HEADING = "What the SAT is testing";
 
 // ------------------------------------------------------------ reading HTML
 
@@ -413,7 +433,18 @@ const forComparison = (s: string): string =>
     .trim();
 
 export function unverifiableQuotes(html: string, sources: string[]): string[] {
-  const haystack = sources.map(forComparison).join("   ");
+  // Joined with a NEWLINE, and that is load-bearing rather than cosmetic.
+  // forComparison collapses every run of whitespace to a single space, so
+  // nothing it returns - neither side of the comparison - can contain one.
+  // A quotation therefore cannot be "verified" by straddling the join
+  // between two sources, which is the only thing this separator has to do.
+  //
+  // It used to be a raw 0x00 byte, which worked and was invisible: the line
+  // read as join("   ") in every editor, and grep called this whole file
+  // BINARY and skipped it - so the file holding the rules of this layer was
+  // the one file a search of the codebase could never find. tests/paper-
+  // explanations.test.ts now fails on any control byte in it.
+  const haystack = sources.map(forComparison).join("\n");
   const bad: string[] = [];
   for (const match of plainText(html).matchAll(QUOTE)) {
     const quoted = match[1].trim();
@@ -474,6 +505,11 @@ export function validateSatTopExplanation(
   const written: [string, string][] = [
     ["summary", candidate.summaryHtml],
     ...(candidate.crossReferenceHtml ? ([["cross-reference note", candidate.crossReferenceHtml]] as [string, string][]) : []),
+    // The lesson is SAT TOP's words like every other line here, so it answers to
+    // the same two rules: it may not cite a line number, and every quotation in
+    // it has to be really in the passage. A takeaway is the sentence a student
+    // is most likely to memorise, which makes it the worst place to be wrong.
+    ...(candidate.lessonHtml ? ([["lesson", candidate.lessonHtml]] as [string, string][]) : []),
     ...candidate.choices.map((c) => [`reason for ${c.label}`, c.reasonHtml] as [string, string]),
   ];
 

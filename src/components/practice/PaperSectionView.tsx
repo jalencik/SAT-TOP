@@ -16,6 +16,7 @@ import { parseRationale } from "@/lib/rationale-parse";
 import {
   SAT_TOP_BADGE_LABEL,
   SAT_TOP_BADGE_NOTE,
+  SAT_TOP_LESSON_HEADING,
   SOURCE_PAPER_HEADING,
   type SatTopExplanation,
 } from "@/lib/paper-explanations";
@@ -1302,6 +1303,40 @@ function SatTopExplanationBlock({ explanation }: { explanation: SatTopExplanatio
               />
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {/* WHAT THE SAT IS TESTING - the one line the student takes away.
+          LAST, and that is the point of it. Everything above answers THIS
+          question; this answers the next one of its type, which is the only
+          thing a student practising past papers is actually buying. The
+          owner's judgement, and his own phrase for the heading.
+
+          INSIDE THE BLOCK, NOT UNDER IT. It sits within the same blue-washed
+          <section> the SAT TOP chip and its sentence head, so the attribution
+          a student read at the top still covers these words - a takeaway
+          floating below the box would be the one line on this screen with no
+          author. The hairline above it is blue rather than the page's own
+          divider for the same reason: it separates the lesson from the option
+          cards without reading as the end of the box.
+
+          BRIGHTER THAN THE PROSE ABOVE IT. text-text, where every other body
+          line in this block is text-text-2, so the eye finds the takeaway when
+          a student skims a fifty-eight question section at eleven at night.
+
+          A MISSING LESSON DRAWS NOTHING. Most stored rows have none - only the
+          three-role pipeline writes one - so null has to be the case that
+          costs nothing: one guarded expression, null on the empty branch,
+          heading inside the guard. No heading, no box, no gap, no shift. */}
+      {explanation.lessonHtml ? (
+        <div className="mt-4 border-t border-blue/25 pt-3">
+          <p className="text-xs font-medium tracking-wide text-text-3 uppercase">
+            {SAT_TOP_LESSON_HEADING}
+          </p>
+          <div
+            className="prose-question mt-1.5 text-sm text-text"
+            dangerouslySetInnerHTML={{ __html: explanation.lessonHtml }}
+          />
         </div>
       ) : null}
     </section>
