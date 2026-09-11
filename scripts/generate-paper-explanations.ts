@@ -2227,6 +2227,10 @@ async function main() {
   let spentCompletionTokens = 0;
   let requests = 0;
   let questionsAsked = 0;
+  // Set by the circuit breaker below, read after the batching block so the
+  // run can explain itself rather than just ending quietly.
+  let abandoned: string | null = null;
+  let unsentRequests = 0;
 
   if (plan.length > 0 && modelBudget > 0) {
     const queue: PlannedBatch[] = [];
@@ -2257,6 +2261,24 @@ async function main() {
     };
 
     let attemptsOnThisBatch = 0;
+
+    // A RUN THAT IS NOT WORKING MUST STOP, NOT GRIND.
+    //
+    // On 2026-09-11 a run configured with batches of ten hit the OUTPUT-tokens
+    // ceiling on every single request: 265 refusals, zero rows stored - and it
+    // still spent the INPUT tokens on each attempt, so it consumed most of that
+    // model's 200,000-token daily budget within forty minutes of the UTC reset
+    // while producing nothing at all. A 429 is not free.
+    //
+    // So: if the first few batches all fail and nothing has succeeded yet, the
+    // configuration is wrong rather than the connection unlucky, and grinding
+    // through the rest of the queue only spends tomorrow's budget too. Once one
+    // batch has succeeded the breaker is disarmed for good - by then failures
+    // are ordinary weather, and the retry logic above is the right handler.
+    const GIVE_UP_AFTER_CONSECUTIVE_FAILURES = 3;
+    let failuresBeforeAnySuccess = 0;
+    let anythingSucceeded = false;
+
     while (queue.length > 0) {
       const batch = queue.shift()!;
       const need = estimateBatchTokens(batch);
@@ -2368,10 +2390,22 @@ async function main() {
         }
         console.log(`  ${batch.sectionId} (${batch.questions.length}) REFUSED: ${outcome.failure}`);
         attemptsOnThisBatch = 0;
+        if (!anythingSucceeded) {
+          failuresBeforeAnySuccess += 1;
+          if (failuresBeforeAnySuccess >= GIVE_UP_AFTER_CONSECUTIVE_FAILURES) {
+            abandoned =
+              `${failuresBeforeAnySuccess} batches in a row failed and nothing has been drafted yet. ` +
+              `The last reason was: ${outcome.failure}`;
+            unsentRequests = queue.length;
+            break;
+          }
+        }
         continue;
       }
 
       attemptsOnThisBatch = 0;
+      anythingSucceeded = true;
+      failuresBeforeAnySuccess = 0;
       questionsAsked += batch.questions.length;
       estimatedCost += need;
       for (const question of batch.questions) wouldHaveCost += oneAtATimeTokens(question.row);
@@ -2385,6 +2419,21 @@ async function main() {
             ? `, ${outcome.promptTokens} in + ${outcome.completionTokens} out`
             : "")
       );
+    }
+  }
+
+  if (abandoned) {
+    console.log(`\nSTOPPED EARLY. ${abandoned}`);
+    console.log(
+      "  Nothing here is wrong with the questions - this is the run's settings meeting a ceiling.\n" +
+        "  The limit that usually bites is OUTPUT tokens per minute, and it appears ONLY in the\n" +
+        "  429 text, never in the response headers. One explanation costs about 500 output tokens,\n" +
+        "  so a batch of ten asks for roughly 3,900 against a 1,000-per-minute wall.\n" +
+        "  Try a smaller --batch (2 fits; 1 is comfortable), and remember a refused request still\n" +
+        "  spends its input tokens against the 200,000-per-day cap."
+    );
+    if (unsentRequests > 0) {
+      console.log(`  ${unsentRequests} request(s) were left unsent, deliberately, to protect the day's budget.`);
     }
   }
 
