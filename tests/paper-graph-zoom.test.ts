@@ -280,3 +280,186 @@ describe("PG-03: a plain press clears a stuck selection", () => {
     assert.match(runner, /renderStem=\{/);
   });
 });
+
+// ===========================================================================
+// THE OWNER'S TWO SCREENSHOTS, 11 SEPTEMBER 2026.
+// ===========================================================================
+//
+//   "it is a real bug man, I said it to actually be applicable for the
+//    passages with graphs, and it should be applicable only for graphs when
+//    you are hovering over it"
+//
+// His shot has "Tap or click to see it bigger" printed TWICE, over body text,
+// with no graph anywhere near it - one copy sitting inside a yellow highlight
+// he had just made, the other floating to its right.
+//
+// WHAT IT ACTUALLY IS. The sweep is scoped to `.question-figures svg, img`,
+// and this file used to put `question-figures` on a WRAPPER div - one that
+// holds AnnotatableHtml whole. AnnotatableHtml renders the passage's host AND,
+// as a sibling of it, the highlight toolbar that appears over a selection.
+// That toolbar has exactly two <svg> icons in it: the bin and the note-plus.
+// So the moment a student highlighted anything, the mutation observer fired,
+// the sweep found those two icons inside the scope, marked each as a figure -
+// role="button", tabindex, "Enlarge figure" - and hung a hint under each. Two
+// hints, in the toolbar, over the words he had highlighted. Exactly the shot.
+//
+// The bank never had it because QuestionBody puts `question-figures` on the
+// element that HOLDS THE INJECTED HTML, not on a wrapper around the component.
+// So the scope goes where the question data actually is, and a second guard
+// says an icon inside a control is that control's icon.
+//
+//   "this figure which has been zoomed in should cover up the whole screen
+//    man, there is gonna be a left a little space from each side... every
+//    figure and every number and graph should be crystal clear"
+//
+// Every one of the 117 figures in the paper bank is an inline <svg> with a
+// viewBox, no width/height attributes, and style="max-width:NNNpx" - the print
+// width. An inline style beats a stylesheet, so `.figure-zoom-plate svg {
+// max-width: none }` never once won: the enlarged figure was pinned to its
+// 260-300px print size inside a dialog the height of the screen, which is the
+// dead space under it in his shot.
+const CSS_PATH = "src/app/globals.css";
+const css = stripComments(read(CSS_PATH));
+
+// A module-scope helper lifted out of a .tsx file and made callable, so the
+// ratio rule can be RUN rather than matched. Same shape as the one in
+// tests/paper-mode-phone.test.ts, and it works for the same reason: the helper
+// keeps its types in the signature, none in its body, and closes over nothing.
+const liftFunction = (src: string, name: string): ((...args: unknown[]) => unknown) => {
+  const start = src.indexOf(`function ${name}(`);
+  assert.ok(start > -1, `${name} is gone or renamed`);
+  const end = src.indexOf("\n}\n", start);
+  assert.ok(end > start, `could not find the end of ${name}`);
+  const declared = src.slice(start, end + 2);
+  const body = declared.slice(declared.indexOf("{") + 1, declared.lastIndexOf("}"));
+  const params = declared.slice(declared.indexOf("(") + 1, declared.indexOf(")"));
+  return new Function(params.split(":")[0].trim(), body) as (...args: unknown[]) => unknown;
+};
+
+describe("PG-04: the hint belongs to a figure, and to nothing else", () => {
+  test("the zoom scope sits on the injected HTML, never on a wrapper around the component", () => {
+    // A wrapper holds the highlight toolbar too, and the toolbar has icons.
+    assert.doesNotMatch(
+      view,
+      /className="[^"]*\bquestion-figures\b/,
+      "question-figures on a wrapper div is what swept the highlight toolbar's own icons"
+    );
+    // It moves to where the passage and the stem HTML is actually injected -
+    // AnnotatableHtml's host - which is what QuestionBody has always done.
+    const scoped = runner.match(/className="[^"]*\bquestion-figures\b[^"]*"/g) ?? [];
+    assert.equal(scoped.length, 2, "the passage and the stem each carry the scope, and only they");
+  });
+
+  test("AnnotatableHtml's toolbar is outside the element that className lands on", () => {
+    // The whole fix rests on this: className goes on the host, and the toolbar
+    // is the host's SIBLING. If that ever stops being true the scope is back
+    // around the toolbar and the hints come back with it.
+    const annotatable = stripComments(read("src/components/practice/AnnotatableHtml.tsx"));
+    const hostStart = annotatable.indexOf("ref={hostRef}");
+    assert.ok(hostStart > -1, "AnnotatableHtml no longer has a host ref");
+    const host = annotatable.slice(hostStart, annotatable.indexOf("/>", hostStart));
+    assert.match(host, /className=\{className\}/, "the scope class must land on the host");
+    assert.match(host, /dangerouslySetInnerHTML/, "the host is the element the HTML is injected into");
+    assert.ok(
+      annotatable.indexOf("Highlight this text") > annotatable.indexOf("/>", hostStart),
+      "the toolbar must be rendered after - outside - the host, not within it"
+    );
+  });
+
+  test("an <svg> inside a control is that control's icon, not a figure", () => {
+    // Bounded at the observer so this can only ever be reading the sweep.
+    const at = view.indexOf("function markFigures(");
+    const effect = view.slice(at, view.indexOf("observer.observe", at));
+    assert.ok(effect.length > 200, "markFigures is gone, or the observer that re-runs it is");
+    assert.match(
+      effect,
+      /closest\("button"\)/,
+      "a figure never lives inside a button; an icon always does"
+    );
+  });
+
+  test("the hint is shown on hover where a pointer can hover", () => {
+    assert.match(css, /@media \(hover: hover\)/, "a mouse gets it on hover, as the owner asked");
+    const hover = css.slice(css.indexOf("@media (hover: hover)"));
+    assert.match(hover.slice(0, 900), /\[data-figure-zoom\][^{]*:hover \+ \[data-paper-figure-hint\]/);
+    assert.match(
+      hover.slice(0, 900),
+      /:focus-visible \+ \[data-paper-figure-hint\]/,
+      "a keyboard reaches the figure too"
+    );
+  });
+
+  test("the hint stays visible where nothing can hover - a phone", () => {
+    // A touch device has no hover. Deleting the hint there would leave a phone
+    // student with no way to learn the graph opens at all, and a phone is what
+    // this product is.
+    const at = css.indexOf("@media (hover: hover)");
+    const block = css.slice(at, css.indexOf("\n}\n", css.indexOf("\n  }\n", at)) + 3);
+    assert.match(block, /opacity: 0/, "hidden only inside the hover query");
+    assert.ok(
+      !/\[data-paper-figure-hint\]\s*\{[^}]*opacity:\s*0/.test(css.replace(block, "")),
+      "outside the hover query the hint must never be hidden"
+    );
+  });
+
+  test("the hint never overlays the passage and never moves it", () => {
+    const at = css.indexOf("[data-paper-figure-hint]");
+    assert.ok(at > -1, "the hint has no rule of its own - the hover behaviour cannot be there");
+    const scoped = css.slice(at, at + 900);
+    assert.doesNotMatch(scoped, /display: none/, "display:none on hover-out would move every word below it");
+    assert.doesNotMatch(scoped, /position: absolute/, "an absolute hint would sit on the passage text");
+  });
+});
+
+describe("PG-05: the enlarged figure covers the screen", () => {
+  const overlay = view.slice(view.indexOf("bg-black/60"), view.indexOf('id="paper-figure-zoom-title"'));
+
+  test("the dialog is not capped at a fraction of a desktop screen", () => {
+    assert.doesNotMatch(overlay, /max-w-/, "max-w-4xl left 384px of a 1280px screen unused");
+  });
+
+  test("a small even margin on every side, on a phone as well as a desktop", () => {
+    assert.match(overlay, /\bp-2\b/, "the owner asked for a little space from each side");
+    assert.match(overlay, /\bsm:p-4\b/);
+    assert.doesNotMatch(overlay, /\bp-0\b/, "edge to edge is not a little space from each side");
+  });
+
+  test("the plate is sized to CONTAIN the figure - both axes, never stretched", () => {
+    // Width alone is what left the dead space: a wide, short chart fills the
+    // width and uses a third of the height. Containing it means the shorter
+    // axis is allowed to be the limit.
+    assert.match(css, /\.figure-zoom-stage\s*\{[^}]*container-type: size/);
+    const plate = css.slice(css.indexOf(".figure-zoom-plate {"), css.indexOf(".figure-zoom-plate svg"));
+    assert.match(plate, /min\(/, "the fit is the SMALLER of the two axes");
+    assert.match(plate, /cqh/, "the height of the stage has to be in the arithmetic");
+    assert.match(plate, /var\(--figure-aspect/, "the ratio is the figure's own, not a guess");
+    assert.doesNotMatch(plate, /transform: scale/, "a transform would scale a bitmap, not resize it");
+  });
+
+  test("the figure's own print-size cap cannot survive into the dialog", () => {
+    // Every paper figure carries style="max-width:260px" - the print width -
+    // and an inline style beats any class rule. This is the one place in the
+    // file where !important is the correct tool: it is the cascade saying that
+    // imported data does not get to size our dialog.
+    const inner = css.slice(css.indexOf(".figure-zoom-plate svg"));
+    assert.match(inner.slice(0, 500), /max-width: none !important/);
+  });
+
+  test("the ratio is read from the viewBox, and a bad one is refused", () => {
+    const aspect = liftFunction(view, "figureAspectRatio") as (v: string | null) => number | null;
+    assert.equal(aspect("0 0 260 200"), 1.3);
+    assert.equal(aspect("0 0 300 220"), 300 / 220);
+    assert.equal(aspect("0,0,450,300"), 1.5);
+    assert.equal(aspect(null), null, "an svg with no viewBox falls back, it does not divide by nothing");
+    assert.equal(aspect("0 0 260"), null);
+    assert.equal(aspect("0 0 260 0"), null, "no division by zero");
+    assert.equal(aspect("a b c d"), null);
+  });
+
+  test("all four ways out survive this change", () => {
+    assert.match(view, /useDialog\(\{/, "Escape");
+    assert.match(view, /onClick=\{closeZoom\}/, "the backdrop");
+    assert.match(view, /aria-label="Close the enlarged figure"/, "the button");
+    assert.match(view, /addEventListener\("popstate"/, "browser back");
+  });
+});

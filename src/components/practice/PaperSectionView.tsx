@@ -169,6 +169,37 @@ const ZOOM_MIN = 1;
 const ZOOM_MAX = 4;
 const ZOOM_STEP = 0.5;
 
+// THE FIGURE'S OWN SHAPE, READ OFF ITS viewBox.
+//
+// All 117 figures in the paper bank are inline <svg> carrying
+// `viewBox="0 0 260 200"` and no width or height attribute, so the viewBox is
+// the only statement of the shape there is - and it is an exact one, because
+// it is the coordinate system the chart was drawn in.
+//
+// It is needed because the dialog fits the figure to whichever axis runs out
+// first (see .figure-zoom-plate in globals.css). Fitting the WIDTH alone is
+// what put a wide, short chart across the top of a full-height dialog with
+// the rest of the screen empty underneath - the owner's second screenshot.
+//
+// null on anything it cannot read, and the stylesheet then falls back to
+// fitting the width, which is exactly what shipped before. Nothing here
+// guesses: a figure whose shape we do not know is not given one.
+//
+// Deliberately a module-scope function whose types are in the signature and
+// nowhere in its body, for the same reason stemIsPresent above is: a
+// "use client" component cannot be imported under --conditions=react-server,
+// so tests/paper-graph-zoom.test.ts lifts this out of the file and RUNS it.
+function figureAspectRatio(viewBox: string | null): number | null {
+  if (!viewBox) return null;
+  const parts = viewBox.trim().split(/[\s,]+/).map(Number);
+  if (parts.length !== 4) return null;
+  const width = parts[2];
+  const height = parts[3];
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
+  if (width <= 0 || height <= 0) return null;
+  return width / height;
+}
+
 // THE HINT MUST NOT CONTRIBUTE A SINGLE CHARACTER OF TEXT, and that is the
 // whole reason this function is shaped the way it is.
 //
@@ -406,7 +437,14 @@ export function PaperSectionView({
   // The MARKUP of the figure, not a handle on the live node: AnnotatableHtml
   // rebuilds the passage's DOM underneath us whenever a highlight is saved,
   // and a detached node renders as an empty box.
-  const [zoomFigure, setZoomFigure] = useState<{ html: string; description: string } | null>(null);
+  const [zoomFigure, setZoomFigure] = useState<{
+    html: string;
+    description: string;
+    // Width divided by height, or null when the figure will not say. The
+    // dialog fits the figure to the axis that runs out first, and this is the
+    // number that arithmetic needs - see figureAspectRatio above.
+    aspect: number | null;
+  } | null>(null);
   const [zoom, setZoom] = useState(ZOOM_MIN);
   const zoomOpen = zoomFigure !== null;
   const closeZoom = useCallback(() => setZoomFigure(null), []);
@@ -433,11 +471,21 @@ export function PaperSectionView({
 
     function markFigures() {
       if (!root) return;
-      // Scoped to `.question-figures`, which this file puts on the passage and
-      // on the stem and nowhere else - the same scope QuestionBody chose, and
-      // for the same reason: that class also carries the 20rem size floor, and
-      // a 320px floor inside a 375px answer option is not a bigger figure, it
-      // is an option list that stopped fitting.
+      // Scoped to `.question-figures`, which rides on the element the passage
+      // and the stem HTML are INJECTED INTO - AnnotatableHtml's host, set from
+      // PastPaperRunner. The same scope QuestionBody chose, and for the same
+      // reason: that class also carries the 20rem size floor, and a 320px
+      // floor inside a 375px answer option is not a bigger figure, it is an
+      // option list that stopped fitting.
+      //
+      // IT USED TO BE ON A WRAPPER DIV IN THIS FILE, and that was the whole of
+      // the owner's first bug. The wrapper holds AnnotatableHtml entire, and
+      // that component draws the highlight toolbar as a sibling of the host -
+      // a toolbar with two <svg> icons in it. So a student highlighting one
+      // sentence fired the observer below, the sweep found the bin and the
+      // note-plus inside the scope, called them figures and hung a hint under
+      // each: "Tap or click to see it bigger", twice, over their own
+      // highlight, with no graph within a mile of it.
       const figures = root.querySelectorAll<HTMLElement>(
         ".question-figures svg, .question-figures img"
       );
@@ -445,6 +493,15 @@ export function PaperSectionView({
       figures.forEach((el) => {
         // Our own click icon, which is an svg living inside a hint.
         if (el.closest(PAPER_FIGURE_HINT_SELECTOR)) return;
+        // AN ICON INSIDE A CONTROL IS THAT CONTROL'S ICON, NOT A FIGURE.
+        //
+        // The scope above is the fix for the duplicated hints; this is the
+        // guard that keeps them from ever coming back by another door. No
+        // figure the paper printed lives inside a <button> - the source is a
+        // scan of a printed test and has no controls in it at all - while
+        // every icon this app draws does. So the one shape tells the two
+        // apart, whatever gets rendered near a passage next.
+        if (el.closest("button")) return;
         // THE CARVE-OUT. 437 questions carry a formula as an <img> inside a
         // <span class="math-container"> instead of as MathML. Those are glyphs
         // in the middle of a sentence, not figures - globals.css already
@@ -513,8 +570,25 @@ export function PaperSectionView({
     else clone.removeAttribute("role");
     if (description) clone.setAttribute("aria-label", description);
     else clone.removeAttribute("aria-label");
+    // THE BIGGEST SOURCE THERE IS. A responsive <img> picks its file from the
+    // width the browser expects to lay it out at, and inside the passage that
+    // is a 327px pane - so the enlarged copy would be the phone-sized file
+    // stretched over a 1200px dialog, which is the one thing that could make
+    // this soft. No paper figure is an <img> today (all 117 are inline svg,
+    // measured), so this is for the first one that is.
+    if (clone instanceof HTMLImageElement && clone.hasAttribute("srcset")) {
+      clone.setAttribute("sizes", "100vw");
+    }
+    // The shape, stated by the figure itself: an <img> in the pixels it
+    // actually decoded, an <svg> in its viewBox.
+    const aspect =
+      el instanceof HTMLImageElement
+        ? el.naturalWidth > 0 && el.naturalHeight > 0
+          ? el.naturalWidth / el.naturalHeight
+          : null
+        : figureAspectRatio(el.getAttribute("viewBox"));
     setZoom(ZOOM_MIN);
-    setZoomFigure({ html: clone.outerHTML, description });
+    setZoomFigure({ html: clone.outerHTML, description, aspect });
   }, []);
 
   // BACK CLOSES THE PICTURE, NOT THE PASSAGE.
@@ -593,8 +667,13 @@ export function PaperSectionView({
   const figureZoomOverlay = zoomFigure ? (
     // The same shell as the app's other overlays (fixed inset-0 z-50 over
     // bg-black/60), so a student meets one kind of dialog on this app.
+    // p-2 / sm:p-4 is the owner's "a little space from each side" - 8px of
+    // backdrop around the panel on a phone, 16px from sm up - and it is the
+    // only inset there is now. It used to be p-0 below sm and a 24px band
+    // above it, around a panel capped at max-w-4xl: on a 1280px screen that
+    // left 384px of it unused while the figure inside sat at its print width.
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-0 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4"
       onClick={closeZoom}
     >
       <div
@@ -607,9 +686,17 @@ export function PaperSectionView({
         // preference: this file is held to "no unprefixed flex-1 anywhere",
         // because one on the paper's own column is what collapsed the section
         // to 1.6px at 375x667 (tests/paper-mode-phone.test.ts). A dialog is
-        // two rows - a bar and a stage - and saying that in grid-template-rows
-        // needs no growth factor at all.
-        className="grid h-full w-full max-w-4xl grid-rows-[auto_1fr] rounded-[2px] border border-divider bg-surface"
+        // three rows - a bar, a stage and the figure's description when it has
+        // one - and saying that in grid-template-rows needs no growth factor
+        // at all. The description is a row of its own rather than something
+        // inside the stage, so panning an enlarged chart cannot scroll the
+        // words describing it off the screen.
+        //
+        // NO max-w HERE. The whole of the owner's second report is that the
+        // enlarged figure has to cover the screen; a panel capped at 896px on
+        // a 1920px monitor cannot. The stage is what decides how big the
+        // figure gets, and it can only offer what the panel is given.
+        className="grid h-full w-full grid-rows-[auto_1fr_auto] rounded-[2px] border border-divider bg-surface"
       >
         <div className="flex items-center justify-between gap-2 border-b border-divider px-3 py-2">
           <h2 id="paper-figure-zoom-title" className="text-sm font-medium text-text">
@@ -652,23 +739,51 @@ export function PaperSectionView({
           </div>
         </div>
         {/* The stage. overflow-auto in BOTH directions: above 1x the plate is
-            wider than this box on purpose and the student pans it, which is
-            how a rotated axis label finally becomes readable. */}
-        <div className="min-h-0 overflow-auto p-3">
+            bigger than this box on purpose and the student pans it, which is
+            how a rotated axis label finally becomes readable.
+
+            `figure-zoom-stage` makes it a size container so the plate inside
+            can measure itself against the stage's HEIGHT as well as its width,
+            and fit the figure to whichever of the two runs out first. Without
+            the height in the arithmetic a wide, short chart fills the width,
+            stops, and leaves two thirds of the screen empty under it - which
+            is the owner's screenshot. */}
+        {/* p-1 below sm, and that is a measured number, not a taste. The plate
+            already carries 12px of white card inside it, so a gutter here is
+            the second margin in a row; at 375px every one of those pixels is
+            figure. Measured on the 480x400 bank figure at 375x667: 4px here
+            draws it 323px wide, which is exactly what it was before this pass
+            got 8px of backdrop around the panel - so the student keeps every
+            pixel they had AND gets the even margin the owner asked for. */}
+        <div className="figure-zoom-stage min-h-0 overflow-auto p-1 sm:p-3">
           <div
             className="figure-zoom-plate"
-            style={{ "--figure-zoom": String(zoom) } as CSSProperties}
+            // The shape is handed over only when the figure actually stated
+            // one. Absent, globals.css falls back to fitting the width, which
+            // is what every figure got before this - never a guessed ratio,
+            // which would be the one way to draw a chart that lies.
+            style={
+              {
+                "--figure-zoom": String(zoom),
+                ...(zoomFigure.aspect === null
+                  ? {}
+                  : { "--figure-aspect": String(zoomFigure.aspect) }),
+              } as CSSProperties
+            }
             dangerouslySetInnerHTML={{ __html: zoomFigure.html }}
           />
-          {zoomFigure.description && (
-            // aria-hidden because the clone above already carries these very
-            // words as its accessible name. This copy is for the student who
-            // can see the chart but cannot read the tiny labels on it.
-            <p aria-hidden="true" className="mt-3 text-xs leading-relaxed text-text-2">
-              {zoomFigure.description}
-            </p>
-          )}
         </div>
+        {zoomFigure.description ? (
+          // aria-hidden because the clone above already carries these very
+          // words as its accessible name. This copy is for the student who can
+          // see the chart but cannot read the tiny labels on it.
+          <p
+            aria-hidden="true"
+            className="border-t border-divider px-3 py-2 text-xs leading-relaxed text-text-2"
+          >
+            {zoomFigure.description}
+          </p>
+        ) : null}
       </div>
     </div>
   ) : null;
@@ -773,16 +888,15 @@ export function PaperSectionView({
               the number. Rendered unconditionally, those questions each got an
               empty div carrying a 16px margin, so the gap between the number
               and the answers silently doubled on two thirds of the test. */}
-          {/* `question-figures` is the scope for the size floor and the tap
-              affordance (globals.css). It goes on the stem and on the passage
-              ONLY - .prose-question is also worn by the answer choices and the
-              explanation panel, and a 320px floor inside a 375px option row is
-              not a figure that got bigger, it is an option list that stopped
-              fitting. Added to the div that was already here rather than as a
-              wrapper of its own, so the DOM the annotation offsets are counted
-              over is exactly the DOM it was before. */}
+          {/* `question-figures` - the scope for the size floor and the tap
+              affordance (globals.css) - is on the stem's own AnnotatableHtml
+              host, set in PastPaperRunner, not on this div. It goes on the
+              stem and on the passage ONLY: .prose-question is also worn by the
+              answer choices and the explanation panel, and a 320px floor
+              inside a 375px option row is not a figure that got bigger, it is
+              an option list that stopped fitting. */}
           {stemIsPresent(q.stemHtml) ? (
-            <div className="question-figures mt-4">{renderStem(q.id)}</div>
+            <div className="mt-4">{renderStem(q.id)}</div>
           ) : null}
 
           {q.choices ? (
@@ -960,7 +1074,11 @@ export function PaperSectionView({
           className="paper-pane-left border-b border-divider p-4 sm:p-5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0"
           style={{ "--paper-split": `${defaultSplitPercent}%` } as CSSProperties}
         >
-          <div className="question-figures mx-auto w-full max-w-2xl">
+          {/* No `question-figures` here any more: the scope belongs on the
+              injected passage markup, not on a wrapper that also holds the
+              directions, the question range and - through AnnotatableHtml -
+              the highlight toolbar. See the sweep above. */}
+          <div className="mx-auto w-full max-w-2xl">
             {/* THE FURNITURE OF THE PRINTED TEST, which was missing entirely.
                 The owner asked for "these kind of formality things" above the
                 reading, with the scan of a real paper attached: a DIRECTIONS

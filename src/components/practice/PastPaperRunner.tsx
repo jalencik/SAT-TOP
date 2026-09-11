@@ -1593,7 +1593,27 @@ export function PastPaperRunner({
               // the sentence and into a margin, where the printed test puts
               // them - see globals.css for how, and for why they cannot simply
               // be redrawn every fifth rendered line.
-              className="prose-question paper-passage"
+              //
+              // THE THIRD CLASS IS THE FIGURE SCOPE, AND IT HAS TO BE HERE.
+              //
+              // PaperSectionView sweeps that scope for graphs, marks each one
+              // tappable and hangs "Tap or click to see it bigger" under it.
+              // It used to be written on a WRAPPER div in that file - one that
+              // contains this whole component, and this component renders the
+              // highlight toolbar as well as the passage. The toolbar has two
+              // <svg> icons in it, the bin and the note-plus, so the moment a
+              // student highlighted a sentence the sweep found them, called
+              // them figures, and printed the hint twice inside the toolbar
+              // sitting over their own highlight. That is the owner's
+              // screenshot of 11 September.
+              //
+              // AnnotatableHtml puts this className on the HOST - the element
+              // the passage HTML is injected into - and renders the toolbar as
+              // its sibling. So the scope now covers exactly the markup the
+              // paper wrote and nothing this app draws. It is also where
+              // QuestionBody has always put it, which is why the question bank
+              // never had this bug.
+              className="prose-question paper-passage question-figures"
               annotations={stimulusAnnotations}
               onSave={(request, openNote) =>
                 void handleSaveHighlight(anchorId, "stimulus", request, openNote)
@@ -1614,7 +1634,10 @@ export function PastPaperRunner({
                 // reads and the stem parseRationale quotes back at them can
                 // never disagree about which questions the heading names.
                 html={stemOverrides.get(id) ?? q.stemHtml}
-                className="prose-question"
+                // question-figures for the same reason as the passage above:
+                // the scope belongs on the injected markup, not on a wrapper
+                // that also holds this app's own controls.
+                className="prose-question question-figures"
                 annotations={stemAnnotationsByQuestion[id] ?? NO_ANNOTATIONS}
                 onSave={(request, openNote) =>
                   void handleSaveHighlight(id, "stem", request, openNote)

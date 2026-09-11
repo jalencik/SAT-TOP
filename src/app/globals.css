@@ -1184,6 +1184,44 @@ html {
 .question-figures [data-figure-zoom][role="button"] {
   cursor: zoom-in;
 }
+
+/* THE HINT UNDER THE FIGURE, AND WHEN IT IS ON SCREEN.
+   The owner, with a screenshot of "Tap or click to see it bigger" printed over
+   body text: "it should be applicable only for graphs when you are hovering
+   over it". Two things had to be true, and this rule is the second of them -
+   the first is that the hint is only ever attached to a real figure, which is
+   PaperSectionView's sweep and not a stylesheet's business.
+
+   So on a machine with a pointer that can hover, the words are held back until
+   the student is over the figure (or has tabbed onto it), and the passage
+   stays a passage.
+
+   WHAT A TOUCH SCREEN GETS, DECIDED RATHER THAN INHERITED: all of it, always.
+   A phone cannot hover, and this is a phone product - a hint only a mouse can
+   summon is a hint most of our students would never see, and the chart would
+   go back to looking like a picture that does nothing. That is why the rule
+   lives inside @media (hover: hover) and a finger never matches it.
+
+   IT NEVER LEAVES THE FLOW. Hidden with opacity, never with display and never
+   by taking it out of the page: display:none would hand its 44px back and
+   shift every word below the figure the instant a mouse crossed it, and
+   position:absolute would lay the words over the passage. Opacity changes
+   nothing about the layout, so the page is identical whether the hint is
+   showing or not - which is the other half of what the owner reported.
+
+   The hint's own :hover is in the list because a student who moves the mouse
+   down onto the words should not watch them disappear under the cursor. */
+@media (hover: hover) and (pointer: fine) {
+  [data-paper-figure-hint] {
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+  }
+  [data-figure-zoom][role="button"]:hover + [data-paper-figure-hint],
+  [data-figure-zoom][role="button"]:focus-visible + [data-paper-figure-hint],
+  [data-paper-figure-hint]:hover {
+    opacity: 1;
+  }
+}
 /* A figure is a real tab stop, so it needs a real focus ring. It used to have
    its own rule here; that ring is now the app-wide :focus-visible rule near
    the top of this file, identical in every value, so a second copy would only
@@ -1200,9 +1238,66 @@ html {
    the stage pans. max-width:none and min-width:0 exist to unset whatever the
    figure carried in from the question markup (matplotlib writes width="287pt"
    straight onto the <svg>). */
+/* THE STAGE THE ENLARGED FIGURE STANDS ON.
+   A SIZE CONTAINER, which is the only reason the plate below can do the one
+   piece of arithmetic this dialog needs: fit the figure to whichever axis runs
+   out first. `container-type: size` states that the stage's own size never
+   depends on what is inside it - it is a grid row of a panel that is already
+   the height of the screen - so 100cqh is a real number a child may measure
+   itself against without the two chasing each other.
+
+   display:flex, with `margin: auto` on the plate, and NOT place-content:center
+   on this element: a centred scroll container hides the top and the left of
+   anything bigger than itself, and above 1x the plate is deliberately bigger
+   than itself. Auto margins centre it and still let the student scroll to
+   every edge of it. */
+.figure-zoom-stage {
+  display: flex;
+  container-type: size;
+}
+
 .figure-zoom-plate {
   box-sizing: border-box;
-  width: calc(100% * var(--figure-zoom, 1));
+  /* 12px of padding and 1px of frame, on each of the two sides. Named because
+     the width arithmetic below has to add it back: the ratio describes the
+     FIGURE, and the plate is the figure plus its card. */
+  --figure-plate-chrome: 26px;
+  /* FIT THE FIGURE TO THE AXIS THAT RUNS OUT FIRST.
+     The width is the smaller of two numbers: the stage's own width, and the
+     width this figure would have if it were exactly as tall as the stage. That
+     is the whole definition of "as big as it goes, still the right shape", and
+     it is why the owner's wide, short chart no longer sits across the top of a
+     full-height dialog with the screen empty under it.
+
+     The height is left to the figure (height:auto below), so nothing here can
+     stretch it - the shape is the source's own viewBox and this only ever
+     chooses a size for it.
+
+     --figure-aspect is written by PaperSectionView from that viewBox, and only
+     when the figure stated one. Its absence has to mean "fit the width", which
+     is what every figure did before this and what the question bank's own copy
+     of this dialog still does - so the fallback is a ratio so wide that the
+     min() can never pick it. The max() is the floor: a stage measured at zero
+     height (a hidden tab, a headless viewport) would otherwise compute a
+     negative width and the figure would vanish rather than merely be small. */
+  width: calc(
+    min(
+      100%,
+      max(
+        var(--figure-plate-chrome),
+        (100cqh - var(--figure-plate-chrome)) * var(--figure-aspect, 1000) +
+          var(--figure-plate-chrome)
+      )
+    ) * var(--figure-zoom, 1)
+  );
+  /* Centres it on both axes inside the flex stage above, without the clipped
+     overflow that centring the container itself would cause. In the question
+     bank's dialog, whose stage is an ordinary block, this is a no-op. */
+  margin: auto;
+  /* A flex item shrinks by default, and above 1x this one is meant to be
+     bigger than the stage and pan. Without this, every zoom above 100% would
+     be quietly shrunk back to exactly 100%. */
+  flex: none;
   padding: 12px;
   background: var(--color-figure-plate);
   border: 1px solid var(--color-figure-frame);
@@ -1218,7 +1313,18 @@ html {
 .figure-zoom-plate img {
   display: block;
   width: 100%;
-  max-width: none;
+  /* !important, and it is the one declaration in this file that earns it.
+     Every figure in the paper bank ships `style="max-width:260px"` on the
+     <svg> itself - the width it was printed at - and an inline style beats any
+     class rule in the cascade. So this line was written to unset the print
+     size and never once did it: the enlarged copy of a 260px chart was 260px
+     wide inside a dialog the height of the screen, and the empty space under
+     it is the owner's second screenshot. The rule is not "shout louder", it is
+     that imported question data does not get to size our dialog. The data
+     itself is untouched, exactly as the paper wrote it - CLAUDE.md rule 8.
+     Nothing is rasterised on the way: these are vector <svg> with a viewBox,
+     so every axis number is redrawn at whatever size this gives them. */
+  max-width: none !important;
   min-width: 0;
   height: auto;
   margin: 0;
