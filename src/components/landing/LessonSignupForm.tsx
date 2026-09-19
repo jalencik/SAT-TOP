@@ -14,7 +14,6 @@ import {
   LEVEL_ORDER,
   PHONE_PREFIX,
   TELEGRAM_FALLBACK_MESSAGE,
-  fill,
   formatPhoneDigits,
   fullPhone,
   isCompletePhone,
@@ -225,12 +224,6 @@ export function LessonSignupForm({
               </span>
             ))}
           </h1>
-          {mentorName !== "" && (
-            <p className="mt-3 border-l-2 border-blue pl-3 text-sm leading-6 text-pretty text-text">
-              {fill(copy.mentorLine, { mentor: mentorName })}
-            </p>
-          )}
-
           <form
             onSubmit={handleSubmit}
             noValidate

@@ -243,8 +243,6 @@ export type LessonSignupCopy = {
 
   /** One sentence, with the two brand-coloured words named by this language. */
   headline: readonly HeadlineSegment[];
-  /** Fills {mentor}. */
-  mentorLine: string;
 
   nameLabel: string;
   namePlaceholder: string;
@@ -297,6 +295,17 @@ export type LessonSignupCopy = {
 // yellows on one screen once the logo in the header is counted, and CLAUDE.md
 // caps it at two. Of the three the pill was the one that said nothing new.
 //
+// THE PAGE DOES NOT NAME THE MENTOR BACK AT THE STUDENT. It used to open with
+// "You are booking with <name>." directly under the headline, and the owner cut
+// it: "remove this bullshit from all of the teachers man it is not necessary it
+// is located over there". He is right - the only way to reach this page with a
+// mentor attached is to have just pressed that mentor's own card, so the
+// sentence told a student something they had done ten seconds earlier.
+//
+// The mentor is STILL RECORDED. ?mentor=<slug> is still read, still submitted
+// and still stored in lesson_signups.mentor_slug, so the admin screen shows who
+// was asked for. Only the line that repeated it back is gone.
+//
 // THE SUCCESS SCREEN SAYS ONE THING. It used to say three: the number read
 // back, which mentor would ring, and that Telegram came first. The owner cut it
 // to a single sentence and was asked directly whether to keep the read-back of
@@ -321,8 +330,6 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
       { text: "spot", tone: "blue" },
       { text: " right now" },
     ],
-    mentorLine: "You are booking with {mentor}.",
-
     nameLabel: "Your name",
     namePlaceholder: "First name and surname",
     nameError: "We need a name to put beside your number.",
@@ -370,8 +377,6 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
       { text: "Joyingizni", tone: "blue" },
       { text: " hoziroq band qiling" },
     ],
-    mentorLine: "Siz {mentor} bilan darsga yozilyapsiz.",
-
     nameLabel: "Ismingiz",
     namePlaceholder: "Ism va familiya",
     nameError: "Raqamingiz yonida turadigan ism kerak.",

@@ -183,16 +183,17 @@ describe("the page exists in both languages, and English is the default", () => 
   });
 
   test("a sentence with something filled into it keeps its placeholder in both languages", () => {
-    // An Uzbek translation that dropped the {mentor} would print a sentence
-    // about nobody, and one that dropped the {telegram} would print the last
+    // One sentence on this page still has something substituted into it, and
+    // an Uzbek translation that dropped the {telegram} would print the last
     // sentence a stranded student reads with no way to act on it.
     //
-    // successMentor and successTelegram are gone: the owner cut the success
-    // screen to one sentence. successBody no longer carries {phone} either -
-    // he was asked whether to keep the read-back of the number and chose the
-    // short version, so the placeholder it must keep is the handle.
+    // The others are gone rather than broken. successMentor and
+    // successTelegram went when the owner cut the success screen to one
+    // sentence; successBody stopped carrying {phone} when he chose not to read
+    // the number back; and mentorLine went when he cut "You are booking with
+    // <name>." from under the headline, because a student can only get here by
+    // pressing that mentor's card.
     const FILLED = {
-      mentorLine: /\{mentor\}/,
       successBody: /\{telegram\}/,
     } as const;
     for (const [key, pattern] of Object.entries(FILLED)) {
