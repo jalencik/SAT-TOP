@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { buildTelegramLink, teacherBookingMessage } from "@/lib/landing-data";
+import {
+  TELEGRAM_ADMIN_USERNAME,
+  buildTelegramLink,
+  teacherBookingMessage,
+} from "@/lib/landing-data";
 import { submitLessonSignup, type EnglishLevel } from "@/lib/lesson-signups";
 import {
   COPY,
@@ -78,6 +82,12 @@ export function LessonSignupForm({
 
   const copy = COPY[locale];
   const other = COPY[otherLocale(locale)];
+
+  // The success sentence either side of its {telegram} link. split() always
+  // returns at least one element, so [0] is safe even if a future translation
+  // drops the placeholder - the sentence would still print, just without the
+  // link, rather than the screen failing.
+  const successParts = copy.successBody.split("{telegram}");
 
   // THE ONLY PLACE THE LANGUAGE CHANGES. It sets the locale and touches
   // nothing else, which is the guarantee that a student who has filled in half
@@ -163,23 +173,38 @@ export function LessonSignupForm({
       {status === "done" ? (
         <section className="mt-6 rounded-[2px] border border-divider bg-surface p-5 sm:p-6">
           <h1 className="font-heading text-2xl leading-tight text-text sm:text-3xl">
-            {copy.successTitle}
+            {copy.successTitle.map((segment, index) => (
+              <span key={index} className={segment.tone ? TONE_CLASS[segment.tone] : undefined}>
+                {segment.text}
+              </span>
+            ))}
           </h1>
+          {/* THE HANDLE IS A LINK, not something to copy out by hand. This is
+              the one sentence a student has left if nobody rings them, and it
+              is read on a phone - retyping @SAT_Top_admin into Telegram's
+              search is where that person gives up.
+
+              The sentence stays whole in the copy deck with a single
+              {telegram} placeholder, and the two halves are rendered either
+              side of the link. Assembling it out of fragments here would put
+              half an Uzbek sentence in an English file, and word order is
+              exactly the thing that differs between the two.
+
+              No min-h-11 on this one: WCAG 2.5.8 exempts a target inside a
+              line of text, and padding a word in the middle of a sentence to
+              44px breaks the line it sits in. */}
           <p className="mt-3 text-sm leading-6 text-pretty text-text-2">
-            {fill(copy.successBody, {
-              phone: `${PHONE_PREFIX} ${formatPhoneDigits(digits)}`,
-            })}
+            {successParts[0]}
+            <a
+              href={`https://t.me/${TELEGRAM_ADMIN_USERNAME}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-on-wash underline underline-offset-4"
+            >
+              @{TELEGRAM_ADMIN_USERNAME}
+            </a>
+            {successParts[1] ?? ""}
           </p>
-          {mentorName !== "" && (
-            <p className="mt-2 text-sm leading-6 text-pretty text-text-2">
-              {fill(copy.successMentor, { mentor: mentorName })}
-            </p>
-          )}
-          {telegram.trim() !== "" && (
-            <p className="mt-2 text-sm leading-6 text-pretty text-text-2">
-              {copy.successTelegram}
-            </p>
-          )}
         </section>
       ) : (
         <>

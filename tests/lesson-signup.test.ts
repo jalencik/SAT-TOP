@@ -30,6 +30,11 @@ import {
 const headlineText = (locale: keyof typeof COPY) =>
   COPY[locale].headline.map((segment) => segment.text).join("");
 
+// The two keys written as segment lists rather than sentences. Kept as one
+// list so a third can be added in one place, and so the colour rule below
+// sweeps all of them rather than whichever one somebody remembered.
+const SEGMENTED = ["headline", "successTitle"] as const;
+
 // The comparable text of ANY copy value, so the sweeps over the whole deck do
 // not each have to know which keys are strings and which are segment lists.
 const asText = (value: unknown): string =>
@@ -72,7 +77,8 @@ const ROOT = path.resolve(__dirname, "..");
 // core.autocrlf=true on this repo, so every "\n" on disk is "\r\n". Any regex
 // below that spans a line break would otherwise fail for a reason that has
 // nothing to do with the page.
-const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").replace(/\r\n/g, "\n");
+const read = (p: string) =>
+  readFileSync(path.join(ROOT, p), "utf8").replace(/\r\n/g, "\n");
 // This codebase quotes the copy it rejected while explaining why, so a comment
 // recording "the competitor says 91.1%" must not itself trip the check that
 // nothing on the page says 91.1%.
@@ -114,20 +120,42 @@ describe("the page exists in both languages, and English is the default", () => 
     const en = Object.keys(COPY.en).sort();
     const uz = Object.keys(COPY.uz).sort();
     assert.deepEqual(uz, en, "the two copy decks no longer hold the same keys");
-    assert.ok(en.length >= 20, `only ${en.length} strings - has the deck been gutted?`);
+    assert.ok(
+      en.length >= 20,
+      `only ${en.length} strings - has the deck been gutted?`,
+    );
     for (const key of en) {
       for (const locale of LOCALES) {
         const value = COPY[locale][key as keyof (typeof COPY)["en"]];
-        // headline is a segment list rather than a sentence. It is still
-        // required to exist in both languages and to have words in it; it is
-        // just not required to be a string.
-        if (key === "headline") {
-          assert.ok(Array.isArray(value), `${locale}.headline is no longer a segment list`);
-          assert.ok(asText(value).trim().length > 0, `${locale}.headline has no words in it`);
+        // Some keys are segment lists rather than sentences, so that each
+        // language can pick its own brand-coloured words. They are still
+        // required to exist in both languages and to have words in them; they
+        // are just not required to be strings. Detected by shape rather than
+        // by name, so adding a third cannot quietly skip this sweep.
+        if (Array.isArray(value)) {
+          assert.ok(
+            (SEGMENTED as readonly string[]).includes(key),
+            `${locale}.${key} is a list but is not declared in SEGMENTED`,
+          );
+          assert.ok(
+            asText(value).trim().length > 0,
+            `${locale}.${key} has no words in it`,
+          );
           continue;
         }
-        assert.equal(typeof value, "string", `${locale}.${key} is not a string`);
-        assert.ok((value as string).trim().length > 0, `${locale}.${key} is empty`);
+        assert.ok(
+          !(SEGMENTED as readonly string[]).includes(key),
+          `${locale}.${key} is declared segmented but is not a list`,
+        );
+        assert.equal(
+          typeof value,
+          "string",
+          `${locale}.${key} is not a string`,
+        );
+        assert.ok(
+          (value as string).trim().length > 0,
+          `${locale}.${key} is empty`,
+        );
       }
     }
   });
@@ -154,15 +182,24 @@ describe("the page exists in both languages, and English is the default", () => 
     }
   });
 
-  test("a sentence with a name in it keeps its placeholder in both languages", () => {
-    // These three are filled at render with a mentor's name or the student's
-    // own number. An Uzbek translation that dropped the {mentor} would print a
-    // sentence about nobody.
-    for (const key of ["mentorLine", "successBody", "successMentor"] as const) {
+  test("a sentence with something filled into it keeps its placeholder in both languages", () => {
+    // An Uzbek translation that dropped the {mentor} would print a sentence
+    // about nobody, and one that dropped the {telegram} would print the last
+    // sentence a stranded student reads with no way to act on it.
+    //
+    // successMentor and successTelegram are gone: the owner cut the success
+    // screen to one sentence. successBody no longer carries {phone} either -
+    // he was asked whether to keep the read-back of the number and chose the
+    // short version, so the placeholder it must keep is the handle.
+    const FILLED = {
+      mentorLine: /\{mentor\}/,
+      successBody: /\{telegram\}/,
+    } as const;
+    for (const [key, pattern] of Object.entries(FILLED)) {
       for (const locale of LOCALES) {
         assert.match(
-          COPY[locale][key],
-          /\{(mentor|phone)\}/,
+          COPY[locale][key as keyof typeof FILLED],
+          pattern,
           `${locale}.${key} no longer has anything to fill in`,
         );
       }
@@ -170,7 +207,10 @@ describe("the page exists in both languages, and English is the default", () => 
   });
 
   test("fill() puts the value in and leaves nothing behind", () => {
-    assert.equal(fill("Booking with {mentor}.", { mentor: "Ulug'bek" }), "Booking with Ulug'bek.");
+    assert.equal(
+      fill("Booking with {mentor}.", { mentor: "Ulug'bek" }),
+      "Booking with Ulug'bek.",
+    );
     assert.equal(fill("{a} and {a}", { a: "x" }), "x and x");
     // An unknown placeholder is left alone rather than printed as "undefined".
     assert.equal(fill("{who} called", {}), "{who} called");
@@ -186,7 +226,10 @@ describe("the page exists in both languages, and English is the default", () => 
     // the sentence, keeping it would have put three yellows on a screen
     // CLAUDE.md allows two of - counting the TOP in the header logo.
     for (const locale of LOCALES) {
-      assert.ok(headlineText(locale).length > 25, `${locale} headline is a fragment`);
+      assert.ok(
+        headlineText(locale).length > 25,
+        `${locale} headline is a fragment`,
+      );
     }
     assert.match(headlineText("en"), /today/i);
     assert.match(headlineText("uz"), /bugun/i);
@@ -203,26 +246,31 @@ describe("the page exists in both languages, and English is the default", () => 
     // the tones off would ship a headline with no brand colour in it at all,
     // and nothing else on the page would look wrong.
     for (const locale of LOCALES) {
-      const tones = COPY[locale].headline
-        .map((segment) => segment.tone)
-        .filter((tone): tone is "yellow" | "blue" => tone !== undefined);
-      assert.deepEqual(
-        [...tones].sort(),
-        ["blue", "yellow"],
-        `${locale} headline does not carry exactly one yellow word and one blue word`,
-      );
-      for (const segment of COPY[locale].headline) {
-        assert.ok(segment.text.length > 0, `${locale} headline has an empty segment`);
-        // A coloured segment has to be the word itself. Gluing the surrounding
-        // space into it renders as a stripe of colour running past the word,
-        // which is the tell that somebody edited the sentence and not the
-        // split.
-        if (segment.tone !== undefined) {
-          assert.equal(
-            segment.text,
-            segment.text.trim(),
-            `${locale} colours "${segment.text}" together with its surrounding space`,
+      for (const key of SEGMENTED) {
+        const tones = COPY[locale][key]
+          .map((segment) => segment.tone)
+          .filter((tone): tone is "yellow" | "blue" => tone !== undefined);
+        assert.deepEqual(
+          [...tones].sort(),
+          ["blue", "yellow"],
+          `${locale} ${key} does not carry exactly one yellow word and one blue word`,
+        );
+        for (const segment of COPY[locale][key]) {
+          assert.ok(
+            segment.text.length > 0,
+            `${locale} ${key} has an empty segment`,
           );
+          // A coloured segment has to be the word itself. Gluing the surrounding
+          // space into it renders as a stripe of colour running past the word,
+          // which is the tell that somebody edited the sentence and not the
+          // split.
+          if (segment.tone !== undefined) {
+            assert.equal(
+              segment.text,
+              segment.text.trim(),
+              `${locale} ${key} colours "${segment.text}" with its surrounding space`,
+            );
+          }
         }
       }
     }
@@ -251,15 +299,26 @@ describe("the page exists in both languages, and English is the default", () => 
         `${locale} submit is a one-word label: "${COPY[locale].submit}"`,
       );
     }
-    assert.match(COPY.en.phoneHint, /ring|call/i, "nothing warns the student about the call");
-    assert.match(COPY.uz.phoneHint, /qo'ng'iroq/i, "nothing warns the student about the call");
+    assert.match(
+      COPY.en.phoneHint,
+      /ring|call/i,
+      "nothing warns the student about the call",
+    );
+    assert.match(
+      COPY.uz.phoneHint,
+      /qo'ng'iroq/i,
+      "nothing warns the student about the call",
+    );
   });
 
   test("success and failure are written sentences that say what happens now", () => {
     for (const locale of LOCALES) {
       for (const key of ["successBody", "failureBody"] as const) {
         const value = COPY[locale][key];
-        assert.ok(value.length > 60, `${locale}.${key} is too short to be an explanation`);
+        assert.ok(
+          value.length > 60,
+          `${locale}.${key} is too short to be an explanation`,
+        );
         assert.match(value, /[.!?]/, `${locale}.${key} is not a sentence`);
       }
     }
@@ -284,12 +343,19 @@ describe("six English levels, each one a student can recognise themselves in", (
       for (const level of ENGLISH_LEVELS) {
         const entry = LEVEL_COPY[locale][level];
         assert.ok(entry, `${locale} has no copy for ${level}`);
-        assert.ok(entry.label.trim().length > 0, `${locale}.${level} has no label`);
+        assert.ok(
+          entry.label.trim().length > 0,
+          `${locale}.${level} has no label`,
+        );
         assert.ok(
           entry.hint.trim().length >= 25,
           `${locale}.${level} has no real description: "${entry.hint}"`,
         );
-        assert.match(entry.hint, /[.!?]/, `${locale}.${level}'s description is not a sentence`);
+        assert.match(
+          entry.hint,
+          /[.!?]/,
+          `${locale}.${level}'s description is not a sentence`,
+        );
       }
     }
   });
@@ -299,7 +365,11 @@ describe("six English levels, each one a student can recognise themselves in", (
     for (const locale of LOCALES) {
       for (const level of ENGLISH_LEVELS) {
         const { label, hint } = LEVEL_COPY[locale][level];
-        assert.doesNotMatch(`${label} ${hint}`, /\b[ABC][12]\b/, `${locale}.${level} cites CEFR`);
+        assert.doesNotMatch(
+          `${label} ${hint}`,
+          /\b[ABC][12]\b/,
+          `${locale}.${level} cites CEFR`,
+        );
       }
     }
   });
@@ -310,15 +380,26 @@ describe("six English levels, each one a student can recognise themselves in", (
     // not knowing as a failure to declare.
     for (const locale of LOCALES) {
       const entry = LEVEL_COPY[locale].not_sure;
-      assert.ok(entry.hint.length >= 25, `${locale} not_sure has no description`);
-      assert.notEqual(entry.hint, "", "not_sure is offered with nothing said about it");
+      assert.ok(
+        entry.hint.length >= 25,
+        `${locale} not_sure has no description`,
+      );
+      assert.notEqual(
+        entry.hint,
+        "",
+        "not_sure is offered with nothing said about it",
+      );
     }
   });
 
   test("the six descriptions are six different sentences", () => {
     for (const locale of LOCALES) {
       const hints = ENGLISH_LEVELS.map((l) => LEVEL_COPY[locale][l].hint);
-      assert.equal(new Set(hints).size, hints.length, `${locale} repeats a level description`);
+      assert.equal(
+        new Set(hints).size,
+        hints.length,
+        `${locale} repeats a level description`,
+      );
     }
   });
 });
@@ -372,7 +453,10 @@ describe("Book a lesson leads to this page and says who was chosen", () => {
   });
 
   test("a mentor's href carries their slug, encoded", () => {
-    assert.equal(bookALessonHref("ulugbek-nishonov"), "/book-a-lesson?mentor=ulugbek-nishonov");
+    assert.equal(
+      bookALessonHref("ulugbek-nishonov"),
+      "/book-a-lesson?mentor=ulugbek-nishonov",
+    );
     assert.equal(bookALessonHref("a b&c"), "/book-a-lesson?mentor=a%20b%26c");
   });
 
@@ -383,11 +467,20 @@ describe("Book a lesson leads to this page and says who was chosen", () => {
 
   test("the teacher card's button points at this page, not at Telegram", () => {
     const src = teachers();
-    const link = /<(?:a|Link)\b[\s\S]*?bookALessonHref[\s\S]*?<\/(?:a|Link)>/.exec(src);
+    const link =
+      /<(?:a|Link)\b[\s\S]*?bookALessonHref[\s\S]*?<\/(?:a|Link)>/.exec(src);
     assert.ok(link, "the booking button no longer links to the signup page");
-    assert.match(link[0], /bookALessonHref\(teacher\.id\)/, "the chosen teacher is not carried");
+    assert.match(
+      link[0],
+      /bookALessonHref\(teacher\.id\)/,
+      "the chosen teacher is not carried",
+    );
     // CLAUDE.md rule 6.
-    assert.match(link[0], /min-h-11/, "the booking button lost its 44px touch target");
+    assert.match(
+      link[0],
+      /min-h-11/,
+      "the booking button lost its 44px touch target",
+    );
     assert.doesNotMatch(
       src,
       /buildTelegramLink\(teacherBookingMessage/,
@@ -401,7 +494,11 @@ describe("Book a lesson leads to this page and says who was chosen", () => {
     // slug is looked up in the published teacher list and dropped if it is not
     // there.
     const src = page();
-    assert.match(src, /getSiteContent\(\)/, "the page no longer reads the teacher list");
+    assert.match(
+      src,
+      /getSiteContent\(\)/,
+      "the page no longer reads the teacher list",
+    );
     assert.match(
       src,
       /teachers\.items\.find\(/,
@@ -418,14 +515,22 @@ describe("switching language does not wipe what has been typed", () => {
   const src = form();
 
   test("the locale is its own piece of state, beside the answers", () => {
-    assert.match(src, /useState<Locale>\(DEFAULT_LOCALE\)/, "the locale is not React state");
+    assert.match(
+      src,
+      /useState<Locale>\(DEFAULT_LOCALE\)/,
+      "the locale is not React state",
+    );
   });
 
   test("nothing on this page is keyed on the locale", () => {
     // A `key={locale}` anywhere above the fields would remount them on every
     // switch, which unmounts the inputs and throws away their values. This is
     // the single line that would silently undo the whole guarantee.
-    assert.doesNotMatch(src, /key=\{\s*locale\b/, "something remounts when the language changes");
+    assert.doesNotMatch(
+      src,
+      /key=\{\s*locale\b/,
+      "something remounts when the language changes",
+    );
   });
 
   test("every field is controlled by state that the switch never touches", () => {
@@ -462,16 +567,32 @@ describe("the form is honest about what is required", () => {
   test("Telegram is optional, and visibly so", () => {
     const field = /id="lesson-telegram"[\s\S]*?\/>/.exec(src);
     assert.ok(field, "the Telegram field has gone");
-    assert.doesNotMatch(field[0], /\brequired\b/, "Telegram has become mandatory");
-    assert.match(src, /telegramOptional/, "nothing on screen says Telegram is optional");
+    assert.doesNotMatch(
+      field[0],
+      /\brequired\b/,
+      "Telegram has become mandatory",
+    );
+    assert.match(
+      src,
+      /telegramOptional/,
+      "nothing on screen says Telegram is optional",
+    );
     for (const locale of LOCALES) {
       assert.ok(COPY[locale].telegramOptional.trim().length > 0);
     }
   });
 
   test("the six levels are rendered from the shared list, not typed in again", () => {
-    assert.match(src, /LEVEL_ORDER\.map\(/, "the levels are no longer read from one list");
-    assert.match(src, /LEVEL_COPY\[locale\]/, "the level descriptions are not localised");
+    assert.match(
+      src,
+      /LEVEL_ORDER\.map\(/,
+      "the levels are no longer read from one list",
+    );
+    assert.match(
+      src,
+      /LEVEL_COPY\[locale\]/,
+      "the level descriptions are not localised",
+    );
   });
 
   test("every control clears 44px", () => {
@@ -479,7 +600,10 @@ describe("the form is honest about what is required", () => {
     // phone. Counted rather than spot-checked: the three inputs, the six
     // level rows, the two language buttons and the submit button.
     const hits = src.match(/min-h-11/g) ?? [];
-    assert.ok(hits.length >= 6, `only ${hits.length} controls declare a 44px height`);
+    assert.ok(
+      hits.length >= 6,
+      `only ${hits.length} controls declare a 44px height`,
+    );
   });
 
   test("the press is answered before the network is", () => {
@@ -491,8 +615,15 @@ describe("the form is honest about what is required", () => {
     assert.ok(handler, "the submit handler has gone");
     const sending = handler[0].indexOf('setStatus("sending")');
     const awaited = handler[0].indexOf("await ");
-    assert.notEqual(sending, -1, "nothing on screen says the form is being sent");
-    assert.ok(sending < awaited, "the button waits for the server before it answers the press");
+    assert.notEqual(
+      sending,
+      -1,
+      "nothing on screen says the form is being sent",
+    );
+    assert.ok(
+      sending < awaited,
+      "the button waits for the server before it answers the press",
+    );
   });
 });
 
@@ -501,24 +632,42 @@ describe("nothing here pressures a teenager with a number nobody can check", () 
     // The competitor's page carries "91.1% o'quvchilar tanladi" and a discount
     // pill. CLAUDE.md: never hardcode student statistics in the UI.
     for (const [name, src] of [
-      ["the copy deck", stripComments(read("src/lib/lesson-signup-content.ts"))],
+      [
+        "the copy deck",
+        stripComments(read("src/lib/lesson-signup-content.ts")),
+      ],
       ["the form", form()],
       ["the page", page()],
     ] as const) {
       assert.doesNotMatch(src, /\d[\d.,]*\s*%/, `${name} prints a percentage`);
-      assert.doesNotMatch(src, /\b\d[\d\s.,]*\+?\s*(?:students|o'quvchi)/i, `${name} counts students`);
-      assert.doesNotMatch(src, /91\.1/, `${name} has copied the competitor's number`);
+      assert.doesNotMatch(
+        src,
+        /\b\d[\d\s.,]*\+?\s*(?:students|o'quvchi)/i,
+        `${name} counts students`,
+      );
+      assert.doesNotMatch(
+        src,
+        /91\.1/,
+        `${name} has copied the competitor's number`,
+      );
     }
   });
 
   test("the copy deck holds no raw hex colours, and neither does the screen", () => {
     // CLAUDE.md: design tokens, never raw hex in components.
     for (const [name, src] of [
-      ["the copy deck", stripComments(read("src/lib/lesson-signup-content.ts"))],
+      [
+        "the copy deck",
+        stripComments(read("src/lib/lesson-signup-content.ts")),
+      ],
       ["the form", form()],
       ["the page", page()],
     ] as const) {
-      assert.doesNotMatch(src, /#[0-9a-fA-F]{6}\b/, `${name} uses a raw hex colour`);
+      assert.doesNotMatch(
+        src,
+        /#[0-9a-fA-F]{6}\b/,
+        `${name} uses a raw hex colour`,
+      );
     }
   });
 });
@@ -535,7 +684,11 @@ describe("the page is wired up the way every other public page is", () => {
 
   test("the language the panel is in is announced to a screen reader", () => {
     // Half this page is Uzbek inside a document whose <html lang> is "en".
-    assert.match(form(), /lang=\{locale\}/, "the switched language is not exposed as lang=");
+    assert.match(
+      form(),
+      /lang=\{locale\}/,
+      "the switched language is not exposed as lang=",
+    );
   });
 
   test("the form is a client component and takes only the action from the server module", () => {
@@ -546,11 +699,18 @@ describe("the page is wired up the way every other public page is", () => {
     // not an ordinary value, so taking anything else out of that module would
     // ship it - and behind it sit the service-role Supabase key and Clerk's
     // server auth. The level list lives in the copy deck for this reason.
-    const imports = [...src.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s+from\s+"@\/lib\/lesson-signups"/g)];
+    const imports = [
+      ...src.matchAll(
+        /import\s+(type\s+)?\{([^}]*)\}\s+from\s+"@\/lib\/lesson-signups"/g,
+      ),
+    ];
     assert.ok(imports.length > 0, "the form no longer calls the signup action");
     for (const m of imports) {
       if (m[1]) continue; // import type { ... } is erased by the compiler
-      const names = m[2].split(",").map((s) => s.trim()).filter(Boolean);
+      const names = m[2]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       assert.deepEqual(
         names.filter((n) => !/^type\s/.test(n)),
         ["submitLessonSignup"],

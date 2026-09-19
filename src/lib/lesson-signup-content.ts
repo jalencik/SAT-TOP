@@ -268,12 +268,10 @@ export type LessonSignupCopy = {
   submit: string;
   submitting: string;
 
-  successTitle: string;
-  /** Fills {phone}. */
+  /** Two brand-coloured words, same shape and same reason as the headline. */
+  successTitle: readonly HeadlineSegment[];
+  /** Holds one {telegram}, which renders as a link to the admin account. */
   successBody: string;
-  /** Fills {mentor}. */
-  successMentor: string;
-  successTelegram: string;
 
   failureTitle: string;
   failureBody: string;
@@ -298,6 +296,14 @@ export type LessonSignupCopy = {
 // the headline carrying a yellow word, keeping the pill would have put three
 // yellows on one screen once the logo in the header is counted, and CLAUDE.md
 // caps it at two. Of the three the pill was the one that said nothing new.
+//
+// THE SUCCESS SCREEN SAYS ONE THING. It used to say three: the number read
+// back, which mentor would ring, and that Telegram came first. The owner cut it
+// to a single sentence and was asked directly whether to keep the read-back of
+// the number - a mistyped digit is the one failure a student can neither see
+// nor recover from - and chose the short version knowingly. So the sentence
+// that remains is the escape hatch, and the handle in it is a link rather than
+// something to copy out by hand on a phone.
 //
 // THE UZBEK IS WRITTEN, NOT TRANSLATED. It follows the voice already on
 // /sat-mavzulari and /sat-imtihon-sanalari - Latin script, the apostrophe
@@ -339,11 +345,15 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     submit: "Reserve my spot",
     submitting: "Sending…",
 
-    successTitle: "Your place is reserved.",
+    successTitle: [
+      { text: "Your " },
+      { text: "spot", tone: "blue" },
+      { text: " is " },
+      { text: "reserved", tone: "yellow" },
+      { text: "." },
+    ],
     successBody:
-      "A SAT TOP mentor will ring you on {phone} today. If nobody has reached you by this evening, write to us on Telegram and we will sort it out by hand.",
-    successMentor: "It will be {mentor}, the mentor you chose.",
-    successTelegram: "They will write to you on Telegram first.",
+      "If nobody has reached out to you within 72 hours, please contact us through {telegram} on Telegram.",
 
     failureTitle: "That did not send.",
     failureBody:
@@ -384,11 +394,14 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     submit: "Joyimni band qilaman",
     submitting: "Yuborilmoqda…",
 
-    successTitle: "Joyingiz band qilindi.",
+    successTitle: [
+      { text: "Joyingiz", tone: "blue" },
+      { text: " " },
+      { text: "band qilindi", tone: "yellow" },
+      { text: "." },
+    ],
     successBody:
-      "SAT TOP mentori bugun {phone} raqamiga qo'ng'iroq qiladi. Agar kechgacha hech kim bog'lanmasa, bizga Telegramda yozing — qo'lda hal qilamiz.",
-    successMentor: "Qo'ng'iroq qiluvchi — siz tanlagan mentor, {mentor}.",
-    successTelegram: "Avval Telegramda yozishadi.",
+      "Agar 72 soat ichida hech kim bog'lanmasa, bizga Telegramda {telegram} orqali yozing.",
 
     failureTitle: "Yuborilmadi.",
     failureBody:

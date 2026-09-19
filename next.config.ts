@@ -222,6 +222,38 @@ const nextConfig: NextConfig = {
   // agreeing is better than moving the definition and finding out later that
   // one path was missed.
   //
+  // A SHORT PATH THE OWNER CAN SAY OUT LOUD, asked for directly: "is it
+  // possible to have use a custom link you know, like sattop.uz/forms".
+  //
+  // AN ALIAS, NOT A MOVE, which is what he picked when asked. /book-a-lesson
+  // stays the page and stays the canonical URL - it went live on production
+  // today and is the address Google was given - and /forms is a second door
+  // into it, for an Instagram bio or for reading out over the phone. Nothing
+  // has to be re-indexed and no existing link breaks.
+  //
+  // HERE AND NOT IN netlify.toml on purpose. A Netlify rule would not exist on
+  // localhost, so the short link would work in production and 404 for anyone
+  // testing it - the kind of split that gets discovered by the owner rather
+  // than by a test. next.config redirects apply everywhere the app runs.
+  //
+  // 307 RATHER THAN 308. A permanent redirect is cached by the browser more or
+  // less forever, so if /forms ever needs to become a page of its own - a list
+  // of forms, say - anybody who followed it once would keep landing on
+  // /book-a-lesson with no way to clear it. The alias is a convenience, and a
+  // convenience should stay reversible.
+  //
+  // Query strings carry over on their own, so /forms?mentor=<slug> still
+  // reaches the right mentor.
+  async redirects() {
+    return [
+      {
+        source: "/forms",
+        destination: "/book-a-lesson",
+        permanent: false,
+      },
+    ];
+  },
+
   async headers() {
     return [
       {

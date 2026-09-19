@@ -1711,6 +1711,84 @@ html {
   color-scheme: dark;
 }
 
+/* A FILLED FIELD MUST STILL BE OUR FIELD.
+
+   The owner hit this on /book-a-lesson: let the browser fill the name and the
+   phone number and both boxes go near-white with dark ink, on a page that is
+   otherwise dark. His screenshot shows the panel around them still dark, so
+   this is the fields alone and not the light theme.
+
+   Chrome repaints an autofilled control from its own stylesheet, and those
+   declarations carry !important:
+
+     background-color: -internal-light-dark(rgb(232,240,254), rgba(70,90,126,.4)) !important;
+     color: -internal-light-dark(black, white) !important;
+
+   A user-agent !important beats every author declaration - bg-canvas, an
+   author !important, even an inline style - so the field's colour cannot be
+   set by asking nicely.
+
+   THE COLOUR-SCHEME DECLARATION ABOVE DOES NOT COVER THIS, and the two
+   problems only look alike. `color-scheme: dark` is declared and it genuinely
+   reaches these inputs - computed colorScheme is "dark" on both, measured in
+   the browser. It is what decides which half of that -internal-light-dark()
+   pair is used, so in principle a dark document should get the slate half.
+   Something in the owner's browser filled these fields without honouring it,
+   which is all we can say honestly: it may be a Chromium build whose autofill
+   ignores the hint, or a password manager filling the field itself. Either way
+   the appearance has to be asserted rather than negotiated.
+
+   WHAT WORKS, AND WHY IT WORKS WHOEVER SET THE BACKGROUND. An inset box-shadow
+   paints ON TOP of the element's background, so it covers that background no
+   matter what set it or with what priority - a UA !important or an extension's
+   inline style alike - and nothing here sets box-shadow on a form control to
+   compete with. It is clipped to the padding box, so the 2px radius and the
+   border-input-border edge survive. -webkit-text-fill-color is needed for the
+   same reason on the ink: it takes precedence over `color` when text is
+   painted, so the seized `color` never shows.
+
+   THE TWO SELECTORS ARE IN SEPARATE RULES ON PURPOSE. :-webkit-autofill is the
+   prefixed form every Chromium and Safari knows; :autofill is the standards
+   name. A browser that does not recognise ONE selector in a list drops the
+   WHOLE rule, so writing them together would silently disable the fix in
+   whichever engine lacks one - a failure indistinguishable from never having
+   written it.
+
+   THE FALLBACK IS INSIDE var(), NOT A CUSTOM PROPERTY ON :root. That matters
+   and it was wrong in the first draft of this block. A custom property is
+   substituted where it is DECLARED, so `--autofill-surface: var(--color-canvas)`
+   on :root would freeze to the root theme's canvas and then inherit that frozen
+   value into the [data-theme="dark"] subtrees above - while
+   -webkit-text-fill-color, resolved on the element, followed the subtree. On a
+   light page that pairs a light box with light ink and the text disappears.
+   Written as a fallback, both halves resolve on the element and the pair can
+   never disagree. A control that sits on a surface rather than the canvas sets
+   --autofill-surface on itself; every form control in the app is on the canvas
+   today, so nothing has to.
+
+   Unlayered, for the reason given at line 521: Tailwind's bg-canvas is in
+   @layer utilities and unlayered CSS beats it with no !important needed. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-box-shadow: inset 0 0 0 1000px var(--autofill-surface, var(--color-canvas));
+  box-shadow: inset 0 0 0 1000px var(--autofill-surface, var(--color-canvas));
+  -webkit-text-fill-color: var(--color-text);
+  caret-color: var(--color-text);
+}
+
+input:autofill,
+textarea:autofill,
+select:autofill {
+  box-shadow: inset 0 0 0 1000px var(--autofill-surface, var(--color-canvas));
+  -webkit-text-fill-color: var(--color-text);
+  caret-color: var(--color-text);
+}
+
+
 /* scrollbar-color is an INHERITED property, so setting it at the root reaches
    every scroller in the app - the sidebar, the More sheet, the question pane -
    without each one having to opt in. Firefox and Chromium 121+ use this. */
