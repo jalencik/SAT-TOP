@@ -14,9 +14,12 @@ import { useDialog } from "@/components/app/useDialog";
 import type { PastPaperSubject } from "@/lib/past-paper-subject";
 import { parseRationale } from "@/lib/rationale-parse";
 import {
+  EXPLANATION_CLOSE_LABEL,
+  EXPLANATION_REOPEN_LABEL,
   SAT_TOP_BADGE_LABEL,
   SAT_TOP_BADGE_NOTE,
   SAT_TOP_LESSON_HEADING,
+  SAT_TOP_OPEN_LABEL,
   SOURCE_PAPER_HEADING,
   type SatTopExplanation,
 } from "@/lib/paper-explanations";
@@ -1230,99 +1233,189 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
     [question.rationaleHtml, question.correctAnswer, question.choices, question.stemHtml]
   );
 
+  // TWO DOORS, AND BOTH OF THEM ARE THE OWNER'S.
+  //
+  // `explanationOpen` is the whole panel. It starts open because checking a
+  // question has always opened the source paper's explanation and nothing here
+  // changes that; the button at the very bottom is what closes it again, "so
+  // the student can go to the next question solve it and analyze it".
+  //
+  // `satTopOpen` is SAT TOP's half alone, and it starts CLOSED - the first of
+  // the two requests. Closing the panel clears it too, so a card always
+  // re-opens on the source paper's words rather than halfway down a second
+  // voice with the badge that names it scrolled off the top.
+  //
+  // BOTH ARE LOCAL, AND DELIBERATELY SO. This is which parts of a card a
+  // student is looking at right now, not an answer: nothing here goes to the
+  // server (CLAUDE.md rule 5 is about answers, and none of this is one), and
+  // the state cannot outlive the card because <article key={q.id}> gives every
+  // question its own instance.
+  const [explanationOpen, setExplanationOpen] = useState(true);
+  const [satTopOpen, setSatTopOpen] = useState(false);
+
+  // A math section is ONE group of up to 58 cards mounted at once, so the id
+  // has to name the question rather than a counter.
+  const satTopPanelId = `sat-top-explanation-${question.id}`;
+
+  // ONE PRESS, BOTH HALVES. "it basically closes all of the explanation" - so
+  // this is one function rather than two setters at the call site, because two
+  // setters at the call site is how one of them gets forgotten.
+  const toggleExplanation = useCallback(() => {
+    setSatTopOpen(false);
+    setExplanationOpen((wasOpen) => !wasOpen);
+  }, []);
+
   return (
     <div className="mt-5 border-t border-divider pt-4">
-      <p className="font-heading text-sm text-text">Correct answer: {question.correctAnswer}</p>
-
-      {/* WHOSE WORDS THESE ARE, SAID BEFORE THEY ARE READ.
-          This block used to carry no attribution at all, and one line inside
-          it called the text official. It is not: these explanations were
-          transcribed from the source paper PDF, whose own authors describe
-          themselves - src/app/app/past-papers/page.tsx records the phrase -
-          as "an elite of Sat teachers from the whole world". Heading it
-          honestly is what makes the SAT TOP block below readable as a
-          different voice rather than more of the same one. */}
-      <p className="mt-3 text-xs font-medium tracking-wide text-text-3 uppercase">
-        {SOURCE_PAPER_HEADING}
-      </p>
-
-      {parsed.parsed ? (
+      {explanationOpen ? (
         <>
-          {parsed.steps.length > 0 && (
-            <ol className="mt-3 flex flex-col gap-3">
-              {parsed.steps.map((step) => (
-                <li key={step.number} className="flex gap-3">
-                  <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[2px] bg-divider font-heading text-[11px] text-text">
-                    {step.number}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-text">{step.title}</p>
-                    <div
-                      className="prose-question mt-1 text-sm text-text-2"
-                      dangerouslySetInnerHTML={{ __html: step.bodyHtml }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
+          <p className="font-heading text-sm text-text">Correct answer: {question.correctAnswer}</p>
 
-          {parsed.choices.length > 0 && (
-            <div className="mt-4 flex flex-col gap-2">
-              <p className="text-xs font-medium tracking-wide text-text-3 uppercase">
-                Every option
-              </p>
-              {parsed.choices.map((choice) => (
-                <div
-                  key={choice.label}
-                  className={`rounded-[2px] border p-3 ${
-                    choice.isCorrect ? "border-green/40 bg-green/10" : "border-divider"
-                  }`}
-                >
-                  <p className="flex items-center gap-2 text-sm font-medium text-text">
-                    <span
-                      className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[11px] ${
-                        choice.isCorrect ? "bg-green text-canvas" : "bg-divider text-text-2"
+          {/* WHOSE WORDS THESE ARE, SAID BEFORE THEY ARE READ.
+              This block used to carry no attribution at all, and one line inside
+              it called the text official. It is not: these explanations were
+              transcribed from the source paper PDF, whose own authors describe
+              themselves - src/app/app/past-papers/page.tsx records the phrase -
+              as "an elite of Sat teachers from the whole world". Heading it
+              honestly is what makes the SAT TOP block below readable as a
+              different voice rather than more of the same one. */}
+          <p className="mt-3 text-xs font-medium tracking-wide text-text-3 uppercase">
+            {SOURCE_PAPER_HEADING}
+          </p>
+
+          {parsed.parsed ? (
+            <>
+              {parsed.steps.length > 0 && (
+                <ol className="mt-3 flex flex-col gap-3">
+                  {parsed.steps.map((step) => (
+                    <li key={step.number} className="flex gap-3">
+                      <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[2px] bg-divider font-heading text-[11px] text-text">
+                        {step.number}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-text">{step.title}</p>
+                        <div
+                          className="prose-question mt-1 text-sm text-text-2"
+                          dangerouslySetInnerHTML={{ __html: step.bodyHtml }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+
+              {parsed.choices.length > 0 && (
+                <div className="mt-4 flex flex-col gap-2">
+                  <p className="text-xs font-medium tracking-wide text-text-3 uppercase">
+                    Every option
+                  </p>
+                  {parsed.choices.map((choice) => (
+                    <div
+                      key={choice.label}
+                      className={`rounded-[2px] border p-3 ${
+                        choice.isCorrect ? "border-green/40 bg-green/10" : "border-divider"
                       }`}
                     >
-                      {choice.label}
-                    </span>
-                    {choice.isCorrect ? "Correct" : "Incorrect"}
-                  </p>
-                  {choice.reasonHtml ? (
-                    <div
-                      className="prose-question mt-1.5 text-sm text-text-2"
-                      dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
-                    />
-                  ) : (
-                    // The source paper never singled this option out. Saying so
-                    // is the only honest thing here - inventing a reason would
-                    // be the app telling a student something nobody wrote. If
-                    // SAT TOP has written one, it appears in its own badged
-                    // block below, never inside this card.
-                    <p className="mt-1.5 text-sm text-text-3">
-                      The source paper’s explanation does not discuss this option separately.
-                    </p>
-                  )}
+                      <p className="flex items-center gap-2 text-sm font-medium text-text">
+                        <span
+                          className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[11px] ${
+                            choice.isCorrect ? "bg-green text-canvas" : "bg-divider text-text-2"
+                          }`}
+                        >
+                          {choice.label}
+                        </span>
+                        {choice.isCorrect ? "Correct" : "Incorrect"}
+                      </p>
+                      {choice.reasonHtml ? (
+                        <div
+                          className="prose-question mt-1.5 text-sm text-text-2"
+                          dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
+                        />
+                      ) : (
+                        // The source paper never singled this option out. Saying so
+                        // is the only honest thing here - inventing a reason would
+                        // be the app telling a student something nobody wrote. If
+                        // SAT TOP has written one, it appears in its own badged
+                        // block below, never inside this card.
+                        <p className="mt-1.5 text-sm text-text-3">
+                          The source paper’s explanation does not discuss this option separately.
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </>
+          ) : (
+            <div
+              className="prose-question mt-2 text-sm text-text-2"
+              dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
+            />
           )}
-        </>
-      ) : (
-        <div
-          className="prose-question mt-2 text-sm text-text-2"
-          dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
-        />
-      )}
 
-      {/* ADDED TO THE ABOVE, NEVER INSTEAD OF IT.
-          Everything the source paper wrote has already been drawn by the
-          time this line is reached, and nothing below can reach back up and
-          change it: the block takes a SatTopExplanation and has no way to
-          name question.rationaleHtml at all. That is the owner's rule
-          expressed as a type rather than as a promise. */}
-      {question.satTop ? <SatTopExplanationBlock explanation={question.satTop} /> : null}
+          {/* ADDED TO THE ABOVE, NEVER INSTEAD OF IT - AND NOW ONLY WHEN ASKED.
+              Everything the source paper wrote has already been drawn by the time
+              this line is reached, and nothing below can reach back up and change
+              it: the block takes a SatTopExplanation and has no way to name
+              question.rationaleHtml at all. That is the owner's rule expressed as
+              a type rather than as a promise.
+
+              IT NO LONGER OPENS BY ITSELF, and that is the owner's own correction:
+              a student who checked an answer to see whether they got it right was
+              handed two explanations in two different voices and had to scroll
+              past both to reach the next question. So the block sits behind a
+              press, under a label he dictated (SAT_TOP_OPEN_LABEL).
+
+              THE ROW GUARD IS STILL THE OUTER ONE. No stored row, no button, no
+              box, no gap - which is most of the bank today. A disabled or empty
+              trigger would be the screen promising something that does not exist.
+
+              aria-expanded and aria-controls, because a disclosure whose state
+              only a sighted student can tell is half a disclosure. */}
+          {question.satTop ? (
+            <div className="mt-5">
+              <button
+                type="button"
+                onClick={() => setSatTopOpen((wasOpen) => !wasOpen)}
+                aria-expanded={satTopOpen}
+                aria-controls={satTopPanelId}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[2px] border border-blue/40 bg-blue/5 px-4 py-2 text-left text-sm font-medium text-text hover:border-blue/70"
+              >
+                {SAT_TOP_OPEN_LABEL}
+                <span aria-hidden className="shrink-0 text-xs font-medium text-text-2">
+                  {satTopOpen ? "Hide" : "Show"}
+                </span>
+              </button>
+              {satTopOpen ? (
+                <div id={satTopPanelId}>
+                  <SatTopExplanationBlock explanation={question.satTop} />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {/* THE WAY OUT, AT THE END, WHERE A STUDENT ACTUALLY FINISHES READING.
+          The owner asked for it there in as many words, and it is the whole
+          reason this is not a second control in the header: a student who has
+          just read six hundred words on a 375px phone is at the BOTTOM of
+          them, and a control only at the top is a control you scroll back up
+          to reach.
+
+          IT IS THE SAME BUTTON BOTH WAYS. Outside the guard it controls, so
+          the press that closes the panel leaves the focus ring exactly where
+          it was instead of dropping a keyboard user back at the top of the
+          page - and so a mis-tap cannot cost a student the only explanation of
+          a question they just got wrong. The correct answer lives inside this
+          panel too. */}
+      <button
+        type="button"
+        onClick={toggleExplanation}
+        className="mt-5 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:border-input-border hover:text-text"
+      >
+        {explanationOpen ? EXPLANATION_CLOSE_LABEL : EXPLANATION_REOPEN_LABEL}
+      </button>
     </div>
   );
 }

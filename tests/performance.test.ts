@@ -208,3 +208,177 @@ describe("one accuracy scale, drawn two ways", () => {
     assert.doesNotMatch(code, /`(text|bg)-\$\{/, "an interpolated class name never reaches the CSS");
   });
 });
+
+// ---------------------------------------------------------------------------
+// PAST PAPERS BELONG ON THIS SCREEN TOO.
+//
+// The owner: "past papers also should be went into performance section as well
+// you know so that they should be able to see their performance in past papers
+// as well". A student who has worked six Reading passages from the printed
+// papers saw nothing here at all, because this page only ever read
+// practice_checkpoints.
+//
+// The past-paper bank measured against the live database on 2026-09-19: 42
+// sections (3 Math, 23 Reading, 16 Writing) holding 571 questions, and 95
+// answered rows across 14 students. is_correct is written the instant an
+// answer is given and is non-null on every one of those 95 rows, so "how many
+// right" is a counted fact here and not a proxy for one.
+//
+// The rules below are the ones that would cost a student something if they
+// broke: another student's rows reaching this page, a second way of adding the
+// same numbers up so this screen and the Past Papers catalogue disagree, the
+// whole attempts table being shipped to be counted in JavaScript on the page
+// that was just moved OFF that pattern, a number nobody counted, and a paper
+// result dressed up as a digital SAT score.
+
+const readLf = (p: string) => read(p).replace(/\r\n/g, "\n");
+
+// Anchored on the DECLARATION, and terminated by a closing brace alone in
+// column 1 - the helper tests/student-route-reads.test.ts already uses.
+function fnBody(src: string, decl: string): string {
+  const start = src.indexOf(decl);
+  assert.notEqual(start, -1, `${decl} is not in this file any more`);
+  const rest = src.slice(start);
+  const end = rest.search(/\n\}(?:\n|$)/);
+  assert.notEqual(end, -1, `${decl} has no closing brace in column 1`);
+  return rest.slice(0, end);
+}
+
+// SQL comments open with "--", so they need their own stripper: every rule
+// below is quoted and explained in the migration it is asserted against, and
+// matching that prose instead of the code would prove nothing.
+const migrationSql = readdirSync(migrations)
+  .map((f) => readFileSync(path.join(migrations, f), "utf8").replace(/\r\n/g, "\n"))
+  .join("\n")
+  .replace(/^\s*--.*$/gm, "");
+
+describe("the Performance screen counts a student's past-paper work", () => {
+  const page = stripComments(readLf("src/app/app/performance/page.tsx"));
+  const lib = stripComments(readLf("src/lib/past-papers.ts"));
+  const aggregate = () => fnBody(lib, "export async function getMyPastPaperPerformance");
+
+  test("the page reads a past-paper aggregate", () => {
+    assert.match(page, /getMyPastPaperPerformance/);
+    assert.match(page, /from "@\/lib\/past-papers"/);
+  });
+
+  test("it is read beside the checkpoints, not in a second wave after them", () => {
+    // This page is one server round trip today. Awaiting a second read after
+    // the first turns a phone on Uzbek mobile data into two serial waits for
+    // one screen, and these two depend on nothing of each other's.
+    assert.match(page, /Promise\.all\(\[[\s\S]{0,200}getMyPastPaperPerformance/);
+  });
+
+  test("the read is scoped to the signed-in student, and takes no id it could be handed", () => {
+    // CLAUDE.md non-negotiable #3. The id comes from Clerk inside the
+    // function; there is no argument a caller could substitute.
+    assert.match(lib, /export async function getMyPastPaperPerformance\(\):/);
+    const fn = aggregate();
+    assert.match(fn, /const userId = await getCurrentUserId\(\);/);
+    assert.match(fn, /p_user_id: userId/);
+  });
+
+  test("and the SQL filters by that same id", () => {
+    assert.match(migrationSql, /create or replace function public\.past_paper_performance/i);
+    assert.match(migrationSql, /where a\.user_id = p_user_id/i);
+  });
+
+  test("no rows are pulled to be counted in JavaScript", () => {
+    // The audit of 2026-09-10 found the home screen reading a student's whole
+    // history to print ten scalars, and dashboard_stats fixed it. Adding a
+    // paged read of past_paper_attempts to the Performance page would put the
+    // same pattern straight back on the next-heaviest screen.
+    const fn = aggregate();
+    assert.match(fn, /\.rpc\(\s*"past_paper_performance"/);
+    assert.doesNotMatch(fn, /fetchAllRows/, "the aggregate is pulling rows again");
+    assert.doesNotMatch(
+      fn,
+      /\.from\("past_paper_attempts"\)/,
+      "the aggregate is reading the attempts table directly"
+    );
+  });
+
+  test("the aggregate cannot be called from a student's browser", () => {
+    assert.ok(
+      migrationSql.includes(
+        "revoke all on function public.past_paper_performance(text) from public, anon, authenticated;"
+      ),
+      "past_paper_performance is not revoked from anon/authenticated"
+    );
+    assert.ok(
+      migrationSql.includes(
+        "grant execute on function public.past_paper_performance(text) to service_role;"
+      ),
+      "past_paper_performance is not granted to service_role"
+    );
+  });
+
+  test("a right answer is counted by the same rule the Past Papers catalogue uses", () => {
+    // Two screens adding the same rows up two different ways is worse than one
+    // screen showing nothing: a student who reads 12 of 31 on one page and 13
+    // of 31 on the other cannot tell which is lying. The catalogue's rule -
+    // one attempt row is one answered question, is_correct true is a right one
+    // - lives in readMyPastPaperResults, in this same file.
+    assert.match(lib, /if \(row\.is_correct === true\) acc\.correct \+= 1;/);
+    assert.match(migrationSql, /filter \(where a\.is_correct is true\)/i);
+    // Neither side treats "answered but never checked" as unanswered: 62 of
+    // the 95 live rows have checked_at null, and every one of them is an
+    // answer a student gave.
+    const sqlFn = migrationSql.slice(
+      migrationSql.indexOf("create or replace function public.past_paper_performance")
+    );
+    assert.doesNotMatch(sqlFn.slice(0, 2500), /checked_at/i);
+  });
+
+  test("a student who has done none of it is told where to start", () => {
+    assert.match(page, /No past-paper answers yet/);
+    assert.match(page, /href="\/app\/past-papers"/);
+    // CLAUDE.md non-negotiable #6.
+    assert.match(page, /href="\/app\/past-papers"[\s\S]{0,200}min-h-11/);
+  });
+
+  test("the block renders whatever the checkpoint history says", () => {
+    // A student who has only ever worked past papers has no checkpoints at
+    // all, and used to land on "No checkpoints yet" with their real
+    // past-paper work nowhere on the screen.
+    const render = page.slice(page.indexOf("export default async function PerformancePage"));
+    const emptyArm = render.indexOf("checkpoints.length === 0 ?");
+    const block = render.indexOf("<PastPaperPerformance");
+    const historyGuard = render.indexOf("checkpoints.length > 0 &&");
+    assert.ok(emptyArm > -1 && block > -1 && historyGuard > -1, "the page no longer has the shape this pins");
+    assert.ok(
+      emptyArm < block && block < historyGuard,
+      "the past-paper block must sit outside the checkpoint branch, above the history list"
+    );
+  });
+
+  test("nothing on it is a hardcoded statistic", () => {
+    // CLAUDE.md: never hardcode student statistics. The bank's own sizes are
+    // counted in SQL too - 571 questions across 42 sections today, and both
+    // move with the next import.
+    const block = fnBody(page, "function PastPaperPerformance(");
+    assert.doesNotMatch(block, /\b(571|240|174|157|95)\b/, "a measured count is written into the page");
+    assert.doesNotMatch(block, /\{\s*\d[\d,]*\s*\}/, "a bare number is rendered instead of a counted one");
+    assert.match(block, /data\.answered/);
+    assert.match(block, /data\.bankQuestions/);
+  });
+
+  test("a paper result is never dressed up as a digital SAT score", () => {
+    // These are 2017-2020 printed papers. Nothing in this codebase equates a
+    // paper raw score with a digital scaled score, and this screen must not be
+    // the first place that quietly does.
+    const block = fnBody(page, "function PastPaperPerformance(");
+    assert.doesNotMatch(block, /\b1600\b|\b1,600\b|scaledScore|toSatScore/);
+    assert.match(block, /not a digital SAT score/);
+  });
+
+  test("an unapplied migration hides the block instead of breaking the page", () => {
+    // The migration is handed to the owner rather than applied, so the code
+    // reaches production first. past-papers.ts already does exactly this for
+    // reading_passage_types: warn with the migration to run, and hide the one
+    // thing that needs it rather than take the whole screen down.
+    const fn = aggregate();
+    assert.match(fn, /PGRST202/);
+    assert.match(fn, /return null;/);
+  });
+});

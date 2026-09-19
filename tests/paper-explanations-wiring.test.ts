@@ -349,25 +349,53 @@ describe("a question with no SAT TOP row renders exactly as it always did", () =
   });
 
   test("the renderer draws NOTHING at all when there is no row", () => {
-    // The proof that absent looks exactly as it did: inside PaperExplanation,
+    // The proof that absent still costs nothing: inside PaperExplanation,
     // `satTop` is named in exactly one expression, that expression is a ternary
-    // whose empty branch is `null`, and it is the last thing in the component -
-    // so a question without a row produces the identical element tree it
-    // produced before this layer existed. No box, no placeholder, no heading,
+    // whose empty branch is `null`, and EVERYTHING it can draw is inside it -
+    // the block and, now, the button that opens the block. A question with no
+    // row gets no box, no placeholder, no heading, no disabled trigger and
     // nothing to shift the layout.
+    //
+    // WHY THIS TEST CHANGED SHAPE. The guarded expression used to be the last
+    // thing in the component and this asserted that nothing at all followed
+    // it. The owner then asked for a control "at the end of the explanation"
+    // that closes the whole thing, so exactly one element follows it now - and
+    // that it is that one and nothing else is what is pinned here.
+    // tests/paper-explanation-disclosure.test.ts covers the two doors.
     const official = functionBody(view, "function PaperExplanation(");
-    assert.match(
-      official,
-      /\{question\.satTop \? <SatTopExplanationBlock explanation=\{question\.satTop\} \/> : null\}/,
-      "the SAT TOP block is no longer a single guarded expression"
-    );
+    const guardAt = official.indexOf("{question.satTop ? (");
+    assert.notEqual(guardAt, -1, "the SAT TOP block is no longer a single guarded expression");
     assert.equal(count(official, "question.satTop"), 2, "satTop is named somewhere else in the official block");
-    const endsAt = official.indexOf(": null}", official.indexOf("{question.satTop ?"));
-    assert.notEqual(endsAt, -1, "the SAT TOP block's empty branch is no longer null");
-    assert.doesNotMatch(
-      official.slice(endsAt + ": null}".length),
-      /<[A-Za-z]/,
-      "something is drawn after the SAT TOP block, so absent is no longer the old ending"
+
+    // The guard's own end, by balancing braces from its own `{` - the trigger
+    // it now wraps carries ternaries of its own, so the first `) : null}` after
+    // it belongs to one of those rather than to the guard.
+    let depth = 0;
+    let closeAt = -1;
+    for (let i = guardAt; i < official.length; i++) {
+      if (official[i] === "{") depth += 1;
+      else if (official[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          closeAt = i + 1;
+          break;
+        }
+      }
+    }
+    assert.notEqual(closeAt, -1, "the SAT TOP guard never closes");
+    const guarded = official.slice(guardAt, closeAt);
+    assert.ok(guarded.endsWith(") : null}"), "the SAT TOP guard's empty branch is no longer null");
+    assert.ok(guarded.includes("SAT_TOP_OPEN_LABEL"), "the button that opens the block is drawn outside the row guard");
+
+    const after = official.slice(closeAt);
+    assert.deepEqual(
+      [...after.matchAll(/<([A-Za-z]+)/g)].map((m) => m[1]),
+      ["button"],
+      "something other than the way out is drawn after the SAT TOP block"
+    );
+    assert.ok(
+      after.includes("EXPLANATION_CLOSE_LABEL"),
+      "the one element after the SAT TOP block is not the control that closes the explanation"
     );
   });
 

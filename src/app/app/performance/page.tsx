@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { getUserCheckpoints, type CheckpointRow, type DomainBreakdown } from "@/lib/performance";
+import {
+  getMyPastPaperPerformance,
+  PAST_PAPER_SUBJECT_LABEL,
+  // Aliased because the component that draws it below wants the plain name.
+  type PastPaperPerformance as PastPaperPerformanceData,
+} from "@/lib/past-papers";
 import { percentColor, percentBar } from "@/lib/practice";
 import type { Section } from "@/lib/practice";
 import { BackLink } from "@/components/app/BackLink";
@@ -109,6 +115,103 @@ function DomainBar({ domain, correct, total }: { domain: string; correct: number
   );
 }
 
+// PAST PAPERS, ON THE SAME SCREEN AS EVERYTHING ELSE A STUDENT HAS DONE.
+//
+// The owner: "past papers also should be went into performance section as well
+// you know so that they should be able to see their performance in past papers
+// as well".
+//
+// WHAT IT SHOWS AND WHY. A student wants three things from this block: how much
+// of the printed bank they have worked, how they are doing, and which subject
+// is weakest. So it is the same DomainBar the rest of this page uses, one bar
+// per subject, weakest first (sortedDomainEntries) - because that is the row
+// they should act on - over a single line of coverage. Every number is counted
+// by past_paper_performance; none is written into this file.
+//
+// SUBJECT, NOT SECTION. The paper SAT's English half is two separate tests -
+// Reading (65 min / 52 q) and Writing and Language (35 min / 44 q) - printed,
+// timed and keyed apart, which is why past_paper_sections carries its own
+// subject column. Folding them into one "English" bar would hide exactly the
+// weakness a student came here to find.
+//
+// AND IT IS NOT AN SAT SCORE. These are 2017-2020 printed papers; nothing in
+// this codebase converts a paper raw score to a digital scaled one, and this
+// screen must not be the first place that quietly implies it does.
+function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null }) {
+  // The aggregate could not be read - see getMyPastPaperPerformance, which has
+  // already said which migration is missing. The practice half of this screen
+  // does not depend on it, so it renders without this block rather than not at
+  // all.
+  if (!data) return null;
+
+  if (data.answered === 0) {
+    return (
+      <div
+        className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4"
+        style={{ animationDelay: "90ms" }}
+      >
+        <p className="text-sm font-medium text-text">Past Papers</p>
+        <p className="mt-1 max-w-sm text-sm text-text-2">
+          No past-paper answers yet. Open any section in Past Papers - every answer is marked the
+          moment you give it, and your score by subject shows up here.
+        </p>
+        {/* A bordered link, not a second filled button. A student seeing this
+            card has usually just been handed the Question Bank one above it,
+            and two filled blue buttons stacked on a 375px phone read as a
+            choice they have to make before they can do anything. */}
+        <Link
+          href="/app/past-papers"
+          className="mt-3 inline-flex min-h-11 items-center rounded-[2px] border border-divider px-5 text-sm text-text transition-colors hover:border-blue"
+        >
+          Go to Past Papers
+        </Link>
+      </div>
+    );
+  }
+
+  // Keyed by the label a student reads, so the existing bar renderer and its
+  // weakest-first sort work unchanged. A subject with nothing answered is left
+  // out rather than drawn as an empty 0/0 bar - the coverage line below says
+  // what is left.
+  const breakdown: DomainBreakdown = {};
+  for (const subject of data.subjects) {
+    if (subject.answered === 0) continue;
+    breakdown[PAST_PAPER_SUBJECT_LABEL[subject.subject]] = {
+      correct: subject.correct,
+      total: subject.answered,
+    };
+  }
+  const percent = accuracyOf(data.correct, data.answered);
+
+  return (
+    <div
+      className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4"
+      style={{ animationDelay: "90ms" }}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-medium text-text">Past Papers, by subject</p>
+        <span className={`font-heading text-lg ${percentColor(percent)}`}>
+          {data.correct}/{data.answered}
+          <span className="ml-1.5 text-xs font-normal text-text-3">{percent}%</span>
+        </span>
+      </div>
+      <div className="mt-3 flex flex-col gap-2">
+        {sortedDomainEntries(breakdown).map(([subject, stat]) => (
+          <DomainBar key={subject} domain={subject} correct={stat.correct} total={stat.total} />
+        ))}
+      </div>
+      <p className="mt-3 border-t border-divider pt-3 text-xs text-text-3">
+        {data.answered.toLocaleString("en-US")} of {data.bankQuestions.toLocaleString("en-US")}{" "}
+        questions answered, in {data.sectionsWorked} of {data.bankSections} sections. Printed
+        2017-2020 papers, counted on their own - not a digital SAT score.
+      </p>
+      {data.lastAnsweredAt && (
+        <p className="mt-1 text-xs text-text-3">Last answered {formatWhen(data.lastAnsweredAt)}</p>
+      )}
+    </div>
+  );
+}
+
 function StatCard({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-[2px] border border-divider bg-surface p-4">
@@ -120,7 +223,15 @@ function StatCard({ label, value, hint }: { label: string; value: string; hint: 
 }
 
 export default async function PerformancePage() {
-  const checkpoints = await getUserCheckpoints();
+  // TWO READS, ONE WAVE. Neither depends on anything the other returns and
+  // neither writes, so awaiting them in turn would only cost this screen a
+  // second serial round trip on a phone. The past-paper half is a single
+  // aggregate - see getMyPastPaperPerformance - so the whole block is one
+  // call however much a student has answered.
+  const [checkpoints, pastPapers] = await Promise.all([
+    getUserCheckpoints(),
+    getMyPastPaperPerformance(),
+  ]);
 
   const totalAnswered = checkpoints.reduce((sum, c) => sum + c.questionsAnswered, 0);
   const totalCorrect = checkpoints.reduce((sum, c) => sum + c.correctCount, 0);
@@ -235,40 +346,50 @@ export default async function PerformancePage() {
               </div>
             </div>
           )}
-
-          <div className="mt-8">
-            <p className="mb-3 text-sm font-medium text-text-2">Checkpoint history</p>
-            <div className="flex flex-col gap-3">
-              {checkpoints.map((cp) => {
-                const percent = accuracyOf(cp.correctCount, cp.questionsAnswered);
-                const domainEntries = sortedDomainEntries(cp.domainBreakdown);
-                return (
-                  <div key={cp.id} className="animate-rise rounded-[2px] border border-divider bg-surface p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-[2px] border border-divider px-2 py-0.5 text-[11px] text-text-2">
-                          {SECTION_LABEL[cp.section]}
-                        </span>
-                        <span className="text-xs text-text-3">{formatWhen(cp.createdAt)}</span>
-                      </div>
-                      <span className={`font-heading text-lg ${percentColor(percent)}`}>
-                        {cp.correctCount}/{cp.questionsAnswered}
-                        <span className="ml-1.5 text-xs font-normal text-text-3">{percent}%</span>
-                      </span>
-                    </div>
-                    {domainEntries.length > 0 && (
-                      <div className="mt-3 flex flex-col gap-1.5 border-t border-divider pt-3">
-                        {domainEntries.map(([domain, stat]) => (
-                          <DomainBar key={domain} domain={domain} correct={stat.correct} total={stat.total} />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </>
+      )}
+
+      {/* OUTSIDE THE CHECKPOINT BRANCH, DELIBERATELY. A student who has only
+          ever worked printed papers has no checkpoints at all, and used to
+          land on "No checkpoints yet" with every past-paper question they had
+          answered nowhere on the screen. It sits above the history list rather
+          than below it because that list is one card per finished session and
+          is arbitrarily long on a 375px phone. */}
+      <PastPaperPerformance data={pastPapers} />
+
+      {checkpoints.length > 0 && (
+        <div className="mt-8">
+          <p className="mb-3 text-sm font-medium text-text-2">Checkpoint history</p>
+          <div className="flex flex-col gap-3">
+            {checkpoints.map((cp) => {
+              const percent = accuracyOf(cp.correctCount, cp.questionsAnswered);
+              const domainEntries = sortedDomainEntries(cp.domainBreakdown);
+              return (
+                <div key={cp.id} className="animate-rise rounded-[2px] border border-divider bg-surface p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-[2px] border border-divider px-2 py-0.5 text-[11px] text-text-2">
+                        {SECTION_LABEL[cp.section]}
+                      </span>
+                      <span className="text-xs text-text-3">{formatWhen(cp.createdAt)}</span>
+                    </div>
+                    <span className={`font-heading text-lg ${percentColor(percent)}`}>
+                      {cp.correctCount}/{cp.questionsAnswered}
+                      <span className="ml-1.5 text-xs font-normal text-text-3">{percent}%</span>
+                    </span>
+                  </div>
+                  {domainEntries.length > 0 && (
+                    <div className="mt-3 flex flex-col gap-1.5 border-t border-divider pt-3">
+                      {domainEntries.map(([domain, stat]) => (
+                        <DomainBar key={domain} domain={domain} correct={stat.correct} total={stat.total} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );

@@ -290,6 +290,127 @@ async function readMyPastPaperResults(
   return bySection;
 }
 
+// THE SAME ROWS, ADDED UP BY SUBJECT, FOR THE PERFORMANCE SCREEN.
+//
+// The owner: "past papers also should be went into performance section as well
+// you know so that they should be able to see their performance in past papers
+// as well". /app/performance only read practice_checkpoints, so a student who
+// had worked six printed Reading passages saw nothing of it there.
+//
+// IT LIVES IN THIS FILE ON PURPOSE. readMyPastPaperResults above is what the
+// catalogue cards count ("12 of 52 right"), and this is what the Performance
+// screen counts. Two screens adding one set of rows up two different ways is
+// worse than one screen showing nothing - a student who reads 12 of 31 on one
+// page and 13 of 31 on the other cannot tell which is lying - so the rule is
+// written once, here, and the migration's own header repeats it beside the
+// SQL: one attempt row is one answered question (never filtered by checked_at,
+// because marking a whole passage and checking it at the end is how a printed
+// paper is meant to be worked), and is_correct true is a right answer.
+//
+// COUNTED IN SQL, unlike readMyPastPaperResults. That one pages 76 rows for a
+// catalogue that needs a number PER SECTION; this one needs three pairs of
+// numbers, and the 2026-09-10 audit's whole finding was the home screen
+// reading an entire history to print ten scalars. Doing that again on the
+// Performance screen - which was itself just moved off that pattern - is the
+// one thing this must not be. ONE round trip, whatever a student has answered.
+//
+// Scoped to the signed-in student by an id this function fetches itself, never
+// an argument a caller could substitute (CLAUDE.md non-negotiable #3).
+export type PastPaperSubjectPerformance = {
+  subject: PastPaperSubject;
+  // How much of this half of the printed bank exists to be worked.
+  bankQuestions: number;
+  bankSections: number;
+  answered: number;
+  correct: number;
+  sectionsWorked: number;
+};
+
+export type PastPaperPerformance = {
+  // One entry per subject the bank holds, in printed order, including a
+  // subject this student has never opened.
+  subjects: PastPaperSubjectPerformance[];
+  answered: number;
+  correct: number;
+  bankQuestions: number;
+  sectionsWorked: number;
+  bankSections: number;
+  // The most recent answer, or null before the first one.
+  lastAnsweredAt: string | null;
+};
+
+type PastPaperPerformanceRow = {
+  subject: string;
+  bank_questions: number | string;
+  bank_sections: number | string;
+  answered: number | string;
+  correct: number | string;
+  sections_worked: number | string;
+  last_answered_at: string | null;
+};
+
+// Math first, then the two halves of the English test in the order they are
+// printed. The screen sorts weakest-first for the student; this is only so the
+// data arrives in a stable order rather than whatever Postgres returns.
+const SUBJECT_ORDER: PastPaperSubject[] = ["math", "reading", "writing"];
+
+export async function getMyPastPaperPerformance(): Promise<PastPaperPerformance | null> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("past_paper_performance", { p_user_id: userId });
+  if (error) {
+    // THE MIGRATION IS HANDED TO THE OWNER, SO THE CODE ARRIVES FIRST.
+    // PGRST202 is PostgREST's "no such function"; 42883 is Postgres's own.
+    // The Performance screen is heavily used and its practice half does not
+    // need this function at all, so a missing migration hides ONE block and
+    // says so in the server log - it does not take the page down. Exactly what
+    // readSectionRows below already does for a missing column.
+    if (error.code === "PGRST202" || error.code === "42883") {
+      console.warn(
+        "[past-papers] past_paper_performance is missing - run migration " +
+          "20260919120000_past_papers_count_themselves_by_subject.sql. " +
+          "Past-paper performance is hidden until then."
+      );
+      return null;
+    }
+    throw error;
+  }
+
+  // bigint arrives from PostgREST as a string. Every count is cast to int in
+  // SQL as well, which is the same belt-and-braces dashboard_stats uses.
+  const rows = (data ?? []) as PastPaperPerformanceRow[];
+  const bySubject = new Map(rows.map((r) => [r.subject, r]));
+  const subjects: PastPaperSubjectPerformance[] = [];
+  for (const subject of SUBJECT_ORDER) {
+    const row = bySubject.get(subject);
+    if (!row) continue;
+    subjects.push({
+      subject,
+      bankQuestions: Number(row.bank_questions),
+      bankSections: Number(row.bank_sections),
+      answered: Number(row.answered),
+      correct: Number(row.correct),
+      sectionsWorked: Number(row.sections_worked),
+    });
+  }
+
+  const lastAnsweredAt = rows
+    .map((r) => r.last_answered_at)
+    .filter((at): at is string => Boolean(at))
+    .sort()
+    .at(-1);
+
+  return {
+    subjects,
+    answered: subjects.reduce((sum, s) => sum + s.answered, 0),
+    correct: subjects.reduce((sum, s) => sum + s.correct, 0),
+    bankQuestions: subjects.reduce((sum, s) => sum + s.bankQuestions, 0),
+    sectionsWorked: subjects.reduce((sum, s) => sum + s.sectionsWorked, 0),
+    bankSections: subjects.reduce((sum, s) => sum + s.bankSections, 0),
+    lastAnsweredAt: lastAnsweredAt ?? null,
+  };
+}
+
 // HOW MANY STUDENTS HAVE OPENED EACH SECTION.
 //
 // THE ONE READ IN THIS FILE THAT IS NOT SCOPED TO THE SIGNED-IN STUDENT, and it

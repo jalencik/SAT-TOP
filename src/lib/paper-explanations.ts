@@ -118,6 +118,40 @@ export const SOURCE_PAPER_HEADING = "From the source paper";
 // the kind of thing nobody notices in a 1,300-line component.
 export const SAT_TOP_LESSON_HEADING = "What the SAT is testing";
 
+// THE TWO DOORS ON THE PAST-PAPER EXPLANATION, in the owner's own plain
+// English, kept here for the same reason the heading above is.
+//
+// WHY THERE IS A DOOR AT ALL. His words: "that SAT TOP explanation should
+// basically not get open by itself, but you gotta open it with clicking
+// another button called 'Explanation by SAT TOP mentors'". The source paper's
+// explanation still opens the moment a question is checked - nothing about
+// that changed, and nothing here can change it. What used to come with it,
+// unasked, was a second block of a different voice, and a student who only
+// wanted to see whether they had got it right had to scroll past all of it.
+//
+// SAT_TOP_OPEN_LABEL IS DICTATION, NOT COPY. It is the owner's sentence,
+// word for word, and tests/paper-explanation-disclosure.test.ts asserts the
+// exact string rather than a pattern - a label that drifts from what he asked
+// for is precisely the kind of thing nobody notices in a 1,400-line component.
+export const SAT_TOP_OPEN_LABEL = "Explanation by SAT TOP mentors";
+
+// AND THE WAY OUT, AT THE BOTTOM. "at the end of the explanation there should
+// be kinda button where it basically closes all of the explanation you know it
+// will be more comfortable for the student to go to the next question solve it
+// and analyze it". ALL of it: the source paper's half and SAT TOP's together,
+// so the card is back to the state it had before the answer was checked.
+//
+// At the END, because that is where a student finishes reading. A control only
+// at the top of a block is a control you have to scroll back up to reach, on a
+// phone, having just read six hundred words.
+export const EXPLANATION_CLOSE_LABEL = "Close explanation";
+
+// The same button, the other way round. A closed explanation still holds the
+// correct answer and both sets of reasoning, so the press that closes it has to
+// be undoable by the press that follows it - a mis-tap must not cost a student
+// the only explanation of a question they just got wrong.
+export const EXPLANATION_REOPEN_LABEL = "Show the explanation again";
+
 // ------------------------------------------------------------ reading HTML
 
 const ENTITIES: [RegExp, string][] = [
