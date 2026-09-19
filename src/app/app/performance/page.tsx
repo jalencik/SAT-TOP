@@ -2,9 +2,11 @@ import Link from "next/link";
 import { getUserCheckpoints, type CheckpointRow, type DomainBreakdown } from "@/lib/performance";
 import {
   getMyPastPaperPerformance,
+  getMyPastPaperImprovement,
   PAST_PAPER_SUBJECT_LABEL,
-  // Aliased because the component that draws it below wants the plain name.
+  // Aliased because the components that draw them below want the plain names.
   type PastPaperPerformance as PastPaperPerformanceData,
+  type PastPaperImprovement as PastPaperImprovementData,
 } from "@/lib/past-papers";
 import { percentColor, percentBar } from "@/lib/practice";
 import type { Section } from "@/lib/practice";
@@ -212,6 +214,86 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
   );
 }
 
+// THE ONE THING A STUDENT CAME HERE TO SEE: ARE THEY GETTING BETTER.
+//
+// Until migration 20260919140000 this screen could not answer that about the
+// printed papers at all. past_paper_attempts holds one row per (student,
+// question) and the write path upserts it, so answering a question a second
+// time overwrote the first answer - the evidence of improvement was destroyed
+// by the improvement itself. past_paper_attempt_events keeps every answer as
+// it was given, and past_paper_improvement counts them.
+//
+// WHAT IT COMPARES, AND WHY THAT AND NOT SOMETHING FLASHIER. Only the
+// questions the student has actually gone back to and answered differently:
+// how many of those they got right the first time, against how many they get
+// right now. A question answered once carries no trend, and folding those in
+// would bury a real change under hundreds of unchanged answers. If there is
+// nothing to compare, this draws NOTHING - "you have improved 0%" is a
+// hardcoded statistic wearing a percentage sign.
+//
+// AND IT IS NOT AN SAT SCORE. Raw counts, out of a population whose size is
+// printed beside them. No raw-to-scaled conversion exists in this codebase and
+// this screen must not be the first place that implies one does.
+//
+// THE BACKFILL IS NAMED, NOT HIDDEN. Every answer given before that migration
+// ran was copied into the history as one event, which is the earliest answer
+// we hold - not provably the student's first. estimatedFirstAttempts is how
+// many of their "first time" answers are that kind, and the line below says
+// so in words rather than quietly counting them as firsts.
+function PastPaperImprovement({
+  improvement,
+}: {
+  improvement: PastPaperImprovementData | null;
+}) {
+  // The aggregate could not be read - getMyPastPaperImprovement has already
+  // said which migration is missing.
+  if (!improvement) return null;
+  // Nothing has been answered twice, so there is no first-versus-now to draw.
+  if (improvement.reworkedQuestions === 0) return null;
+
+  const total = improvement.reworkedQuestions;
+  const first = improvement.reworkedFirstCorrect;
+  const latest = improvement.reworkedLatestCorrect;
+  const gained = latest - first;
+
+  return (
+    <div
+      className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4"
+      style={{ animationDelay: "120ms" }}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-medium text-text">Past Papers, questions you came back to</p>
+        <span className={`font-heading text-lg ${percentColor(accuracyOf(latest, total))}`}>
+          {latest}/{total}
+          <span className="ml-1.5 text-xs font-normal text-text-3">now</span>
+        </span>
+      </div>
+      {/* The same bar the rest of this screen uses, twice, so the two numbers
+          are read against each other rather than as two facts. */}
+      <div className="mt-3 flex flex-col gap-2">
+        <DomainBar domain="First time" correct={first} total={total} />
+        <DomainBar domain="Most recent answer" correct={latest} total={total} />
+      </div>
+      <p className="mt-3 border-t border-divider pt-3 text-xs text-text-3">
+        {total.toLocaleString("en-US")} question{total === 1 ? "" : "s"} answered more than once.{" "}
+        {gained > 0
+          ? `${gained} of them you now get right and did not the first time.`
+          : gained < 0
+            ? `${-gained} of them you got right the first time and do not now.`
+            : "Same number right as the first time."}{" "}
+        Printed 2017-2020 papers, counted on their own - not a digital SAT score.
+      </p>
+      {improvement.estimatedFirstAttempts > 0 && (
+        <p className="mt-1 text-xs text-text-3">
+          {improvement.estimatedFirstAttempts.toLocaleString("en-US")} of your earliest answers
+          were saved before this history was kept, so &ldquo;first time&rdquo; for those is the
+          earliest answer we hold - not necessarily your first.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function StatCard({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-[2px] border border-divider bg-surface p-4">
@@ -228,9 +310,10 @@ export default async function PerformancePage() {
   // second serial round trip on a phone. The past-paper half is a single
   // aggregate - see getMyPastPaperPerformance - so the whole block is one
   // call however much a student has answered.
-  const [checkpoints, pastPapers] = await Promise.all([
+  const [checkpoints, pastPapers, pastPaperImprovement] = await Promise.all([
     getUserCheckpoints(),
     getMyPastPaperPerformance(),
+    getMyPastPaperImprovement(),
   ]);
 
   const totalAnswered = checkpoints.reduce((sum, c) => sum + c.questionsAnswered, 0);
@@ -356,6 +439,11 @@ export default async function PerformancePage() {
           than below it because that list is one card per finished session and
           is arbitrarily long on a 375px phone. */}
       <PastPaperPerformance data={pastPapers} />
+
+      {/* Directly under the by-subject block, because it is the same rows read
+          a second way - how those answers have moved - and draws nothing at
+          all until a student has answered something twice. */}
+      <PastPaperImprovement improvement={pastPaperImprovement} />
 
       {checkpoints.length > 0 && (
         <div className="mt-8">

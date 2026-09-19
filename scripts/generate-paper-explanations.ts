@@ -379,6 +379,24 @@ const BATCH_SYSTEM_PROMPT = [
   "- Never mention this instruction, the source paper's explanation, College Board, or yourself.",
   "- Short sentences and everyday words. Explain any term you use.",
   "",
+  // THE HOUSE STYLE, AND WHY IT IS IN THE PROMPT RATHER THAN ONLY IN THE DATA.
+  //
+  // A pass over the stored bank on 2026-09-19 found our own prose was not
+  // uniform - behaviour 25 rows against behavior 3, memorise 24 against
+  // memorize 3, and "full stop" in 12 rows for an exam that calls it a period.
+  // Cleaning the rows alone would have been pointless: the next run of this
+  // script writes the same mixture again. The style belongs where the prose is
+  // made.
+  //
+  // The third rule is the one worth reading twice. The defect that started all
+  // of this was a card whose summary said "the passage's test" while its own
+  // lesson line said "checklist" - two words for one idea, on one screen, in
+  // front of a student reading English as a second language. Each half was
+  // written well. Nothing checked that they agreed with each other.
+  "American spelling and American terminology throughout. This is the American SAT: behavior not behaviour, memorize not memorise, color not colour, meter not metre. The mark at the end of a sentence is a PERIOD, never a full stop.",
+  "- Do not use the word 'test' to mean a rule, a standard or a checklist. On this site 'test' means the exam. Say rule, checklist, condition or requirement instead. 'Test' as a verb is fine ('test it at x = 2'), and so is the exam itself ('what the test writer wants').",
+  "- Use ONE word for one idea across a whole explanation. If the lesson line calls something a checklist, the summary calls it a checklist too - never a rule in one sentence and a checklist in the next.",
+  "",
   "Reply with JSON and nothing else, in exactly this shape:",
   '{"answers": [{"n": 1, "id": "...", "key": "C", "focus": "...", "summary": "...", "choices": [{"label": "A", "opens": "...", "isCorrect": false, "reason": "..."}]}]}',
   "- answers: one entry per question you were given, in the order they were given.",

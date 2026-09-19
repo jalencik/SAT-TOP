@@ -1241,9 +1241,23 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
   // the student can go to the next question solve it and analyze it".
   //
   // `satTopOpen` is SAT TOP's half alone, and it starts CLOSED - the first of
-  // the two requests. Closing the panel clears it too, so a card always
-  // re-opens on the source paper's words rather than halfway down a second
-  // voice with the badge that names it scrolled off the top.
+  // the two requests. Closing the panel clears it too, and that is a decision
+  // rather than an accident, so here is the reasoning.
+  //
+  // The two presses are not the same press. Closing is "I am done with this
+  // question" - the owner's own reason for asking for it was "so the student
+  // can go to the next question solve it and analyze it". Re-opening
+  // afterwards is therefore a FRESH read of the card, not an undo of the SAT
+  // TOP door, and a fresh read starts where a first read starts: the correct
+  // answer, then the source paper's words, with SAT TOP's second voice behind
+  // its door. One rule, the same every time, on a screen that can hold
+  // fifty-eight of these cards.
+  //
+  // What that costs is one 44px press for a student who closed by mistake and
+  // wanted SAT TOP's half back. What remembering it would cost is a student
+  // who deliberately shut the card being dropped back into six hundred words
+  // of a second voice the next time they open it. The first is recoverable in
+  // one tap; the second is the thing the door was built to stop.
   //
   // BOTH ARE LOCAL, AND DELIBERATELY SO. This is which parts of a card a
   // student is looking at right now, not an answer: nothing here goes to the
@@ -1253,148 +1267,208 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
   const [explanationOpen, setExplanationOpen] = useState(true);
   const [satTopOpen, setSatTopOpen] = useState(false);
 
-  // A math section is ONE group of up to 58 cards mounted at once, so the id
-  // has to name the question rather than a counter.
+  // A math section is ONE group of up to 58 cards mounted at once, so an id
+  // has to name the question rather than a counter. question.id is the
+  // table's own primary key - a slug like 2017-01-usa-reading-p1-004, unique
+  // across the whole bank - so no two cards on this screen can share one.
+  // NOT question.position: every passage group on this screen numbers from 1,
+  // so position 4 exists five times in a Reading section.
   const satTopPanelId = `sat-top-explanation-${question.id}`;
+  const explanationPanelId = `paper-explanation-${question.id}`;
+
+  // WHERE A PRESS LEAVES THE STUDENT, which is the half of this the source
+  // could not show. Both of these were measured in a browser on this card's
+  // real DOM, at 375x812 and at 1280x800, before any of it was written.
+  //
+  // CLOSING. The way out is at the END of the explanation, which is right -
+  // and it means collapsing deletes everything ABOVE the button while the
+  // scroll position stays where it was. On the third of eleven Reading cards
+  // with both halves open the button travelled 2199px upward at 375px and
+  // 1438px at 1280px, finishing 1431px and 682px above the top of the screen.
+  // Focus was still on it, correctly, and the focus ring was nowhere a
+  // student could see; the card under their eye was question FOUR. So the
+  // button is pulled back into view - `nearest`, the smallest correction
+  // there is, so a button that never left the screen does not move at all.
+  //
+  // RE-OPENING is not the same problem mirrored, it is its own. Inserting the
+  // explanation back ABOVE the button leaves the browser's scroll anchoring
+  // holding that button still, so the whole 1073px of restored text landed
+  // above the viewport and the words at the top of the screen after the press
+  // were, literally, "Close explanation" - the press looked like it had done
+  // nothing. The explanation's own top is what has to come into view, and
+  // `start` rather than `nearest` because it is taller than a phone screen:
+  // `nearest` bottom-aligns a too-tall element, measured at -261px.
+  //
+  // AND NEITHER FIRES ON A MOUNT. A section resumes with every already-checked
+  // question mounted at once; an unguarded effect would run once per card and
+  // drag the student to the last of them before they had touched anything.
+  const explanationPanelRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const pressedRef = useRef(false);
+
+  useEffect(() => {
+    if (!pressedRef.current) return;
+    pressedRef.current = false;
+    if (explanationOpen) explanationPanelRef.current?.scrollIntoView({ block: "start" });
+    else closeButtonRef.current?.scrollIntoView({ block: "nearest" });
+  }, [explanationOpen]);
 
   // ONE PRESS, BOTH HALVES. "it basically closes all of the explanation" - so
   // this is one function rather than two setters at the call site, because two
   // setters at the call site is how one of them gets forgotten.
   const toggleExplanation = useCallback(() => {
+    pressedRef.current = true;
     setSatTopOpen(false);
     setExplanationOpen((wasOpen) => !wasOpen);
   }, []);
 
   return (
     <div className="mt-5 border-t border-divider pt-4">
-      {explanationOpen ? (
-        <>
-          <p className="font-heading text-sm text-text">Correct answer: {question.correctAnswer}</p>
+      {/* THE PANEL THE WAY OUT COLLAPSES, AND IT IS ALWAYS IN THE DOCUMENT.
+          aria-controls on the button below names this id, and an IDREF that
+          resolves to nothing is a relationship a screen reader simply does
+          not get - so the element stays and is HIDDEN, which is the
+          disclosure pattern as the WAI-ARIA practices write it. It is EMPTY
+          when closed: everything a student reads is still behind the one
+          guard, so a closed card paints the card and nothing else. */}
+      <div id={explanationPanelId} ref={explanationPanelRef} hidden={!explanationOpen}>
+        {explanationOpen ? (
+          <>
+            <p className="font-heading text-sm text-text">Correct answer: {question.correctAnswer}</p>
 
-          {/* WHOSE WORDS THESE ARE, SAID BEFORE THEY ARE READ.
-              This block used to carry no attribution at all, and one line inside
-              it called the text official. It is not: these explanations were
-              transcribed from the source paper PDF, whose own authors describe
-              themselves - src/app/app/past-papers/page.tsx records the phrase -
-              as "an elite of Sat teachers from the whole world". Heading it
-              honestly is what makes the SAT TOP block below readable as a
-              different voice rather than more of the same one. */}
-          <p className="mt-3 text-xs font-medium tracking-wide text-text-3 uppercase">
-            {SOURCE_PAPER_HEADING}
-          </p>
+            {/* WHOSE WORDS THESE ARE, SAID BEFORE THEY ARE READ.
+                This block used to carry no attribution at all, and one line inside
+                it called the text official. It is not: these explanations were
+                transcribed from the source paper PDF, whose own authors describe
+                themselves - src/app/app/past-papers/page.tsx records the phrase -
+                as "an elite of Sat teachers from the whole world". Heading it
+                honestly is what makes the SAT TOP block below readable as a
+                different voice rather than more of the same one. */}
+            <p className="mt-3 text-xs font-medium tracking-wide text-text-3 uppercase">
+              {SOURCE_PAPER_HEADING}
+            </p>
 
-          {parsed.parsed ? (
-            <>
-              {parsed.steps.length > 0 && (
-                <ol className="mt-3 flex flex-col gap-3">
-                  {parsed.steps.map((step) => (
-                    <li key={step.number} className="flex gap-3">
-                      <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[2px] bg-divider font-heading text-[11px] text-text">
-                        {step.number}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-text">{step.title}</p>
-                        <div
-                          className="prose-question mt-1 text-sm text-text-2"
-                          dangerouslySetInnerHTML={{ __html: step.bodyHtml }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-
-              {parsed.choices.length > 0 && (
-                <div className="mt-4 flex flex-col gap-2">
-                  <p className="text-xs font-medium tracking-wide text-text-3 uppercase">
-                    Every option
-                  </p>
-                  {parsed.choices.map((choice) => (
-                    <div
-                      key={choice.label}
-                      className={`rounded-[2px] border p-3 ${
-                        choice.isCorrect ? "border-green/40 bg-green/10" : "border-divider"
-                      }`}
-                    >
-                      <p className="flex items-center gap-2 text-sm font-medium text-text">
-                        <span
-                          className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[11px] ${
-                            choice.isCorrect ? "bg-green text-canvas" : "bg-divider text-text-2"
-                          }`}
-                        >
-                          {choice.label}
+            {parsed.parsed ? (
+              <>
+                {parsed.steps.length > 0 && (
+                  <ol className="mt-3 flex flex-col gap-3">
+                    {parsed.steps.map((step) => (
+                      <li key={step.number} className="flex gap-3">
+                        <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[2px] bg-divider font-heading text-[11px] text-text">
+                          {step.number}
                         </span>
-                        {choice.isCorrect ? "Correct" : "Incorrect"}
-                      </p>
-                      {choice.reasonHtml ? (
-                        <div
-                          className="prose-question mt-1.5 text-sm text-text-2"
-                          dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
-                        />
-                      ) : (
-                        // The source paper never singled this option out. Saying so
-                        // is the only honest thing here - inventing a reason would
-                        // be the app telling a student something nobody wrote. If
-                        // SAT TOP has written one, it appears in its own badged
-                        // block below, never inside this card.
-                        <p className="mt-1.5 text-sm text-text-3">
-                          The source paper’s explanation does not discuss this option separately.
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-text">{step.title}</p>
+                          <div
+                            className="prose-question mt-1 text-sm text-text-2"
+                            dangerouslySetInnerHTML={{ __html: step.bodyHtml }}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                {parsed.choices.length > 0 && (
+                  <div className="mt-4 flex flex-col gap-2">
+                    <p className="text-xs font-medium tracking-wide text-text-3 uppercase">
+                      Every option
+                    </p>
+                    {parsed.choices.map((choice) => (
+                      <div
+                        key={choice.label}
+                        className={`rounded-[2px] border p-3 ${
+                          choice.isCorrect ? "border-green/40 bg-green/10" : "border-divider"
+                        }`}
+                      >
+                        <p className="flex items-center gap-2 text-sm font-medium text-text">
+                          <span
+                            className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[11px] ${
+                              choice.isCorrect ? "bg-green text-canvas" : "bg-divider text-text-2"
+                            }`}
+                          >
+                            {choice.label}
+                          </span>
+                          {choice.isCorrect ? "Correct" : "Incorrect"}
                         </p>
-                      )}
-                    </div>
-                  ))}
+                        {choice.reasonHtml ? (
+                          <div
+                            className="prose-question mt-1.5 text-sm text-text-2"
+                            dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
+                          />
+                        ) : (
+                          // The source paper never singled this option out. Saying so
+                          // is the only honest thing here - inventing a reason would
+                          // be the app telling a student something nobody wrote. If
+                          // SAT TOP has written one, it appears in its own badged
+                          // block below, never inside this card.
+                          <p className="mt-1.5 text-sm text-text-3">
+                            The source paper’s explanation does not discuss this option separately.
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div
+                className="prose-question mt-2 text-sm text-text-2"
+                dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
+              />
+            )}
+
+            {/* ADDED TO THE ABOVE, NEVER INSTEAD OF IT - AND NOW ONLY WHEN ASKED.
+                Everything the source paper wrote has already been drawn by the time
+                this line is reached, and nothing below can reach back up and change
+                it: the block takes a SatTopExplanation and has no way to name
+                question.rationaleHtml at all. That is the owner's rule expressed as
+                a type rather than as a promise.
+
+                IT NO LONGER OPENS BY ITSELF, and that is the owner's own correction:
+                a student who checked an answer to see whether they got it right was
+                handed two explanations in two different voices and had to scroll
+                past both to reach the next question. So the block sits behind a
+                press, under a label he dictated (SAT_TOP_OPEN_LABEL).
+
+                THE ROW GUARD IS STILL THE OUTER ONE. No stored row, no button, no
+                box, no gap - which is most of the bank today. A disabled or empty
+                trigger would be the screen promising something that does not exist.
+
+                aria-expanded and aria-controls, because a disclosure whose state
+                only a sighted student can tell is half a disclosure. */}
+            {question.satTop ? (
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => setSatTopOpen((wasOpen) => !wasOpen)}
+                  aria-expanded={satTopOpen}
+                  aria-controls={satTopPanelId}
+                  className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[2px] border border-blue/40 bg-blue/5 px-4 py-2 text-left text-sm font-medium text-text hover:border-blue/70"
+                >
+                  {SAT_TOP_OPEN_LABEL}
+                  <span aria-hidden className="shrink-0 text-xs font-medium text-text-2">
+                    {satTopOpen ? "Hide" : "Show"}
+                  </span>
+                </button>
+                {/* THE PANEL IS ALWAYS HERE; ONLY ITS CONTENTS WAIT.
+                    It used to be created by the press that opened it, so in
+                    the state every card starts in the trigger's aria-controls
+                    named an id that was not in the document - measured, all
+                    eleven triggers on a Reading passage at once. The element
+                    stays and is hidden; what is expensive - a second
+                    explanation's worth of markup, on a section that mounts up
+                    to fifty-eight cards - is still built only when asked. */}
+                <div id={satTopPanelId} hidden={!satTopOpen}>
+                  {satTopOpen ? (
+                    <SatTopExplanationBlock explanation={question.satTop} />
+                  ) : null}
                 </div>
-              )}
-            </>
-          ) : (
-            <div
-              className="prose-question mt-2 text-sm text-text-2"
-              dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
-            />
-          )}
-
-          {/* ADDED TO THE ABOVE, NEVER INSTEAD OF IT - AND NOW ONLY WHEN ASKED.
-              Everything the source paper wrote has already been drawn by the time
-              this line is reached, and nothing below can reach back up and change
-              it: the block takes a SatTopExplanation and has no way to name
-              question.rationaleHtml at all. That is the owner's rule expressed as
-              a type rather than as a promise.
-
-              IT NO LONGER OPENS BY ITSELF, and that is the owner's own correction:
-              a student who checked an answer to see whether they got it right was
-              handed two explanations in two different voices and had to scroll
-              past both to reach the next question. So the block sits behind a
-              press, under a label he dictated (SAT_TOP_OPEN_LABEL).
-
-              THE ROW GUARD IS STILL THE OUTER ONE. No stored row, no button, no
-              box, no gap - which is most of the bank today. A disabled or empty
-              trigger would be the screen promising something that does not exist.
-
-              aria-expanded and aria-controls, because a disclosure whose state
-              only a sighted student can tell is half a disclosure. */}
-          {question.satTop ? (
-            <div className="mt-5">
-              <button
-                type="button"
-                onClick={() => setSatTopOpen((wasOpen) => !wasOpen)}
-                aria-expanded={satTopOpen}
-                aria-controls={satTopPanelId}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[2px] border border-blue/40 bg-blue/5 px-4 py-2 text-left text-sm font-medium text-text hover:border-blue/70"
-              >
-                {SAT_TOP_OPEN_LABEL}
-                <span aria-hidden className="shrink-0 text-xs font-medium text-text-2">
-                  {satTopOpen ? "Hide" : "Show"}
-                </span>
-              </button>
-              {satTopOpen ? (
-                <div id={satTopPanelId}>
-                  <SatTopExplanationBlock explanation={question.satTop} />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </>
-      ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
 
       {/* THE WAY OUT, AT THE END, WHERE A STUDENT ACTUALLY FINISHES READING.
           The owner asked for it there in as many words, and it is the whole
@@ -1408,10 +1482,22 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
           it was instead of dropping a keyboard user back at the top of the
           page - and so a mis-tap cannot cost a student the only explanation of
           a question they just got wrong. The correct answer lives inside this
-          panel too. */}
+          panel too.
+
+          AND IT SAYS WHICH WAY IT IS POINTING, rather than only renaming
+          itself. The name on this node changes from "Close explanation" to
+          "Show the explanation again" - on the node that already has focus,
+          which is the one change a screen reader does not reliably re-read.
+          A student who cannot see six hundred words disappear got no
+          confirmation that the press had done anything at all. aria-expanded
+          is the announcement that is reliable, and this is a disclosure like
+          the SAT TOP door above it, so it belongs on both. */}
       <button
+        ref={closeButtonRef}
         type="button"
         onClick={toggleExplanation}
+        aria-expanded={explanationOpen}
+        aria-controls={explanationPanelId}
         className="mt-5 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:border-input-border hover:text-text"
       >
         {explanationOpen ? EXPLANATION_CLOSE_LABEL : EXPLANATION_REOPEN_LABEL}

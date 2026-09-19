@@ -511,8 +511,14 @@ export function PastPapersList({
                           {/* Counted from this student's own answers, and from
                               how many students have opened this section - never
                               typed in, never a placeholder. */}
+                          {/* NOT "Your score". These are 2017-2020 printed
+                              papers and nothing in this codebase converts a
+                              paper raw score to a digital scaled one - the
+                              word "score" beside a number on an SAT product
+                              reads as 520 or 1280, and this row has always
+                              been a count of right answers. It now says so. */}
                           <MetaRow
-                            label="Your score"
+                            label="Questions correct"
                             value={formatMyResult(
                               row.myCorrect,
                               row.myAnswered,

@@ -265,10 +265,63 @@ function sectionIdOf(row: {
 
 export type PastPaperSectionResult = { correct: number; answered: number };
 
+// COUNTED IN SQL, BY THE ONE FUNCTION THE PERFORMANCE SCREEN ALSO READS.
+//
+// The rule used to be written twice: in the loop below, and again in
+// 20260919120000's past_paper_performance. Two screens adding one set of rows
+// up two different ways is worse than one screen showing nothing - a student
+// who reads 12 of 31 on one page and 13 of 31 on the other cannot tell which
+// is lying - and a comment saying "keep these in step" is not a mechanism.
+//
+// public.past_paper_section_results (migration 20260919150000) is now the only
+// place the rule exists: one attempt row is one answered question, is_correct
+// true is one right answer, checked_at is never consulted. past_paper_
+// performance is a SUM OF THIS FUNCTION'S OWN ROWS, so the Performance screen
+// and these cards cannot disagree without a sum differing from its terms.
+//
+// ONE ROUND TRIP AND AT MOST ONE ROW PER SECTION, whatever a student has
+// answered - instead of every attempt row they own, paged, with an embedded
+// join, to add up two numbers per card.
+//
+// THE PAGED READ IS STILL HERE, AS THE FALLBACK AND NOTHING ELSE. The code
+// reaches production before the SQL is applied, and the Past Papers catalogue
+// is not a block that can hide itself - without these numbers there is no
+// card. So a MISSING FUNCTION, and only that, counts the rows the old way and
+// says which migration to run. It counts by the same rule, and when the
+// function exists this branch never runs.
+type SectionResultRow = {
+  section_id: string;
+  answered: number | string;
+  correct: number | string;
+};
+
 async function readMyPastPaperResults(
   supabase: SupabaseServerClient
 ): Promise<Map<string, PastPaperSectionResult>> {
   const userId = await getCurrentUserId();
+  const bySection = new Map<string, PastPaperSectionResult>();
+
+  const { data, error } = await supabase.rpc("past_paper_section_results", {
+    p_user_id: userId,
+  });
+  if (!error) {
+    // bigint arrives from PostgREST as a string; every count is cast to int in
+    // SQL as well, the same belt-and-braces dashboard_stats uses.
+    for (const row of (data ?? []) as SectionResultRow[]) {
+      bySection.set(row.section_id, {
+        correct: Number(row.correct),
+        answered: Number(row.answered),
+      });
+    }
+    return bySection;
+  }
+  if (!isMissingFunction(error)) throw error;
+  console.warn(
+    "[past-papers] past_paper_section_results is missing - run migration " +
+      "20260919150000_one_way_to_count_a_past_paper.sql. Counting the cards " +
+      "row by row until then."
+  );
+
   const rows = await fetchAllRows<AttemptSectionRow>((from, to) =>
     supabase
       .from("past_paper_attempts")
@@ -277,8 +330,6 @@ async function readMyPastPaperResults(
       .order("id")
       .range(from, to)
   );
-
-  const bySection = new Map<string, PastPaperSectionResult>();
   for (const row of rows) {
     const sectionId = sectionIdOf(row);
     if (!sectionId) continue;
@@ -354,18 +405,33 @@ type PastPaperPerformanceRow = {
 // data arrives in a stable order rather than whatever Postgres returns.
 const SUBJECT_ORDER: PastPaperSubject[] = ["math", "reading", "writing"];
 
+// THE MIGRATION IS HANDED TO THE OWNER, SO THE CODE ARRIVES FIRST.
+//
+// PGRST202 is PostgREST's "no such function"; 42883 is Postgres's own. Every
+// aggregate in this file is reached through an RPC that a migration creates,
+// and between a deploy and that SQL being run the function is simply not
+// there. That is a known, survivable state and each caller below says what it
+// does about it - hide one block, or count the rows the old way - rather than
+// turning a missing migration into a 500 on a student's screen.
+//
+// ANY OTHER ERROR STILL THROWS. A function that exists and failed, a dropped
+// connection, a permission that was revoked: none of those are "the migration
+// has not been run yet", and silently falling back on them would hide a real
+// fault behind a slower path that happens to work.
+function isMissingFunction(error: { code?: string } | null): boolean {
+  return error !== null && (error.code === "PGRST202" || error.code === "42883");
+}
+
 export async function getMyPastPaperPerformance(): Promise<PastPaperPerformance | null> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase.rpc("past_paper_performance", { p_user_id: userId });
   if (error) {
-    // THE MIGRATION IS HANDED TO THE OWNER, SO THE CODE ARRIVES FIRST.
-    // PGRST202 is PostgREST's "no such function"; 42883 is Postgres's own.
     // The Performance screen is heavily used and its practice half does not
     // need this function at all, so a missing migration hides ONE block and
     // says so in the server log - it does not take the page down. Exactly what
     // readSectionRows below already does for a missing column.
-    if (error.code === "PGRST202" || error.code === "42883") {
+    if (isMissingFunction(error)) {
       console.warn(
         "[past-papers] past_paper_performance is missing - run migration " +
           "20260919120000_past_papers_count_themselves_by_subject.sql. " +
@@ -411,6 +477,97 @@ export async function getMyPastPaperPerformance(): Promise<PastPaperPerformance 
   };
 }
 
+// HOW THIS STUDENT IS DOING NOW AGAINST HOW THEY DID THE FIRST TIME.
+//
+// past_paper_attempts holds one row per (student, question) and the write path
+// upserts it, so a second answer to the same question REPLACED the first: the
+// history was destroyed as it was made, and there was nothing to compute a
+// trend from. public.past_paper_attempt_events (migration 20260919140000) is
+// an append-only record of every answer as it was given, written by a trigger
+// on that table so the two can never disagree, and this is the only thing in
+// the app that reads it.
+//
+// WHAT IT IS ALLOWED TO CLAIM. The events table was backfilled with ONE row
+// per surviving attempt row - the answer that stood on 2026-09-19 - and for 41
+// of those 95 rows the student had answered more than once, so the earlier
+// answers are gone and were not invented. A backfilled row is therefore the
+// EARLIEST ANSWER WE HOLD, not necessarily the student's first, which is why
+// estimatedFirstAttempts is counted separately and named on the screen.
+//
+// RAW COUNTS ONLY. These are 2017-2020 printed papers and nothing in this
+// codebase converts a paper raw score to a digital scaled one. What comes back
+// is "N of M right", twice, over a population the student can see the size of.
+//
+// Scoped to the signed-in student by an id this function fetches itself, never
+// an argument a caller could substitute (CLAUDE.md non-negotiable #3).
+export type PastPaperImprovement = {
+  // Distinct questions this student has answered at least once - the same
+  // number as their rows in past_paper_attempts.
+  questionsAnswered: number;
+  // Right on the earliest answer held, and right on the latest, across all of
+  // them. For a question answered once these are the same answer.
+  firstCorrect: number;
+  latestCorrect: number;
+  // The population any claim about improving rests on: questions whose answer
+  // actually changed at some point. Zero means there is no trend to show, and
+  // the screen shows none.
+  reworkedQuestions: number;
+  reworkedFirstCorrect: number;
+  reworkedLatestCorrect: number;
+  // How much of "first" is a fact and how much is an estimate.
+  provableFirstAttempts: number;
+  estimatedFirstAttempts: number;
+  events: number;
+};
+
+type PastPaperImprovementRow = {
+  questions_answered: number | string;
+  first_correct: number | string;
+  latest_correct: number | string;
+  reworked_questions: number | string;
+  reworked_first_correct: number | string;
+  reworked_latest_correct: number | string;
+  provable_first_attempts: number | string;
+  estimated_first_attempts: number | string;
+  events: number | string;
+};
+
+export async function getMyPastPaperImprovement(): Promise<PastPaperImprovement | null> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("past_paper_improvement", {
+    p_user_id: userId,
+  });
+  if (error) {
+    // Same rule as getMyPastPaperPerformance above: an unapplied migration
+    // hides this one block and says which file to run, rather than taking a
+    // heavily used screen down.
+    if (isMissingFunction(error)) {
+      console.warn(
+        "[past-papers] past_paper_improvement is missing - run migration " +
+          "20260919140000_an_answer_is_kept_not_overwritten.sql. " +
+          "Past-paper progress over time is hidden until then."
+      );
+      return null;
+    }
+    throw error;
+  }
+
+  const row = ((data ?? []) as PastPaperImprovementRow[])[0];
+  if (!row) return null;
+  return {
+    questionsAnswered: Number(row.questions_answered),
+    firstCorrect: Number(row.first_correct),
+    latestCorrect: Number(row.latest_correct),
+    reworkedQuestions: Number(row.reworked_questions),
+    reworkedFirstCorrect: Number(row.reworked_first_correct),
+    reworkedLatestCorrect: Number(row.reworked_latest_correct),
+    provableFirstAttempts: Number(row.provable_first_attempts),
+    estimatedFirstAttempts: Number(row.estimated_first_attempts),
+    events: Number(row.events),
+  };
+}
+
 // HOW MANY STUDENTS HAVE OPENED EACH SECTION.
 //
 // THE ONE READ IN THIS FILE THAT IS NOT SCOPED TO THE SIGNED-IN STUDENT, and it
@@ -428,13 +585,45 @@ export async function getMyPastPaperPerformance(): Promise<PastPaperPerformance 
 // returned, so none can be serialised into the page (PastPaperListRow has no
 // field one could travel in, and tests/past-papers-list.test.ts pins that).
 //
-// Counted in JS rather than by a Postgres aggregate because there are 42
-// sections and 76 attempt rows in the live database today. If this ever becomes
-// hundreds of thousands of rows, replace it with a view or an RPC returning
-// (section_id, takers) - what this returns should not have to change.
+// THE VERDICT ON IT, REVIEWED 2026-09-19: the read was correct and it is now
+// an aggregate anyway.
+//
+// It was audited for the one thing that would matter - whether an unscoped
+// read could carry one student's work to another - and it could not: it
+// selected two columns, an identity and a section, and returned a Map of
+// section id to a NUMBER. But it did pull every student's attempt row through
+// the Node process to count distinct ids in JavaScript, and it grew with every
+// answer every student gave, so it was the fastest-growing read on this
+// screen.
+//
+// public.past_paper_section_takers (migration 20260919150000) counts the
+// distinct ids inside Postgres and returns (section_id, takers). The
+// identities now never leave the database at all - there is no column in the
+// result for one to travel in - and the cost is one round trip and at most one
+// row per section, for ever.
+//
+// The paged read stays as the fallback for a deploy that lands before the
+// migration, for the same reason readMyPastPaperResults keeps its own: without
+// these numbers there is no card to draw.
 async function readSectionTakerCounts(
   supabase: SupabaseServerClient
 ): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+
+  const { data, error } = await supabase.rpc("past_paper_section_takers");
+  if (!error) {
+    for (const row of (data ?? []) as { section_id: string; takers: number | string }[]) {
+      counts.set(row.section_id, Number(row.takers));
+    }
+    return counts;
+  }
+  if (!isMissingFunction(error)) throw error;
+  console.warn(
+    "[past-papers] past_paper_section_takers is missing - run migration " +
+      "20260919150000_one_way_to_count_a_past_paper.sql. Counting takers row " +
+      "by row until then."
+  );
+
   const rows = await fetchAllRows<{
     user_id: string;
     past_paper_questions: { section_id: string } | { section_id: string }[] | null;
@@ -448,7 +637,6 @@ async function readSectionTakerCounts(
 
   // A student who answered eleven questions in a passage has taken it once.
   const seen = new Set<string>();
-  const counts = new Map<string, number>();
   for (const row of rows) {
     const sectionId = sectionIdOf(row);
     if (!sectionId) continue;
