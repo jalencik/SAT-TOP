@@ -226,14 +226,23 @@ export const LEVEL_COPY: Record<Locale, Record<EnglishLevel, LevelCopy>> = {
 // The page's words
 // ---------------------------------------------------------------------------
 
+// THE HEADLINE IS WRITTEN AS SEGMENTS rather than as one sentence with two
+// words picked out of it afterwards. The owner asked for one word in brand
+// yellow and one in brand blue, and which word carries that emphasis is a
+// decision about a particular language: "Today" and "Bugungi" do not sit in
+// the same place in their sentences, and a renderer that went looking for a
+// word would quietly stop colouring anything the moment somebody reworded the
+// line. So each language names its own two words, and an untoned segment is
+// the default.
+export type HeadlineSegment = { text: string; tone?: "yellow" | "blue" };
+
 export type LessonSignupCopy = {
   /** What this language calls itself, on its own button in the toggle. */
   languageName: string;
   languageGroupLabel: string;
 
-  todayPill: string;
-  headline: string;
-  subhead: string;
+  /** One sentence, with the two brand-coloured words named by this language. */
+  headline: readonly HeadlineSegment[];
   /** Fills {mentor}. */
   mentorLine: string;
 
@@ -252,7 +261,8 @@ export type LessonSignupCopy = {
   telegramHint: string;
 
   levelLegend: string;
-  levelHelp: string;
+  /** The unchosen first row of the dropdown. */
+  levelPlaceholder: string;
   levelError: string;
 
   submit: string;
@@ -268,8 +278,6 @@ export type LessonSignupCopy = {
   failureTitle: string;
   failureBody: string;
   failureTelegramCta: string;
-
-  privacyNote: string;
 };
 
 // THE TODAY-ONLY FRAMING IS REAL AND THE NUMBERS ARE ABSENT, WHICH IS THE
@@ -280,9 +288,16 @@ export type LessonSignupCopy = {
 // aimed at teenagers, and CLAUDE.md forbids hardcoded student statistics in
 // the UI outright. Saying that the offer is open today is a fact about an
 // offer the owner controls; saying that 91.1 per cent of students chose
-// something is a claim about people. The first stays, the second never
-// appears, and tests/lesson-signup.test.ts sweeps this file for percentages
-// and student counts so it cannot creep back in.
+// something is a claim about people. The first stays - it is the opening half
+// of the headline now rather than a pill above it - and the second never
+// appears. tests/lesson-signup.test.ts sweeps this file for percentages and
+// student counts so it cannot creep back in.
+//
+// THE PILL IS GONE ON PURPOSE. It said "Today only" directly above a headline
+// that now reads "Special Offer For Today", and it was drawn in yellow. With
+// the headline carrying a yellow word, keeping the pill would have put three
+// yellows on one screen once the logo in the header is counted, and CLAUDE.md
+// caps it at two. Of the three the pill was the one that said nothing new.
 //
 // THE UZBEK IS WRITTEN, NOT TRANSLATED. It follows the voice already on
 // /sat-mavzulari and /sat-imtihon-sanalari - Latin script, the apostrophe
@@ -293,10 +308,13 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     languageName: "English",
     languageGroupLabel: "Language",
 
-    todayPill: "Today only",
-    headline: "This offer is open today only. Reserve your place now.",
-    subhead:
-      "Leave your name and number, and a SAT TOP mentor calls you back today. You tell them where your English is right now; they tell you honestly what a real SAT score would take. Nothing is paid on this page.",
+    headline: [
+      { text: "Special Offer For " },
+      { text: "Today", tone: "yellow" },
+      { text: ". Reserve your " },
+      { text: "spot", tone: "blue" },
+      { text: " right now" },
+    ],
     mentorLine: "You are booking with {mentor}.",
 
     nameLabel: "Your name",
@@ -315,10 +333,10 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
       "If you leave it, the mentor writes to you there before ringing. Some people would much rather read than pick up.",
 
     levelLegend: "What is your English level?",
-    levelHelp: "Pick the line that sounds most like you. Nobody is tested on this.",
-    levelError: "Choose the line that sounds most like you. “I am not sure” counts.",
+    levelPlaceholder: "Choose your level",
+    levelError: "Choose the level closest to you. “I am not sure” counts.",
 
-    submit: "Reserve my place, and call me",
+    submit: "Reserve my spot",
     submitting: "Sending…",
 
     successTitle: "Your place is reserved.",
@@ -331,17 +349,17 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     failureBody:
       "It is almost always the connection rather than anything you typed. Everything you filled in is still on the screen, so press the button again in a moment.",
     failureTelegramCta: "Or write to us on Telegram",
-
-    privacyNote: "Your number is used to ring you about lessons, and for nothing else.",
   },
   uz: {
     languageName: "O'zbekcha",
     languageGroupLabel: "Til",
 
-    todayPill: "Faqat bugun",
-    headline: "Bu taklif faqat bugun ochiq. Joyingizni hoziroq band qiling.",
-    subhead:
-      "Ismingiz va raqamingizni qoldiring — SAT TOP mentori bugunoq o'zi qo'ng'iroq qiladi. Siz ingliz tilingiz hozir qay darajada ekanini aytasiz, u esa haqiqiy SAT natijasiga yetish uchun nima kerakligini ochiq aytadi. Bu sahifada hech qanday to'lov yo'q.",
+    headline: [
+      { text: "Bugungi", tone: "yellow" },
+      { text: " maxsus taklif. " },
+      { text: "Joyingizni", tone: "blue" },
+      { text: " hoziroq band qiling" },
+    ],
     mentorLine: "Siz {mentor} bilan darsga yozilyapsiz.",
 
     nameLabel: "Ismingiz",
@@ -360,10 +378,10 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
       "Agar yozib qo'ysangiz, mentor qo'ng'iroqdan oldin Telegramda yozadi. Ba'zilar gaplashgandan ko'ra yozishmani afzal ko'radi.",
 
     levelLegend: "Ingliz tilingiz qay darajada?",
-    levelHelp: "O'zingizga eng mos kelganini tanlang. Buning uchun hech kim sizni imtihon qilmaydi.",
-    levelError: "O'zingizga eng mos kelgan qatorni tanlang. “Bilmayman” ham javob.",
+    levelPlaceholder: "Darajangizni tanlang",
+    levelError: "O'zingizga eng mos darajani tanlang. “Bilmayman” ham javob.",
 
-    submit: "Joyimni band qiling, qo'ng'iroq qiling",
+    submit: "Joyimni band qilaman",
     submitting: "Yuborilmoqda…",
 
     successTitle: "Joyingiz band qilindi.",
@@ -376,7 +394,5 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     failureBody:
       "Deyarli har doim sabab aloqada bo'ladi, siz yozgan narsada emas. Siz to'ldirgan hamma narsa ekranda turibdi, shuning uchun bir ozdan keyin tugmani yana bosing.",
     failureTelegramCta: "Yoki bizga Telegramda yozing",
-
-    privacyNote: "Raqamingiz faqat dars bo'yicha qo'ng'iroq qilish uchun ishlatiladi, boshqa hech narsaga emas.",
   },
 };

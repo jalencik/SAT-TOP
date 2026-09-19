@@ -19,6 +19,14 @@ import {
   type Locale,
 } from "@/lib/lesson-signup-content";
 
+// The two brand colours a headline segment may ask for, named once. A segment
+// with no tone falls through to ordinary heading text, which is the common
+// case, so nothing has to special-case it.
+const TONE_CLASS: Record<"yellow" | "blue", string> = {
+  yellow: "text-yellow",
+  blue: "text-blue",
+};
+
 // THE BOOKING PANEL. Everything on /book-a-lesson that a student touches.
 //
 // WHY THE WHOLE PANEL IS ONE CLIENT COMPONENT rather than a server-rendered
@@ -175,20 +183,23 @@ export function LessonSignupForm({
         </section>
       ) : (
         <>
-          {/* The only yellow on this screen. CLAUDE.md caps it at twice, and
-              the competitor's version of this pill is a discount percentage -
-              see the note in lesson-signup-content.ts for why ours is a date
-              and not a number. */}
-          <p className="mt-6 inline-flex min-h-8 items-center rounded-[2px] border border-yellow/40 bg-yellow/10 px-3 font-heading text-xs font-semibold tracking-[0.14em] text-yellow uppercase">
-            {copy.todayPill}
-          </p>
+          {/* TWO BRAND WORDS, AND NO THIRD YELLOW. A yellow "Today only" pill
+              used to sit above this line. The TOP in the header logo is yellow
+              too, and CLAUDE.md caps yellow at twice per screen - so with the
+              headline now carrying a yellow word, the pill was the one of the
+              three that said nothing the sentence did not already say.
 
-          <h1 className="mt-4 font-heading text-2xl leading-tight font-semibold tracking-tight text-balance text-text sm:text-4xl">
-            {copy.headline}
+              Which two words are coloured is decided per language in
+              lesson-signup-content.ts rather than found by searching the
+              sentence here, because the Uzbek line does not put them in the
+              same place and a search would quietly colour nothing. */}
+          <h1 className="mt-6 font-heading text-2xl leading-tight font-semibold tracking-tight text-balance text-text sm:text-4xl">
+            {copy.headline.map((segment, index) => (
+              <span key={index} className={segment.tone ? TONE_CLASS[segment.tone] : undefined}>
+                {segment.text}
+              </span>
+            ))}
           </h1>
-          <p className="mt-4 text-sm leading-6 text-pretty text-text-2 sm:text-base">
-            {copy.subhead}
-          </p>
           {mentorName !== "" && (
             <p className="mt-3 border-l-2 border-blue pl-3 text-sm leading-6 text-pretty text-text">
               {fill(copy.mentorLine, { mentor: mentorName })}
@@ -290,43 +301,93 @@ export function LessonSignupForm({
                 replaced them: "you are gonna dismiss that booster plus, and
                 basic buttons instead over there you are gonna include what is
                 your english button where students should be able to choose
-                their level". Nothing on this page sells a tier. */}
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="text-sm font-medium text-text">{copy.levelLegend}</legend>
-              <p className="text-xs leading-5 text-text-3">{copy.levelHelp}</p>
-              <div className="mt-1.5 flex flex-col gap-2">
-                {LEVEL_ORDER.map((value) => {
-                  const entry = LEVEL_COPY[locale][value];
-                  const chosen = level === value;
-                  return (
-                    <label
-                      key={value}
-                      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-[2px] border p-3 transition-colors ${
-                        chosen ? "border-blue bg-blue/10" : "border-divider hover:border-input-border"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="englishLevel"
-                        value={value}
-                        checked={chosen}
-                        onChange={() => setLevel(value)}
-                        className="mt-0.5 size-5 shrink-0 accent-blue"
-                      />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-text">{entry.label}</span>
-                        <span className="mt-0.5 block text-xs leading-5 text-pretty text-text-2">
-                          {entry.hint}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
+                their level". Nothing on this page sells a tier.
+
+                IT FOLDS. This was six cards, each carrying its description, and
+                it ran to most of a phone screen between the Telegram field and
+                the button - the student had to scroll past all six to reach the
+                thing they came to press. A closed dropdown is one row, and the
+                description of the level they picked appears underneath once
+                they have picked it, so the sentence that helps them check
+                themselves is still there and only when it is useful.
+
+                A NATIVE select, not a custom listbox: on the cheap Androids
+                this page is built for, the system picker is the control the
+                student already knows, it opens instantly, and it cannot lose a
+                keypress. appearance-none removes only the platform arrow so the
+                chevron below can sit at a size that matches the rest of the
+                form; everything else about the control is the platform's. */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="lesson-level" className="text-sm font-medium text-text">
+                {copy.levelLegend}
+              </label>
+              <div className="relative">
+                <select
+                  id="lesson-level"
+                  name="englishLevel"
+                  required
+                  value={level}
+                  onChange={(event) =>
+                    // Narrowed against LEVEL_ORDER rather than cast. The value
+                    // arrives as a bare string off a DOM node, and the guard
+                    // that would type it lives in the signup module, which
+                    // this component is not allowed to take plain values out
+                    // of - see the import test. find() on the list the options
+                    // were rendered from does the same job with no cast and
+                    // nothing extra in the bundle.
+                    setLevel(LEVEL_ORDER.find((value) => value === event.target.value) ?? "")
+                  }
+                  aria-invalid={fieldError === "level"}
+                  aria-describedby={
+                    fieldError === "level"
+                      ? "lesson-level-error"
+                      : level === ""
+                        ? undefined
+                        : "lesson-level-hint"
+                  }
+                  className="min-h-11 w-full appearance-none rounded-[2px] border border-input-border bg-canvas py-2 pr-10 pl-3 text-base text-text focus:border-blue focus:outline-none"
+                >
+                  {/* Disabled rather than merely empty, so the placeholder is
+                      what an unanswered question looks like and never something
+                      a student can choose on purpose. */}
+                  <option value="" disabled className="bg-canvas text-text-3">
+                    {copy.levelPlaceholder}
+                  </option>
+                  {LEVEL_ORDER.map((value) => (
+                    <option key={value} value={value} className="bg-canvas text-text">
+                      {LEVEL_COPY[locale][value].label}
+                    </option>
+                  ))}
+                </select>
+                {/* The platform arrow is gone, so this draws one. aria-hidden
+                    and pointer-events-none: it is paint, and a press anywhere
+                    over it must still open the select underneath. */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-text-3"
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path
+                      d="m4 6 4 4 4-4"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
               </div>
-              {fieldError === "level" && (
-                <p className="mt-1 text-xs leading-5 text-red">{copy.levelError}</p>
+              {level !== "" && (
+                <p id="lesson-level-hint" className="text-xs leading-5 text-pretty text-text-2">
+                  {LEVEL_COPY[locale][level].hint}
+                </p>
               )}
-            </fieldset>
+              {fieldError === "level" && (
+                <p id="lesson-level-error" className="text-xs leading-5 text-red">
+                  {copy.levelError}
+                </p>
+              )}
+            </div>
 
             {status === "error" && (
               <div
@@ -355,8 +416,6 @@ export function LessonSignupForm({
             >
               {status === "sending" ? copy.submitting : copy.submit}
             </button>
-
-            <p className="text-xs leading-5 text-pretty text-text-3">{copy.privacyNote}</p>
           </form>
         </>
       )}

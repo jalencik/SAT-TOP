@@ -98,6 +98,15 @@ export default function PrivacyPolicyPage() {
                 practising, in mock exams and on past papers.
               </li>
               <li>
+                If you ask a mentor to call you back, the name and phone
+                number you put in the{" "}
+                <span className="text-text">Book a lesson</span> form, the
+                English level you pick there, your Telegram username if you
+                choose to give one, and which mentor you asked for. We use the
+                number to ring you about the lesson and for nothing else, and
+                it is never shown to other students.
+              </li>
+              <li>
                 Bug reports and support messages you send us, including any
                 screenshot you choose to attach.
               </li>

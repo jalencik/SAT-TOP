@@ -83,10 +83,23 @@ export default function TermsPage() {
               3. Lessons and courses
             </h2>
             <p className="mt-3">
-              Lessons and courses are booked and paid for directly with SAT
-              TOP over Telegram. This website does not process payments or
-              handle a booking calendar — every Book a lesson or Enroll
-              button opens a Telegram chat with our team to arrange details.
+              Lessons and courses are paid for directly with SAT TOP over
+              Telegram. This website does not process payments and does not
+              handle a booking calendar.
+            </p>
+            <p className="mt-3">
+              A <span className="text-text">Book a lesson</span> button opens a
+              short form on this site. You leave your name, your phone number,
+              the English level you pick and, if you want, your Telegram
+              username, and a mentor calls you back to arrange the details.
+              Nothing is charged on that page. An{" "}
+              <span className="text-text">Enroll</span> button on a course
+              still opens a Telegram chat with our team instead. What we do
+              with what you leave is set out in our{" "}
+              <Link href="/privacy" className="text-blue underline underline-offset-4">
+                Privacy Policy
+              </Link>
+              .
             </p>
           </section>
 

@@ -22,6 +22,23 @@ import {
   phoneDigits,
 } from "@/lib/lesson-signup-content";
 
+// A HEADLINE IS NO LONGER ONE STRING. It is a list of segments, so that each
+// language can name the two words it wants drawn in brand yellow and brand
+// blue - the note in lesson-signup-content.ts says why that decision cannot be
+// made by searching the sentence. Everything below that used to read the
+// headline as a sentence reads it through here.
+const headlineText = (locale: keyof typeof COPY) =>
+  COPY[locale].headline.map((segment) => segment.text).join("");
+
+// The comparable text of ANY copy value, so the sweeps over the whole deck do
+// not each have to know which keys are strings and which are segment lists.
+const asText = (value: unknown): string =>
+  typeof value === "string"
+    ? value
+    : Array.isArray(value)
+      ? value.map((segment) => (segment as { text: string }).text).join("")
+      : "";
+
 // THE BOOK-A-LESSON PAGE, AND THE FOUR WAYS IT CAN QUIETLY STOP WORKING.
 //
 // The page is modelled on a competitor's sales page (ieltsbooster.uz/sales):
@@ -101,8 +118,16 @@ describe("the page exists in both languages, and English is the default", () => 
     for (const key of en) {
       for (const locale of LOCALES) {
         const value = COPY[locale][key as keyof (typeof COPY)["en"]];
+        // headline is a segment list rather than a sentence. It is still
+        // required to exist in both languages and to have words in it; it is
+        // just not required to be a string.
+        if (key === "headline") {
+          assert.ok(Array.isArray(value), `${locale}.headline is no longer a segment list`);
+          assert.ok(asText(value).trim().length > 0, `${locale}.headline has no words in it`);
+          continue;
+        }
         assert.equal(typeof value, "string", `${locale}.${key} is not a string`);
-        assert.ok(value.trim().length > 0, `${locale}.${key} is empty`);
+        assert.ok((value as string).trim().length > 0, `${locale}.${key} is empty`);
       }
     }
   });
@@ -118,10 +143,13 @@ describe("the page exists in both languages, and English is the default", () => 
     const SAME_IN_BOTH = new Set(["phonePlaceholder"]);
     for (const key of Object.keys(COPY.en) as (keyof (typeof COPY)["en"])[]) {
       if (SAME_IN_BOTH.has(key)) continue;
+      // Compared as TEXT rather than as values: two segment lists are two
+      // different objects, so a raw notEqual on the headline would pass even
+      // if the Uzbek were a verbatim copy of the English.
       assert.notEqual(
-        COPY.uz[key],
-        COPY.en[key],
-        `uz.${key} is word-for-word the English string: "${COPY.en[key]}"`,
+        asText(COPY.uz[key]),
+        asText(COPY.en[key]),
+        `uz.${key} is word-for-word the English string: "${asText(COPY.en[key])}"`,
       );
     }
   });
@@ -152,25 +180,79 @@ describe("the page exists in both languages, and English is the default", () => 
     // The competitor's page leads with "MEGA CHEGIRMA" and a percentage. A
     // genuine today-only framing is fine; a number is not (see the sweep
     // below), so the headline has to carry the urgency on its own words.
+    //
+    // The yellow "Today only" pill that used to sit above this line is gone.
+    // It repeated what the headline says, and with a yellow word now inside
+    // the sentence, keeping it would have put three yellows on a screen
+    // CLAUDE.md allows two of - counting the TOP in the header logo.
     for (const locale of LOCALES) {
-      assert.ok(COPY[locale].headline.length > 25, `${locale} headline is a fragment`);
-      assert.ok(COPY[locale].todayPill.length > 0);
+      assert.ok(headlineText(locale).length > 25, `${locale} headline is a fragment`);
     }
-    assert.match(COPY.en.headline, /today/i);
-    assert.match(COPY.uz.headline, /bugun/i);
+    assert.match(headlineText("en"), /today/i);
+    assert.match(headlineText("uz"), /bugun/i);
   });
 
-  test("the submit button says what happens next, not 'Submit'", () => {
-    // A student pressing this has to know whether a stranger is about to
-    // telephone them.
-    assert.match(COPY.en.submit, /call/i);
-    assert.match(COPY.uz.submit, /qo'ng'iroq/i);
+  test("each language colours exactly one word yellow and one word blue", () => {
+    // The owner asked for this in as many words: "one of them should be yellow
+    // and one random that fits the best should be blue you know for our brand
+    // resemblance".
+    //
+    // Pinned PER LANGUAGE because the two sentences do not put the emphasis in
+    // the same place - English leans on "Today" and "spot", Uzbek on "Bugungi"
+    // and "Joyingizni" - so a translation pass that rewrote one deck and left
+    // the tones off would ship a headline with no brand colour in it at all,
+    // and nothing else on the page would look wrong.
     for (const locale of LOCALES) {
+      const tones = COPY[locale].headline
+        .map((segment) => segment.tone)
+        .filter((tone): tone is "yellow" | "blue" => tone !== undefined);
+      assert.deepEqual(
+        [...tones].sort(),
+        ["blue", "yellow"],
+        `${locale} headline does not carry exactly one yellow word and one blue word`,
+      );
+      for (const segment of COPY[locale].headline) {
+        assert.ok(segment.text.length > 0, `${locale} headline has an empty segment`);
+        // A coloured segment has to be the word itself. Gluing the surrounding
+        // space into it renders as a stripe of colour running past the word,
+        // which is the tell that somebody edited the sentence and not the
+        // split.
+        if (segment.tone !== undefined) {
+          assert.equal(
+            segment.text,
+            segment.text.trim(),
+            `${locale} colours "${segment.text}" together with its surrounding space`,
+          );
+        }
+      }
+    }
+  });
+
+  test("the submit button names what is being reserved, not 'Submit'", () => {
+    // THIS TEST USED TO REQUIRE THE WORD "call" IN THE LABEL, on the ground
+    // that a student pressing it has to know a stranger is about to telephone
+    // them. The owner shortened the label to "Reserve my spot" deliberately.
+    //
+    // The thing the old assertion protected did not go with it, so it is still
+    // asserted - just where it actually lives now. The phone field's own hint,
+    // which sits ABOVE the button, says the mentor rings this number; and the
+    // success screen names both the number and the day. A student cannot reach
+    // the button without passing the sentence.
+    assert.match(COPY.en.submit, /spot|place/i);
+    assert.match(COPY.uz.submit, /joy/i);
+    for (const locale of LOCALES) {
+      assert.doesNotMatch(
+        COPY[locale].submit,
+        /^(submit|send|yuborish|ok|yes)$/i,
+        `${locale} submit is back to a bare verb: "${COPY[locale].submit}"`,
+      );
       assert.ok(
-        COPY[locale].submit.length > 12,
-        `${locale} submit is back to a one-word label: "${COPY[locale].submit}"`,
+        COPY[locale].submit.length > 10,
+        `${locale} submit is a one-word label: "${COPY[locale].submit}"`,
       );
     }
+    assert.match(COPY.en.phoneHint, /ring|call/i, "nothing warns the student about the call");
+    assert.match(COPY.uz.phoneHint, /qo'ng'iroq/i, "nothing warns the student about the call");
   });
 
   test("success and failure are written sentences that say what happens now", () => {
