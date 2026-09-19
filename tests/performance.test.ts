@@ -316,18 +316,33 @@ describe("the Performance screen counts a student's past-paper work", () => {
   test("a right answer is counted by the same rule the Past Papers catalogue uses", () => {
     // Two screens adding the same rows up two different ways is worse than one
     // screen showing nothing: a student who reads 12 of 31 on one page and 13
-    // of 31 on the other cannot tell which is lying. The catalogue's rule -
-    // one attempt row is one answered question, is_correct true is a right one
-    // - lives in readMyPastPaperResults, in this same file.
-    assert.match(lib, /if \(row\.is_correct === true\) acc\.correct \+= 1;/);
+    // of 31 on the other cannot tell which is lying.
+    //
+    // THE RULE USED TO BE WRITTEN TWICE - once in readMyPastPaperResults, once
+    // in this SQL - with a comment on each asking the next person to keep them
+    // in step. A comment is not a mechanism. It is written ONCE now, in
+    // public.past_paper_section_results (20260919150000): the catalogue reads
+    // it per section, and past_paper_performance SUMS THAT FUNCTION'S OWN ROWS
+    // per subject. The two cannot disagree without a sum differing from its
+    // terms.
+    assert.match(migrationSql, /create or replace function public\.past_paper_section_results/i);
     assert.match(migrationSql, /filter \(where a\.is_correct is true\)/i);
+    assert.match(fnBody(lib, "async function readMyPastPaperResults"), /\.rpc\("past_paper_section_results"/);
+
+    const newest = migrationSql.lastIndexOf(
+      "create or replace function public.past_paper_performance"
+    );
+    const sqlFn = migrationSql.slice(newest, migrationSql.indexOf("$$;", newest));
+    assert.match(sqlFn, /public\.past_paper_section_results\(p_user_id\)/);
+    assert.doesNotMatch(
+      sqlFn,
+      /from public\.past_paper_attempts/i,
+      "Performance is counting the attempt rows a second time, its own way"
+    );
     // Neither side treats "answered but never checked" as unanswered: 62 of
     // the 95 live rows have checked_at null, and every one of them is an
     // answer a student gave.
-    const sqlFn = migrationSql.slice(
-      migrationSql.indexOf("create or replace function public.past_paper_performance")
-    );
-    assert.doesNotMatch(sqlFn.slice(0, 2500), /checked_at/i);
+    assert.doesNotMatch(sqlFn, /checked_at/i);
   });
 
   test("a student who has done none of it is told where to start", () => {
@@ -377,8 +392,26 @@ describe("the Performance screen counts a student's past-paper work", () => {
     // reaches production first. past-papers.ts already does exactly this for
     // reading_passage_types: warn with the migration to run, and hide the one
     // thing that needs it rather than take the whole screen down.
+    //
+    // "The function is not there yet" is now recognised in ONE place, because
+    // every aggregate on this screen and on the Past Papers catalogue needs
+    // the same test and they must not drift into recognising different codes.
+    // PGRST202 is PostgREST's "no such function"; 42883 is Postgres's own.
+    assert.match(lib, /function isMissingFunction\(error: \{ code\?: string \} \| null\): boolean/);
+    assert.match(lib, /error\.code === "PGRST202" \|\| error\.code === "42883"/);
     const fn = aggregate();
-    assert.match(fn, /PGRST202/);
+    assert.match(fn, /if \(isMissingFunction\(error\)\) \{/);
     assert.match(fn, /return null;/);
+  });
+
+  test("and anything other than a missing function still throws", () => {
+    // A function that exists and failed, a dropped connection, a revoked
+    // permission: none of those mean "the migration has not been run", and
+    // treating them as such would hide a real fault behind an empty block or a
+    // slower path that happens to work.
+    const fn = aggregate();
+    assert.match(fn, /throw error;/);
+    const results = fnBody(lib, "async function readMyPastPaperResults");
+    assert.match(results, /if \(!isMissingFunction\(error\)\) throw error;/);
   });
 });

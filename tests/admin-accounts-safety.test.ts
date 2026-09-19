@@ -205,6 +205,11 @@ describe("the panel says what it is for, in words he uses", () => {
     // "content" is the Landing page banner above the grid, not a tile.
     const tiles = hrefs.filter((h) => h !== "content");
     assert.deepEqual(tiles, [
+      // Lesson sign-ups leads. Everybody behind the other tiles is already a
+      // student and will still be here tomorrow; somebody who left a phone
+      // number on the public booking page and has not been rung back is the
+      // one person on this screen who leaves.
+      "signups",
       "messages",
       "bug-reports",
       "community",

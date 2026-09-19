@@ -526,7 +526,7 @@ describe("the landing hero states no figure of its own", () => {
   test("no SAT-shaped total is written into the markup", () => {
     // 400-1600 is the scale. Any bare four-digit number in that range sitting
     // in this file is a score somebody typed.
-    const literals = [...hero.matchAll(/(1[0-5]\d{2}|1600)/g)].map((m) => m[1]);
+    const literals = [...hero.matchAll(/\b(1[0-5]\d{2}|1600)\b/g)].map((m) => m[1]);
     assert.deepEqual(
       literals,
       [],
@@ -543,7 +543,7 @@ describe("the landing hero states no figure of its own", () => {
     assert.match(hero, /getQuestionCount/, "the bank size must be read from the bank");
     assert.doesNotMatch(
       hero,
-      /3,?287/,
+      /\b3,?287\b/,
       "the question count is written in; it changes every import and would go stale"
     );
   });
@@ -709,9 +709,37 @@ const CAPABILITIES: { name: string; says: RegExp; proof: () => string | null }[]
   {
     name: "booking a one-to-one lesson with a listed teacher",
     says: /one-to-one|mentorship/i,
+    // The proof used to be a single line: Teachers.tsx called
+    // teacherBookingMessage, i.e. the card opened Telegram with a sentence
+    // already typed into it. That was the weakest evidence this registry
+    // accepted anywhere - a deep link into a chat app proves a link exists,
+    // not that a booking can be made, and a student who opened that window and
+    // closed it again left no trace for anybody to follow up.
+    //
+    // September 2026: the button goes to /book-a-lesson carrying the teacher's
+    // slug. So the claim is now held against the whole path a student walks -
+    // the card links out, the page takes the link, and the form on it has
+    // somewhere to send what they wrote. Any one of the four missing and the
+    // card is promising something the code cannot do.
     proof: () =>
-      has("src/components/landing/Teachers.tsx", /teacherBookingMessage/) &&
-      has("src/components/landing/Teachers.tsx", /teacher\.scoreLabel/)
+      has("src/components/landing/Teachers.tsx", /bookALessonHref\(teacher\.id\)/) &&
+      has("src/components/landing/Teachers.tsx", /teacher\.scoreLabel/) &&
+      has("src/app/book-a-lesson/page.tsx", /<LessonSignupForm/) &&
+      has("src/components/landing/LessonSignupForm.tsx", /await submitLessonSignup\(/) &&
+      // AND THE NAME IT CALLS MUST BE THE IMPORTED ONE. The line above was in
+      // this registry already, and it passed for a day against a form that
+      // sent nothing: someone had put
+      //
+      //     const submitLessonSignup = async () => ({ ok: false, error: "" });
+      //
+      // at the top of the file, so `await submitLessonSignup(` matched a local
+      // decoy with the real function's name and signature. A source-text proof
+      // can be satisfied by anything spelled the same way, so it has to pin
+      // where the name comes FROM, not only that it is used.
+      has(
+        "src/components/landing/LessonSignupForm.tsx",
+        /import \{[^}]*\bsubmitLessonSignup\b[^}]*\} from "@\/lib\/lesson-signups"/,
+      )
         ? null
         : "the teachers section no longer offers a booking link beside a published score",
   },

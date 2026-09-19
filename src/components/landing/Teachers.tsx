@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { buildTelegramLink, teacherBookingMessage } from "@/lib/landing-data";
+import { bookALessonHref } from "@/lib/lesson-signup-content";
 import type { TeachersSection } from "@/lib/site-content";
 
 // HOW MANY CARDS GO ACROSS, DECIDED FROM HOW MANY TEACHERS THERE ARE.
@@ -181,10 +181,23 @@ export function Teachers({ content }: { content: TeachersSection }) {
                     </p>
                   )}
 
+                  {/* THIS USED TO OPEN TELEGRAM with a pre-written sentence.
+                      It now goes to /book-a-lesson carrying this teacher's
+                      slug, so the page can greet the student by the mentor
+                      they picked and the mentor learns they were asked for -
+                      neither of which survived a student opening a chat
+                      window, retyping something else and never sending it.
+                      bookALessonHref builds the URL; the route and the
+                      parameter name are stated once, in
+                      src/lib/lesson-signup-content.ts.
+
+                      A plain <a> rather than next/link, matching the other
+                      links out of this section: this is a server component
+                      inside a page whose tests load this module directly, and
+                      the destination is a small static form, not a screen the
+                      student is coming back from. */}
                   <a
-                    href={buildTelegramLink(teacherBookingMessage(teacher.name))}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={bookALessonHref(teacher.id)}
                     className="mt-3.5 flex min-h-11 items-center justify-center rounded-[2px] border border-input-border text-sm font-medium text-text transition-colors hover:border-text-3"
                   >
                     Book a lesson

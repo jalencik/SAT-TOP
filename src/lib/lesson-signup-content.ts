@@ -1,0 +1,382 @@
+// Everything the book-a-lesson page says, in both languages, plus the small
+// amount of arithmetic behind its phone field and its links.
+//
+// WHY THE WORDS LIVE HERE AND NOT IN THE COMPONENT.
+//
+// Three reasons, in the order they matter.
+//
+//   1. src/lib/lesson-signups.ts - the module holding the server action -
+//      reaches Supabase and Clerk, so it is a server-only module. A client
+//      component may take a "use server" function out of such a module and
+//      nothing else: Next replaces an action with an RPC stub in the browser
+//      bundle, but an ordinary exported value drags the whole module in, and
+//      behind that one sit the service-role key and Clerk's server auth.
+//      tests/server-only-boundary.test.ts states the rule and names
+//      src/lib/past-paper-subject.ts as the precedent for this file.
+//   2. A page component cannot be imported under --conditions=react-server,
+//      which is how this repo's tests run, so copy that lives inside one can
+//      only ever be grepped. Here it is real data, and
+//      tests/lesson-signup.test.ts walks it: every key present in both decks,
+//      no Uzbek string still sitting at its English original, every level
+//      carrying a description a 15-year-old can recognise themselves in.
+//   3. It is one file to open when a word is wrong, which is the whole of
+//      CLAUDE.md's "one place to look when it breaks".
+//
+// NO LIBRARY. The app's dependency list is fixed (CLAUDE.md: "no new npm
+// packages"), and an i18n runtime would be the wrong shape regardless: this
+// is one page, two languages, no pluralisation and no dates to format. What a
+// library would buy is lazy-loading a locale, and both decks together are
+// smaller than a single photograph on the page they sit under.
+//
+// THE COPY DECK IS A TYPE, NOT A BAG. LessonSignupCopy below lists every
+// string the page can print, and COPY is a Record over both locales - so a
+// sentence added in English and forgotten in Uzbek is a typecheck failure
+// before it is ever a test failure. What the compiler cannot see is an Uzbek
+// value that is still the English sentence; that is what the test is for.
+
+import type { EnglishLevel } from "@/lib/lesson-signups";
+
+export const LOCALES = ["en", "uz"] as const;
+export type Locale = (typeof LOCALES)[number];
+
+// The owner: "it should be in english default, and it should be able to be
+// switched between uzbek and english". English is what an unswitched visitor
+// sees; the toggle is the first control on the page.
+export const DEFAULT_LOCALE: Locale = "en";
+
+export function otherLocale(locale: Locale): Locale {
+  return locale === "en" ? "uz" : "en";
+}
+
+/**
+ * Put values into a copy string's {placeholders}.
+ *
+ * An unknown placeholder is left exactly as it is rather than printed as
+ * "undefined" - if a translation ever names something the caller does not
+ * supply, the page shows a token somebody will notice instead of a sentence
+ * about nobody.
+ */
+export function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (token, key: string) =>
+    Object.prototype.hasOwnProperty.call(values, key) ? values[key] : token,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The route, and the mentor it carries
+// ---------------------------------------------------------------------------
+
+export const LESSON_SIGNUP_PATH = "/book-a-lesson";
+export const MENTOR_PARAM = "mentor";
+
+/**
+ * Where a mentor's "Book a lesson" button goes.
+ *
+ * The slug travels in the query string rather than the path so the page is one
+ * route with one set of metadata, and so a link with an unknown or deleted
+ * mentor still lands on a working form. The page looks the slug up in the
+ * published teacher list and ignores anything it cannot find - see the note
+ * there about why it never echoes the parameter back.
+ */
+export function bookALessonHref(mentorSlug?: string): string {
+  if (!mentorSlug) return LESSON_SIGNUP_PATH;
+  return `${LESSON_SIGNUP_PATH}?${MENTOR_PARAM}=${encodeURIComponent(mentorSlug)}`;
+}
+
+// The message the Telegram escape hatch opens with when the student did not
+// come from a particular mentor's card. When they did, the page uses
+// teacherBookingMessage() from src/lib/landing-data.ts instead, so the person
+// reading that inbox gets the mentor's name either way.
+//
+// Uzbek in both languages, deliberately, and for the reason landing-data.ts
+// gives about its own templates: this string is read by whoever is watching
+// the SAT TOP inbox, not by the student who sent it.
+export const TELEGRAM_FALLBACK_MESSAGE = "Salom! SAT TOP'da darsga yozilmoqchiman.";
+
+// ---------------------------------------------------------------------------
+// The phone field
+// ---------------------------------------------------------------------------
+
+// Every number this form will ever take is Uzbek, so the country code is
+// printed beside the box rather than typed into it - the student enters the
+// nine national digits and cannot delete, mistype or duplicate the +998.
+export const PHONE_PREFIX = "+998";
+export const PHONE_DIGITS = 9;
+
+/**
+ * The national digits of whatever was typed or pasted.
+ *
+ * Students paste from Telegram contact cards, so the input has to survive
+ * "+998 90 123 45 67", "998901234567", "(90) 123-45-67" and a stray trailing
+ * digit alike. Punctuation goes, a leading country code goes, and the result
+ * stops at nine - past that it is not a longer number, it is a typo, and
+ * silently keeping it would send something undialable to the server.
+ */
+export function phoneDigits(raw: string): string {
+  let digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("998") && digits.length > PHONE_DIGITS) digits = digits.slice(3);
+  return digits.slice(0, PHONE_DIGITS);
+}
+
+/** "901234567" -> "90 123 45 67", the way the number is read aloud here. */
+export function formatPhoneDigits(digits: string): string {
+  const d = phoneDigits(digits);
+  return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(" ");
+}
+
+/**
+ * Is this a full number?
+ *
+ * Checked as it is typed so the student gets an instant, honest answer instead
+ * of a round trip. It is a courtesy and never a guarantee: the server action
+ * is a public endpoint and validates everything again.
+ */
+export function isCompletePhone(digits: string): boolean {
+  return phoneDigits(digits).length === PHONE_DIGITS;
+}
+
+/** What actually goes to the server. */
+export function fullPhone(digits: string): string {
+  return `${PHONE_PREFIX}${phoneDigits(digits)}`;
+}
+
+// ---------------------------------------------------------------------------
+// The six levels
+// ---------------------------------------------------------------------------
+
+// The order they are offered in, easiest first. Pinned equal to ENGLISH_LEVELS
+// by tests/lesson-signup.test.ts, because the page rendering an option the
+// server refuses is a student filling in a form that cannot be submitted.
+export const LEVEL_ORDER: readonly EnglishLevel[] = [
+  "beginner",
+  "elementary",
+  "intermediate",
+  "upper_intermediate",
+  "advanced",
+  "not_sure",
+];
+
+export type LevelCopy = { label: string; hint: string };
+
+// EVERY LEVEL IS DESCRIBED BY SOMETHING THE STUDENT CAN CHECK AGAINST
+// THEMSELVES. "B1" is a fact about a framework in Strasbourg; a 15-year-old in
+// Namangan cannot place themselves on it, and guessing wrong here sends them
+// into a lesson pitched at somebody else. So each line is a thing they either
+// can or cannot do, written in the first person.
+//
+// "not_sure" is the option that matters most and it is deliberately not an
+// apology. Most of this audience has never sat a placement test; making that
+// the one choice with no description would tell them it was the wrong answer.
+export const LEVEL_COPY: Record<Locale, Record<EnglishLevel, LevelCopy>> = {
+  en: {
+    beginner: {
+      label: "Beginner",
+      hint: "I know some words, but I cannot put a sentence together yet.",
+    },
+    elementary: {
+      label: "Elementary",
+      hint: "I can say and understand simple everyday things, slowly.",
+    },
+    intermediate: {
+      label: "Intermediate",
+      hint: "I can hold a normal conversation and read a short text without a dictionary.",
+    },
+    upper_intermediate: {
+      label: "Upper-intermediate",
+      hint: "I read and write comfortably; long, dense passages are where I slow down.",
+    },
+    advanced: {
+      label: "Advanced",
+      hint: "English is not the hard part for me. The exam itself is.",
+    },
+    not_sure: {
+      label: "I am not sure",
+      hint: "Nobody has ever measured it. The mentor will work it out with me on the call.",
+    },
+  },
+  uz: {
+    beginner: {
+      label: "Boshlang'ich",
+      hint: "Ayrim so'zlarni bilaman, lekin hali gap tuza olmayman.",
+    },
+    elementary: {
+      label: "Elementar",
+      hint: "Kundalik oddiy narsalarni sekin bo'lsa ham aytaman va tushunaman.",
+    },
+    intermediate: {
+      label: "O'rta",
+      hint: "Oddiy suhbatni olib bora olaman, qisqa matnni lug'atsiz o'qiyman.",
+    },
+    upper_intermediate: {
+      label: "O'rtadan yuqori",
+      hint: "Bemalol o'qiyman va yozaman; uzun, og'ir matnlarda sekinlashaman.",
+    },
+    advanced: {
+      label: "Yuqori",
+      hint: "Men uchun qiyini ingliz tili emas, imtihonning o'zi.",
+    },
+    not_sure: {
+      label: "Bilmayman",
+      hint: "Hech kim o'lchab ko'rmagan. Mentor qo'ng'iroq paytida o'zi aniqlaydi.",
+    },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// The page's words
+// ---------------------------------------------------------------------------
+
+export type LessonSignupCopy = {
+  /** What this language calls itself, on its own button in the toggle. */
+  languageName: string;
+  languageGroupLabel: string;
+
+  todayPill: string;
+  headline: string;
+  subhead: string;
+  /** Fills {mentor}. */
+  mentorLine: string;
+
+  nameLabel: string;
+  namePlaceholder: string;
+  nameError: string;
+
+  phoneLabel: string;
+  phoneHint: string;
+  phonePlaceholder: string;
+  phoneError: string;
+
+  telegramLabel: string;
+  telegramOptional: string;
+  telegramPlaceholder: string;
+  telegramHint: string;
+
+  levelLegend: string;
+  levelHelp: string;
+  levelError: string;
+
+  submit: string;
+  submitting: string;
+
+  successTitle: string;
+  /** Fills {phone}. */
+  successBody: string;
+  /** Fills {mentor}. */
+  successMentor: string;
+  successTelegram: string;
+
+  failureTitle: string;
+  failureBody: string;
+  failureTelegramCta: string;
+
+  privacyNote: string;
+};
+
+// THE TODAY-ONLY FRAMING IS REAL AND THE NUMBERS ARE ABSENT, WHICH IS THE
+// WHOLE DIFFERENCE BETWEEN THIS PAGE AND THE ONE IT IS MODELLED ON.
+//
+// The competitor's page leads with a "MEGA CHEGIRMA" pill and, under its tier
+// buttons, "91.1% o'quvchilar tanladi". Nobody can check that figure, it is
+// aimed at teenagers, and CLAUDE.md forbids hardcoded student statistics in
+// the UI outright. Saying that the offer is open today is a fact about an
+// offer the owner controls; saying that 91.1 per cent of students chose
+// something is a claim about people. The first stays, the second never
+// appears, and tests/lesson-signup.test.ts sweeps this file for percentages
+// and student counts so it cannot creep back in.
+//
+// THE UZBEK IS WRITTEN, NOT TRANSLATED. It follows the voice already on
+// /sat-mavzulari and /sat-imtihon-sanalari - Latin script, the apostrophe
+// forms this site uses for o' and g', plain sentences, no officialese - and it
+// says the same things rather than the same words.
+export const COPY: Record<Locale, LessonSignupCopy> = {
+  en: {
+    languageName: "English",
+    languageGroupLabel: "Language",
+
+    todayPill: "Today only",
+    headline: "This offer is open today only. Reserve your place now.",
+    subhead:
+      "Leave your name and number, and a SAT TOP mentor calls you back today. You tell them where your English is right now; they tell you honestly what a real SAT score would take. Nothing is paid on this page.",
+    mentorLine: "You are booking with {mentor}.",
+
+    nameLabel: "Your name",
+    namePlaceholder: "First name and surname",
+    nameError: "We need a name to put beside your number.",
+
+    phoneLabel: "Phone number",
+    phoneHint: "This is the number the mentor rings, so check it twice.",
+    phonePlaceholder: "90 123 45 67",
+    phoneError: "That is not a full number yet. Nine digits after +998.",
+
+    telegramLabel: "Telegram username",
+    telegramOptional: "optional",
+    telegramPlaceholder: "@yourname",
+    telegramHint:
+      "If you leave it, the mentor writes to you there before ringing. Some people would much rather read than pick up.",
+
+    levelLegend: "What is your English level?",
+    levelHelp: "Pick the line that sounds most like you. Nobody is tested on this.",
+    levelError: "Choose the line that sounds most like you. “I am not sure” counts.",
+
+    submit: "Reserve my place, and call me",
+    submitting: "Sending…",
+
+    successTitle: "Your place is reserved.",
+    successBody:
+      "A SAT TOP mentor will ring you on {phone} today. If nobody has reached you by this evening, write to us on Telegram and we will sort it out by hand.",
+    successMentor: "It will be {mentor}, the mentor you chose.",
+    successTelegram: "They will write to you on Telegram first.",
+
+    failureTitle: "That did not send.",
+    failureBody:
+      "It is almost always the connection rather than anything you typed. Everything you filled in is still on the screen, so press the button again in a moment.",
+    failureTelegramCta: "Or write to us on Telegram",
+
+    privacyNote: "Your number is used to ring you about lessons, and for nothing else.",
+  },
+  uz: {
+    languageName: "O'zbekcha",
+    languageGroupLabel: "Til",
+
+    todayPill: "Faqat bugun",
+    headline: "Bu taklif faqat bugun ochiq. Joyingizni hoziroq band qiling.",
+    subhead:
+      "Ismingiz va raqamingizni qoldiring — SAT TOP mentori bugunoq o'zi qo'ng'iroq qiladi. Siz ingliz tilingiz hozir qay darajada ekanini aytasiz, u esa haqiqiy SAT natijasiga yetish uchun nima kerakligini ochiq aytadi. Bu sahifada hech qanday to'lov yo'q.",
+    mentorLine: "Siz {mentor} bilan darsga yozilyapsiz.",
+
+    nameLabel: "Ismingiz",
+    namePlaceholder: "Ism va familiya",
+    nameError: "Raqamingiz yonida turadigan ism kerak.",
+
+    phoneLabel: "Telefon raqam",
+    phoneHint: "Mentor shu raqamga qo'ng'iroq qiladi, shuning uchun ikki marta tekshiring.",
+    phonePlaceholder: "90 123 45 67",
+    phoneError: "Bu hali to'liq raqam emas. +998 dan keyin to'qqizta raqam bo'lishi kerak.",
+
+    telegramLabel: "Telegram nomingiz",
+    telegramOptional: "ixtiyoriy",
+    telegramPlaceholder: "@nomingiz",
+    telegramHint:
+      "Agar yozib qo'ysangiz, mentor qo'ng'iroqdan oldin Telegramda yozadi. Ba'zilar gaplashgandan ko'ra yozishmani afzal ko'radi.",
+
+    levelLegend: "Ingliz tilingiz qay darajada?",
+    levelHelp: "O'zingizga eng mos kelganini tanlang. Buning uchun hech kim sizni imtihon qilmaydi.",
+    levelError: "O'zingizga eng mos kelgan qatorni tanlang. “Bilmayman” ham javob.",
+
+    submit: "Joyimni band qiling, qo'ng'iroq qiling",
+    submitting: "Yuborilmoqda…",
+
+    successTitle: "Joyingiz band qilindi.",
+    successBody:
+      "SAT TOP mentori bugun {phone} raqamiga qo'ng'iroq qiladi. Agar kechgacha hech kim bog'lanmasa, bizga Telegramda yozing — qo'lda hal qilamiz.",
+    successMentor: "Qo'ng'iroq qiluvchi — siz tanlagan mentor, {mentor}.",
+    successTelegram: "Avval Telegramda yozishadi.",
+
+    failureTitle: "Yuborilmadi.",
+    failureBody:
+      "Deyarli har doim sabab aloqada bo'ladi, siz yozgan narsada emas. Siz to'ldirgan hamma narsa ekranda turibdi, shuning uchun bir ozdan keyin tugmani yana bosing.",
+    failureTelegramCta: "Yoki bizga Telegramda yozing",
+
+    privacyNote: "Raqamingiz faqat dars bo'yicha qo'ng'iroq qilish uchun ishlatiladi, boshqa hech narsaga emas.",
+  },
+};

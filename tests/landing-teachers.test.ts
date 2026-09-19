@@ -175,7 +175,14 @@ describe("a teacher card stays usable on a phone", () => {
     // CLAUDE.md: every interactive element is at least 44x44 CSS pixels.
     // min-h-11 is 2.75rem, and the link is a full-width block, so the width
     // half is satisfied by the card.
-    const link = /<a\b[\s\S]*?buildTelegramLink[\s\S]*?<\/a>/.exec(source);
+    //
+    // The destination changed in September 2026 - the button used to open
+    // Telegram with a pre-written message (buildTelegramLink) and now goes to
+    // /book-a-lesson carrying this teacher's slug. The rule this test is
+    // about did not change, so only the anchor it looks for did. Where that
+    // link now points, and that it still carries the teacher, is pinned in
+    // tests/lesson-signup.test.ts.
+    const link = /<a\b[\s\S]*?bookALessonHref[\s\S]*?<\/a>/.exec(source);
     assert.ok(link, "the booking link has gone from the card");
     assert.match(link[0], /min-h-11/);
   });

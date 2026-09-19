@@ -5,6 +5,7 @@ import { countUnreadThreadsForStaff, listAllThreads } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
 import { getCommunityAdminSummary } from "@/lib/community";
 import { countUnresolvedClientErrors } from "@/lib/client-errors";
+import { countLessonSignups } from "@/lib/lesson-signups-action";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isAdminLevel, isStaffRole, mentorSubject } from "@/lib/roles";
 import { listMocksAdmin } from "@/lib/mocks-admin";
@@ -25,9 +26,14 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 // itself enforces server-side.
 //
 // TILE ORDER IS BY HOW OFTEN THE OWNER NEEDS THEM, not by when each feature
-// was built. The three that can ask him for something - Messages, Bug
-// reports, Community - come first, because those are the only tiles whose
-// number going up means a person is waiting.
+// was built. The tiles that can ask him for something - Lesson sign-ups,
+// Messages, Bug reports, Community - come first, because those are the only
+// ones whose number going up means a person is waiting.
+//
+// Lesson sign-ups leads them. Everybody else on this page is already a
+// student and will still be there tomorrow; somebody who left their phone
+// number on a public page and has not been rung back is the one person here
+// who leaves. It is the only tile that is money.
 export default async function AdminOverviewPage() {
   const profile = await syncCurrentProfile();
   if (!isStaffRole(profile.role)) notFound();
@@ -46,6 +52,7 @@ export default async function AdminOverviewPage() {
     mocks,
     community,
     clientErrors,
+    lessonSignups,
   ] = await Promise.all([
     getAccountsSummary(),
     listBugReports(),
@@ -56,6 +63,7 @@ export default async function AdminOverviewPage() {
     listMocksAdmin(),
     getCommunityAdminSummary(),
     countUnresolvedClientErrors(),
+    countLessonSignups(),
   ]);
   const openReports = reports.filter((r) => r.status === "open").length;
   const activeStudents = accounts.active;
@@ -92,6 +100,21 @@ export default async function AdminOverviewPage() {
       <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${admin ? "mt-4" : "mt-6"}`}>
         <Card
           index={0}
+          href="/app/admin/signups"
+          title="Lesson sign-ups"
+          value={lessonSignups}
+          // Not highlighted, and that is honest rather than an oversight:
+          // this is everybody who ever asked, not everybody still waiting.
+          // Nothing records that a call was made yet, so colouring it would
+          // be a warning that never goes out however many people he rings.
+          note={
+            lessonSignups === 0
+              ? "nobody has asked yet"
+              : "left a number for you to call back"
+          }
+        />
+        <Card
+          index={1}
           href="/app/admin/messages"
           title="Messages"
           value={unreadThreads}
@@ -103,7 +126,7 @@ export default async function AdminOverviewPage() {
           }
         />
         <Card
-          index={1}
+          index={2}
           href="/app/admin/bug-reports"
           title="Bug reports"
           value={openReports}
@@ -115,7 +138,7 @@ export default async function AdminOverviewPage() {
           }
         />
         <Card
-          index={2}
+          index={3}
           href="/app/admin/community"
           // The reports waiting, not the total ever posted. A message count
           // only ever goes up and never asks for anything, so this was the one
@@ -132,14 +155,14 @@ export default async function AdminOverviewPage() {
           }
         />
         <Card
-          index={3}
+          index={4}
           href="/app/admin/accounts"
           title="Accounts"
           value={accounts.registered}
           note={`signed up · ${activeStudents} have started practicing`}
         />
         <Card
-          index={4}
+          index={5}
           href="/app/admin/past-papers"
           title="Past papers"
           value={pastPapers.papers}
@@ -148,21 +171,21 @@ export default async function AdminOverviewPage() {
           } inside`}
         />
         <Card
-          index={5}
+          index={6}
           href="/app/admin/mocks"
           title="Mocks"
           value={mocks.length}
           note={mocks.length === 0 ? "none built yet" : `${publishedMocks} of them published`}
         />
         <Card
-          index={6}
+          index={7}
           href="/app/admin/courses"
           title="Video courses"
           value={courses.length}
           note={courses.length === 0 ? "none added yet" : `${publishedCourses} of them published`}
         />
         <Card
-          index={7}
+          index={8}
           href="/app/admin/errors"
           title="Errors"
           value={clientErrors}
@@ -181,7 +204,7 @@ export default async function AdminOverviewPage() {
             deleted so the gap is a known gap, not a forgotten one. */}
         <div
           className="animate-rise block rounded-[2px] border border-divider bg-surface p-5 opacity-60"
-          style={{ animationDelay: "320ms" }}
+          style={{ animationDelay: "360ms" }}
         >
           <p className="text-sm text-text-3">Vocabulary</p>
           <p className="font-heading text-2xl text-text-3">—</p>
