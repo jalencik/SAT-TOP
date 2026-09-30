@@ -100,9 +100,10 @@ export type BuiltReview = {
   domains: DomainTally[];
   withheldCount: number;
   voidedCount: number;
-  // Fewer than four modules were sat, or one was voided. Either way the
-  // attempt did not run to its natural end, and the screen says so instead of
-  // "You finished".
+  // Fewer than four modules were sat, so the attempt did not run to its
+  // natural end, and the screen says so instead of "You finished". Only the
+  // focus rule BEFORE 2026-09-30 could do this; since then a voided module
+  // closes at 0 and the attempt carries on - that is voidedCount, not this.
   endedEarly: boolean;
 };
 
@@ -294,7 +295,7 @@ export function buildReview(input: BuildReviewInput): BuiltReview {
     domains,
     withheldCount: rows.filter((r) => r.withheld).length,
     voidedCount,
-    endedEarly: modules.length < 4 || voidedCount > 0,
+    endedEarly: modules.length < 4,
   };
 }
 

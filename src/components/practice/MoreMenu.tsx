@@ -35,11 +35,23 @@ export function MoreMenu({
   hideFocusModeToggle = false,
   onContinueLater,
   onCloseMock,
+  focusModeLabels,
 }: {
   // Optional now - only practice's toggle-based focus mode has state to hand
   // in here. The mock exam omits both and sets hideFocusModeToggle instead.
   focusActive?: boolean;
   onToggleFocusMode?: () => void;
+  // WHAT THE FOCUS ROW IS CALLED ON THIS SCREEN. Absent, it is "Focus mode" /
+  // "Exit focus mode", exactly as the question bank has always shown it.
+  //
+  // Past Papers passes "Paper mode" / "Exit paper mode". That screen used to
+  // carry TWO controls that did the same thing - a bordered "Exit paper mode"
+  // button in its top row and this row reading "Exit focus mode" - under two
+  // different names for one state. The owner asked for fewer things on that
+  // screen, so the button went and this row is now the one way out; it has to
+  // use the name the rest of that screen uses, or a student looking for
+  // "paper mode" finds a row about something else.
+  focusModeLabels?: { enter: string; exit: string };
   onBugReport: () => void;
   hideFocusModeToggle?: boolean;
   // Mock exam only - see the header comment. Each row appears only if its
@@ -137,7 +149,11 @@ export function MoreMenu({
         {!hideFocusModeToggle && onToggleFocusMode && (
           <MenuItem
             icon={<MagnifierIcon className="h-4 w-4" />}
-            label={focusActive ? "Exit focus mode" : "Focus mode"}
+            label={
+              focusActive
+                ? (focusModeLabels?.exit ?? "Exit focus mode")
+                : (focusModeLabels?.enter ?? "Focus mode")
+            }
             onClick={() => run(onToggleFocusMode)}
           />
         )}

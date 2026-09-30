@@ -29,10 +29,11 @@ import path from "node:path";
 //                            counts are decoration under the card titles.
 //   vocabulary tab switch    unavoidable server read (listWords is two serial
 //                            queries, 438 + 969 ms), and worse: loading.tsx's
-//                            .animate-loader-appear is `opacity: 0` for its
-//                            first 300ms, by design, so the old content
-//                            vanishes and NOTHING replaces it for a third of
-//                            a second.
+//                            .animate-loader-appear was `opacity: 0` for its
+//                            first 300ms, so the old content vanished and
+//                            NOTHING replaced it for a third of a second.
+//                            (That delay was removed on 2026-09-30; the loader
+//                            now paints in the first frame.)
 //
 // Page and library modules cannot be imported here - `npm test` runs under
 // --conditions=react-server, where React has no createContext and every one of
@@ -247,12 +248,13 @@ describe("the vocabulary tab strip answers within a frame", () => {
   });
 
   test("the tapped tab responds without waiting for the server", () => {
-    // loading.tsx CANNOT be the answer on its own: .animate-loader-appear is
-    // opacity 0 for its first 300ms (globals.css, deliberately, to stop a
-    // flash), so the old content is gone and the loader is invisible for a
-    // third of a second. useLinkStatus is the only thing that can paint in
-    // that window. Generalised from SubjectTabLabel.tsx, which solved the
-    // same problem for the Past Papers subject tabs.
+    // loading.tsx is not the whole answer: it replaces the page, but it does
+    // not say WHICH tab was tapped. useLinkStatus paints on the tapped tab
+    // itself, right under the finger. (Until 2026-09-30 it was also the only
+    // thing that painted at all for the first 300ms, because the loader held
+    // itself invisible that long; that delay is gone.) Generalised from
+    // SubjectTabLabel.tsx, which solved the same problem for the Past Papers
+    // subject tabs.
     assert.match(layout, /useLinkStatus/, "nothing paints between the tap and the server");
   });
 

@@ -130,21 +130,20 @@ export default async function CoursesPage({
           is a re-render of a list already in memory and not a request. */}
       <CourseCatalog
         initialTab={initialTab}
-        items={allCourses.map((course, i) => ({
+        items={allCourses.map((course) => ({
           id: course.id,
           subject: course.subject,
-          card: <CourseCard key={course.id} course={course} index={i} />,
+          card: <CourseCard key={course.id} course={course} />,
         }))}
       />
     </div>
   );
 }
 
-function CourseCard({ course, index = 0 }: { course: Course; index?: number }) {
+function CourseCard({ course }: { course: Course }) {
   return (
     <li
       className="animate-rise flex flex-col overflow-hidden rounded-[2px] border border-divider bg-surface transition-colors hover:border-input-border"
-      style={{ animationDelay: `${Math.min(index, 6) * 40}ms` }}
     >
       <CourseCover subject={course.subject} coverUrl={course.coverUrl} />
       <div className="flex flex-1 flex-col p-4">

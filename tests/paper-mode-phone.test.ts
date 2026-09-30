@@ -109,57 +109,56 @@ const liftFunction = (src: string, name: string): ((...args: unknown[]) => unkno
 // ---------------------------------------------------------------------------
 
 describe("Paper Mode gives the paper the phone screen", () => {
-  const bandBlock = (() => {
-    const at = runner.indexOf("{sectionLabel}");
-    assert.ok(at > -1, "the section label is no longer rendered by the runner");
-    const start = runner.lastIndexOf("<div", at);
-    const end = runner.indexOf("</div>", at);
-    return runner.slice(start, end);
-  })();
-  const bandClasses = [...bandBlock.matchAll(/className=(?:"([^"]*)"|\{`([\s\S]*?)`\})/g)].map(
-    (m) => m[1] ?? m[2] ?? ""
-  );
+  // THE BAND IS GONE, AND WHAT IT WAS PROTECTING STILL HOLDS.
+  //
+  // These tests used to pin a flex band holding the title and the disclosure
+  // side by side, because that band measured 444px on a 375px phone when the
+  // disclosure's flex base size was 0. The owner then asked for less chrome
+  // ("There's too many things"), so the title moved into the one top row -
+  // beside the back arrow, the ABC toggle and the menu - and the disclosure
+  // became a plain full-width paragraph under that row. There is no band left
+  // to squeeze, so the tests below pin the two properties that made the band
+  // safe instead: the title can never hold its full width against the controls
+  // beside it, and nothing sits beside the disclosure at all.
+  const titleAt = runner.indexOf("{sectionLabel}");
+  const disclosureAt = runner.indexOf("Paper SAT, 2017–2020 format.");
 
-  test("the title and the disclosure are not made to share one line on a phone", () => {
-    assert.ok(bandClasses.length >= 3, "expected a wrapper, a title and a disclosure");
-    const wrapper = tokens(bandClasses[0]);
-    assert.ok(
-      wrapper.includes("flex-col"),
-      "the band must stack below md - measured, sharing the row costs 444px of a 667px screen"
-    );
-    assert.ok(wrapper.includes("md:flex-row"), "it must still be one line from md up");
-    assert.ok(
-      !wrapper.includes("flex-wrap"),
-      "flex-wrap unprefixed is the class that could never wrap: the disclosure's flex " +
-        "base size is 0, so it always fits on line one"
-    );
+  test("the title shares the top row without pinning itself at full width", () => {
+    assert.ok(titleAt > -1, "the section label is no longer rendered by the runner");
+    const h1 = runner.slice(runner.lastIndexOf("<h1", titleAt), titleAt);
+    const found = /className="([^"]*)"/.exec(h1);
+    assert.ok(found, "the title has no className");
+    const t = tokens(found[1]);
+    assert.ok(!t.includes("shrink-0"), "shrink-0 on the title is half of the 444px band bug");
+    assert.ok(!t.includes("whitespace-nowrap"), "a title that cannot wrap cannot give way either");
+    // Its wrapper is what lets it give way to the controls: min-w-0 so it can
+    // shrink below its content, flex-1 so it takes only what they leave.
+    const wrapper = tokens(enclosingClassName(runner, "<h1", 200));
+    assert.ok(wrapper.includes("min-w-0"), "the title's column must be allowed to shrink");
   });
 
-  test("the title no longer pins itself at its full width beside the notice", () => {
-    const title = tokens(bandClasses[1]);
-    assert.ok(
-      !title.includes("shrink-0"),
-      "shrink-0 on the h1 is half the 0px bug: it holds 285.5px of a 343px row"
-    );
-  });
-
-  test("the disclosure is a full-width paragraph on a phone, so its words are not clipped", () => {
-    const disclosure = tokens(bandClasses[2]);
-    assert.ok(
-      !disclosure.includes("flex-1"),
-      "flex-1 gives the notice a flex base size of 0; measured, it was 40px wide with " +
-        "59px of text in it, so words ran off the right of the screen"
-    );
-    assert.ok(disclosure.includes("md:flex-1"), "from md up it still takes the rest of the line");
+  test("the disclosure is a full-width paragraph with nothing beside it", () => {
+    assert.ok(disclosureAt > titleAt, "the disclosure must follow the title row");
+    const p = runner.slice(runner.lastIndexOf("<p", disclosureAt), disclosureAt);
+    const found = /className="([^"]*)"/.exec(p);
+    assert.ok(found, "the disclosure has no className");
+    const t = tokens(found[1]);
+    assert.ok(!t.includes("flex-1"), "flex-1 gives the notice a flex base size of 0");
+    assert.ok(!t.some((c) => c.startsWith("md:flex")), "nothing may sit beside the notice");
+    // Between the end of the title row and the notice there is no flex row
+    // opening that could put the two side by side again.
+    const between = runner.slice(runner.indexOf("</h1>", titleAt), runner.lastIndexOf("<p", disclosureAt));
+    assert.doesNotMatch(between, /md:flex-row/, "the title and the notice are one row again");
   });
 
   test("the disclosure still carries every word the spec requires", () => {
     // Not a layout rule: SAT-TOP-BUILD-SPEC-v2.md section D requires this line
     // verbatim, and tests/copy.test.ts checks it lives inside the fullscreen
-    // surface. Repeated here because the fix above rewrites its className, and
+    // surface. Repeated here because this change rewrote its className, and
     // rewriting the wrong attribute is exactly how the sentence would go.
-    assert.match(bandBlock, /Paper SAT, 2017–2020 format\./);
-    assert.match(bandBlock, /The section\s*\n?\s*timing and passage length differ/);
+    const block = runner.slice(disclosureAt, runner.indexOf("</p>", disclosureAt));
+    assert.match(block, /Paper SAT, 2017–2020 format\./);
+    assert.match(block, /The section\s*\n?\s*timing and passage length differ/);
   });
 
   test("the paper is never a flex child that can be squeezed to nothing on a phone", () => {
@@ -214,27 +213,35 @@ describe("below md the two panes are one continuous scroll, as the file always s
 // ---------------------------------------------------------------------------
 
 describe("the directions do not fill the phone screen before the passage does", () => {
-  test("the long paragraph is behind a tap below md, and always open from md up", () => {
+  // COLLAPSED AT EVERY WIDTH NOW. These used to pin "behind a tap below md,
+  // always open from md up". The owner then looked at the desktop screen and
+  // said "There's too many things", and the same seventy words above every
+  // passage were the easiest of them to fold away - so the tap now applies
+  // everywhere, and the range line below stays outside it.
+  test("the long paragraph is behind a tap at every width", () => {
     assert.match(
       view,
-      /className=\{directionsOpen \? "block" : "hidden md:block"\}/,
-      "the directions body must collapse below md and stay open from md up"
+      /id="paper-directions" hidden=\{!directionsOpen\}/,
+      "the directions body must be hidden until it is asked for"
     );
+    assert.doesNotMatch(view, /hidden md:block/, "the body must not force itself open from md up");
+    assert.match(view, /const \[directionsOpen, setDirectionsOpen\] = useState\(false\)/);
   });
 
-  test("the toggle is a real 44px control that says what it does", () => {
+  test("the toggle is a real 44px control, at every width, that says what it does", () => {
     // The whole element, so the assertion does not depend on where className
     // happens to sit among the attributes.
     const at = view.indexOf("aria-expanded={directionsOpen}");
     assert.ok(at > -1, "the directions toggle is gone");
-    const element = view.slice(view.lastIndexOf("<button", at), view.indexOf(">", at));
+    const element = view.slice(view.lastIndexOf("<button", at), view.indexOf(">", view.indexOf("className=", at)));
     const found = /className="([^"]*)"/.exec(element);
     assert.ok(found, "the toggle has no className");
     const t = tokens(found[1]);
     assert.ok(t.includes("min-h-11"), "CLAUDE.md rule 6: 44px minimum");
     assert.ok(t.includes("min-w-11"), "CLAUDE.md rule 6: 44px minimum");
-    assert.ok(t.includes("md:hidden"), "there is nothing to toggle from md up");
+    assert.ok(!t.includes("md:hidden"), "the toggle is the only way to the directions on a desktop too");
     assert.match(view, /aria-controls="paper-directions"/);
+    assert.match(element, /aria-label=\{directionsOpen \? "Hide the directions" : "Show the directions"\}/);
   });
 
   test("the line that says which questions this passage carries is never collapsed", () => {
@@ -557,13 +564,25 @@ describe("a shared-information heading is numbered the way the card is", () => {
 // ---------------------------------------------------------------------------
 
 describe("the paper does not say STOP where the transcription merely stops", () => {
+  // The foot of the page is now ONE bar - the way back, the middle, the way on
+  // - where it used to be a CONTINUE/STOP strip with a row of links under it.
+  // The printed paper's STOP survives in the middle of that bar; the
+  // decorative CONTINUE became the filled button to its right, which is what
+  // CONTINUE always meant.
+  const bar = (() => {
+    const at = runner.indexOf('aria-label="Sections in this paper"');
+    assert.ok(at > -1, "the bottom bar is gone");
+    return runner.slice(at, runner.indexOf("</nav>", at));
+  })();
+
   test("STOP is gated on the chain actually covering the printed test", () => {
-    assert.match(runner, /\{sectionPosition === sectionTotal \? \(/, "the boundary test has moved");
-    const block = runner.slice(runner.indexOf("{sectionPosition === sectionTotal ?"));
-    const stop = block.indexOf(">STOP<");
-    const gate = block.indexOf("chainCoversTest");
+    const stop = bar.indexOf(">STOP<");
+    assert.ok(stop > -1, "the printed paper's STOP is gone");
+    const gate = bar.lastIndexOf("chainCoversTest", stop);
     assert.ok(gate > -1, "nothing checks whether this is really the end of the test");
-    assert.ok(gate < stop, "STOP must sit inside the gate, not beside it");
+    const condition = bar.slice(bar.lastIndexOf("{", gate), stop);
+    assert.match(condition, /sectionPosition === sectionTotal/, "STOP must wait for the last passage");
+    assert.match(condition, /isLastGroup/, "and for the last passage GROUP of a paired sitting");
   });
 
   test("the printed shape of the paper is stated once, as data", () => {
@@ -575,15 +594,24 @@ describe("the paper does not say STOP where the transcription merely stops", () 
   });
 
   test("the shortfall is said in words rather than left silent", () => {
-    const block = runner.slice(runner.indexOf("{sectionPosition === sectionTotal ?"));
-    assert.match(block.slice(0, 1600), /could not be read from the source paper/);
+    const at = bar.indexOf("!chainCoversTest");
+    assert.ok(at > -1, "the short chain is not handled");
+    assert.match(bar.slice(at, at + 600), /could not be read from the source paper/);
   });
 
-  test("every other passage still ends with CONTINUE", () => {
-    // Guarding tests/practice-page.test.ts's own assertion from this change:
-    // it slices 1200 characters from the same anchor and expects to find it.
-    const block = runner.slice(runner.indexOf("{sectionPosition === sectionTotal ?"));
-    assert.match(block.slice(0, 1200), /Continue &rarr;/);
+  test("every other passage ends with a way on, never a STOP", () => {
+    // The right-hand slot: the next group, then the next passage, then the
+    // paper's next subject - and none of them is STOP.
+    const right = bar.slice(bar.indexOf("justify-end"));
+    assert.match(right, /\{!isLastGroup \? \(/);
+    assert.match(right, /nextSection \? \(/);
+    assert.match(right, /otherSubject && \(/);
+    assert.doesNotMatch(right, /STOP/);
+  });
+
+  test("the booklet's timing sentence is not printed on an untimed screen", () => {
+    assert.doesNotMatch(runner, /If you finish before time is called/);
+    assert.doesNotMatch(runner, /Do not turn to any other section/);
   });
 });
 

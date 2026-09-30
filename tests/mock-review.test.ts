@@ -292,7 +292,7 @@ describe("where the answer key is allowed to live", () => {
 });
 
 describe("what the review pages hand to the browser", () => {
-  const LIST = "src/app/app/mocks/[sessionId]/review/page.tsx";
+  const LIST = "src/app/app/mocks/[sessionId]/review/(table)/page.tsx";
   const ONE = "src/app/app/mocks/[sessionId]/review/[n]/page.tsx";
 
   test("the student's own answer is printed as text, never injected as HTML", () => {

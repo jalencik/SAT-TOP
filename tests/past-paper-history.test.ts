@@ -273,9 +273,17 @@ describe("a printed paper is counted, never scored", () => {
   });
 
   test("a card says how many questions were right, not what the student scored", () => {
-    assert.doesNotMatch(list, /label="Your score"/, '"score" on a printed paper reads as an SAT score');
-    assert.match(list, /label="Questions correct"/);
-    assert.match(list, /right so far|of \$\{/);
+    // The card's four-row definition list became ONE meta line (the owner:
+    // "There's too many things"), so there is no "Questions correct" label to
+    // pin any more. What it protected is pinned on the phrase itself: a
+    // finished card says "7/10 correct", counted from the student's own
+    // answers, and nothing on it says "score".
+    assert.doesNotMatch(list, /Your score/, '"score" on a printed paper reads as an SAT score');
+    const fn = list.slice(list.indexOf("function formatMyResult"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /\$\{correct\}\/\$\{total\} correct/, "a finished card counts right answers");
+    assert.match(body, /Not started/);
+    assert.match(list, /formatMyResult\(row\.myCorrect, row\.myAnswered, row\.questionCount\)/);
   });
 });
 

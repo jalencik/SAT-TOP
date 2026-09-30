@@ -12,7 +12,7 @@ import {
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
 import { useDialog } from "@/components/app/useDialog";
 import type { PastPaperSubject } from "@/lib/past-paper-subject";
-import { parseRationale } from "@/lib/rationale-parse";
+import { parseRationale, type ChoiceExplanation } from "@/lib/rationale-parse";
 import {
   EXPLANATION_CLOSE_LABEL,
   EXPLANATION_REOPEN_LABEL,
@@ -331,7 +331,6 @@ export function PaperSectionView({
   onToggleEliminate,
   onCheck,
   onShowAnswer,
-  headerBar,
   notesPanel,
 }: {
   subject: PastPaperSubject;
@@ -350,7 +349,6 @@ export function PaperSectionView({
   onToggleEliminate: (questionId: string, label: string) => void;
   onCheck: (questionId: string) => void;
   onShowAnswer: (questionId: string) => void;
-  headerBar?: ReactNode;
   notesPanel?: ReactNode;
 }) {
   // A stimulus that is not readable is NOT a passage, and the layout follows
@@ -368,9 +366,16 @@ export function PaperSectionView({
   // md the paragraph opens on a tap instead of standing between the student
   // and the first word of the passage every time they open a section.
   //
-  // Collapsed by default below md and ALWAYS open from md up, which is why the
-  // open state only has to hide, never show: `hidden md:block`. A `<details>`
-  // could not do that - its openness cannot vary by viewport without script.
+  // COLLAPSED AT EVERY WIDTH NOW, not only below md.
+  //
+  // It used to be always open from md up, on the theory that a desktop had the
+  // room. The owner, looking at this screen on a desktop: "There's too many
+  // things." The paragraph is the same seventy words above every passage of
+  // every sitting; a student reads it once, and after that it is a block of
+  // grey text standing between them and the first line of the paper on every
+  // passage they open. So it waits behind "Show" everywhere, and the one
+  // sentence a student needs before they start - which questions this passage
+  // carries - stays outside the collapsible and is never hidden.
   const [directionsOpen, setDirectionsOpen] = useState(false);
   // THE SPLIT IS FIXED. It used to be a draggable separator.
   //
@@ -791,14 +796,21 @@ export function PaperSectionView({
     </div>
   ) : null;
 
+  // THREE INSETS ON A PHONE, NOT FOUR. At 375px a stem used to sit inside the
+  // runner's 16px gutter, the card's border, this pane's 16px padding and then
+  // the question card's own 16px - 275px of text on a 375px screen, which is
+  // most of why the owner saw a paper that was "not covering up the whole
+  // thing". The runner now takes the card edge to edge below sm, and the pane
+  // and the question card each give up 4px a side there. From sm up every
+  // padding is what it was.
   const questionColumn = (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {questions.map((q) => (
         <article
           key={q.id}
           id={`paper-question-${q.position}`}
           aria-label={`Question ${q.position}`}
-          className="scroll-mt-4 rounded-[2px] border border-divider bg-canvas p-4 sm:p-5"
+          className="scroll-mt-4 rounded-[2px] border border-divider bg-canvas p-3 sm:p-5"
         >
           {/* The number in a filled chip, the way the printed paper prints it
               at the head of each question - not "QUESTION 4 OF 10", which is
@@ -1015,8 +1027,7 @@ export function PaperSectionView({
         onKeyDown={onSurfaceKeyDown}
         className="flex flex-col md:min-h-0 md:flex-1"
       >
-        {headerBar}
-        <div className="p-4 sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
+        <div className="px-3 py-4 sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
           <div className="mx-auto w-full max-w-2xl">
             {passageMissing && (
               // SAID PLAINLY, IN THE WORDS THE ABSENT-QUESTION NOTICE ALREADY
@@ -1045,7 +1056,6 @@ export function PaperSectionView({
       onKeyDown={onSurfaceKeyDown}
       className="flex flex-col md:min-h-0 md:flex-1"
     >
-      {headerBar}
       {/* Below md the two panes become one continuous scroll, passage first.
           A 375px phone cannot show two columns of prose, and splitting the
           viewport in half vertically would leave the student reading a
@@ -1074,7 +1084,7 @@ export function PaperSectionView({
             QuestionBody solved the identical problem the identical way - see
             .split-pane-left in globals.css. */}
         <div
-          className="paper-pane-left border-b border-divider p-4 sm:p-5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0"
+          className="paper-pane-left border-b border-divider px-3 py-4 sm:p-5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0"
           style={{ "--paper-split": `${defaultSplitPercent}%` } as CSSProperties}
         >
           {/* No `question-figures` here any more: the scope belongs on the
@@ -1093,8 +1103,8 @@ export function PaperSectionView({
                 this section - and the range tells them how much of the test
                 this passage is carrying before they start reading it. Both are
                 on the paper in front of anyone sitting the real thing. */}
-            <div className="mb-5 border-b border-divider pb-4">
-              {/* The label and, below md only, the tap that opens the wording.
+            <div className="mb-4 border-b border-divider pb-3">
+              {/* The label and the tap that opens the wording, at every width.
                   -my-2 keeps the row visually at its old 16px height while the
                   button itself stays a real 44px target (CLAUDE.md rule 6):
                   the negative margin trims what it contributes to the row, not
@@ -1108,7 +1118,8 @@ export function PaperSectionView({
                   onClick={() => setDirectionsOpen((open) => !open)}
                   aria-expanded={directionsOpen}
                   aria-controls="paper-directions"
-                  className="-my-2 flex min-h-11 min-w-11 items-center justify-center rounded-[2px] px-2 text-xs font-medium text-text-2 hover:text-text md:hidden"
+                  aria-label={directionsOpen ? "Hide the directions" : "Show the directions"}
+                  className="-my-2 flex min-h-11 min-w-11 items-center justify-center rounded-[2px] px-2 text-xs font-medium text-text-2 hover:text-text"
                 >
                   {directionsOpen ? "Hide" : "Show"}
                 </button>
@@ -1128,7 +1139,7 @@ export function PaperSectionView({
                   English as a second language on a phone, and it keeps us from
                   reproducing more of the College Board's page than we already
                   do - see the licensing note in docs. */}
-              <div id="paper-directions" className={directionsOpen ? "block" : "hidden md:block"}>
+              <div id="paper-directions" hidden={!directionsOpen}>
               {subject === "writing" ? (
                 <p className="mt-2 text-sm leading-6 text-text-2">
                   Some questions ask you to improve an underlined part of the passage — the
@@ -1150,7 +1161,7 @@ export function PaperSectionView({
                   is the one sentence a student needs before they start - which
                   of the test's questions this passage is carrying. */}
               {questionRange && (
-                <p className="mt-3 text-sm font-medium text-text">
+                <p className="mt-2 text-sm font-medium text-text">
                   Questions {questionRange} are based on the following passage.
                 </p>
               )}
@@ -1175,7 +1186,7 @@ export function PaperSectionView({
             being told there is a line. Hidden below md, where the two panes
             are one continuous scroll and there is no line to draw. */}
         <div aria-hidden className="hidden w-px shrink-0 bg-divider md:block" />
-        <div className="p-4 sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
+        <div className="px-3 py-4 sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto">
           {notesPanel}
           {questionColumn}
         </div>
@@ -1232,6 +1243,14 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
       }),
     [question.rationaleHtml, question.correctAnswer, question.choices, question.stemHtml]
   );
+  // Split once, beside the parse it comes from. A card needs words to show;
+  // the options without any are only ever named, once, on one line.
+  const discussedChoices = parsed.choices.filter(
+    (choice): choice is ChoiceExplanation & { reasonHtml: string } => Boolean(choice.reasonHtml)
+  );
+  const undiscussedLabels = parsed.choices
+    .filter((choice) => !choice.reasonHtml)
+    .map((choice) => choice.label);
 
   // TWO DOORS, AND BOTH OF THEM ARE THE OWNER'S.
   //
@@ -1334,7 +1353,15 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
       <div id={explanationPanelId} ref={explanationPanelRef} hidden={!explanationOpen}>
         {explanationOpen ? (
           <>
-            <p className="font-heading text-sm text-text">Correct answer: {question.correctAnswer}</p>
+            {/* THE ANSWER IN WORDS, ONLY WHERE NOTHING ELSE SAYS IT.
+                A grid-in has no option to turn green, so the value the key
+                accepts has to be printed. A multiple-choice question already
+                shows it: the correct option is drawn green directly above this
+                panel the moment the answer is revealed, so "Correct answer: B"
+                was the same fact twice, one card apart. */}
+            {question.choices ? null : (
+              <p className="font-heading text-sm text-text">Correct answer: {question.correctAnswer}</p>
+            )}
 
             {/* WHOSE WORDS THESE ARE, SAID BEFORE THEY ARE READ.
                 This block used to carry no attribution at all, and one line inside
@@ -1344,7 +1371,11 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                 as "an elite of Sat teachers from the whole world". Heading it
                 honestly is what makes the SAT TOP block below readable as a
                 different voice rather than more of the same one. */}
-            <p className="mt-3 text-xs font-medium tracking-wide text-text-3 uppercase">
+            <p
+              className={`text-xs font-medium tracking-wide text-text-3 uppercase ${
+                question.choices ? "" : "mt-3"
+              }`}
+            >
               {SOURCE_PAPER_HEADING}
             </p>
 
@@ -1369,12 +1400,22 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                   </ol>
                 )}
 
-                {parsed.choices.length > 0 && (
+                {/* ONE CARD PER OPTION THE SOURCE ACTUALLY DISCUSSES.
+                    Every option used to get a card, and an option the source
+                    paper never singled out got one reading "The source paper's
+                    explanation does not discuss this option separately." - the
+                    same sentence up to three times per question, on a screen
+                    that can hold fifty-eight of them. That sentence was honest
+                    and it stays honest in fewer words: the options with no
+                    reason are named once, on one line. Nothing is invented for
+                    them - if SAT TOP has written a reason, it appears in its
+                    own badged block below, never here.
+
+                    No "Every option" eyebrow above the cards either: the
+                    lettered, green-or-grey cards say what they are. */}
+                {discussedChoices.length > 0 && (
                   <div className="mt-4 flex flex-col gap-2">
-                    <p className="text-xs font-medium tracking-wide text-text-3 uppercase">
-                      Every option
-                    </p>
-                    {parsed.choices.map((choice) => (
+                    {discussedChoices.map((choice) => (
                       <div
                         key={choice.label}
                         className={`rounded-[2px] border p-3 ${
@@ -1391,24 +1432,18 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                           </span>
                           {choice.isCorrect ? "Correct" : "Incorrect"}
                         </p>
-                        {choice.reasonHtml ? (
-                          <div
-                            className="prose-question mt-1.5 text-sm text-text-2"
-                            dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
-                          />
-                        ) : (
-                          // The source paper never singled this option out. Saying so
-                          // is the only honest thing here - inventing a reason would
-                          // be the app telling a student something nobody wrote. If
-                          // SAT TOP has written one, it appears in its own badged
-                          // block below, never inside this card.
-                          <p className="mt-1.5 text-sm text-text-3">
-                            The source paper’s explanation does not discuss this option separately.
-                          </p>
-                        )}
+                        <div
+                          className="prose-question mt-1.5 text-sm text-text-2"
+                          dangerouslySetInnerHTML={{ __html: choice.reasonHtml }}
+                        />
                       </div>
                     ))}
                   </div>
+                )}
+                {undiscussedLabels.length > 0 && (
+                  <p className="mt-2 text-xs text-text-3">
+                    Not discussed by the source paper: {undiscussedLabels.join(", ")}
+                  </p>
                 )}
               </>
             ) : (
@@ -1576,7 +1611,6 @@ function SatTopExplanationBlock({ explanation }: { explanation: SatTopExplanatio
           this layer exists for. */}
       {explanation.choices.length > 0 ? (
         <div className="mt-4 flex flex-col gap-2">
-          <p className="text-xs font-medium tracking-wide text-text-3 uppercase">Every option</p>
           {explanation.choices.map((choice) => (
             <div
               key={choice.label}

@@ -83,13 +83,16 @@ export default async function MocksPage() {
         <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {mocks.map((mock) => {
             const done = mock.sessionStatus === "submitted" || mock.sessionStatus === "expired";
-            // An attempt ended by focus-mode violations is neither "Completed"
-            // nor resumable. It used to read "Completed" in green, which made
-            // being thrown out of Math Module 2 look identical to finishing the
-            // exam cleanly. "Start over" is honest and matches what pressing it
-            // actually does now: the terminated session is no longer
-            // in_progress, so startOrResumeSession opens a fresh one.
-            const ejected = mock.endedByViolation;
+            // An attempt that ENDED EARLY under the old focus rule (before
+            // 2026-09-30, when a violation ended the whole attempt) is neither
+            // "Completed" nor resumable, and "Start over" is what pressing it
+            // does: that session is finished, so startOrResumeSession opens a
+            // fresh one. Under today's rule a violation only zeroes its module
+            // and the attempt carries on, so an attempt merely CONTAINING a
+            // voided module is not flagged - it reads "In progress" / Resume
+            // while running and "Completed" once finished. endedEarlyByFocus is
+            // derived that way in listMocks.
+            const ejected = mock.endedEarlyByFocus;
             const actionLabel = ejected
               ? "Start over"
               : mock.sessionStatus === "in_progress"

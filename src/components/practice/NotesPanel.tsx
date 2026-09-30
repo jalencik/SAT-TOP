@@ -183,7 +183,10 @@ export function NotesPanel({
       </ul>
 
       {/* The owner asked for this line, in these words. It is the whole reason
-          the panel has no Save button. */}
+          the panel has no Save button. It shows on EVERY screen, Past Papers
+          included: a 2026-09-30 declutter briefly hid it there, and was put
+          back because hiding a line the owner asked for needs his say-so, not
+          an audit's. */}
       <p className="mt-2 text-xs text-text-3">Notes are saved automatically.</p>
     </section>
   );

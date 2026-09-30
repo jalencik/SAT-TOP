@@ -267,11 +267,14 @@ describe("PG-03: a plain press clears a stuck selection", () => {
       assert.doesNotMatch(src, /onSelectStart/);
       assert.doesNotMatch(src, /preventDefault\(\)[\s\S]{0,40}selectstart/);
     }
-    // select-none is allowed on exactly one thing: the invisible spacer that
-    // keeps the Next control from sliding between passages. Anything on the
+    // select-none used to be allowed on exactly one thing: an invisible spacer
+    // that kept the Next control from sliding between passages. The bottom
+    // bar is now a three-column grid whose outer columns are equal, which
+    // holds the Next control in place with no spacer at all - so there is no
+    // longer anything on this screen that may carry it. Anything on the
     // passage, the stem or an answer choice would be the blanket ban.
     const selectNone = runner.match(/select-none/g) ?? [];
-    assert.equal(selectNone.length, 1, "select-none must not spread past the nav spacer");
+    assert.equal(selectNone.length, 0, "nothing on the paper surface may switch selection off");
   });
 
   test("the passage and the stem still go through the annotatable renderer", () => {

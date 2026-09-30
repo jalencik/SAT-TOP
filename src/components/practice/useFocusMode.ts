@@ -58,12 +58,35 @@ export type FocusMode = {
 // So the detector simply does not arm when this is false. Not hidden, not
 // counted-but-unshown: no listener, no number, nothing to leak into a later
 // screen.
+//
+// `initialActive` is what separates a surface that IS focus mode from one that
+// merely offers it.
+//
+// The question bank offers it: the student is inside the app, the sidebar is
+// theirs, and focus mode is a choice made from the overflow menu. So it starts
+// false, exactly as it always has, and nothing about that screen changes.
+//
+// A past paper is the other kind. The owner's words: "when starting past paper
+// or any past exams, it should actually turn into full screen focus mode". It
+// used to get there by calling enter() from a mount effect - which means the
+// FIRST frame was painted with `active` false, so the paper drew itself inside
+// the app shell (sidebar, the 57px mobile bar, a narrow centred column) and
+// then jumped to `fixed inset-0` a frame later. On a slow phone that frame is
+// long enough to see, and it is the "it's not covering up the whole thing"
+// the owner described. Starting true means the server HTML, the hydrated tree
+// and every frame after it all agree: the paper covers the screen from the
+// first paint, and the chrome lock below is taken in the very first effect,
+// the same way ExamScreen takes it. Only an explicit exit() - or Esc - ever
+// puts the ordinary layout back.
+//
+// Optional, and false when absent, so every existing caller behaves exactly
+// as before.
 export function useFocusMode(
   surfaceRef: RefObject<HTMLElement | null>,
-  options: { trackInterruptions?: boolean } = {}
+  options: { trackInterruptions?: boolean; initialActive?: boolean } = {}
 ): FocusMode {
   const trackInterruptions = options.trackInterruptions ?? true;
-  const [active, setActive] = useState(false);
+  const [active, setActive] = useState(options.initialActive ?? false);
   const [fullscreen, setFullscreen] = useState(false);
   const [interruptions, setInterruptions] = useState(0);
   const [bannerVisible, setBannerVisible] = useState(false);

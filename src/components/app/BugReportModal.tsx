@@ -29,7 +29,7 @@ export function BugReportModal({
   // phone's own file picker, which on Android hides the page - and the exam's
   // focus-mode rule reads a hidden page as the student leaving. A student
   // reporting a broken question was being charged a strike for it, on the one
-  // screen where three strikes void the whole attempt.
+  // screen where three strikes zero the module they are sitting.
   //
   // The picker is REMOVED rather than exempted. Ignoring departures while this
   // dialog is open would have been a door: open the report, switch to a search

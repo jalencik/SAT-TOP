@@ -292,5 +292,15 @@ export function useExamAutosave(sessionId: string) {
     };
   }, [status.pendingCount, flush]);
 
-  return { status, enqueue, flush };
+  // Clears a save error that belongs to a module which is now over. Written for
+  // one case: answers still queued when the focus rule voids a module are
+  // refused as module_closed, and "Time ran out before your last answer reached
+  // us" would otherwise sit on the NEXT module's screen - true of a timed-out
+  // module, false of a voided one. Returns the same object when there is
+  // nothing to clear, for the re-render reason given in flush above.
+  const resetError = useCallback(() => {
+    setStatus((s) => (s.lastError === null ? s : { ...s, lastError: null }));
+  }, []);
+
+  return { status, enqueue, flush, resetError };
 }

@@ -264,7 +264,7 @@ describe("the homepage claims only what the codebase actually does", () => {
     // and that the exam's results screen actually links to it, so the landing
     // page's promise stays backed by a screen a student can reach.
     const review = path.join(ROOT, "src/app/app/mocks/[sessionId]/review");
-    assert.ok(readdirSync(review).includes("page.tsx"), "the Score details page is gone");
+    assert.ok(readdirSync(path.join(review, "(table)")).includes("page.tsx"), "the Score details page is gone");
     assert.ok(readdirSync(path.join(review, "[n]")).includes("page.tsx"), "the one-question review page is gone");
     assert.match(
       stripComments(read("src/components/mock/ExamScreen.tsx")),
@@ -294,10 +294,12 @@ describe("one name per thing", () => {
   test("the vocabulary shell spells the section the same way both navigations do", () => {
     // Both navs say "Vocabulary"; the shell's own first tab said "Vocab bank",
     // so the section abbreviated itself the moment a student entered it.
-    const sidebar = navLabel("src/components/app/Sidebar.tsx", "/app/vocabulary");
-    const phone = navLabel("src/components/app/MobileBottomBar.tsx", "/app/vocabulary");
+    // Both navs link the word bank directly now rather than /app/vocabulary,
+    // whose page only redirects there (tests/responsiveness.test.ts).
+    const sidebar = navLabel("src/components/app/Sidebar.tsx", "/app/vocabulary/bank");
+    const phone = navLabel("src/components/app/MobileBottomBar.tsx", "/app/vocabulary/bank");
     assert.equal(sidebar, phone);
-    assert.ok(sidebar, "neither navigation links /app/vocabulary any more");
+    assert.ok(sidebar, "neither navigation links the vocabulary section any more");
     const shell = stripComments(read("src/app/app/vocabulary/layout.tsx"));
     const labels = [...shell.matchAll(/label:\s*"([^"]+)"/g)].map((m) => m[1]);
     assert.ok(labels.length >= 4, `expected the shell's tabs, found ${labels.length}`);

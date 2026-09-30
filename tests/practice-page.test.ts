@@ -654,23 +654,42 @@ describe("the paper's question number and section boundary", () => {
     assert.match(view, /<span aria-hidden className="h-px min-w-4 flex-1 bg-divider" \/>/);
   });
 
+  // The CONTINUE/STOP foot and the section links under it are now ONE bar at
+  // the bottom of the paper (the owner: "There's too many things"). These pin
+  // the printed paper's boundary inside that bar; tests/paper-mode-phone.test.ts
+  // pins the gate on a chain that does not cover the whole test.
+  const bar = (() => {
+    const at = runner.indexOf('aria-label="Sections in this paper"');
+    assert.ok(at > -1, "the bottom bar is gone");
+    return runner.slice(at, runner.indexOf("</nav>", at));
+  })();
+
   test("STOP appears only at the end of the section, never between passages", () => {
     // Page 361 of the source shows passage 1 of the June 2017 Reading Test
     // ending with CONTINUE, not STOP. A STOP after every passage would tell
     // the student the test had ended five times.
-    assert.match(runner, /\{sectionPosition === sectionTotal \? \(/);
-    assert.match(runner, />STOP</);
-    assert.match(runner, /Do not turn to any other section\./);
+    const stop = bar.indexOf(">STOP<");
+    assert.ok(stop > -1, "the printed paper's STOP is gone");
+    const condition = bar.slice(bar.lastIndexOf("{", bar.lastIndexOf("sectionPosition", stop)), stop);
+    assert.match(condition, /isLastGroup && sectionPosition === sectionTotal/);
   });
 
-  test("every other passage ends with CONTINUE", () => {
-    const block = runner.slice(runner.indexOf("{sectionPosition === sectionTotal ?"));
-    assert.match(block.slice(0, 1200), /Continue &rarr;/);
+  test("every other passage ends with the way on - the CONTINUE made pressable", () => {
+    // The old foot printed a CONTINUE arrow nobody could press, with the real
+    // link one row below it. The filled button on the right of the bar is the
+    // same instruction, and it does the thing it says.
+    const right = bar.slice(bar.indexOf("justify-end"));
+    assert.match(right, /\{nextSection\.label\} →/);
+    assert.match(right, /bg-blue-button|className=\{barOn\}/);
   });
 
-  test("the end-of-section words are the instruction, not reproduced page art", () => {
-    // Functional character without copying the printed rule work.
-    assert.match(runner, /If you finish before time is called, you may check your work on this section only\./);
+  test("no timing instruction on a screen with no clock", () => {
+    // "If you finish before time is called..." is the booklet's sentence for a
+    // timed room. This screen is untimed practice, so it was an instruction
+    // about nothing - and "Do not turn to any other section" sat beside a
+    // button whose job is to turn to the next one.
+    assert.doesNotMatch(runner, /If you finish before time is called/);
+    assert.doesNotMatch(runner, /Do not turn to any other section/);
   });
 });
 

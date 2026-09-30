@@ -139,10 +139,17 @@ describe("the Digital SAT panel the owner asked us to remove is gone", () => {
   test("the note that says these are PAPER papers stays, because it is separate", () => {
     // The owner asked for the Digital SAT block to go, not for the disclosure
     // that explains what a student is actually opening. tests/copy.test.ts
-    // pins the yellow line too; this pins the subtitle beside it.
+    // pins the yellow line too. The subtitle that used to sit beside it came
+    // off when the owner asked for fewer things on this screen, so this now
+    // pins that it stayed off: the disclosure is the only line between the
+    // heading and the list.
     const page = stripComments(read(PAGE));
     assert.match(page, /Paper SAT, 2017–2020 format/);
-    assert.match(page, /Real printed SAT papers/);
+    assert.doesNotMatch(page, /Real printed SAT papers/, "the subtitle the owner asked to lose is back");
+    const heading = page.indexOf("Past Papers</h1>");
+    const disclosure = page.indexOf("Paper SAT, 2017–2020 format");
+    assert.ok(heading > -1 && disclosure > heading);
+    assert.doesNotMatch(page.slice(heading, disclosure), /<p\b[^>]*>[^<{]*[A-Za-z]{3}/, "a line of copy sits between the heading and the disclosure");
   });
 });
 
@@ -174,10 +181,15 @@ describe("nobody types their own score any more", () => {
     }
   });
 
-  test("the card shows correct-out-of-total and how many students sat it", () => {
+  test("the card shows correct-out-of-total, and no longer how many students sat it", () => {
+    // "Taken by N students" came off the card with the rest of its four-row
+    // list: it said nothing about whether THIS student should open the paper.
+    // The row still carries takerCount (above) - removing the server read is a
+    // separate change to src/lib/past-papers.ts.
     assert.match(list, /row\.myCorrect/);
     assert.match(list, /row\.questionCount/);
-    assert.match(list, /row\.takerCount/);
+    assert.doesNotMatch(list, /row\.takerCount/, "the card prints a count of other students again");
+    assert.doesNotMatch(list, /Taken by/);
     assert.doesNotMatch(list, /<input/, "a card with an input is a card you type a score into");
   });
 });

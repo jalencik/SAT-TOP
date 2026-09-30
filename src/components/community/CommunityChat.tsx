@@ -147,6 +147,9 @@ export function CommunityChat({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [receiptDetail, setReceiptDetail] = useState<Record<string, ReadReceipt[]>>({});
   const [blockActionId, setBlockActionId] = useState<string | null>(null);
+  // The message a Delete is in flight for - the same pending flag Block has
+  // had all along, now on its neighbour too. See handleDelete.
+  const [deleteActionId, setDeleteActionId] = useState<string | null>(null);
 
   const markedRef = useRef<Set<string>>(new Set());
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -165,8 +168,9 @@ export function CommunityChat({
 
   // Messages Realtime has pulled since the server rendered `messages`, tagged
   // with the `messages` array they extend. When the server sends a fresh list
-  // (the viewer's own send calls router.refresh(), which re-renders this with
-  // new props) the tag no longer matches and the pulled extras are dropped -
+  // (the viewer's own send revalidates /app/community, and the server action's
+  // response carries the re-rendered page back with new props) the tag no
+  // longer matches and the pulled extras are dropped -
   // they are in the new base already. Same tagged-state idiom as
   // reactiveBlockFor above; no effect needed to reset it.
   const [pulled, setPulled] = useState<{ base: CommunityMessage[]; items: CommunityMessage[] }>({
@@ -176,6 +180,48 @@ export function CommunityChat({
   const visible = useMemo(
     () => mergeMessages(messages, pulled.base === messages ? pulled.items : []),
     [messages, pulled]
+  );
+
+  // THE MESSAGE BEING SENT, DRAWN BEFORE THE SERVER HAS IT.
+  //
+  // A sent message used to appear only after TWO full server renders: the one
+  // postMessage's own revalidatePath("/app/community") brings back in the
+  // server action's response, and then a router.refresh() on top of it that
+  // re-rendered the /app layout and the whole room a second time. On Uzbek
+  // mobile data that was a second or more of the composer saying "Sending…"
+  // over text that had not gone anywhere visible - the "not smooth" the owner
+  // described, in the one screen where people expect a message to land the
+  // instant they press Send.
+  //
+  // So the bubble goes up at once, dash-bordered and marked "Sending…", and the
+  // refresh is gone: the action's own response is the one render needed.
+  //
+  // WHEN IT COMES DOWN is the part that has to be exact, and it is decided the
+  // same way `pulled` above is - by tagging, not by an effect:
+  //   - `base`: the `messages` array it was sent against. The re-rendered page
+  //     arrives as a NEW array, which already holds the real row, so the
+  //     stand-in stops showing in the same render the real one starts. Clearing
+  //     it when postMessage's promise resolves instead would be wrong by a
+  //     frame or more: Next resolves the action's promise before it commits the
+  //     tree the action returned, so the bubble would blink out and back.
+  //   - `mine`: how many of the viewer's own messages were on screen at the
+  //     time. If the ten-second poll pulls the real row in before any new page
+  //     arrives, that count goes up and the stand-in steps aside rather than
+  //     showing the same words twice.
+  // A refusal or a network failure takes it down at once and puts the text
+  // back in the composer (restoreDraft below), so nothing is ever shown as
+  // sent that was not.
+  const [outgoing, setOutgoing] = useState<{
+    base: CommunityMessage[];
+    mine: number;
+    message: CommunityMessage;
+  } | null>(null);
+  const mineCount = useMemo(() => visible.filter((m) => m.isMine).length, [visible]);
+  const pendingMessage =
+    outgoing && outgoing.base === messages && outgoing.mine === mineCount ? outgoing.message : null;
+  const shown = useMemo(
+    () => (pendingMessage ? [...visible, pendingMessage] : visible),
+    [visible, pendingMessage]
   );
 
   // The realtime handler below is created once per subscription and must not
@@ -219,8 +265,11 @@ export function CommunityChat({
     el.scrollTo({ top: el.scrollHeight, behavior });
   }, []);
 
-  const newestCount = visible.length;
-  const newestIsMine = newestCount > 0 && visible[newestCount - 1].isMine;
+  // Off `shown`, not `visible`, so the stand-in for a message being sent is
+  // what pulls the room down to the newest line - the rule below already
+  // treats the viewer's own message as the one that always scrolls.
+  const newestCount = shown.length;
+  const newestIsMine = newestCount > 0 && shown[newestCount - 1].isMine;
 
   useEffect(() => {
     if (!didInitialScrollRef.current) {
@@ -503,10 +552,49 @@ export function CommunityChat({
     return () => clearInterval(interval);
   }, [visible]);
 
+  // A send that did not go through hands its words back. Into an empty
+  // composer as they were; ahead of anything typed since, if the student has
+  // already moved on to the next message - never silently dropped, which is
+  // what clearing the composer at the press would otherwise risk.
+  function restoreDraft(text: string) {
+    setBody((current) =>
+      current === "" ? text : `${text}\n${current}`.slice(0, COMMUNITY_MAX_MESSAGE_LENGTH)
+    );
+  }
+
   async function sendMessage() {
-    if (!body.trim() || sending) return;
+    const text = body;
+    if (!text.trim() || sending) return;
     setSending(true);
     setErrorMsg(null);
+    // The stand-in borrows the viewer's own author id and staff label from a
+    // message of theirs already on screen, so it groups under their last
+    // bubble exactly as the real row will. With none on screen there is
+    // nothing to group with, and "You" is what an own message is headed with
+    // whatever its author name says.
+    let own: CommunityMessage | undefined;
+    for (let i = visible.length - 1; i >= 0; i--) {
+      if (visible[i].isMine) {
+        own = visible[i];
+        break;
+      }
+    }
+    setOutgoing({
+      base: messages,
+      mine: mineCount,
+      message: {
+        id: `outgoing-${Date.now()}`,
+        body: text.trim(),
+        authorId: own?.authorId ?? "outgoing",
+        authorName: own?.authorName ?? "You",
+        authorRoleLabel: own?.authorRoleLabel ?? null,
+        isMine: true,
+        createdAt: new Date().toISOString(),
+        deleted: false,
+        readCount: 0,
+      },
+    });
+    setBody("");
     try {
       // The refusal arrives as a VALUE now, not as a thrown Error. React strips
       // the message off anything thrown out of a server action in a production
@@ -515,18 +603,25 @@ export function CommunityChat({
       // Community explanation - used to be replaced by "Minified React error"
       // before it reached one. This catch was never wrong; the text simply
       // never survived the wire.
-      const result = await postMessage(body);
+      const result = await postMessage(text);
       if (!result.ok) {
+        setOutgoing(null);
+        restoreDraft(text);
         setErrorMsg(result.message);
         if (result.kind === "blocked") setReactiveBlockFor(status);
         return;
       }
-      setBody("");
-      router.refresh();
+      // Nothing more to do on success, and in particular no router.refresh():
+      // postMessage revalidates /app/community, and a server action that
+      // revalidates the page it was called from brings that page's new tree
+      // back in its own response. The stand-in steps aside when it lands (see
+      // `outgoing` above).
     } catch {
       // Still reached for a genuine fault - a dead database, a failed insert.
       // Those are not messages written for a student, so this says the one
       // true thing it can.
+      setOutgoing(null);
+      restoreDraft(text);
       setErrorMsg("Could not send. Check your connection and try again.");
     } finally {
       setSending(false);
@@ -556,6 +651,12 @@ export function CommunityChat({
 
   async function handleDelete(id: string) {
     if (!window.confirm("Delete this message for everyone?")) return;
+    // The press is answered before the round trip, the way handleBlock below
+    // already did: the Delete control dims and says "Deleting…" in the same
+    // frame, instead of sitting unchanged under a moderator's thumb until the
+    // server replies - which read as the tap having missed, and invited a
+    // second confirm dialog for the same message.
+    setDeleteActionId(id);
     try {
       const result = await deleteMessage(id);
       if (!result.ok) {
@@ -567,6 +668,8 @@ export function CommunityChat({
       router.refresh();
     } catch {
       setErrorMsg(MODERATION_NETWORK);
+    } finally {
+      setDeleteActionId(null);
     }
   }
 
@@ -644,7 +747,7 @@ export function CommunityChat({
           // pull-to-refresh, which reloads the room out from under the reader.
           className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
         >
-          {visible.length === 0 ? (
+          {shown.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
               <p className="text-text">No messages yet.</p>
               <p className="text-sm text-text-2">Be the first to ask something.</p>
@@ -656,13 +759,17 @@ export function CommunityChat({
             // the oldest messages above the top of the scroll box, out of
             // reach of any scrollbar.
             <ul className="mt-auto flex shrink-0 flex-col">
-              {visible.map((m, i) => {
+              {shown.map((m, i) => {
                 // Max, not a synced cache: read counts only ever increase, so
                 // whichever source (the poll below, or a fresh router.refresh())
                 // last saw the higher number is correct - no effect needed to
                 // reconcile them.
                 const readCount = Math.max(liveReadCounts[m.id] ?? 0, m.readCount);
-                const prev = i > 0 ? visible[i - 1] : null;
+                const prev = i > 0 ? shown[i - 1] : null;
+                // The stand-in for a message still on its way to the server.
+                // Its id exists nowhere else, so nothing that would send that
+                // id back - Delete, Block, a read receipt - is offered on it.
+                const isOutgoing = m.id === pendingMessage?.id;
                 const startsDay = !prev || !isSameDay(prev.createdAt, m.createdAt);
                 // A fresh block whenever the speaker changes, the day changes,
                 // or enough silence passed that this reads as a new turn.
@@ -705,11 +812,17 @@ export function CommunityChat({
                           width and shove the whole column sideways. */}
                       <div className="min-w-0 max-w-[85%]">
                         <div
+                          // A dashed border while it is still being sent: the
+                          // same bubble the real message will be, visibly not
+                          // yet landed. The border, not an opacity, on purpose
+                          // - dimming the bubble would take its "Sending…"
+                          // (text-3) under AA contrast. Same width either way,
+                          // so nothing moves when the real row replaces it.
                           className={`rounded-[2px] border px-3 py-1.5 ${
                             m.deleted
                               ? "border-divider bg-surface opacity-60"
                               : m.isMine
-                                ? "border-blue/40 bg-blue/10"
+                                ? `border-blue/40 bg-blue/10${isOutgoing ? " border-dashed" : ""}`
                                 : "border-divider bg-surface"
                           }`}
                         >
@@ -745,18 +858,19 @@ export function CommunityChat({
                                 last one. The DAY is carried once by the
                                 separator above instead of on every row. */}
                             <span className="ml-2 align-baseline text-[10px] text-text-3">
-                              {formatClock(m.createdAt)}
+                              {isOutgoing ? "Sending…" : formatClock(m.createdAt)}
                             </span>
                           </p>
 
-                          {canModerate && !m.deleted && (
+                          {canModerate && !m.deleted && !isOutgoing && (
                             <div className="mt-1 flex flex-wrap items-center gap-4 border-t border-divider pt-1">
                               <button
                                 type="button"
                                 onClick={() => handleDelete(m.id)}
-                                className="flex min-h-11 items-center text-xs text-red hover:underline"
+                                disabled={deleteActionId === m.id}
+                                className="flex min-h-11 items-center text-xs text-red hover:underline disabled:opacity-50"
                               >
-                                Delete
+                                {deleteActionId === m.id ? "Deleting…" : "Delete"}
                               </button>
                               {!m.authorRoleLabel && !m.isMine && (
                                 <button

@@ -151,7 +151,6 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
     return (
       <div
         className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4"
-        style={{ animationDelay: "90ms" }}
       >
         <p className="text-sm font-medium text-text">Past Papers</p>
         <p className="mt-1 max-w-sm text-sm text-text-2">
@@ -189,7 +188,6 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
   return (
     <div
       className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4"
-      style={{ animationDelay: "90ms" }}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-medium text-text">Past Papers, by subject</p>
@@ -260,7 +258,6 @@ function PastPaperImprovement({
   return (
     <div
       className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4"
-      style={{ animationDelay: "120ms" }}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-medium text-text">Past Papers, questions you came back to</p>
@@ -326,11 +323,19 @@ function PastPaperImprovement({
 // tinted the same way would put yellow on this screen once per attempt, far
 // past the design rule's two - and a scaled estimate has no accuracy band to
 // be tinted by anyway.
-const MOCK_OUTCOME_LABEL: Record<MockAttemptOutcome, string> = {
+const MOCK_OUTCOME_LABEL: Record<Exclude<MockAttemptOutcome, "zeroed">, string> = {
   completed: "Completed",
   timeout: "Time ran out on the last module",
   focus: "Ended early - focus mode",
 };
+
+// "zeroed" is counted in words, because two old attempts on the live database
+// already carry two voided modules and "one module" would be false for them.
+function mockOutcomeLabel(attempt: MockAttempt): string {
+  if (attempt.outcome !== "zeroed") return MOCK_OUTCOME_LABEL[attempt.outcome];
+  const n = attempt.modulesVoided;
+  return `Completed - ${n === 1 ? "1 module" : `${n} modules`} scored 0 (focus mode)`;
+}
 
 function MockSectionCount({ label, section }: { label: string; section: MockAttempt["rw"] }) {
   return (
@@ -355,7 +360,6 @@ function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
     return (
       <div
         className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4"
-        style={{ animationDelay: "75ms" }}
       >
         <p className="text-sm font-medium text-text">Mock exams</p>
         <p className="mt-1 max-w-sm text-sm text-text-2">
@@ -388,7 +392,7 @@ function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
       <p className="mb-3 text-sm font-medium text-text-2">Mock exams</p>
       <ul className="flex flex-col gap-3">
         {recent.map((attempt, i) => (
-          <MockAttemptCard key={attempt.sessionId} attempt={attempt} index={i} primary={i === 0} />
+          <MockAttemptCard key={attempt.sessionId} attempt={attempt} primary={i === 0} />
         ))}
       </ul>
       {older.length > 0 && (
@@ -397,8 +401,8 @@ function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
             Show {older.length} earlier {older.length === 1 ? "mock" : "mocks"}
           </summary>
           <ul className="mt-2 flex flex-col gap-3">
-            {older.map((attempt, i) => (
-              <MockAttemptCard key={attempt.sessionId} attempt={attempt} index={i} primary={false} />
+            {older.map((attempt) => (
+              <MockAttemptCard key={attempt.sessionId} attempt={attempt} primary={false} />
             ))}
           </ul>
         </details>
@@ -407,13 +411,13 @@ function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
   );
 }
 
-function MockAttemptCard({ attempt, index, primary }: { attempt: MockAttempt; index: number; primary: boolean }) {
+function MockAttemptCard({ attempt, primary }: { attempt: MockAttempt; primary: boolean }) {
   return (
     <li
+      // No per-card delay: every card rises together, so a long history does
+      // not keep a phone waiting for its last rows (the same reason Home's
+      // stagger went - see .animate-rise in globals.css).
       className="animate-rise rounded-[2px] border border-divider bg-surface p-4"
-      // 75ms apart, capped at the fifth card, so a long history does not
-      // keep a phone waiting for its last rows to appear.
-      style={{ animationDelay: `${75 + Math.min(index, 4) * 75}ms` }}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
@@ -437,7 +441,7 @@ function MockAttemptCard({ attempt, index, primary }: { attempt: MockAttempt; in
           attempt.outcome === "focus" ? "border-red/40 text-red" : "border-divider text-text-2"
         }`}
       >
-        {MOCK_OUTCOME_LABEL[attempt.outcome]}
+        {mockOutcomeLabel(attempt)}
       </span>
       <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-divider pt-3 text-xs">
         <MockSectionCount label="Reading and Writing" section={attempt.rw} />
@@ -584,7 +588,7 @@ export default async function PerformancePage() {
           </div>
 
           {(Object.keys(mathBreakdown).length > 0 || Object.keys(rwBreakdown).length > 0) && (
-            <div className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4" style={{ animationDelay: "60ms" }}>
+            <div className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4">
               {/* Not "All-time": this is built from the checkpoints alone,
                   so a student's Saved and Mistakes practice is not in it. */}
               <p className="text-sm font-medium text-text">By domain, across your sessions</p>

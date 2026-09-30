@@ -26,7 +26,11 @@ import { parseStoredEstimate, type ScoreEstimate } from "@/lib/score-estimate";
 // sat, and the section sums follow the results screen's own rule
 // (ExamResults.tsx sumBy) - see that migration for why the two must agree.
 
-export type MockAttemptOutcome = "completed" | "timeout" | "focus";
+// "focus"  - ENDED EARLY under the focus rule before 2026-09-30: fewer than
+//            four modules sat, because a violation ended the whole attempt.
+// "zeroed" - a finished four-module exam in which the focus rule zeroed one or
+//            more modules - the rule since 2026-09-30 ("just zero the module").
+export type MockAttemptOutcome = "completed" | "timeout" | "focus" | "zeroed";
 
 export type MockAttemptSection = { correct: number; total: number };
 
@@ -75,13 +79,20 @@ type MockAttemptRow = {
 // HOW THE ATTEMPT ENDED, IN THE ORDER A STUDENT NEEDS TO HEAR IT.
 //
 // Focus mode first: a voided module scored 0 by design, and a card that said
-// "Completed" over that 0 would read as a student who simply did badly. Then
-// the clock running out on the last module - measured on 2026-09-30, the two
-// expired attempts both ended that way. Everything else is a student pressing
-// submit on their last module. Measured the same day, those three cover all 71
-// finished attempts: every partial one was voided.
-export function mockAttemptOutcome(modulesVoided: number, lastEndedBy: string | null): MockAttemptOutcome {
-  if (modulesVoided > 0) return "focus";
+// "Completed" over that 0 would read as a student who simply did badly. But
+// there are two focus-mode stories since 2026-09-30, and they must not share a
+// label: an attempt the OLD rule ended early (fewer than four modules - all 36
+// such attempts predate the change), and a finished exam in which the NEW rule
+// zeroed a module and let the student carry on. Calling the second "ended
+// early" would be false. Then the clock running out on the last module; then a
+// student pressing submit on it.
+export function mockAttemptOutcome(
+  modulesSat: number,
+  modulesVoided: number,
+  lastEndedBy: string | null
+): MockAttemptOutcome {
+  if (modulesVoided > 0 && modulesSat < 4) return "focus";
+  if (modulesVoided > 0) return "zeroed";
   if (lastEndedBy === "timeout") return "timeout";
   return "completed";
 }
@@ -135,7 +146,14 @@ export async function getMyMockHistory(): Promise<MockAttempt[] | null> {
     const modulesVoided = Number(row.modules_voided);
     const rw = { correct: Number(row.rw_correct), total: Number(row.rw_total) };
     const math = { correct: Number(row.math_correct), total: Number(row.math_total) };
-    const fullAndClean = modulesSat === 4 && modulesVoided === 0;
+    // A FULL EXAM SHOWS ITS ESTIMATE, a zeroed module included. The banked
+    // estimate already counts a voided module's questions as wrong
+    // (readScoreInputs in mock-session.ts), so it IS this attempt's result, and
+    // the results screen shows the same number for the same attempt. Hiding it
+    // here whenever a module was voided made this card say "54 / 98 correct"
+    // beside a results screen saying 1140 - and under the new rule, a voided
+    // module is an ordinary part of a finished exam.
+    const fullAttempt = modulesSat === 4;
     return {
       sessionId: row.session_id,
       mockId: row.mock_id,
@@ -144,7 +162,7 @@ export async function getMyMockHistory(): Promise<MockAttempt[] | null> {
       finishedAt: row.finished_at,
       modulesSat,
       modulesVoided,
-      outcome: mockAttemptOutcome(modulesVoided, row.last_ended_by),
+      outcome: mockAttemptOutcome(modulesSat, modulesVoided, row.last_ended_by),
       rw,
       math,
       correct: rw.correct + math.correct,
@@ -152,7 +170,7 @@ export async function getMyMockHistory(): Promise<MockAttempt[] | null> {
       // parseStoredEstimate returns null for anything that is not a whole,
       // well-formed estimate, so a malformed row falls back to the raw count
       // rather than drawing NaN.
-      estimate: fullAndClean ? parseStoredEstimate(row.score_estimate) : null,
+      estimate: fullAttempt ? parseStoredEstimate(row.score_estimate) : null,
     };
   });
 }

@@ -37,16 +37,29 @@ export default async function PastPapersPage({
   const sections = await listPastPaperSections();
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    // max-w-6xl, not max-w-3xl. The catalogue is a grid of cards, and at 3xl a
+    // desktop showed two narrow columns of them in the middle of a wide, empty
+    // screen - the owner's "it's not covering up the whole thing". At 6xl the
+    // grid runs to four columns (PastPapersList adds xl:grid-cols-4) and a
+    // phone is unchanged, because a phone was never wider than 3xl anyway.
+    <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
       <h1 className="font-heading text-2xl text-text">Past Papers</h1>
-      {/* This line used to read "Real paper SAT sittings, 2017-2020 format."
+      {/* THE SUBTITLE IS GONE, AND WHAT IT LEARNED STAYS WRITTEN DOWN HERE.
+          The owner, on this screen: "There's too many things." The subtitle
+          was a sentence of description between the heading and the one line
+          this page is REQUIRED to carry, and the cards below it already show
+          what it described - a sitting, a passage at a time. If a subtitle is
+          ever put back, the rest of this note is why it must not call these
+          explanations official.
+
+          This line used to read "Real paper SAT sittings, 2017-2020 format."
           and the yellow box eight pixels below it opens "Paper SAT, 2017-2020
           format." - the same four words twice, stacked, which made the top of
           the page read as one thing said twice rather than as a heading with
           something underneath it. The disclosure is required verbatim and
-          cannot move, so the subtitle is what changed: it now says the thing
-          the disclosure does not, which is what a student actually gets when
-          they open one.
+          cannot move, so the subtitle was what changed: it was rewritten to say
+          the thing the disclosure does not, which is what a student actually
+          gets when they open one.
 
           "A written explanation", NOT "the official explanation", and the word
           that came out is the important one. Measured against the live database
@@ -70,29 +83,30 @@ export default async function PastPapersPage({
           So the line said something true of the Maths half and false of the
           larger half, on the screen whose whole job is to be believed. Every
           question does have a written explanation and none is empty - that part
-          was always true, and it is what the line claims now.
+          was always true, and it was all the line claimed at the end.
 
           The question bank is a different matter and keeps its own wording:
           CLAUDE.md's data rules record official rationales for 100% of those
           3,287 questions, and verify-bank checks it.
 
           "One passage at a time", not "whole sittings": the cards below this
-          line are individual PASSAGES within a sitting - "October 2017,
+          heading are individual PASSAGES within a sitting - "October 2017,
           Reading, 5 passages, 51 questions", then a card per passage - and a
           student opens one passage, not a whole paper. Promising a whole
           sitting and then listing passages is a claim the screen disproves
           two hundred pixels lower. */}
-      <p className="mt-1 text-text-2">
-        Real printed SAT papers, one passage at a time, every question with a
-        written explanation.
-      </p>
-
       {/* SAT-TOP-BUILD-SPEC-v2.md section D: this exact disclosure line has
-          to be visible before a student starts, on every past-paper screen. */}
-      <div className="mt-4 rounded-[2px] border border-yellow/40 bg-yellow/10 p-3 text-sm text-text">
+          to be visible before a student starts, on every past-paper screen.
+          The WORDS are fixed; the box around them was not. It was a filled
+          yellow panel - the loudest object on the page, above the papers it
+          describes. It is now the same single line the paper surface itself
+          uses: a yellow rule down its left edge, small grey text, one of the
+          two yellows a screen is allowed. Still read before the first card,
+          and no longer shouted. */}
+      <p className="mt-2 border-l-2 border-yellow/60 pl-2.5 text-xs leading-5 text-text-2">
         Paper SAT, 2017–2020 format. Useful for content practice. The section
         timing and passage length differ from the digital exam you&apos;ll sit.
-      </div>
+      </p>
 
       {/* THE SUBJECT TABS USED TO BE HERE, AND THEY MOVED INTO THE LIST.
           Not a tidy-up: the tabs and the list are now one piece of state. A tab

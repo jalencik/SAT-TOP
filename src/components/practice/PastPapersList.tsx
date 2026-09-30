@@ -27,6 +27,11 @@ import { SubjectTabs } from "@/components/practice/SubjectTabLabel";
 // narrowing, not a sequence. past_papers already stores year, month and
 // region, so no new data was needed for any of it.
 //
+// The "Sort by:" words themselves came off later, when the owner looked at the
+// finished screen and said "There's too many things". Three choosers that
+// narrow the list are not a sort, and a label that names the wrong operation
+// is worse than none - each chooser already says what it holds ("All years").
+//
 // The control is the same native <select> that SortedQuestionList.tsx's
 // "Sort by:" bar uses on Saved and Mistakes, for the same reasons written
 // there: on a phone it opens the OS picker, it is keyboard operable for free,
@@ -160,10 +165,15 @@ function matchesPassageTypes(input: {
 }
 
 // The "paper indication" the owner asked for under the date: which edition of
-// the sitting this is, never a second copy of the date. Only USA papers are
-// imported today, so this line reads "USA paper" on all six of them - which is
-// information, not filler: an Uzbek student sitting an international paper
-// needs to know at a glance that this one is not it.
+// the sitting this is, never a second copy of the date.
+//
+// PRINTED ONLY WHEN IT IS NOT USA. Every paper imported today is a USA paper,
+// so this line read "USA paper" on every single card in the catalogue - a
+// line of print that told a student nothing any card had not already told
+// them, repeated on every card of the screen the owner called too busy. The
+// day an International paper arrives, that card says so and the USA ones stay
+// quiet; an Uzbek student looking for the paper they will actually meet still
+// sees the one fact that matters.
 const REGION_LABELS: Record<PastPaperRegion, string> = {
   USA: "USA paper",
   INT: "International paper",
@@ -182,17 +192,7 @@ const REGION_FILTER_LABELS: Record<PastPaperRegion, string> = {
 // src/lib/past-papers.ts.
 const REGION_ORDER: Record<PastPaperRegion, number> = { USA: 0, INT: 1, other: 2 };
 
-// "80 min" is technically right and reads like a stopwatch. Students think in
-// hours once it is over one.
-function formatDuration(minutes: number): string {
-  if (minutes <= 0) return "—";
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
-}
-
-// WHAT THE STUDENT GOT RIGHT, COUNTED FROM WHAT THEY ANSWERED.
+// WHAT THE STUDENT HAS DONE HERE, COUNTED FROM WHAT THEY ANSWERED.
 //
 // The owner: "students should not add their scores themselves, rather, it
 // should calculate automatically for paper based sat, it should show how many
@@ -200,21 +200,20 @@ function formatDuration(minutes: number): string {
 // placeholder - myCorrect and myAnswered are counted on the server from this
 // student's own attempt rows (CLAUDE.md: never hardcode student statistics).
 //
-// "so far" while a passage is half-done. Reporting 3 out of 52 to somebody who
-// has answered three questions is a true sentence that reads as a disaster.
+// Three states, one short phrase each, because this now sits on the right of
+// a single line rather than in a row of its own:
+//   never touched   "Not started"
+//   part-way        "3/10 answered" - progress, not a verdict. Reporting 1 of
+//                   3 right to somebody three questions in is a true sentence
+//                   that reads as a disaster, and it is not what they need to
+//                   decide whether to carry on.
+//   finished        "7/10 correct" - the raw count the owner asked for. A
+//                   count, never a scaled score: these are 2017-2020 printed
+//                   papers and nothing here converts one to the digital scale.
 function formatMyResult(correct: number, answered: number, total: number): string {
   if (answered === 0) return "Not started";
-  if (answered < total) return `${correct} of ${answered} right so far`;
-  return `${correct} of ${total} right`;
-}
-
-function MetaRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="shrink-0 text-xs text-text-3">{label}</dt>
-      <dd className="min-w-0 text-right text-sm text-text">{value}</dd>
-    </div>
-  );
+  if (answered < total) return `${answered}/${total} answered`;
+  return `${correct}/${total} correct`;
 }
 
 // A filter chip. A BUTTON, not a checkbox, for two reasons that both matter on
@@ -222,6 +221,10 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 // one 44px row, and a checkbox drags a browser's own 13px box into a design
 // that has no other one. aria-pressed says the same thing to a screen reader
 // that the filled background says to everybody else.
+//
+// shrink-0 and whitespace-nowrap because the chips now sit in ONE row that
+// scrolls sideways instead of wrapping onto three lines; a chip that could
+// shrink would squash "Social Science" onto two lines inside its own pill.
 function FilterChip({
   label,
   pressed,
@@ -236,7 +239,7 @@ function FilterChip({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors ${
+      className={`flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm whitespace-nowrap transition-colors ${
         pressed
           ? "border-blue bg-blue/10 text-text"
           : "border-divider bg-canvas text-text-2 hover:border-input-border hover:text-text"
@@ -361,6 +364,14 @@ export function PastPapersList({
     );
   }
 
+  // REGION IS ASKED ONLY WHEN THERE IS SOMETHING TO CHOOSE BETWEEN. Every
+  // paper imported today is a USA paper, so the third chooser offered "All
+  // regions" and "USA" - a control whose only two settings show the same list.
+  // It comes back by itself the day a second region exists in the rows above
+  // it, and it stays if the student has already narrowed by it, so a chosen
+  // filter can never be hidden while it is still hiding cards.
+  const showRegion = regionOptions.length > 2 || region !== "all";
+
   return (
     <div>
       <SubjectTabs tabs={SUBJECT_TABS} active={subject} onSelect={chooseSubject} />
@@ -370,49 +381,73 @@ export function PastPapersList({
           <p className="text-sm text-text-2">{EMPTY_MESSAGE[subject]}</p>
         </div>
       ) : (
-        <div className="mt-6">
-          <div className="flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-3 sm:flex-row sm:items-center">
-            <span className="shrink-0 text-sm text-text-2">Sort by:</span>
-            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
-              <SortSelect
-                label="Year"
-                value={year}
-                options={yearOptions}
-                onChange={(v) => {
-                  setYear(v);
-                  // The month and region almost certainly do not exist inside
-                  // the new year, and leaving them set shows an empty list with
-                  // no visible cause.
-                  setMonth("all");
-                  setRegion("all");
-                }}
-              />
-              <SortSelect
-                label="Month"
-                value={month}
-                options={monthOptions}
-                onChange={(v) => {
-                  setMonth(v);
-                  setRegion("all");
-                }}
-              />
+        <div className="mt-4">
+          {/* THE FILTERS, WITHOUT THE FURNITURE.
+              This was two bordered, filled boxes stacked one on the other, the
+              first headed "Sort by:" - a label that was wrong, because these
+              choosers FILTER the list and never reorder it - and the second
+              headed "Passage type:" over chips that wrapped onto three lines
+              at 375px. Two boxes, two headings and five rows of controls before
+              the first paper.
+
+              Now: Year and Month side by side in one row at every width (each
+              names itself - "All years", "All months" - so neither needs a
+              heading), Region beside them only when there is a region to
+              choose, and the passage types as one strip that scrolls sideways
+              under them. Each <select> keeps a real accessible name through
+              SortSelect's visually hidden label. */}
+          <div
+            className={`grid gap-2 ${
+              showRegion ? "grid-cols-2 sm:max-w-xl sm:grid-cols-3" : "grid-cols-2 sm:max-w-md"
+            }`}
+          >
+            <SortSelect
+              label="Year"
+              value={year}
+              options={yearOptions}
+              onChange={(v) => {
+                setYear(v);
+                // The month and region almost certainly do not exist inside
+                // the new year, and leaving them set shows an empty list with
+                // no visible cause.
+                setMonth("all");
+                setRegion("all");
+              }}
+            />
+            <SortSelect
+              label="Month"
+              value={month}
+              options={monthOptions}
+              onChange={(v) => {
+                setMonth(v);
+                setRegion("all");
+              }}
+            />
+            {showRegion && (
               <SortSelect
                 label="Region"
                 value={region}
                 options={regionOptions}
                 onChange={setRegion}
               />
-            </div>
+            )}
           </div>
 
           {showTypeFilter && (
-            /* Its own row rather than a fourth <select>, because this one is
-               multi-select and a native <select multiple> on a phone is a
-               scrolling box nobody can work. At 375px the chips wrap onto three
-               lines and every one of them is a 44px tap target. */
-            <div className="mt-2 flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-3 sm:flex-row sm:items-center">
-              <span className="shrink-0 text-sm text-text-2">Passage type:</span>
-              <div className="flex flex-wrap gap-2">
+            /* ONE STRIP, NOT A BOX. Its own row rather than a fourth <select>,
+               because this one is multi-select and a native <select multiple>
+               on a phone is a scrolling box nobody can work. It scrolls
+               sideways at 375px instead of wrapping, so six 44px chips cost
+               one row of height rather than three, and it runs to the screen
+               edge (-mx-4 px-4) so a half-visible last chip says "there is
+               more this way". The group's name is what the old heading said,
+               kept for the ear. */
+            <div
+              role="group"
+              aria-label="Passage type"
+              className="-mx-4 mt-2 overflow-x-auto px-4"
+            >
+              <div className="flex w-max gap-2 pb-1">
                 <FilterChip
                   label="All types"
                   pressed={types.length === 0}
@@ -443,15 +478,11 @@ export function PastPapersList({
           ) : (
             /* A box per sitting rather than a thin text row - "I meant that it
                should be inside professional square boxes". One column on a
-               375px phone, two from sm, three from lg. */
-            <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+               375px phone, two from sm, three from lg, four from xl so a
+               desktop is filled rather than showing three cards in the middle
+               of a wide screen. */
+            <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {visible.map((row) => {
-                // Named by SUBJECT. Derived from row.section, this printed
-                // "Reading" on every card of the Writing tab - the section
-                // value is 'rw' for both tests, so sixteen Writing passages
-                // introduced themselves as Reading on the one screen a student
-                // uses to choose what to practise.
-                const subjectLabel = PAST_PAPER_SUBJECT_LABEL[row.subject];
                 // One 'rw' section is one PASSAGE, not a whole test - a sitting
                 // contributes four or five cards that would otherwise be
                 // indistinguishable. Numbered within the subject, in the order
@@ -459,89 +490,86 @@ export function PastPapersList({
                 // listPastPaperSections().
                 const unitWord = row.subject === "math" ? "Part" : "Passage";
                 const unit =
-                  row.unitCount > 1 ? ` · ${unitWord} ${row.unitIndex} of ${row.unitCount}` : "";
+                  row.unitCount > 1 ? `${unitWord} ${row.unitIndex} of ${row.unitCount}` : null;
+                // ONE QUIET LINE UNDER THE DATE, holding only what tells two
+                // cards apart: the edition when it is not the usual one, the
+                // passage's place in its booklet, and the passage's own types.
+                //
+                // Not the subject. The card used to print "Reading" under the
+                // date of every card on the Reading tab - the tab directly
+                // above says it, once. It is still in the link's accessible
+                // name (the sr-only span below), because a screen reader's list
+                // of links is read without the tab beside it.
+                //
+                // The types are plain words here, not pills: a pill is the shape
+                // of a control on this screen (the filter chips above are pills
+                // you can press), and a pill you cannot press is a small lie. A
+                // passage nobody has classified shows no type rather than a
+                // guess.
+                const detail = [
+                  row.paper.region === "USA" ? null : REGION_LABELS[row.paper.region],
+                  unit,
+                  ...(row.readingPassageTypes ?? []).map((type) => PASSAGE_TYPE_LABEL[type]),
+                ].filter((part): part is string => Boolean(part));
+                // PART-WAY THROUGH is the one state that earns a filled button.
+                // It used to be filled on every card "so nothing could be
+                // mistaken for disabled" - and a wall of identical blue bars
+                // made every card shout the same thing, so the one card a
+                // student had actually started looked like all the others. The
+                // whole card is the link (it always was), every other card says
+                // "Open" in quiet blue, and the card you left half-done is the
+                // one with a bar across it.
+                const inProgress = row.myAnswered > 0 && row.myAnswered < row.questionCount;
                 return (
                   <li key={row.id}>
-                    <div className="flex h-full flex-col rounded-[2px] border border-divider bg-surface transition-colors hover:border-input-border">
-                      <Link
-                        href={`/app/past-papers/${row.id}`}
-                        className="flex flex-1 flex-col gap-3 p-4 focus-visible:outline-2 focus-visible:outline-blue"
-                      >
-                        <span className="block">
-                          {/* The head the owner asked for: the sitting's date,
-                              big, then what edition of the paper it is - never
-                              the date twice. */}
-                          <span className="block font-heading text-lg text-text">
-                            {MONTHS[row.paper.month]} {row.paper.year}
-                          </span>
-                          <span className="mt-0.5 block text-sm text-text-2">
-                            {REGION_LABELS[row.paper.region]}
-                          </span>
-                          <span className="mt-0.5 block text-xs text-text-3">
-                            {subjectLabel}
-                            {unit}
-                          </span>
+                    <Link
+                      href={`/app/past-papers/${row.id}`}
+                      className="flex h-full min-h-11 flex-col gap-1 rounded-[2px] border border-divider bg-surface p-4 transition-colors hover:border-input-border focus-visible:outline-2 focus-visible:outline-blue"
+                    >
+                      <span className="sr-only">{PAST_PAPER_SUBJECT_LABEL[row.subject]}: </span>
+                      <span className="flex items-baseline justify-between gap-3">
+                        {/* The head the owner asked for: the sitting's date,
+                            big - never the date twice. */}
+                        <span className="font-heading text-base text-text">
+                          {MONTHS[row.paper.month]} {row.paper.year}
                         </span>
-
-                        {/* The passage's own types, where it has any. A Reading
-                            passage nobody has classified shows nothing here
-                            rather than a guess. */}
-                        {row.readingPassageTypes !== null && (
-                          <span className="flex flex-wrap gap-1.5">
-                            {row.readingPassageTypes.map((type) => (
-                              <span
-                                key={type}
-                                className="rounded-full border border-divider px-2 py-0.5 text-xs text-text-3"
-                              >
-                                {PASSAGE_TYPE_LABEL[type]}
-                              </span>
-                            ))}
+                        {!inProgress && (
+                          <span className="shrink-0 text-sm font-medium text-blue">
+                            Open <span aria-hidden="true">→</span>
                           </span>
                         )}
+                      </span>
 
-                        <dl className="flex flex-col gap-1.5">
-                          <MetaRow
-                            label="Questions"
-                            value={`${row.questionCount} question${
-                              row.questionCount === 1 ? "" : "s"
-                            }`}
-                          />
-                          {/* Replaces the old form/module count. */}
-                          <MetaRow label="Duration" value={formatDuration(row.durationMinutes)} />
-                          {/* Counted from this student's own answers, and from
-                              how many students have opened this section - never
-                              typed in, never a placeholder. */}
-                          {/* NOT "Your score". These are 2017-2020 printed
-                              papers and nothing in this codebase converts a
-                              paper raw score to a digital scaled one - the
-                              word "score" beside a number on an SAT product
-                              reads as 520 or 1280, and this row has always
-                              been a count of right answers. It now says so. */}
-                          <MetaRow
-                            label="Questions correct"
-                            value={formatMyResult(
-                              row.myCorrect,
-                              row.myAnswered,
-                              row.questionCount
-                            )}
-                          />
-                          <MetaRow
-                            label="Taken by"
-                            value={
-                              row.takerCount === 0
-                                ? "Nobody yet"
-                                : `${row.takerCount} student${row.takerCount === 1 ? "" : "s"}`
-                            }
-                          />
-                        </dl>
+                      {detail.length > 0 && (
+                        <span className="text-xs text-text-3">{detail.join(" · ")}</span>
+                      )}
 
-                        {/* A filled button on every card regardless of state, so
-                            nothing here can be mistaken for disabled. */}
-                        <span className="mt-auto flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent">
-                          {row.myAnswered > 0 ? "Continue section" : "Open section"}
+                      {/* THE ONE META LINE. It was a four-row definition list -
+                          Questions, Duration, Questions correct, Taken by - on
+                          every card. Duration is the printed test's clock
+                          divided across its passages, a number nobody sits
+                          against on an untimed practice screen; "Taken by" was
+                          a count of other students, which says nothing about
+                          whether THIS student should open it. What is left is
+                          what a student chooses by: how long it is, and how far
+                          they have got. */}
+                      <span className="mt-auto flex items-baseline justify-between gap-3 pt-2 text-sm">
+                        <span className="text-text-2">
+                          {row.questionCount} question{row.questionCount === 1 ? "" : "s"}
                         </span>
-                      </Link>
-                    </div>
+                        <span
+                          className={`tabular-nums ${row.myAnswered > 0 ? "text-text" : "text-text-3"}`}
+                        >
+                          {formatMyResult(row.myCorrect, row.myAnswered, row.questionCount)}
+                        </span>
+                      </span>
+
+                      {inProgress && (
+                        <span className="mt-2 flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent">
+                          Continue
+                        </span>
+                      )}
+                    </Link>
                   </li>
                 );
               })}

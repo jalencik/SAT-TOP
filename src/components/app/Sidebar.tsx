@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   HomeIcon,
@@ -53,7 +53,12 @@ function buildGroups(opts: {
         { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
         { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
         { label: "Available Courses", href: "/courses", icon: CoursesIcon },
-        { label: "Vocabulary", href: "/app/vocabulary", icon: VocabIcon },
+        // Straight at the word bank, not at /app/vocabulary. That page does
+        // nothing but redirect() here, so every tap on this row used to be
+        // two server round trips - the redirect, then the page - before
+        // anything changed on screen. isCurrent() below keeps the row lit on
+        // all four vocabulary tabs, not only on the bank.
+        { label: "Vocabulary", href: "/app/vocabulary/bank", icon: VocabIcon },
       ],
     },
     {
@@ -96,6 +101,19 @@ function buildGroups(opts: {
       ],
     },
   ];
+}
+
+// Whether a nav row stands for the page on screen. Exact equality for every
+// destination except Vocabulary, which is a SECTION: its row links the word
+// bank, and must stay lit on Flashcards, Activate and My library too - the
+// vocabulary shell's own tab strip says which of the four it is.
+// (/app/vocabulary itself is kept for an old bookmark that lands there on its
+// way to the bank.)
+function isCurrent(href: string, pathname: string): boolean {
+  if (href.startsWith("/app/vocabulary/")) {
+    return pathname === "/app/vocabulary" || pathname.startsWith("/app/vocabulary/");
+  }
+  return pathname === href;
 }
 
 // Persisted client-side only - a student's collapse preference is a device
@@ -213,7 +231,7 @@ export function Sidebar({
                 <li key={item.label}>
                   <SidebarLink
                     item={item}
-                    active={item.href ? pathname === item.href : false}
+                    active={item.href ? isCurrent(item.href, pathname) : false}
                     collapsed={collapsed}
                   />
                 </li>
@@ -426,7 +444,8 @@ function SidebarLink({
       )}
     </>
   );
-  const className = `flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm transition-colors ${collapsed ? "justify-center px-0" : ""} ${
+  // relative: PendingBar below is positioned against the row.
+  const className = `relative flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm transition-colors ${collapsed ? "justify-center px-0" : ""} ${
     active ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
   }`;
 
@@ -451,7 +470,38 @@ function SidebarLink({
   // inactive - aria-current="false" is valid but reads as noise.
   return (
     <Link href={item.href!} title={item.label} className={className} aria-current={active ? "page" : undefined}>
+      <PendingBar isActive={active} />
       {content}
     </Link>
+  );
+}
+
+// THE ROW THAT WAS TAPPED SAYS SO WHILE ITS PAGE LOADS.
+//
+// The owner: "it's not smooth enough when you're tapping the buttons". A row
+// in this rail used to look exactly the same between the click and the new
+// page arriving - half a second or more on a dynamic route - so the click
+// looked like it had missed. globals.css now dims any control for as long as
+// it is held down; this covers the part after the button is released, which
+// is most of the wait.
+//
+// useLinkStatus reads the pending state a <Link> provides to its OWN
+// CHILDREN, which is why this is a component rendered inside the Link rather
+// than a hook call in SidebarLink: called there, outside the Link, it would
+// read the idle default and never be true. Same shape as the vocabulary tab
+// strip's TabLabel (src/app/app/vocabulary/layout.tsx).
+//
+// A 2px bar in full-strength blue on the row's leading edge: absolutely
+// positioned, so it takes no space and moves nothing - on the expanded rail or
+// the collapsed one - and static rather than animated, so there is nothing
+// for prefers-reduced-motion to switch off. The row already on screen has
+// nothing to say while it reloads itself, so only the one being travelled to
+// shows it. aria-hidden: the link already announced itself when it was
+// pressed, and the new page's own title is what a screen reader needs next.
+function PendingBar({ isActive }: { isActive: boolean }) {
+  const { pending } = useLinkStatus();
+  if (!pending || isActive) return null;
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-y-2 left-0 w-[2px] bg-blue" />
   );
 }

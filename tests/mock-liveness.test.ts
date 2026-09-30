@@ -300,12 +300,31 @@ describe("a voided module does not quietly count towards the estimate", () => {
 describe("an ejected attempt can still show the modules that were scored", () => {
   const src = readFileSync(path.join(ROOT_DIR, "src/components/mock/ExamScreen.tsx"), "utf8");
 
-  test("the ejection notice does not outlive the exam", () => {
+  test("the struck-out state belongs to one module and never outlives it", () => {
+    // It used to be a boolean that "nothing ever sets back to false", seeded
+    // from any voided module. Since 2026-09-30 a voided module no longer ends
+    // the exam, so that flag would have pinned the student on the ended screen
+    // for every module after it. It is now derived from WHICH module was
+    // struck out, and is false once that module is no longer on screen or the
+    // exam is over.
     assert.match(
       src,
-      /if \(terminated && state\.phase !== "complete"\)/,
-      "the terminated screen still preempts the results screen once the attempt is over",
+      /const terminated =\s*terminatedSeq !== null && terminatedSeq === \(state\.module\?\.seq \?\? null\) && state\.phase !== "complete";/,
+      "terminated is no longer tied to the module it happened in",
     );
+    assert.doesNotMatch(src, /setTerminated\(/, "a whole-attempt terminated flag came back");
+  });
+
+  test("the module-ended notice waits for the student, and the next module starts fresh", () => {
+    // The notice is dismissed only by Continue - the server usually hands back
+    // the next module within a second, while the student is still away.
+    assert.match(src, /if \(voidNoticeSeq !== null\)/);
+    assert.match(src, />Module ended - focus mode<\/h1>/);
+    assert.match(src, /setVoidNoticeSeq\(null\)/);
+    // A new module is a new strike budget on the server; the screen agrees.
+    const reset = src.slice(src.indexOf("A NEW MODULE IS A NEW STRIKE BUDGET"));
+    assert.match(reset.slice(0, 1500), /strikeTrackerRef\.current = createStrikeTracker\(\);/);
+    assert.match(reset.slice(0, 1500), /setStrikeCount\(state\.strikeCount\);/);
   });
 
   test("the results screen still says the attempt ended early", () => {

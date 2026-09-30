@@ -767,29 +767,33 @@ describe("the SAT TOP mark is one shape, everywhere", () => {
   });
 });
 
-describe("a fast page does not flash a loading screen", () => {
+describe("a tap is answered in the first frame, not after a blank pause", () => {
+  // THIS USED TO PIN THE OPPOSITE: the loader held itself invisible for 300ms,
+  // on the reasoning that "most /app routes resolve in a few hundred
+  // milliseconds" and a mark shown briefly would read as a glitch. Measured on
+  // 2026-09-30 that premise was false - a dynamic /app page takes 0.50-0.58s
+  // median on desktop broadband before any mobile latency - so on the phones
+  // this audience uses, nearly every tap showed a blank screen, then the logo,
+  // then the page. The owner: "it's not smooth enough when you're tapping the
+  // buttons". The loader now shows in the first painted frame.
   const css = read("src/app/globals.css");
   const loader = read("src/components/app/LoadingMountain.tsx");
+  const block = css.slice(css.indexOf(".animate-loader-appear {"));
 
-  test("the branded loader waits before showing itself", () => {
-    // Most /app routes resolve in a few hundred milliseconds. Painting a
-    // full-height branded mark for 200ms and tearing it away reads as the page
-    // glitching, not loading.
-    assert.match(css, /animation: loader-appear 200ms ease-out 300ms forwards/);
+  test("the branded loader has no invisible delay before it shows", () => {
     assert.match(loader, /animate-loader-appear/);
+    const rule = block.slice(0, block.indexOf("}"));
+    assert.doesNotMatch(rule, /\d+ms\s+ease[\w-]*\s+\d+ms/, "a delay came back after the duration");
+    const duration = Number((rule.match(/loader-appear (\d+)ms/) ?? [])[1]);
+    assert.ok(duration > 0 && duration <= 120, `the fade is ${duration}ms; it should be at most 120ms`);
+    // The fade starts from a visible opacity, never from nothing.
+    const keyframes = css.slice(css.indexOf("@keyframes loader-appear"));
+    assert.doesNotMatch(keyframes.slice(0, 120), /from \{\s*opacity: 0;/);
   });
 
-  test("reduced motion keeps the delay and drops only the fade", () => {
-    // The delay is timing, not motion, and it is the part that stops the
-    // flash - so it stays for everyone.
-    const block = css.slice(css.indexOf(".animate-loader-appear"));
-    assert.match(block.slice(0, 700), /prefers-reduced-motion: reduce/);
-    assert.match(block.slice(0, 700), /animation-duration: 1ms/);
-    assert.doesNotMatch(
-      block.slice(0, 700),
-      /\.animate-loader-appear \{\s*animation: none/,
-      "killing the animation outright would show the loader instantly again"
-    );
+  test("reduced motion shows the loader at full opacity with no fade", () => {
+    assert.match(block.slice(0, 500), /prefers-reduced-motion: reduce/);
+    assert.match(block.slice(0, 500), /\.animate-loader-appear \{\s*animation: none;/);
   });
 });
 
@@ -1007,7 +1011,9 @@ describe("ARIA that promises nothing it cannot keep", () => {
     // are whole screens with no h1 at all, so a screen-reader user landing on
     // them had nothing to orient by.
     const src = read("src/components/mock/ExamScreen.tsx");
-    for (const title of ["Exam complete", "Submitting your answers", "Mock ended - academic integrity"]) {
+    // "Module ended - focus mode" replaced "Mock ended - academic integrity" on
+    // 2026-09-30, when a third strike stopped ending the whole attempt.
+    for (const title of ["Exam complete", "Submitting your answers", "Module ended - focus mode"]) {
       // The three titles carry no regex metacharacters, so they go in as-is.
       assert.ok(
         src.includes(`>${title}</h1>`),

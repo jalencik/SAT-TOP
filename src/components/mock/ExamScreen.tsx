@@ -224,27 +224,39 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // coming back after a crash all show the count the server holds.
   const [strikeCount, setStrikeCount] = useState(initialState.strikeCount);
   const [strikeWarningVisible, setStrikeWarningVisible] = useState(false);
-  // True from the instant the 3rd interruption is detected, forever after -
-  // nothing ever sets this back to false. See registerDeparture for what it
-  // does and does not do to the session on the server.
-  // Seeded from the server, not just from this component's own lifetime. A
-  // violation ends the whole attempt server-side, so after a reload the
-  // session comes back "complete" and the academic-integrity screen - which
-  // was gated purely on this local flag - was replaced by a bare results page
-  // showing an unexplained 0. A student who reloaded lost the only explanation
-  // they were ever given.
-  // Also seeded from the server's strike count, not only from a module the
-  // server has already closed. A student who took their third strike and then
-  // prevented the terminate call from landing would otherwise reload into a
-  // module that looks live to them - the count was durable but nothing on
-  // this screen read it. The server refuses their writes either way now (see
-  // reconcile in mock-session.ts); this is what makes the SCREEN honest about
-  // it rather than letting them answer into a module that will not save.
-  const [terminated, setTerminated] = useState(
-    () =>
-      state.finished.some((m) => m.endedBy === "violation") ||
-      state.strikeCount >= STRIKE_LIMIT
+  // WHICH MODULE THIS TAB SAW STRUCK OUT - not a flag over the whole attempt.
+  //
+  // This was `terminated: boolean`, true from the third strike "forever after"
+  // and seeded from any finished module ended by a violation. That was right
+  // while a violation ended the whole attempt. Since 2026-09-30 it zeroes only
+  // its own module and the exam carries on (the owner: "make it just zero the
+  // module"), so a flag that never cleared would have pinned the student on
+  // the ended-module screen for every module after the voided one - with a
+  // Resume that led straight back to it. It is tied to the module now, and
+  // `terminated` below is DERIVED: true only while the module on screen is the
+  // one that was struck out.
+  //
+  // Still seeded from the server's strike count. A student who took their
+  // third strike and kept the terminate call from landing reloads into a
+  // module the server will close on its very next read (reconcile in
+  // mock-session.ts refuses their writes either way); the screen must say so
+  // rather than let them answer into a module that will not count.
+  const [terminatedSeq, setTerminatedSeq] = useState<number | null>(() =>
+    state.strikeCount >= STRIKE_LIMIT ? (state.module?.seq ?? null) : null
   );
+  // The "module ended" notice, kept until the student taps Continue rather
+  // than derived from state. The terminate call hands back the NEXT module
+  // within a second or so, and the third strike is usually charged while the
+  // student is still away (the grace timer) - a notice that vanished the moment
+  // the server answered would be one they came back and never saw, and they
+  // would find themselves on a new module with no idea why.
+  const [voidNoticeSeq, setVoidNoticeSeq] = useState<number | null>(() =>
+    state.strikeCount >= STRIKE_LIMIT ? (state.module?.seq ?? null) : null
+  );
+  const [voidContinuing, setVoidContinuing] = useState(false);
+  const [voidContinueError, setVoidContinueError] = useState(false);
+  const terminated =
+    terminatedSeq !== null && terminatedSeq === (state.module?.seq ?? null) && state.phase !== "complete";
   // The owner's two new overflow-menu rows: "Continue later" and "Close the
   // mock". Which one was picked decides where the student lands, nothing
   // else - see leaveExam below. null means neither dialog is open.
@@ -259,7 +271,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const leavingRef = useRef(false);
 
   const router = useRouter();
-  const { status, enqueue, flush } = useExamAutosave(state.sessionId);
+  const { status, enqueue, flush, resetError } = useExamAutosave(state.sessionId);
 
   const activeModule = state.module;
   const questions = useMemo(() => activeModule?.questions ?? [], [activeModule]);
@@ -325,21 +337,30 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             expiresAtMs: clock.expiresAtMs,
           }));
           setStrikeCount((current) => Math.max(current, clock.strikeCount));
-          if (clock.strikeCount >= STRIKE_LIMIT) setTerminated(true);
+          if (clock.strikeCount >= STRIKE_LIMIT) setTerminatedSeq(clock.currentModuleSeq);
           return;
         }
         // Something really changed - pull the questions that go with it.
         const fresh = await getExamState(state.sessionId);
         setState(fresh);
+        const shownSeq = state.module?.seq ?? null;
+        const sameModule = (fresh.module?.seq ?? null) === shownSeq;
         // Strikes reconcile here too, which is how a second tab's strike
-        // reaches this one. Math.max, not assignment: violation_count only
+        // reaches this one. Math.max WITHIN a module: violation_count only
         // ever grows, and a resync that started BEFORE a charge landed would
-        // otherwise return the older number and undo it on screen.
-        setStrikeCount((current) => Math.max(current, fresh.strikeCount));
-        // Another tab may have taken the third strike. The server has already
-        // closed the module in that case; this tab should stop pretending it
-        // is live rather than let the student keep answering into nothing.
-        if (fresh.strikeCount >= STRIKE_LIMIT) setTerminated(true);
+        // otherwise return the older number and undo it on screen. ACROSS
+        // modules it is plain assignment - the count belongs to a module row,
+        // and a new module starts at 0; carrying Module 1's third strike onto
+        // Module 2 would show a student two warnings they never earned.
+        setStrikeCount((current) => (sameModule ? Math.max(current, fresh.strikeCount) : fresh.strikeCount));
+        if (fresh.strikeCount >= STRIKE_LIMIT) setTerminatedSeq(fresh.module?.seq ?? null);
+        // Another tab may have taken the third strike on the module THIS tab
+        // was showing. The server has already closed it and moved on; this tab
+        // owes the student the same explanation the other one gave.
+        const lastClosed = fresh.finished.at(-1);
+        if (!sameModule && lastClosed?.endedBy === "violation" && lastClosed.seq === shownSeq) {
+          setVoidNoticeSeq(lastClosed.seq);
+        }
       })
       .catch(() => {
         // Offline. The countdown keeps running from the last known anchor and
@@ -463,7 +484,26 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // has no calculator button at all.
     setCalculatorMounted(false);
     setReferenceOpen(false);
-  }, [moduleSeq, state.answers]);
+    // A NEW MODULE IS A NEW STRIKE BUDGET. The server keeps violation_count on
+    // each module row, so a fresh module starts at 0 there - and the screen has
+    // to agree. Before 2026-09-30 nothing needed to reset this, because a third
+    // strike ended the attempt; now the exam carries on after one, and a
+    // tracker left holding the old departure would never arm on the next
+    // module's first real one.
+    strikeTrackerRef.current = createStrikeTracker();
+    if (strikeTimerRef.current !== null) {
+      clearTimeout(strikeTimerRef.current);
+      strikeTimerRef.current = null;
+    }
+    pendingWarningRef.current = false;
+    setStrikeWarningVisible(false);
+    setStrikeCount(state.strikeCount);
+    // Answers that were still queued when a module was voided are refused as
+    // "module closed", which the save indicator reports as "Time ran out before
+    // your last answer reached us". True of a timed-out module; false of a
+    // voided one, and it would sit on the NEXT module's screen. Cleared there.
+    if (state.finished.at(-1)?.endedBy === "violation") resetError();
+  }, [moduleSeq, state.answers, state.strikeCount, state.finished, resetError]);
 
   // Phase 10 / Wave 1 style annotation load, ported for Wave 2: loaded
   // separately from the question so a slow annotation read never delays the
@@ -541,10 +581,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // React state with no server write at all, which meant an F5 reload or
   // the normal "Resume" flow undid the termination completely while the
   // module's timer kept running - a real bypass, not a theoretical one.
-  // setTerminated(true) still fires immediately so the screen swaps without
-  // waiting on the network; the server call is fire-and-forget alongside it
-  // because the student must never be left staring at a spinner on the one
-  // screen this app cannot let them navigate away from. Individual answers
+  // setTerminatedSeq/setVoidNoticeSeq still fire immediately so the screen
+  // swaps without waiting on the network; the server call runs alongside, and
+  // its result (the next module) is taken when it lands, because the student
+  // must never be left staring at a spinner at the moment a module ends. Individual answers
   // were already saved to the server the instant they were picked (CLAUDE.md
   // #5 - unrelated to this call, already done before any of this runs).
   // Applies whatever the tracker decided. Split out because three callers
@@ -567,7 +607,19 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     (outcome: { strike: boolean; count: number; terminate: boolean }) => {
       if (!outcome.strike) return;
       if (liveModuleSeq === undefined) return;
-      void recordViolation(state.sessionId, liveModuleSeq)
+      // SEND WHAT IS QUEUED BEFORE CHARGING. If this charge is the third,
+      // reconcile() closes the module on the very next request and every queued
+      // answer after that is refused - so answers given in the seconds before
+      // leaving would be lost to a charge that happened to go first. Done for
+      // every charge rather than "only when it could be the third": flush on an
+      // empty queue returns at once, and reading the live strike count here
+      // would rebuild this callback on every strike - which re-runs the focus
+      // detector's setup and restarts its start-up grace, handing out a few
+      // uncounted seconds after each strike. A flush that fails (offline) does
+      // not block the charge; the strike still counts.
+      void flush()
+        .catch(() => {})
+        .then(() => recordViolation(state.sessionId, liveModuleSeq))
         .then((result) => {
           if (!result) return;
           setStrikeCount(result.count);
@@ -580,17 +632,21 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             pendingWarningRef.current = true;
             return;
           }
-          setTerminated(true);
+          setTerminatedSeq(liveModuleSeq);
+          setVoidNoticeSeq(liveModuleSeq);
           // Scoped to this tab's module for the same reason as Submit above: a
           // stale tab's third strike must not terminate a module it never
-          // showed.
-          void terminateModuleForViolations(state.sessionId, liveModuleSeq).catch(() => {
-            // Best effort - if this specific call fails (a network blip at the
-            // exact terminating moment), the module stays "in_progress" on the
-            // server. Unlike before, the COUNT is already durable by this
-            // point, so the next load sees three strikes and terminates then;
-            // the student cannot refresh their way out of it.
-          });
+          // showed. The result is KEPT now - it is the next module, queued and
+          // waiting for Start - because the exam carries on after a voided
+          // module instead of ending.
+          void terminateModuleForViolations(state.sessionId, liveModuleSeq)
+            .then((next) => setState(next))
+            .catch(() => {
+              // Best effort - if this call fails (a network blip at the exact
+              // terminating moment) the COUNT is already durable, so the server
+              // closes the module on its next read. The notice's Continue
+              // button makes that read.
+            });
         })
         .catch(() => {
           // The strike could not be recorded - offline, or the server refused.
@@ -599,8 +655,30 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           // next successful charge, or the next resync, re-establishes truth.
         });
     },
-    [state.sessionId, liveModuleSeq]
+    [state.sessionId, liveModuleSeq, flush]
   );
+
+  // CONTINUE, FROM THE "MODULE ENDED" NOTICE. If the server has already handed
+  // back the next module (the usual case) this only dismisses the notice. If
+  // the terminate call never landed, the state on screen is still the voided
+  // module - reading the exam state again lets reconcile() close it and return
+  // what comes next.
+  const continueAfterVoid = useCallback(async () => {
+    setVoidContinueError(false);
+    const stillOnVoided = state.phase === "live" && (state.module?.seq ?? null) === voidNoticeSeq;
+    if (stillOnVoided) {
+      setVoidContinuing(true);
+      try {
+        setState(await getExamState(state.sessionId));
+      } catch {
+        setVoidContinueError(true);
+        setVoidContinuing(false);
+        return;
+      }
+      setVoidContinuing(false);
+    }
+    setVoidNoticeSeq(null);
+  }, [state.phase, state.module?.seq, state.sessionId, voidNoticeSeq]);
 
   // Charge the current departure if the student has now been away long enough.
   // Called from the grace timer AND from every return path, because a
@@ -1090,51 +1168,53 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
 
   // ----------------------------------------------------------------- screens
 
-  // The 3rd strike wins over every other phase, and stays won: this local
-  // flag is never reset once set, on top of registerDeparture's own
-  // fire-and-forget server call actually closing the module - so the
-  // student never gets this exam back regardless of what state.phase or the
-  // next resync says, or whether they reload.
-  // NOT once the attempt is over. This screen exists to stop a student
-  // answering into a module that will not save, and it tells them the modules
-  // they finished are "still scored as normal" - but it sits above the
-  // complete branch and `terminated` is never set back to false, so tapping
-  // "View results" on the mocks card rendered the ejection notice again, for
-  // ever. The work it promised had been scored had no route in the UI at all,
-  // and ExamResults' own "ended early" branch was unreachable for the same
-  // reason.
-  if (terminated && state.phase !== "complete") {
+  // A MODULE ENDED BY THE FOCUS RULE - AND THE EXAM CARRYING ON.
+  //
+  // This was "Mock ended - academic integrity" with a single Back to mocks
+  // link, because a third strike used to end the whole attempt. It now zeroes
+  // only the module it happened in (the owner, 2026-09-30: "make it just zero
+  // the module"), so the screen says exactly that and offers the way forward.
+  // It wins over every other phase until the student taps Continue - see
+  // voidNoticeSeq for why it is not simply derived from state.
+  if (voidNoticeSeq !== null) {
+    const voided = state.finished.find((m) => m.seq === voidNoticeSeq) ?? null;
+    const moduleName = voided
+      ? `${SECTION_LABEL[voided.section].full} Module ${voided.moduleNo}`
+      : "This module";
+    const lastModule = voidNoticeSeq >= 4;
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
           <p className="font-heading text-3xl text-red" aria-hidden="true">
             !!!
           </p>
-          <h1 className="font-heading text-2xl text-text">Mock ended - academic integrity</h1>
+          <h1 className="font-heading text-2xl text-text">Module ended - focus mode</h1>
           <p className="mt-1 max-w-sm text-sm text-text-2">
-            Focus mode is mandatory during a mock. We detected three separate interruptions -
-            leaving the exam window, switching tabs, or exiting fullscreen - so this attempt was
-            ended the moment the third one happened.
+            We detected three separate interruptions - leaving the exam window, switching tabs, or
+            exiting fullscreen - so {moduleName} was ended the moment the third one happened. It scores
+            zero.
           </p>
-          {/* THIS USED TO SAY "none of its progress was recorded", which was
-              never true: every answer given before the third strike is in
-              mock_answers, and the review now shows them all. Only the SCORE of
-              the module it ended on is withheld (raw_score 0 by design). Telling
-              a student their work had vanished is the likeliest single source
-              of the owner's report that mocks "are not being saved". */}
+          {/* "Every answer you gave was saved" would be a promise this screen
+              cannot keep: an answer still queued offline at the third strike
+              is refused once the module closes. What reached the server is
+              kept and shown in the review, and that is what it says. */}
           <p className="mt-1 max-w-sm text-sm text-text-2">
-            Every answer you gave was saved, and you can go through all of them. The module it ended on
-            just is not counted in your score.
+            The answers that reached us are kept, and you can go through them in your review.
+            {lastModule ? " That was the last module." : " The rest of your exam carries on as normal."}
           </p>
-          <p className="mt-1 max-w-sm text-sm text-text-3">
-            Any module you already finished earlier in this attempt is still scored as normal.
-          </p>
-          <Link
-            href="/app/mocks"
-            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
+          {voidContinueError && (
+            <p role="alert" className="mt-1 max-w-sm text-sm text-red">
+              Could not reach the server. Check your connection and try again.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => void continueAfterVoid()}
+            disabled={voidContinuing}
+            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-70"
           >
-            Back to mocks
-          </Link>
+            {voidContinuing ? "One moment…" : lastModule ? "See your results" : "Continue to the next module"}
+          </button>
         </div>
       </Shell>
     );
@@ -1179,7 +1259,12 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   if (state.phase === "complete") {
     // Four modules is a whole exam. Anything less, or any module voided by the
     // focus-mode rule, is an attempt that did not run to its natural end.
-    const endedEarly = state.finished.length < 4 || state.finished.some((m) => m.endedBy === "violation");
+    // Fewer than four modules means the attempt stopped early - which only the
+    // focus rule BEFORE 2026-09-30 could do. Under today's rule a voided module
+    // closes at 0 and the exam runs on, so a four-module attempt with one is a
+    // finished exam, said as such, with the zero explained underneath.
+    const endedEarly = state.finished.length < 4;
+    const voidedCount = state.finished.filter((m) => m.endedBy === "violation").length;
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-10">
@@ -1205,12 +1290,19 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           {/* Reaching these results must not quietly drop the fact of the
               ejection - that would be the opposite mistake. Said once, plainly,
               above the per-module rows that each carry their own label. */}
-          {state.finished.some((m) => m.endedBy === "violation") && (
-            <p className="mt-3 max-w-sm text-center text-sm text-red">
-              This attempt ended early on academic integrity. The module it ended
-              on scores zero; the modules you finished are scored as normal.
-            </p>
-          )}
+          {voidedCount > 0 &&
+            (endedEarly ? (
+              <p className="mt-3 max-w-sm text-center text-sm text-red">
+                This attempt ended early on academic integrity. The module it ended
+                on scores zero; the modules you finished are scored as normal.
+              </p>
+            ) : (
+              <p className="mt-3 max-w-sm text-center text-sm text-red">
+                {voidedCount === 1 ? "One module was" : `${voidedCount} modules were`} ended by focus
+                mode and {voidedCount === 1 ? "scores" : "score"} zero. Every other module is scored as
+                normal.
+              </p>
+            ))}
 
           <div className="mt-6">
             <ExamResults finished={state.finished} estimate={state.scoreEstimate} />
@@ -1287,6 +1379,17 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+          {/* THE EXPLANATION THAT SURVIVES A RELOAD. The "module ended" notice
+              lives in this tab's memory; this line is derived from what the
+              server holds, so a student who reloads - or comes back tomorrow -
+              after a voided module still learns why the last one scores 0
+              before they start the next. */}
+          {state.finished.at(-1)?.endedBy === "violation" && (
+            <p className="mb-2 max-w-sm rounded-[2px] border border-red/40 bg-red/10 px-3 py-2 text-sm text-text">
+              Your last module was ended by focus mode and scores zero. This one starts fresh, with no
+              interruptions counted.
+            </p>
+          )}
           <p className="text-xs tracking-wide text-text-3 uppercase">
             Module {activeModule.seq} of 4
           </p>
@@ -1307,8 +1410,8 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           <p className="max-w-sm text-sm text-text-3">
             Focus mode is mandatory for this module. Leaving the exam window - another tab,
             another app, or exiting fullscreen - counts as an interruption, and three of them end
-            the module without saving it. A quick interruption is fine: if you are back within a
-            few seconds, nothing is counted.
+            this module at a score of zero; the rest of the exam carries on. A quick interruption is
+            fine: if you are back within a few seconds, nothing is counted.
           </p>
           <button
             onClick={async () => {
@@ -1809,7 +1912,7 @@ function StrikeWarningOverlay({
       </p>
       <p id="strike-warning-detail" className="max-w-sm text-sm text-text-2">
         You left the exam. This is warning {strikeCount} of 2 - one more interruption ends this
-        module immediately, and nothing from it will be saved.
+        module immediately, and it will score zero.
       </p>
       <button
         type="button"

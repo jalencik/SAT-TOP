@@ -274,6 +274,77 @@ html {
   outline-offset: 2px;
 }
 
+/* A PRESSED CONTROL ANSWERS THE PRESS, IN THE SAME FRAME.
+   The owner: the site "is kind of slow, it's not smooth enough when you're
+   tapping the buttons". An audit found that most of that was not the server.
+   There were 319 hover: styles in src/ and not one active: style, and Tailwind
+   v4 wraps every hover: in @media (hover: hover) - so on a phone, which is
+   where this audience is, none of the 319 ever show. Preflight also sets
+   -webkit-tap-highlight-color to transparent, which removes the one grey flash
+   Chrome would otherwise have given for free. The result was a button that
+   looked exactly the same pressed as unpressed until the server answered,
+   half a second later on Uzbek mobile data, and a student who pressed it again.
+
+   So every control dims while a finger or a mouse button is down on it. One
+   rule for the whole app, rather than an active: variant on each of several
+   hundred components, so the next component written gets it without anyone
+   remembering to add it.
+
+   OPACITY, AND NOTHING ELSE. It is the one property that cannot move anything:
+   a pressed exam answer choice must not shift a pixel under the thumb, and an
+   opacity change is also the cheapest paint there is - the compositor does it
+   without touching layout. 0.72 is visible on a phone in daylight and still
+   leaves the selected choice's blue border and the ABC cross-out circle
+   reading as what they are; the answer choice, its cross-out and the rest of
+   .exam-surface keep every visual they already had, this only dims them for
+   as long as the press lasts.
+
+   NO TRANSFORM, deliberately, although a small scale-down is the usual
+   companion. A transform makes the element the containing block for any
+   position:fixed descendant, so a dialog or popover rendered inside a button
+   would jump for the length of the press - and it is motion, which would have
+   to be gated on prefers-reduced-motion. Opacity needs neither.
+
+   :disabled and [aria-disabled="true"] are excluded: a control that cannot do
+   anything must not pretend it was pressed. a[href] rather than a, because an
+   <a> with no href is not a control.
+
+   UNLAYERED on purpose, like the focus ring above it: unlayered CSS outranks
+   every Tailwind layer regardless of specificity, so no utility on any one
+   component can quietly cancel the press. Checked before relying on that: no
+   enabled control in src/ carries a bare opacity-* utility this would raise
+   instead of lower (the eliminated answer choice's opacity-60 sits on a
+   disabled button, which is excluded).
+
+   IT NEVER SETS `transition`. Unlayered, a transition shorthand here would
+   override transition-colors on every control that has it. Only the duration
+   is zeroed while pressed - so the dip lands in the first frame of the press
+   whatever the control's own transition is - and the fade back on release is
+   declared in @layer base just below, where any component's own transition
+   utility still wins. */
+:is(button, a[href], [role="button"], summary, label[for]):not(:disabled):not([aria-disabled="true"]):active {
+  opacity: 0.72;
+  transition-duration: 0s;
+}
+/* :active matches the pressed element's ANCESTORS as well as the element, so
+   a control inside a control - a button inside a label, a link inside a
+   summary - would be dimmed twice, 0.72 x 0.72 = 0.52, which reads as disabled
+   rather than as pressed. The outer one dims; the inner one keeps full
+   opacity inside it, so the whole thing still dips exactly once. */
+:is(button, a[href], [role="button"], summary, label[for]):active
+  :is(button, a[href], [role="button"], summary, label[for]):active {
+  opacity: 1;
+}
+/* The release. Layered, so it is a default rather than a rule: a control with
+   its own transition utility (transition-colors, mostly) keeps it untouched
+   and simply snaps back, which is also fine. :where() keeps the specificity at
+   zero so nothing in @layer base could be outranked by it either. */
+@layer base {
+  :where(button, a[href], [role="button"], summary, label[for]) {
+    transition: opacity 120ms ease-out;
+  }
+}
+
 /* Motion is used only to draw the eye to a result the student just earned
    (session score ring, summary cards). Anyone who has asked their OS for
    less motion gets the end state immediately instead. */
@@ -304,8 +375,26 @@ html {
 .animate-ring {
   animation: ring-draw 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* 0.18s, down from 0.45s. Home wears this on every card, and Home is the
+   screen a student lands on most - after sign-in, after every session, after
+   every tap on the logo. At 0.45s, with up to 260ms of per-card stagger on
+   top (since removed from app/page.tsx), the last card was still fading in
+   seven tenths of a second after the page arrived, which is a large part of
+   what "not smooth enough" was describing: the data was there and the screen
+   was still performing it. 0.18s keeps the sense of the cards settling into
+   place and is over before a thumb could get to one of them. The empty
+   states, the More sheet, Performance and Courses are entrances of the same
+   kind and lost their staggers too.
+
+   THE RESULTS REVEALS KEEP THEIRS, deliberately. SessionSummary, ExamResults
+   and the Past Papers result card still stagger their cards (80-460ms) with
+   this shorter rise, so they are dealt out one after another over about 0.6s.
+   That is the one moment motion is meant to draw the eye - "a result the
+   student just earned", per the note above - and it follows a finished
+   session, not a tap waiting on a page. If those ever feel slow, shrink their
+   delays in step rather than lengthening this. */
 .animate-rise {
-  animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .animate-pop {
   animation: pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -348,34 +437,42 @@ html {
   }
 }
 
-/* A loading screen that appears instantly is a flash, not information.
-   Most /app routes resolve in a few hundred milliseconds; painting a
-   full-height branded mark for 200ms and tearing it away again reads as the
-   page glitching, not as the page loading.
-   So the loader waits before showing itself. A page that was going to be
-   quick finishes first and the student never sees a loader at all; a page
-   that is genuinely slow shows one, and by then it is telling them something
-   true.
-   Pure CSS with no JS on purpose: loading.tsx paints before any client
-   JavaScript has hydrated, so a timer in React would arrive too late to be
-   the thing that decides this. */
+/* THE LOADING SCREEN IS ON SCREEN IN THE FIRST FRAME.
+   It used to wait. .animate-loader-appear held the mountain at opacity 0 for
+   300ms and then faded it in over 200ms, on the theory that most /app routes
+   resolve in a few hundred milliseconds and a loader flashed for 200ms reads
+   as a glitch. Measured, that theory lost: dynamic routes here take 0.5-0.6s,
+   so the loader nearly always showed - just late. What a student actually saw
+   on every tab tap was the old page vanish, a third of a second of EMPTY
+   CANVAS, then the logo, then the page. The empty canvas is the worst of the
+   three: it is indistinguishable from the app having broken, and it is the
+   moment the owner described as "not smooth enough when you're tapping the
+   buttons". tests/instant-navigation.test.ts wrote the same window down from
+   the vocabulary tabs' side.
+
+   So it appears at once, starting from 30% rather than from nothing so the
+   very first painted frame already shows the mark, and settles to full over
+   120ms. The flash the old delay guarded against is the lesser evil: a brief
+   branded screen says "loading", an empty one says "broken".
+
+   Pure CSS with no JS still, for the reason it always was: loading.tsx paints
+   before any client JavaScript has hydrated. */
 @keyframes loader-appear {
   from {
-    opacity: 0;
+    opacity: 0.3;
   }
   to {
     opacity: 1;
   }
 }
 .animate-loader-appear {
-  opacity: 0;
-  animation: loader-appear 200ms ease-out 300ms forwards;
+  animation: loader-appear 120ms ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  /* The DELAY is kept - it is not motion, it is timing, and it is the part
-     that stops the flash. Only the fade is removed. */
+  /* There is no delay left to keep, so the fade simply goes: the loader is at
+     full opacity from its first frame. */
   .animate-loader-appear {
-    animation-duration: 1ms;
+    animation: none;
   }
 }
 

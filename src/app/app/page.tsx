@@ -70,19 +70,27 @@ export default async function AppHomePage({
 }: {
   searchParams: Promise<{ auth?: string }>;
 }) {
-  const [profile, stats, examDates, { auth: authParam }] = await Promise.all([
+  // ONE WAVE, NOT TWO. The open-run lookup used to wait for getDashboardStats
+  // to say which section to ask about, so every visit to the busiest page in
+  // the app paid two database round trips back to back. It now asks about
+  // BOTH sections alongside the stats and keeps only the one the stats point
+  // at. The price is one extra small indexed read (practice_sessions by user,
+  // section and status, limit 1); the saving is a whole round trip on Uzbek
+  // mobile-data latency, which is the larger number by far.
+  const [profile, stats, examDates, { auth: authParam }, rwRun, mathRun] = await Promise.all([
     syncCurrentProfile(),
     getDashboardStats(),
     listExamDates(),
     searchParams,
+    getActiveSession("rw"),
+    getActiveSession("math"),
   ]);
   // The section this student last answered in, which is also the section the
-  // big CTA below offers. Reading the open run for THAT section (rather than
-  // for both) keeps this to one small indexed lookup on the busiest page in
-  // the app; a run left open in the other section is still offered by that
-  // section's own screen, which asks the same question there.
+  // big CTA below offers. Only the open run for THAT section is offered here,
+  // exactly as before; a run left open in the other section is still offered
+  // by that section's own screen, which asks the same question there.
   const resumeSection = stats.resumeSection ?? "rw";
-  const activeRun = await getActiveSession(resumeSection);
+  const activeRun = resumeSection === "math" ? mathRun : rwRun;
   const firstName = profile.name?.split(" ")[0];
   const hour = Number(
     new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Tashkent" }).format(new Date())
@@ -204,6 +212,14 @@ export default async function AppHomePage({
         );
       })()}
 
+      {/* NO STAGGER. These cards, the two section cards and the three stat
+          tiles below used to wait their turn - 60ms, 120ms, up to 260ms each -
+          on top of .animate-rise's own fade, so the last tile on Home was
+          still appearing well over half a second after the page had arrived.
+          Every number on this screen is already here when it renders; making
+          a student watch it being dealt out one card at a time is the "not
+          smooth enough" the owner described. They all rise together now, and
+          quickly (see .animate-rise in globals.css). */}
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         <div className="animate-rise">
           <StreakCard
@@ -213,13 +229,13 @@ export default async function AppHomePage({
             answeredLast7Days={stats.answeredLast7Days}
           />
         </div>
-        <div className="animate-rise" style={{ animationDelay: "60ms" }}>
+        <div className="animate-rise">
           <ExamCountdown examDate={profile.examDate} options={examDates} />
         </div>
         {/* Its own section, not nested inside ExamCountdown - the owner asked
             for target score to stand apart rather than live as a row under
             the exam-date card. */}
-        <div className="animate-rise" style={{ animationDelay: "120ms" }}>
+        <div className="animate-rise">
           <TargetScoreCard targetScore={profile.targetScore} />
         </div>
       </div>
@@ -239,14 +255,13 @@ export default async function AppHomePage({
 
       <h2 className="mt-8 font-heading text-lg text-text">Practice</h2>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        {stats.sections.map((s, i) => {
+        {stats.sections.map((s) => {
           const percent = s.total === 0 ? 0 : Math.round((s.solved / s.total) * 100);
           return (
             <Link
               key={s.section}
               href={`/app/question-bank/${s.section}`}
               className="group animate-rise flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
-              style={{ animationDelay: `${120 + i * 40}ms` }}
             >
               <div className="flex items-center justify-between">
                 <span className="font-medium text-text">{SECTION_LABEL[s.section]}</span>
@@ -295,7 +310,7 @@ export default async function AppHomePage({
             now names its own scope ("Accuracy in sessions", "By domain, across
             your sessions") and its empty state says in words why it can be
             empty while this tile is not. */}
-        <div className="animate-rise" style={{ animationDelay: "200ms" }}>
+        <div className="animate-rise">
           <StatLink
             href="/app/performance"
             label="Accuracy"
@@ -306,7 +321,7 @@ export default async function AppHomePage({
           />
         </div>
 
-        <div className="animate-rise" style={{ animationDelay: "230ms" }}>
+        <div className="animate-rise">
           <StatLink
             href="/app/saved"
             label="Saved"
@@ -316,7 +331,7 @@ export default async function AppHomePage({
             icon={<SavedIcon className="h-4 w-4 text-yellow" />}
           />
         </div>
-        <div className="animate-rise" style={{ animationDelay: "260ms" }}>
+        <div className="animate-rise">
           <StatLink
             href="/app/mistakes"
             label="Mistakes"

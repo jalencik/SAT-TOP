@@ -466,10 +466,12 @@ const EXEMPT: Record<string, string> = {
 // Controls that really do make a student wait, in files this change did not
 // own. Listed rather than fixed so they can be dispatched; the assertion below
 // makes the list shrink and never grow.
-const KNOWN_OFFENDERS: Record<string, string> = {
-  "src/components/community/CommunityChat.tsx::handleDelete":
-    "Community moderation: 'Delete this message for everyone?'. After the confirm dialog it awaits deleteMessage() with no pending flag - the message stays on screen and the Delete control does not dim until the round trip returns. Its own neighbour handleBlock sets setBlockActionId() first and gets this right.",
-};
+//
+// Empty since CommunityChat's handleDelete gained the setDeleteActionId()
+// pending flag its neighbour handleBlock always had (tests/responsiveness.test.ts
+// pins it). Kept as a list, rather than deleted, so the next one has somewhere
+// honest to go while it waits to be dispatched.
+const KNOWN_OFFENDERS: Record<string, string> = {};
 
 describe("no control waits for the network before it answers the press", () => {
   const offenders = sweep();

@@ -131,11 +131,12 @@ export type MockListItem = {
   title: string;
   sessionId: string | null;
   sessionStatus: "in_progress" | "submitted" | "expired" | null;
-  // True when the surfaced attempt was ended by focus-mode violations rather
-  // than by the student. Derived from mock_session_modules.ended_by, so no new
-  // column and no new mock_sessions.status value was needed. Without it an
-  // ejection is indistinguishable from a clean finish on this screen.
-  endedByViolation: boolean;
+  // True when the surfaced attempt FINISHED short of four modules because a
+  // focus-mode violation ended it - which only the rule before 2026-09-30
+  // could do. A voided module no longer ends an attempt, so an attempt that
+  // merely contains one is not flagged. Derived from mock_session_modules, so
+  // no new column and no new mock_sessions.status value was needed.
+  endedEarlyByFocus: boolean;
   // The student's most recent FINISHED attempt at this mock, chosen separately
   // from sessionId above. sessionId answers "what does the button do", and an
   // unfinished attempt wins it so Resume is never hidden. This answers "is
@@ -408,11 +409,16 @@ async function finalizeCurrentModule(
   if (!moduleId) return session;
 
   const questionIds = await moduleQuestionIds(supabase, moduleId);
-  // "None of its progress was recorded" is what the academic-integrity
-  // screen tells the student (ExamScreen.tsx) - a violation-ended module
-  // scores 0 regardless of what was answered, rather than the real count
-  // scoreModule would compute for a normal submission or timeout.
-  const rawScore = endedBy === "violation" ? 0 : await scoreModule(supabase, session.id, questionIds);
+  // WHAT THE STUDENT ACTUALLY ANSWERED, and what the module is SCORED at. The
+  // two are the same number except for a module ended by the three-strike
+  // focus rule, which scores 0 whatever was answered - the owner's rule, since
+  // 2026-09-30: "make it just zero the module". The answers themselves are
+  // kept (and shown in the review); only the score is zeroed.
+  //
+  // answeredScore is still worked out for a voided module, because it is what
+  // chooses the next module - see routingScore below.
+  const answeredScore = await scoreModule(supabase, session.id, questionIds);
+  const rawScore = endedBy === "violation" ? 0 : answeredScore;
   const closedAt = new Date().toISOString();
 
   const { data: closed, error: closeErr } = await supabase
@@ -445,7 +451,14 @@ async function finalizeCurrentModule(
   if (closed && closed.length > 0) {
     seq = (closed[0] as ClosedRow).seq;
     rowEndedBy = (closed[0] as ClosedRow).ended_by;
-    routingScore = rawScore;
+    // Routed on what was answered, NOT on the stored score. For a normal close
+    // they are equal. For a voided module the stored score is a forced 0, and
+    // routing on it would send every student voided in Module 1 to the EASY
+    // Module 2 - a second, invisible penalty on a module they sit honestly,
+    // which is more than "just zero the module". A student voided in the first
+    // minutes has answered little and routes easy anyway; one voided at the
+    // end of a Module 1 they had aced keeps the Module 2 they earned.
+    routingScore = answeredScore;
   } else {
     const fresh = await readSession(supabase, session.id, session.user_id);
     // The session already moved on (or ended) - a concurrent caller really
@@ -463,27 +476,35 @@ async function finalizeCurrentModule(
     if (existingErr) throw existingErr;
     seq = (existing as ClosedRow).seq;
     rowEndedBy = (existing as ClosedRow).ended_by;
-    routingScore = (existing as ClosedRow).raw_score ?? 0;
+    // The persisted score for a normal close (see above). For a voided module
+    // the persisted 0 is a penalty, not a measurement, so the routing number is
+    // the answered count - worked out again here, from the same saved answers.
+    // A closed module refuses new writes (writeToOpenModule), so this is the
+    // same count the first call saw, barring an upsert already in flight at the
+    // instant of closing.
+    routingScore =
+      rowEndedBy === "violation" ? answeredScore : ((existing as ClosedRow).raw_score ?? 0);
   }
 
   // MODULE_ORDER is 0-based and seq is 1-based, so MODULE_ORDER[seq] is the
   // module AFTER the one just closed. Past the end means the exam is over.
   //
-  // A violation is treated as past-the-end deliberately. Until now an ejection
-  // ran the identical finalize-and-route pipeline as a normal submit, so being
-  // kicked out closed the module at 0 AND queued the student on the next one
-  // with the session still in_progress. The mocks list therefore offered
-  // "Resume", and resuming landed on module N+1 - which is precisely the
-  // "it skipped that module that I was working on entirely" the owner
-  // reported. Worse, the forced 0 fed the adaptive router, so an ejection in
-  // the last seconds of a Module 1 the student had aced sent them to the EASY
-  // Module 2 with a zero already banked.
+  // A VOIDED MODULE NO LONGER ENDS THE EXAM. From 2026-09-06 to 2026-09-30 a
+  // third focus-mode strike ended the whole attempt, and 36 of 71 finished
+  // attempts on the live database stopped in Module 1, 2 or 3 that way - one
+  // student nine times over, seven within 18 minutes, which reads as a phone
+  // setting the rule off rather than as cheating. The owner decided: "make it
+  // just zero the module". So a violation closes its module at 0 and the
+  // student carries on to the next one exactly as after a Submit.
   //
-  // Ending the session instead makes "Start over" fall out of code that
-  // already exists: startOrResumeSession only resumes an in_progress row, so a
-  // terminated attempt naturally begins a fresh session.
-  const violated = rowEndedBy === "violation";
-  const next: OrderEntry | undefined = violated ? undefined : MODULE_ORDER[seq];
+  // The two problems that first made an ejection end the attempt are dealt
+  // with separately now, not by ending it:
+  //   - "it skipped the module I was working on" - the exam screen now says
+  //     plainly that the module was ended and scores zero, and waits for the
+  //     student to continue, instead of dropping them onto module N+1;
+  //   - the forced 0 feeding the adaptive router - routingScore above is the
+  //     answered count, never the penalty.
+  const next: OrderEntry | undefined = MODULE_ORDER[seq];
 
   if (!next) {
     const { error } = await supabase
@@ -1097,6 +1118,7 @@ export async function listMocks(): Promise<MockListItem[]> {
   // above, so this never reaches another student's rows.
   const allSessionIds = sessions.map((s) => s.id);
   const violatedSessionIds = new Set<string>();
+  const submittedCountBySession = new Map<string, number>();
   const finishedAtBySession = new Map<string, string>();
   if (allSessionIds.length > 0) {
     const moduleRows = await fetchAllRows<{
@@ -1113,6 +1135,7 @@ export async function listMocks(): Promise<MockListItem[]> {
     for (const row of moduleRows) {
       if (row.ended_by === "violation") violatedSessionIds.add(row.session_id);
       if (!row.submitted_at) continue;
+      submittedCountBySession.set(row.session_id, (submittedCountBySession.get(row.session_id) ?? 0) + 1);
       const current = finishedAtBySession.get(row.session_id);
       if (!current || row.submitted_at > current) finishedAtBySession.set(row.session_id, row.submitted_at);
     }
@@ -1142,7 +1165,18 @@ export async function listMocks(): Promise<MockListItem[]> {
       title: m.title,
       sessionId: session?.id ?? null,
       sessionStatus: session?.status ?? null,
-      endedByViolation: session ? violatedSessionIds.has(session.id) : false,
+      // ENDED EARLY is now only something the OLD rule could do. Since
+      // 2026-09-30 a focus-mode violation zeroes its module and the attempt
+      // carries on, so an attempt with a voided module is not "ended" at all -
+      // while running it must read "In progress" and Resume, and when finished
+      // it is a completed exam with one module at 0. Only a FINISHED attempt
+      // that stopped short of four modules because of a violation ended early,
+      // and every such attempt predates the change (36 on the live database).
+      endedEarlyByFocus:
+        session !== null &&
+        session.status !== "in_progress" &&
+        violatedSessionIds.has(session.id) &&
+        (submittedCountBySession.get(session.id) ?? 0) < MODULE_ORDER.length,
       lastResultSessionId: lastFinished?.id ?? null,
     };
   });
@@ -1192,36 +1226,19 @@ export async function startOrResumeSession(mockId: string): Promise<string> {
       .single(),
   ]);
   if (existingErr) throw existingErr;
-  if (existing && existing.length > 0) {
-    const existingId = (existing[0] as { id: string }).id;
-
-    // An attempt that was ejected by focus-mode violations is not resumable,
-    // and the invariant belongs here rather than in a one-off data patch.
-    // finalizeCurrentModule now ends such an attempt outright, but sessions
-    // created before that fix are still sitting in_progress pointing at the
-    // module AFTER the one the student was thrown out of - four of them exist
-    // on the live database. Resuming those is exactly the "it skipped that
-    // module entirely" bug. Retiring them here means any such row, past or
-    // future, converges on the same honest behaviour: Start over.
-    const { data: violated, error: violatedErr } = await supabase
-      .from("mock_session_modules")
-      .select("session_id")
-      .eq("session_id", existingId)
-      .eq("ended_by", "violation")
-      .limit(1);
-    if (violatedErr) throw violatedErr;
-
-    if (!violated || violated.length === 0) return existingId;
-
-    const { error: retireErr } = await supabase
-      .from("mock_sessions")
-      .update({ status: "submitted", current_module_id: null, started_at: null, expires_at: null })
-      .eq("id", existingId)
-      .eq("user_id", userId)
-      .eq("status", "in_progress");
-    if (retireErr) throw retireErr;
-    // Fall through and open a clean session.
-  }
+  // AN ATTEMPT IN PROGRESS IS ALWAYS RESUMED - including one with a module
+  // voided by the focus rule.
+  //
+  // Until 2026-09-30 an in_progress attempt with any violation row was RETIRED
+  // here to 'submitted' and a fresh one opened, because a violation was meant
+  // to have ended the attempt already. The owner changed that rule ("make it
+  // just zero the module"): a voided module now closes at 0 and the attempt
+  // carries on. Such an attempt is simply still running, and retiring it here
+  // would end it the moment the student tapped the mocks card - quietly
+  // bringing back exactly the behaviour that was just removed. Measured before
+  // removing this: 0 in_progress attempts on the live database had a
+  // violation row, so nobody is stranded by the change.
+  if (existing && existing.length > 0) return (existing[0] as { id: string }).id;
 
   // Only checked once we know we are actually creating: in the resume path
   // above we returned before ever looking at this result, so a mock with a

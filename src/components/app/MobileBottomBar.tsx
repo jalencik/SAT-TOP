@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useDialog } from "@/components/app/useDialog";
 import {
@@ -82,7 +82,10 @@ const MORE_LINKS = [
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
   { label: "Performance", href: "/app/performance", icon: PerformanceIcon },
   { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
-  { label: "Vocabulary", href: "/app/vocabulary", icon: VocabIcon },
+  // The word bank itself, not /app/vocabulary: that page only redirect()s
+  // here, which made every tap on this row two server round trips. Same
+  // change, same reason, as the sidebar's row.
+  { label: "Vocabulary", href: "/app/vocabulary/bank", icon: VocabIcon },
   // Capitalised to match the sidebar. The route is /courses either way; two
   // spellings of one name is one more thing for a student to wonder about.
   { label: "Available Courses", href: "/courses", icon: CoursesIcon },
@@ -93,6 +96,18 @@ const MORE_LINKS = [
   { label: "Profile", href: "/app/profile", icon: ProfileIcon },
   { label: "Settings", href: "/app/settings", icon: SettingsIcon },
 ];
+
+// Whether a More-sheet row stands for the page on screen. Exact equality,
+// except for Vocabulary, which is a section of four tabs: its row links the
+// word bank and stays marked on Flashcards, Activate and My library as well.
+// Same rule as Sidebar.tsx's isCurrent(); the four tabs above keep their own
+// exact comparison, which tests/mobile-bottom-bar.test.ts pins.
+function isCurrent(href: string, pathname: string): boolean {
+  if (href.startsWith("/app/vocabulary/")) {
+    return pathname === "/app/vocabulary" || pathname.startsWith("/app/vocabulary/");
+  }
+  return pathname === href;
+}
 
 export function MobileBottomBar({
   isStaff = false,
@@ -125,7 +140,28 @@ export function MobileBottomBar({
   openCommunityReports?: number;
 }) {
   const pathname = usePathname();
-  const [moreOpen, setMoreOpen] = useState(false);
+  // THE SHEET STAYS UP UNTIL THE PAGE IT OPENED ONTO HAS CHANGED.
+  //
+  // It used to close the instant a row was tapped. On a phone that meant the
+  // row, and with it any sign of the tap, vanished at once, and the student
+  // was left looking at the page they had just asked to leave for however
+  // long the next one took to start arriving - the "not smooth enough when
+  // you're tapping the buttons" the owner described, in its purest form.
+  //
+  // So the sheet remembers the path it was opened on, and is open only while
+  // that is still the path. A tapped row stays on screen showing its pending
+  // bar (PendingBar, below) and the sheet goes the moment the navigation
+  // commits - which, for a destination with a loading.tsx, is almost at once.
+  // Derived rather than closed from an effect, the same tagged-state idiom
+  // CommunityChat uses for its pulled messages: nothing has to watch the
+  // pathname.
+  //
+  // Everything that closed it before still closes it: the backdrop, the X,
+  // Escape (useDialog's onClose), the two action rows, and a row for the
+  // page already on screen, which would otherwise never change the path.
+  const [moreOpenOn, setMoreOpenOn] = useState<string | null>(null);
+  const moreOpen = moreOpenOn !== null && moreOpenOn === pathname;
+  const setMoreOpen = (open: boolean) => setMoreOpenOn(open ? pathname : null);
 
   // This sheet declared role="dialog" aria-modal="true" by hand and did none
   // of the work those attributes promise: no focus move-in, no trap, no
@@ -163,10 +199,14 @@ export function MobileBottomBar({
               // screen reader can hear, and this bar is the ONLY navigation
               // a phone gets.
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] ${
+              // relative: PendingBar is positioned against the tab.
+              className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] ${
                 active ? "text-blue" : "text-text-3"
               }`}
             >
+              {/* Along the tab's top edge, directly under the bar's own
+                  border-t, so the tapped tab reads as lighting up. */}
+              <PendingBar isActive={active} className="inset-x-3 top-0 h-[2px]" />
               <Icon />
               {/* A fixed two-line box, not a bare text node. At 375px each tab
                   is 75px wide and "Question Bank" is the one label that needs
@@ -250,13 +290,22 @@ export function MobileBottomBar({
             <ul className="flex flex-col p-2">
               {MORE_LINKS.map((item) => {
                 const Icon = item.icon;
+                const current = isCurrent(item.href, pathname);
                 return (
                   <li key={item.label}>
                     <Link
                       href={item.href}
-                      onClick={() => setMoreOpen(false)}
-                      className="flex min-h-12 items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text"
+                      // Only the row for the page already on screen closes the
+                      // sheet itself - the path will not change for it. Every
+                      // other row leaves the sheet up, showing its pending
+                      // bar, until the new page commits (see moreOpenOn).
+                      onClick={current ? () => setMoreOpen(false) : undefined}
+                      aria-current={current ? "page" : undefined}
+                      className={`relative flex min-h-12 items-center gap-3 rounded-[2px] px-3 text-sm ${
+                        current ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
+                      }`}
                     >
+                      <PendingBar isActive={current} className="inset-y-2 left-0 w-[2px]" />
                       <Icon className="text-text-3" />
                       {item.label}
                       {item.href === "/app/messages" && unreadMessages > 0 && (
@@ -273,9 +322,10 @@ export function MobileBottomBar({
                 <li>
                   <Link
                     href="/app/admin"
-                    onClick={() => setMoreOpen(false)}
-                    className="flex min-h-12 items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text"
+                    onClick={pathname === "/app/admin" ? () => setMoreOpen(false) : undefined}
+                    className="relative flex min-h-12 items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text"
                   >
+                    <PendingBar isActive={pathname === "/app/admin"} className="inset-y-2 left-0 w-[2px]" />
                     <ShieldIcon className="text-text-3" />
                     Admin
                     {openCommunityReports > 0 && (
@@ -332,4 +382,29 @@ export function MobileBottomBar({
       )}
     </>
   );
+}
+
+// THE TAPPED TAB OR ROW SAYS SO WHILE ITS PAGE LOADS.
+//
+// Between a tap and the next page arriving - half a second or more on a
+// dynamic route over mobile data - a tab here used to look exactly as it did
+// before the tap, and a student who sees nothing happen taps again.
+// globals.css dims a control while a finger is on it; this covers the rest of
+// the wait, after the finger has lifted.
+//
+// It has to be a component rendered INSIDE the <Link>: useLinkStatus reads the
+// pending state a Link provides to its own children, so called in
+// MobileBottomBar itself it would read the idle default and never be true.
+// Same pattern as the vocabulary tab strip's TabLabel.
+//
+// A 2px bar in full-strength blue, absolutely positioned against the control
+// (the caller says which edge), so it takes no space and moves nothing, and
+// static rather than animated so reduced motion has nothing to switch off.
+// The destination already on screen has nothing to say while it reloads, so it
+// never shows there. aria-hidden: the link announced itself when it was
+// pressed.
+function PendingBar({ isActive, className }: { isActive: boolean; className: string }) {
+  const { pending } = useLinkStatus();
+  if (!pending || isActive) return null;
+  return <span aria-hidden="true" className={`pointer-events-none absolute bg-blue ${className}`} />;
 }

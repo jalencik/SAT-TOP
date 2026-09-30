@@ -262,8 +262,14 @@ describe("the past-papers page does not overclaim its explanations", () => {
     );
   });
 
-  test("it still promises what is actually true - an explanation on every question", () => {
-    assert.match(copy, /written explanation/i);
+  test("it promises nothing about the explanations at all now the subtitle is gone", () => {
+    // The subtitle that said "every question with a written explanation" came
+    // off when the owner asked for fewer things on this screen. The rule it
+    // obeyed still binds anything that replaces it (the test above), and the
+    // measurement behind it is still written in the page (the test below) -
+    // but there is no longer a claim on screen to check, so this pins that no
+    // explanation claim crept back in some other wording.
+    assert.doesNotMatch(copy, /explanation/i, "a claim about the explanations is back on the catalogue");
   });
 
   test("the reasoning and the measurement are written down, not just the change", () => {

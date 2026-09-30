@@ -151,9 +151,25 @@ describe("getMyMockHistory", () => {
     assert.match(fn(), /throw error;/);
   });
 
-  test("shows a banked estimate only for four modules sat and none voided", () => {
-    assert.match(fn(), /modulesSat === 4 && modulesVoided === 0/);
-    assert.match(fn(), /parseStoredEstimate\(row\.score_estimate\)/);
+  test("shows the banked estimate for every full four-module exam, a zeroed module included", () => {
+    // This used to hide the estimate whenever a module was voided, so a card
+    // said "54 / 98 correct" beside a results screen showing a scaled score for
+    // the same attempt. Since 2026-09-30 a voided module is an ordinary part of
+    // a finished exam, and the banked estimate already counts it as wrong.
+    assert.match(fn(), /const fullAttempt = modulesSat === 4;/);
+    assert.doesNotMatch(fn(), /modulesVoided === 0/);
+    assert.match(fn(), /fullAttempt \? parseStoredEstimate\(row\.score_estimate\)/);
+  });
+
+  test("tells an old early-ended attempt apart from a finished exam with a zeroed module", () => {
+    const outcome = fnBody(lib, "export function mockAttemptOutcome");
+    assert.match(outcome, /modulesVoided > 0 && modulesSat < 4\) return "focus"/);
+    assert.match(outcome, /modulesVoided > 0\) return "zeroed"/);
+    assert.ok(
+      outcome.indexOf('return "focus"') < outcome.indexOf('return "zeroed"'),
+      "an attempt with fewer than four modules must be labelled ended early, not merely zeroed",
+    );
+    assert.match(page, /scored 0 \(focus mode\)/);
   });
 
   test("names focus mode before the clock, so a voided 0 is never 'Completed'", () => {

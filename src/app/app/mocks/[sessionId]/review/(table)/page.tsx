@@ -63,9 +63,14 @@ export default async function MockReviewPage({
   if (review.kind === "in_progress") redirect(`/app/mocks/${sessionId}`);
 
   const shown = new Set(rowsFor(review.rows, filter).map((r) => r.index));
-  const scoredModules = review.modules.filter((m) => !m.voided);
-  const rawCorrect = scoredModules.reduce((sum, m) => sum + m.rawScore, 0);
-  const rawTotal = scoredModules.reduce((sum, m) => sum + m.questionCount, 0);
+  // EVERY MODULE SAT, a voided one counting 0 of its questions - the same rule
+  // as the results screen (ExamResults sumBy) and Performance
+  // (mock_attempt_history). This first left voided modules out of both sides,
+  // which printed "38 / 71" here beside "38 / 98" on the results screen for the
+  // same exam. "Just zero the module" means it counts as zero, not that it
+  // disappears.
+  const rawCorrect = review.modules.reduce((sum, m) => sum + m.rawScore, 0);
+  const rawTotal = review.modules.reduce((sum, m) => sum + m.questionCount, 0);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10">
@@ -87,11 +92,19 @@ export default async function MockReviewPage({
           ejection screen itself said none of its progress was recorded. Both
           were false - every answer given was saved - and together they are the
           likeliest reason the owner heard "my mock was not saved". */}
-      {review.endedEarly && (
+      {/* THREE DIFFERENT STORIES, told apart. An attempt that stopped short of
+          four modules could only have done so under the focus rule before
+          2026-09-30, or by being left unfinished. A four-module attempt with a
+          voided module is a finished exam in which one module scores 0 - the
+          rule since then. "Every answer you gave was saved" is not claimed: an
+          answer still queued offline at the third strike never arrives. */}
+      {(review.endedEarly || review.voidedCount > 0) && (
         <p className="mt-4 rounded-[2px] border border-divider bg-surface px-4 py-3 text-sm text-pretty text-text-2">
-          {review.voidedCount > 0
-            ? "This attempt ended early under the focus-mode rule. Every answer you gave was saved and is below; the module it ended on is not counted in your score."
-            : "This attempt ended before all four modules were sat. Every answer you gave is below."}
+          {review.endedEarly
+            ? review.voidedCount > 0
+              ? "This attempt ended early under the focus-mode rule. The answers that reached us are below; the module it ended on is not counted in your score."
+              : "This attempt ended before all four modules were sat. Every answer that reached us is below."
+            : `${review.voidedCount === 1 ? "One module was" : `${review.voidedCount} modules were`} ended by focus mode and ${review.voidedCount === 1 ? "scores" : "score"} zero. Your answers in ${review.voidedCount === 1 ? "it are" : "them are"} below, graded, so you can still learn from them.`}
         </p>
       )}
 
@@ -117,7 +130,7 @@ export default async function MockReviewPage({
             {rawCorrect}
             <span className="text-base font-normal text-text-3"> / {rawTotal}</span>
           </p>
-          <p className="text-xs text-text-3">scored questions</p>
+          <p className="text-xs text-text-3">{review.voidedCount > 0 ? "a focus-mode module counts as 0" : "questions sat"}</p>
         </div>
         <div className="rounded-[2px] border border-divider bg-surface p-4">
           <p className="text-xs tracking-wide text-text-3 uppercase">To review</p>
@@ -177,7 +190,7 @@ export default async function MockReviewPage({
                 </h3>
                 <p className="text-xs text-text-3">
                   {m.voided
-                    ? "Not scored — ended early"
+                    ? `0 / ${m.questionCount} — ended by focus mode`
                     : `${m.rawScore} / ${m.questionCount} correct${m.endedBy === "timeout" ? " · time ran out" : ""}`}
                 </p>
               </div>

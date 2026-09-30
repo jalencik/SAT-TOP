@@ -505,16 +505,26 @@ describe("a paper's other subject is reachable from its last section", () => {
 
   test("it renders only when there is no next passage", () => {
     // Otherwise it would compete with the passage chain.
-    assert.match(runner, /\{nextSection \? \(/);
+    assert.match(runner, /\) : nextSection \? \(/);
     assert.match(runner, /otherSubject && \(/);
+    const next = runner.indexOf("nextSection ? (");
+    assert.ok(next > -1 && runner.indexOf("otherSubject && (", next) > next, "the other subject must be the fallback");
   });
 
   test("a single-section subject still shows the nav, without a 1-of-1 counter", () => {
     // A Math section is one unit. Gated on sectionTotal > 1 alone, a student
     // landing there had no route back to the Reading passages at all; and
     // "Passage 1 of 1" is both wrong wording and no information.
-    assert.match(runner, /\(sectionTotal > 1 \|\| otherSubject\) && \(/);
-    assert.match(runner, /\{sectionTotal > 1 && \(\s*<span className="text-xs text-text-3">/);
+    //
+    // The nav is now the ONE bar at the foot of the paper and is always drawn
+    // - it also carries the printed paper's STOP - so there is no gate left
+    // that could hide the other-subject link. The counter is still gated.
+    const at = runner.indexOf('aria-label="Sections in this paper"');
+    assert.ok(at > -1, "the bottom bar is gone");
+    const open = runner.lastIndexOf("<nav", at);
+    assert.doesNotMatch(runner.slice(Math.max(0, open - 80), open), /&& \(\s*$/, "the bar is behind a condition again");
+    const bar = runner.slice(at, runner.indexOf("</nav>", at));
+    assert.match(bar, /sectionTotal > 1 && \(\s*<span className="tabular-nums">\s*\{sectionPosition\} of \{sectionTotal\}/);
   });
 });
 

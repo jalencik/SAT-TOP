@@ -215,8 +215,11 @@ export function ExamResults({
                         at the moment it happens, but that screen is gated on
                         component state, so a reload or coming back later
                         landed here with no explanation at all. */}
+                    {/* "scored 0", not "ended early": since 2026-09-30 a voided
+                        module no longer ends the exam, so the row says what the
+                        zero IS rather than implying the attempt stopped here. */}
                     {m.endedBy === "violation" && (
-                      <span className="ml-2 text-xs text-red">ended early — interruptions</span>
+                      <span className="ml-2 text-xs text-red">scored 0 — focus mode</span>
                     )}
                   </span>
                 </div>

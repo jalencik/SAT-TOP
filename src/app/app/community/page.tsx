@@ -8,9 +8,24 @@ import { CommunityChat } from "@/components/community/CommunityChat";
 // confirmed product decision, not a gap). canModerate mirrors community.ts's
 // own STAFF_ROLES set (developer/owner/math_mentor/english_mentor), which is
 // exactly isStaffRole(): every non-student role.
+//
+// ONE WAVE OF READS. The profile used to be awaited on its own before the room
+// was read, which put a full round trip in front of the messages for no
+// reason: nothing the two community reads do depends on it. listMessages and
+// getMyCommunityStatus identify the caller through getCurrentUserId (Clerk's
+// auth(), verified locally), never through the profile row, and the profile is
+// only used below to decide canModerate. Nor is there an ordering hazard on a
+// first sign-in, when syncCurrentProfile is the call that creates the row: a
+// student with no profile row yet has no messages of their own to hydrate. In
+// practice the call is also already in flight - it is React-cache()d and the
+// /app layout makes the same one for the sidebar - so running it alongside
+// the room costs nothing and waiting for it before the room cost a trip.
 export default async function CommunityPage() {
-  const profile = await syncCurrentProfile();
-  const [messages, status] = await Promise.all([listMessages(), getMyCommunityStatus()]);
+  const [profile, messages, status] = await Promise.all([
+    syncCurrentProfile(),
+    listMessages(),
+    getMyCommunityStatus(),
+  ]);
   const canModerate = isStaffRole(profile.role);
 
   return (

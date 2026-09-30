@@ -86,12 +86,13 @@ export default function VocabularyLayout({ children }: { children: ReactNode }) 
 // These four ARE separate route segments, each with its own loading.tsx, so
 // unlike the Past Papers subject tabs (see SubjectTabLabel.tsx, which solves
 // the same complaint where loading.tsx cannot fire at all) a fallback does
-// mount here. It just does not SHOW for a third of a second:
-// .animate-loader-appear in globals.css is `opacity: 0` with a 300ms delay,
-// on purpose, so a fast page never flashes a loader. The cost of that
-// decision is this window - the old content is gone, the loader is invisible,
-// and nothing on screen has changed since the tap. That is the moment the
-// owner is describing, and it is the moment a student taps again.
+// mount here. Until 2026-09-30 it did not SHOW for a third of a second:
+// .animate-loader-appear was `opacity: 0` with a 300ms delay, so the old
+// content went and nothing replaced it - the moment the owner described, and
+// the moment a student taps again. That delay is gone now (a dynamic page was
+// measured at 0.5-0.6s, so it hid the loader on nearly every tap), and the
+// loader paints in the first frame. The tab's own pending mark below still
+// earns its place: it shows WHICH tab was tapped, right under the finger.
 //
 // useLinkStatus paints inside it. The hook reads the pending state the Link
 // hands its own children, which is why this is a child component rather than

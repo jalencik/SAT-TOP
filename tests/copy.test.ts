@@ -98,7 +98,7 @@ describe("the landing page does not call shipped features Coming soon", () => {
     // soon pill back.
     const reviewDir = path.join(ROOT, "src/app/app/mocks/[sessionId]/review");
     const deliversIt =
-      existsSync(path.join(reviewDir, "page.tsx")) &&
+      existsSync(path.join(reviewDir, "(table)", "page.tsx")) &&
       existsSync(path.join(reviewDir, "[n]", "page.tsx")) &&
       /rationaleHtml/.test(read("src/app/app/mocks/[sessionId]/review/[n]/page.tsx"));
     if (deliversIt) assert.match(explanation, /live:\s*true/);
