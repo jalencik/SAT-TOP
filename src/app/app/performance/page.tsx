@@ -8,6 +8,7 @@ import {
   type PastPaperPerformance as PastPaperPerformanceData,
   type PastPaperImprovement as PastPaperImprovementData,
 } from "@/lib/past-papers";
+import { getMyMockHistory, type MockAttempt, type MockAttemptOutcome } from "@/lib/mock-attempts";
 import { percentColor, percentBar } from "@/lib/practice";
 import type { Section } from "@/lib/practice";
 import { BackLink } from "@/components/app/BackLink";
@@ -294,6 +295,178 @@ function PastPaperImprovement({
   );
 }
 
+// EVERY FINISHED MOCK, SAVED HERE, WITH A WAY BACK INTO ITS REVIEW.
+//
+// The owner wants every mock a student finishes "saved in the performance
+// section". Until this block the screen held no mock data at all, and the
+// mocks page links only the LATEST finished attempt at each mock - so a
+// student who sat the same mock twice had no way back to the first sitting.
+// Measured on 2026-09-30, nineteen student+mock pairs were in exactly that
+// state. One card per attempt, newest first, each with its own review link,
+// is what makes every one of them reachable again.
+//
+// WHAT A CARD SAYS, AND WHY THAT. The mock, when it finished (the same
+// Tashkent-day formatter the checkpoint cards use, so "Yesterday" means the
+// same thing on both), how it ended, one headline number and the two
+// sections' raw counts:
+//
+//   * THE HEADLINE is the banked estimated total only where getMyMockHistory
+//     exposed it - four modules sat, none voided. Everywhere else it is the
+//     raw count, because an estimate over a partial or ejected attempt is a
+//     number about an exam the student did not sit.
+//   * THE SECTION COUNTS are the results screen's own sums (ExamResults
+//     sumBy, reproduced in SQL), so this card and the review it links to
+//     cannot disagree about how the attempt went.
+//   * "ENDED EARLY - FOCUS MODE" is said in words, not only in red. A voided
+//     module scored 0 by the three-strike rule, and without the label that 0
+//     reads as a student who simply did badly.
+//
+// NEUTRAL HEADLINE COLOUR, ON PURPOSE. The checkpoint cards tint their score
+// by accuracy band, and one of those bands is yellow. A list of mock cards
+// tinted the same way would put yellow on this screen once per attempt, far
+// past the design rule's two - and a scaled estimate has no accuracy band to
+// be tinted by anyway.
+const MOCK_OUTCOME_LABEL: Record<MockAttemptOutcome, string> = {
+  completed: "Completed",
+  timeout: "Time ran out on the last module",
+  focus: "Ended early - focus mode",
+};
+
+function MockSectionCount({ label, section }: { label: string; section: MockAttempt["rw"] }) {
+  return (
+    <div className="min-w-0">
+      <dt className="truncate text-text-3">{label}</dt>
+      {/* A section the attempt never reached has no questions behind it.
+          "0/0" would read as a section sat and scored nothing. */}
+      <dd className="mt-0.5 font-heading text-sm text-text">
+        {section.total === 0 ? "Not reached" : `${section.correct}/${section.total}`}
+      </dd>
+    </div>
+  );
+}
+
+function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
+  // The aggregate could not be read - getMyMockHistory has already said which
+  // migration is missing. Nothing else on this screen depends on it, so the
+  // screen renders without this block rather than not at all.
+  if (!attempts) return null;
+
+  if (attempts.length === 0) {
+    return (
+      <div
+        className="animate-rise mt-6 rounded-[2px] border border-divider bg-surface p-4"
+        style={{ animationDelay: "75ms" }}
+      >
+        <p className="text-sm font-medium text-text">Mock exams</p>
+        <p className="mt-1 max-w-sm text-sm text-text-2">
+          No finished mocks yet. Every mock you finish is saved here, with its answers to review.
+        </p>
+        {/* Bordered, not filled, for the same reason as the Past Papers empty
+            state: this screen may already be showing a filled Question Bank
+            button, and two stacked on a phone read as a choice. */}
+        <Link
+          href="/app/mocks"
+          className="mt-3 inline-flex min-h-11 items-center rounded-[2px] border border-divider px-5 text-sm text-text transition-colors hover:border-blue"
+        >
+          Go to Mock Exams
+        </Link>
+      </div>
+    );
+  }
+
+  // THE NEWEST THREE, AND THE REST FOLDED. This block sits above the past-paper
+  // results, and the reason those sit above the checkpoint history is that a
+  // list here can grow without end on a 375px phone - which is now true of this
+  // one too: 19 student+mock pairs on the live database already have several
+  // finished attempts. A native <details> keeps every older attempt one tap
+  // away with no client JavaScript.
+  const recent = attempts.slice(0, 3);
+  const older = attempts.slice(3);
+
+  return (
+    <section className="mt-6">
+      <p className="mb-3 text-sm font-medium text-text-2">Mock exams</p>
+      <ul className="flex flex-col gap-3">
+        {recent.map((attempt, i) => (
+          <MockAttemptCard key={attempt.sessionId} attempt={attempt} index={i} primary={i === 0} />
+        ))}
+      </ul>
+      {older.length > 0 && (
+        <details className="mt-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm text-text-2 select-none hover:text-text">
+            Show {older.length} earlier {older.length === 1 ? "mock" : "mocks"}
+          </summary>
+          <ul className="mt-2 flex flex-col gap-3">
+            {older.map((attempt, i) => (
+              <MockAttemptCard key={attempt.sessionId} attempt={attempt} index={i} primary={false} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function MockAttemptCard({ attempt, index, primary }: { attempt: MockAttempt; index: number; primary: boolean }) {
+  return (
+    <li
+      className="animate-rise rounded-[2px] border border-divider bg-surface p-4"
+      // 75ms apart, capped at the fifth card, so a long history does not
+      // keep a phone waiting for its last rows to appear.
+      style={{ animationDelay: `${75 + Math.min(index, 4) * 75}ms` }}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-medium text-text">{attempt.mockTitle}</p>
+          {attempt.finishedAt && <p className="mt-0.5 text-xs text-text-3">{formatWhen(attempt.finishedAt)}</p>}
+        </div>
+        {attempt.estimate ? (
+          <span className="shrink-0 font-heading text-lg text-text">
+            {attempt.estimate.totalMid}
+            <span className="ml-1.5 text-xs font-normal text-text-3">estimated</span>
+          </span>
+        ) : (
+          <span className="shrink-0 font-heading text-lg text-text">
+            {attempt.correct} / {attempt.total}
+            <span className="ml-1.5 text-xs font-normal text-text-3">correct</span>
+          </span>
+        )}
+      </div>
+      <span
+        className={`mt-2 inline-block rounded-[2px] border px-2 py-0.5 text-[11px] ${
+          attempt.outcome === "focus" ? "border-red/40 text-red" : "border-divider text-text-2"
+        }`}
+      >
+        {MOCK_OUTCOME_LABEL[attempt.outcome]}
+      </span>
+      <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-divider pt-3 text-xs">
+        <MockSectionCount label="Reading and Writing" section={attempt.rw} />
+        <MockSectionCount label="Math" section={attempt.math} />
+      </dl>
+      {/* Full width on a phone, where it is the one thing to do with this
+          card; its own width from sm up. Named with the mock and the day for a
+          screen reader, because a student with two sittings of one mock has
+          two links that otherwise say the same thing.
+
+          FILLED ONLY FOR THE NEWEST ATTEMPT. Every card used to carry the same
+          filled blue button, so a student with a long history saw a column of
+          identical calls to action. The newest attempt is the one most often
+          wanted; the rest are bordered, still 44px, still one tap. */}
+      <Link
+        href={`/app/mocks/${attempt.sessionId}/review`}
+        aria-label={`Review answers: ${attempt.mockTitle}${attempt.finishedAt ? `, ${formatWhen(attempt.finishedAt)}` : ""}`}
+        className={
+          primary
+            ? "mt-3 flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110 sm:inline-flex sm:w-auto"
+            : "mt-3 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-input-border px-5 text-sm font-medium text-text hover:border-blue sm:inline-flex sm:w-auto"
+        }
+      >
+        Review answers
+      </Link>
+    </li>
+  );
+}
+
 function StatCard({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-[2px] border border-divider bg-surface p-4">
@@ -310,10 +483,16 @@ export default async function PerformancePage() {
   // second serial round trip on a phone. The past-paper half is a single
   // aggregate - see getMyPastPaperPerformance - so the whole block is one
   // call however much a student has answered.
-  const [checkpoints, pastPapers, pastPaperImprovement] = await Promise.all([
+  //
+  // The mock history joins the SAME wave, last in the list. It is one
+  // aggregate too - public.mock_attempt_history folds every module row into
+  // one row per attempt - and it depends on nothing the others return, so a
+  // second await after this one would be a second serial trip for nothing.
+  const [checkpoints, pastPapers, pastPaperImprovement, mockHistory] = await Promise.all([
     getUserCheckpoints(),
     getMyPastPaperPerformance(),
     getMyPastPaperImprovement(),
+    getMyMockHistory(),
   ]);
 
   const totalAnswered = checkpoints.reduce((sum, c) => sum + c.questionsAnswered, 0);
@@ -431,6 +610,13 @@ export default async function PerformancePage() {
           )}
         </>
       )}
+
+      {/* OUTSIDE THE CHECKPOINT BRANCH TOO, for the same reason as the
+          past-paper block below it: a student who has only ever sat mocks
+          has no checkpoints, and their exams must not vanish behind "No
+          checkpoints yet". Above the past papers because a full mock is the
+          closest thing on this screen to the real test. */}
+      <MockHistory attempts={mockHistory} />
 
       {/* OUTSIDE THE CHECKPOINT BRANCH, DELIBERATELY. A student who has only
           ever worked printed papers has no checkpoints at all, and used to

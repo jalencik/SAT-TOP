@@ -18,7 +18,25 @@ const URGENCY_OPTIONS = [
 const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
-export function BugReportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function BugReportModal({
+  open,
+  onClose,
+  allowAttachment = true,
+}: {
+  open: boolean;
+  onClose: () => void;
+  // FALSE DURING A LIVE MOCK MODULE, and only there. Choosing a file opens the
+  // phone's own file picker, which on Android hides the page - and the exam's
+  // focus-mode rule reads a hidden page as the student leaving. A student
+  // reporting a broken question was being charged a strike for it, on the one
+  // screen where three strikes void the whole attempt.
+  //
+  // The picker is REMOVED rather than exempted. Ignoring departures while this
+  // dialog is open would have been a door: open the report, switch to a search
+  // engine, come back, no strike. With no picker there is nothing that needs
+  // excusing, and a text report still reaches the owner.
+  allowAttachment?: boolean;
+}) {
   const [urgency, setUrgency] = useState<string>("important");
   const [file, setFile] = useState<File | null>(null);
   const [state, setState] = useState<"idle" | "submitting" | "done" | "error">("idle");
@@ -201,32 +219,41 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
               </div>
             </div>
 
-            {/* A <label>, not a click-handling <div>. The dropzone used to be a
-                bare div with onClick while the input was display:none, so the
-                whole screenshot attachment was absent from the accessibility
-                tree and unreachable by keyboard - there was no way to attach a
-                file without a mouse. A label activates its input natively, and
-                sr-only hides the input visually while keeping it focusable. */}
-            <label
-              htmlFor="bug-report-file"
-              onDrop={handleDrop}
-              onDragOver={(e) => e.preventDefault()}
-              className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-[2px] border border-dashed border-input-border p-4 text-center text-sm text-text-2 focus-within:border-blue"
-            >
-              {file ? file.name : "Drag a screenshot here, or click to choose a file"}
-              <input
-                id="bug-report-file"
-                ref={fileInputRef}
-                type="file"
-                // NOT image/*, which was a lie the picker told. image/* offers
-                // HEIC - the iOS camera default - so a student could choose a
-                // file the picker said was fine and get a refusal from the
-                // server for it. This is exactly the server's allow-list.
-                accept={ACCEPTED_IMAGE_TYPES}
-                className="sr-only"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
-            </label>
+            {allowAttachment ? (
+              <>
+              {/* A <label>, not a click-handling <div>. The dropzone used to be a
+                  bare div with onClick while the input was display:none, so the
+                  whole screenshot attachment was absent from the accessibility
+                  tree and unreachable by keyboard - there was no way to attach a
+                  file without a mouse. A label activates its input natively, and
+                  sr-only hides the input visually while keeping it focusable. */}
+              <label
+                htmlFor="bug-report-file"
+                onDrop={handleDrop}
+                onDragOver={(e) => e.preventDefault()}
+                className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-[2px] border border-dashed border-input-border p-4 text-center text-sm text-text-2 focus-within:border-blue"
+              >
+                {file ? file.name : "Drag a screenshot here, or click to choose a file"}
+                <input
+                  id="bug-report-file"
+                  ref={fileInputRef}
+                  type="file"
+                  // NOT image/*, which was a lie the picker told. image/* offers
+                  // HEIC - the iOS camera default - so a student could choose a
+                  // file the picker said was fine and get a refusal from the
+                  // server for it. This is exactly the server's allow-list.
+                  accept={ACCEPTED_IMAGE_TYPES}
+                  className="sr-only"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              </>
+            ) : (
+              <p className="text-xs text-pretty text-text-3">
+                Screenshots can be added after the exam. Choosing a file here would open your phone&apos;s picker,
+                which counts as leaving the exam.
+              </p>
+            )}
 
             {state === "error" && (
               <p role="alert" className="text-sm text-red">

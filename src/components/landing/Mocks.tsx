@@ -30,15 +30,20 @@
 //     (getMistakeQuestions in src/lib/practice-session.ts). There is no
 //     trigger doing it either: information_schema.triggers on the production
 //     database is EMPTY.
-//   * there is no post-mock review screen at all - /app/mocks has only the
-//     list and [sessionId], and ExamScreen's own "complete" branch tells the
-//     student a breakdown and the explanations are still to come.
+//   * there was, until September 2026, no post-mock review screen at all.
 //
 // So the promise a student was sold before signing up was one they would go
-// looking for after 2h14m and not find. The list below now says what a mock
-// actually gives back today, and keeps ONE Coming soon pill on the thing that
-// genuinely has not shipped - the same thing ExamScreen already admits to at
-// the end of the exam. When per-question review lands for mocks, flip it.
+// looking for after 2h14m and not find, and the list below said only what a
+// mock actually gave back, with ONE Coming soon pill on the explanations.
+//
+// THAT PILL IS NOW OFF, because the thing it waited for exists: a finished
+// mock opens /app/mocks/<id>/review, which lists every question with the
+// student's answer and the correct one, and each question opens with College
+// Board's official explanation (src/app/app/mocks/[sessionId]/review/). The
+// Mistakes-board point above still stands - review reads mock_answers where it
+// is; it does not copy anything into question_attempts - so this list still
+// does not mention the Mistakes board. tests/copy.test.ts ties this flag to the
+// review route: remove the route and the test demands the pill back.
 //
 // The spec's fourth bullet named a competitor's product as a style reference.
 // That is theirs, not ours, so the bullet says what we actually do instead.
@@ -47,7 +52,7 @@ const CHECKLIST: { label: string; live: boolean }[] = [
   { label: "Module 2 adapts to how you did on Module 1", live: true },
   { label: "Desmos graphing calculator, reference sheet and mark for review", live: true },
   { label: "An estimated 400-1600 score and a module-by-module breakdown", live: true },
-  { label: "The official explanation for every question you missed", live: false },
+  { label: "The official explanation for every question you missed", live: true },
 ];
 
 const CHOICES = [

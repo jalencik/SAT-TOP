@@ -3,6 +3,8 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { idsToDelete } from "@/lib/annotation-replace";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { isUuidShaped } from "@/lib/mock-errors";
 import type { AnnotationTarget, AnnotationColour, AnnotationUnderline, Annotation } from "@/lib/annotations";
 
 // Re-exported so ExamScreen.tsx can type against this module alone and never
@@ -56,6 +58,72 @@ function isColour(value: string): value is AnnotationColour {
 
 function isUnderline(value: string): value is AnnotationUnderline {
   return value === "none" || value === "solid" || value === "dashed" || value === "dotted";
+}
+
+type Supa = ReturnType<typeof createServerSupabaseClient>;
+
+// MAY THIS STUDENT WRITE A HIGHLIGHT ON THIS QUESTION OF THIS SESSION, NOW?
+//
+// saveMockHighlight used to take the session id and the question id on trust.
+// The row was stamped with the caller's own user_id, so nobody could touch
+// another student's highlights - but anyone could write rows AGAINST another
+// student's session id, against a question that was never on their exam, or
+// into a module that closed an hour ago. None of that is visible today. The
+// review screen is about to read annotations back per session and question,
+// and it should only ever find ones made during the sitting it is showing.
+//
+// So, before the write, three facts, each read with the signed-in user's id
+// in the filter (CLAUDE.md non-negotiable #3):
+//   - the session is theirs, and still in_progress;
+//   - its module clock is running and has not run out;
+//   - the question is in the module that is running right now.
+//
+// THIS IS THE SAME RULE writeToOpenModule in mock-session.ts applies to an
+// answer, re-stated here rather than imported: that file is "use server", and
+// every function it exports is a public endpoint - reaching into it for a
+// helper would mean exporting the helper, and a non-async export silently
+// discards the whole module.
+//
+// It deliberately does NOT run reconcile(). A module whose clock has passed is
+// simply refused here; closing it is the exam's job, and it happens on the
+// next thing the exam itself reads or writes.
+//
+// The two reads go together: neither needs the other's answer. The question
+// read is scoped by question id, not by user - mock_questions is exam content,
+// not student data - and it is only ever compared with the module id that the
+// user-filtered session read returned, so it can never widen what a student
+// is allowed to reach. A bank question may sit in several mocks' modules, so
+// it returns every module holding it and the check is set membership.
+async function highlightTargetIsLive(
+  supabase: Supa,
+  userId: string,
+  sessionId: string,
+  questionId: string
+): Promise<boolean> {
+  if (!isUuidShaped(sessionId) || typeof questionId !== "string" || questionId.length === 0) return false;
+
+  const [{ data: session, error: sessionError }, homes] = await Promise.all([
+    supabase
+      .from("mock_sessions")
+      .select("status, expires_at, current_module_id")
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    fetchAllRows<{ mock_module_id: string }>((from, to) =>
+      supabase
+        .from("mock_questions")
+        .select("mock_module_id")
+        .eq("question_id", questionId)
+        .range(from, to)
+    ),
+  ]);
+  if (sessionError) throw sessionError;
+
+  const row = session as { status: string; expires_at: string | null; current_module_id: string | null } | null;
+  if (!row) return false;
+  if (row.status !== "in_progress" || !row.current_module_id || !row.expires_at) return false;
+  if (Date.now() > Date.parse(row.expires_at)) return false;
+  return homes.some((h) => h.mock_module_id === row.current_module_id);
 }
 
 export async function getMockAnnotations(sessionId: string, questionId: string): Promise<Annotation[]> {
@@ -125,6 +193,17 @@ export async function saveMockHighlight({
   }
 
   const supabase = createServerSupabaseClient();
+
+  // Null is the refusal the exam screen already expects from this function:
+  // handleSaveHighlight does `if (!created) return;`, so a highlight tapped in
+  // the last second of a module that has just closed simply does not appear -
+  // it does not throw an error at a student mid-exam. See highlightTargetIsLive.
+  //
+  // setMockAnnotationStyle, setMockAnnotationNote and removeMockAnnotation are
+  // left as they are: they take no session or question id at all, only the id
+  // of a row this gate already admitted, and they filter on user_id.
+  if (!(await highlightTargetIsLive(supabase, userId, sessionId, questionId))) return null;
+
   const trimmedNote = (note ?? "").trim().slice(0, MAX_NOTE_CHARS);
   const { data, error } = await supabase
     .from("mock_annotations")

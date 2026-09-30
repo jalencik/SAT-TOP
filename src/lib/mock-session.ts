@@ -7,6 +7,14 @@ import { isAnswerCorrect } from "@/lib/answer-check";
 import { STRIKE_LIMIT } from "@/lib/strike-policy";
 import { renderableHtml } from "@/lib/mathml";
 import { pickLastFinished } from "@/lib/mock-history";
+// A plain module, because this file may export nothing but async functions -
+// see the header of mock-errors.ts.
+import {
+  MockSessionNotFoundError,
+  isUuidShaped,
+  normaliseExamAnswer,
+  type AnswerShape,
+} from "@/lib/mock-errors";
 import {
   estimateScore,
   parseStoredEstimate,
@@ -207,7 +215,18 @@ const MODULE_COLUMNS = "id, mock_id, section, module_no, variant, time_limit_sec
 // CLAUDE.md non-negotiable #3: every read of user data filters by the
 // signed-in user's id. It happens here so no caller can forget - a session id
 // guessed or copied from another student resolves to nothing.
+//
+// "NOTHING" IS A TYPED ERROR, NOT A SENTENCE. The exam page turns exactly this
+// error into a 404 and lets every other failure reach the retry screen in
+// src/app/app/error.tsx - see MockSessionNotFoundError for why a dropped
+// connection must never read to a student as "your mock is gone".
+//
+// An id that is not a uuid gets the same answer without a round trip. It can
+// never name a session, and sending it to Postgres would come back as error
+// 22P02 - which, now that errors are no longer swallowed, would show a student
+// who mistyped the URL "something broke on our side" instead of a 404.
 async function readSession(supabase: Supa, sessionId: string, userId: string): Promise<SessionRow> {
+  if (!isUuidShaped(sessionId)) throw new MockSessionNotFoundError();
   const { data, error } = await supabase
     .from("mock_sessions")
     .select(SESSION_COLUMNS)
@@ -215,7 +234,7 @@ async function readSession(supabase: Supa, sessionId: string, userId: string): P
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error("Exam session not found for this student.");
+  if (!data) throw new MockSessionNotFoundError();
   return data as SessionRow;
 }
 
@@ -302,7 +321,14 @@ async function readExamQuestions(supabase: Supa, questionIds: string[]): Promise
       // solving what was on their screen.
       stimulusHtml: renderableHtml(r.stimulus_html),
       stemHtml: renderableHtml(r.stem_html),
-      choices: r.choices?.map((c) => ({ ...c, html: renderableHtml(c.html) })) ?? null,
+      // BUILT FIELD BY FIELD, NEVER SPREAD. This object is serialised into
+      // the browser mid-exam. `{ ...c }` copied whatever the stored choice
+      // object held, so the day an importer adds is_correct or an explanation
+      // inside choices - a perfectly natural thing for an importer to do - the
+      // live exam would ship the answer key to every student sitting it, and
+      // no check anywhere would notice. Naming the two fields the screen draws
+      // makes anything new in the column stay on the server by default.
+      choices: r.choices?.map((c) => ({ label: c.label, html: renderableHtml(c.html) })) ?? null,
     }));
 }
 
@@ -1040,15 +1066,18 @@ export async function listMocks(): Promise<MockListItem[]> {
     ),
   ]);
 
-  // An unfinished attempt always wins the card, so "Resume" is never hidden
-  // behind an older finished attempt at the same mock.
-  const byMock = new Map<string, (typeof sessions)[number]>();
+  // Grouped only. WHICH attempt the card shows is decided further down, once
+  // the finish times are known.
+  //
+  // It used to be decided here, in the same loop: an unfinished attempt won,
+  // and otherwise the FIRST finished row the loop walked past was kept. The
+  // read above has no ORDER BY, so "first" was whatever order Postgres felt
+  // like returning that time. A student with two finished attempts at one
+  // mock - one clean, one ended by focus mode - could see "Completed" on one
+  // load and "Ended - focus mode" on the next, for the same mock, with nothing
+  // having changed.
   const attemptsByMock = new Map<string, (typeof sessions)[number][]>();
   for (const s of sessions) {
-    const existing = byMock.get(s.mock_id);
-    if (!existing || (existing.status !== "in_progress" && s.status === "in_progress")) {
-      byMock.set(s.mock_id, s);
-    }
     const all = attemptsByMock.get(s.mock_id);
     if (all) all.push(s);
     else attemptsByMock.set(s.mock_id, [s]);
@@ -1090,21 +1119,31 @@ export async function listMocks(): Promise<MockListItem[]> {
   }
 
   return mocks.map((m) => {
-    const session = byMock.get(m.id);
+    const attempts = attemptsByMock.get(m.id) ?? [];
+    // An unfinished attempt always wins the card, so "Resume" is never hidden
+    // behind an older finished attempt at the same mock. There is at most one
+    // per mock - 20260906240000's partial unique index sees to that - so
+    // picking it involves no ordering at all.
+    const inProgress = attempts.find((a) => a.status === "in_progress") ?? null;
+    // Otherwise the card shows the LAST FINISHED attempt, chosen by the same
+    // rule the result link already uses: latest max(submitted_at), then a
+    // fixed tie-break. One computed choice feeds both, so the card's status
+    // and its "View results" link can never describe two different sittings.
+    const lastFinished = pickLastFinished(
+      attempts.map((a) => ({
+        id: a.id,
+        status: a.status,
+        finishedAt: finishedAtBySession.get(a.id) ?? null,
+      }))
+    );
+    const session = inProgress ?? lastFinished;
     return {
       id: m.id,
       title: m.title,
       sessionId: session?.id ?? null,
       sessionStatus: session?.status ?? null,
       endedByViolation: session ? violatedSessionIds.has(session.id) : false,
-      lastResultSessionId:
-        pickLastFinished(
-          (attemptsByMock.get(m.id) ?? []).map((a) => ({
-            id: a.id,
-            status: a.status,
-            finishedAt: finishedAtBySession.get(a.id) ?? null,
-          }))
-        )?.id ?? null,
+      lastResultSessionId: lastFinished?.id ?? null,
     };
   });
 }
@@ -1293,12 +1332,29 @@ export async function startCurrentModule(sessionId: string): Promise<ExamState> 
   return getExamState(sessionId);
 }
 
+// The two columns an answer is judged against, for ONE question. A single
+// primary-key read; see writeToOpenModule for where it sits in the waves.
+async function readAnswerShape(supabase: Supa, questionId: string): Promise<AnswerShape | null> {
+  const { data, error } = await supabase
+    .from("questions")
+    .select("question_type, choices")
+    .eq("id", questionId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as AnswerShape | null) ?? null;
+}
+
 // Writes one field of one answer row, but only if the server still considers
 // the module open. Shared by answering and marking for review.
+//
+// `answer` is present only when the write IS an answer. It is the raw value
+// exactly as the browser sent it, and it is checked here, on the server,
+// against the question it claims to answer - see normaliseExamAnswer.
 async function writeToOpenModule(
   sessionId: string,
   questionId: string,
-  patch: Record<string, unknown>
+  patch: Record<string, unknown>,
+  answer?: { raw: unknown }
 ): Promise<SaveResult> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -1316,29 +1372,73 @@ async function writeToOpenModule(
     return { saved: false, reason: "module_closed" };
   }
 
-  const questionIds = await moduleQuestionIds(supabase, session.current_module_id);
+  // SAME WAVE, NO NEW ROUND TRIP. The question's type and choices depend only
+  // on questionId, so they are read alongside the module's question ids
+  // instead of queueing behind them. An answer is sent on every grid-in
+  // keystroke; a second sequential hop here would be felt on every one of
+  // them, on the connections this exam is actually sat on. Marking for review
+  // skips the read entirely.
+  const [questionIds, shape] = await Promise.all([
+    moduleQuestionIds(supabase, session.current_module_id),
+    answer ? readAnswerShape(supabase, questionId) : Promise.resolve<AnswerShape | null>(null),
+  ]);
   if (!questionIds.includes(questionId)) return { saved: false, reason: "not_in_module" };
+
+  const row: Record<string, unknown> = { ...patch };
+  if (answer) {
+    const verdict = normaliseExamAnswer(shape, answer.raw);
+    if (!verdict.ok) {
+      // A PERMANENT REFUSAL, RETURNED AND NEVER THROWN. exam-autosave.ts
+      // retries a write only when the call throws, and drops for good any
+      // write the server answered with saved: false - the same path a late
+      // module_closed refusal already takes. Throwing here would put the
+      // write back in the queue and resend it forever, backing off to once a
+      // minute, for the rest of the exam.
+      //
+      // No `reason` field on purpose: exam-autosave.ts types the reason as
+      // exactly "module_closed" | "not_in_module", and adding a third value
+      // here would fail typecheck in a file this change does not own. The
+      // queue treats a missing reason as a silent drop, which is the right
+      // behaviour anyway - the value was never an answer. The line below is
+      // how the owner finds out it happened; no student id goes into it.
+      console.warn("[mock-session] refused an invalid exam answer", {
+        questionId,
+        type: shape?.question_type ?? null,
+        length: typeof answer.raw === "string" ? answer.raw.length : typeof answer.raw,
+      });
+      return { saved: false };
+    }
+    // The canonical form: the bank's own label, the trimmed grid-in, or null
+    // for a cleared answer.
+    row.choice = verdict.choice;
+  }
 
   // Upsert sets only the columns in the payload, so saving an answer does not
   // clear a mark and marking does not clear an answer.
   const { error } = await supabase
     .from("mock_answers")
-    .upsert({ session_id: sessionId, question_id: questionId, ...patch }, { onConflict: "session_id,question_id" });
+    .upsert({ session_id: sessionId, question_id: questionId, ...row }, { onConflict: "session_id,question_id" });
   if (error) throw error;
   return { saved: true };
 }
 
 // CLAUDE.md non-negotiable #5: this is called the instant a choice is picked,
 // never batched and never deferred to unmount.
+//
+// `choice` is typed as a string, but this is a public endpoint and the type
+// is a promise only honest callers keep. writeToOpenModule checks the value
+// itself and stores the checked version, never this one.
 export async function saveExamAnswer(
   sessionId: string,
   questionId: string,
   choice: string
 ): Promise<SaveResult> {
-  return writeToOpenModule(sessionId, questionId, {
-    choice,
-    answered_at: new Date().toISOString(),
-  });
+  return writeToOpenModule(
+    sessionId,
+    questionId,
+    { answered_at: new Date().toISOString() },
+    { raw: choice }
+  );
 }
 
 export async function setExamMarked(

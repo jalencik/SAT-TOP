@@ -191,7 +191,12 @@ describe("B3 - a slowdown does not become a retry storm", () => {
     assert.match(autosave, /function queueKey\(write: PendingWrite\)/);
     assert.match(autosave, /window\.localStorage\.setItem\(storageKey\(sessionId\)/);
     assert.match(autosave, /while \(queueRef\.current\.size > 0\)/);
-    assert.match(autosave, /if \(queueRef\.current\.get\(key\) === write\)/);
+    // The re-check now lives in one function both branches call, since
+    // 2026-09-30 when the REFUSED branch was found deleting by key alone and
+    // losing the answer typed after a refused one. Asserted in both places:
+    // the rule itself compares identity, and the hook goes through it.
+    assert.match(read("src/lib/exam-queue.ts"), /if \(queue\.get\(key\) !== sent\) return false;/);
+    assert.match(autosave, /settleQueuedWrite\(queueRef\.current, key, write\)/);
     assert.match(autosave, /await activeFlushRef\.current/);
   });
 });

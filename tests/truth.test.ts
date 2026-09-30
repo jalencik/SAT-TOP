@@ -255,12 +255,22 @@ describe("the homepage claims only what the codebase actually does", () => {
     assert.doesNotMatch(features(), /weak\s*point|match your weak/i);
   });
 
-  test("no post-mock feedback is promised while there is no post-mock review screen", () => {
-    // /app/mocks holds the list and [sessionId] and nothing else; a finished
-    // mock's answers stop in mock_answers (see tests/copy.test.ts).
-    const routes = readdirSync(path.join(ROOT, "src/app/app/mocks"));
-    assert.deepEqual(routes.filter((r) => /review|results?$/.test(r)), []);
-    assert.doesNotMatch(features(), /before the next mock|after (your|the) mock/i);
+  test("post-mock feedback is promised only while the post-mock review screen exists", () => {
+    // This used to assert the OPPOSITE - that there was no review route under
+    // /app/mocks - and it only ever looked at the top level of that folder.
+    // The review that now exists lives one level down, at
+    // /app/mocks/[sessionId]/review, so the old check would have gone on
+    // passing while saying something false. It now asserts the route is there
+    // and that the exam's results screen actually links to it, so the landing
+    // page's promise stays backed by a screen a student can reach.
+    const review = path.join(ROOT, "src/app/app/mocks/[sessionId]/review");
+    assert.ok(readdirSync(review).includes("page.tsx"), "the Score details page is gone");
+    assert.ok(readdirSync(path.join(review, "[n]")).includes("page.tsx"), "the one-question review page is gone");
+    assert.match(
+      stripComments(read("src/components/mock/ExamScreen.tsx")),
+      /href=\{`\/app\/mocks\/\$\{state\.sessionId\}\/review`\}/,
+      "the results screen no longer links to the review",
+    );
   });
 
   test("vocabulary is not sold against flashcards while flashcards are one of its tabs", () => {

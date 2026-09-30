@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveExamAnswer, setExamMarked } from "@/lib/mock-session";
+import { settleQueuedWrite } from "@/lib/exam-queue";
 
 // If a student ever says "it lost my answer", this is the file to read.
 //
@@ -152,14 +153,20 @@ export function useExamAutosave(sessionId: string) {
         consecutiveFailuresRef.current = 0;
 
         if (!result.saved) {
-          // The server refused it - the module had already closed, almost
-          // always an answer given offline that only arrived after time ran
-          // out. Refusal is final, so the write goes even if the student has
-          // since changed it: a newer choice for a closed module would be
-          // refused too, and retrying forever would spin. The screen says so
-          // rather than pretending it saved.
-          queueRef.current.delete(key);
-          persist();
+          // The server refused it - usually the module had already closed (an
+          // answer given offline that only arrived after time ran out), and
+          // since 2026-09-30 also a malformed value such as a grid-in with a
+          // letter in it. Refusal of THIS write is final, so it is not retried.
+          //
+          // But only this write goes. If the student has changed the answer
+          // since, the newer one stays queued and is sent on the next turn of
+          // this loop. This used to delete by key regardless, reasoning that a
+          // newer choice for a closed module would be refused too - which held
+          // until refusals began depending on the VALUE, when a refused "1a"
+          // started throwing away the "12" typed after it. A newer write for a
+          // truly closed module is simply sent once and refused once; nothing
+          // spins. See settleQueuedWrite.
+          if (settleQueuedWrite(queueRef.current, key, write)) persist();
           setStatus((s) => ({
             ...s,
             lastError: result.reason === "module_closed" ? "module_closed" : s.lastError,
@@ -174,10 +181,7 @@ export function useExamAutosave(sessionId: string) {
         // leave the server holding the older one. Reference equality is the
         // check: the same object means nothing changed underneath us, and a
         // different one gets sent on the next turn of this loop.
-        if (queueRef.current.get(key) === write) {
-          queueRef.current.delete(key);
-          persist();
-        }
+        if (settleQueuedWrite(queueRef.current, key, write)) persist();
         // RETURN THE SAME OBJECT WHEN NOTHING CHANGED.
         //
         // These two updaters built a fresh object on every call - even when

@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 // Copy that can go WRONG, pinned.
@@ -86,13 +86,23 @@ describe("the landing page does not call shipped features Coming soon", () => {
     assert.doesNotMatch(mocks, /Mistakes board/i);
   });
 
-  test("and does not promise explanations on every mock question as live", () => {
+  test("and promises explanations on every mock question only while the review delivers them", () => {
     const checklist = mocksChecklist();
     const explanation = checklist.split("\n").find((l) => /official explanation/i.test(l));
     assert.ok(explanation, "expected the checklist to address explanations at all");
-    // Honest while there is no post-mock review: ExamScreen's own "complete"
-    // branch says the same thing to the student who has just finished.
-    assert.match(explanation, /live:\s*false/);
+    // This used to pin live:false, because there was no post-mock review and
+    // ExamScreen's "complete" branch told the student so. The review now
+    // exists, and the flag is allowed to say so ONLY while it does: the route
+    // must be there, and the question page must render the official rationale.
+    // Delete either and this fails, telling whoever did it to put the Coming
+    // soon pill back.
+    const reviewDir = path.join(ROOT, "src/app/app/mocks/[sessionId]/review");
+    const deliversIt =
+      existsSync(path.join(reviewDir, "page.tsx")) &&
+      existsSync(path.join(reviewDir, "[n]", "page.tsx")) &&
+      /rationaleHtml/.test(read("src/app/app/mocks/[sessionId]/review/[n]/page.tsx"));
+    if (deliversIt) assert.match(explanation, /live:\s*true/);
+    else assert.match(explanation, /live:\s*false/);
   });
 });
 

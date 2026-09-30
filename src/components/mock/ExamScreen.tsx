@@ -31,6 +31,7 @@ import { useDialog } from "@/components/app/useDialog";
 import { lockAppChrome } from "@/components/app/AppShellClient";
 import { INTERRUPTION_GRACE_MS, STRIKE_LIMIT, createStrikeTracker } from "@/lib/strike-policy";
 import { ExamResults } from "@/components/mock/ExamResults";
+import { gridInTextAllowed } from "@/lib/mock-errors";
 import {
   getMockAnnotations,
   saveMockHighlight,
@@ -922,6 +923,17 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     [current, enqueue]
   );
 
+  // The grid-in box's own filter: a keystroke the server would refuse never
+  // becomes an answer, so it never appears on screen either - see
+  // gridInTextAllowed. Kept as a stable callback for the same reason pick is:
+  // typing a grid-in used to re-render this whole screen a dozen times.
+  const pickGridIn = useCallback(
+    (value: string) => {
+      if (gridInTextAllowed(value)) pick(value);
+    },
+    [pick]
+  );
+
   const toggleMark = useCallback(() => {
     if (!current) return;
     const marked = !(answers.get(current.id)?.marked ?? false);
@@ -1101,8 +1113,18 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           <h1 className="font-heading text-2xl text-text">Mock ended - academic integrity</h1>
           <p className="mt-1 max-w-sm text-sm text-text-2">
             Focus mode is mandatory during a mock. We detected three separate interruptions -
-            leaving the exam window, switching tabs, or exiting fullscreen - so this module was
-            closed the moment the third one happened, and none of its progress was recorded.
+            leaving the exam window, switching tabs, or exiting fullscreen - so this attempt was
+            ended the moment the third one happened.
+          </p>
+          {/* THIS USED TO SAY "none of its progress was recorded", which was
+              never true: every answer given before the third strike is in
+              mock_answers, and the review now shows them all. Only the SCORE of
+              the module it ended on is withheld (raw_score 0 by design). Telling
+              a student their work had vanished is the likeliest single source
+              of the owner's report that mocks "are not being saved". */}
+          <p className="mt-1 max-w-sm text-sm text-text-2">
+            Every answer you gave was saved, and you can go through all of them. The module it ended on
+            just is not counted in your score.
           </p>
           <p className="mt-1 max-w-sm text-sm text-text-3">
             Any module you already finished earlier in this attempt is still scored as normal.
@@ -1155,14 +1177,31 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   }
 
   if (state.phase === "complete") {
+    // Four modules is a whole exam. Anything less, or any module voided by the
+    // focus-mode rule, is an attempt that did not run to its natural end.
+    const endedEarly = state.finished.length < 4 || state.finished.some((m) => m.endedBy === "violation");
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-10">
-          <h1 className="font-heading text-2xl text-text">Exam complete</h1>
-          <p className="mt-1 text-sm text-text-2">
-            You finished {state.mockTitle}.
-            {state.status === "expired" && " Time ran out on the final module."}
-          </p>
+          {/* "You finished" is a claim, and for 36 of 71 finished attempts on the
+              live database it was false: the three-strike rule had ended them
+              in Module 1, 2 or 3. An attempt that stopped early says so. */}
+          {endedEarly ? (
+            <>
+              <h1 className="font-heading text-2xl text-text">Attempt ended early</h1>
+              <p className="mt-1 text-center text-sm text-text-2">
+                {state.mockTitle} stopped before the end. Your answers were saved.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="font-heading text-2xl text-text">Exam complete</h1>
+              <p className="mt-1 text-center text-sm text-text-2">
+                You finished {state.mockTitle}.
+                {state.status === "expired" && " Time ran out on the final module."}
+              </p>
+            </>
+          )}
           {/* Reaching these results must not quietly drop the fact of the
               ejection - that would be the opposite mistake. Said once, plainly,
               above the per-module rows that each carry their own label. */}
@@ -1177,20 +1216,31 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             <ExamResults finished={state.finished} estimate={state.scoreEstimate} />
           </div>
 
-          {/* What a student can do NOW, not what the team plans to build. A
-              person who has just sat two hours fourteen minutes should never
-              be handed a roadmap. */}
-          <p className="mt-6 max-w-sm text-center text-xs text-text-3">
-            Per-question review for mocks is not here yet. Until it is, the question bank has the
-            official written explanation for every question you have just seen.
-          </p>
-
-          <Link
-            href="/app/mocks"
-            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
-          >
-            Back to mocks
-          </Link>
+          {/* THE BUTTON THE OWNER ASKED FOR: "once mock ends, there should
+              explicitly be a button ... to be able to view their mistakes".
+              This spot used to say "Per-question review for mocks is not here
+              yet". The review is its own route, in the normal app shell rather
+              than this locked exam one, so the sidebar and back button behave
+              as everywhere else - and it is the same page Performance links
+              to, so a student can come back to it any time. */}
+          <div className="mt-8 flex w-full max-w-md flex-col items-stretch gap-3">
+            <Link
+              href={`/app/mocks/${state.sessionId}/review`}
+              className="flex min-h-12 items-center justify-center rounded-[2px] bg-blue-button px-6 text-base font-medium text-on-accent"
+            >
+              Review your answers
+            </Link>
+            <p className="text-center text-xs text-text-3">
+              Every question, your answer, the correct answer and College Board&apos;s explanation. Saved in
+              Performance, so you can come back to it.
+            </p>
+            <Link
+              href="/app/mocks"
+              className="mt-1 flex min-h-11 items-center justify-center rounded-[2px] border border-input-border px-6 text-sm font-medium text-text hover:border-text-3"
+            >
+              Back to mocks
+            </Link>
+          </div>
         </div>
       </Shell>
     );
@@ -1489,7 +1539,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             eliminated={eliminated.get(current.id) ?? new Set()}
             revealAnswer={null}
             onPick={pick}
-            onSprChange={pick}
+            onSprChange={pickGridIn}
             onToggleEliminate={toggleEliminate}
             eliminateVisible={eliminateVisible}
             headerBar={
@@ -1610,7 +1660,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />
       )}
 
-      <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
+      {/* No file picker while a module is live - see allowAttachment. Between
+          modules and on the results screen nothing is being timed, so a
+          screenshot can be attached as normal. */}
+      <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} allowAttachment={state.phase !== "live"} />
 
       {/* Sits below the strike overlay's z-[70] on purpose: if a third
           interruption lands while this dialog is open, the module is over and
