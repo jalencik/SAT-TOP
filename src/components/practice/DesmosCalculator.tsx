@@ -13,8 +13,10 @@ import { useTheme } from "@/components/app/ThemeToggle";
 // packages" rule intact. It IS a third-party script, the one deliberate
 // exception to "never add third-party scripts": that rule is aimed at
 // analytics and trackers, and there is no way to put the exam's own calculator
-// on screen without the vendor that makes it. It loads ONLY when a student
-// opens the calculator, so a student who never taps it pays nothing.
+// on screen without the vendor that makes it. It RUNS only when a student
+// reaches for or opens the calculator. On a fast connection the file may be
+// downloaded earlier so the tap is quicker (Tier 2 below), but it is never
+// executed until then, so a student who never taps it never pays the CPU cost.
 //
 // GRAPHING ONLY. This file used to build Desmos's Scientific and Four-function
 // calculators too, chosen from a dropdown in the panel header. The Digital SAT
@@ -162,26 +164,68 @@ function canAffordPrefetch(): boolean {
   return connection.effectiveType === "4g";
 }
 
-// Tier 2, speculative: called when a Math question is on screen. Downloads the
-// script early ONLY on a connection that can clearly afford it and has not
-// asked for data saving, so the calculator is already in memory by the time it
-// is tapped. Everyone else pays nothing here.
+let prefetched = false;
+
+// Tier 2, speculative: called when a Math question is on screen. DOWNLOADS the
+// script early - it does not RUN it - and only on a connection that can clearly
+// afford the data and has not asked for data saving. Everyone else pays nothing
+// here.
+//
+// DOWNLOAD ONLY, ON PURPOSE. This used to call loadDesmos(), i.e. append the
+// real <script>, so the calculator would be "already in memory" by the tap. A
+// script tag is fetched AND executed: the file is ~1 MB over the wire but ~4 MB
+// of JavaScript unpacked (measured 2026-10-01), and parsing and running it
+// landed whenever the bytes arrived - usually while the student was reading or
+// tapping an answer, so the question froze on every Math session, for students
+// most of whom never open the calculator. Deferring to idle only chose when
+// the DOWNLOAD started, and canAffordPrefetch measures the network, not the
+// phone, so a slow phone on a fast line always passed.
+//
+// A <link rel="prefetch"> puts the bytes in the HTTP cache and runs nothing.
+// The run now happens only on intent (prefetchDesmosNow) or on open, behind
+// the panel's own "Loading the calculator..." state, which is where a student
+// expects to wait. The trade, stated plainly: on a fast line the tap now pays
+// the run on top of a cache hit instead of finding the calculator ready. Do
+// not put loadDesmos() back here - that returns the mid-question freeze to
+// everyone to spare the few who open the calculator that wait.
+//
+// No crossOrigin on the link, for the same reason as preconnectDesmos: the
+// <script> above has none, so it is a no-cors credentialed request, and the
+// prefetch must be the same kind of request or it is a different cache entry
+// and the tap downloads the whole file again. The two must agree. If the
+// prefetch is still in flight, evicted or ignored, the script fetches the file
+// itself - what happened before any warming existed, so nothing is worse.
+//
+// Once per page: every Math question calls this, and a second link would be a
+// second request for the same megabyte.
+//
+// For whoever enforces the CSP: CSP Level 3 checks a prefetch against
+// default-src, not script-src. The report-only policy in next.config.ts has
+// default-src 'self', so it reports this request, and enforcing that policy as
+// written would quietly switch this tier off (nothing breaks - the tap just
+// downloads the file as it did before warming).
 export function warmDesmos(): void {
-  if (typeof window === "undefined" || desmosReady() || loader) return;
+  if (typeof window === "undefined" || desmosReady() || loader || prefetched) return;
   if (failures >= MAX_SPECULATIVE_FAILURES) return;
   preconnectDesmos();
   if (!canAffordPrefetch()) return;
-  // A failed warm-up is not an error anyone needs to see: loadDesmos clears
-  // its own single-flight promise on failure, so the real tap simply tries
-  // again and shows the existing error state if it fails too.
-  void loadDesmos().catch(() => {});
+  prefetched = true;
+  const link = document.createElement("link");
+  link.rel = "prefetch";
+  link.href = DESMOS_SRC;
+  // A failed prefetch is not an error anyone needs to see: the real tap goes
+  // through loadDesmos, which fetches for itself and shows the existing error
+  // state if that fails too.
+  document.head.appendChild(link);
 }
 
 // Tier 3, intent: the pointer is on the button but the click has not landed.
 // This ignores the connection gate on purpose - the student has told us they
 // want the calculator, so this is no longer speculative, it is just early. Even
 // the ~100-300ms between hover or touch-down and the click is a real head start
-// on a 1 MB download.
+// on a 1 MB download, or - when Tier 2 already prefetched it - on running it.
+// This is the earliest point the script is allowed to EXECUTE; see Tier 2 for
+// why it must not run any sooner.
 export function prefetchDesmosNow(): void {
   if (typeof window === "undefined" || desmosReady() || loader) return;
   if (failures >= MAX_SPECULATIVE_FAILURES) return;

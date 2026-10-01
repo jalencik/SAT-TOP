@@ -79,6 +79,22 @@ function region(from: string, to: string): string {
   return screen.slice(start, end);
 }
 
+// One function's body, cut at its MATCHING closing brace.
+function fnBody(name: string): string {
+  const start = screen.indexOf(`function ${name}(`);
+  assert.notEqual(start, -1, `QuestionScreen no longer contains ${name}`);
+  const open = screen.indexOf("{\n", start);
+  let depth = 0;
+  for (let i = open; i < screen.length; i += 1) {
+    if (screen[i] === "{") depth += 1;
+    else if (screen[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return screen.slice(start, i + 1);
+    }
+  }
+  throw new Error(`${name} has no closing brace`);
+}
+
 describe("the next question's pictures are asked for before the student presses Next", () => {
   test("exactly one question ahead is warmed, never a window of several", () => {
     // A student on a metered Uzbek mobile plan pays for every speculative
@@ -96,15 +112,62 @@ describe("the next question's pictures are asked for before the student presses 
 
   test("nothing is fetched early just to learn where the pictures are", () => {
     // The rule that keeps this honest: the URLs are read out of a bundle that
-    // is ALREADY in hand - either the one this effect just fetched for its own
-    // sake, or one already sitting in bundleCache. Two calls in the whole
-    // file: the load effect for the question on screen, and the single
-    // prefetch. A third would be a round trip spent on reconnaissance.
+    // is ALREADY in hand - either the one the prefetch fetched for its own
+    // sake, or one already sitting in bundleCache.
+    //
+    // There used to be two getQuestionBundle calls, one in the load effect and
+    // one in the prefetch, and that was itself a bug: neither knew about the
+    // other, so a Next tapped while the prefetch was still on the wire sent the
+    // same request a second time. Now there is ONE call site, inside
+    // loadBundle, and every caller goes through it. What it is asked for is
+    // pinned instead: the question being moved to (targetId, in goTo), the
+    // question on screen (currentId, the load effect) and the one prefetch
+    // (nextId). Anything else would be a round trip spent on reconnaissance.
     assert.equal(
       (screen.match(/getQuestionBundle\(/g) ?? []).length,
-      2,
-      "a third getQuestionBundle call appeared - the question on screen, the one prefetch, and what?"
+      1,
+      "a second getQuestionBundle call appeared - every load must go through loadBundle"
     );
+    const asked = [...screen.matchAll(/\bloadBundle\(([^)]*)\)/g)]
+      .map((m) => m[1].trim())
+      .filter((arg) => !arg.includes(":"));
+    assert.ok(asked.length >= 3, "loadBundle is no longer what goTo, the load effect and the prefetch use");
+    for (const arg of asked) {
+      assert.ok(
+        ["targetId", "currentId", "nextId"].includes(arg),
+        `loadBundle(${arg}) - a question that is neither on screen, being moved to, nor the next one`
+      );
+    }
+  });
+
+  test("a question already on the wire is never asked for twice", () => {
+    // Next 16 runs server actions one at a time. A Next tapped while the
+    // prefetch was in flight used to queue a SECOND request for the same
+    // question behind the first - up to three round trips for data that was
+    // already arriving.
+    const loader = fnBody("loadBundle");
+    const cached = loader.indexOf("bundleCache.current.get(");
+    const running = loader.indexOf("bundleRequests.current.get(");
+    const request = loader.indexOf("getQuestionBundle(");
+    assert.ok(cached !== -1 && cached < request, "the cache is not consulted before asking the server");
+    assert.ok(running !== -1 && running < request, "a request in flight is not reused");
+  });
+
+  test("a prefetch that lands after the student moved on is still kept", () => {
+    // The old .then checked `if (cancelled) return;` BEFORE writing the cache,
+    // and moving on is exactly what cancels it - so the bundle most likely to
+    // be needed next was thrown away the moment it arrived. Only the picture
+    // warming may be skipped once the student has moved; the data is kept.
+    const loader = fnBody("loadBundle");
+    assert.match(loader, /bundleCache\.current\.set\(/, "the loader no longer caches what it fetched");
+    assert.doesNotMatch(loader, /cancelled/, "the cache write depends on whether anyone is still waiting");
+  });
+
+  test("a failed request is forgotten, so Try again really asks again", () => {
+    // A rejected promise left in the in-flight map would be handed straight
+    // back to every later caller, and the student could never recover.
+    const loader = fnBody("loadBundle");
+    assert.match(loader, /bundleRequests\.current\.get\(id\) === request\) bundleRequests\.current\.delete\(id\)/);
   });
 
   test("Data Saver and a 2g connection switch it off completely", () => {

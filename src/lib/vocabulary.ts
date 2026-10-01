@@ -17,6 +17,36 @@ const VOCAB_PATHS = [
   "/app/vocabulary/my-words",
 ] as const;
 
+// WHO CALLS THIS, AND WHO DELIBERATELY DOES NOT.
+//
+// On Next 16.3 a revalidatePath inside a server action does two things, and
+// both are paid for in the action's own reply. action-handler.js renders the
+// page the student is CURRENTLY on, from the root layout down, and sends it
+// back with the result (`skipPageRendering` is false the moment any path was
+// revalidated). And server-action-reducer.js drops every cached prefetch in
+// the browser (invalidateEntirePrefetchCache), so the tab strip fetches all
+// four tabs again.
+//
+// The second half is not optional for this section. vocabulary/layout.tsx
+// prefetches the four tabs IN FULL (`prefetch`, pinned by
+// tests/instant-navigation.test.ts), and Next reuses a full prefetch for up
+// to five minutes without asking the server - so "every /app route is
+// dynamic" does not mean a tab tap re-reads the list. Without an
+// invalidation, a word added or renamed would be missing from the next tab
+// the student opens.
+//
+// So it is called by the actions whose current page IS one of these tabs and
+// wants re-rendering anyway: addWordFromBank (Word bank, and My library's own-
+// definition form), updateWord and deleteWordForever (My library's WordCard)
+// and archiveWord (Activate's "Never show again", rare enough not to matter).
+//
+// Two callers would pay for a render nobody uses, and do not call it:
+//   rateWord     - Activate keeps its own deck in state and discards a new
+//                  queue; ActivateSession.tsx screens its own stale copies.
+//   quickAddWord - its page is usually the PRACTICE SCREEN, and a revalidation
+//                  there re-rendered the question page inside every collect,
+//                  with each answer save queued behind it. The modal keeps the
+//                  tabs fresh from the browser instead (AddVocabWordModal.tsx).
 function revalidateVocabPaths(): void {
   for (const path of VOCAB_PATHS) revalidatePath(path);
 }
@@ -130,12 +160,12 @@ export type InsertOutcome = "added" | "duplicate";
 // word, definition and example are plain `text` columns with no length limit
 // (supabase/migrations/20260805150000_create_vocabulary_tables.sql), and every
 // path that fills them is a public server action taking the value from the
-// client - addWord reads it straight out of FormData. The only cap that
-// existed was MAX_DEFINITION_CHARS inside the Activate prompt, which trims
-// what is SENT to Groq but not what is STORED, so a student could park an
-// unbounded blob in their own row and in every screen that renders it. Capped
-// here instead of at each caller because this is the one function all three
-// add paths (addWord, addWordFromBank, quickAddWord) go through.
+// client - the own-definition forms send exactly what was typed. The only cap
+// that existed was MAX_DEFINITION_CHARS inside the Activate prompt, which
+// trims what is SENT to Groq but not what is STORED, so a student could park
+// an unbounded blob in their own row and in every screen that renders it.
+// Capped here instead of at each caller because this is the one function both
+// add paths (addWordFromBank, quickAddWord) go through.
 const MAX_STORED_WORD_CHARS = 80;
 const MAX_STORED_DEFINITION_CHARS = 1000;
 const MAX_STORED_EXAMPLE_CHARS = 1000;
@@ -146,14 +176,18 @@ const MAX_STORED_EXAMPLE_CHARS = 1000;
 // Do not add a second insert for it: vocabulary_progress.word_id is a primary
 // key, so writing it from the app as well fails with a duplicate key and takes
 // the whole add down with it.
+//
+// It does not revalidate. Whether a new word should re-render the student's
+// current page depends on which page that is, so each caller decides - see
+// revalidateVocabPaths above for who does and who must not.
 async function insertWord(
   userId: string,
   fields: { word: string; definition: string; example?: string | null }
 ): Promise<InsertOutcome> {
   // Capped before the duplicate check, not after, so the row that gets looked
   // up is the same string that gets stored.
-  // Trimmed here as well as capped, because this is the one place all three
-  // add paths pass through and the unique index is on lower(word): a stored
+  // Trimmed here as well as capped, because this is the one place every add
+  // path passes through and the unique index is on lower(word): a stored
   // leading space would make " lucid" and "lucid" two different words to the
   // database and the same word to the student.
   const word = fields.word.trim().slice(0, MAX_STORED_WORD_CHARS).trim();
@@ -184,11 +218,11 @@ async function insertWord(
     throw error;
   }
 
-  revalidateVocabPaths();
   return "added";
 }
 
-// The question screen's collect-word control calls this instead of addWord.
+// The question screen's collect-word control calls this instead of
+// addWordFromBank.
 // It checks the word against the same Free Dictionary API the Bank tab uses
 // before saving, for the same reason Bank does: a student mid-passage is
 // often typing from memory and mistypes it (see BankSearch's "did you
@@ -207,6 +241,12 @@ export type QuickAddResult =
   | { status: "invalid"; word: string; suggestions: string[] }
   | { status: "empty" };
 
+// NO REVALIDATION, ON PURPOSE. This runs from the practice screen far more
+// often than from My library, and on Next 16.3 a revalidation re-renders the
+// caller's page inside the reply - here, the question page, with every answer
+// save the student makes next queued behind it. The modal that calls this
+// refreshes the vocabulary tabs from the browser instead, and only when the
+// student is on (or comes back to) one of them: see AddVocabWordModal.tsx.
 export async function quickAddWord(word: string, skipLookup = false): Promise<QuickAddResult> {
   const trimmed = word.trim();
   if (!trimmed) return { status: "empty" };
@@ -292,27 +332,27 @@ export async function quickAddWord(word: string, skipLookup = false): Promise<Qu
     : { status: outcome, word: lookup.entry.word };
 }
 
-export async function addWord(formData: FormData): Promise<void> {
-  const userId = await getCurrentUserId();
-  const word = String(formData.get("word") ?? "").trim();
-  const definition = String(formData.get("definition") ?? "").trim();
-  const example = String(formData.get("example") ?? "").trim();
-
-  if (!word || !definition) return;
-
-  await insertWord(userId, { word, definition, example: example || null });
-}
-
 export type AddFromBankResult = { outcome: InsertOutcome };
 
-// Bank's "Add to My Words". The UI only ever calls this with a Free Dictionary
-// entry the student picked, but that is a fact about the UI, not about this
-// function: it is a server action, which is a public HTTP endpoint, so a client
-// can post any word/definition/example it likes. An earlier comment here called
-// these values "trusted" for that reason and it was wrong. Nothing arriving
-// here is trusted - it is length-capped in insertWord like every other add
-// path, and fenced as untrusted input wherever it later reaches a model
-// (see buildActivateUserPrompt).
+// Every "add it with this definition" control: the Word bank's "Add to My
+// library" under a dictionary entry, its "Add it yourself instead" form, and
+// My library's "Add one with my own definition" (OwnDefinitionForm in
+// BankSearch.tsx).
+//
+// That last one used to post to a separate addWord(formData) that awaited the
+// insert and returned void - so a word the student already had came back as
+// "duplicate", was thrown away, React emptied the form, and nothing on screen
+// said why the word had not appeared. One action, one outcome, read by every
+// form that adds a word.
+//
+// Some of those values come from a Free Dictionary entry the student picked,
+// but that is a fact about the UI, not about this function: it is a server
+// action, which is a public HTTP endpoint, so a client can post any
+// word/definition/example it likes. An earlier comment here called these
+// values "trusted" for that reason and it was wrong. Nothing arriving here is
+// trusted - it is length-capped in insertWord like every other add path, and
+// fenced as untrusted input wherever it later reaches a model (see
+// buildActivateUserPrompt).
 export async function addWordFromBank(fields: {
   word: string;
   definition: string;
@@ -330,6 +370,10 @@ export async function addWordFromBank(fields: {
     definition,
     example: fields.example?.trim() || null,
   });
+  // Every caller is a vocabulary tab, so the re-render this buys is the list
+  // the student is looking at. A duplicate changed nothing and refreshes
+  // nothing.
+  if (outcome === "added") revalidateVocabPaths();
   return { outcome };
 }
 
@@ -615,7 +659,22 @@ export async function rateWord(wordId: string, rating: Rating): Promise<void> {
     .eq("user_id", userId);
   if (error) throw error;
 
-  revalidatePath("/app/vocabulary/activate");
+  // NO revalidatePath HERE, ON PURPOSE - do not "restore" it.
+  //
+  // It used to revalidate /app/vocabulary/activate. This is only ever called
+  // FROM that page, so on Next 16.3 every rating's reply carried a fresh
+  // render of it: the /app layout's reads plus getPracticeQueue's two serial
+  // reads, up to 20 cards of payload over slow mobile data - and
+  // ActivateSession seeds its deck once with useState, so the new queue was
+  // thrown away on arrival. Twenty ratings, twenty discarded page renders.
+  //
+  // What the revalidation also did - tell the browser its cached copies of
+  // Activate were stale - is now done where it is needed, in the browser:
+  // ActivateSession.tsx remembers which cards this tab has rated and drops
+  // them from any older copy it is handed. The other tabs never show a
+  // rating (My library filters by one, but a filtered list is its own URL,
+  // which the tab strip never prefetches, so a forward visit reads it fresh),
+  // so nothing else goes stale from this write.
 }
 
 // "Never show again", implemented as what those words actually say.
@@ -691,8 +750,8 @@ export async function deleteWordForever(wordId: string): Promise<void> {
 //
 // That scoping settles WHOSE row it is. It does not make the row trustworthy,
 // and an earlier comment here implied it did: vocabulary_words rows are
-// written by the student themselves (addWord takes word and definition
-// straight out of FormData), so the word, the stored definition AND the guess
+// written by the student themselves (the own-definition forms send word and
+// definition exactly as typed), so the word, the stored definition AND the guess
 // are all student-authored text reaching a model on the owner's single Groq
 // key. All three are fenced as untrusted input below, and the stored label
 // says "SAVED", never "OFFICIAL" - calling student text official is how the

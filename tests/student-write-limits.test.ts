@@ -210,7 +210,9 @@ describe("each endpoint spends its own budget", () => {
     for (const [name, body, guarded] of [
       ["searchDictionary", searchDictionary, "lookupWord("],
       ["quickAddWord", quickAddWord, "lookupWord("],
-      ["recordCheckpoint", recordCheckpoint, "entriesFromSession("],
+      // recordCheckpoint now READS its own rows alongside the claim (one wave
+      // instead of three), so the thing the claim guards is the first WRITE.
+      ["recordCheckpoint", recordCheckpoint, ".update(payload)"],
     ] as const) {
       assert.ok(body.includes("claimError"), `${name} must handle a failed claim`);
       const decided = body.indexOf("claimError");

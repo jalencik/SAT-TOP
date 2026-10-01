@@ -5,6 +5,7 @@ import {
   createPracticeSession,
   getResumableSession,
   getSessionAnsweredResults,
+  getQuestionBundle,
   type ActiveSession,
 } from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
@@ -67,6 +68,81 @@ function parseSession(raw: string | undefined): { size: number; endless: boolean
   const n = Number(raw);
   if ((SESSION_SIZES as readonly number[]).includes(n)) return { size: n, endless: false };
   return { size: DEFAULT_SIZE, endless: false };
+}
+
+// HOW LONG THE PAGE WAITS FOR THE OPENING QUESTION BEFORE IT STOPS WAITING.
+//
+// The read is part of this page's render, so a read that hung - a stalled
+// database connection - held the whole page, top bar and all, until the
+// platform's own timeout and then the error page. 4s is many times a normal
+// read from the server and far inside the 15s QuestionScreen allows its own
+// request (QUESTION_LOAD_TIMEOUT_MS), so past it the page renders with no
+// seed and the screen asks for the question itself, with its own timeout and
+// its own Try again card - which is exactly what every page did before the
+// seed existed. src/app/app/practice/page.tsx waits the same, for the same
+// reason.
+const OPENING_QUESTION_WAIT_MS = 4_000;
+
+// THE ONE REFUSAL THAT IS NOT A FAULT. assertNotInLiveExam
+// (src/lib/exam-containment.ts) refuses a question on the student's live mock
+// with exactly this message, and getQuestionBundle passes it on untouched. It
+// is expected for as long as a mock is live, so it is logged as information:
+// left as an error, every render whose OPENING question sat on the live mock
+// wrote one (readOpeningQuestion checks that one id), and a
+// real failed read was lost among them. Matched on the whole message, which
+// that file owns; tests/fu-practice-late-writes.test.ts reads the message from
+// the guard itself, so a change there turns that test red instead of quietly
+// logging every lock as an error again.
+const LIVE_EXAM_LOCK_MESSAGE = "This question is part of a mock exam you have in progress.";
+
+type QuestionBundle = Awaited<ReturnType<typeof getQuestionBundle>>;
+
+// The run's opening question, or null when it could not be read in time.
+//
+// NEVER THROWS. getQuestionBundle refuses a question that sits on the
+// student's live mock (assertNotInLiveExam), and a refusal here must not put
+// "This page did not load" over the whole run: with no seed the screen asks
+// for the question itself, and a locked question gets its own Try again /
+// Skip card. This is the same server action the screen calls, so it sends
+// this student nothing the client read would not - the same user-scoped
+// reads, the same guard.
+//
+// EVERY MISS IS LOGGED. The student sees nothing go wrong - the screen simply
+// fetches the question itself - so the Netlify function log is the one place
+// a broken server read (a schema change, a permission error) shows up at all.
+// A failed read and a hung one are errors; the live-mock lock is information
+// (see LIVE_EXAM_LOCK_MESSAGE), so an error line means a read failed or hung.
+// The question id only; nothing about the student.
+async function readOpeningQuestion(questionId: string): Promise<QuestionBundle | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const gaveUp = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      console.error(
+        `[practice] opening question ${questionId} took over ${OPENING_QUESTION_WAIT_MS}ms on the server; the page renders without it and the screen asks for it`
+      );
+      resolve(null);
+    }, OPENING_QUESTION_WAIT_MS);
+  });
+  const read = getQuestionBundle(questionId).catch((error: unknown) => {
+    if (error instanceof Error && error.message === LIVE_EXAM_LOCK_MESSAGE) {
+      console.info(
+        `[practice] opening question ${questionId} is locked by a live mock (expected, not a fault); the page renders without it`
+      );
+    } else {
+      console.error(
+        `[practice] opening question ${questionId} was not read on the server; the screen asks for it:`,
+        error
+      );
+    }
+    return null;
+  });
+  try {
+    return await Promise.race([read, gaveUp]);
+  } finally {
+    // Cleared once the race is decided, so a read that answered in time never
+    // also logs that it ran out of time.
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export default async function PracticePage({
@@ -185,12 +261,15 @@ export default async function PracticePage({
   // ActionDidNotRevalidate || actionWasForwarded`, and none of the actions
   // QuestionScreen fires while a student answers - submitAnswer,
   // advanceSessionIndex, toggleSessionEliminated, getQuestionBundle - revalidate
-  // a path, so the page component is not re-rendered for them at all. (The
-  // exception is quickAddWord behind "Add to vocab", which does revalidate, and
-  // that is exactly why the reads on this route still have to be cheap.) The
-  // renders that do happen are Start, resume, and refresh - see the same
-  // reasoning written out where this route decides a stale sid is not a request
-  // for a new run.
+  // a path, so the page component is not re-rendered for them at all. Nor does
+  // quickAddWord behind "Add to vocab", which used to be the exception: it
+  // does not revalidate - see the note above revalidateVocabPaths in
+  // src/lib/vocabulary.ts for why. (An action that revalidates this path
+  // would re-run every read below, the opening question's included, inside
+  // its own reply - which is why they still have to be cheap.) The renders
+  // that do happen are Start, resume, and refresh - see
+  // the same reasoning written out where this route decides a stale sid is
+  // not a request for a new run.
   //
   // It also fixes the number itself. SessionSummary subtracts the questions
   // answered during the run from this value, because it assumes the value was
@@ -257,7 +336,23 @@ export default async function PracticePage({
   // questions would seed the summary with attempts from a month ago and write
   // them into a permanent checkpoint row. Widening the slice and scoping the
   // read are one change, not two.
-  const initialResults = await getSessionAnsweredResults(session.questionIds, session.startedAt);
+  //
+  // THE OPENING QUESTION RIDES WITH THEM. QuestionScreen used to arrive empty
+  // and ask for its first question itself, so the HTML the phone received
+  // said only "Loading…", and the question came one more round trip later -
+  // a trip that could not even start until the whole route's JavaScript had
+  // downloaded and hydrated. On a cheap phone over mobile data that was the
+  // longest wait in the practice flow, paid on every Start, Continue, resume
+  // and refresh. The page already knows which question the run reopens on, so
+  // it reads it here, beside the answers, and the question is in the HTML.
+  //
+  // Null rather than an error when it cannot be had in time - a question
+  // locked by a live mock, a failed read, a hung one - and the screen then
+  // asks for it itself. See readOpeningQuestion above.
+  const [initialResults, initialBundle] = await Promise.all([
+    getSessionAnsweredResults(session.questionIds, session.startedAt),
+    readOpeningQuestion(session.questionIds[session.currentIndex]),
+  ]);
 
   return (
     <QuestionScreen
@@ -268,6 +363,7 @@ export default async function PracticePage({
       questionIds={session.questionIds}
       initialIndex={session.currentIndex}
       initialResults={initialResults}
+      initialBundle={initialBundle}
       returnHref={`/app/question-bank/${section}`}
       // Spec item 8: "Go back" leaves for the screen the student chose Math or
       // Reading & Writing on. Verified: that is /app/question-bank, the two

@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatTashkentClock, tashkentDayKey, TASHKENT } from "@/lib/tashkent-time";
+import { formatTashkentClock, formatTashkentDateTime, tashkentDayKey, TASHKENT } from "@/lib/tashkent-time";
 import {
   blockUser,
   deleteMessage,
@@ -18,20 +18,20 @@ import {
 import { COMMUNITY_BLOCKED_MESSAGE, COMMUNITY_MAX_MESSAGE_LENGTH } from "@/lib/community-constants";
 import { ReportMessageButton } from "@/components/community/ReportMessageButton";
 
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+// When each reader saw a message, on the "Read by N" list. The shared Tashkent
+// helper prints the same words the old toLocaleString call did ("Sep 7, 2:32
+// PM"), but from a formatter built once rather than per call, and in the
+// room's timezone like the message clocks and day separators - on the device
+// clock, a student abroad could see a message read hours before it was sent.
+// tests/fu-ui-community-when.test.ts pins both.
+const formatWhen = formatTashkentDateTime;
 
 // The clock only. The DAY is carried once per day by the separator row below
 // instead of being repeated on all 40 of a day's messages, which is what
 // bought the room back the vertical space it now spends on message text.
-// ALL THREE ARE PINNED TO TASHKENT, and this component is why the helpers
-// exist. It is a client component that is also SERVER-RENDERED, so an
+// EVERY DATE IN THIS ROOM IS PINNED TO TASHKENT - this clock, the day
+// separators, the day comparison and the read-by times - and this component
+// is why the helpers exist. It is a client component that is also SERVER-RENDERED, so an
 // unpinned formatter produced UTC in the first HTML and Tashkent after
 // hydration - five hours apart on every row, and a structural mismatch in the
 // day separators. See src/lib/tashkent-time.ts.
@@ -39,15 +39,26 @@ function formatClock(iso: string): string {
   return formatTashkentClock(iso);
 }
 
+// Built once, at module scope, for the reason src/lib/tashkent-time.ts caches
+// its own: constructing a formatter is the expensive part, and formatDay used
+// to build one per day separator on every render of the room. Two of them
+// because the year is printed only for a day in some other year.
+const DAY_FORMAT = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  timeZone: TASHKENT,
+});
+const DAY_WITH_YEAR_FORMAT = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  timeZone: TASHKENT,
+});
+
 function formatDay(iso: string): string {
   const key = tashkentDayKey(iso);
   const showYear = key.slice(0, 4) !== tashkentDayKey(new Date().toISOString()).slice(0, 4);
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    day: "numeric",
-    timeZone: TASHKENT,
-    ...(showYear ? { year: "numeric" } : {}),
-  }).format(new Date(iso));
+  return (showYear ? DAY_WITH_YEAR_FORMAT : DAY_FORMAT).format(new Date(iso));
 }
 
 function isSameDay(a: string, b: string): boolean {
@@ -109,6 +120,14 @@ const POLL_INTERVAL_MS = 10_000;
 const FULL_REFRESH_EVERY_TICKS = 6;
 const EPOCH = "1970-01-01T00:00:00.000Z";
 
+// The stand-in bubble for a message still on its way to the server, and the
+// two tags that decide when it comes down. See `outgoing` in CommunityChat.
+type OutgoingMessage = {
+  base: CommunityMessage[];
+  mine: number;
+  message: CommunityMessage;
+};
+
 // The server page's list plus whatever Realtime has pulled since, deduplicated
 // by id and kept in time order.
 function mergeMessages(base: CommunityMessage[], extra: CommunityMessage[]): CommunityMessage[] {
@@ -129,8 +148,9 @@ export function CommunityChat({
   canModerate: boolean;
 }) {
   const router = useRouter();
-  const [body, setBody] = useState("");
-  const [sending, setSending] = useState(false);
+  // The text being typed is NOT state here. It lives in <Composer> below, so a
+  // keystroke re-renders the composer and not this whole room - see Composer.
+  // The error line stays here because Delete and Block write to it too.
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Flips true the instant a send comes back rejected as blocked, so the
   // composer swaps for the explanation without waiting on a fresh page
@@ -156,7 +176,6 @@ export function CommunityChat({
   const pullTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
-  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // Whether the reader is parked at the newest message. It is a REF because
   // the append effect below has to read it without depending on it - a state
   // dependency there would re-run the effect (and re-scroll) every time the
@@ -209,13 +228,10 @@ export function CommunityChat({
   //     arrives, that count goes up and the stand-in steps aside rather than
   //     showing the same words twice.
   // A refusal or a network failure takes it down at once and puts the text
-  // back in the composer (restoreDraft below), so nothing is ever shown as
-  // sent that was not.
-  const [outgoing, setOutgoing] = useState<{
-    base: CommunityMessage[];
-    mine: number;
-    message: CommunityMessage;
-  } | null>(null);
+  // back in the composer (restoreDraft in Composer), so nothing is ever shown
+  // as sent that was not. The bubble is state HERE, where the list is drawn;
+  // the send that raises it lives in Composer with the text it sends.
+  const [outgoing, setOutgoing] = useState<OutgoingMessage | null>(null);
   const mineCount = useMemo(() => visible.filter((m) => m.isMine).length, [visible]);
   const pendingMessage =
     outgoing && outgoing.base === messages && outgoing.mine === mineCount ? outgoing.message : null;
@@ -265,6 +281,17 @@ export function CommunityChat({
     el.scrollTo({ top: el.scrollHeight, behavior });
   }, []);
 
+  // Called by the composer each time it resizes itself to what is typed.
+  // Growing it shrinks the list above, which would otherwise slide the newest
+  // message out of sight while the student is still typing their reply to it,
+  // so a reader parked at the end is kept there; one scrolled up into history
+  // is left where they are. Refs only, so it keeps one identity for the life
+  // of the room and never re-runs the composer's effect on its own.
+  const keepNewestInView = useCallback(() => {
+    const list = listRef.current;
+    if (list && atBottomRef.current) list.scrollTop = list.scrollHeight;
+  }, []);
+
   // Off `shown`, not `visible`, so the stand-in for a message being sent is
   // what pulls the room down to the newest line - the rule below already
   // treats the viewer's own message as the one that always scrolls.
@@ -289,23 +316,6 @@ export function CommunityChat({
     // list, rather than by reaching into the send path.
     if (atBottomRef.current || newestIsMine) scrollToNewest("smooth");
   }, [newestCount, newestIsMine, scrollToNewest]);
-
-  // The composer grows with what is typed instead of sitting at a fixed two
-  // rows, so at 375px the room keeps that space for messages until a student
-  // actually needs it. Height is reset to auto first or the box could only
-  // ever grow, never shrink back after a deletion; scrollHeight excludes the
-  // border, which box-sizing: border-box would then eat, hence the offset.
-  useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
-    // Growing the composer shrinks the list under it, which would otherwise
-    // slide the newest message out of sight while the student is still typing
-    // their reply to it.
-    const list = listRef.current;
-    if (list && atBottomRef.current) list.scrollTop = list.scrollHeight;
-  }, [body]);
 
   // A new message: pull just the rows newer than what is on screen. This used
   // to be router.refresh(), which re-rendered the whole /app layout and page
@@ -552,101 +562,13 @@ export function CommunityChat({
     return () => clearInterval(interval);
   }, [visible]);
 
-  // A send that did not go through hands its words back. Into an empty
-  // composer as they were; ahead of anything typed since, if the student has
-  // already moved on to the next message - never silently dropped, which is
-  // what clearing the composer at the press would otherwise risk.
-  function restoreDraft(text: string) {
-    setBody((current) =>
-      current === "" ? text : `${text}\n${current}`.slice(0, COMMUNITY_MAX_MESSAGE_LENGTH)
-    );
-  }
-
-  async function sendMessage() {
-    const text = body;
-    if (!text.trim() || sending) return;
-    setSending(true);
-    setErrorMsg(null);
-    // The stand-in borrows the viewer's own author id and staff label from a
-    // message of theirs already on screen, so it groups under their last
-    // bubble exactly as the real row will. With none on screen there is
-    // nothing to group with, and "You" is what an own message is headed with
-    // whatever its author name says.
-    let own: CommunityMessage | undefined;
-    for (let i = visible.length - 1; i >= 0; i--) {
-      if (visible[i].isMine) {
-        own = visible[i];
-        break;
-      }
-    }
-    setOutgoing({
-      base: messages,
-      mine: mineCount,
-      message: {
-        id: `outgoing-${Date.now()}`,
-        body: text.trim(),
-        authorId: own?.authorId ?? "outgoing",
-        authorName: own?.authorName ?? "You",
-        authorRoleLabel: own?.authorRoleLabel ?? null,
-        isMine: true,
-        createdAt: new Date().toISOString(),
-        deleted: false,
-        readCount: 0,
-      },
-    });
-    setBody("");
-    try {
-      // The refusal arrives as a VALUE now, not as a thrown Error. React strips
-      // the message off anything thrown out of a server action in a production
-      // build, so every sentence postMessage writes for a student - "Write a
-      // message first", "You're sending messages too fast", the blocked-from-
-      // Community explanation - used to be replaced by "Minified React error"
-      // before it reached one. This catch was never wrong; the text simply
-      // never survived the wire.
-      const result = await postMessage(text);
-      if (!result.ok) {
-        setOutgoing(null);
-        restoreDraft(text);
-        setErrorMsg(result.message);
-        if (result.kind === "blocked") setReactiveBlockFor(status);
-        return;
-      }
-      // Nothing more to do on success, and in particular no router.refresh():
-      // postMessage revalidates /app/community, and a server action that
-      // revalidates the page it was called from brings that page's new tree
-      // back in its own response. The stand-in steps aside when it lands (see
-      // `outgoing` above).
-    } catch {
-      // Still reached for a genuine fault - a dead database, a failed insert.
-      // Those are not messages written for a student, so this says the one
-      // true thing it can.
-      setOutgoing(null);
-      restoreDraft(text);
-      setErrorMsg("Could not send. Check your connection and try again.");
-    } finally {
-      setSending(false);
-    }
-  }
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    void sendMessage();
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void sendMessage();
-    }
-  }
-
-  // The same split sendMessage above already makes, now on the two moderation
-  // controls. A refusal - "You do not have permission to do that." from
-  // requireRole, "Only students can be blocked from Community." - comes back as
-  // a VALUE and is shown as written. The catch is kept for the other, genuinely
-  // different failure: the request never left the phone, so nothing was even
-  // asked. `err.message` was never a third option; in a production build it is
-  // "Failed to fetch" or a minified React error code.
+  // The same split Composer's sendMessage already makes, now on the two
+  // moderation controls. A refusal - "You do not have permission to do that."
+  // from requireRole, "Only students can be blocked from Community." - comes
+  // back as a VALUE and is shown as written. The catch is kept for the other,
+  // genuinely different failure: the request never left the phone, so nothing
+  // was even asked. `err.message` was never a third option; in a production
+  // build it is "Failed to fetch" or a minified React error code.
   const MODERATION_NETWORK = "Could not reach the server. Nothing was changed.";
 
   async function handleDelete(id: string) {
@@ -710,7 +632,6 @@ export function CommunityChat({
   }
 
   const isBlocked = status.blocked || reactiveBlockFor === status;
-  const remaining = COMMUNITY_MAX_MESSAGE_LENGTH - body.length;
 
   // Reporting is for the people who cannot act. Staff already have Delete and
   // Block in the bubble footer below, and putting a third control in that row
@@ -953,69 +874,254 @@ export function CommunityChat({
           : ""}
       </p>
 
-      {/* shrink-0 so the composer keeps its height when the list asks for
-          room - a flex item shrinks before it scrolls, and a composer squashed
-          to 20px is the same bug as one that scrolls off the bottom. It needs
-          no allowance of its own for the fixed mobile tab bar: the app shell
-          already stops <main> above it (`pb-14 md:pb-0` in AppShellClient) and
-          this column fills <main> exactly. */}
-      <div className="shrink-0 border-t border-divider px-3 py-2 sm:px-4">
-        {isBlocked ? (
-          <p className="rounded-[2px] border border-divider bg-surface p-3 text-sm text-text-2">
-            {status.reason ? `${COMMUNITY_BLOCKED_MESSAGE} Reason given: “${status.reason}”` : COMMUNITY_BLOCKED_MESSAGE}
+      {/* Its own component so that typing re-renders it and not this room,
+          and mounted unconditionally - blocked or not - so a draft it is
+          holding survives the block being lifted. See Composer below. */}
+      <Composer
+        messages={messages}
+        visible={visible}
+        mineCount={mineCount}
+        status={status}
+        isBlocked={isBlocked}
+        errorMsg={errorMsg}
+        setErrorMsg={setErrorMsg}
+        setOutgoing={setOutgoing}
+        setReactiveBlockFor={setReactiveBlockFor}
+        onHeightChange={keepNewestInView}
+      />
+    </div>
+  );
+}
+
+// THE COMPOSER IS ITS OWN COMPONENT SO THAT A KEYSTROKE RE-RENDERS IT ALONE.
+//
+// Its text used to be state on CommunityChat, so every letter typed re-rendered
+// the whole room: up to a hundred message rows, each formatting its clock and
+// comparing its day with the row above, each incoming one with its own Report
+// control. On the cheap Android phones this room is built for, that was
+// letters arriving in bursts. Down here a keystroke re-renders a textarea, a
+// Send button and a counter, and the message list is not touched.
+// tests/community-composer.test.ts pins the split.
+//
+// The send moved WITH the text and is unchanged: the stand-in bubble goes up
+// before the server is asked, the box empties at the press, and a refusal
+// takes the bubble down and hands the words back. The room passes in what that
+// needs - the list the bubble is tagged against, and its own state setters.
+//
+// The split saves renders in ONE direction only: a keystroke here never
+// re-renders the room. The room re-rendering - a poll, a read receipt,
+// crossing the at-bottom line - still re-renders this, because Composer is
+// not memoised. That costs a textarea, a Send button and a counter, which is
+// cheap, so it is left that way rather than adding memo and the stable props
+// it would need.
+//
+// It decides between the form and the blocked explanation itself, rather than
+// being swapped out for the explanation by the room. A send refused as
+// "blocked" hands its words back in the same moment the form gives way; if the
+// explanation REPLACED this component, the draft would unmount with it, and a
+// block lifted while the page is still open would bring back an empty box.
+function Composer({
+  messages,
+  visible,
+  mineCount,
+  status,
+  isBlocked,
+  errorMsg,
+  setErrorMsg,
+  setOutgoing,
+  setReactiveBlockFor,
+  onHeightChange,
+}: {
+  messages: CommunityMessage[];
+  visible: CommunityMessage[];
+  mineCount: number;
+  status: CommunityStatus;
+  isBlocked: boolean;
+  errorMsg: string | null;
+  setErrorMsg: (message: string | null) => void;
+  setOutgoing: (outgoing: OutgoingMessage | null) => void;
+  setReactiveBlockFor: (status: CommunityStatus) => void;
+  onHeightChange: () => void;
+}) {
+  const [body, setBody] = useState("");
+  const [sending, setSending] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // The composer grows with what is typed instead of sitting at a fixed two
+  // rows, so at 375px the room keeps that space for messages until a student
+  // actually needs it. Height is reset to auto first or the box could only
+  // ever grow, never shrink back after a deletion; scrollHeight excludes the
+  // border, which box-sizing: border-box would then eat, hence the offset.
+  // isBlocked as well as body: the textarea is remounted when a block is
+  // lifted, and a draft handed back to it should return at its own height.
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    // Growing the composer shrinks the list above it, which would otherwise
+    // slide the newest message out of sight while the student is still typing
+    // their reply to it. The room owns the list, so the room does the pinning.
+    onHeightChange();
+  }, [body, isBlocked, onHeightChange]);
+
+  // A send that did not go through hands its words back. Into an empty
+  // composer as they were; ahead of anything typed since, if the student has
+  // already moved on to the next message - never silently dropped, which is
+  // what clearing the composer at the press would otherwise risk.
+  function restoreDraft(text: string) {
+    setBody((current) =>
+      current === "" ? text : `${text}\n${current}`.slice(0, COMMUNITY_MAX_MESSAGE_LENGTH)
+    );
+  }
+
+  async function sendMessage() {
+    const text = body;
+    if (!text.trim() || sending) return;
+    setSending(true);
+    setErrorMsg(null);
+    // The stand-in borrows the viewer's own author id and staff label from a
+    // message of theirs already on screen, so it groups under their last
+    // bubble exactly as the real row will. With none on screen there is
+    // nothing to group with, and "You" is what an own message is headed with
+    // whatever its author name says.
+    let own: CommunityMessage | undefined;
+    for (let i = visible.length - 1; i >= 0; i--) {
+      if (visible[i].isMine) {
+        own = visible[i];
+        break;
+      }
+    }
+    setOutgoing({
+      base: messages,
+      mine: mineCount,
+      message: {
+        id: `outgoing-${Date.now()}`,
+        body: text.trim(),
+        authorId: own?.authorId ?? "outgoing",
+        authorName: own?.authorName ?? "You",
+        authorRoleLabel: own?.authorRoleLabel ?? null,
+        isMine: true,
+        createdAt: new Date().toISOString(),
+        deleted: false,
+        readCount: 0,
+      },
+    });
+    setBody("");
+    try {
+      // The refusal arrives as a VALUE now, not as a thrown Error. React strips
+      // the message off anything thrown out of a server action in a production
+      // build, so every sentence postMessage writes for a student - "Write a
+      // message first", "You're sending messages too fast", the blocked-from-
+      // Community explanation - used to be replaced by "Minified React error"
+      // before it reached one. This catch was never wrong; the text simply
+      // never survived the wire.
+      const result = await postMessage(text);
+      if (!result.ok) {
+        setOutgoing(null);
+        restoreDraft(text);
+        setErrorMsg(result.message);
+        if (result.kind === "blocked") setReactiveBlockFor(status);
+        return;
+      }
+      // Nothing more to do on success, and in particular no router.refresh():
+      // postMessage revalidates /app/community, and a server action that
+      // revalidates the page it was called from brings that page's new tree
+      // back in its own response. The stand-in steps aside when it lands (see
+      // `outgoing` in CommunityChat).
+    } catch {
+      // Still reached for a genuine fault - a dead database, a failed insert.
+      // Those are not messages written for a student, so this says the one
+      // true thing it can.
+      setOutgoing(null);
+      restoreDraft(text);
+      setErrorMsg("Could not send. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void sendMessage();
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void sendMessage();
+    }
+  }
+
+  const remaining = COMMUNITY_MAX_MESSAGE_LENGTH - body.length;
+
+  return (
+    // shrink-0 so the composer keeps its height when the list asks for room -
+    // a flex item shrinks before it scrolls, and a composer squashed to 20px
+    // is the same bug as one that scrolls off the bottom. It needs no
+    // allowance of its own for the fixed mobile tab bar: the app shell already
+    // stops <main> above it (`pb-14 md:pb-0` in AppShellClient) and the room's
+    // column fills <main> exactly.
+    <div className="shrink-0 border-t border-divider px-3 py-2 sm:px-4">
+      {isBlocked ? (
+        <p className="rounded-[2px] border border-divider bg-surface p-3 text-sm text-text-2">
+          {status.reason ? `${COMMUNITY_BLOCKED_MESSAGE} Reason given: “${status.reason}”` : COMMUNITY_BLOCKED_MESSAGE}
+        </p>
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-1">
+          <label htmlFor="community-body" className="sr-only">
+            Message Community
+          </label>
+          {/* role="alert" (assertive) because a send that failed is the one
+              thing here the student is actually waiting on, and silence looks
+              identical to success - the composer keeps the text either way.
+              Always mounted rather than rendered on demand: a live region that
+              appears at the same instant it gains content is announced
+              unreliably, since some screen readers only watch regions that
+              were already in the DOM. empty:hidden keeps it out of the layout
+              until it has something to say. */}
+          <p role="alert" className="text-sm text-red empty:hidden">
+            {errorMsg}
           </p>
-        ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-1">
-            <label htmlFor="community-body" className="sr-only">
-              Message Community
-            </label>
-            {/* role="alert" (assertive) because a send that failed is the one
-                thing here the student is actually waiting on, and silence
-                looks identical to success - the composer keeps the text
-                either way. Always mounted rather than rendered on demand: a
-                live region that appears at the same instant it gains content
-                is announced unreliably, since some screen readers only watch
-                regions that were already in the DOM. empty:hidden keeps it
-                out of the layout until it has something to say. */}
-            <p role="alert" className="text-sm text-red empty:hidden">
-              {errorMsg}
-            </p>
-            <div className="flex items-end gap-2">
-              <textarea
-                id="community-body"
-                ref={composerRef}
-                value={body}
-                onChange={(e) => setBody(e.target.value.slice(0, COMMUNITY_MAX_MESSAGE_LENGTH))}
-                onKeyDown={handleKeyDown}
-                enterKeyHint="send"
-                rows={1}
-                placeholder="Ask a question the group can see…"
-                // One row that grows with what is typed (the effect above),
-                // capped at max-h-32 and scrolling past that. Two fixed rows
-                // spent 44px of a 375px phone's room on every screen whether
-                // or not anyone was typing. min-h-11 keeps the tap target at
-                // 44px while it is empty.
-                className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[2px] border border-input-border bg-canvas px-3 py-3 text-sm text-text placeholder:text-text-3"
-              />
-              <button
-                type="submit"
-                disabled={sending || !body.trim()}
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
-              >
-                {sending ? "Sending…" : "Send"}
-              </button>
-            </div>
-            {/* Only once it is close. A permanent "487 left" under a 500
-                character limit is a line of chrome earning nothing on a phone;
-                the number matters when it is nearly spent. */}
-            {remaining <= 100 && (
-              <span className={`self-end text-[11px] ${remaining < 40 ? "text-orange" : "text-text-3"}`}>
-                {remaining} left
-              </span>
-            )}
-          </form>
-        )}
-      </div>
+          <div className="flex items-end gap-2">
+            <textarea
+              id="community-body"
+              ref={composerRef}
+              value={body}
+              onChange={(e) => setBody(e.target.value.slice(0, COMMUNITY_MAX_MESSAGE_LENGTH))}
+              onKeyDown={handleKeyDown}
+              enterKeyHint="send"
+              rows={1}
+              placeholder="Ask a question the group can see…"
+              // One row that grows with what is typed (the effect above),
+              // capped at max-h-32 and scrolling past that. Two fixed rows
+              // spent 44px of a 375px phone's room on every screen whether
+              // or not anyone was typing. min-h-11 keeps the tap target at
+              // 44px while it is empty.
+              // text-base (16px) at every width: iOS Safari zooms the whole
+              // page when a field under 16px takes focus, iPad included.
+              // py-2.5 gives back the 4px the taller line takes, so the empty
+              // box is still 46px (tests/fu-ui-phone-fields.test.ts).
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[2px] border border-input-border bg-canvas px-3 py-2.5 text-base text-text placeholder:text-text-3"
+            />
+            <button
+              type="submit"
+              disabled={sending || !body.trim()}
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+            >
+              {sending ? "Sending…" : "Send"}
+            </button>
+          </div>
+          {/* Only once it is close. A permanent "487 left" under a 500
+              character limit is a line of chrome earning nothing on a phone;
+              the number matters when it is nearly spent. */}
+          {remaining <= 100 && (
+            <span className={`self-end text-[11px] ${remaining < 40 ? "text-orange" : "text-text-3"}`}>
+              {remaining} left
+            </span>
+          )}
+        </form>
+      )}
     </div>
   );
 }

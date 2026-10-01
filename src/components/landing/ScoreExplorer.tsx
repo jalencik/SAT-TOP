@@ -208,21 +208,26 @@ export function ScoreExplorer({ students }: { students: StudentResult[] }) {
   );
 }
 
+// One group per section, and a dl group may hold ONLY dt and dd - the bar and
+// the scale note used to sit beside the pair in their own div and p, which
+// Lighthouse failed as an invalid list. They are now a second dd of the same
+// term (one term, two descriptions is valid HTML). flex-wrap keeps the picture:
+// label and score share the first line, the full-width dd wraps beneath them.
 function SectionBar({ label, score }: { label: string; score: number }) {
   return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <dt className="text-sm text-text-2">{label}</dt>
-        <dd className="font-heading text-lg font-semibold text-text">
-          {score.toLocaleString("en-US")}
-        </dd>
-      </div>
-      <div className="mt-2 h-1.5 w-full bg-canvas">
-        <div className="h-1.5 bg-blue" style={{ width: `${sectionPercent(score)}%` }} />
-      </div>
-      <p className="mt-1 text-[0.6875rem] text-text-3">
-        {SECTION_MIN}&ndash;{SECTION_MAX} scale
-      </p>
+    <div className="flex flex-wrap items-baseline justify-between">
+      <dt className="text-sm text-text-2">{label}</dt>
+      <dd className="font-heading text-lg font-semibold text-text">
+        {score.toLocaleString("en-US")}
+      </dd>
+      <dd className="w-full">
+        <div aria-hidden className="mt-2 h-1.5 w-full bg-canvas">
+          <div className="h-1.5 bg-blue" style={{ width: `${sectionPercent(score)}%` }} />
+        </div>
+        <span className="mt-1 block text-[0.6875rem] text-text-3">
+          {SECTION_MIN}&ndash;{SECTION_MAX} scale
+        </span>
+      </dd>
     </div>
   );
 }

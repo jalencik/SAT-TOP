@@ -58,6 +58,15 @@ export const viewport: Viewport = {
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await auth.protect();
+  // EVERY SCREEN WAITS ON THIS LINE. src/app/loading.tsx sits above this
+  // layout, so the nav, the bottom bar and the page's own skeleton cannot
+  // stream until both of these resolve. Each is kept to one database round
+  // trip on the common path: the unread count is a single joined count
+  // (support.ts), and the profile is a single select unless the stored row is
+  // missing, a placeholder, or more than six hours old. Then profile.ts awaits
+  // one Clerk call and an upsert inside this request, on purpose (see the
+  // comment above currentUser() there). Anything added here is added to the
+  // first paint of every signed-in page.
   const [profile, unreadMessages] = await Promise.all([syncCurrentProfile(), countUnreadForUser()]);
   // Community messages waiting on a moderator, for the badge on the Admin nav
   // item - the same mechanism countUnreadForUser() already feeds, rather than
@@ -81,6 +90,25 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     // Passing the prop directly sidesteps the whole question: it does not
     // depend on anyone remembering a variable in Netlify, and it cannot be
     // switched back on by a deploy that forgets one.
+    //
+    // NO prefetchUI={false} HERE, although nothing under /app mounts Clerk UI.
+    //
+    // It was tried, to save the ~46 KB @clerk/ui download on every hard load,
+    // and it broke signing in. clerk-js is ONE window-wide instance, loaded by
+    // whichever provider the tab meets first, and the UI can only be attached
+    // while it loads: a later provider finds it already loaded and skips
+    // load() (@clerk/react IsomorphicClerk.getEntryChunks). So a student who
+    // opened /app, tapped Sign out, then "Log in" - or whose session expired
+    // and was soft-redirected to /sign-in - got a page with no form on it
+    // ("Clerk was not loaded with Ui components") until they reloaded by hand.
+    // tests/shell-frame.test.ts fails if any provider, or the
+    // NEXT_PUBLIC_CLERK_PREFETCH_UI variable, switches the UI off again.
+    //
+    // Saving those bytes would first need every /app-to-auth move to be a full
+    // page load. That is a separate change, to be checked in a real browser.
+    //
+    // The PROVIDER stays exactly where it is: clerk-js core is what keeps the
+    // session token fresh through a three-hour mock.
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/" telemetry={{ disabled: true }}>
       <AppShellClient
         isStaff={isStaffRole(profile.role)}

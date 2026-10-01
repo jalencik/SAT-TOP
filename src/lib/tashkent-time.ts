@@ -25,24 +25,57 @@
 
 export const TASHKENT = "Asia/Tashkent";
 
+// EACH FORMATTER IS BUILT ONCE, NOT ONCE PER CALL.
+//
+// Building an Intl.DateTimeFormat is the expensive part - it resolves the
+// locale and loads the timezone's rules - and formatting with one afterwards
+// is cheap. These helpers used to build a fresh one on every call, and the
+// Community room calls them three times per message on every render (a clock
+// and two day keys). A hundred-message room was ~300 constructions, measured
+// at 30-100 ms on a desktop and several times that on the phones this product
+// is built for: on every letter typed into the composer, every poll that
+// changed something, and once more during hydration. The support thread and
+// the admin lists paid the same per row.
+//
+// A built formatter holds no state between calls, so one per kind and locale
+// is safe to share - across requests on the server, across renders on the
+// phone - and it prints byte-for-byte what a fresh one would. That last part
+// is load-bearing: the server's HTML and the phone's first render must agree
+// (see the note on shared rooms below). tests/community-tashkent-time.test.ts
+// pins both the identical output and the build-once.
+//
+// Keyed by locale as well as kind, because two screens pass "en-GB". The
+// locales are only ever ones this codebase writes, never anything a student
+// typed, so the map stays a handful of entries.
+type FormatterKind = "dateTime" | "date" | "clock" | "dayKey";
+
+const OPTIONS: Record<FormatterKind, Intl.DateTimeFormatOptions> = {
+  dateTime: { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: TASHKENT },
+  date: { month: "short", day: "numeric", timeZone: TASHKENT },
+  clock: { hour: "numeric", minute: "2-digit", timeZone: TASHKENT },
+  dayKey: { timeZone: TASHKENT },
+};
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(kind: FormatterKind, locale: string): Intl.DateTimeFormat {
+  const key = `${kind} ${locale}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, OPTIONS[kind]);
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** e.g. "6 Sep, 14:32" - a date and time in the student's own timezone. */
 export function formatTashkentDateTime(iso: string, locale = "en-US"): string {
-  return new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: TASHKENT,
-  }).format(new Date(iso));
+  return formatterFor("dateTime", locale).format(new Date(iso));
 }
 
 /** e.g. "6 Sep" - a calendar day in the student's own timezone. */
 export function formatTashkentDate(iso: string, locale = "en-US"): string {
-  return new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    timeZone: TASHKENT,
-  }).format(new Date(iso));
+  return formatterFor("date", locale).format(new Date(iso));
 }
 
 // THE EXCEPTION TO THE NOTE ABOVE, and it is a narrow one.
@@ -70,11 +103,7 @@ export function formatTashkentDate(iso: string, locale = "en-US"): string {
 
 /** e.g. "2:32 PM" - the clock alone, for a shared room's message rows. */
 export function formatTashkentClock(iso: string, locale = "en-US"): string {
-  return new Intl.DateTimeFormat(locale, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: TASHKENT,
-  }).format(new Date(iso));
+  return formatterFor("clock", locale).format(new Date(iso));
 }
 
 /**
@@ -84,5 +113,5 @@ export function formatTashkentClock(iso: string, locale = "en-US"): string {
  */
 export function tashkentDayKey(iso: string): string {
   // en-CA formats as YYYY-MM-DD, which sorts and compares as a plain string.
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TASHKENT }).format(new Date(iso));
+  return formatterFor("dayKey", "en-CA").format(new Date(iso));
 }

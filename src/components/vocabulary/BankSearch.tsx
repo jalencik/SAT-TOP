@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { addWordFromBank, searchDictionary, type BankResult } from "@/lib/vocabulary";
 import { isSpeechSupported, speak } from "@/lib/speech";
+import { takeLibraryChangedElsewhere } from "@/lib/vocab-library-mark";
 
 function noopSubscribe() {
   return () => {};
@@ -58,7 +60,21 @@ export function BankSearch() {
   const [reachedServer, setReachedServer] = useState(true);
   const [isSearching, startSearch] = useTransition();
   const [isSaving, startSave] = useTransition();
+  // Which definition's button was pressed, so THAT button says "Adding…"
+  // while the rest only stand aside. All of them used to just dim, which on a
+  // slow phone looks like the page has frozen, not like a save under way.
+  const [savingDefinition, setSavingDefinition] = useState<string | null>(null);
   const speechSupported = useSpeechSupported();
+  const router = useRouter();
+
+  // Both navigations enter the vocabulary section here, so this is where a
+  // word collected on the practice screen gets the tabs refreshed - once, and
+  // only if one was. AddVocabWordModal.tsx explains why it is a mark and not
+  // a revalidation; the mark comes from its own small module so that this
+  // page does not download the modal to read it.
+  useEffect(() => {
+    if (takeLibraryChangedElsewhere()) router.refresh();
+  }, [router]);
 
   function runSearch(word: string) {
     const trimmed = word.trim();
@@ -89,6 +105,7 @@ export function BankSearch() {
   }
 
   function handleAdd(word: string, definition: string, example: string | null) {
+    setSavingDefinition(definition);
     startSave(async () => {
       try {
         const { outcome } = await addWordFromBank({ word, definition, example });
@@ -222,6 +239,7 @@ export function BankSearch() {
               {result.entry.definitions.slice(0, 5).map((def, i) => {
                 const key = def.definition;
                 const isSaved = result.alreadySaved || savedDefinitions.has(key);
+                const isAddingThis = isSaving && savingDefinition === key;
                 return (
                   <li key={i} className="border-t border-divider pt-3 first:border-t-0 first:pt-0">
                     {def.partOfSpeech && (
@@ -236,10 +254,13 @@ export function BankSearch() {
                     <button
                       type="button"
                       disabled={isSaved || isSaving}
+                      aria-busy={isAddingThis}
                       onClick={() => handleAdd(result.entry.word, def.definition, def.example)}
-                      className="mt-2 min-h-11 rounded-control bg-blue-button px-3 text-sm font-medium text-on-accent disabled:opacity-40"
+                      className={`mt-2 min-h-11 rounded-control bg-blue-button px-3 text-sm font-medium text-on-accent ${
+                        isAddingThis ? "disabled:cursor-wait disabled:opacity-60" : "disabled:opacity-40"
+                      }`}
                     >
-                      {isSaved ? "Added" : "Add to My library"}
+                      {isAddingThis ? "Adding…" : isSaved ? "Added" : "Add to My library"}
                     </button>
                   </li>
                 );
@@ -268,7 +289,9 @@ function ManualFallback({
   defaultWord: string;
   onAdd: (word: string, definition: string, example: string | null) => void;
   open: boolean;
-  onOpen: () => void;
+  // Optional because My library's OwnDefinitionForm holds this form open for
+  // good, so it has nothing to open.
+  onOpen?: () => void;
   pending: boolean;
   // A node rather than a flag, so the caller that has no sensible retry
   // (the "no entry for that word" card) simply passes nothing.
@@ -331,13 +354,124 @@ function ManualFallback({
         onChange={(e) => setExample(e.target.value)}
         className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text"
       />
+      {/* Disabled while saving is what refuses a second tap; the label is
+          what tells the student the first one was heard. */}
       <button
         type="submit"
         disabled={pending || !word.trim() || !definition.trim()}
+        aria-busy={pending}
         className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
       >
-        Add to My library
+        {pending ? "Adding…" : "Add to My library"}
       </button>
     </form>
+  );
+}
+
+// ------------------------------------------------------------ My library
+//
+// The two client forms on My library live here, beside the Word bank's own
+// search and its add-it-yourself form, because they are the same two jobs one
+// tab over - and because my-words/page.tsx is a server component, which can
+// render a pending state but cannot hold one.
+
+// MY LIBRARY'S SEARCH AND FILTERS, AS A NAVIGATION RATHER THAN A RELOAD.
+//
+// It was a plain <form> with no action, so every "Apply filters" and every
+// Enter in the search box was a full document GET: the sidebar, the bottom bar
+// and Clerk all blanked and booted again on a cheap phone, for a filter over
+// the student's own list. This builds the URL the browser would have built -
+// every field in form order, q and each ticked difficulty, exactly as before -
+// and hands it to the router, so only the list is read again and the app
+// around it stays on screen.
+//
+// The navigation runs inside a transition, and that is what makes the wait
+// visible: isPending holds until the new list has rendered, so the button
+// says "Searching…" instead of sitting there. (next/form would also do the
+// soft navigation, but it gives a server-rendered page no pending state at
+// all - and the old list just sat unchanged until the new one replaced it.)
+//
+// The fields stay in the page as children, untouched, and the native action
+// stays on the element, so with no JavaScript it still works exactly as it
+// always did.
+export function LibrarySearchForm({
+  action,
+  className,
+  children,
+}: {
+  action: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const [isSearching, startSearch] = useTransition();
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    for (const [name, value] of new FormData(e.currentTarget)) {
+      if (typeof value === "string") params.append(name, value);
+    }
+    startSearch(() => router.push(`${action}?${params.toString()}`));
+  }
+
+  return (
+    <form action={action} onSubmit={handleSubmit} aria-busy={isSearching} className={className}>
+      {children}
+      <button
+        type="submit"
+        disabled={isSearching}
+        className="min-h-11 self-start rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue disabled:cursor-wait disabled:opacity-60"
+      >
+        {isSearching ? "Searching…" : "Apply filters"}
+      </button>
+    </form>
+  );
+}
+
+// MY LIBRARY'S "ADD ONE WITH MY OWN DEFINITION". The same three fields as the
+// Word bank's add-it-yourself form, so it IS that form, held open.
+//
+// It used to be a server-action <form action={addWord}> with a plain submit
+// button, and on a phone that had three faults: nothing on screen changed
+// until the page had re-rendered, a second tap sent the word again, and
+// addWord threw away insertWord's "duplicate" - so a word the student already
+// had emptied the form and printed nothing at all. Now the button reads
+// "Adding…" and takes no second press, and the outcome is said in the same
+// sentences the Word bank uses. addWordFromBank refreshes the list itself
+// (its page is this tab), so the new word appears below with no extra request.
+export function OwnDefinitionForm() {
+  const [isSaving, startSave] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  // Bumped after a successful add so the fields remount empty, ready for the
+  // next word. A duplicate keeps what was typed: the student may only need to
+  // fix the spelling.
+  const [formKey, setFormKey] = useState(0);
+
+  function handleAdd(word: string, definition: string, example: string | null) {
+    setMessage(null);
+    startSave(async () => {
+      try {
+        const { outcome } = await addWordFromBank({ word, definition, example });
+        if (outcome === "duplicate") {
+          setMessage(`"${word}" is already in My library.`);
+        } else {
+          setMessage(`Added "${word}" to My library.`);
+          setFormKey((k) => k + 1);
+        }
+      } catch {
+        setMessage(SAVE_FAILED);
+      }
+    });
+  }
+
+  return (
+    <div className="px-4 pb-4">
+      <ManualFallback key={formKey} defaultWord="" onAdd={handleAdd} open pending={isSaving} />
+      {/* Always mounted, so the sentence that appears in it is read out. */}
+      <div aria-live="polite">
+        {message && <p className="mt-3 text-sm text-text-2">{message}</p>}
+      </div>
+    </div>
   );
 }

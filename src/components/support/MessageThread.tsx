@@ -112,13 +112,16 @@ export function MessageThread({
         <label htmlFor="thread-reply" className="text-sm text-text-2">
           {viewerIsStaff ? "Your reply" : "Your message"}
         </label>
+        {/* text-base (16px) at every width, not text-sm: iOS Safari zooms
+            the whole page when a field under 16px takes focus, and leaves it
+            zoomed past the edge of a 375px screen. An iPad is iOS Safari too. */}
         <textarea
           id="thread-reply"
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
           placeholder={viewerIsStaff ? "Write your reply…" : "Write a message…"}
-          className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
+          className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
         />
         {errorMsg && (
           <p role="alert" className="text-sm text-red">

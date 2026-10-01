@@ -189,9 +189,64 @@ describe("the guard runs before the thing it protects", () => {
 // the moment the questions were delivered on that card: hold the ids, look the
 // answers up through the practice path, then press Start.
 //
-// startCurrentModule stamps expires_at and returns getExamState(), so the
-// questions now arrive with the response that reveals the first question -
-// one round trip later, and no earlier than the student is entitled to them.
+// startCurrentModule stamps expires_at and reads the question rows only once
+// that stamp has landed, so the questions arrive with the response that
+// reveals the first question - no earlier than the student is entitled to
+// them. Every way out of it hands back a whole exam state: the one built from
+// the reads right after the stamp, or getExamState's.
+
+// What is wrong with startCurrentModule in a given copy of mock-session.ts,
+// as a list. A function rather than inline asserts so the same check can be
+// run on the real file AND on deliberately broken copies of it - which is the
+// only way to show it can fail. The version this replaced read the source
+// with its comments in, and the first `.is("expires_at", null)` it found sat
+// in a comment above the pre-stamp reads, so a question read moved before the
+// stamp still passed.
+function startProblems(source: string): string[] {
+  const code = stripComments(source.replace(/\r\n/g, "\n"));
+  const at = code.indexOf("export async function startCurrentModule(");
+  if (at === -1) return ["startCurrentModule is gone"];
+  const rest = code.slice(at);
+  const end = rest.search(/\n\}(?:\n|$)/);
+  const body = end === -1 ? rest : rest.slice(0, end);
+  const problems: string[] = [];
+
+  const returns = [...body.matchAll(/\breturn\b\s*([\w$]*)/g)].map((m) => m[1]);
+  if (returns.length < 2) problems.push("expected the fast return and the fresh-read fallback");
+  for (const r of returns) {
+    if (r !== "getExamState" && r !== "assembleExamState") {
+      problems.push(`a start path returns ${r || "something"} instead of a whole exam state`);
+    }
+  }
+
+  const cas = body.indexOf('.is("expires_at", null)');
+  if (cas === -1) problems.push("the stamp is no longer a compare-and-set on expires_at");
+  const reads = [...body.matchAll(/readExamQuestions\(/g)].map((m) => m.index ?? 0);
+  if (reads.length === 0) problems.push("starting a module no longer reads its questions");
+  if (cas !== -1 && reads.some((r) => r < cas)) {
+    problems.push("question rows are read before the stamp that entitles the student to them");
+  }
+
+  const assemble = body.indexOf("return assembleExamState(");
+  if (assemble !== -1) {
+    const call = body.slice(assemble, body.indexOf("});", assemble));
+    if (!/liveQuestions:/.test(call) || /liveQuestions:\s*\[\s*\]/.test(call)) {
+      problems.push("the fast path starts the clock and hands over no questions");
+    }
+  }
+  return problems;
+}
+
+// One edit inside startCurrentModule. Throws when the anchor is gone, so a
+// refactor makes the mutation test fail loudly instead of passing on a copy
+// that was never actually broken.
+function breakStart(source: string, find: string, replace: string): string {
+  const at = source.indexOf("export async function startCurrentModule(");
+  const hit = at === -1 ? -1 : source.indexOf(find, at);
+  assert.notEqual(hit, -1, `mutation anchor not found: ${JSON.stringify(find)} - update the anchor, do not drop the case`);
+  return source.slice(0, hit) + replace + source.slice(hit + find.length);
+}
+
 describe("a module's questions wait for its clock", () => {
   const src = read("src/lib/mock-session.ts");
 
@@ -220,15 +275,39 @@ describe("a module's questions wait for its clock", () => {
   });
 
   test("starting the module is what delivers them", () => {
-    // Every return path of startCurrentModule goes through getExamState, so
-    // the same response that stamps the clock carries the questions.
-    const fn = src.slice(src.indexOf("export async function startCurrentModule"));
-    const body = fn.slice(0, fn.indexOf("\nexport "));
-    const returns = body.match(/return [a-zA-Z]+/g) ?? [];
-    assert.ok(returns.length >= 2, "expected the early and the normal return");
-    for (const r of returns) {
-      assert.match(r, /return getExamState/, `a start path returns ${r} instead of fresh state`);
-    }
+    // Every return path of startCurrentModule hands back a whole exam state,
+    // so the same response that stamps the clock carries the questions - and
+    // the question rows are read only after the compare-and-set has landed.
+    // Read with comments stripped: the comments in startCurrentModule quote
+    // `.is("expires_at", null)` and readExamQuestions themselves.
+    assert.deepEqual(startProblems(src), []);
+  });
+
+  test("that check catches the breaks it exists for", () => {
+    // Each copy below is the real file with one thing broken. If any of these
+    // came back clean, the test above would be passing on nothing.
+    const lf = src.replace(/\r\n/g, "\n");
+    const caught = (broken: string, problem: RegExp) =>
+      assert.ok(startProblems(broken).some((p) => problem.test(p)), `not caught: ${problem}`);
+
+    // A question read moved into the wave BEFORE the stamp. Its comment above
+    // quotes `.is("expires_at", null)`, which is what fooled the old check.
+    caught(
+      breakStart(lf, "moduleQuestionIds(supabase, moduleId),", "moduleQuestionIds(supabase, moduleId),\n      readExamQuestions(supabase, []),"),
+      /read before the stamp/
+    );
+    // The compare-and-set taken out, its text left behind in a comment.
+    caught(
+      breakStart(lf, '.is("expires_at", null)\n      .select(', '// .is("expires_at", null)\n      .select('),
+      /no longer a compare-and-set/
+    );
+    // A way out that is not a whole exam state.
+    caught(
+      breakStart(lf, "  return getExamState(sessionId);\n}", "  return session as unknown as ExamState;\n}"),
+      /instead of a whole exam state/
+    );
+    // The clock started and the module handed over empty.
+    caught(breakStart(lf, "liveQuestions: settledValue(questionsRead),", "liveQuestions: [],"), /hands over no questions/);
   });
 });
 

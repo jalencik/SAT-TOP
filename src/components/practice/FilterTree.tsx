@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DEFAULT_TIMING_MODE, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 // Type-only: erased at compile time, so importing from practice.ts (a
@@ -122,6 +122,9 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
   // mode" is the default, and it is also the only honest default: a clock the
   // student did not ask for would start counting down on their first question.
   const [timingMode, setTimingMode] = useState<TimingMode>(DEFAULT_TIMING_MODE);
+  // True from the tap on Start until the practice screen's first response
+  // arrives - see handleStart for why that gap is long enough to need saying.
+  const [starting, startTransition] = useTransition();
 
   const difficultyArray = [...difficulties];
   const hasAnsweredStatusSelected = statuses.has("correct") || statuses.has("incorrect") || statuses.has("marked");
@@ -285,7 +288,22 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
     if (statuses.size > 0) params.set("status", [...statuses].join(","));
     params.set("len", sessionLength);
     params.set("mode", timingMode);
-    router.push(`/app/question-bank/${section}/practice?${params.toString()}`);
+    // THE TAP IS ANSWERED NOW, NOT WHEN THE SERVER IS.
+    //
+    // A bare router.push to this dynamic route changes nothing on screen until
+    // the server's first response lands - Next waits for it before committing
+    // anything, practice/loading.tsx included - and on slow mobile data that
+    // is half a second to a second and a half of a button that looks dead.
+    // Students tapped it again. Inside a transition, `starting` flips in the
+    // same frame as the tap, so the button reads "Starting…" and stops taking
+    // presses until the practice screen takes over.
+    //
+    // NEVER router.prefetch THIS URL to make it faster. Opening it creates a
+    // practice session and retires whatever run was active in this section,
+    // so a prefetch would start a run the student has not asked for.
+    startTransition(() => {
+      router.push(`/app/question-bank/${section}/practice?${params.toString()}`);
+    });
   }
 
   return (
@@ -565,13 +583,16 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
           <button
             type="button"
             onClick={handleStart}
-            // Disabled only when the server has confirmed the filter matches
-            // nothing. Never disabled on the client's own instant count -
-            // that one is deliberately approximate for 250ms (see above).
-            disabled={currentTotal === 0}
+            // Disabled when the server has confirmed the filter matches
+            // nothing - never on the client's own instant count, which is
+            // deliberately approximate for 250ms (see above) - and while a
+            // Start is already on its way, so a second tap cannot open a
+            // second session behind the first.
+            disabled={currentTotal === 0 || starting}
+            aria-busy={starting}
             className="flex min-h-11 shrink-0 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
           >
-            {startCount === null ? "Start" : `Start (${startCount})`}
+            {starting ? "Starting…" : startCount === null ? "Start" : `Start (${startCount})`}
           </button>
         </div>
       </div>

@@ -40,6 +40,13 @@ export type Profile = {
   examDate: string | null;
   targetScore: number | null;
   figureTheme: FigureTheme;
+  // When this account's row was first written - the student's first visit to
+  // /app, or the day staff created the account for them. It is what Profile
+  // prints as "Member since". It used to come from Clerk's own createdAt,
+  // which cost a Clerk Backend API round trip on every Profile visit, with no
+  // fallback: a Clerk blip turned the Profile tab into "Something went wrong".
+  // At month granularity the two dates agree.
+  createdAt: string;
 };
 
 function parseEmailList(envVar: string | undefined): string[] {
@@ -125,7 +132,7 @@ export const syncCurrentProfile = cache(async function syncCurrentProfile(): Pro
   // stored row or the env lists below.
   const { data: stored, error: storedError } = await supabase
     .from("profiles")
-    .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme, updated_at")
+    .select(PROFILE_COLUMNS)
     .eq("id", userId)
     .maybeSingle();
   // NOT discardable - see the comment above the upsert for why a swallowed
@@ -140,6 +147,20 @@ export const syncCurrentProfile = cache(async function syncCurrentProfile(): Pro
     return toProfile(stored);
   }
 
+  // AWAITED HERE, INSIDE THE REQUEST, ON PURPOSE - including for a stale row
+  // that could have been served as it is.
+  //
+  // Moving this refresh behind the response with Next's after() was tried and
+  // reverted. Nothing could prove Netlify actually runs that deferred work, and
+  // if it quietly did not, names and avatars would stop refreshing and an
+  // OWNER_EMAILS address would stop being put back to developer - with no
+  // error anywhere to say so. It also widened a race this path already has:
+  // the upsert below writes back the role - and, when Clerk has no name, the
+  // name - that was read at the top of this function, so a change a mentor
+  // saves in the admin panel between that read and this write is undone.
+  // Inline, that window is one Clerk call; deferred, it took in the whole
+  // render and stream as well. All of that, to save one Clerk round trip per
+  // student per six hours.
   let user: Awaited<ReturnType<typeof currentUser>> = null;
   try {
     user = await currentUser();
@@ -166,7 +187,7 @@ export const syncCurrentProfile = cache(async function syncCurrentProfile(): Pro
         { id: userId, email: "", name: null, avatar_url: null, role: "student", updated_at: PLACEHOLDER_UPDATED_AT },
         { onConflict: "id" }
       )
-      .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme, updated_at")
+      .select(PROFILE_COLUMNS)
       .single();
     if (placeholderError) throw placeholderError;
     return toProfile(placeholder);
@@ -219,7 +240,7 @@ export const syncCurrentProfile = cache(async function syncCurrentProfile(): Pro
       { id: user.id, email, name, avatar_url: avatarUrl, role, updated_at: new Date().toISOString() },
       { onConflict: "id" }
     )
-    .select("id, email, name, avatar_url, role, exam_date, target_score, figure_theme, updated_at")
+    .select(PROFILE_COLUMNS)
     .single();
   if (error) throw error;
 
@@ -234,7 +255,15 @@ const PROFILE_REFRESH_MS = 6 * 60 * 60 * 1000;
 // Stamped on a placeholder row so it is always stale and always retried.
 const PLACEHOLDER_UPDATED_AT = "1970-01-01T00:00:00.000Z";
 
-function toProfile(row: {
+// Every read and write of the row in this file returns these columns, so the
+// three paths through syncCurrentProfile cannot hand back different shapes.
+// created_at is here for Profile's "Member since"; it is never written - the
+// upsert leaves it alone, so it keeps the row's first-insert time.
+// Not exported: a "use server" module may export async functions only.
+const PROFILE_COLUMNS =
+  "id, email, name, avatar_url, role, exam_date, target_score, figure_theme, updated_at, created_at";
+
+type ProfileRow = {
   id: string;
   email: string;
   name: string | null;
@@ -243,7 +272,11 @@ function toProfile(row: {
   exam_date: string | null;
   target_score: number | null;
   figure_theme: string | null;
-}): Profile {
+  updated_at: string | null;
+  created_at: string;
+};
+
+function toProfile(row: ProfileRow): Profile {
   return {
     id: row.id,
     email: row.email,
@@ -252,6 +285,7 @@ function toProfile(row: {
     role: row.role,
     examDate: row.exam_date,
     targetScore: row.target_score,
+    createdAt: row.created_at,
     // ABSENT MEANS DARK, and which way round this test is written is the
     // whole rule - so do not "simplify" it back.
     //

@@ -48,9 +48,11 @@ import type { Annotation, AnnotationColour, AnnotationUnderline } from "@/lib/an
 // The DOM here is written imperatively rather than through React. React is
 // told the html string once via dangerouslySetInnerHTML and never re-renders
 // those children unless the string itself changes, so the <mark> elements
-// this file inserts are safe from reconciliation. The effect below rewrites
-// innerHTML from scratch before painting, which makes repainting idempotent
-// instead of stacking marks on top of the previous pass.
+// this file inserts are safe from reconciliation. Whenever the effect below
+// paints, it rewrites innerHTML from scratch first, which makes repainting
+// idempotent instead of stacking marks on top of the previous pass. When there
+// is nothing to paint and nothing to wipe it leaves React's DOM alone - see
+// needsRepaint.
 
 export type PendingSelection = {
   startOffset: number;
@@ -338,6 +340,49 @@ function decorate(element: Element, annotation: Annotation) {
   element.setAttribute("data-underline", annotation.underline);
 }
 
+// What the host was last left holding: the html it was written from, and how
+// many highlights that pass was ASKED to draw. Counted from the list rather
+// than from what landed, because a highlight that only tinted a <math> still
+// changed the DOM, and a miscount here would leave a stale mark on screen.
+type PaintedState = { html: string; marks: number } | null;
+
+// DOES THIS PASS HAVE TO REWRITE THE HOST?
+//
+// React writes `html` into the host itself, through dangerouslySetInnerHTML:
+// at commit on mount, and again whenever the string changes - never on a
+// re-render with the same string (react-dom compares the previous __html
+// before it touches innerHTML). The repaint effect used to write the same
+// string AGAIN, unconditionally, so every passage and every stem was parsed
+// and laid out twice on every mount - 59 blocks at once when a Math past
+// paper opens, MathML and inline SVG charts included - although almost none
+// of them had a highlight to draw.
+//
+//   highlights to draw          repaint: they go onto clean html, every time
+//   first pass, none to draw    leave it: React - or the server render this
+//                               hydrated - has just built exactly this DOM
+//   same html, none drawn
+//   before and none now         leave it: nothing on it is ours to wipe
+//   marks before, none now      repaint: it is how the LAST highlight's
+//                               <mark> comes off when it is deleted
+//   different html              repaint, conservatively. React has already
+//                               rewritten it, but a block whose html changes
+//                               without a remount is rare enough that the
+//                               second parse costs a student nothing.
+//
+// Skipping a rewrite changes no offset: the offsets are counted over the live
+// text nodes, and what React wrote - or the server HTML it hydrated, which
+// for a block inside plain <div>s parses identically - is the very markup
+// this file would have written. The passage text and its line numbers are
+// never touched.
+//
+// Module scope, with its types in the signature and none in the body, so
+// tests/papers-annot-smoothness.test.ts can lift it out and run it.
+function needsRepaint(painted: PaintedState, html: string, marks: number): boolean {
+  if (marks > 0) return true;
+  if (painted === null) return false;
+  return painted.html !== html || painted.marks > 0;
+}
+
 type Popover =
   | { kind: "new"; span: { start: number; end: number }; top: number; left: number }
   | { kind: "existing"; annotation: Annotation; top: number; left: number };
@@ -449,22 +494,35 @@ export function AnnotatableHtml({
     setFocusNonce((n) => n + 1);
   }, []);
 
-  // Repaint from the original html every time, so this is idempotent.
+  // What the last pass of the effect below left in the host. See needsRepaint.
+  const paintedRef = useRef<PaintedState>(null);
+
+  // Repaint from the original html whenever there is something to draw or to
+  // wipe, so this is idempotent. A block with no highlights - nearly every
+  // block, on nearly every question - keeps the DOM React wrote instead of
+  // being parsed a second time.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    host.innerHTML = html;
-    for (const annotation of annotations) {
-      if (!paintAnnotation(host, annotation)) {
-        console.warn(
-          `[annotations] highlight ${annotation.id} no longer matches the question text and was not drawn`
-        );
+    if (needsRepaint(paintedRef.current, html, annotations.length)) {
+      host.innerHTML = html;
+      for (const annotation of annotations) {
+        if (!paintAnnotation(host, annotation)) {
+          console.warn(
+            `[annotations] highlight ${annotation.id} no longer matches the question text and was not drawn`
+          );
+        }
       }
     }
-    // The repaint just destroyed whatever had focus. Only a pending request
-    // moves it - an ordinary annotations change with nothing pending (a note
-    // edited in the panel beside this one) must leave the student's caret
-    // exactly where it is.
+    // Recorded on EVERY pass, skipped or not, or deleting the last highlight
+    // would be mistaken for "nothing was ever drawn" and its mark would stay.
+    paintedRef.current = { html, marks: annotations.length };
+    // A repaint destroys whatever had focus, so a pending request is applied
+    // after it - and on a skipped pass too, where nothing was destroyed and it
+    // simply lands where it was asked to. Only a pending request moves focus -
+    // an ordinary annotations change with nothing pending (a note edited in
+    // the panel beside this one) must leave the student's caret exactly where
+    // it is.
     if (pendingFocusRef.current) {
       applyPendingFocus();
       pendingFocusRef.current = null;
@@ -752,8 +810,10 @@ export function AnnotatableHtml({
         onTouchEnd={deferredCapture}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
-        // The html is written by the effect above too; this keeps the first
-        // paint (and the server render) from being an empty box.
+        // THIS is what writes the html: in the server render, on mount and
+        // whenever the string changes. The repaint effect above rewrites it
+        // only when there are highlights to draw or to wipe - see
+        // needsRepaint - so a block with none is parsed once, not twice.
         dangerouslySetInnerHTML={{ __html: html }}
       />
 

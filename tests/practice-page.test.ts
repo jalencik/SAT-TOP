@@ -361,7 +361,7 @@ describe("an answer survives tapping Next", () => {
     // The bug this whole describe is about existed in TWO components, and was
     // fixed in one. PastPaperRunner has the identical shape: handleCheck is
     // the only place that submits an SPR value, typing only touches a local
-    // sprDrafts map, and goToGroup navigates between passages without
+    // draft map (sprDraftsRef), and goToGroup navigates between passages without
     // flushing. Multiple choice was never affected there either, for the same
     // reason - a pick submits immediately - which is exactly what makes the
     // gap easy to miss.
@@ -514,7 +514,7 @@ describe("a grid-in is written once, and is not lost when the phone takes over",
     // Element blur covers every exit inside the app. It does NOT fire when the
     // OS backgrounds the browser - app switch, screen lock, incoming call -
     // and on low-end Android a backgrounded tab is routinely discarded, which
-    // remounts the component with sprDrafts empty and no warning, because
+    // remounts the component with sprDraftsRef empty and no warning, because
     // there was never a failed save.
     //
     // Not a save-on-unmount (CLAUDE.md rule 5): visibilitychange is something
@@ -535,9 +535,12 @@ describe("a wrong grid-in can actually be tried again", () => {
     // to the stored value on re-render. The student could not type a second
     // attempt at all, and their only way forward was "Show the answer" - which
     // defeats the whole "Not quite - try another" rule.
+    //
+    // The drafts are a ref now (a keystroke sets no runner state), so the
+    // draft is read through `.current`.
     assert.match(
       runner,
-      /sprValueFor=\{\(id\) => sprDrafts\[id\] \?\? states\[id\]\?\.selectedChoice \?\? ""\}/
+      /sprValueFor=\{\(id\) => sprDraftsRef\.current\[id\] \?\? states\[id\]\?\.selectedChoice \?\? ""\}/
     );
   });
 

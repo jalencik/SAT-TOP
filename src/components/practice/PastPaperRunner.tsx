@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
@@ -64,13 +64,108 @@ import {
 // included. Same reasoning as QuestionScreen's own NO_ANNOTATIONS.
 const NO_ANNOTATIONS: Annotation[] = [];
 
+// ONE BLOCK'S MARKS - AND THE SAME ARRAY AS LAST TIME WHENEVER THEY DID NOT
+// CHANGE.
+//
+// AnnotatableHtml repaints its block whenever the array it is handed is a new
+// one, and a repaint is an innerHTML rewrite that re-lays-out every equation
+// in the block. A plain .filter() is a new array on every call, so one
+// highlight, restyle, note or delete on ONE stem used to rebuild all 58 stems
+// of a Math paper and the passage with them - and the arrival of the group's
+// highlights did it once more, just as the paper appeared. Now:
+//
+//   no marks for this block     the one shared NO_ANNOTATIONS, every time
+//   every mark is this block's  the question's own list, as it is
+//   a mix                       a filtered copy. Only the anchor owns both
+//                               kinds (it holds the passage's marks), plus
+//                               the odd row saved before passages were grouped
+//
+// Module scope with its types in the signature and none in the body, so
+// tests/papers-annot-smoothness.test.ts can lift it out and run it.
+function rowsForTarget(rows: Annotation[] | undefined, target: AnnotationTarget): Annotation[] {
+  if (!rows || rows.length === 0) return NO_ANNOTATIONS;
+  const kept = rows.filter((a) => a.target === target);
+  if (kept.length === 0) return NO_ANNOTATIONS;
+  return kept.length === rows.length ? rows : kept;
+}
+
+// THE SAME RULE FOR THE THREE EDIT-IN-PLACE HANDLERS. Restyle, note and delete
+// do not know which question owns the row, so they map across every
+// question's list (see mapLoadedRows) - and a .map() hands back a new array
+// even for the lists it did not touch. Each list is kept exactly as it was
+// unless something in it actually changed; when nothing changed anywhere, the
+// same object comes back and the screen does not re-render at all.
+function keepUnchangedRows(
+  byQuestion: Record<string, Annotation[]>,
+  fn: (rows: Annotation[]) => Annotation[]
+): Record<string, Annotation[]> {
+  const next = { ...byQuestion };
+  let changed = false;
+  for (const [id, rows] of Object.entries(byQuestion)) {
+    const mapped = fn(rows);
+    if (mapped.length === rows.length && mapped.every((row, i) => row === rows[i])) continue;
+    next[id] = mapped;
+    changed = true;
+  }
+  return changed ? next : byQuestion;
+}
+
 // A mark that has been DRAWN but whose row the server has not minted yet. The
-// prefix is what keeps an invented id from ever being posted back as though it
-// were a real one - see handleSaveHighlight and the three edit handlers.
+// prefix is how every id is checked before it is posted, so an invented one
+// never goes out as though it were real: the three edit handlers resolve the
+// id they are handed and keep a still-pending one on the client, and a new
+// highlight's replaceIds go through splitReplaceIds.
 const PENDING_PREFIX = "pending-";
 function isPendingAnnotationId(id: string): boolean {
   return id.startsWith(PENDING_PREFIX);
 }
+
+// WHAT A NEW HIGHLIGHT CAN TELL THE SERVER TO DELETE.
+//
+// A highlight drawn over others names them (replaceIds), and the server
+// deletes them once the new row is upserted. One of them can be a mark drawn
+// a moment ago whose own save is still in flight, named by its pending id -
+// and Postgres refuses "pending-1" in a uuid column. That refusal comes AFTER
+// the upsert, so a highlight that HAD saved was taken back off the screen and
+// reported as failed. So each id goes out as the row it is now (`sendable`),
+// and one with no row yet is held back (`waiting`): when its own save answers
+// it waits for the covering save, then deletes its row only if that save
+// stored a different row - if the covering save failed, the mark is shown
+// again instead. See swallowedPendingRef.
+//
+// Module scope with its types in the signature and none in the body, so
+// tests/lm-papers-note-rename.test.ts can lift it out and run it.
+type ReplaceIdSplit = { sendable: string[]; waiting: string[] };
+function splitReplaceIds(
+  replaceIds: readonly string[],
+  resolved: ReadonlyMap<string, string>
+): ReplaceIdSplit {
+  const current = replaceIds.map((id) => resolved.get(id) ?? id);
+  return {
+    sendable: current.filter((id) => !isPendingAnnotationId(id)),
+    waiting: current.filter((id) => isPendingAnnotationId(id)),
+  };
+}
+
+// WHAT A SWALLOWED MARK'S SAVE LEAVES ON THE SERVER, once the later highlight
+// that swallowed it has stored a row over the same words: its own row, or -
+// when its own save did not store - the rows it had swallowed in turn, which
+// that failed write never deleted. Never the covering row itself. The save is
+// an upsert on the span, so a later highlight over exactly these words is
+// handed THIS mark's row back, and deleting it would delete that highlight.
+//
+// Module scope for the same reason as splitReplaceIds.
+function leftoverRowIds(createdId: string | null, sent: string[], coveringId: string): string[] {
+  return (createdId !== null ? [createdId] : sent).filter((id) => id !== coveringId);
+}
+
+// What the student changed on a mark while its save was still in flight - see
+// pendingEditsRef. Only the latest of each kind matters: it is what the mark
+// is wearing, and what its row must end up holding.
+type PendingEdits = {
+  note?: string;
+  style?: { colour: AnnotationColour; underline: AnnotationUnderline };
+};
 
 // THE SELECTION THAT WOULD NOT GO AWAY.
 //
@@ -118,8 +213,10 @@ function isPendingAnnotationId(id: string): boolean {
 //     requirement: AnnotatableHtml's buttons work off the span they captured
 //     when the toolbar opened, not off the live selection.)
 //
-// Module scope, so its identity is stable across every render of a screen that
-// re-renders on each keystroke of a grid-in.
+// Module scope, so it is one function for the life of the page: the effect
+// that adds it removes that same function, however often this screen
+// re-renders - and it does on every answer and every highlight. (A grid-in
+// keystroke used to re-render it too; it no longer does - see sprDraftsRef.)
 function clearStuckSelection(event: PointerEvent): void {
   if (event.button !== 0) return;
   if (event.shiftKey) return;
@@ -379,7 +476,17 @@ export function PastPaperRunner({
   // One draft per question, not one for the screen: every question in the
   // group is on screen at once now, so a single shared string would have made
   // typing into question 3's grid-in also fill questions 4 and 5.
-  const [sprDrafts, setSprDrafts] = useState<Record<string, string>>({});
+  //
+  // A REF, NOT STATE. This was useState, so every character typed into a
+  // grid-in re-rendered this whole runner and, through it, every card of a
+  // 58-question Math paper - typing 3/4 on the cheap phones this is built for
+  // felt sticky. The box now keeps its own draft (PaperGridIn, in
+  // PaperSectionView) and reports each keystroke here. Nothing reads this map
+  // while the student types: a box reads it once, when it mounts
+  // (sprValueFor), and the two saves read it after the keystrokes they need
+  // to see - flushDraft on blur, which saves a changed draft, and handleCheck
+  // on Check, which saves and reveals.
+  const sprDraftsRef = useRef<Record<string, string>>({});
   const [states, setStates] = useState<Record<string, PerQuestionState>>(() => {
     const map: Record<string, PerQuestionState> = {};
     for (const q of questions) {
@@ -505,6 +612,51 @@ export function PastPaperRunner({
   // and so the row that was nevertheless created gets deleted rather than
   // reappearing on the next visit.
   const removedPendingRef = useRef<Set<string>>(new Set());
+  // WHICH PENDING MARK BECAME WHICH STORED ROW (pending id -> stored id).
+  //
+  // A mark's own popover offers the note button from the moment it is drawn,
+  // so a note card can be open - and typed into - when the save answers and
+  // the stored row takes the pending one's place. Two readers need the pairs,
+  // at two different times, which is why they are kept twice:
+  //
+  //   resolvedIdsRef  the edit handlers, at the moment they run. NotesPanel's
+  //                   save is debounced and a popover stays open, so either
+  //                   can arrive after the swap still naming the pending id.
+  //                   Resolved here, it reaches the stored row instead of
+  //                   being dropped as a mark with no row yet. A ref because
+  //                   those calls come from closures made renders ago, which
+  //                   would see state from before the swap.
+  //   renamedIds      NotesPanel, while rendering. It keys each card by the
+  //                   first id its mark had, so the card's draft, its pending
+  //                   save and its textarea - caret included - outlive the
+  //                   swap. Keyed by the new id instead, the card came back
+  //                   empty, or vanished, at the moment the save landed.
+  //
+  // Both are written in one place, handleSaveHighlight's success branch. One
+  // entry per highlight saved on this visit.
+  const resolvedIdsRef = useRef<Map<string, string>>(new Map());
+  const [renamedIds, setRenamedIds] = useState<ReadonlyMap<string, string>>(() => new Map());
+  // A note or a colour given to a mark while its save was in flight. There is
+  // no row to write it to yet, so it waits here, keyed by the pending id, and
+  // handleSaveHighlight sends it the moment the row exists. It cannot live on
+  // the pending row alone: the swap replaces that row with the server's, which
+  // has never heard of it, so a note kept only there was wiped off the screen
+  // at the swap and never written anywhere. Dropped with the mark when the
+  // save fails or the mark is deleted first.
+  const pendingEditsRef = useRef<Map<string, PendingEdits>>(new Map());
+  // PENDING MARKS A LATER HIGHLIGHT SWALLOWED BEFORE THEIR OWN SAVE ANSWERED,
+  // each with a promise of what became of the save that swallowed it: the id
+  // of the stored row that now covers the mark's words, or null when that save
+  // did not store and put the mark back on the screen.
+  //
+  // The later save could not name the mark's row - there was none yet (see
+  // splitReplaceIds) - so the mark's own save reads this when it answers, and
+  // waits for that verdict before it does anything: covered, its row is
+  // deleted rather than shown (leftoverRowIds); put back, it carries on as an
+  // ordinary save. It cannot decide sooner. Deleting at once would delete the
+  // later highlight too when the upsert hands that highlight this row back,
+  // and would leave a mark the failed save put back on screen with no row.
+  const swallowedPendingRef = useRef<Map<string, Promise<string | null>>>(new Map());
   // A plain incrementing counter rather than Date.now(): react-hooks/purity
   // flags Date.now() as an impure call reachable from render.
   const noteFocusNonceRef = useRef(0);
@@ -547,18 +699,27 @@ export function PastPaperRunner({
   // identity every render, and AnnotatableHtml repaints its DOM whenever that
   // prop changes - wiping the student's in-progress selection on any unrelated
   // state change.
-  const stimulusAnnotations = useMemo(
-    () => (groupRows?.[anchorId] ?? NO_ANNOTATIONS).filter((a) => a.target === "stimulus"),
-    [groupRows, anchorId]
-  );
+  //
+  // AND KEYED ON THE ANCHOR'S OWN ROWS, not on groupRows. groupRows is a new
+  // object whenever ANY question's marks change, so depending on it rebuilt
+  // this array - and repainted the whole passage - for a highlight on
+  // question 9's stem. See rowsForTarget for why the result keeps its
+  // identity.
+  const anchorRows = groupRows?.[anchorId];
+  const stimulusAnnotations = useMemo(() => rowsForTarget(anchorRows, "stimulus"), [anchorRows]);
+  const anchorStemAnnotations = useMemo(() => rowsForTarget(anchorRows, "stem"), [anchorRows]);
   // Every stem's marks, pre-split per question for the same identity reason.
+  // The map itself is rebuilt whenever any question's marks change, but each
+  // stem's ARRAY is the one it had before unless its own marks changed - and
+  // the array is what AnnotatableHtml compares, so only that stem repaints.
   const stemAnnotationsByQuestion = useMemo(() => {
     const map: Record<string, Annotation[]> = {};
     for (const q of group.questions) {
-      map[q.id] = (groupRows?.[q.id] ?? NO_ANNOTATIONS).filter((a) => a.target === "stem");
+      map[q.id] =
+        q.id === anchorId ? anchorStemAnnotations : rowsForTarget(groupRows?.[q.id], "stem");
     }
     return map;
-  }, [groupRows, group]);
+  }, [groupRows, group, anchorId, anchorStemAnnotations]);
   // Flattened for the notes panel, which shows what the student wrote across
   // this whole passage rather than per question.
   const annotations = useMemo(
@@ -597,7 +758,10 @@ export function PastPaperRunner({
 
   function focusNote(id: string) {
     noteFocusNonceRef.current += 1;
-    setNoteFocus({ id, nonce: noteFocusNonceRef.current });
+    // Resolved like every other press: a mark's popover stays open across the
+    // swap, so its note button can still name the pending id - and NotesPanel
+    // finds the card by its CURRENT id (`note-<id>`), which no longer is.
+    setNoteFocus({ id: currentAnnotationId(id), nonce: noteFocusNonceRef.current });
   }
 
   async function handleSaveHighlight(
@@ -631,7 +795,9 @@ export function PastPaperRunner({
     // out in the same breath (CLAUDE.md rule 5 - nothing here is deferred or
     // debounced), and one of two things then happens: the stored row replaces
     // the pending one, or the pending one is taken back off the screen and the
-    // student is told. What can no longer happen is nothing.
+    // student is told. What can no longer happen is nothing. (A mark a later
+    // highlight swallows before this answers has already left the screen; the
+    // later save decides what becomes of its row - see swallowedPendingRef.)
     pendingIdRef.current += 1;
     const pendingId = `${PENDING_PREFIX}${pendingIdRef.current}`;
     // The marks this one is about to swallow, kept so a failed save can put
@@ -642,6 +808,17 @@ export function PastPaperRunner({
     const swallowed = (groupRows?.[savedFor] ?? []).filter((a) =>
       request.replaceIds.includes(a.id)
     );
+    // Only ids the server can act on go out with this save - see
+    // splitReplaceIds. A mark held back is handed `covering`, which this save
+    // settles through `announce` on every way out below. Its own save then
+    // deletes its row only if this save stored a different one, and shows the
+    // mark again if this save failed (see swallowedPendingRef).
+    const { sendable, waiting } = splitReplaceIds(request.replaceIds, resolvedIdsRef.current);
+    let announce: (coveringId: string | null) => void = () => {};
+    const covering = new Promise<string | null>((resolve) => {
+      announce = resolve;
+    });
+    for (const id of waiting) swallowedPendingRef.current.set(id, covering);
     const optimistic: Annotation = {
       id: pendingId,
       target,
@@ -674,28 +851,62 @@ export function PastPaperRunner({
         colour: request.colour,
         underline: request.underline,
         note: request.note,
-        replaceIds: request.replaceIds,
+        replaceIds: sendable,
       });
     } catch {
       // savePastPaperHighlight throws on any Supabase error, and a dropped
-      // server-action POST rejects too.
-      dropPendingHighlight(pendingId, savedFor, swallowed);
-      setSaveNotice("That highlight did not save - check your connection and try again.");
+      // server-action POST rejects too. Both end below as a save that did not
+      // store.
+      created = null;
+    }
+    // SWALLOWED WHILE IT WAS IN FLIGHT. A later highlight took this mark off
+    // the screen before this answered and could not name its row, so nothing
+    // here is decided until that later save has been - see
+    // swallowedPendingRef.
+    const swallower = swallowedPendingRef.current.get(pendingId);
+    swallowedPendingRef.current.delete(pendingId);
+    const coveringId = swallower ? await swallower : null;
+    if (coveringId !== null) {
+      // The later highlight stored a row over these words. What this save
+      // leaves under it goes, and the marks this one held back are covered by
+      // that same row. Nothing reaches the screen: the mark already left it.
+      pendingEditsRef.current.delete(pendingId);
+      for (const id of leftoverRowIds(created?.id ?? null, sendable, coveringId)) {
+        void removePastPaperAnnotation(id).catch(() => {});
+      }
+      announce(coveringId);
       return;
     }
     if (!created) {
       dropPendingHighlight(pendingId, savedFor, swallowed);
+      // Told only once the marks it held back are on screen again, so each
+      // one's own save carries on as an ordinary save and finds its mark there.
+      announce(null);
       setSaveNotice("That highlight did not save - check your connection and try again.");
       return;
     }
     const stored = created;
+    // The marks this one held back lie under this row's words, so they go
+    // where it goes - deleted with it, too, when the exit below deletes it:
+    // the student took the whole merged mark away.
+    announce(stored.id);
     // Deleted while it was still in flight. The row exists on the server and
     // would come back on the next visit, so it goes now.
     if (removedPendingRef.current.has(pendingId)) {
       removedPendingRef.current.delete(pendingId);
+      pendingEditsRef.current.delete(pendingId);
       void removePastPaperAnnotation(stored.id).catch(() => {});
       return;
     }
+    // Read before anything below reaches the screen. React has not re-rendered
+    // yet, so a note card the student is in still carries the pending id in
+    // its DOM id - NotesPanel's `note-<id>`, the id its own focus effect looks
+    // up.
+    const noteCardFocused = document.activeElement?.id === `note-${pendingId}`;
+    // From here on, anything that still names the pending id means this row.
+    // See resolvedIdsRef and renamedIds for who reads which.
+    resolvedIdsRef.current.set(pendingId, stored.id);
+    setRenamedIds((prev) => new Map(prev).set(pendingId, stored.id));
     // Re-tagged with the question id on every write, so a highlight made before
     // the initial read landed is still kept rather than dropped for belonging
     // to the placeholder "" question. The filter is the local half of the
@@ -723,15 +934,51 @@ export function PastPaperRunner({
         },
       };
     });
-    if (openNote) focusNote(stored.id);
+    // What the student gave the mark while it waited, sent now that there is a
+    // row to send it to. Through the ordinary handlers, so the row on screen
+    // gets it back - the swap above has just put the server's row there, which
+    // does not have it - and a failure says so the way any other note or
+    // colour does. Both queue behind the swap, so they patch the stored row.
+    const edits = pendingEditsRef.current.get(pendingId);
+    pendingEditsRef.current.delete(pendingId);
+    if (edits?.style) {
+      void handleRestyleAnnotation(stored.id, edits.style.colour, edits.style.underline);
+    }
+    if (edits?.note !== undefined) void handleSaveNote(stored.id, edits.note);
+    if (openNote) {
+      focusNote(stored.id);
+    } else if (noteCardFocused) {
+      // A card opened from the mark's popover while it was pending moves to
+      // the stored id with it. NotesPanel shows an empty card only while
+      // focusId names its mark, so left on the pending id it vanished from
+      // under the caret before a word was typed. Only while the student is
+      // still in it: a new focusId makes NotesPanel focus that card, which
+      // would pull a student who has since moved on - into another note, onto
+      // the passage - back into this one.
+      setNoteFocus((prev) => (prev?.id === pendingId ? { ...prev, id: stored.id } : prev));
+    }
   }
 
   // Takes a mark that was drawn optimistically back off the screen, and puts
-  // back the marks it had swallowed on the way in. Only ever called with an id
-  // this component invented, so there is nothing on the server to undo - and
-  // the restored rows are the ones the server still holds, because the write
-  // that would have deleted them is the write that just failed.
-  function dropPendingHighlight(pendingId: string, questionId: string, restore: Annotation[]) {
+  // back the marks it had swallowed on the way in. Called when the save came
+  // back with no row. A row can exist anyway - the reply can be lost after the
+  // write committed - but this screen never learns its id, so it has nothing
+  // to address; the same words highlighted again land on that row, because the
+  // save is an upsert on the span. The stored marks put back are still on the
+  // server unless that is what happened: the delete that would have removed
+  // them is part of the write that did not answer. A pending one put back is
+  // settled by its own save, which the caller releases straight after this
+  // (announce(null) in handleSaveHighlight).
+  function dropPendingHighlight(pendingId: string, questionId: string, swallowedRows: Annotation[]) {
+    // A note or colour given to the mark while it waited goes with it: this
+    // screen will never learn a row id to send it to.
+    pendingEditsRef.current.delete(pendingId);
+    // Each under the id it is stored as NOW. A mark that was itself pending
+    // when this one swallowed it may have been given its row since, and every
+    // handler resolves a pending id before it matches a row - so one put back
+    // under its pending id could no longer be removed or recoloured on screen.
+    // Read here rather than in the updater, which React may run later.
+    const restore = swallowedRows.map((a) => ({ ...a, id: currentAnnotationId(a.id) }));
     setLoadedAnnotations((prev) => {
       const rows = prev.byQuestion[questionId];
       if (!rows) return prev;
@@ -746,13 +993,28 @@ export function PastPaperRunner({
 
   // The three edit-in-place handlers below do not know, and do not need to
   // know, which question owns the row - they map across every question's list
-  // and the id matches in exactly one of them.
+  // and the id matches in exactly one of them. keepUnchangedRows hands every
+  // OTHER list back untouched, so a restyle on one stem repaints that stem
+  // alone instead of all of them.
+  //
+  // Each starts by resolving the id it was handed (currentAnnotationId), and
+  // from then on uses only that: a press or a note save can name a mark by
+  // the pending id it was drawn under after the stored row has taken its
+  // place.
   function mapLoadedRows(fn: (rows: Annotation[]) => Annotation[]) {
     setLoadedAnnotations((prev) => {
-      const byQuestion: Record<string, Annotation[]> = {};
-      for (const [id, rows] of Object.entries(prev.byQuestion)) byQuestion[id] = fn(rows);
+      const byQuestion = keepUnchangedRows(prev.byQuestion, fn);
+      // Nothing matched - the row was already gone - so nothing re-renders.
+      if (byQuestion === prev.byQuestion) return prev;
       return { ...prev, byQuestion };
     });
+  }
+
+  // The id a mark has NOW: a pending id whose save has answered comes back as
+  // the stored row's id, and any other id comes back as it is - including a
+  // pending id still waiting, which the handlers then treat as pending.
+  function currentAnnotationId(id: string): string {
+    return resolvedIdsRef.current.get(id) ?? id;
   }
 
   async function handleRestyleAnnotation(
@@ -760,46 +1022,55 @@ export function PastPaperRunner({
     colour: AnnotationColour,
     underline: AnnotationUnderline
   ) {
+    const id = currentAnnotationId(annotationId);
     // Recolouring is the one annotation change with no server round trip worth
     // waiting for - the mark repaints from local state immediately and the
     // write catches up.
-    mapLoadedRows((rows) =>
-      rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a))
-    );
-    // A mark still waiting for its row carries an id this component invented.
-    // The colour it is now wearing is already in the request that is in
-    // flight, so there is nothing to send and nothing lost by not sending it.
-    if (isPendingAnnotationId(annotationId)) return;
+    mapLoadedRows((rows) => rows.map((a) => (a.id === id ? { ...a, colour, underline } : a)));
+    if (isPendingAnnotationId(id)) {
+      // No row yet, and the request in flight carries the colour the mark was
+      // DRAWN in, not this one. Kept for handleSaveHighlight to send when the
+      // row exists - see pendingEditsRef.
+      const edits = pendingEditsRef.current;
+      edits.set(id, { ...edits.get(id), style: { colour, underline } });
+      return;
+    }
     try {
-      await setPastPaperAnnotationStyle(annotationId, colour, underline);
+      await setPastPaperAnnotationStyle(id, colour, underline);
     } catch {
       setSaveNotice("That change to your highlight did not save - check your connection.");
     }
   }
 
   async function handleSaveNote(annotationId: string, note: string) {
+    const id = currentAnnotationId(annotationId);
     const trimmed = note.trim();
-    mapLoadedRows((rows) =>
-      rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a))
-    );
-    if (isPendingAnnotationId(annotationId)) return;
+    mapLoadedRows((rows) => rows.map((a) => (a.id === id ? { ...a, note: trimmed || null } : a)));
+    if (isPendingAnnotationId(id)) {
+      // No row to write it to yet. Kept for handleSaveHighlight to send the
+      // moment there is one - see pendingEditsRef.
+      const edits = pendingEditsRef.current;
+      edits.set(id, { ...edits.get(id), note: trimmed });
+      return;
+    }
     try {
-      await setPastPaperAnnotationNote(annotationId, trimmed);
+      await setPastPaperAnnotationNote(id, trimmed);
     } catch {
       setSaveNotice("That note did not save - check your connection and write it again.");
     }
   }
 
   async function handleRemoveAnnotation(annotationId: string) {
-    mapLoadedRows((rows) => rows.filter((a) => a.id !== annotationId));
-    if (isPendingAnnotationId(annotationId)) {
+    const id = currentAnnotationId(annotationId);
+    mapLoadedRows((rows) => rows.filter((a) => a.id !== id));
+    if (isPendingAnnotationId(id)) {
       // Its insert is still in flight. handleSaveHighlight reads this and
       // deletes the row the server is about to hand back.
-      removedPendingRef.current.add(annotationId);
+      removedPendingRef.current.add(id);
       return;
     }
     try {
-      await removePastPaperAnnotation(annotationId);
+      await removePastPaperAnnotation(id);
     } catch {
       setSaveNotice("That highlight was not removed - check your connection and try again.");
     }
@@ -1018,7 +1289,16 @@ export function PastPaperRunner({
         });
       }
     } else {
-      const draft = sprDrafts[id] ?? "";
+      // WHAT THE BOX SHOWS, which is not only what was typed on this visit.
+      // A grid-in typed and left (leaving the box saves it) but never checked
+      // comes back on resume with the stored answer in the box - sprValueFor
+      // below starts the box from it - while nothing has been typed into the
+      // draft map yet. Reading the map alone found nothing and returned, so
+      // Check did nothing to an answer in plain view, however often it was
+      // pressed. `??`, not `||`: a box the student emptied is empty, not the
+      // stored answer. tests/fu-papers-resume-check.test.ts holds this to the
+      // exact expression sprValueFor uses.
+      const draft = sprDraftsRef.current[id] ?? st?.selectedChoice ?? "";
       if (!draft.trim()) return;
       // THE PRESS IS ANSWERED NOW; THE ANSWER IS ANSWERED WHEN IT IS ANSWERED.
       //
@@ -1068,7 +1348,7 @@ export function PastPaperRunner({
   //
   // The same bug QuestionScreen had, in the same shape, and it was fixed there
   // today and not here. handleCheck is the only place that submits an SPR
-  // value, and typing into the box only ever touches the local sprDrafts map -
+  // value, and typing into the box only ever touches the local draft map -
   // so a student who solved a grid-in, typed the number and tapped "Next
   // passage" without pressing Check had it written nowhere. Not a race, not a
   // slow connection: every time.
@@ -1153,7 +1433,7 @@ export function PastPaperRunner({
     // server, so the question resumes with the explanation shut on a student
     // who had asked for it.
     if (st?.checking) return;
-    const draft = (sprDrafts[questionId] ?? "").trim();
+    const draft = (sprDraftsRef.current[questionId] ?? "").trim();
     if (!draft) return;
     // Already the stored answer; nothing to write.
     if (st?.selectedChoice === draft) return;
@@ -1203,7 +1483,7 @@ export function PastPaperRunner({
   // switch, a screen lock, an incoming call - because only document-level
   // events do. On the low-end Android hardware this product targets, a
   // backgrounded tab is routinely discarded to reclaim memory; the component
-  // then remounts with sprDrafts empty and a typed grid-in is gone with no
+  // then remounts with its drafts empty and a typed grid-in is gone with no
   // trace and no warning, because there was never a failed save - there was
   // no save at all.
   //
@@ -1308,9 +1588,13 @@ export function PastPaperRunner({
   //
   // This was inline in the JSX, so every render allocated a fresh array of up
   // to 58 objects carrying two fresh Sets each - 116 Sets per keystroke on a
-  // math section, since the grid-in draft lives in this component's state.
-  // sprDrafts is deliberately not a dependency: the draft reaches the input
-  // through sprValueFor, which is where it belongs.
+  // math section, back when the grid-in draft lived in this component's state.
+  // The draft is not here at all now: the box keeps its own (see
+  // sprDraftsRef), so a keystroke does not render this component.
+  //
+  // An answer DOES rebuild every slot, and that is fine: PaperSectionView
+  // compares each card's slot by content (sameSlot), not by identity, so only
+  // the card whose answer changed redraws.
   const slots = useMemo(
     () =>
       group.questions.map((q) => ({
@@ -1335,10 +1619,78 @@ export function PastPaperRunner({
         // rendered before the layer existed.
         satTop: satTopExplanations[q.id] ?? null,
       })),
-    // satTopExplanations is a prop, so its identity is stable across a
-    // keystroke; it is listed because a slot now shows it, and a dependency
-    // that is missing is a card showing the wrong question's explanation.
+    // satTopExplanations is a prop, so its identity is stable across this
+    // screen's own re-renders; it is listed because a slot now shows it, and
+    // a dependency that is missing is a card showing the wrong question's
+    // explanation.
     [group, states, eliminatedMap, stemOverrides, satTopExplanations]
+  );
+
+  // THE STEM RENDERER IS STABLE, SO A TAP REDRAWS ONE CARD.
+  //
+  // PaperSectionView memoises each question card, and this function is one of
+  // the things a card is drawn from. It used to be an inline closure - a new
+  // function on every render - so every card redrew on every tap and the memo
+  // would have been decoration. Now an answer tap or a grid-in keystroke
+  // leaves it as it is. It changes with the group, with a renumbered heading,
+  // and with ANY change to this passage's marks - a highlight on any stem or
+  // on the passage, a note saved, the group's marks first loading - because
+  // stemAnnotationsByQuestion, one map of every stem's marks, is rebuilt from
+  // groupRows on each of those. Each such change still redraws every card in
+  // React, which costs a little time and nothing else: a stem's own array
+  // keeps its identity unless its marks changed, so AnnotatableHtml rewrites
+  // the DOM of the affected stem only.
+  //
+  // The four toolbar actions are read through a ref at the moment of the
+  // press, not captured here. They are plain functions declared in this
+  // component, new on every render, so capturing them would change this on
+  // every render; reading them at press time also means a stem can never call
+  // a handler from a render ago. The ref is written at commit
+  // (useLayoutEffect, a no-op in React 19's server render), before the browser
+  // can deliver a press.
+  const annotationActionsRef = useRef({
+    save: handleSaveHighlight,
+    restyle: handleRestyleAnnotation,
+    remove: handleRemoveAnnotation,
+    openNote: focusNote,
+  });
+  useLayoutEffect(() => {
+    annotationActionsRef.current = {
+      save: handleSaveHighlight,
+      restyle: handleRestyleAnnotation,
+      remove: handleRemoveAnnotation,
+      openNote: focusNote,
+    };
+  });
+  const renderStem = useCallback(
+    (id: string) => {
+      const q = group.questions.find((item) => item.id === id)!;
+      return (
+        <AnnotatableHtml
+          key={`${id}-stem`}
+          // The SAME text the slot above carries, so the stem a student
+          // reads and the stem parseRationale quotes back at them can
+          // never disagree about which questions the heading names.
+          html={stemOverrides.get(id) ?? q.stemHtml}
+          // question-figures for the same reason as the passage below:
+          // the scope belongs on the injected markup, not on a wrapper
+          // that also holds this app's own controls.
+          className="prose-question question-figures"
+          // The same array as last render unless THIS stem's marks changed -
+          // see rowsForTarget - so a highlight elsewhere does not repaint it.
+          annotations={stemAnnotationsByQuestion[id] ?? NO_ANNOTATIONS}
+          onSave={(request, openNote) =>
+            void annotationActionsRef.current.save(id, "stem", request, openNote)
+          }
+          onRestyle={(annId, colour, underline) =>
+            void annotationActionsRef.current.restyle(annId, colour, underline)
+          }
+          onRemove={(annId) => void annotationActionsRef.current.remove(annId)}
+          onOpenNote={(annId) => annotationActionsRef.current.openNote(annId)}
+        />
+      );
+    },
+    [group, stemOverrides, stemAnnotationsByQuestion]
   );
 
   // WHAT ONE UNIT OF THIS BOOKLET IS CALLED. Reading and Writing are read as
@@ -1663,16 +2015,26 @@ export function PastPaperRunner({
             onToggleEliminate={toggleEliminate}
             onCheck={handleCheck}
             onShowAnswer={showAnswer}
+            // WHAT A GRID-IN BOX STARTS FROM, read once when the box mounts;
+            // after that the box keeps its own draft and nothing overwrites
+            // it.
+            //
             // The DRAFT wins. This used to read selectedChoice first, and once
             // anything wrote that field the controlled input stopped accepting
             // keystrokes - React reverted every character back to the stored
             // value on re-render. A student who checked a wrong grid-in could
             // not type a second attempt at all; their only way forward was
             // "Show the answer", which defeats the entire "Not quite - try
-            // another" rule this screen is built on. On first load sprDrafts is
-            // empty, so a resumed answer still shows.
-            sprValueFor={(id) => sprDrafts[id] ?? states[id]?.selectedChoice ?? ""}
-            onSprChange={(id, value) => setSprDrafts((prev) => ({ ...prev, [id]: value }))}
+            // another" rule this screen is built on. On first load the drafts
+            // are empty, so a resumed answer still shows - and a box that
+            // remounts (another passage, and back) gets back what was typed.
+            sprValueFor={(id) => sprDraftsRef.current[id] ?? states[id]?.selectedChoice ?? ""}
+            // RECORDED, NOT RENDERED. A keystroke writes the draft where the
+            // two saves read it and sets no state, so typing re-renders the
+            // box alone - see sprDraftsRef.
+            onSprChange={(id, value) => {
+              sprDraftsRef.current[id] = value;
+            }}
             onSprBlur={(id) => void flushDraft(id)}
             // The same three-pen toolbar the question bank and the mock exam
             // use, unmodified - it is handed a different set of rows and a
@@ -1721,31 +2083,9 @@ export function PastPaperRunner({
                 onOpenNote={(id) => focusNote(id)}
               />
             )}
-            renderStem={(id) => {
-              const q = group.questions.find((item) => item.id === id)!;
-              return (
-                <AnnotatableHtml
-                  key={`${id}-stem`}
-                  // The SAME text the slot above carries, so the stem a student
-                  // reads and the stem parseRationale quotes back at them can
-                  // never disagree about which questions the heading names.
-                  html={stemOverrides.get(id) ?? q.stemHtml}
-                  // question-figures for the same reason as the passage above:
-                  // the scope belongs on the injected markup, not on a wrapper
-                  // that also holds this app's own controls.
-                  className="prose-question question-figures"
-                  annotations={stemAnnotationsByQuestion[id] ?? NO_ANNOTATIONS}
-                  onSave={(request, openNote) =>
-                    void handleSaveHighlight(id, "stem", request, openNote)
-                  }
-                  onRestyle={(annId, colour, underline) =>
-                    void handleRestyleAnnotation(annId, colour, underline)
-                  }
-                  onRemove={(annId) => void handleRemoveAnnotation(annId)}
-                  onOpenNote={(annId) => focusNote(annId)}
-                />
-              );
-            }}
+            // Stable across taps and keystrokes - see renderStem above - so
+            // PaperSectionView's memoised cards hold.
+            renderStem={renderStem}
             // One panel for the whole passage, holding notes from the passage
             // and from every stem together - a student looking for what they
             // wrote does not care which half of the screen it came from.
@@ -1759,9 +2099,10 @@ export function PastPaperRunner({
                   void handleSaveNote(id, "");
                   setNoteFocus((prev) => (prev?.id === id ? null : prev));
                 }}
-                // See NotesPanel's own note: one standing sentence fewer on
-                // the screen the owner called too busy. Failed saves are still
-                // announced, by saveNotice below.
+                // Pending id -> stored id, so a card opened on a mark that has
+                // just been drawn keeps its draft and its caret when the
+                // stored row takes the mark's place. See renamedIds above.
+                renamedIds={renamedIds}
               />
             }
           />

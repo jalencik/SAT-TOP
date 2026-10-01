@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import Link from "next/link";
 import { MountainMark } from "@/components/landing/MountainMark";
 import { reportClientError } from "@/lib/client-errors";
@@ -19,11 +19,28 @@ import { reportClientError } from "@/lib/client-errors";
 // removed on the assumption the other covers it.
 export default function AppError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  // retry, NOT reset - and which one this is decides whether the button works.
+  //
+  // reset() only clears the boundary's error state and re-renders its children
+  // from the router cache. For an error thrown by a server component - a
+  // dropped database connection, a Clerk blip, which is most of what lands
+  // here - that cached payload still holds the thrown error, so reset() caught
+  // the very same error again and the student saw this screen straight back.
+  // "Try again" was a button that could not succeed.
+  //
+  // retry() (stable since Next 16.3) is reset() plus router.refresh() inside a
+  // transition: it re-runs the page's server reads and re-renders with the new
+  // payload, which is what "try again" means on a transient failure.
+  retry: () => void;
 }) {
+  // A refetch is a full round trip on slow mobile data. Without a visible
+  // change the button looks dead and gets pressed again and again; this keeps
+  // it saying "Trying again…", disabled, until the new payload has rendered.
+  const [retrying, startRetry] = useTransition();
+
   useEffect(() => {
     // The console is where a developer can still read what actually threw.
     // It deliberately does NOT reach the page: a stack trace on screen tells a
@@ -56,13 +73,15 @@ export default function AppError({
       <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
         <button
           type="button"
-          // reset() re-renders the segment that threw. On a transient failure -
-          // which is most of them - the page simply comes back, with no reload
-          // and nothing lost from the rest of the app around it.
-          onClick={reset}
-          className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
+          // Refetches and re-renders the segment that threw. On a transient
+          // failure - which is most of them - the page simply comes back, with
+          // no reload and nothing lost from the rest of the app around it.
+          onClick={() => startRetry(() => retry())}
+          disabled={retrying}
+          aria-busy={retrying}
+          className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
         >
-          Try again
+          {retrying ? "Trying again…" : "Try again"}
         </button>
         <Link
           href="/app"

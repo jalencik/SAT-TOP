@@ -189,13 +189,17 @@ export function BugReportModal({
               <label htmlFor="bug-report-description" className="text-sm text-text-2">
                 What went wrong?
               </label>
+              {/* text-base (16px) at every width, not text-sm: iOS Safari
+                  zooms the whole page when a field under 16px takes focus,
+                  and this dialog also opens over the mock exam, which
+                  withholds pinch-zoom. An iPad is iOS Safari too. */}
               <textarea
                 id="bug-report-description"
                 name="description"
                 required
                 placeholder="The answer choices overlapped the Check button…"
                 rows={4}
-                className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
+                className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
               />
             </div>
 

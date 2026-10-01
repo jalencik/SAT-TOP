@@ -32,13 +32,21 @@ export function ExamTimer({
   hidden: boolean;
   onToggleHidden: () => void;
 }) {
+  // Every control here is at least 44x44 (CLAUDE.md #6), and min-w-11 says so
+  // in the class rather than leaving it to the label: "Hide" in 12px text with
+  // px-2 measured 41.5px wide, under the minimum. Show is wider than 44px on
+  // its own and carries the class anyway, so the rule holds by construction.
+  //
+  // Width cost on the practice top bar (ExamTopBar.tsx): the clock column is
+  // 88px, the 44px pause button beside the 44px Hide. That bar gives the
+  // shortfall to its left group, never to the tools - see its header.
   if (hidden) {
     return (
       <div className="flex shrink-0 flex-col items-center justify-center">
         <button
           type="button"
           onClick={onToggleHidden}
-          className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
+          className="min-h-11 min-w-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
         >
           Show
         </button>
@@ -74,7 +82,7 @@ export function ExamTimer({
         <button
           type="button"
           onClick={onToggleHidden}
-          className="min-h-11 px-2 text-xs text-text-2 hover:text-text"
+          className="min-h-11 min-w-11 px-2 text-xs text-text-2 hover:text-text"
         >
           Hide
         </button>

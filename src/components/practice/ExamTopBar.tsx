@@ -13,13 +13,34 @@ import { warmDesmos, prefetchDesmosNow } from "@/components/practice/DesmosCalcu
 // The Bluebook navigation strip (spec items 8, 10-12, 14-21, 23, 54-55).
 //
 // Three regions, and the timer is the middle one: both side regions are
-// flex-1 from a zero basis, so they take equal width and the clock sits dead
-// centre without any measuring.
+// flex-1 from a zero basis, so when there is room they take equal width and
+// the clock sits dead centre without any measuring.
 //
-// Everything here is >=44x44 (CLAUDE.md #6). At 375px the strip carries Back,
-// the mountain, the clock, the two tools, Mark and More with about 11px to
-// spare, which is why the labels - not the controls - are what disappear on a
-// phone.
+// ON A PHONE THERE IS NOT ROOM, AND THE CLOCK MOVES - NEVER THE TOOLS.
+// Everything here is >=44x44 (CLAUDE.md #6), which is why the labels, not the
+// controls, are what disappear on a phone. Measured with the real fonts
+// (2026-10-01): the practice clock column is 88px (its 44px pause button
+// beside the 44px "Hide" - Hide was 41.5px wide until it got min-w-11), and on
+// Math the right group is Calculator, Reference and More - three 44px boxes
+// and two 4px gaps, 140px, or 155px once focus mode puts "100%+" above More.
+// Equal halves give each side (width - 16 padding - 8 gaps - 88) / 2: 131.5px
+// at 375, 124px at 360, 104px at 320. All short of 140. The right group used to be min-w-0 too, so it was squeezed below its
+// own buttons and justify-end spilled them LEFT, onto the clock: 3px into it
+// at 375, 11px at 360 (where the Calculator's border crossed "Hide" and took
+// its taps), 31px at 320, and 18-46px with the battery showing. This comment
+// used to say "about 11px to spare at 375"; that sum forgot the equal-halves
+// split.
+//
+// So the right group is min-w-fit - never narrower than its tools - and the
+// left group absorbs the shortfall. The clock sits left of centre on a phone
+// (8.5px at 375, 16px at 360, 36px at 320) and keeps its 4px gap from the
+// tools at every width. At 320 on Math the left group is 68px, under the 70px
+// (4.375rem) Back and the mountain need together, so the mountain hides by its
+// container query and Back stays. See the left group for how it gives way.
+//
+// Mark, if a caller ever passes it, adds 48px to the right group; nothing
+// passes it today (see the prop's comment), and on Math at 320 it would not
+// fit beside Back.
 
 export type ExamToolsState = {
   calculatorOpen: boolean;
@@ -110,7 +131,9 @@ export function ExamTopBar({
   // exists - so this is "a Math question is on screen", not "warm it
   // everywhere". Deferred to idle so it never competes with the question
   // itself for the connection; warmDesmos then decides for itself whether this
-  // particular connection can afford the download at all.
+  // particular connection can afford the download at all. It only ever
+  // DOWNLOADS - running 4 MB of calculator mid-question froze taps, so the run
+  // waits for the button (see warmDesmos).
   const mathTools = tools !== null;
   useEffect(() => {
     if (!mathTools) return;
@@ -120,7 +143,9 @@ export function ExamTopBar({
       return () => window.cancelIdleCallback?.(handle);
     }
     // Safari has no requestIdleCallback. A plain timeout is a fair stand-in
-    // here: the work is one script tag, and 2s is well past first paint.
+    // here: the work is a few <link> tags that run no calculator code, and 2s
+    // is well past first paint. (Safari also has no navigator.connection, so
+    // warmDesmos only preconnects there - see canAffordPrefetch.)
     const timer = window.setTimeout(warmDesmos, 2000);
     return () => window.clearTimeout(timer);
   }, [mathTools]);
@@ -128,7 +153,18 @@ export function ExamTopBar({
   return (
     <>
       <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-divider px-2 sm:gap-2 sm:px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+        {/* The region that gives way when a phone is too narrow for equal
+            halves (see the header). It holds Back (44px), a 6px gap and the
+            20px mountain: 70px. At 320 with focus mode's battery showing it
+            gets only ~55px, and a flex row that is too small does not
+            squash its children - it spills them right, under the clock. So
+            this group is a size container and the mountain is hidden below
+            exactly the 4.375rem it needs (container-queried, because only
+            THIS group's width decides whether it fits). Back never shrinks
+            or hides; below ~310px with the battery (~295px without) even
+            Back no longer fits beside the clock, and no phone this app
+            targets is that narrow. */}
+        <div className="@container flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           <Link
             href={backHref}
             aria-label={backLabel}
@@ -140,7 +176,7 @@ export function ExamTopBar({
           </Link>
           {/* Spec items 54-55: our mark sits directly above the question, so a
               student reading it knows whose product they are inside. */}
-          <MountainIcon className="h-5 w-5 shrink-0 text-yellow" aria-hidden="true" />
+          <MountainIcon className="h-5 w-5 shrink-0 text-yellow @max-[4.375rem]:hidden" aria-hidden="true" />
           <span className="hidden truncate text-sm text-text-2 md:block">{moduleLabel}</span>
         </div>
 
@@ -152,7 +188,13 @@ export function ExamTopBar({
           onToggleHidden={onToggleTimerHidden}
         />
 
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+        {/* min-w-fit, NOT min-w-0. With min-w-0 this group took exactly half
+            the leftover width even when its buttons needed more, and
+            justify-end pushed the overflow LEFT, over the clock - where the
+            Calculator, coming later in the DOM, stole taps meant for "Hide".
+            Every child below is shrink-0, so "fit" is the true width of the
+            tools and the left group absorbs the difference instead. */}
+        <div className="flex min-w-fit flex-1 items-center justify-end gap-1 sm:gap-2">
           {tools && (
             <>
               <ToolButton
@@ -162,7 +204,8 @@ export function ExamTopBar({
                 icon={<CalculatorIcon className="h-5 w-5" />}
                 // Hover on a desktop, finger-down on a phone. Both land before
                 // the click does, and both mean the same thing - this student
-                // is about to want the calculator - so the 2 MB download gets a
+                // is about to want the calculator - so the ~1 MB download (or,
+                // if the idle prefetch already fetched it, running it) gets a
                 // head start instead of beginning from zero on the tap.
                 onIntent={prefetchDesmosNow}
               />

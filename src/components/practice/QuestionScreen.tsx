@@ -56,6 +56,12 @@ import {
 // time and would repaint AnnotatableHtml's DOM on every timer tick.
 const NO_ANNOTATIONS: Annotation[] = [];
 
+// The empty starting point of the pending -> stored highlight id pairs
+// NotesPanel is handed, shared for the same reason: the prop keeps one
+// identity until a mark is first saved, and resetting it on a question that
+// saved none changes nothing.
+const NO_RENAMES: ReadonlyMap<string, string> = new Map();
+
 // How long one question fetch may hang before this screen calls it dead.
 // A server action carries no timeout of its own, so a request that never
 // settles - a connection dropped mid-flight on a phone changing cell tower -
@@ -63,6 +69,54 @@ const NO_ANNOTATIONS: Annotation[] = [];
 // 15s is far longer than a real question read on a slow mobile connection and
 // short enough to catch a stuck one while the student is still looking at it.
 const QUESTION_LOAD_TIMEOUT_MS = 15_000;
+
+// How close together two moves have to be to count as one tap made twice.
+//
+// Cheap touch screens register a double tap on Next all the time. While every
+// move unmounted the whole screen, the second tap landed on a bare "Loading…"
+// with no buttons on it and did nothing. Now the surface stays put - Previous
+// and Next are still under the thumb - so the second tap would land on Next
+// again and silently skip a question the student never saw. 250ms is well
+// inside a double tap and well outside a deliberate second press: nobody reads
+// a question and decides to move on again in a quarter of a second.
+const DOUBLE_TAP_MS = 250;
+
+// A highlight that has been DRAWN but whose row the server has not stored yet
+// carries an id this screen made up. The prefix is what keeps such an id from
+// ever being sent back as though it were a real one: Postgres rejects
+// "pending-3" in a uuid column, and in saveHighlight's replaceIds it would do
+// so AFTER the new row was written - so the screen would roll back a
+// highlight that had actually saved. See handleSaveHighlight and storedIdOf.
+// Same prefix as PastPaperRunner's, for the same reason.
+const PENDING_PREFIX = "pending-";
+function isPendingAnnotationId(id: string): boolean {
+  return id.startsWith(PENDING_PREFIX);
+}
+
+// Everything one question needs to be shown: the question, this student's
+// attempt and their highlights, in one server action.
+type QuestionBundle = Awaited<ReturnType<typeof getQuestionBundle>>;
+
+// Opening questions this browser tab has already started a screen from.
+//
+// The practice pages read the run's first question on the server and hand it
+// in as initialBundle, so the question is in the HTML instead of one more
+// round trip after hydration (see the seed at the top of QuestionScreen). That
+// bundle is a snapshot of the attempt AS IT WAS WHEN THE PAGE RENDERED - and
+// Next 16 keeps the page's payload for the browser's Back and Forward buttons
+// (segment-cache/bfcache.js) and restores it with no staleness check at all.
+// So a student who answered the opening question, left for the dashboard and
+// pressed Back would get a fresh mount handed the very same object, and see
+// their answered question as unanswered.
+//
+// Recorded by identity: a restore hands back the same decoded object, while
+// every real render - Start, Continue, Resume, a refresh - delivers a new one.
+// A seed already used is refused, and that mount asks the server instead, the
+// way every mount did before seeding existed. A WeakSet, so a finished run's
+// bundle is not held in memory for the life of the tab. Module-level because
+// the whole point is to outlive the component; on the server it is never
+// written (effects do not run there), so it cannot leak between requests.
+const usedOpeningBundles = new WeakSet<QuestionBundle>();
 
 // EVERY PICTURE FOUND IN A QUESTION'S HTML.
 //
@@ -221,6 +275,7 @@ export function QuestionScreen({
   questionIds,
   initialIndex = 0,
   initialResults = [],
+  initialBundle = null,
   returnHref = "/app/question-bank",
   // Where the exam surface's "Go back" control leads (spec item 8): the screen
   // the student chose Math or Reading & Writing on, which is
@@ -237,13 +292,60 @@ export function QuestionScreen({
   // given after the refresh. Empty for a fresh start and for Saved/Mistakes,
   // which have no "resume into" case.
   initialResults?: SessionResult[];
+  // The opening question - questionIds[initialIndex] - read by the page on the
+  // server, or null when that read failed, was refused, or did not answer
+  // within the page's short wait (readOpeningQuestion). Practice only: the
+  // mock exam never seeds its screen this way, because a mock module's answer
+  // keys must not reach the client before it is finished.
+  initialBundle?: QuestionBundle | null;
   returnHref?: string;
   backHref?: string;
   session?: PracticeSessionMeta;
 }) {
+  // THE FIRST RENDER IS THE QUESTION, NOT "LOADING…".
+  //
+  // Every field below that describes the question on screen starts from this
+  // seed, set to exactly what showBundle would set - so the server renders the
+  // question into the HTML, the browser hydrates the same thing, and the
+  // student starts reading before the JavaScript has finished arriving. It
+  // used to be one more round trip after hydration, the longest wait in the
+  // practice flow on a slow phone.
+  //
+  // Only the question the run opens on, and only once per payload - see
+  // usedOpeningBundles above for the Back-button case that rule exists for.
+  // Nothing here reads the clock, the viewport or storage: the server runs
+  // this same initialiser, and a first render that differs in the browser is
+  // a hydration mismatch. With no seed every field starts empty and the load
+  // effect fetches the question, the way it always did.
+  const [seed] = useState<QuestionBundle | null>(() =>
+    initialBundle &&
+    initialBundle.question.id === questionIds[initialIndex] &&
+    !usedOpeningBundles.has(initialBundle)
+      ? initialBundle
+      : null
+  );
   const [index, setIndex] = useState(initialIndex);
-  const [question, setQuestion] = useState<QuestionData | null>(null);
-  const [attempt, setAttempt] = useState<AttemptState | null>(null);
+  const [question, setQuestion] = useState<QuestionData | null>(() => seed?.question ?? null);
+  const [attempt, setAttempt] = useState<AttemptState | null>(() => seed?.attempt ?? null);
+  // The section of the last question this screen SHOWED, kept while the next
+  // one loads. The top bar's label and the Math tools (calculator, reference
+  // sheet) are chosen by section, and reading it off `question` alone made them
+  // vanish for the length of every fetch, because `question` is null then -
+  // and unmounting the calculator destroys the student's graph. Seeded from
+  // the opening question when the page sent one, else from the session for a
+  // question-bank run; Saved and Mistakes pass no session and otherwise learn
+  // it from their first question.
+  const [shownSection, setShownSection] = useState<Section | null>(
+    () => seed?.question.section ?? session?.section ?? null
+  );
+  // Which question is on screen right now, readable from callbacks that
+  // outlive a render: the load effect skips a question goTo already showed,
+  // and a late reply (an answer save, community stats, a highlight save, a
+  // bookmark revert) checks it before it paints. A ref, not state, because
+  // nothing renders from it. The seed is on
+  // screen from the first render, so it starts as the seed's id - see the
+  // mount effect beside the load effect for why it is not shown a second time.
+  const shownIdRef = useRef<string | null>(seed?.question.id ?? null);
   // Which question's load failed, and on which attempt. Tagged rather than a
   // bare boolean for the same reason loadedAnnotations below is tagged: the
   // flag then cannot outlive the thing it describes, so no effect has to
@@ -262,9 +364,16 @@ export function QuestionScreen({
   // server that has genuinely moved on would hammer it, never succeed, and
   // give the student no way to stop it.
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [pendingChoice, setPendingChoice] = useState<string | null>(null);
-  const [sprValue, setSprValue] = useState("");
-  const [checked, setChecked] = useState(false);
+  // The next four start from the seed by showBundle's own rules, written out
+  // there with the reasons: the stored pick, a grid-in's stored text, and
+  // settled only when the stored answer was CORRECT - a missed grid-in must
+  // load open, or the wrong-answer trap described in showBundle comes back
+  // through the first render.
+  const [pendingChoice, setPendingChoice] = useState<string | null>(() => seed?.attempt.selectedChoice ?? null);
+  const [sprValue, setSprValue] = useState(() =>
+    seed?.question.questionType === "spr" ? (seed.attempt.selectedChoice ?? "") : ""
+  );
+  const [checked, setChecked] = useState(() => seed?.attempt.isCorrect === true);
   // "CHECKED" WAS CARRYING TWO MEANINGS, AND A MISSED GRID-IN NEEDED THEM APART.
   //
   // `checked` above means SETTLED: the question is done with, the input locks
@@ -282,7 +391,7 @@ export function QuestionScreen({
   // is in the box. Set by every check, right or wrong, and it is what the
   // banner and all three routes into the explanation read now. Nothing about
   // locking or disclosure reads it - those stay on `checked`.
-  const [attempted, setAttempted] = useState(false);
+  const [attempted, setAttempted] = useState(() => seed?.attempt.isCorrect === true);
   // Cross-outs for the WHOLE run, keyed by question id - not just the
   // current question - so scrolling back to a question already marked up
   // (or refreshing on it) shows the same marks instead of a blank slate.
@@ -290,14 +399,21 @@ export function QuestionScreen({
   const [eliminatedMap, setEliminatedMap] = useState<Record<string, string[]>>(session?.eliminatedMap ?? {});
   // Marked-for-review status for the WHOLE run, not just whichever question
   // is on screen - keyed by question id so it survives Next/Previous/jump.
-  // Unlike eliminatedMap there is no server-seeded field to start it from
-  // yet, so it starts empty and is filled in two ways below: a bulk read on
-  // mount (every id this run/list touches, in one request) and a per-question
-  // sync inside the currentId-loading effect, which is the freshest read for
-  // whichever question is actually being looked at. Feeds QuestionNavigator's
-  // marked badge - opening the navigator mid-run used to show no sign of
-  // which questions had already been marked, which is the owner's report.
-  const [markedMap, setMarkedMap] = useState<Record<string, boolean>>({});
+  // Feeds QuestionNavigator's marked badge - opening the navigator mid-run
+  // used to show no sign of which questions had already been marked, which is
+  // the owner's report.
+  //
+  // It starts with ONE entry, the opening question's, taken from the page's
+  // seed: the same entry showBundle would write for it. Nothing re-applies the
+  // seed after that (see the mount effect beside the load effect). Unlike
+  // eliminatedMap, the session row carries no marks for the rest of the run,
+  // so they come from a bulk read on mount (every id this run/list touches,
+  // in one request), from showBundle's entry for each question it shows - the
+  // freshest read for whichever question is actually being looked at - and
+  // from the bookmark itself.
+  const [markedMap, setMarkedMap] = useState<Record<string, boolean>>(() =>
+    seed ? { [seed.question.id]: seed.attempt.markedForReview } : {}
+  );
   // Whether THIS batch's checkpoint write landed - every question-bank
   // session writes one now, not only Endless (see handleAdvance) - read by
   // SessionSummary below to offer a link to the Performance page. Reset per
@@ -307,6 +423,12 @@ export function QuestionScreen({
   // both reset on the next session's own remount - see the key on
   // QuestionScreen in the practice route).
   const [checkpointSaved, setCheckpointSaved] = useState(false);
+  // True from the tap on Finish until the summary appears. The tap used to
+  // change nothing on screen for two serialised server actions - finishingRef
+  // quietly swallowed the repeat taps, so the button looked dead at the most
+  // rewarding moment of the session. The Finish button reads "Saving…" while
+  // this is true; see handleAdvance.
+  const [finishing, setFinishing] = useState(false);
   // The ABC toggle in the question header. On by default, exactly as Bluebook
   // opens. Deliberately NOT reset per question - a student who turned the
   // cross-out circles off wants them off for the whole sitting, not until the
@@ -348,37 +470,57 @@ export function QuestionScreen({
   // react-hooks/set-state-in-effect rejects, and tagging them makes it
   // structurally impossible to paint one question's highlights onto another's
   // passage during the moment between switching questions and the new read
-  // arriving.
+  // arriving. The opening question's highlights come with the seed, tagged the
+  // way showBundle tags them, so they are painted in the first render too.
   const [loadedAnnotations, setLoadedAnnotations] = useState<{
     questionId: string;
     rows: Annotation[];
-  }>({ questionId: "", rows: [] });
+  }>(() => (seed ? { questionId: seed.question.id, rows: seed.annotations } : { questionId: "", rows: [] }));
   // Which note card the caret should jump to. Carries a counter as well as an
   // id, so pressing the note button twice on the SAME highlight focuses it
   // twice - with the id alone the second press would not change the prop and
   // the panel would have nothing to react to.
   const [noteFocus, setNoteFocus] = useState<{ id: string; nonce: number } | null>(null);
+  // Which pending highlight id became which stored one, for NotesPanel: it
+  // keys a card by the FIRST id in a pair, so a note card open on a fresh
+  // mark keeps its React key, its draft and its pending save when the stored
+  // row takes the pending one's place. Filled by handleSaveHighlight when a
+  // save answers, whichever question is on screen then, and emptied by
+  // showBundle for each new question - so it holds the marks saved since the
+  // question on screen was shown, which can include one from a question left
+  // while its save was in flight. That one is harmless: a pending id is never
+  // reused, so its pair cannot rekey a card here. Same shape as the mock
+  // exam's.
+  const [renamedAnnotationIds, setRenamedAnnotationIds] = useState<ReadonlyMap<string, string>>(NO_RENAMES);
   // A plain incrementing counter rather than Date.now(): react-hooks/purity
   // flags Date.now() as an impure call reachable from render, and a counter
   // does the actual job - "a value that changes on every press" - without
   // pulling in the wall clock at all.
   const noteFocusNonceRef = useRef(0);
+  // Which question's highlight write failed, and what to say about it. Tagged
+  // for the reason saveFailure and loadFailure are: a write can fail after the
+  // student has moved on, and the notice belongs to the question whose mark
+  // went missing, not to whichever question is on screen when the reply lands.
+  const [annotationFailure, setAnnotationFailure] = useState<{
+    questionId: string;
+    message: string;
+  } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Put keyboard focus back on the question when a new one arrives.
   //
-  // goTo sets question to null while the next one loads, which makes this
-  // component take its early return and render only "Loading...". That
-  // unmounts the entire question subtree - INCLUDING the Next button the
-  // student just pressed - so the browser resets focus to <body>. When the
-  // fetch lands (this screen budgets 15s for it on a slow connection) focus
-  // is at the top of the document.
+  // When the next question is not cached yet, goTo clears the body to a
+  // loading outline while it is fetched. The question subtree that held the
+  // Next button the student just pressed is replaced, so the browser resets
+  // focus to <body>, and when the fetch lands (this screen budgets 15s for it
+  // on a slow connection) focus is at the top of the document. A cached
+  // question swaps in place and loses nothing, but the move below still runs
+  // for it, because it is also what announces the new question.
   //
   // For a keyboard-only student that meant tabbing past the back link, Mark
   // for review, the timer, the tools, the More menu, the ABC toggle and the
   // navigator to reach the answer choices again - on every question of a 25-
-  // or 100-question drill. The mock exam never had this bug: ExamScreen's goTo
-  // only changes an index, nothing unmounts, and focus stays put.
+  // or 100-question drill.
   //
   // Deliberately skips the FIRST question. Moving focus on initial load would
   // yank the caret before the student has done anything, which is its own
@@ -431,8 +573,15 @@ export function QuestionScreen({
   const focus = useFocusMode(containerRef);
 
   function focusNote(id: string) {
+    // A mark's popover keeps the mark as it was when it opened, so one opened
+    // while the mark was still saving names it by its pending id. Once the
+    // stored row has taken its place no card has that id, and the popover's
+    // note button focused nothing. Resolved through the same pairs
+    // sameAnnotation reads; a mark still saving keeps its pending id, and its
+    // save moves the focus on when it answers.
+    const stored = isPendingAnnotationId(id) ? storedIdsRef.current.get(id) : null;
     noteFocusNonceRef.current += 1;
-    setNoteFocus({ id, nonce: noteFocusNonceRef.current });
+    setNoteFocus({ id: stored ?? id, nonce: noteFocusNonceRef.current });
   }
 
   // Every submitAnswer call queues behind the one before it, rather than
@@ -448,13 +597,36 @@ export function QuestionScreen({
   // useExamAutosave already enforces for the mock exam - see that file's
   // header comment.
   const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
+  // How many submits have been sent and not yet settled. Zero means nothing is
+  // ahead of the next one - see the send below.
+  const submitsInFlightRef = useRef(0);
   function submitSequenced(questionId: string, choice: string): Promise<{ isCorrect: boolean }> {
-    // The cached bundle for this question carries the attempt as it was when
-    // fetched. The moment the student answers, that copy is wrong - navigating
-    // away and back would restore their OLD selection. Drop it and let the next
-    // visit re-read.
-    bundleCache.current.delete(questionId);
-    const run = submitQueueRef.current.then(() => submitAnswer(questionId, choice));
+    // THE CACHED COPY LEARNS THE ANSWER IN THE SAME TICK THE SERVER IS TOLD.
+    //
+    // The cached bundle carries the attempt as it was when fetched, so the
+    // moment the student answers it is wrong - Back and Next again would
+    // restore their OLD selection. This used to delete it, which made every
+    // Previous to an answered question a full round trip. It is patched now,
+    // before the write leaves, so there is no moment in which a fast Back/Next
+    // can find the old pick. Graded by isAnswerCorrect, the one grader -
+    // submitAnswer runs the same function on the server over the same two
+    // strings, so the cached verdict and the stored one cannot disagree.
+    patchCachedAttempt(questionId, (cachedAttempt, cachedQuestion) => ({
+      ...cachedAttempt,
+      selectedChoice: choice,
+      isCorrect: isAnswerCorrect(cachedQuestion.questionType, choice, cachedQuestion.correctAnswer),
+    }));
+    // SENT ON THIS LINE WHEN NOTHING IS AHEAD OF IT (CLAUDE.md #5). Chaining
+    // onto an already-settled promise still waits a microtask, and goTo now
+    // asks for the next question in the same tick as it flushes a typed
+    // grid-in - so the answer would have queued behind that read in Next's
+    // one-at-a-time action queue. With nothing in flight there is no order to
+    // keep, and the answer goes first.
+    const run =
+      submitsInFlightRef.current === 0
+        ? submitAnswer(questionId, choice)
+        : submitQueueRef.current.then(() => submitAnswer(questionId, choice));
+    submitsInFlightRef.current += 1;
     // Keep the chain alive even if this call rejects, so a failed request
     // does not wedge every submission after it. The caller still sees the
     // real rejection via the returned promise.
@@ -462,6 +634,19 @@ export function QuestionScreen({
       () => undefined,
       () => undefined
     );
+    void run.then(
+      () => {
+        submitsInFlightRef.current -= 1;
+      },
+      () => {
+        submitsInFlightRef.current -= 1;
+      }
+    );
+    // A write that failed leaves the patched copy claiming an answer the
+    // server never stored. Dropped, so the next visit re-reads the truth.
+    void run.catch(() => {
+      bundleCache.current.delete(questionId);
+    });
     return run;
   }
 
@@ -546,10 +731,79 @@ export function QuestionScreen({
 
   // Bundles already fetched, keyed by question id. Filled ahead of the student
   // by the prefetch effect below, so pressing Next usually costs no round trip
-  // at all. Invalidated for a question the moment its attempt changes - a
-  // cached bundle carries the attempt as it was when fetched, and showing a
-  // stale one after the student answered would be worse than being slow.
-  const bundleCache = useRef<Map<string, Awaited<ReturnType<typeof getQuestionBundle>>>>(new Map());
+  // at all - goTo shows a cached question in the same frame as the tap.
+  //
+  // KEPT TRUE RATHER THAN THROWN AWAY. A cached bundle carries the attempt and
+  // the highlights as they were when fetched, and showing a stale one would be
+  // worse than being slow. Every change the student makes to a question -
+  // answering, bookmarking, highlighting, a note - patches its copy here in
+  // the same tick (submitSequenced, toggleBookmark, setAnnotationRows), and a
+  // write that fails drops the copy so the next visit re-reads the server.
+  // Throwing it away on every change instead made Previous to any answered
+  // question a full round trip.
+  //
+  // The opening question the page sent is in it from the start, so the mount
+  // sends no request for it, and coming back to it later - Previous, the
+  // navigator, Practice again - is answered from here like any other visited
+  // question, with every patch the student's changes make.
+  const bundleCache = useRef<Map<string, QuestionBundle>>(
+    new Map<string, QuestionBundle>(seed ? [[seed.question.id, seed]] : [])
+  );
+  // Requests still on the wire, keyed the same way. The prefetch and the
+  // question load used to know nothing of each other, so a Next tapped while
+  // the prefetch for that very question was in flight sent it a second time -
+  // and Next 16 runs server actions one at a time, so the copy queued behind
+  // the original. Every load now goes through loadBundle, which hands back the
+  // request already running.
+  const bundleRequests = useRef<Map<string, Promise<QuestionBundle>>>(new Map());
+
+  // The one way this screen asks for a question.
+  //
+  // The cache is written whoever is still waiting. The prefetch used to check
+  // its own `cancelled` flag BEFORE writing, and moving to the next question is
+  // exactly what cancels it - so the bundle most likely to be needed next was
+  // thrown away the moment it arrived, and fetched again.
+  function loadBundle(id: string): Promise<QuestionBundle> {
+    const cached = bundleCache.current.get(id);
+    if (cached) return Promise.resolve(cached);
+    const running = bundleRequests.current.get(id);
+    if (running) return running;
+    const request = getQuestionBundle(id).then((bundle) => {
+      // Never over a copy already held. That copy can only have come from a
+      // later request (Try again abandons a hung one, which may still land),
+      // and it may since have been patched with an answer given on screen -
+      // this older read would put the old pick back.
+      if (!bundleCache.current.has(id)) bundleCache.current.set(id, bundle);
+      return bundleCache.current.get(id) ?? bundle;
+    });
+    bundleRequests.current.set(id, request);
+    // Forgotten once it settles, and a FAILED one above all: left in the map,
+    // a rejection would be handed straight back to Try again, which could then
+    // never really try again.
+    const forget = () => {
+      if (bundleRequests.current.get(id) === request) bundleRequests.current.delete(id);
+    };
+    void request.then(forget, forget);
+    return request;
+  }
+
+  // Rewrites the cached copy of one question, if there is one. A question that
+  // is not cached has nothing stale to correct - its next visit reads the
+  // server anyway.
+  function patchCachedBundle(questionId: string, patch: (bundle: QuestionBundle) => QuestionBundle) {
+    const cached = bundleCache.current.get(questionId);
+    if (cached) bundleCache.current.set(questionId, patch(cached));
+  }
+
+  function patchCachedAttempt(
+    questionId: string,
+    patch: (attempt: AttemptState, question: QuestionData) => AttemptState
+  ) {
+    patchCachedBundle(questionId, (bundle) => ({
+      ...bundle,
+      attempt: patch(bundle.attempt, bundle.question),
+    }));
+  }
 
   // Every figure URL this screen has already handed to the browser. A run is
   // walked forwards and backwards - Previous, the navigator, Review - so
@@ -558,77 +812,126 @@ export function QuestionScreen({
   // absorb that, but "usually" is not a reason to make the request.
   const warmedFigures = useRef<Set<string>>(new Set());
 
+  // EVERY PER-QUESTION FIELD, SET IN ONE STEP.
+  //
+  // Called from goTo in the same event as the tap when the question is already
+  // cached, and from the load effect below when it had to be fetched. Missing
+  // any one of these is the stale-banner bug clearQuestionView exists for: the
+  // old verdict, pick or explanation surviving under a new question number.
+  function showBundle({ question, attempt, annotations }: QuestionBundle) {
+    shownIdRef.current = question.id;
+    // A reply that lands after the timeout already fired is still a good
+    // reply: show the question and drop the failure, rather than making the
+    // student press Try again for data already in hand.
+    setLoadFailure(null);
+    setLoadedAnnotations({ questionId: question.id, rows: annotations });
+    setQuestion(question);
+    setShownSection(question.section);
+    setAttempt(attempt);
+    setPendingChoice(attempt.selectedChoice);
+    setSprValue(question.questionType === "spr" ? (attempt.selectedChoice ?? "") : "");
+    // CHECKED MEANS "SETTLED", NOT "TOUCHED".
+    //
+    // This used to be `attempt.selectedChoice !== null` - any stored answer
+    // at all. For a grid-in the student had got WRONG that is a trap with a
+    // false reward: the question loads checked with the wrong value in the
+    // box, and answeredCorrectly is computed LIVE from sprValue - so typing
+    // the right answer flips the banner to a green "Correct", reveals the
+    // answer and locks the input, while nothing whatever is sent to the
+    // server. handleCheck returns early on `checked`, so no save ever runs.
+    // The student is congratulated, the row stays wrong, and the question
+    // stays in Mistakes.
+    //
+    // Multiple choice escaped it because re-picking resets `checked`; a
+    // grid-in has nothing to re-pick. Loading only a CORRECT answer as
+    // checked is the same rule handleCheck itself now follows, and it leaves
+    // a missed question open to be fixed properly.
+    setChecked(attempt.isCorrect === true);
+    // The same rule on the way IN, so opening a question shows exactly what
+    // it showed before: one re-opened from Mistakes arrives with its wrong
+    // answer in the box, no banner and no explanation, until the student
+    // presses Check and earns a fresh verdict on what is in front of them.
+    setAttempted(attempt.isCorrect === true);
+    // No setEliminated here: eliminated is derived from eliminatedMap keyed
+    // by currentId (see its own useMemo above), so it already reads correctly
+    // for whichever question this just showed.
+    setExplanationExpanded(false);
+    setCommunityStats(null);
+    // Wave 1. Without this, a note card the student opened but never wrote
+    // in stays "focused" - see NotesPanel's visibility rule - on a question
+    // they have since left, so coming back to it resurrects an empty card.
+    setNoteFocus(null);
+    // The id pairs belong to the question they were made on. A pending id is
+    // never reused, so one left over could not rekey a card here; it would
+    // only pile up for the rest of the run.
+    setRenamedAnnotationIds(NO_RENAMES);
+    // Reopening an already-answered question (from Mistakes, or coming back
+    // to it) should show the same community read a fresh check would. The
+    // reply is dropped unless this question is still the one on screen - two
+    // quick moves must not paint one question's percentages on another's
+    // choices.
+    if (attempt.selectedChoice !== null && question.questionType === "mcq") {
+      getCommunityStats(question.id)
+        .then((stats) => {
+          if (shownIdRef.current === question.id) setCommunityStats(stats);
+        })
+        .catch(() => {
+          // Below the response threshold this is null anyway; a lost read is
+          // the same as no read.
+        });
+    }
+    // The freshest possible read for whichever question this just showed -
+    // keeps the navigator's marked badge correct even if the bulk read below
+    // has not resolved yet, or raced with a mark made elsewhere.
+    setMarkedMap((prev) =>
+      prev[question.id] === attempt.markedForReview
+        ? prev
+        : { ...prev, [question.id]: attempt.markedForReview }
+    );
+  }
+
+  // THE SEED, ONCE IT IS ON SCREEN.
+  //
+  // Recorded as used here, after the mount has committed, never during
+  // render: a render can be thrown away and retried (and runs twice under
+  // StrictMode), and a seed marked there would be refused by its own retry -
+  // a hydration mismatch.
+  //
+  // NOT SHOWN A SECOND TIME. The first render already holds everything
+  // showBundle would set, and shownIdRef starts on the seed, so the load
+  // effect below leaves it alone. Re-applying it from here - or through the
+  // cache on mount - would race the student: a choice tapped while the page
+  // hydrates is handled in the same task as this mount, and a re-apply queued
+  // behind it would put the seed's old attempt back over the pick they just
+  // made. The one thing showBundle does beyond setting state is ask for an
+  // answered multiple-choice question's community numbers, so that is done
+  // here, under the same rule and the same on-screen guard.
+  useEffect(() => {
+    if (!seed) return;
+    usedOpeningBundles.add(seed);
+    const { question: opening, attempt: openingAttempt } = seed;
+    if (openingAttempt.selectedChoice !== null && opening.questionType === "mcq") {
+      getCommunityStats(opening.id)
+        .then((stats) => {
+          if (shownIdRef.current === opening.id) setCommunityStats(stats);
+        })
+        .catch(() => {
+          // Below the response threshold this is null anyway; a lost read is
+          // the same as no read.
+        });
+    }
+  }, [seed]);
+
   useEffect(() => {
     if (!currentId) return;
+    // Already on screen: goTo showed it from the cache in the same event as
+    // the tap, or it is the seed the first render showed. Re-applying it here
+    // would be a second render of the same question for nothing. A ref, not
+    // `question`, so reading it does not make the question a dependency of
+    // this effect.
+    if (shownIdRef.current === currentId) return;
     let cancelled = false;
 
-    const apply = ({ question, attempt, annotations }: Awaited<ReturnType<typeof getQuestionBundle>>) => {
-      // The race guard. Cleanup flips this the instant currentId changes, so a
-      // response for the question the student has already left cannot paint
-      // over the one they are on now - two fast Next presses show N+2, and
-      // N+1's late reply is discarded rather than overwriting it.
-      if (cancelled) return;
-      setLoadedAnnotations({ questionId: question.id, rows: annotations });
-      setQuestion(question);
-      setAttempt(attempt);
-      setPendingChoice(attempt.selectedChoice);
-      setSprValue(question.questionType === "spr" ? (attempt.selectedChoice ?? "") : "");
-      // CHECKED MEANS "SETTLED", NOT "TOUCHED".
-      //
-      // This used to be `attempt.selectedChoice !== null` - any stored answer
-      // at all. For a grid-in the student had got WRONG that is a trap with a
-      // false reward: the question loads checked with the wrong value in the
-      // box, and answeredCorrectly is computed LIVE from sprValue - so typing
-      // the right answer flips the banner to a green "Correct", reveals the
-      // answer and locks the input, while nothing whatever is sent to the
-      // server. handleCheck returns early on `checked`, so no save ever runs.
-      // The student is congratulated, the row stays wrong, and the question
-      // stays in Mistakes.
-      //
-      // Multiple choice escaped it because re-picking resets `checked`; a
-      // grid-in has nothing to re-pick. Loading only a CORRECT answer as
-      // checked is the same rule handleCheck itself now follows, and it leaves
-      // a missed question open to be fixed properly.
-      setChecked(attempt.isCorrect === true);
-      // The same rule on the way IN, so opening a question shows exactly what
-      // it showed before: one re-opened from Mistakes arrives with its wrong
-      // answer in the box, no banner and no explanation, until the student
-      // presses Check and earns a fresh verdict on what is in front of them.
-      setAttempted(attempt.isCorrect === true);
-      // No setEliminated here: eliminated is now derived from eliminatedMap
-      // keyed by currentId (see its own useMemo below), so it already reads
-      // correctly for whichever question this effect just loaded.
-      setExplanationExpanded(false);
-      setCommunityStats(null);
-      // Wave 1. Without this, a note card the student opened but never wrote
-      // in stays "focused" - see NotesPanel's visibility rule - on a question
-      // they have since left, so coming back to it resurrects an empty card.
-      setNoteFocus(null);
-      // Reopening an already-answered question (from Mistakes, or coming back
-      // to it) should show the same community read a fresh check would.
-      if (attempt.selectedChoice !== null && question.questionType === "mcq") {
-        getCommunityStats(question.id).then((stats) => {
-          if (!cancelled) setCommunityStats(stats);
-        });
-      }
-      // The freshest possible read for whichever question this just loaded -
-      // keeps the navigator's marked badge correct even if the bulk read
-      // below has not resolved yet, or raced with a mark made elsewhere.
-      setMarkedMap((prev) =>
-        prev[question.id] === attempt.markedForReview
-          ? prev
-          : { ...prev, [question.id]: attempt.markedForReview }
-      );
-    };
-
-    const cached = bundleCache.current.get(currentId);
-    if (cached) {
-      // Already in hand - render this frame, no network at all.
-      apply(cached);
-      return () => {
-        cancelled = true;
-      };
-    }
     // Nothing below runs if the promise never settles, so the timer - not the
     // promise - is what turns a hung request into something the student can
     // see and act on. It is cleared by every other exit from this effect.
@@ -636,16 +939,17 @@ export function QuestionScreen({
       if (!cancelled) setLoadFailure({ questionId: currentId, attempt: loadAttempt });
     }, QUESTION_LOAD_TIMEOUT_MS);
 
-    getQuestionBundle(currentId)
+    // goTo has normally asked for this already, ahead of the position write;
+    // loadBundle hands back that same request rather than sending another.
+    loadBundle(currentId)
       .then((bundle) => {
         clearTimeout(timeout);
+        // The race guard. Cleanup flips this the instant currentId changes,
+        // so a reply for the question the student has already left cannot
+        // paint over the one they are on now - two fast Next presses show
+        // N+2, and N+1's late reply is cached but not shown.
         if (cancelled) return;
-        bundleCache.current.set(currentId, bundle);
-        // A slow reply that lands after the timeout already fired is still a
-        // good reply: show the question and drop the failure, rather than
-        // making the student press Try again for data already in hand.
-        setLoadFailure(null);
-        apply(bundle);
+        showBundle(bundle);
       })
       .catch(() => {
         clearTimeout(timeout);
@@ -658,6 +962,9 @@ export function QuestionScreen({
     };
     // loadAttempt is a dependency on purpose: bumping it is the whole
     // mechanism behind Try again, which has to re-fetch the SAME currentId.
+    // loadBundle and showBundle are left out on purpose too: they are
+    // re-created every render and read only refs and state setters, so
+    // listing them would re-run this load on every render.
   }, [currentId, loadAttempt]);
 
   // Fetch the NEXT question while the student is still reading this one, so
@@ -688,7 +995,9 @@ export function QuestionScreen({
   // fetched early merely to discover what it points at.
   //
   // NOTHING HERE CAN DELAY THE CURRENT QUESTION. It starts 900ms after the
-  // question settles, it is skipped entirely on Data Saver and 2g
+  // student arrives on a question - by which time that question's own request,
+  // if it needed one, was sent from goTo and is already ahead of it in the
+  // queue. The pictures are skipped entirely on Data Saver and 2g
   // (mayWarmFigures above), and every request goes out at fetchPriority "low"
   // so the figures of the question actually on screen outrank it.
   useEffect(() => {
@@ -713,20 +1022,14 @@ export function QuestionScreen({
     };
 
     const timer = setTimeout(() => {
-      // Already in hand - warm its pictures and make no request for the data.
-      // The bundle can be here from an earlier pass over the same run, and its
-      // figures may still never have been asked for.
-      const cached = bundleCache.current.get(nextId);
-      if (cached) {
-        warm(cached.question);
-        return;
-      }
-      getQuestionBundle(nextId)
-        .then((bundle) => {
-          if (cancelled) return;
-          bundleCache.current.set(nextId, bundle);
-          warm(bundle.question);
-        })
+      // Already in hand, it costs no request: loadBundle answers from the
+      // cache and only the pictures are warmed. The bundle can be here from an
+      // earlier pass over the same run, and its figures may still never have
+      // been asked for. Otherwise loadBundle sends the request, and caches the
+      // reply even if the student has moved on by the time it lands - only
+      // the warming below checks `cancelled`.
+      loadBundle(nextId)
+        .then((bundle) => warm(bundle.question))
         .catch(() => {
           // A failed prefetch is a non-event: the real load will run normally.
         });
@@ -735,6 +1038,8 @@ export function QuestionScreen({
       cancelled = true;
       clearTimeout(timer);
     };
+    // loadBundle is re-created every render and reads only refs; see the
+    // same note on the load effect above.
   }, [index, questionIds]);
 
   // One bulk read of every question in this run/list, so the navigator can
@@ -780,50 +1085,201 @@ export function QuestionScreen({
     return () => clearInterval(timer);
   }, [finished, timerPaused, clock]);
 
+  // HIGHLIGHTS ARE DRAWN AT ONCE, AND WRITTEN ONE AT A TIME.
+  //
+  // A new highlight is painted the moment the colour is tapped, under an id
+  // this screen makes up (pending-1, pending-2...), and its row is swapped in
+  // when the server has stored it. Every highlight write - save, recolour,
+  // note, remove - then goes through ONE queue, so a write is not sent until
+  // the one before it has settled. That is what makes the invented ids safe:
+  // by the time a later write is sent, the save that minted its pending id
+  // has finished, and storedIdOf can say what the server called it - or that
+  // it never stored it at all. A pending id is never sent anywhere.
+  const pendingIdRef = useRef(0);
+  // pending id -> the id the server stored that highlight under, or null when
+  // its save failed. Kept for the life of the screen: a note typed into a card
+  // before its highlight was stored can still arrive under the old id, and a
+  // popover opened before then can still press its note button with it
+  // (focusNote).
+  const storedIdsRef = useRef<Map<string, string | null>>(new Map());
+  const annotationQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  function enqueueAnnotationWrite(write: () => Promise<void>): Promise<void> {
+    const run = annotationQueueRef.current.then(write);
+    // A write that throws must not wedge every highlight after it.
+    annotationQueueRef.current = run.catch(() => undefined);
+    return run;
+  }
+
+  // The id to send the server for a highlight, or null when there is nothing
+  // on the server to address. Only ever asked from inside the queue, where any
+  // save that minted a pending id has already settled.
+  function storedIdOf(id: string): string | null {
+    if (!isPendingAnnotationId(id)) return id;
+    return storedIdsRef.current.get(id) ?? null;
+  }
+
+  // Whether a row on screen is the highlight a handler was told about. A note
+  // card's save can be timed against the pending id while the row it belongs
+  // to has since been given its stored one.
+  function sameAnnotation(row: Annotation, id: string): boolean {
+    return row.id === id || (isPendingAnnotationId(id) && row.id === storedIdsRef.current.get(id));
+  }
+
+  // The one way this screen changes a question's highlights: on screen, and in
+  // that question's cached copy in the same step. Before this, a highlight or
+  // note made after the last answer on a question was missing when the
+  // student came back to it, because the cache still held the rows it was
+  // fetched with.
+  //
+  // Guarded against a slower race: on a slow connection the student can reach
+  // the next question before a write resolves. If a DIFFERENT question's rows
+  // have already loaded by then, applying the write on screen would stamp
+  // loadedAnnotations back to the question that saved and bury the visible
+  // highlights under it - so only the cached copy is corrected, which is where
+  // that question will be read from when the student returns.
+  function setAnnotationRows(questionId: string, update: (rows: Annotation[]) => Annotation[]) {
+    setLoadedAnnotations((prev) => {
+      if (prev.questionId !== questionId && prev.questionId !== "") return prev;
+      return { questionId, rows: update(prev.rows) };
+    });
+    patchCachedBundle(questionId, (bundle) => ({ ...bundle, annotations: update(bundle.annotations) }));
+  }
+
+  // A recolour, note or removal the server refused. The screen keeps what the
+  // student did, says that it did not save, and drops the cached copy so the
+  // next visit to that question shows what is really stored.
+  function annotationWriteFailed(questionId: string, message: string) {
+    bundleCache.current.delete(questionId);
+    setAnnotationFailure({ questionId, message });
+  }
+
   async function handleSaveHighlight(
     target: AnnotationTarget,
     request: HighlightRequest,
     openNote: boolean
   ) {
     if (!question) return;
-    // Captured before the await: the student can move to another question
-    // while the insert is in flight, and the row must be filed under the
-    // question it was actually drawn on.
+    // Captured now: the student can move to another question while the save
+    // is in flight, and the row must be filed under the question it was
+    // actually drawn on.
     const questionId = question.id;
-    // The server returns the row it actually stored, including its id, so the
-    // mark that appears is the mark that persisted. An optimistic insert would
-    // have to invent an id and could show a highlight that never saved.
-    const created = await saveHighlight({
-      questionId,
+    pendingIdRef.current += 1;
+    const pendingId = `${PENDING_PREFIX}${pendingIdRef.current}`;
+    // The marks this one is about to swallow, kept so a failed save can put
+    // them back: they are still on the server, because the write that would
+    // have deleted them is the write that failed.
+    const swallowed = annotations.filter((a) => request.replaceIds.includes(a.id));
+    const optimistic: Annotation = {
+      id: pendingId,
       target,
       startOffset: request.startOffset,
       endOffset: request.endOffset,
       quotedText: request.quotedText,
+      note: request.note,
       colour: request.colour,
       underline: request.underline,
-      note: request.note,
-      replaceIds: request.replaceIds,
+    };
+    // PAINT FIRST. applyColour clears the selection and closes the toolbar
+    // the instant the colour is tapped, so this used to be one to several
+    // seconds of a pen that had done nothing - and, when the request dropped,
+    // nothing for ever and not a word about it. The filter is the local half
+    // of the merge: the rows this highlight swallows must not be drawn under
+    // it while the server catches up.
+    setAnnotationFailure((prev) => (prev?.questionId === questionId ? null : prev));
+    setAnnotationRows(questionId, (rows) => [
+      ...rows.filter((a) => !request.replaceIds.includes(a.id)),
+      optimistic,
+    ]);
+    await enqueueAnnotationWrite(async () => {
+      // A pending id in replaceIds is a mark that was itself still on its way
+      // to the server when this one swallowed it. Its save has settled by now:
+      // send its stored id, or nothing if it never stored. Postgres rejects
+      // "pending-3" in a uuid column, and in saveHighlight that happens AFTER
+      // the new row is written - the screen would roll back a highlight that
+      // had saved.
+      const replaceIds = request.replaceIds
+        .map(storedIdOf)
+        .filter((id): id is string => id !== null);
+      let created: Annotation | null = null;
+      try {
+        created = await saveHighlight({
+          questionId,
+          target,
+          startOffset: request.startOffset,
+          endOffset: request.endOffset,
+          quotedText: request.quotedText,
+          colour: request.colour,
+          underline: request.underline,
+          note: request.note,
+          replaceIds,
+        });
+      } catch {
+        // A dropped server action rejects, and saveHighlight throws on any
+        // Supabase error. Both are the same thing to the student.
+        created = null;
+      }
+      if (!created) {
+        storedIdsRef.current.set(pendingId, null);
+        // Take the mark back off the screen and put back what it swallowed,
+        // under the ids the server holds them by.
+        setAnnotationRows(questionId, (rows) => {
+          const without = rows.filter((a) => a.id !== pendingId);
+          const back = swallowed.flatMap((a) => {
+            const id = storedIdOf(a.id);
+            return id !== null && !without.some((kept) => kept.id === id) ? [{ ...a, id }] : [];
+          });
+          return [...without, ...back];
+        });
+        setAnnotationFailure({
+          questionId,
+          message: "That highlight did not save - check your connection and highlight it again.",
+        });
+        return;
+      }
+      const stored = created;
+      storedIdsRef.current.set(pendingId, stored.id);
+      // Swapped in place, keeping whatever the student has done to the mark
+      // since (a recolour is queued behind this and already drawn). If the
+      // pending row has gone, the student removed it - the removal is queued
+      // behind this save and will delete the stored row - so it is not
+      // resurrected. saveHighlight is an upsert on the span, so the stored id
+      // can already be on screen; one row per id.
+      setAnnotationRows(questionId, (rows) =>
+        rows.some((a) => a.id === pendingId)
+          ? rows
+              .filter((a) => a.id !== stored.id)
+              .map((a) => (a.id === pendingId ? { ...a, id: stored.id } : a))
+          : rows
+      );
+      // A NOTE CARD ALREADY OPEN ON THIS MARK KEEPS ITS PLACE AND ITS TEXT.
+      //
+      // The student can tap the pending mark and open its note before this
+      // save answers, and start typing. NotesPanel keys a card by the first
+      // id of a pair it is handed, so with this pair the card that was
+      // opened under the pending id is the same card - the same textarea,
+      // caret, draft and pending save - after the row beneath it becomes the
+      // stored one. Without it the card was keyed by its current id and
+      // remounted here, and text typed in the moments before the swap could
+      // be overwritten by typing on in the new card. Set in the same step as
+      // the swap above, so no render shows the stored id without the pair.
+      // Recorded whichever question is on screen, and kept until showBundle
+      // next empties the map: a pending id is never reused, so the pair
+      // cannot rekey a card on another question.
+      setRenamedAnnotationIds((prev) => new Map(prev).set(pendingId, stored.id));
+      // The focus follows too. NotesPanel keeps a card that has no note yet
+      // on screen only while its id is the focused one, so with the focus
+      // left on the pending id the card vanished at the swap; and the panel
+      // finds the field to put the caret in by its current id.
+      //
+      // Through the updater, not the noteFocus this handler closed over: that
+      // is from before the save started, before the card was opened.
+      setNoteFocus((prev) => (prev?.id === pendingId ? { ...prev, id: stored.id } : prev));
+      // A new mark's own note card opens only once its save has answered, so
+      // a mark whose save fails - and is taken back off the screen - never
+      // shows a card for a note that has nowhere to go.
+      if (openNote && shownIdRef.current === questionId) focusNote(stored.id);
     });
-    if (!created) return;
-    // Re-tagged with the question id on every write, so a highlight made
-    // before the initial read landed is still kept rather than dropped for
-    // belonging to the placeholder "" question. The filter is the local half
-    // of the merge: the rows this highlight swallowed have just been deleted
-    // on the server and must not be drawn under it in the meantime.
-    //
-    // Guarded against a slower race: on a slow connection the student can
-    // reach the next question before this insert resolves. If a DIFFERENT
-    // question's rows have already loaded by then, applying this write would
-    // stamp loadedAnnotations back to the question that just saved and bury
-    // the next question's already-visible highlights under it - dropping the
-    // stale write is correct, since the row is safely on the server already
-    // and will load normally next time this question is opened.
-    setLoadedAnnotations((prev) => {
-      if (prev.questionId !== questionId && prev.questionId !== "") return prev;
-      const kept = prev.rows.filter((a) => !request.replaceIds.includes(a.id));
-      return { questionId, rows: [...kept, created] };
-    });
-    if (openNote) focusNote(created.id);
   }
 
   async function handleRestyleAnnotation(
@@ -831,31 +1287,58 @@ export function QuestionScreen({
     colour: AnnotationColour,
     underline: AnnotationUnderline
   ) {
-    // Recolouring is the one annotation change with no server round trip worth
-    // waiting for - the mark repaints from local state immediately and the
-    // write catches up.
-    setLoadedAnnotations((prev) => ({
-      ...prev,
-      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, colour, underline } : a)),
-    }));
-    await setAnnotationStyle(annotationId, colour, underline);
+    if (!question) return;
+    const questionId = question.id;
+    // Recolouring has no server round trip worth waiting for - the mark
+    // repaints from local state immediately and the write catches up.
+    setAnnotationRows(questionId, (rows) =>
+      rows.map((a) => (sameAnnotation(a, annotationId) ? { ...a, colour, underline } : a))
+    );
+    await enqueueAnnotationWrite(async () => {
+      const storedId = storedIdOf(annotationId);
+      // Its save failed, so there is no row to recolour.
+      if (storedId === null) return;
+      try {
+        await setAnnotationStyle(storedId, colour, underline);
+      } catch {
+        annotationWriteFailed(questionId, "That change to your highlight did not save - check your connection.");
+      }
+    });
   }
 
   async function handleSaveNote(annotationId: string, note: string) {
+    if (!question) return;
+    const questionId = question.id;
     const trimmed = note.trim();
-    setLoadedAnnotations((prev) => ({
-      ...prev,
-      rows: prev.rows.map((a) => (a.id === annotationId ? { ...a, note: trimmed || null } : a)),
-    }));
-    await setAnnotationNote(annotationId, trimmed);
+    setAnnotationRows(questionId, (rows) =>
+      rows.map((a) => (sameAnnotation(a, annotationId) ? { ...a, note: trimmed || null } : a))
+    );
+    await enqueueAnnotationWrite(async () => {
+      const storedId = storedIdOf(annotationId);
+      if (storedId === null) return;
+      try {
+        await setAnnotationNote(storedId, trimmed);
+      } catch {
+        annotationWriteFailed(questionId, "That note did not save - check your connection and write it again.");
+      }
+    });
   }
 
   async function handleRemoveAnnotation(annotationId: string) {
-    setLoadedAnnotations((prev) => ({
-      ...prev,
-      rows: prev.rows.filter((a) => a.id !== annotationId),
-    }));
-    await removeAnnotation(annotationId);
+    if (!question) return;
+    const questionId = question.id;
+    setAnnotationRows(questionId, (rows) => rows.filter((a) => !sameAnnotation(a, annotationId)));
+    await enqueueAnnotationWrite(async () => {
+      // A mark whose save failed was never stored, so there is nothing to
+      // delete. One whose save succeeded is deleted by the id it was given.
+      const storedId = storedIdOf(annotationId);
+      if (storedId === null) return;
+      try {
+        await removeAnnotation(storedId);
+      } catch {
+        annotationWriteFailed(questionId, "That highlight was not removed - check your connection and try again.");
+      }
+    });
   }
 
   // One row per question. Re-answering after "Try again" replaces the earlier
@@ -941,6 +1424,9 @@ export function QuestionScreen({
       // very list counted up while they worked. Same guard, same reason, as
       // PastPaperRunner.flushDraft.
       if (value === attempt?.selectedChoice) return null;
+      // The attempt as this screen held it before the write, for a failed
+      // write to give back - see the catch below.
+      const attemptBefore = attempt;
       try {
         const { isCorrect } = await saveAnswer(q.id, value);
         const row = {
@@ -954,6 +1440,32 @@ export function QuestionScreen({
       } catch {
         // Same honesty as handleCheck: say the save failed rather than let the
         // student walk away believing an answer was stored.
+        //
+        // AND THE SAME TAKE-BACK. A student who typed the value, tapped Next
+        // without Check and came back with Previous before the save answered
+        // is looking at the copy submitSequenced patched with the value and
+        // its verdict before the write left. That attempt claims the server
+        // holds the value, and a right one comes back checked and locked
+        // green. Left like that, leaving again sends nothing - `checked` stops
+        // it, or the box equals the claim - and the answer is never stored.
+        // So the verdict goes, and an attempt claiming this value gets back
+        // what it held before the write; anything else there was not written
+        // by this flush. Only while the question is on screen: after a move
+        // this would un-settle the next one. The cached copy was dropped by
+        // submitSequenced.
+        if (shownIdRef.current === q.id) {
+          setChecked(false);
+          setAttempted(false);
+          setAttempt((prev) =>
+            prev && prev.selectedChoice === value
+              ? {
+                  ...prev,
+                  selectedChoice: attemptBefore?.selectedChoice ?? null,
+                  isCorrect: attemptBefore?.isCorrect ?? null,
+                }
+              : prev
+          );
+        }
         setSaveFailure({ questionId: q.id, number: index + 1 });
         return null;
       }
@@ -1086,6 +1598,9 @@ export function QuestionScreen({
     // directly and has no such guard of its own, so it belongs here instead:
     // one place enforces "a struck option cannot be picked" for every caller.
     if (!question || eliminated.has(choiceLabel)) return;
+    // Captured now, for the reply. A cached Next is instant, so the save is
+    // often still in flight when another question is already on screen.
+    const questionId = question.id;
     // A WRONG answer no longer locks the board. The student used to be stuck
     // until they found and pressed "Try again" - an extra step between wanting
     // to try B and being allowed to, for no reason other than that the screen
@@ -1116,13 +1631,30 @@ export function QuestionScreen({
     setPendingChoice(choiceLabel);
     clearSaveFailureFor(question.id);
     try {
-      const { isCorrect } = await submitSequenced(question.id, choiceLabel);
-      setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
+      const { isCorrect } = await submitSequenced(questionId, choiceLabel);
+      // THE REPLY PAINTS ONLY THE QUESTION IT IS ABOUT. `attempt` is whatever
+      // question is on screen when this lands, and after a move that is
+      // another one: this wrote question 1's pick onto question 2. Nothing is
+      // lost by skipping it - submitSequenced patched question 1's cached copy
+      // before the write left, and Back shows it from there.
+      if (shownIdRef.current === questionId) {
+        setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
+      }
     } catch {
       // Roll the selection back so the screen cannot claim an answer the
-      // server never accepted. The student can simply pick again.
-      setPendingChoice(null);
-      setSaveFailure({ questionId: question.id, number: index + 1 });
+      // server never accepted. The student can simply pick again. Only on the
+      // question it was picked on - after a move this cleared the pick on the
+      // next one. Question 1's cached copy is dropped by submitSequenced
+      // either way, so going back to it reads what the server really holds.
+      //
+      // And only while the pick on screen is still this one. Pick A, then B,
+      // and A's request fails: B's write is queued behind A's and may well
+      // save, so clearing whatever is picked took B off the screen too.
+      if (shownIdRef.current === questionId) setPendingChoice((prev) => (prev === choiceLabel ? null : prev));
+      // Tagged with its question, and shown wherever the student is now -
+      // see saveFailure. Never guarded: a pick that failed after a move must
+      // still say so.
+      setSaveFailure({ questionId, number: index + 1 });
     }
   }
 
@@ -1197,12 +1729,25 @@ export function QuestionScreen({
       // paints the verdict.
       const questionId = question.id;
       const number = index + 1;
+      // The attempt as this screen held it before the press, for a failed
+      // write to give back - see the catch below.
+      const attemptBefore = attempt;
       void (async () => {
         try {
           const stored = await saveAnswer(questionId, typed);
-          setAttempt((prev) =>
-            prev ? { ...prev, selectedChoice: typed, isCorrect: stored.isCorrect } : prev
-          );
+          // ONLY ONTO THIS QUESTION'S ATTEMPT (CLAUDE.md #5). Check, then a
+          // cached Next to another grid-in, and this used to land on the next
+          // question - stamping this value as ITS stored answer. Type the same
+          // value there and leave without Check, and flushPendingAnswer
+          // skipped the save as "nothing changed": an answer given and never
+          // sent. The cached copy of this question already holds the value -
+          // saveAnswer goes through submitSequenced, which patched it before
+          // the write left.
+          if (shownIdRef.current === questionId) {
+            setAttempt((prev) =>
+              prev ? { ...prev, selectedChoice: typed, isCorrect: stored.isCorrect } : prev
+            );
+          }
         } catch {
           // TAKE THE VERDICT BACK. A lost request is the normal case on Uzbek
           // mobile data, and the screen must not keep a green "Correct" over
@@ -1210,8 +1755,36 @@ export function QuestionScreen({
           // loss every other write on this screen already refuses to commit.
           // Everything goes back to how it was a moment before the press, and
           // the tagged banner says which answer needs giving again.
-          setChecked(false);
-          setAttempted(false);
+          //
+          // The verdict is taken back only while this question is on screen;
+          // after a move it would un-settle the next one. The tally row and
+          // the banner below are keyed by question, so they are right
+          // wherever the student is, and the cached copy was dropped by
+          // submitSequenced.
+          //
+          // THE STORED ANSWER GOES BACK TOO. Check, then Next and Previous
+          // through the cache, shows this question from the copy
+          // submitSequenced patched with the typed value before the write
+          // left - so the attempt on screen claims the server holds it. Left
+          // like that, leaving compares the box with that claim, finds them
+          // equal and skips the re-send (flushPendingAnswer): an answer given
+          // and never stored, with only the red banner to say so. Only an
+          // attempt claiming this press's value is put back; anything else
+          // there is not this press's to undo. The bookmark and saved flags
+          // stay as they are now.
+          if (shownIdRef.current === questionId) {
+            setChecked(false);
+            setAttempted(false);
+            setAttempt((prev) =>
+              prev && prev.selectedChoice === typed
+                ? {
+                    ...prev,
+                    selectedChoice: attemptBefore?.selectedChoice ?? null,
+                    isCorrect: attemptBefore?.isCorrect ?? null,
+                  }
+                : prev
+            );
+          }
           setResults((prev) =>
             rowBefore ? mergeResult(prev, rowBefore) : prev.filter((r) => r.questionId !== questionId)
           );
@@ -1232,8 +1805,16 @@ export function QuestionScreen({
         setWrongChoices((prev) => (prev.includes(pendingChoice) ? prev : [...prev, pendingChoice]));
       }
       // Fire and forget: below the 30-response threshold this is just null and
-      // nothing renders, so there is nothing to wait on before revealing.
-      void getCommunityStats(question.id).then(setCommunityStats);
+      // nothing renders, so there is nothing to wait on before revealing. The
+      // reply is dropped if the student has moved on - a cached Next is now
+      // instant, so Check-then-Next would otherwise paint this question's
+      // percentages on the next question's choices.
+      const checkedId = question.id;
+      void getCommunityStats(checkedId)
+        .then((stats) => {
+          if (shownIdRef.current === checkedId) setCommunityStats(stats);
+        })
+        .catch(() => {});
     }
     setChecked(true);
     // Multiple choice only - the grid-in branch above has already returned.
@@ -1252,6 +1833,9 @@ export function QuestionScreen({
   // question 1's refetch took. Copying the six lines into the second caller
   // would have been the same mistake waiting to happen a third time.
   function clearQuestionView() {
+    // Nothing is on screen now, so the load effect must fetch and show
+    // whatever question it is asked for next.
+    shownIdRef.current = null;
     setQuestion(null);
     setAttempt(null);
     setPendingChoice(null);
@@ -1263,46 +1847,93 @@ export function QuestionScreen({
     setCommunityStats(null);
   }
 
+  // Set by a move and released DOUBLE_TAP_MS later. A lock that expires
+  // rather than a timestamp: nothing here reads the clock.
+  const moveLockRef = useRef(false);
+  function movedTooRecently(): boolean {
+    if (moveLockRef.current) return true;
+    moveLockRef.current = true;
+    window.setTimeout(() => {
+      moveLockRef.current = false;
+    }, DOUBLE_TAP_MS);
+    return false;
+  }
+
+  // MOVING TO ANOTHER QUESTION NEVER TEARS THE SCREEN DOWN.
+  //
+  // Every move used to null the question, and the screen answered a null
+  // question with a bare "Loading…" in place of everything - the top bar, the
+  // progress strip, Previous and Next, and an open calculator, whose unmount
+  // destroyed the student's graph. Even a question already in the cache paid
+  // for that: it was only applied after the teardown had been painted.
+  //
+  // Now a cached question is shown in this same event, in one render, and
+  // nothing unmounts. One that is not cached clears only the body to a loading
+  // outline (never the old stem under the new number) and is asked for right
+  // here, BEFORE the position write: Next 16 runs server actions one at a
+  // time, so whatever is sent first is answered first, and the question is
+  // what the student is waiting for.
   function goTo(newIndex: number) {
     if (newIndex < 0 || newIndex >= questionIds.length) return;
-    // Deliberately not awaited: navigation must not sit behind a round trip on
-    // a phone (the same reasoning as advanceSessionIndex at the end of this
-    // function). It is still ordered correctly - submitSequenced queues this
-    // write behind any earlier one, so the database ends up agreeing with the
-    // order the student actually answered in.
+    // ALREADY HERE. The navigator lists the question on screen too, and a tap
+    // on it is not a move. Followed through, it reset this question's clock,
+    // its struck wrong picks and a wrong pick's verdict - and when its cached
+    // copy had been dropped (a failed write does that), it cleared the body to
+    // the loading outline for good, because neither currentId nor
+    // loadAttempt changes and the load effect never runs again.
+    if (newIndex === index) return;
+    // The second tap of a double tap, not a second decision - see
+    // DOUBLE_TAP_MS. Checked before anything happens.
+    if (movedTooRecently()) return;
+    // FIRST, and deliberately not awaited: navigation must not sit behind a
+    // round trip on a phone, and the answer leaves on this line (CLAUDE.md
+    // #5). submitSequenced still orders it behind any earlier write, so the
+    // database ends up agreeing with the order the student answered in.
     void flushPendingAnswer();
+    const targetId = questionIds[newIndex];
     setIndex(newIndex);
     clock.resetQuestion();
     setWrongChoices([]);
     // A new question's explanation must open collapsed on a phone, never
     // inherit the last question's sheet sitting open over the new stem.
     setExplanationExpanded(false);
-    // The currentId-loading effect below is what actually fetches the new
-    // question, and on a slow connection that round trip is not instant. Left
-    // alone, `index` (and therefore the header number, the progress dashes and
-    // ExamActionBar's "N of total") jumps to the new question immediately
-    // while `question`/`attempt`/`checked`/`pendingChoice` keep pointing at
-    // the OLD one until the fetch resolves - the old stem, old picked choice
-    // and even a stale "Correct"/"Not quite" banner stay on screen under the
-    // new question number. Clearing them here, synchronously, drops back to
-    // the same Loading state the very first question uses instead of showing
-    // that mismatched frame. The effect below overwrites all of this the
-    // moment its fetch lands.
-    clearQuestionView();
+    const cached = bundleCache.current.get(targetId);
+    if (cached) {
+      showBundle(cached);
+    } else {
+      // Left alone, the header number, the progress dashes and the action
+      // bar's "N of total" would move to the new question at once while the
+      // old stem, pick and even a "Correct" banner stayed under them until
+      // the fetch landed. The load effect shows the question when it does.
+      clearQuestionView();
+      void loadBundle(targetId).catch(() => {
+        // The load effect is waiting on this same request and owns failure:
+        // it puts up the did-not-load card.
+      });
+    }
     // Best-effort position sync - see advanceSessionIndex's own comment for
-    // why this does not block navigation on the round trip.
+    // why this does not block navigation on the round trip. Sent after the
+    // question, never ahead of it.
     if (session?.id) void advanceSessionIndex(session.id, session.section, newIndex);
   }
 
-  // Async now: an Endless batch waits on recordCheckpoint - a real server
+  // Async: a question-bank run waits on recordCheckpoint - a real server
   // write, not the fire-and-forget sync calls elsewhere on this screen -
   // before the summary appears, so by the time a student sees "Session N
   // complete" the row is (or, on a failed write, honestly is not) already on
-  // the Performance page.
+  // the Performance page. The Finish button says "Saving…" while it waits.
   async function handleAdvance() {
     if (isLast) {
+      // The second tap of a double tap on the second-to-last question's Next
+      // arrives here, on Finish, and must not end the set.
+      if (movedTooRecently()) return;
       if (finishingRef.current) return;
       finishingRef.current = true;
+      // THE TAP IS ANSWERED BEFORE ANYTHING IS AWAITED. It used to change
+      // nothing on screen for two serialised server actions; finishingRef
+      // swallowed the repeat taps without a sign, so the button looked dead
+      // at the most rewarding moment of the session.
+      setFinishing(true);
       // AWAITED here, unlike in goTo. The checkpoint written below is the
       // permanent record on the Performance page, so the last question's
       // answer has to be in the tally before it is written - and `results` in
@@ -1311,12 +1942,6 @@ export function QuestionScreen({
       // state that has not re-rendered yet.
       const flushed = await flushPendingAnswer();
       const finalResults = flushed ? mergeResult(results, flushed) : results;
-      // Closes the row out so the next Start or Continue does not have to
-      // wait for it to be retired. Revisiting this run's own URL afterwards
-      // (the browser's Back button, a reload) now lands on the section's
-      // filter screen with a "that session is finished" notice - see the
-      // practice route - rather than silently drawing a fresh default set.
-      if (session?.id) void finishSession(session.id, session.section);
       // Endless used to skip the summary screen entirely and roll straight
       // into the next batch - see isEndless's own comment on
       // PracticeSessionMeta for why that is reversed now. The owner then
@@ -1339,20 +1964,44 @@ export function QuestionScreen({
       // false rather than staying true, so the summary makes no "saved" claim
       // about numbers that were never saved (SessionSummary renders the
       // Performance link only for true).
+      //
+      // finishSession closes the row out so the next Start or Continue does
+      // not have to wait for it to be retired. Revisiting this run's own URL
+      // afterwards (the browser's Back button, a reload) lands on the
+      // section's filter screen with a "that session is finished" notice -
+      // see the practice route - rather than silently drawing a fresh set.
       if (session?.id && replayingRef.current) {
         setCheckpointSaved(false);
+        void finishSession(session.id, session.section);
       } else if (session?.id) {
+        const { id: sessionId, section } = session;
+        // THE CHECKPOINT GOES FIRST, AND THE ROW IS CLOSED AFTER IT SETTLES.
+        // Server actions run one at a time, and finishSession used to be
+        // sent first - so the summary the student was waiting for queued
+        // behind a status flip nobody was looking at. Now they wait for one
+        // action, not two, and the row is still always closed.
+        //
+        // THE SUMMARY STILL WAITS FOR IT. handleRestart decides from
+        // checkpointSaved whether a replay may write, so showing the summary
+        // before this settles would let a fast "Practice again" overwrite
+        // the honest row (tests/flows.test.ts).
+        const checkpoint = recordCheckpoint(
+          section,
+          sessionId,
+          finalResults.map((r) => ({ questionId: r.questionId, correct: r.correct }))
+        );
+        void checkpoint
+          .catch(() => false)
+          .finally(() => {
+            void finishSession(sessionId, section);
+          });
         try {
-          const saved = await recordCheckpoint(
-            session.section,
-            session.id,
-            finalResults.map((r) => ({ questionId: r.questionId, correct: r.correct }))
-          );
-          setCheckpointSaved(saved);
+          setCheckpointSaved(await checkpoint);
         } catch {
           setCheckpointSaved(false);
         }
       }
+      setFinishing(false);
       setFinished(true);
       return;
     }
@@ -1376,9 +2025,13 @@ export function QuestionScreen({
     clock.resetQuestion();
     setWrongChoices([]);
     // Deliberately no flush here: the run is finished and already recorded.
-    clearQuestionView();
+    // Question 1 is normally still cached, and is then shown at once, the
+    // same way goTo shows a cached question.
+    const first = bundleCache.current.get(questionIds[0]);
+    if (first) showBundle(first);
+    else clearQuestionView();
     setExplanationExpanded(false);
-    // AND RE-TRIGGER THE FETCH THIS JUST INVALIDATED.
+    // AND RE-TRIGGER THE FETCH THIS JUST INVALIDATED, when it was not cached.
     //
     // clearQuestionView drops the rendered question so the last one does not
     // sit under "Question 1 of N". But the loading effect is keyed on
@@ -1408,13 +2061,17 @@ export function QuestionScreen({
 
   async function toggleBookmark() {
     if (!question || !attempt) return;
+    const questionId = question.id;
     const next = !bookmarked;
     setAttempt({ ...attempt, markedForReview: next, saved: next });
-    setMarkedMap((prev) => ({ ...prev, [question.id]: next }));
+    setMarkedMap((prev) => ({ ...prev, [questionId]: next }));
+    // The cached copy learns it in the same tick, so coming back to this
+    // question shows the star the student just set - without the round trip
+    // that deleting the copy used to cost.
+    patchCachedAttempt(questionId, (cached) => ({ ...cached, markedForReview: next, saved: next }));
     // Saved the moment it is given, never on unmount (CLAUDE.md #5).
-    bundleCache.current.delete(question.id);
     try {
-      await Promise.all([setMarkedForReview(question.id, next), setSaved(question.id, next)]);
+      await Promise.all([setMarkedForReview(questionId, next), setSaved(questionId, next)]);
     } catch {
       // ROLLED BACK AND SAID OUT LOUD, the same as every other write on this
       // screen. This used to be a bare await behind `void toggleBookmark()`,
@@ -1422,10 +2079,27 @@ export function QuestionScreen({
       // believing the question was bookmarked, and it was not in /app/saved -
       // no message, no revert, no retry. setSaved throws on error, so the
       // failure was there to be caught; nothing was catching it.
-      setAttempt((prev) => (prev ? { ...prev, markedForReview: !next, saved: !next } : prev));
-      setMarkedMap((prev) => ({ ...prev, [question.id]: !next }));
-      setSaveFailure({ questionId: question.id, number: index + 1 });
+      //
+      // The screen's own star is put back only if this question is still the
+      // one on it - a cached Next is instant now, so the failure can land on
+      // the next question, whose star it would otherwise flip. The cached
+      // copy is put back either way.
+      if (shownIdRef.current === questionId) {
+        setAttempt((prev) => (prev ? { ...prev, markedForReview: !next, saved: !next } : prev));
+      }
+      setMarkedMap((prev) => ({ ...prev, [questionId]: !next }));
+      patchCachedAttempt(questionId, (cached) => ({ ...cached, markedForReview: !next, saved: !next }));
+      setSaveFailure({ questionId, number: index + 1 });
     }
+  }
+
+  // Try again on the did-not-load card asks the server again. A request that
+  // hung - the case the 15s timeout exists for - is still sitting in
+  // bundleRequests, and loadBundle would hand that same dead request back, so
+  // it is forgotten first.
+  function retryLoad() {
+    bundleRequests.current.delete(currentId);
+    setLoadAttempt((n) => n + 1);
   }
 
   function toggleEliminate(label: string) {
@@ -1536,89 +2210,22 @@ export function QuestionScreen({
     );
   }
 
-  if (!question || !attempt) {
-    // Only the CURRENT question's most recent attempt counts as failed. A tag
-    // left over from a question the student has since moved past, or from the
-    // try that Try again already superseded, must never sit over a load that
-    // is still honestly in progress.
-    const loadFailed =
-      loadFailure !== null &&
-      loadFailure.questionId === currentId &&
-      loadFailure.attempt === loadAttempt;
-
-    if (loadFailed) {
-      return (
-        <div
-          className="flex flex-1 flex-col items-center justify-center gap-4 bg-canvas px-4 py-16 text-center"
-          role="alert"
-        >
-          <div className="max-w-sm">
-            <p className="text-text">This question did not load</p>
-            <p className="mt-2 text-sm text-text-2">
-              This is usually the connection. It can also happen if the question
-              belongs to a mock exam you have in progress - that one is held
-              back until the mock is finished. Every answer you have already
-              given is saved; none of them are lost.
-            </p>
-          </div>
-          {/* Column-first: two 44px targets side by side on a 375px phone
-              leave neither room for its label. */}
-          <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
-            <button
-              type="button"
-              onClick={() => setLoadAttempt((n) => n + 1)}
-              className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
-            >
-              Try again
-            </button>
-            {/* NEVER A DEAD END. Try again re-calls the same action, so
-                anything that fails DETERMINISTICALLY leaves the student stuck
-                on this screen with no way forward - and one such cause is
-                ordinary: a question held back because it belongs to a mock
-                they have in progress. That guard is right, but it throws, and
-                Next strips a thrown server-action message in production, so
-                the client cannot tell it apart from a dropped request. A mock
-                stays live for up to 24 hours after it is abandoned, and
-                exam-containment's own note measures 441 of 3,287 questions
-                locked that way - so this is roughly one question in eight for
-                a student who started a mock and walked away.
-                Moving on costs nothing and works whatever the cause. */}
-            {index < questionIds.length - 1 && (
-              <button
-                type="button"
-                onClick={() => goTo(index + 1)}
-                className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm font-medium text-text-2 hover:border-input-border hover:text-text"
-              >
-                Skip to the next question
-              </button>
-            )}
-            {/* A second, harder escape, and not redundant with Try again. When
-                the cause is a deploy landing while this page was open, the
-                server action id compiled into the loaded bundle no longer
-                exists on the server ("Server Action was not found on the
-                server"), so re-calling that same action fails identically no
-                matter how many times it is pressed. Only fetching the page
-                again gets fresh action ids. Try again is still first because
-                a dropped connection - which it does fix - is the far more
-                common cause on a phone. */}
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
-            >
-              Reload the page
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div className="flex flex-1 items-center justify-center text-text-2" role="status" aria-live="polite">
-        Loading…
-      </div>
-    );
-  }
+  // NO EARLY RETURN WHILE A QUESTION LOADS. There used to be one here, taken
+  // whenever the question was null - which every move made it - and it
+  // replaced the whole surface with a bare "Loading…": the top bar, the dash
+  // strips, Previous and Next, and an open calculator, whose unmount
+  // destroyed the student's graph. The surface below always renders now, and
+  // only its body row switches to the loading or did-not-load block.
+  //
+  // Only the CURRENT question's most recent attempt counts as failed. A tag
+  // left over from a question the student has since moved past, or from the
+  // try that Try again already superseded, must never sit over a load that
+  // is still honestly in progress.
+  const loadFailed =
+    !question &&
+    loadFailure !== null &&
+    loadFailure.questionId === currentId &&
+    loadFailure.attempt === loadAttempt;
 
   // Computed locally, the same way the per-choice Correct/Incorrect badge
   // already is, rather than trusted from attempt.isCorrect: that field is set
@@ -1627,6 +2234,7 @@ export function QuestionScreen({
   // it here could show "Not quite" over a choice the badge marks Correct.
   const answeredCorrectly =
     checked &&
+    question !== null &&
     isAnswerCorrect(
       question.questionType,
       question.questionType === "spr" ? sprValue : (pendingChoice ?? ""),
@@ -1637,7 +2245,10 @@ export function QuestionScreen({
   // grid-in is not worth the same as an easy multiple-choice. Null whenever the
   // run is untimed, or whenever this screen is being used by Saved/Mistakes,
   // which pass no session at all.
-  const allotment = session ? allotmentSeconds(session.timingMode, question.section, question.difficulty, question.questionType) : null;
+  const allotment =
+    session && question
+      ? allotmentSeconds(session.timingMode, question.section, question.difficulty, question.questionType)
+      : null;
   // The mode's own name travels with the number. "1:12 left" is meaningless on
   // its own - the whole premise of the modes is that this same question is
   // worth a different allowance in each of them.
@@ -1652,17 +2263,66 @@ export function QuestionScreen({
   // Wrong picks stay struck instead, so the board narrows as they work.
   const revealCorrect = answeredCorrectly;
 
-  const sectionName = question.section === "math" ? "Math" : "Reading & Writing";
+  // The section the surface is dressed for: the question on screen, or - while
+  // the next one loads and `question` is null - the last one shown. Reading
+  // it off `question` alone made the label and the Math tools vanish for the
+  // length of every fetch. Null only before the very first question of a
+  // Saved or Mistakes list, which pass no session to learn it from.
+  const surfaceSection = question?.section ?? shownSection;
+  const sectionName =
+    surfaceSection === "math" ? "Math" : surfaceSection === "rw" ? "Reading & Writing" : null;
   // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
   // Writing") without claiming to be a module a practice session is not in.
   // ExamScreen can pass the literal exam wording through the same prop.
+  const sectionSuffix = sectionName ? ` — ${sectionName}` : "";
   const moduleLabel = session
-    ? `Practice, session ${session.number} — ${sectionName}`
-    : `Practice — ${sectionName}`;
+    ? `Practice, session ${session.number}${sectionSuffix}`
+    : `Practice${sectionSuffix}`;
   // The calculator and the reference sheet belong to the Math modules, exactly
   // as they do in Bluebook. On a 375px Reading & Writing screen the passage
   // and the question need every pixel the strip is not already using.
-  const mathTools = question.section === "math";
+  const mathTools = surfaceSection === "math";
+
+  // Previous / Next. ONE element, rendered in one of two places: inside the
+  // question's answer pane (see QuestionBody's actionBar) when there is a
+  // question, and at the foot of the loading block when there is not - so the
+  // bar the student just pressed is still there for the next press.
+  const actionBar = (
+    <ExamActionBar
+      onPrevious={() => goTo(index - 1)}
+      previousDisabled={index === 0}
+      onNext={handleAdvance}
+      // "Saving…" from the tap on Finish until the summary appears - see
+      // handleAdvance. Without it that tap changed nothing on screen for as
+      // long as the checkpoint took.
+      nextLabel={finishing ? "Saving…" : isLast ? "Finish" : "Next"}
+      positionLabel={
+        <>
+          {index + 1} <span className="text-text-3">of</span> {questionIds.length}
+        </>
+      }
+      // A toggle, not an opener. It was setNavOpen(true), while the
+      // sheet renders a full-screen backdrop directly over the very
+      // button that opened it - so the control could only ever open,
+      // and the only way to close was to hit the backdrop. Pressing
+      // the same button twice did not undo the first press, which is
+      // exactly the "it does not understand the command" complaint.
+      onOpenNavigator={() => setNavOpen((v) => !v)}
+      navigatorOpen={navOpen}
+      onAddVocab={surfaceSection === "rw" ? () => setVocabOpen(true) : undefined}
+      // Explanation is one state now, explanationExpanded: below lg
+      // it is literally "is the sheet open"; at lg+ ExplanationPanel
+      // ignores it and docks unconditionally once checked (see the
+      // panel below), so pressing this button there is harmless -
+      // there is simply nothing left for it to reveal.
+      explanationOpen={explanationExpanded}
+      onToggleExplanation={() => setExplanationExpanded((v) => !v)}
+      // Enabled by an ATTEMPT, not by settling the question - a
+      // missed grid-in never settles, and it left this button dead
+      // for the rest of that question.
+      explanationDisabled={!attempted}
+    />
+  );
 
   return (
     // Bounded to the viewport so the answer controls stay pinned at the bottom
@@ -1745,346 +2405,445 @@ export function QuestionScreen({
 
       {/* body row - the question on the left, the explanation docked to its
           right on desktop (ExplanationPanel is `hidden` below lg unless the
-          student opened it, and always visible at lg+ once checked). */}
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <QuestionBody
-            // ROUNDED HERE, SQUARE ON THE EXAM AND ON PAPER.
-            // The owner: the option boxes looked too "sharply rectangular" and
-            // should be rounded so they look "more professional" - then he drew
-            // the line himself, "everywhere except the mock exam and past
-            // papers man". Those two are imitations, one of Bluebook and one of
-            // a printed booklet, and square corners are part of the imitation.
-            // So this is the ONLY caller that asks for the rounded box; the
-            // other two say nothing and get the square default.
-            choiceSurface="practice"
-            question={question}
-            selectedChoice={pendingChoice}
-            sprValue={sprValue}
-            eliminated={eliminated}
-            // Locked only once they have it right. See handlePick.
-            locked={checked && answeredCorrectly}
-            revealAnswer={checked && revealCorrect ? question.correctAnswer : null}
-            // Every wrong pick so far stays struck, not just the latest one.
-            wrongChoices={wrongChoiceSet}
-            onPick={handlePick}
-            onSprChange={(next) => {
-              setSprValue(next);
-              // A VERDICT MUST NOT OUTLIVE THE ANSWER IT WAS ABOUT.
-              //
-              // handlePick clears the multiple-choice verdict the moment a
-              // different option is chosen, for exactly this reason. The
-              // grid-in path had no equivalent, so after a miss the red "not
-              // quite" banner stayed up judging an answer that was no longer
-              // in the box while the student typed a new one.
-              //
-              // Only `attempted` is cleared. `checked` is deliberately left
-              // alone: it is what keeps a CORRECT answer settled, and it is
-              // never true here anyway, because a settled question does not
-              // reach this handler.
-              setAttempted(false);
-            }}
-            // Blur is the invariant that holds: a draft can only exist if the
-            // student focused the box, and every way out of it blurs it first.
-            // saveAnswer de-duplicates, so blur-then-Check is still one write.
-            onSprBlur={() => void flushPendingAnswer()}
-            onToggleEliminate={toggleEliminate}
-            eliminateVisible={eliminateVisible}
-            onCheck={handleCheck}
-            communityStats={communityStats}
-            headerBar={
-              <QuestionHeaderBar
-                questionNumber={index + 1}
-                marked={bookmarked}
-                onToggleMark={() => void toggleBookmark()}
-                eliminateVisible={eliminateVisible}
-                onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
-                onReport={() => setBugOpen(true)}
-                // onOpenNotes is deliberately not passed yet: the notes surface
-                // belongs to the annotation work, and a button that opens nothing
-                // is worse than no button. Pass a handler here to light it up.
-              />
-            }
-            actionBar={
-              <ExamActionBar
-                onPrevious={() => goTo(index - 1)}
-                previousDisabled={index === 0}
-                onNext={handleAdvance}
-                nextLabel={isLast ? "Finish" : "Next"}
-                positionLabel={
-                  <>
-                    {index + 1} <span className="text-text-3">of</span> {questionIds.length}
-                  </>
-                }
-                // A toggle, not an opener. It was setNavOpen(true), while the
-                // sheet renders a full-screen backdrop directly over the very
-                // button that opened it - so the control could only ever open,
-                // and the only way to close was to hit the backdrop. Pressing
-                // the same button twice did not undo the first press, which is
-                // exactly the "it does not understand the command" complaint.
-                onOpenNavigator={() => setNavOpen((v) => !v)}
-                navigatorOpen={navOpen}
-                onAddVocab={question.section === "rw" ? () => setVocabOpen(true) : undefined}
-                // Explanation is one state now, explanationExpanded: below lg
-                // it is literally "is the sheet open"; at lg+ ExplanationPanel
-                // ignores it and docks unconditionally once checked (see the
-                // panel below), so pressing this button there is harmless -
-                // there is simply nothing left for it to reveal.
-                explanationOpen={explanationExpanded}
-                onToggleExplanation={() => setExplanationExpanded((v) => !v)}
-                // Enabled by an ATTEMPT, not by settling the question - a
-                // missed grid-in never settles, and it left this button dead
-                // for the rest of that question.
-                explanationDisabled={!attempted}
-              />
-            }
-            // Phase 10, practice only. ExamScreen passes neither of these two, so
-            // the exam keeps the plain renderer and the fixed 50/50 split.
-            splitResizable
-            renderHtml={({ html, block, className }) => (
-              <AnnotatableHtml
-                // New question, new offset space - remount rather than repaint.
-                key={`${question.id}-${block}`}
-                html={html}
-                className={className}
-                annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
-                onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
-                onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
-                onRemove={(id) => void handleRemoveAnnotation(id)}
-                onOpenNote={(id) => focusNote(id)}
-              />
-            )}
-            // One panel for the whole question, holding notes from the passage
-            // and from the stem together - a student looking for what they
-            // wrote does not care which half of the screen it came from.
-            notesPanel={
-              <NotesPanel
-                annotations={annotations}
-                focusId={noteFocus?.id ?? null}
-                focusKey={noteFocus?.nonce ?? 0}
-                onChangeNote={(id, note) => void handleSaveNote(id, note)}
-                onRemoveNote={(id) => {
-                  void handleSaveNote(id, "");
-                  // Deleting the note this card is focused on has to release
-                  // that focus too, or the empty card it leaves behind keeps
-                  // matching NotesPanel's "id === focusId" test and never
-                  // clears.
-                  setNoteFocus((prev) => (prev?.id === id ? null : prev));
-                }}
-              />
-            }
-            beforeStem={
-              // Identity of the question sits in its own panel above the stem
-              // rather than trailing under the answer as a stray line of text.
-              // Question ID lives here too (not gated behind Check, unlike
-              // ExplanationPanel's own "Question Info" tab) so a student can
-              // reference it - for a bug report, for instance - immediately.
-              <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
-                {/* Two columns that collapse to two rows on a phone. The
-                    countdown is a peer of the Math/Hard chips rather than fine
-                    print beneath them - it was an 11px grey line here and the
-                    owner reported never noticing the mode was on at all.
+          student opened it, and always visible at lg+ once checked).
 
-                    THE COLLAPSE NEEDS A REAL BASIS, AND FOR A LONG TIME IT DID
-                    NOT HAVE ONE. This column was `min-w-0 flex-1`. `flex-1` is
-                    `flex: 1 1 0%`, so its flex base size is 0, and `min-w-0`
-                    removes the automatic min-content floor that would otherwise
-                    lift its outer hypothetical main size back up - and that
-                    hypothetical size is the number flexbox uses to decide where
-                    a flex line breaks. A zero-wide item cannot push a sibling
-                    onto a second line, so `flex-wrap` had nothing to act on and
-                    the clock never left row 1. The comment above described
-                    behaviour the classes could not produce.
+          ONLY THIS ROW CHANGES WHILE A QUESTION LOADS. The top bar above, the
+          dash strips, the calculator and the reference sheet below, and
+          Previous / Next all stay mounted and where they were - see goTo. */}
+      {question && attempt ? (
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <QuestionBody
+              // ROUNDED HERE, SQUARE ON THE EXAM AND ON PAPER.
+              // The owner: the option boxes looked too "sharply rectangular" and
+              // should be rounded so they look "more professional" - then he drew
+              // the line himself, "everywhere except the mock exam and past
+              // papers man". Those two are imitations, one of Bluebook and one of
+              // a printed booklet, and square corners are part of the imitation.
+              // So this is the ONLY caller that asks for the rounded box; the
+              // other two say nothing and get the square default.
+              choiceSurface="practice"
+              question={question}
+              selectedChoice={pendingChoice}
+              sprValue={sprValue}
+              eliminated={eliminated}
+              // Locked only once they have it right. See handlePick.
+              locked={checked && answeredCorrectly}
+              revealAnswer={checked && revealCorrect ? question.correctAnswer : null}
+              // Every wrong pick so far stays struck, not just the latest one.
+              wrongChoices={wrongChoiceSet}
+              onPick={handlePick}
+              onSprChange={(next) => {
+                setSprValue(next);
+                // A VERDICT MUST NOT OUTLIVE THE ANSWER IT WAS ABOUT.
+                //
+                // handlePick clears the multiple-choice verdict the moment a
+                // different option is chosen, for exactly this reason. The
+                // grid-in path had no equivalent, so after a miss the red "not
+                // quite" banner stayed up judging an answer that was no longer
+                // in the box while the student typed a new one.
+                //
+                // Only `attempted` is cleared. `checked` is deliberately left
+                // alone: it is what keeps a CORRECT answer settled, and it is
+                // never true here anyway, because a settled question does not
+                // reach this handler.
+                setAttempted(false);
+              }}
+              // Blur is the invariant that holds: a draft can only exist if the
+              // student focused the box, and every way out of it blurs it first.
+              // saveAnswer de-duplicates, so blur-then-Check is still one write.
+              onSprBlur={() => void flushPendingAnswer()}
+              onToggleEliminate={toggleEliminate}
+              eliminateVisible={eliminateVisible}
+              onCheck={handleCheck}
+              communityStats={communityStats}
+              headerBar={
+                <QuestionHeaderBar
+                  questionNumber={index + 1}
+                  marked={bookmarked}
+                  onToggleMark={() => void toggleBookmark()}
+                  eliminateVisible={eliminateVisible}
+                  onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+                  onReport={() => setBugOpen(true)}
+                  // onOpenNotes is deliberately not passed yet: the notes surface
+                  // belongs to the annotation work, and a button that opens nothing
+                  // is worse than no button. Pass a handler here to light it up.
+                />
+              }
+              actionBar={actionBar}
+              // Phase 10, practice only. ExamScreen passes neither of these two, so
+              // the exam keeps the plain renderer and the fixed 50/50 split.
+              splitResizable
+              renderHtml={({ html, block, className }) => (
+                <AnnotatableHtml
+                  // New question, new offset space - remount rather than repaint.
+                  key={`${question.id}-${block}`}
+                  html={html}
+                  className={className}
+                  annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+                  onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
+                  onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
+                  onRemove={(id) => void handleRemoveAnnotation(id)}
+                  onOpenNote={(id) => focusNote(id)}
+                />
+              )}
+              // One panel for the whole question, holding notes from the passage
+              // and from the stem together - a student looking for what they
+              // wrote does not care which half of the screen it came from.
+              notesPanel={
+                <NotesPanel
+                  annotations={annotations}
+                  focusId={noteFocus?.id ?? null}
+                  focusKey={noteFocus?.nonce ?? 0}
+                  // A card opened on a mark that was still saving keeps its
+                  // key, draft and pending save when the mark's stored id
+                  // arrives - see handleSaveHighlight.
+                  renamedIds={renamedAnnotationIds}
+                  onChangeNote={(id, note) => void handleSaveNote(id, note)}
+                  onRemoveNote={(id) => {
+                    void handleSaveNote(id, "");
+                    // Deleting the note this card is focused on has to release
+                    // that focus too, or the empty card it leaves behind keeps
+                    // matching NotesPanel's "id === focusId" test and never
+                    // clears.
+                    setNoteFocus((prev) => (prev?.id === id ? null : prev));
+                  }}
+                />
+              }
+              beforeStem={
+                // Identity of the question sits in its own panel above the stem
+                // rather than trailing under the answer as a stray line of text.
+                // Question ID lives here too (not gated behind Check, unlike
+                // ExplanationPanel's own "Question Info" tab) so a student can
+                // reference it - for a bug report, for instance - immediately.
+                <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
+                  {/* Two columns that collapse to two rows on a phone. The
+                      countdown is a peer of the Math/Hard chips rather than fine
+                      print beneath them - it was an 11px grey line here and the
+                      owner reported never noticing the mode was on at all.
 
-                    What the student got instead, arithmetic off the classes:
-                    the row is viewport - 48 (QuestionBody's answer pane px-6)
-                    - 32 (this panel's px-4) - 2 (its border) = 293px at 375px
-                    and 238px at 320px, and the countdown is `shrink-0` at
-                    ~211px, so the credentials were left 293-16-211 = ~66px and
-                    238-16-211 = ~11px. Measured in a browser against the
-                    production stylesheet: 62.8px and 11.3px. Into that went a
-                    `whitespace-nowrap` "Medium" chip ~76px wide and a topic
-                    label up to 105 characters, which break-words then shattered
-                    mid-word - 12 lines at 375px, 68 at 320px, for a panel 385px
-                    and 1473px tall. The question itself was below the fold.
+                      THE COLLAPSE NEEDS A REAL BASIS, AND FOR A LONG TIME IT DID
+                      NOT HAVE ONE. This column was `min-w-0 flex-1`. `flex-1` is
+                      `flex: 1 1 0%`, so its flex base size is 0, and `min-w-0`
+                      removes the automatic min-content floor that would otherwise
+                      lift its outer hypothetical main size back up - and that
+                      hypothetical size is the number flexbox uses to decide where
+                      a flex line breaks. A zero-wide item cannot push a sibling
+                      onto a second line, so `flex-wrap` had nothing to act on and
+                      the clock never left row 1. The comment above described
+                      behaviour the classes could not produce.
 
-                    `grow basis-64` (16rem = 256px) is the fix: 256 + 16 + 211 =
-                    483px, so the line breaks on any row narrower than that and
-                    the credentials take the whole 293px / 238px, with the clock
-                    on its own row under them. Deliberately NOT an `sm:` stack:
-                    at md+ a Reading & Writing question splits into two panes
-                    and this panel is ~302px wide inside the answer pane, so a
-                    viewport-keyed rule would put the same sliver back on a
-                    laptop. The break has to follow the width that actually
-                    varies. min-w-0 stays for the wrapped row, where it is what
-                    lets a long unbroken token wrap instead of overflowing.
-                    Covered by tests/question-screen-space.test.ts. */}
-                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-                  <div className="min-w-0 grow basis-64">
-                    <QuestionChips
-                      section={question.section}
-                      domain={question.domain}
-                      skill={question.skill}
-                      difficulty={question.difficulty}
-                    />
-                    <p className="mt-1.5 text-[11px] text-text-3">Question ID {question.id}</p>
+                      What the student got instead, arithmetic off the classes:
+                      the row is viewport - 48 (QuestionBody's answer pane px-6)
+                      - 32 (this panel's px-4) - 2 (its border) = 293px at 375px
+                      and 238px at 320px, and the countdown is `shrink-0` at
+                      ~211px, so the credentials were left 293-16-211 = ~66px and
+                      238-16-211 = ~11px. Measured in a browser against the
+                      production stylesheet: 62.8px and 11.3px. Into that went a
+                      `whitespace-nowrap` "Medium" chip ~76px wide and a topic
+                      label up to 105 characters, which break-words then shattered
+                      mid-word - 12 lines at 375px, 68 at 320px, for a panel 385px
+                      and 1473px tall. The question itself was below the fold.
+
+                      `grow basis-64` (16rem = 256px) is the fix: 256 + 16 + 211 =
+                      483px, so the line breaks on any row narrower than that and
+                      the credentials take the whole 293px / 238px, with the clock
+                      on its own row under them. Deliberately NOT an `sm:` stack:
+                      at md+ a Reading & Writing question splits into two panes
+                      and this panel is ~302px wide inside the answer pane, so a
+                      viewport-keyed rule would put the same sliver back on a
+                      laptop. The break has to follow the width that actually
+                      varies. min-w-0 stays for the wrapped row, where it is what
+                      lets a long unbroken token wrap instead of overflowing.
+                      Covered by tests/question-screen-space.test.ts. */}
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                    <div className="min-w-0 grow basis-64">
+                      <QuestionChips
+                        section={question.section}
+                        domain={question.domain}
+                        skill={question.skill}
+                        difficulty={question.difficulty}
+                      />
+                      <p className="mt-1.5 text-[11px] text-text-3">Question ID {question.id}</p>
+                    </div>
+                    {/* Deliberately does NOT advance or submit when it hits zero.
+                        Running out of time reports that and nothing more:
+                        auto-advancing would throw away an answer a student was
+                        midway through typing, which is a far worse outcome than
+                        an overrun clock, and whether a timed run should
+                        force-submit is a product decision, not an engineering
+                        one. */}
+                    {allotment !== null && (
+                      <LiveTimingChip
+                        clock={clock}
+                        allottedSeconds={allotment}
+                        modeLabel={timingModeLabel}
+                      />
+                    )}
                   </div>
-                  {/* Deliberately does NOT advance or submit when it hits zero.
-                      Running out of time reports that and nothing more:
-                      auto-advancing would throw away an answer a student was
-                      midway through typing, which is a far worse outcome than
-                      an overrun clock, and whether a timed run should
-                      force-submit is a product decision, not an engineering
-                      one. */}
-                  {allotment !== null && (
-                    <LiveTimingChip
-                      clock={clock}
-                      allottedSeconds={allotment}
-                      modeLabel={timingModeLabel}
-                    />
+                </div>
+              }
+              // stemAside used to hold a second bookmark button here, beside the
+              // stem. That was the duplicate: the only bookmark on the question
+              // is now the one in the header row above.
+            >
+              {/* Shown wherever the student is now, and NAMING the question it
+                  is about when that is not the one on screen.
+
+                  Tagging it fixed the first bug - a late failure from question N
+                  claiming that question N+1 had failed. But rendering it only on
+                  the matching question created the opposite one: goTo advances
+                  the index before the fire-and-forget flush can reject, so the
+                  banner had nowhere to appear and a dropped answer went
+                  completely silent. Both are wrong. This says the true thing:
+                  which answer was lost, and that it needs giving again. */}
+              {saveFailure && (
+                <div
+                  role="alert"
+                  className="mt-5 flex flex-wrap items-center gap-3 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red"
+                >
+                  {saveFailure.questionId === currentId ? (
+                    <span>That answer did not save - check your connection and choose again.</span>
+                  ) : (
+                    <>
+                      <span className="min-w-0 flex-1">
+                        Question {saveFailure.number}: that answer did not save.
+                      </span>
+                      {/* A one-tap way to act on it. Without this the banner is
+                          a nag: it stays on every question for the rest of the
+                          session (correctly - the answer really is missing) and
+                          the only way to clear it is to find that question again
+                          by hand. Honest and unactionable is not good enough on
+                          a phone. */}
+                      <button
+                        type="button"
+                        onClick={() => goTo(saveFailure.number - 1)}
+                        className="min-h-11 shrink-0 rounded-[2px] border border-red px-3 text-xs text-red"
+                      >
+                        Go to question {saveFailure.number}
+                      </button>
+                    </>
                   )}
                 </div>
-              </div>
-            }
-            // stemAside used to hold a second bookmark button here, beside the
-            // stem. That was the duplicate: the only bookmark on the question
-            // is now the one in the header row above.
-          >
-            {/* Shown wherever the student is now, and NAMING the question it
-                is about when that is not the one on screen.
-
-                Tagging it fixed the first bug - a late failure from question N
-                claiming that question N+1 had failed. But rendering it only on
-                the matching question created the opposite one: goTo advances
-                the index before the fire-and-forget flush can reject, so the
-                banner had nowhere to appear and a dropped answer went
-                completely silent. Both are wrong. This says the true thing:
-                which answer was lost, and that it needs giving again. */}
-            {saveFailure && (
-              <div
-                role="alert"
-                className="mt-5 flex flex-wrap items-center gap-3 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red"
-              >
-                {saveFailure.questionId === currentId ? (
-                  <span>That answer did not save - check your connection and choose again.</span>
-                ) : (
-                  <>
-                    <span className="min-w-0 flex-1">
-                      Question {saveFailure.number}: that answer did not save.
+              )}
+              {/* A highlight, note or removal the server did not take. Shown on
+                  the question it is about, in the same red as the answer
+                  warning: the mark has already been taken back (or, for a
+                  recolour or note, kept on screen but not stored), so this is
+                  the only thing that says why. It clears the next time the
+                  student highlights on this question. */}
+              {annotationFailure?.questionId === currentId && (
+                <div
+                  role="alert"
+                  className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red"
+                >
+                  {annotationFailure.message}
+                </div>
+              )}
+              {attempted && (
+                // `attempted`, not `checked`: a missed grid-in never sets
+                // `checked` (that is what leaves the box open), so gating the
+                // verdict on it meant the "Not quite" half of this card could
+                // never appear for a typed answer - the student pressed Check
+                // and the screen simply did not move.
+                //
+                // flex-wrap, not a forced single row: on a narrow phone, status
+                // text + "Correct answer: <value>" + a button all on one line
+                // had nowhere for a longer SPR answer to go, so it crowded or
+                // rode over the button - a real overflow bug, not a z-index
+                // issue (this screen has no fixed/absolute overlay outside
+                // actual dialogs). The status text also gets its own min-w-0
+                // column so it wraps independently instead of squeezing the
+                // button. Shared by MCQ and SPR - answeredCorrectly already
+                // branches on question.questionType above, so this one card
+                // covers both.
+                <div
+                  className={`animate-rise mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[2px] border px-4 py-3 ${
+                    answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
+                  }`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
+                      {answeredCorrectly
+                        ? "Correct"
+                        : question.questionType === "spr"
+                          ? // A grid-in has nothing to PICK. This banner only
+                            // started reaching grid-in students when the miss
+                            // case was given feedback at all, and the multiple
+                            // choice wording came with it - telling a student to
+                            // pick another answer while they look at a text box.
+                            // PaperSectionView already says it the neutral way.
+                            "Not quite — try another answer and check again"
+                          : "Not quite — pick another answer and check again"}
                     </span>
-                    {/* A one-tap way to act on it. Without this the banner is
-                        a nag: it stays on every question for the rest of the
-                        session (correctly - the answer really is missing) and
-                        the only way to clear it is to find that question again
-                        by hand. Honest and unactionable is not good enough on
-                        a phone. */}
-                    <button
-                      type="button"
-                      onClick={() => goTo(saveFailure.number - 1)}
-                      className="min-h-11 shrink-0 rounded-[2px] border border-red px-3 text-xs text-red"
-                    >
-                      Go to question {saveFailure.number}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-            {attempted && (
-              // `attempted`, not `checked`: a missed grid-in never sets
-              // `checked` (that is what leaves the box open), so gating the
-              // verdict on it meant the "Not quite" half of this card could
-              // never appear for a typed answer - the student pressed Check
-              // and the screen simply did not move.
-              //
-              // flex-wrap, not a forced single row: on a narrow phone, status
-              // text + "Correct answer: <value>" + a button all on one line
-              // had nowhere for a longer SPR answer to go, so it crowded or
-              // rode over the button - a real overflow bug, not a z-index
-              // issue (this screen has no fixed/absolute overlay outside
-              // actual dialogs). The status text also gets its own min-w-0
-              // column so it wraps independently instead of squeezing the
-              // button. Shared by MCQ and SPR - answeredCorrectly already
-              // branches on question.questionType above, so this one card
-              // covers both.
-              <div
-                className={`animate-rise mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[2px] border px-4 py-3 ${
-                  answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
-                }`}
-                role="status"
-                aria-live="polite"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-                    {answeredCorrectly
-                      ? "Correct"
-                      : question.questionType === "spr"
-                        ? // A grid-in has nothing to PICK. This banner only
-                          // started reaching grid-in students when the miss
-                          // case was given feedback at all, and the multiple
-                          // choice wording came with it - telling a student to
-                          // pick another answer while they look at a text box.
-                          // PaperSectionView already says it the neutral way.
-                          "Not quite — try another answer and check again"
-                        : "Not quite — pick another answer and check again"}
                   </span>
-                </span>
-                {/* Only when they got it RIGHT. After a wrong answer the student
-                    can now just pick another option and check again, so this
-                    button was pure friction - a gate between wanting to try B
-                    and being allowed to. It stays for the correct case because
-                    that one genuinely does latch, and because a question opened
-                    from Saved or Mistakes loads ALREADY answered: without it
-                    there would be no way to re-attempt one they got right. */}
-                {answeredCorrectly && (
+                  {/* Only when they got it RIGHT. After a wrong answer the student
+                      can now just pick another option and check again, so this
+                      button was pure friction - a gate between wanting to try B
+                      and being allowed to. It stays for the correct case because
+                      that one genuinely does latch, and because a question opened
+                      from Saved or Mistakes loads ALREADY answered: without it
+                      there would be no way to re-attempt one they got right. */}
+                  {answeredCorrectly && (
+                    <button
+                      onClick={handleTryAgain}
+                      className="flex min-h-11 shrink-0 items-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:text-text"
+                    >
+                      Try again
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Below lg, ExplanationPanel is a sheet the student opens, not a
+                  dock they can already see - see its header comment - so a phone
+                  needs its own way in. At lg+ the panel sits in the row to the
+                  right the moment the question is checked, and this button would
+                  be redundant, hence lg:hidden. The action bar's Explanation
+                  button opens the same sheet; this is the second, more obvious
+                  way in right where the student is already looking. */}
+              {attempted && (
+                <button
+                  onClick={() => setExplanationExpanded(true)}
+                  className="animate-rise mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 hover:text-text lg:hidden"
+                >
+                  View explanation
+                </button>
+              )}
+            </QuestionBody>
+          </div>
+
+          {/* Explanation, Ask AI and Question Info - see ExplanationPanel's
+              header comment. Keyed by question id: its own "which choice is
+              open" state has to reset on a new question exactly like
+              AnnotatableHtml's offset space does above, and a key is the only
+              way to force that since the panel has no effect watching question.id. */}
+          {/* Mounted once an answer has been JUDGED, not once the question has
+              settled. A student who got a grid-in wrong is the one who most needs
+              the official rationale, and this panel - along with the phone button
+              above and the action bar's Explanation control - used to be shut to
+              them for the rest of that question. */}
+          {attempted && (
+            <ExplanationPanel
+              key={question.id}
+              question={question}
+              selectedChoice={pendingChoice}
+              expanded={explanationExpanded}
+              onClose={() => setExplanationExpanded(false)}
+              onReport={() => setBugOpen(true)}
+            />
+          )}
+        </div>
+      ) : (
+        // THE QUESTION IS ON ITS WAY, OR DID NOT COME. The same column the
+        // question will fill, with the same Previous / Next bar at its foot -
+        // the bar the student just pressed is still under their thumb.
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {loadFailed ? (
+              <div
+                className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center"
+                role="alert"
+              >
+                <div className="max-w-sm">
+                  <p className="text-text">This question did not load</p>
+                  <p className="mt-2 text-sm text-text-2">
+                    This is usually the connection. It can also happen if the question
+                    belongs to a mock exam you have in progress - that one is held
+                    back until the mock is finished. Every answer you have already
+                    given is saved; none of them are lost.
+                  </p>
+                </div>
+                {/* Column-first: two 44px targets side by side on a 375px phone
+                    leave neither room for its label. */}
+                <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
                   <button
-                    onClick={handleTryAgain}
-                    className="flex min-h-11 shrink-0 items-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:text-text"
+                    type="button"
+                    onClick={retryLoad}
+                    className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
                   >
                     Try again
                   </button>
-                )}
+                  {/* NEVER A DEAD END. Try again re-calls the same action, so
+                      anything that fails DETERMINISTICALLY leaves the student stuck
+                      on this screen with no way forward - and one such cause is
+                      ordinary: a question held back because it belongs to a mock
+                      they have in progress. That guard is right, but it throws, and
+                      Next strips a thrown server-action message in production, so
+                      the client cannot tell it apart from a dropped request. A mock
+                      stays live for up to 24 hours after it is abandoned, and
+                      exam-containment's own note measures 441 of 3,287 questions
+                      locked that way - so this is roughly one question in eight for
+                      a student who started a mock and walked away.
+                      Moving on costs nothing and works whatever the cause. */}
+                  {index < questionIds.length - 1 && (
+                    <button
+                      type="button"
+                      onClick={() => goTo(index + 1)}
+                      className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm font-medium text-text-2 hover:border-input-border hover:text-text"
+                    >
+                      Skip to the next question
+                    </button>
+                  )}
+                  {/* A second, harder escape, and not redundant with Try again. When
+                      the cause is a deploy landing while this page was open, the
+                      server action id compiled into the loaded bundle no longer
+                      exists on the server ("Server Action was not found on the
+                      server"), so re-calling that same action fails identically no
+                      matter how many times it is pressed. Only fetching the page
+                      again gets fresh action ids. Try again is still first because
+                      a dropped connection - which it does fix - is the far more
+                      common cause on a phone. */}
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
+                  >
+                    Reload the page
+                  </button>
+                </div>
+              </div>
+            ) : (
+              // An outline of the question where it will be - a few lines of
+              // stem, then four answer rows at the practice screen's own 56px
+              // minimum - the same shape the mock review's loading frame uses.
+              // Static rather than pulsing, so reduced motion has nothing to
+              // switch off, and nothing in it is pressable.
+              //
+              // No aria-busy. Some screen readers hold back announcements from
+              // inside a busy region until it stops being busy, and this block
+              // is removed when the question arrives, never un-busied - so the
+              // "Loading question N" status in it could go unspoken.
+              <div className="mx-auto w-full max-w-2xl px-6 py-6">
+                <p role="status" className="sr-only">
+                  Loading question {index + 1}
+                </p>
+                <div aria-hidden="true">
+                  <div className="flex flex-col gap-2">
+                    <span className="h-4 w-full rounded-[2px] bg-surface" />
+                    <span className="h-4 w-full rounded-[2px] bg-surface" />
+                    <span className="h-4 w-3/4 rounded-[2px] bg-surface" />
+                  </div>
+                  <div className="mt-6 flex flex-col gap-2">
+                    {CHOICE_KEYS.slice(0, 4).map((key) => (
+                      <div
+                        key={key}
+                        className="flex min-h-14 items-center gap-3 rounded-[2px] border border-divider bg-surface px-3"
+                      >
+                        <span className="h-7 w-7 shrink-0 rounded-full border border-divider" />
+                        <span className="h-3 flex-1 rounded-[2px] bg-divider" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
-
-            {/* Below lg, ExplanationPanel is a sheet the student opens, not a
-                dock they can already see - see its header comment - so a phone
-                needs its own way in. At lg+ the panel sits in the row to the
-                right the moment the question is checked, and this button would
-                be redundant, hence lg:hidden. The action bar's Explanation
-                button opens the same sheet; this is the second, more obvious
-                way in right where the student is already looking. */}
-            {attempted && (
-              <button
-                onClick={() => setExplanationExpanded(true)}
-                className="animate-rise mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 hover:text-text lg:hidden"
-              >
-                View explanation
-              </button>
-            )}
-          </QuestionBody>
+          </div>
+          {actionBar}
         </div>
-
-        {/* Explanation, Ask AI and Question Info - see ExplanationPanel's
-            header comment. Keyed by question id: its own "which choice is
-            open" state has to reset on a new question exactly like
-            AnnotatableHtml's offset space does above, and a key is the only
-            way to force that since the panel has no effect watching question.id. */}
-        {/* Mounted once an answer has been JUDGED, not once the question has
-            settled. A student who got a grid-in wrong is the one who most needs
-            the official rationale, and this panel - along with the phone button
-            above and the action bar's Explanation control - used to be shut to
-            them for the rest of that question. */}
-        {attempted && (
-          <ExplanationPanel
-            key={question.id}
-            question={question}
-            selectedChoice={pendingChoice}
-            expanded={explanationExpanded}
-            onClose={() => setExplanationExpanded(false)}
-            onReport={() => setBugOpen(true)}
-          />
-        )}
-      </div>
+      )}
 
       {/* The bottom bar that used to live here has moved INSIDE the answer
           pane - see ExamActionBar, passed to QuestionBody as actionBar. On a
@@ -2123,9 +2882,25 @@ export function QuestionScreen({
           collapse; this is the same idea applied to close.
 
           calculatorEverOpened gates the FIRST mount, so a student who never
-          taps the calculator still never downloads or constructs it. */}
-      {mathTools && calculatorEverOpened && (
-        <div hidden={!calculatorOpen}>
+          taps the calculator still never downloads or constructs it.
+
+          AND A QUESTION CHANGE DOES NOT REMOVE IT EITHER. It used to be gated
+          on mathTools as well, which read the question on screen - and the
+          question is null while the next one loads - so every Next and every
+          Previous destroyed the student's graph and rebuilt an empty Desmos,
+          even with the calculator closed. Now the only gate is the first
+          open. On a Reading & Writing question in a mixed Saved or Mistakes
+          list it is hidden, not removed, so the graph is still there on the
+          next Math question.
+
+          `contents` so the wrapper generates no box of its own (the panel is
+          absolutely positioned against this surface), and `invisible`
+          (visibility:hidden), NOT `hidden` (display:none): ExamScreen
+          measured that under display:none Desmos tears its canvas down and a
+          reopened calculator shows blank. visibility:hidden is still not
+          painted, not hit-tested and not focusable. */}
+      {calculatorEverOpened && (
+        <div className={calculatorOpen && mathTools ? "contents" : "contents invisible"}>
           <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
         </div>
       )}

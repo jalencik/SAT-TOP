@@ -19,6 +19,10 @@ import { MockReviewQuestion } from "@/components/mock/MockReviewQuestion";
 // question in exam order. College Board's own review is sourced only as "back
 // to the table, Review the next row" - stepping through is SAT TOP's addition,
 // because on a phone that round trip is two page loads per question.
+//
+// getMockReviewQuestion takes a short road for a finished attempt - four
+// database waits instead of the nine getMockReview costs - because this page
+// runs once per tap. See the note on it in src/lib/mock-review.ts.
 
 export const metadata = { title: "Review question · SAT TOP" };
 
@@ -163,9 +167,23 @@ export default async function MockReviewQuestionPage({
           ) : (
             <span />
           )}
+          {/* NEXT IS FETCHED BEFORE IT IS PRESSED. On the default `auto`, a
+              dynamic route like this one prefetches only as far as its
+              loading.tsx, so every Next showed the skeleton and then waited
+              for the whole server read. `prefetch` fetches the next
+              question's full page while the student is still reading this
+              one - the same choice question-bank/page.tsx makes for a link
+              the student is about to press. This bar is sticky, so the link
+              is always in view and the fetch starts as the page mounts.
+              Previous stays on the default on purpose: one question ahead is
+              text a student reviewing in order is about to read anyway (an
+              image file in it loads only when the question is shown); one behind
+              as well would double the server reads and the data per question
+              viewed, for a tap that is much rarer. */}
           {next ? (
             <Link
               href={questionHref(sessionId, filter, next.index)}
+              prefetch
               className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-3 text-sm font-medium text-on-accent"
             >
               Next →

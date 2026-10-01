@@ -1,10 +1,40 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { quickAddWord } from "@/lib/vocabulary";
+import { markLibraryChangedElsewhere, takeLibraryChangedElsewhere } from "@/lib/vocab-library-mark";
 import { useDialog } from "@/components/app/useDialog";
 
 type Invalid = { word: string; suggestions: string[] };
+
+// KEEPING THE VOCABULARY TABS FRESH WITHOUT RE-RENDERING THE QUESTION PAGE.
+//
+// quickAddWord used to revalidate the five vocabulary paths. On Next 16.3 that
+// made the save's reply carry a fresh render of the page the student was on -
+// the practice screen - so "Adding…" waited on the question page's own reads
+// and every answer save behind it queued too. It no longer revalidates (see
+// src/lib/vocabulary.ts), and the job that revalidation did is done here, from
+// the browser, only where it is needed:
+//
+//   * Added from a vocabulary tab (My library's "Add a word" button): one
+//     router.refresh() once the save has answered. That re-reads the list the
+//     student is looking at and drops every cached copy of the other tabs.
+//   * Added from anywhere else: nothing now, just a mark. The tab strip
+//     prefetches all four tabs in full and Next reuses that for up to five
+//     minutes, and Back restores a tab from memory - so without the mark a
+//     student who opened My library, went to practise, collected a word and
+//     came back would be shown the list from before the word existed. The
+//     Word bank or My library, whichever mounts first afterwards, spends the
+//     mark on one refresh. The Word bank is where both navigations enter the
+//     section, so it is normally the one that pays (BankSearch.tsx); this
+//     modal checks too, because Back can land on My library directly.
+//     Flashcards and Activate do not check, so Back onto a cached copy of
+//     either still shows it without the word until the student opens the
+//     Word bank or My library.
+//
+// The mark itself lives in src/lib/vocab-library-mark.ts, not here, so that
+// the Word bank can read it without downloading this modal.
 
 export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [word, setWord] = useState("");
@@ -54,6 +84,24 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
     labelledBy: "add-word-title",
   });
 
+  const router = useRouter();
+  const pathname = usePathname();
+  const onVocabularyTab = pathname.startsWith("/app/vocabulary");
+
+  // Spends a mark left by the practice screen - see the top of this file. The
+  // pathname check comes FIRST: this modal also mounts on every practice
+  // question, and spending the mark there would refresh the question page,
+  // the one cost this whole arrangement exists to avoid.
+  useEffect(() => {
+    if (onVocabularyTab && takeLibraryChangedElsewhere()) router.refresh();
+  }, [onVocabularyTab, router]);
+
+  // A duplicate changed nothing, so only a real add calls this.
+  function libraryChanged() {
+    if (onVocabularyTab) router.refresh();
+    else markLibraryChangedElsewhere();
+  }
+
   if (!open) return null;
 
   // WHAT ACTUALLY HAPPENED, not one message for every outcome.
@@ -78,6 +126,9 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
     setAddedWord(savedWord);
     setAddedOutcome(outcome);
     setState("done");
+    // After the confirmation is on screen, never before it: the refresh is a
+    // second round trip, and "Added" does not wait for it.
+    if (outcome !== "duplicate") libraryChanged();
     closeTimer.current = setTimeout(() => {
       closeTimer.current = null;
       closeAndReset();

@@ -430,16 +430,31 @@ export async function markThreadReadByUser(threadId: string): Promise<void> {
   revalidatePath("/app", "layout");
 }
 
+// ONE round trip, and it is on the critical path of every screen.
+//
+// The /app layout awaits this before the sidebar, the bottom bar or the page's
+// own skeleton can stream, so the student looks at the generic loader for as
+// long as it takes. It used to be two reads in a row - this student's thread
+// ids, then a count of messages in those threads - which is two round trips on
+// Uzbek mobile data for a number in a badge.
+//
+// support_messages.thread_id is a foreign key to support_threads
+// (20260806011000_create_support_tables.sql), so PostgREST can walk it and
+// filter the count by the thread's owner in the same request.
+//
+// !inner IS THE USER FILTER - do not drop it. On a plain embed, a filter on
+// support_threads.user_id only narrows the EMBEDDED rows; every message still
+// counts, so the badge would show every student's unread messages added
+// together. !inner turns the embed into a join, and the join is what keeps
+// this scoped to the signed-in student (CLAUDE.md non-negotiable #3).
+// tests/shell-frame.test.ts pins both.
 export async function countUnreadForUser(): Promise<number> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  const { data: threads } = await supabase.from("support_threads").select("id").eq("user_id", userId);
-  const ids = (threads ?? []).map((t) => t.id as string);
-  if (ids.length === 0) return 0;
   const { count, error } = await supabase
     .from("support_messages")
-    .select("id", { count: "exact", head: true })
-    .in("thread_id", ids)
+    .select("id, support_threads!inner(user_id)", { count: "exact", head: true })
+    .eq("support_threads.user_id", userId)
     .eq("from_admin", true)
     .eq("read_by_user", false);
   if (error) throw error;

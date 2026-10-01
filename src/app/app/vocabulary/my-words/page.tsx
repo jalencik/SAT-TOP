@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { addWord, countWords, listWords, type DifficultyFilter } from "@/lib/vocabulary";
+import { countWords, listWords, type DifficultyFilter } from "@/lib/vocabulary";
 import { WordCard } from "@/components/vocabulary/WordCard";
 import { AddWordButton } from "@/components/vocabulary/AddWordButton";
+import { LibrarySearchForm, OwnDefinitionForm } from "@/components/vocabulary/BankSearch";
 
 const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: string }[] = [
   { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-green" },
@@ -57,7 +58,21 @@ export default async function VocabularyMyWordsPage({
         <AddWordButton />
       </div>
 
-      <form className="mt-4 flex flex-col gap-3">
+      {/* A client navigation with a "Searching…" button, not the document
+          reload a bare GET <form> was - see LibrarySearchForm for why. The
+          fields below are unchanged and still post the same q/difficulty.
+
+          KEYED BY THE URL'S FILTERS. A soft navigation keeps this page
+          mounted when only the query changes (Next keys a page without its
+          search params), and these inputs are uncontrolled, so Back to an
+          earlier search - or the My library tab, which clears it - would
+          leave the box and the chips showing the old filter over a list that
+          no longer matches. A new key makes them re-read the URL. */}
+      <LibrarySearchForm
+        key={JSON.stringify([q ?? "", selected])}
+        action="/app/vocabulary/my-words"
+        className="mt-4 flex flex-col gap-3"
+      >
         <div className="flex flex-col gap-1">
           <label htmlFor="vocab-search" className="text-sm text-text-2">
             Search your words
@@ -103,14 +118,7 @@ export default async function VocabularyMyWordsPage({
             ))}
           </div>
         </div>
-
-        <button
-          type="submit"
-          className="min-h-11 self-start rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue"
-        >
-          Apply filters
-        </button>
-      </form>
+      </LibrarySearchForm>
 
       <ul className="mt-4 flex flex-col gap-2">
         {words.map((word) => (
@@ -148,51 +156,15 @@ export default async function VocabularyMyWordsPage({
       </ul>
 
       {/* native details/summary - focusable and togglable with Enter/Space
-          without another client component just to hold open/closed state */}
+          without another client component just to hold open/closed state.
+          The form inside IS a client component now: it has to say "Adding…",
+          refuse a second tap and say when the word was already saved, and a
+          server-action form here could do none of the three. */}
       <details className="mt-6 rounded-control border border-divider bg-surface">
         <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-medium text-text">
           Add one with my own definition
         </summary>
-        <form action={addWord} className="flex flex-col gap-3 px-4 pb-4">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="vocab-word" className="text-sm text-text-2">
-              Word
-            </label>
-            <input
-              id="vocab-word"
-              name="word"
-              required
-              className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="vocab-definition" className="text-sm text-text-2">
-              Definition
-            </label>
-            <input
-              id="vocab-definition"
-              name="definition"
-              required
-              className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="vocab-example" className="text-sm text-text-2">
-              Example sentence <span className="text-text-3">(optional)</span>
-            </label>
-            <input
-              id="vocab-example"
-              name="example"
-              className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
-            />
-          </div>
-          <button
-            type="submit"
-            className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
-          >
-            Add word
-          </button>
-        </form>
+        <OwnDefinitionForm />
       </details>
     </div>
   );

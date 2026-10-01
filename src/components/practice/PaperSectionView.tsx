@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -545,11 +547,12 @@ export function PaperSectionView({
 
     markFigures();
 
-    // AnnotatableHtml sets `host.innerHTML = html` on every annotations
-    // change, which throws away both the marks and the hints - so a student
-    // who highlights one sentence would find every graph on the page had
-    // quietly stopped opening. Re-marking on mutation is what makes that
-    // impossible.
+    // AnnotatableHtml sets `host.innerHTML = html` whenever it repaints a
+    // block's highlights, which throws away both the marks and the hints - so
+    // a student who highlights one sentence would find every graph on the
+    // page had quietly stopped opening. Re-marking on mutation is what makes
+    // that impossible. (A block with no highlights keeps the DOM React wrote,
+    // so the marks made by the first sweep simply stay.)
     //
     // childList/subtree only, never `attributes`: the sweep's own
     // setAttribute calls would otherwise re-enter it forever. Appending a hint
@@ -796,6 +799,59 @@ export function PaperSectionView({
     </div>
   ) : null;
 
+  // ONE TAP, ONE CARD.
+  //
+  // A Math paper is one group of up to 58 cards on screen at once, and this
+  // column used to be a plain map: an answer tap, or a single character typed
+  // into a grid-in, re-rendered every card - about 300 components on a cheap
+  // phone for one input. Each card is now PaperQuestionCard, memoised, and
+  // what it is handed has to stay the same object from render to render or
+  // the memo never holds.
+  //
+  // The runner passes its handlers as fresh closures (they read its latest
+  // state), so they are not handed down as they are. Each card gets a stable
+  // wrapper instead, which looks up the LATEST handler at the moment of the
+  // press and passes the question id along - so a card that did not redraw
+  // can never call a handler from a render ago, or act on another question.
+  // The ref is written at commit (useLayoutEffect, a no-op in React 19's
+  // server render), before the browser can deliver a press.
+  const latestRef = useRef({
+    onPick,
+    onToggleEliminate,
+    onCheck,
+    onShowAnswer,
+    onSprChange,
+    onSprBlur,
+    sprValueFor,
+  });
+  useLayoutEffect(() => {
+    latestRef.current = {
+      onPick,
+      onToggleEliminate,
+      onCheck,
+      onShowAnswer,
+      onSprChange,
+      onSprBlur,
+      sprValueFor,
+    };
+  });
+  const pick = useCallback(
+    (id: string, label: string) => latestRef.current.onPick(id, label),
+    []
+  );
+  const toggleEliminate = useCallback(
+    (id: string, label: string) => latestRef.current.onToggleEliminate(id, label),
+    []
+  );
+  const check = useCallback((id: string) => latestRef.current.onCheck(id), []);
+  const showAnswer = useCallback((id: string) => latestRef.current.onShowAnswer(id), []);
+  const sprChange = useCallback(
+    (id: string, value: string) => latestRef.current.onSprChange(id, value),
+    []
+  );
+  const sprBlur = useCallback((id: string) => latestRef.current.onSprBlur(id), []);
+  const sprStart = useCallback((id: string) => latestRef.current.sprValueFor(id), []);
+
   // THREE INSETS ON A PHONE, NOT FOUR. At 375px a stem used to sit inside the
   // runner's 16px gutter, the card's border, this pane's 16px padding and then
   // the question card's own 16px - 275px of text on a 375px screen, which is
@@ -803,208 +859,30 @@ export function PaperSectionView({
   // thing". The runner now takes the card edge to edge below sm, and the pane
   // and the question card each give up 4px a side there. From sm up every
   // padding is what it was.
+  //
+  // `renderStem` is handed down as it is. The runner keeps it the same across
+  // answer taps and grid-in keystrokes. It does change on ANY change to the
+  // passage's marks - a highlight on any stem or on the passage, a note
+  // saved, the group's marks first loading - and each of those redraws every
+  // card in React. That costs a little time and nothing else: each stem's
+  // marks array keeps its identity unless its own marks changed, so only the
+  // affected stem has its DOM rewritten (see renderStem in the runner).
   const questionColumn = (
     <div className="flex flex-col gap-4">
       {questions.map((q) => (
-        <article
+        <PaperQuestionCard
           key={q.id}
-          id={`paper-question-${q.position}`}
-          aria-label={`Question ${q.position}`}
-          className="scroll-mt-4 rounded-[2px] border border-divider bg-canvas p-3 sm:p-5"
-        >
-          {/* The number in a filled chip, the way the printed paper prints it
-              at the head of each question - not "QUESTION 4 OF 10", which is
-              pagination language for a screen that no longer paginates. */}
-          <div className="flex items-center gap-3">
-            {/* THE NUMBER BOX AND THE RULE.
-                The printed paper sets each question number in a filled box and
-                runs a rule from it to the column edge, which is what makes a
-                page of questions scannable - the eye catches the boxes, not the
-                prose. Reproduced as a function, not as decoration: a filled
-                box, a hairline rule, nothing traced from the page itself.
-
-                tabular-nums and a min-width sized for two digits, so 1, 9, 10
-                and 52 all occupy the same box and the stem below never shifts
-                sideways between questions. That was the whole point of
-                checking 1 / 9 / 10 / 11 / 52 / 58. */}
-            {/* BLUE, NOT bg-text, AND FOR TWO REASONS.
-                The owner: "in past papers section that icon is white, while
-                the background is black, this is bad man". bg-text is #F2F4F7,
-                so on the dark theme this printed a near-white block on a
-                near-black page - the brightest thing on the screen, above
-                every question, drawing the eye to a number rather than to the
-                words. On paper the ink is dark on white and the box reads as
-                weight; inverted onto a dark screen the same idea reads as a
-                lamp.
-                The second reason is the one that matters more. A Writing and
-                Language question is unanswerable unless the student connects
-                the number on the card to the SAME number marked in the
-                passage, and that marker - .prose-question .q-num in
-                globals.css - is blue on canvas. They were two different
-                colours for one number. Now they match, so the eye can follow
-                23 from the question to the words it is about. */}
-            <span className="flex h-7 min-w-8 shrink-0 items-center justify-center rounded-[2px] bg-blue px-1.5 font-heading text-xs tabular-nums text-canvas">
-              {q.position}
-            </span>
-            <span aria-hidden className="h-px min-w-4 flex-1 bg-divider" />
-            {q.solved ? (
-              <span className="text-xs font-medium text-green">Correct</span>
-            ) : q.gaveUp ? (
-              <span className="text-xs font-medium text-text-3">Answer shown</span>
-            ) : q.wrongChoices.size > 0 ? (
-              // Says what happened without saying what the answer is. The
-              // struck options carry the rest of the message.
-              <span className="text-xs font-medium text-red">
-                Not quite — try another
-              </span>
-            ) : null}
-          </div>
-
-          {/* THE QUESTION'S NAME, which this screen had no way of saying.
-              The question bank prints "Question ID ..." above every stem so a
-              student can point at a specific question - in a bug report, to a
-              teacher - without having to describe it in words. Past Papers
-              needs that more than the bank does, not less: the bank shows one
-              question at a time, this column holds ten to fifty-eight at once,
-              and "question 4" names a different question in every sitting on
-              the catalogue. The id says all of it at once -
-              2017-01-usa-reading-p1-004 is the sitting, the passage and the
-              number - and Report a problem is two taps away in the header bar
-              at the top of this surface.
-
-              It is also the ONLY per-question fact this table has beyond the
-              number. past_paper_questions holds id, section_id, position,
-              stem_html, choices, correct_answer, rationale_html and
-              stimulus_html, and nothing else - checked against the live
-              database on 8 September 2026. There is no difficulty column, no
-              domain and no skill, so the bank's "Medium" and
-              "Topic ... > ..." lines have no counterpart here and are not
-              drawn. A difficulty badge on a question nobody ever graded would
-              be the app making a fact up and then teaching a student to plan
-              their revision around it. The end-of-section summary already
-              refuses to print a domain breakdown for the same reason.
-
-              Same 11px grey as the bank's line, so the two screens read as one
-              app, and deliberately not behind Check: the moment a student most
-              needs to quote an id is before they answer, when the diagram is
-              the thing that looks broken. The id breaks at its own hyphens if
-              the column is narrow, so at 320px it wraps to a second line
-              instead of pushing the card sideways. */}
-          <p className="mt-1.5 text-[11px] text-text-3">Question ID {q.id}</p>
-
-          {/* mt-4, matching every other gap inside this card (the choices, the
-              way out, the alert). It was mt-3, which was the one 12px step in
-              a card built on 16px ones and left the stem sitting closer to the
-              number than the answers sit to the stem.
-
-              MOST WRITING QUESTIONS HAVE NO STEM AT ALL - 101 of the 156
-              transcribed. That is faithful: on the printed test the question
-              IS the underlined phrase, and the four choices sit directly under
-              the number. Rendered unconditionally, those questions each got an
-              empty div carrying a 16px margin, so the gap between the number
-              and the answers silently doubled on two thirds of the test. */}
-          {/* `question-figures` - the scope for the size floor and the tap
-              affordance (globals.css) - is on the stem's own AnnotatableHtml
-              host, set in PastPaperRunner, not on this div. It goes on the
-              stem and on the passage ONLY: .prose-question is also worn by the
-              answer choices and the explanation panel, and a 320px floor
-              inside a 375px option row is not a figure that got bigger, it is
-              an option list that stopped fitting. */}
-          {stemIsPresent(q.stemHtml) ? (
-            <div className="mt-4">{renderStem(q.id)}</div>
-          ) : null}
-
-          {q.choices ? (
-            <div className="mt-4">
-              <AnswerChoiceList
-                // Square, deliberately - this is a printed paper and the owner
-                // excluded it from the rounded redesign by name. Stated rather
-                // than left to the default so a future change to that default
-                // cannot quietly round the booklet.
-                surface="paper"
-                choices={q.choices}
-                selectedChoice={q.selectedChoice}
-                eliminated={q.eliminated}
-                // Locked once there is nothing left to try: they solved it, or
-                // they asked to see it.
-                locked={q.solved || q.gaveUp}
-                // THE ANSWER APPEARS ONLY WHEN IT IS EARNED OR ASKED FOR.
-                // Never on a miss - see the note on the reveal rule in
-                // PastPaperRunner.handleCheck.
-                revealAnswer={q.solved || q.gaveUp ? q.correctAnswer : null}
-                wrongChoices={q.wrongChoices}
-                eliminateVisible={eliminateVisible}
-                onPick={(label) => onPick(q.id, label)}
-                onToggleEliminate={(label) => onToggleEliminate(q.id, label)}
-                onCheck={() => onCheck(q.id)}
-              />
-            </div>
-          ) : (
-            // Student-produced response. The paper test's grid-in.
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <input
-                inputMode="text"
-                value={sprValueFor(q.id)}
-                disabled={q.checked}
-                onChange={(event) => onSprChange(q.id, event.target.value)}
-                onBlur={() => onSprBlur(q.id)}
-                aria-label={`Your answer to question ${q.position}`}
-                className="min-h-11 w-40 rounded-[2px] border border-input-border bg-surface px-3 text-text disabled:opacity-60"
-              />
-              {!q.checked && (
-                // THE PRESS IS ACKNOWLEDGED IN THE SAME FRAME; THE VERDICT IS
-                // NOT, AND MUST NOT BE.
-                //
-                // A grid-in is the one control on this screen that cannot be
-                // judged on the client - there is no option list to compare
-                // against, so handleCheck awaits the server. That await is a
-                // Next server action, queued behind every other in-flight
-                // action, and on this screen a blur flush is usually already
-                // in front of it: two round trips on Uzbek mobile data with
-                // nothing happening on screen. The button sat there, pressable
-                // again, looking dead. Multiple choice next to it is instant.
-                //
-                // So the button reports itself immediately and stops taking
-                // presses; the answer is still what the server says it is.
-                <button
-                  type="button"
-                  onClick={() => onCheck(q.id)}
-                  disabled={q.checking}
-                  aria-busy={q.checking}
-                  className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
-                >
-                  {q.checking ? "Checking…" : "Check"}
-                </button>
-              )}
-            </div>
-          )}
-
-          {q.saveFailed && (
-            // CLAUDE.md rule 5: the answer goes to the server the moment it
-            // is given. When it does not, say so - the alternative, which is
-            // what shipped, is a highlighted choice the server never received
-            // and a summary that counts it wrong later.
-            <p role="alert" className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
-              That answer did not save - check your connection and choose again.
-            </p>
-          )}
-
-          {/* THE WAY OUT FOR SOMEBODY GENUINELY STUCK.
-              Offered only after a real attempt has been made and missed, so it
-              is a door rather than a shortcut past the thinking. Quiet styling
-              on purpose: it should be findable, not tempting. */}
-          {!q.solved && !q.gaveUp && q.wrongChoices.size > 0 && (
-            <button
-              type="button"
-              onClick={() => onShowAnswer(q.id)}
-              className="mt-4 flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:border-input-border hover:text-text"
-            >
-              Show the answer and explanation
-            </button>
-          )}
-
-          {q.checked && <PaperExplanation question={q} />}
-        </article>
+          q={q}
+          eliminateVisible={eliminateVisible}
+          renderStem={renderStem}
+          onPick={pick}
+          onToggleEliminate={toggleEliminate}
+          onCheck={check}
+          onShowAnswer={showAnswer}
+          onSprChange={sprChange}
+          onSprBlur={sprBlur}
+          sprValueFor={sprStart}
+        />
       ))}
     </div>
   );
@@ -1196,6 +1074,319 @@ export function PaperSectionView({
   );
 }
 
+type PaperQuestionCardProps = {
+  q: PaperQuestionSlot;
+  eliminateVisible: boolean;
+  renderStem: (questionId: string) => ReactNode;
+  onPick: (questionId: string, label: string) => void;
+  onToggleEliminate: (questionId: string, label: string) => void;
+  onCheck: (questionId: string) => void;
+  onShowAnswer: (questionId: string) => void;
+  onSprChange: (questionId: string, value: string) => void;
+  onSprBlur: (questionId: string) => void;
+  sprValueFor: (questionId: string) => string;
+};
+
+// IS THIS THE SAME QUESTION, SHOWING THE SAME THING?
+//
+// The runner rebuilds every slot whenever any one answer changes - a new
+// object per question, with two new Sets in it - so identity says "changed"
+// for all 58 cards of a Math paper on every tap. Content is what decides:
+// each field compared as it is, and a Set by its members, because the same
+// crossings in a new Set are the same crossings.
+//
+// Every field, not a list of them: a field added to the slot later is compared
+// without anyone remembering to add it here, so a card can never be left
+// showing a stale value of it.
+//
+// Module scope, with its types in the signature and none in the body, so
+// tests/papers-annot-smoothness.test.ts can lift it out and run it.
+function sameSlot(a: PaperQuestionSlot, b: PaperQuestionSlot): boolean {
+  if (a === b) return true;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    if (!(key in b)) return false;
+    const x = Reflect.get(a, key);
+    const y = Reflect.get(b, key);
+    if (Object.is(x, y)) continue;
+    if (x instanceof Set && y instanceof Set && x.size === y.size) {
+      if ([...x].every((member) => y.has(member))) continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+// The card's whole props: the question by content (above), everything else -
+// the handlers, the stem renderer, the ABC toggle - by identity. The handlers
+// are stable wrappers (see PaperSectionView). renderStem stays the same
+// across answer taps and keystrokes, and changes on any change to the
+// passage's marks, so a highlight or a note redraws every card in React -
+// while only the stem whose marks changed has its DOM rewritten.
+function sameCardProps(prev: PaperQuestionCardProps, next: PaperQuestionCardProps): boolean {
+  const keys = Object.keys(prev);
+  if (keys.length !== Object.keys(next).length) return false;
+  return keys.every((key) =>
+    key === "q" ? sameSlot(prev.q, next.q) : Object.is(Reflect.get(prev, key), Reflect.get(next, key))
+  );
+}
+
+// ONE QUESTION OF THE PAPER. Memoised with sameCardProps, so an answer tap
+// redraws the card it landed on and none of the others. See "ONE TAP, ONE
+// CARD" in PaperSectionView for why everything handed to it is stable.
+const PaperQuestionCard = memo(function PaperQuestionCard({
+  q,
+  eliminateVisible,
+  renderStem,
+  onPick,
+  onToggleEliminate,
+  onCheck,
+  onShowAnswer,
+  onSprChange,
+  onSprBlur,
+  sprValueFor,
+}: PaperQuestionCardProps) {
+  return (
+    <article
+      id={`paper-question-${q.position}`}
+      aria-label={`Question ${q.position}`}
+      className="scroll-mt-4 rounded-[2px] border border-divider bg-canvas p-3 sm:p-5"
+    >
+      {/* The number in a filled chip, the way the printed paper prints it
+          at the head of each question - not "QUESTION 4 OF 10", which is
+          pagination language for a screen that no longer paginates. */}
+      <div className="flex items-center gap-3">
+        {/* THE NUMBER BOX AND THE RULE.
+            The printed paper sets each question number in a filled box and
+            runs a rule from it to the column edge, which is what makes a
+            page of questions scannable - the eye catches the boxes, not the
+            prose. Reproduced as a function, not as decoration: a filled
+            box, a hairline rule, nothing traced from the page itself.
+
+            tabular-nums and a min-width sized for two digits, so 1, 9, 10
+            and 52 all occupy the same box and the stem below never shifts
+            sideways between questions. That was the whole point of
+            checking 1 / 9 / 10 / 11 / 52 / 58. */}
+        {/* BLUE, NOT bg-text, AND FOR TWO REASONS.
+            The owner: "in past papers section that icon is white, while
+            the background is black, this is bad man". bg-text is #F2F4F7,
+            so on the dark theme this printed a near-white block on a
+            near-black page - the brightest thing on the screen, above
+            every question, drawing the eye to a number rather than to the
+            words. On paper the ink is dark on white and the box reads as
+            weight; inverted onto a dark screen the same idea reads as a
+            lamp.
+            The second reason is the one that matters more. A Writing and
+            Language question is unanswerable unless the student connects
+            the number on the card to the SAME number marked in the
+            passage, and that marker - .prose-question .q-num in
+            globals.css - is blue on canvas. They were two different
+            colours for one number. Now they match, so the eye can follow
+            23 from the question to the words it is about. */}
+        <span className="flex h-7 min-w-8 shrink-0 items-center justify-center rounded-[2px] bg-blue px-1.5 font-heading text-xs tabular-nums text-canvas">
+          {q.position}
+        </span>
+        <span aria-hidden className="h-px min-w-4 flex-1 bg-divider" />
+        {q.solved ? (
+          <span className="text-xs font-medium text-green">Correct</span>
+        ) : q.gaveUp ? (
+          <span className="text-xs font-medium text-text-3">Answer shown</span>
+        ) : q.wrongChoices.size > 0 ? (
+          // Says what happened without saying what the answer is. The
+          // struck options carry the rest of the message.
+          <span className="text-xs font-medium text-red">
+            Not quite — try another
+          </span>
+        ) : null}
+      </div>
+
+      {/* THE QUESTION'S NAME, which this screen had no way of saying.
+          The question bank prints "Question ID ..." above every stem so a
+          student can point at a specific question - in a bug report, to a
+          teacher - without having to describe it in words. Past Papers
+          needs that more than the bank does, not less: the bank shows one
+          question at a time, this column holds ten to fifty-eight at once,
+          and "question 4" names a different question in every sitting on
+          the catalogue. The id says all of it at once -
+          2017-01-usa-reading-p1-004 is the sitting, the passage and the
+          number - and Report a problem is two taps away in the header bar
+          at the top of this surface.
+
+          It is also the ONLY per-question fact this table has beyond the
+          number. past_paper_questions holds id, section_id, position,
+          stem_html, choices, correct_answer, rationale_html and
+          stimulus_html, and nothing else - checked against the live
+          database on 8 September 2026. There is no difficulty column, no
+          domain and no skill, so the bank's "Medium" and
+          "Topic ... > ..." lines have no counterpart here and are not
+          drawn. A difficulty badge on a question nobody ever graded would
+          be the app making a fact up and then teaching a student to plan
+          their revision around it. The end-of-section summary already
+          refuses to print a domain breakdown for the same reason.
+
+          Same 11px grey as the bank's line, so the two screens read as one
+          app, and deliberately not behind Check: the moment a student most
+          needs to quote an id is before they answer, when the diagram is
+          the thing that looks broken. The id breaks at its own hyphens if
+          the column is narrow, so at 320px it wraps to a second line
+          instead of pushing the card sideways. */}
+      <p className="mt-1.5 text-[11px] text-text-3">Question ID {q.id}</p>
+
+      {/* mt-4, matching every other gap inside this card (the choices, the
+          way out, the alert). It was mt-3, which was the one 12px step in
+          a card built on 16px ones and left the stem sitting closer to the
+          number than the answers sit to the stem.
+
+          MOST WRITING QUESTIONS HAVE NO STEM AT ALL - 101 of the 156
+          transcribed. That is faithful: on the printed test the question
+          IS the underlined phrase, and the four choices sit directly under
+          the number. Rendered unconditionally, those questions each got an
+          empty div carrying a 16px margin, so the gap between the number
+          and the answers silently doubled on two thirds of the test. */}
+      {/* `question-figures` - the scope for the size floor and the tap
+          affordance (globals.css) - is on the stem's own AnnotatableHtml
+          host, set in PastPaperRunner, not on this div. It goes on the
+          stem and on the passage ONLY: .prose-question is also worn by the
+          answer choices and the explanation panel, and a 320px floor
+          inside a 375px option row is not a figure that got bigger, it is
+          an option list that stopped fitting. */}
+      {stemIsPresent(q.stemHtml) ? (
+        <div className="mt-4">{renderStem(q.id)}</div>
+      ) : null}
+
+      {q.choices ? (
+        <div className="mt-4">
+          <AnswerChoiceList
+            // Square, deliberately - this is a printed paper and the owner
+            // excluded it from the rounded redesign by name. Stated rather
+            // than left to the default so a future change to that default
+            // cannot quietly round the booklet.
+            surface="paper"
+            choices={q.choices}
+            selectedChoice={q.selectedChoice}
+            eliminated={q.eliminated}
+            // Locked once there is nothing left to try: they solved it, or
+            // they asked to see it.
+            locked={q.solved || q.gaveUp}
+            // THE ANSWER APPEARS ONLY WHEN IT IS EARNED OR ASKED FOR.
+            // Never on a miss - see the note on the reveal rule in
+            // PastPaperRunner.handleCheck.
+            revealAnswer={q.solved || q.gaveUp ? q.correctAnswer : null}
+            wrongChoices={q.wrongChoices}
+            eliminateVisible={eliminateVisible}
+            onPick={(label) => onPick(q.id, label)}
+            onToggleEliminate={(label) => onToggleEliminate(q.id, label)}
+            onCheck={() => onCheck(q.id)}
+          />
+        </div>
+      ) : (
+        // Student-produced response. The paper test's grid-in.
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <PaperGridIn
+            q={q}
+            sprValueFor={sprValueFor}
+            onSprChange={onSprChange}
+            onSprBlur={onSprBlur}
+          />
+          {!q.checked && (
+            // THE PRESS IS ACKNOWLEDGED IN THE SAME FRAME; THE VERDICT IS
+            // NOT, AND MUST NOT BE.
+            //
+            // A grid-in is the one control on this screen that cannot be
+            // judged on the client - there is no option list to compare
+            // against, so handleCheck awaits the server. That await is a
+            // Next server action, queued behind every other in-flight
+            // action, and on this screen a blur flush is usually already
+            // in front of it: two round trips on Uzbek mobile data with
+            // nothing happening on screen. The button sat there, pressable
+            // again, looking dead. Multiple choice next to it is instant.
+            //
+            // So the button reports itself immediately and stops taking
+            // presses; the answer is still what the server says it is.
+            <button
+              type="button"
+              onClick={() => onCheck(q.id)}
+              disabled={q.checking}
+              aria-busy={q.checking}
+              className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
+            >
+              {q.checking ? "Checking…" : "Check"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {q.saveFailed && (
+        // CLAUDE.md rule 5: the answer goes to the server the moment it
+        // is given. When it does not, say so - the alternative, which is
+        // what shipped, is a highlighted choice the server never received
+        // and a summary that counts it wrong later.
+        <p role="alert" className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
+          That answer did not save - check your connection and choose again.
+        </p>
+      )}
+
+      {/* THE WAY OUT FOR SOMEBODY GENUINELY STUCK.
+          Offered only after a real attempt has been made and missed, so it
+          is a door rather than a shortcut past the thinking. Quiet styling
+          on purpose: it should be findable, not tempting. */}
+      {!q.solved && !q.gaveUp && q.wrongChoices.size > 0 && (
+        <button
+          type="button"
+          onClick={() => onShowAnswer(q.id)}
+          className="mt-4 flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:border-input-border hover:text-text"
+        >
+          Show the answer and explanation
+        </button>
+      )}
+
+      {q.checked && <PaperExplanation question={q} />}
+    </article>
+  );
+}, sameCardProps);
+
+// THE GRID-IN BOX, WHICH KEEPS ITS OWN DRAFT.
+//
+// The draft used to live in the runner's state, so each character typed
+// re-rendered the runner and every card under it. Now this box holds what is
+// typed, so a keystroke redraws this one <input> and nothing else, and it
+// reports every keystroke up (onSprChange) to where the two saves read it.
+// Leaving the box is still what saves it (onSprBlur), and Check still saves
+// and reveals - neither changed.
+//
+// It starts from sprValueFor - the draft if one was typed, else the stored
+// answer - read ONCE, when the box mounts. Nothing overwrites it after that,
+// which is the "the draft wins" rule: a student who checked a wrong value
+// can always type a second attempt over it.
+function PaperGridIn({
+  q,
+  sprValueFor,
+  onSprChange,
+  onSprBlur,
+}: {
+  q: PaperQuestionSlot;
+  sprValueFor: (questionId: string) => string;
+  onSprChange: (questionId: string, value: string) => void;
+  onSprBlur: (questionId: string) => void;
+}) {
+  const [draft, setDraft] = useState(() => sprValueFor(q.id));
+  return (
+    <input
+      inputMode="text"
+      value={draft}
+      disabled={q.checked}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onSprChange(q.id, event.target.value);
+      }}
+      onBlur={() => onSprBlur(q.id)}
+      aria-label={`Your answer to question ${q.position}`}
+      className="min-h-11 w-40 rounded-[2px] border border-input-border bg-surface px-3 text-text disabled:opacity-60"
+    />
+  );
+}
+
 
 // WHY EVERY OPTION IS WHAT IT IS, not one undifferentiated paragraph.
 //
@@ -1223,15 +1414,18 @@ export function PaperSectionView({
 // ONCE PER QUESTION, NOT ONCE PER KEYSTROKE.
 //
 // This ran in the render body. A Math section is ONE group of up to 58
-// questions, all mounted at once, and the grid-in draft lives in the runner's
-// state - so every character a student typed re-rendered all 58 cards and
-// re-parsed every rationale already open. Measured on desktop Node, a full
-// pass over the real 58-question paper is ~4.4ms of parsing; a low-end Android
-// is several times slower, and that is on top of reconciling ~1,800 elements.
+// questions, all mounted at once, and the grid-in draft then lived in the
+// runner's state - so every character a student typed re-rendered all 58
+// cards and re-parsed every rationale already open. Measured on desktop Node,
+// a full pass over the real 58-question paper is ~4.4ms of parsing; a low-end
+// Android is several times slower, and that was on top of reconciling ~1,800
+// elements. A keystroke reaches no card now (the box keeps its own draft -
+// see PaperGridIn), but every card still re-renders on a highlight or a note,
+// and this keeps those re-renders from parsing anything.
 //
-// The four inputs are all stable across a keystroke: three are strings off the
-// row and `choices` is the array the runner passes straight through from
-// PastPaperQuestion, so its identity does not change either.
+// The four inputs are all stable across those re-renders: three are strings
+// off the row and `choices` is the array the runner passes straight through
+// from PastPaperQuestion, so its identity does not change either.
 function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
   const parsed = useMemo(
     () =>
@@ -1281,8 +1475,8 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
   // BOTH ARE LOCAL, AND DELIBERATELY SO. This is which parts of a card a
   // student is looking at right now, not an answer: nothing here goes to the
   // server (CLAUDE.md rule 5 is about answers, and none of this is one), and
-  // the state cannot outlive the card because <article key={q.id}> gives every
-  // question its own instance.
+  // the state cannot outlive the card because <PaperQuestionCard key={q.id}>
+  // gives every question its own instance.
   const [explanationOpen, setExplanationOpen] = useState(true);
   const [satTopOpen, setSatTopOpen] = useState(false);
 

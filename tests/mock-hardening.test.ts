@@ -32,6 +32,11 @@ const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 // in the comments beside them - often by quoting the exact code that was
 // removed - so a "this must be gone" assertion has to look at code alone.
 const codeOnly = (src: string) => src.replace(/^\s*\/\/.*$/gm, "");
+// The same idea for the checks on screens and pages, which also explain
+// themselves in JSX block comments: every comment gone, line and block, the
+// helper tests/a11y.test.ts uses.
+const stripComments = (src: string) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 // The body of one top-level function, from its signature to the next
 // top-level declaration, so an assertion cannot pass on text that belongs to
@@ -277,10 +282,13 @@ describe("4. a highlight is written only into the student's own live module", ()
     assert.match(fnBody(src, "async function highlightTargetIsLive("), /isUuidShaped\(sessionId\)/);
   });
 
-  test("a refusal returns null, which the exam screen already handles quietly", () => {
-    const screen = read("src/components/mock/ExamScreen.tsx");
+  test("a refusal returns null, which the exam screen takes back off and announces", () => {
+    // The screen draws a highlight before the server answers, so a null can
+    // no longer be met with a quiet return: the mark is already on screen.
+    // It is taken back off and a notice says it did not save.
+    const screen = stripComments(read("src/components/mock/ExamScreen.tsx"));
     assert.match(screen, /const created = await saveMockHighlight\(/);
-    assert.match(screen, /if \(!created\) return;/);
+    assert.match(screen, /if \(!created\) \{[\s\S]*?filter\(\(a\) => a\.id !== pendingId\)[\s\S]*?setSaveNotice\(/);
   });
 });
 
@@ -323,8 +331,12 @@ describe("5. a glitch does not look like a deleted exam", () => {
     assert.match(page, /from "@\/lib\/mock-errors"/);
   });
 
-  test("the error boundary the rethrow lands on still exists", () => {
-    assert.match(read("src/app/app/error.tsx"), /reset\(\)/);
+  test("the error boundary the rethrow lands on still exists, and its button really retries", () => {
+    // retry(), not reset(): reset() re-renders the same cached payload that
+    // still holds the thrown error. Comments stripped, because error.tsx
+    // explains this by naming reset() - which is what this assertion used to
+    // pass on after the code itself stopped calling it.
+    assert.match(stripComments(read("src/app/app/error.tsx")), /\bretry\(\)/);
   });
 });
 

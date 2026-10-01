@@ -73,7 +73,9 @@ export default async function MistakesPage() {
 
           {/* pill: the owner asked for this screen's sort bar to sit in a
               rectangular container with fully rounded corners rather than the
-              sharp 2px radius used everywhere else. */}
+              sharp 2px radius used everywhere else. Fully round from sm up; on
+              a phone it is a 24px curve, so the stacked selects stay inside
+              it (see the bar's comment in SortedQuestionList). */}
           <div className="mt-6">
             <SortedQuestionList
               items={items}

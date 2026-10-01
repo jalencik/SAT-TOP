@@ -153,23 +153,51 @@ export async function recordCheckpoint(
 
   const supabase = createServerSupabaseClient();
 
-  // Claimed atomically, both windows in one call - see submitBugReport for why
-  // counting first and inserting afterwards is not a limit at all. Its own
-  // kind, so a refused checkpoint cannot eat the budget of a bug report or a
-  // dictionary lookup.
+  // THREE READS IN ONE ROUND, NOT THREE ROUNDS IN A ROW.
   //
-  // A refusal returns false, which the summary screen already handles honestly:
-  // it stops offering the "saved" link rather than claiming a row that is not
-  // there. And because handleRestart only sets its replay flag when the write
-  // succeeded, a refused checkpoint can still be written on the next finish.
-  const { data: claimed, error: claimError } = await supabase.rpc("claim_rate_limit_slot", {
-    p_user_id: userId,
-    p_kind: "practice_checkpoint",
-    p_short_window_secs: CHECKPOINT_WINDOW_SECS,
-    p_max_in_short: MAX_CHECKPOINTS_PER_MINUTE,
-    p_day_window_secs: 24 * 60 * 60,
-    p_max_in_day: MAX_CHECKPOINTS_PER_DAY,
-  });
+  // The student is looking at a "Saving…" Finish button while this runs, and
+  // the summary waits for it. The rate-limit claim, the server's account of
+  // the run and the look for this session's existing row do not depend on one
+  // another, and each used to wait for the one before it - three Netlify-to-
+  // Supabase hops stacked end to end. Together they cost the slowest one.
+  //
+  // THE CLAIM STILL DECIDES BEFORE ANYTHING IS WRITTEN. Running it alongside
+  // two reads changes when it is asked, not what it guards: nothing below the
+  // `claimed !== true` line runs on a refusal, and every write - the update and
+  // the insert - is below it. What a refused caller gets in exchange is two
+  // reads of its own rows, filtered by its own id (CLAUDE.md #3), which spend
+  // nobody else's budget and write nothing.
+  //
+  // The claim is atomic, both windows in one call - see submitBugReport for
+  // why counting first and inserting afterwards is not a limit at all. Its own
+  // kind, so a refused checkpoint cannot eat the budget of a bug report or a
+  // dictionary lookup. A refusal returns false, which the summary screen
+  // already handles honestly: it stops offering the "saved" link rather than
+  // claiming a row that is not there. And because handleRestart only sets its
+  // replay flag when the write succeeded, a refused checkpoint can still be
+  // written on the next finish.
+  const [claim, fromServer, existingRead] = await Promise.all([
+    supabase.rpc("claim_rate_limit_slot", {
+      p_user_id: userId,
+      p_kind: "practice_checkpoint",
+      p_short_window_secs: CHECKPOINT_WINDOW_SECS,
+      p_max_in_short: MAX_CHECKPOINTS_PER_MINUTE,
+      p_day_window_secs: 24 * 60 * 60,
+      p_max_in_day: MAX_CHECKPOINTS_PER_DAY,
+    }),
+    entriesFromSession(supabase, userId, sessionId),
+    // ONE checkpoint per session - see the long note above the update below
+    // for why this row is looked for at all.
+    supabase
+      .from("practice_checkpoints")
+      .select("id, questions_answered")
+      .eq("user_id", userId)
+      .eq("session_id", sessionId)
+      .order("created_at")
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const { data: claimed, error: claimError } = claim;
   if (claimError) console.error("[performance] could not claim a checkpoint slot:", claimError);
   if (claimError || claimed !== true) return false;
 
@@ -184,7 +212,6 @@ export async function recordCheckpoint(
   // The browser's array survives for the one case it was written for and no
   // other: a read that genuinely errored, which no caller can bring about on
   // demand. A session this student does not own is not that case.
-  const fromServer = await entriesFromSession(supabase, userId, sessionId);
   if (fromServer.kind === "unknown-session") return false;
   const resolved = fromServer.kind === "unreadable" ? entries : fromServer.entries;
   if (resolved.length === 0) return false;
@@ -240,14 +267,10 @@ export async function recordCheckpoint(
   // (possibly remount-truncated) write happened to say. It never shrinks one:
   // a client-array fallback arriving after a good server-derived row must not
   // overwrite it with less.
-  const { data: existing, error: existingError } = await supabase
-    .from("practice_checkpoints")
-    .select("id, questions_answered")
-    .eq("user_id", userId)
-    .eq("session_id", sessionId)
-    .order("created_at")
-    .limit(1)
-    .maybeSingle();
+  //
+  // The row itself was looked for at the top, alongside the claim - it is the
+  // third read in that Promise.all.
+  const { data: existing, error: existingError } = existingRead;
   // A FAILED read is not "no row yet", but it must not swallow a checkpoint
   // either: a student who finishes their first ten questions while this read
   // has a bad moment should still get the row. So it falls through to the

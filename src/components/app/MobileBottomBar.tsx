@@ -97,16 +97,33 @@ const MORE_LINKS = [
   { label: "Settings", href: "/app/settings", icon: SettingsIcon },
 ];
 
-// Whether a More-sheet row stands for the page on screen. Exact equality,
-// except for Vocabulary, which is a section of four tabs: its row links the
-// word bank and stays marked on Flashcards, Activate and My library as well.
-// Same rule as Sidebar.tsx's isCurrent(); the four tabs above keep their own
-// exact comparison, which tests/mobile-bottom-bar.test.ts pins.
+// Whether a tab stands for the section the student is in. It used to be exact
+// equality, so a student who tapped Question Bank and then Math watched the
+// tab go grey at once, and a whole practice session or mock review showed a
+// bar where they were nowhere. Each tab now stays lit on every page beneath
+// it, matched by whole path segments ("/app/mocks/..." but never a sibling
+// like "/app/mocks-archive"). Home is the exception: every page in the app
+// sits under /app, so Home lights on Home alone.
+//
+// Kept free of type annotations in its body and of anything at module scope:
+// tests/mobile-bottom-bar.test.ts lifts it out and runs it against every page
+// route that exists, so a new child route is covered the day it is added.
+function isTabCurrent(href: string, pathname: string): boolean {
+  if (href === "/app") return pathname === "/app";
+  return pathname === href || pathname.startsWith(href + "/");
+}
+
+// Whether a More-sheet row stands for the page on screen: the section rule,
+// so Messages stays marked inside a conversation (/app/messages/<id>) the way
+// the tabs above stay marked inside theirs. Vocabulary is a section of four
+// tabs whose row links the word bank, so its section is /app/vocabulary.
+// Character-for-character the same body as Sidebar.tsx's isCurrent(), so the
+// phone and the desktop never disagree about where the student is -
+// tests/mobile-bottom-bar.test.ts compares the two and runs this one.
 function isCurrent(href: string, pathname: string): boolean {
-  if (href.startsWith("/app/vocabulary/")) {
-    return pathname === "/app/vocabulary" || pathname.startsWith("/app/vocabulary/");
-  }
-  return pathname === href;
+  if (href === "/app") return pathname === "/app";
+  const section = href.startsWith("/app/vocabulary/") ? "/app/vocabulary" : href;
+  return pathname === section || pathname.startsWith(section + "/");
 }
 
 export function MobileBottomBar({
@@ -189,7 +206,12 @@ export function MobileBottomBar({
     <>
       <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-divider bg-surface md:hidden">
         {ITEMS.map((item) => {
-          const active = pathname === item.href;
+          // Two different questions. `active`: is the student somewhere in
+          // this tab's section (colour, and what a screen reader hears).
+          // `here`: is this tab's own page the one on screen (the pending
+          // bar, below).
+          const active = isTabCurrent(item.href, pathname);
+          const here = pathname === item.href;
           const Icon = item.icon;
           return (
             <Link
@@ -197,16 +219,23 @@ export function MobileBottomBar({
               href={item.href}
               // Same reason as Sidebar's: colour alone is not a state a
               // screen reader can hear, and this bar is the ONLY navigation
-              // a phone gets.
-              aria-current={active ? "page" : undefined}
+              // a phone gets. "page" only on the tab's own route; inside its
+              // section it is "true" - the tab stands for where the student
+              // is, but it is not literally the page on screen.
+              aria-current={here ? "page" : active ? "true" : undefined}
               // relative: PendingBar is positioned against the tab.
               className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] ${
                 active ? "text-blue" : "text-text-3"
               }`}
             >
               {/* Along the tab's top edge, directly under the bar's own
-                  border-t, so the tapped tab reads as lighting up. */}
-              <PendingBar isActive={active} className="inset-x-3 top-0 h-[2px]" />
+                  border-t, so the tapped tab reads as lighting up.
+                  Keyed on `here`, NOT `active`: PendingBar draws nothing for
+                  the current destination, and tapping Question Bank from a
+                  filter page or a practice session is a real navigation -
+                  half a second or more on mobile data - that must still
+                  show the tap landed. */}
+              <PendingBar isActive={here} className="inset-x-3 top-0 h-[2px]" />
               <Icon />
               {/* A fixed two-line box, not a bare text node. At 375px each tab
                   is 75px wide and "Question Bank" is the one label that needs

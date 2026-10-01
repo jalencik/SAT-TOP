@@ -1038,3 +1038,42 @@ describe("async results announce themselves", () => {
     assert.match(block, /aria-live="polite"/);
   });
 });
+
+describe("the landing Score report is a valid definition list", () => {
+  // Lighthouse (mobile, 2026-10-01) failed sattop.uz on `definition-list` and
+  // `dlitem`: each SectionBar wrapped its dt/dd pair in an inner div and put
+  // the bar and the "scale" note beside it, so a screen reader met a dl whose
+  // groups held div and p children and dt/dd items with no dl parent. HTML
+  // allows exactly one wrapper per group, holding ONLY dt and dd.
+  const src = stripComments(read("src/components/landing/ScoreExplorer.tsx"));
+  const body = src.slice(src.indexOf("function SectionBar"));
+
+  // The direct children of the element that opens the returned JSX, by tag
+  // name. Good enough for this component: no self-closing tags in the group's
+  // own children, and the scan tracks depth so nested markup is skipped.
+  function directChildTags(jsx: string): string[] {
+    const start = jsx.indexOf("return (");
+    const tags = [...jsx.slice(start).matchAll(/<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g)];
+    const children: string[] = [];
+    let depth = 0;
+    for (const [, closing, name, selfClosing] of tags) {
+      if (closing) {
+        depth -= 1;
+        if (depth === 0) break;
+        continue;
+      }
+      if (depth === 1) children.push(name);
+      if (!selfClosing) depth += 1;
+    }
+    return children;
+  }
+
+  test("each group holds only dt and dd", () => {
+    const children = directChildTags(body);
+    assert.ok(children.length > 0, "found no children - the scan is broken");
+    for (const tag of children) {
+      assert.ok(tag === "dt" || tag === "dd", `group child <${tag}> is not allowed in a dl`);
+    }
+    assert.ok(children.includes("dt") && children.includes("dd"));
+  });
+});

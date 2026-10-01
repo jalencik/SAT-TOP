@@ -454,11 +454,10 @@ function sweep(): Offender[] {
 // acknowledgement is real but written one call away, where the sweep cannot
 // see it. Every entry has to still be found by the sweep, so this list can
 // only ever shrink.
+// (The practice and mock handleSaveHighlight entries left this list on
+// 2026-10-01: both now paint the mark under a pending id before the save and
+// swap in the stored row when it answers, so the sweep no longer finds them.)
 const EXEMPT: Record<string, string> = {
-  "src/components/practice/QuestionScreen.tsx::handleSaveHighlight":
-    "A highlight is drawn from the row the server stored, id and all. An optimistic mark would have to invent an id and could show a highlight that never saved. PastPaperRunner's pending-id pattern (isPendingAnnotationId / removedPendingRef) is the way to make this optimistic if the owner wants it.",
-  "src/components/mock/ExamScreen.tsx::handleSaveHighlight":
-    "Same control, same reason, on the mock exam surface.",
   "src/components/practice/PastPaperRunner.tsx::handleRemoveAnnotation":
     "Genuinely acknowledged: mapLoadedRows() removes the highlight from the rendered set before the await. The sweep does not follow calls into local helpers on purpose - see the note above the rule.",
 };

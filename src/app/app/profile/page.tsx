@@ -1,12 +1,32 @@
 import Image from "next/image";
 import { SignOutButton } from "@clerk/nextjs";
-import { currentUser } from "@clerk/nextjs/server";
 import { syncCurrentProfile } from "@/lib/profile";
+import { TASHKENT } from "@/lib/tashkent-time";
 
 export default async function ProfilePage() {
-  const [profile, user] = await Promise.all([syncCurrentProfile(), currentUser()]);
-  const memberSince = user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })
+  // ONE profile lookup, and no Clerk call of the page's own.
+  //
+  // How much this call costs depends on how the student got here. On a full
+  // page load, the /app layout makes the same call in this same request, and
+  // cache() lets the two share one database read - whichever of them reaches
+  // it first. On a tap from another tab, the layout is not rendered again, so
+  // this call makes the one read itself. Either way Clerk is asked only when
+  // the stored row is missing or more than six hours old - the rule every /app
+  // screen shares - and never just because Profile was opened.
+  //
+  // This page used to run Clerk's currentUser() beside it - a Backend API
+  // round trip on every visit, for nothing but the "Member since" line - with
+  // no fallback, so a Clerk blip turned the Profile tab into the error screen
+  // instead of the student's name. profile.createdAt is the account row's own
+  // first-insert time, which says the same thing at month granularity.
+  //
+  // The month is Tashkent's, not the server's. This page renders on a Netlify
+  // function whose clock is UTC, five hours behind, so an account first made
+  // between 00:00 and 05:00 on the 1st of a month printed the month before.
+  const profile = await syncCurrentProfile();
+  const joined = Date.parse(profile.createdAt);
+  const memberSince = Number.isFinite(joined)
+    ? new Date(joined).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: TASHKENT })
     : null;
 
   return (

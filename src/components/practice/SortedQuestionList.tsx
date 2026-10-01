@@ -49,6 +49,12 @@ function matchesType(item: QuestionListItem, type: TypeKey): boolean {
 // popover, is keyboard operable for free, and announces itself correctly to a
 // screen reader. The chevron is drawn separately so the control still reads as
 // the "unfolds downwards" affordance that was asked for.
+//
+// text-base (16px) at every width, not text-sm: iOS Safari zooms the whole
+// page when a select under 16px takes focus, and leaves Mistakes and Saved
+// pushed past the edge of a 375px screen. An iPad is iOS Safari too. The
+// select stays 44px tall (min-h-11 holds it there either way), so the bar's
+// arithmetic in tests/ui-polish-phone-details.test.ts is unchanged.
 function SortSelect({
   label,
   value,
@@ -67,7 +73,7 @@ function SortSelect({
         <select
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="min-h-11 w-full appearance-none rounded-[2px] border border-divider bg-canvas py-2 pr-9 pl-3 text-sm text-text"
+          className="min-h-11 w-full appearance-none rounded-[2px] border border-divider bg-canvas py-2 pr-9 pl-3 text-base text-text"
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>
@@ -111,8 +117,9 @@ export function SortedQuestionList({
   // Practice link stem, e.g. "/app/practice?source=saved". "&start=" is
   // appended using the item's index in the UNFILTERED list.
   hrefBase: string;
-  // Mistakes wants the bar in a fully rounded container; Saved keeps the 2px
-  // radius every other control on the site uses.
+  // Mistakes wants the bar in a rounded container (a full pill from sm up, a
+  // 24px curve on a phone - see the bar below); Saved keeps the 2px radius
+  // every other control on the site uses.
   pill?: boolean;
   // Mistakes shows how many times each question has been missed.
   showMissedCount?: boolean;
@@ -157,9 +164,18 @@ export function SortedQuestionList({
 
   return (
     <div>
+      {/* ROUNDED ON A PHONE, A TRUE PILL FROM sm UP. Below sm the bar is a
+          column - label, then two 44px selects - about 150px tall, and
+          rounded-full on that is a 75px curve that cut through "Sort by:"
+          and the bottom corners of the Skill select. 24px keeps the corners
+          plainly round, as the owner asked for this screen, while everything
+          inset by p-3 stays inside the curve (anything up to ~40px would).
+          From sm up the bar is one 70px row, where rounded-full is a 35px
+          curve and sm:px-5 keeps the selects clear of it.
+          tests/ui-polish-phone-details.test.ts does this arithmetic. */}
       <div
         className={`flex flex-col gap-2 border border-divider bg-surface p-3 sm:flex-row sm:items-center ${
-          pill ? "rounded-full sm:px-5" : "rounded-[2px]"
+          pill ? "rounded-[24px] sm:rounded-full sm:px-5" : "rounded-[2px]"
         }`}
       >
         <span className="shrink-0 text-sm text-text-2">Sort by:</span>

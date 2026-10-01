@@ -321,6 +321,13 @@ export default async function AppHomePage({
           />
         </div>
 
+        {/* The count is yellow; the icon is NOT. It used to be yellow too,
+            so this one tile spent both of the screen's yellows - and the
+            Accuracy tile above it is yellow for anyone in the 65-85% band,
+            which made three (CLAUDE.md: yellow at most twice per screen).
+            The icon is a label, so it takes the same quiet ink as the
+            Accuracy tile's target. tests/ui-polish-phone-details.test.ts
+            counts the worst case. */}
         <div className="animate-rise">
           <StatLink
             href="/app/saved"
@@ -328,7 +335,7 @@ export default async function AppHomePage({
             value={stats.savedCount.toLocaleString("en-US")}
             valueClass={stats.savedCount === 0 ? "text-text-3" : "text-yellow"}
             hint="Bookmarked to revisit"
-            icon={<SavedIcon className="h-4 w-4 text-yellow" />}
+            icon={<SavedIcon className="h-4 w-4 text-text-3" />}
           />
         </div>
         <div className="animate-rise">

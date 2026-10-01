@@ -126,18 +126,50 @@ async function highlightTargetIsLive(
   return homes.some((h) => h.mock_module_id === row.current_module_id);
 }
 
-export async function getMockAnnotations(sessionId: string, questionId: string): Promise<Annotation[]> {
+// EVERY HIGHLIGHT THIS STUDENT MADE IN THIS SITTING, IN ONE READ.
+//
+// This replaced getMockAnnotations(sessionId, questionId), which the exam
+// screen called on EVERY question change - at least 98 server actions a mock
+// (27 + 27 + 22 + 22), almost all of them for a student who never highlights
+// anything. Next runs server actions one at a time through a single queue, so
+// each of those reads sat in front of the answer saves and the clock poll, and
+// its usual answer - an empty list - made the screen rebuild the passage a
+// beat after the question appeared. ExamScreen now calls this once when a
+// module goes live and keeps the rows by question; see its
+// annotationsByQuestion.
+//
+// Still the student's own rows and nothing else: identity comes from
+// getCurrentUserId() here, never from the caller, and user_id is the first
+// filter (CLAUDE.md non-negotiable #3). The session id narrows it to this
+// sitting; on its own it authorises nothing.
+//
+// Grouped by question_id, which rides along ONLY in this read, so one
+// question's marks can never be painted onto another question's passage.
+// Paged with fetchAllRows because PostgREST cuts an unbounded select at 1,000
+// rows without an error, and ordered with id as the last tie-breaker so paging
+// can never skip or repeat a row. The (user_id, session_id, question_id) index
+// from the table's own migration serves the two filters as its prefix.
+export async function getMockSessionAnnotations(sessionId: string): Promise<Record<string, Annotation[]>> {
   const userId = await getCurrentUserId();
+  if (!isUuidShaped(sessionId)) return {};
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("mock_annotations")
-    .select(COLUMNS)
-    .eq("user_id", userId)
-    .eq("session_id", sessionId)
-    .eq("question_id", questionId)
-    .order("start_offset", { ascending: true });
-  if (error) throw error;
-  return (data ?? []).map((row) => toAnnotation(row as AnnotationRow));
+  const rows = await fetchAllRows<AnnotationRow & { question_id: string }>((from, to) =>
+    supabase
+      .from("mock_annotations")
+      .select(`${COLUMNS}, question_id`)
+      .eq("user_id", userId)
+      .eq("session_id", sessionId)
+      .order("start_offset", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
+  const byQuestion: Record<string, Annotation[]> = {};
+  for (const row of rows) {
+    const list = byQuestion[row.question_id] ?? [];
+    list.push(toAnnotation(row));
+    byQuestion[row.question_id] = list;
+  }
+  return byQuestion;
 }
 
 export async function saveMockHighlight({
@@ -194,10 +226,12 @@ export async function saveMockHighlight({
 
   const supabase = createServerSupabaseClient();
 
-  // Null is the refusal the exam screen already expects from this function:
-  // handleSaveHighlight does `if (!created) return;`, so a highlight tapped in
-  // the last second of a module that has just closed simply does not appear -
-  // it does not throw an error at a student mid-exam. See highlightTargetIsLive.
+  // Null is a refusal, never a thrown error at a student mid-exam. The exam
+  // screen now paints a highlight the instant it is made, under an id of its
+  // own, and a null takes that mark back off and says in one line that it did
+  // not save - so a highlight tapped in the last second of a module that has
+  // just closed comes and goes with a notice rather than silently. See
+  // highlightTargetIsLive, and handleSaveHighlight in ExamScreen.tsx.
   //
   // setMockAnnotationStyle, setMockAnnotationNote and removeMockAnnotation are
   // left as they are: they take no session or question id at all, only the id

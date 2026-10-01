@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { listMocks, startOrResumeSession } from "@/lib/mock-session";
+import { listMocks, startOrResumeSession, type MockListItem } from "@/lib/mock-session";
 import { MountainIcon } from "@/components/app/icons";
 import { StartMockButton } from "@/components/mock/StartMockButton";
+import { ResumeLink } from "@/components/mock/ResumeLink";
 
 // The mock list. Starting a mock creates a session but does NOT start a clock -
 // the student presses Start on the first module screen, so opening this page
@@ -46,6 +47,32 @@ const STATUS_LABEL: Record<"in_progress" | "submitted" | "expired", string> = {
   submitted: "Completed",
   expired: "Completed",
 };
+
+type ResumeSource = Pick<MockListItem, "sessionStatus" | "sessionId">;
+
+// RESUME IS A LINK, NOT THE SERVER ACTION. For an attempt in progress the
+// card already holds the one session id startOrResumeSession would hand back
+// - listMocks lets the unfinished attempt win the card, and there can be only
+// one per mock (20260906240000's partial unique index) - so the action's
+// round trip, and the server-side redirect Next serves by fetching its own
+// origin a second time, bought nothing but a "Resuming…" label. Once its
+// prefetch has arrived, a link paints /app/mocks/[sessionId]/loading.tsx
+// ("Loading your mock") the instant it is tapped, and that page's
+// getExamState reconciles the attempt exactly as before. A tap that beats the
+// prefetch on slow data still gets an answer: ResumeLink keeps the label, and
+// says "Resuming…" until the next screen paints.
+//
+// It is also the more truthful button on a stale card. If the attempt was
+// finished in another tab, the action found no unfinished attempt and quietly
+// OPENED A NEW ONE under a "Resuming…" label; the link lands on the finished
+// attempt's results instead.
+//
+// Start exam, Take again and Start over keep the action: they really do create
+// a session. Lifted out of this file and run by tests/mock-review-taps.test.ts,
+// so it keeps its types in the signature and none in the body.
+function resumeHref(mock: ResumeSource): string | null {
+  return mock.sessionStatus === "in_progress" && mock.sessionId ? `/app/mocks/${mock.sessionId}` : null;
+}
 
 export default async function MocksPage() {
   const mocks = await listMocks();
@@ -145,6 +172,7 @@ export default async function MocksPage() {
                 : mock.sessionStatus
                   ? { label: STATUS_LABEL[mock.sessionStatus], tone: "text-green" }
                   : { label: "Start the mock", tone: "text-text-2" };
+            const resume = resumeHref(mock);
             return (
               <li
                 key={mock.id}
@@ -191,37 +219,52 @@ export default async function MocksPage() {
                   {/* mt-auto pins the button to the bottom of the card, so a
                       row of cards with different title lengths still has its
                       buttons on one line - the same trick the past-paper
-                      boxes use. */}
-                  <form action={openMock} className="mt-auto">
-                    <input type="hidden" name="mockId" value={mock.id} />
-                    {/* StartMockButton adds a real pending state - the plain
-                        <button> here had none, so a tap that triggers several
-                        sequential server reads/writes before the redirect
-                        target even starts loading gave zero feedback, reading
-                        as "starts to lag... feels like it is not working" on a
-                        slow connection. Also closes the double-submit gap an
-                        impatient second tap could open. */}
-                    <StartMockButton
+                      boxes use. Resume is a link to the attempt - see
+                      resumeHref above - and wears exactly the same filled
+                      button, so the card looks the same in every state. */}
+                  {resume ? (
+                    <ResumeLink
+                      href={resume}
                       label={actionLabel}
-                      pendingLabel={mock.sessionStatus === "in_progress" ? "Resuming…" : "Starting…"}
-                      // Every one of these buttons said only "Start exam", so a
-                      // screen reader listing the controls read the same label
-                      // five times with no way to tell which 2h14m exam it was
-                      // about to open. The title goes into the name.
+                      pendingLabel="Resuming…"
                       ariaLabel={`${actionLabel} ${mock.title}`}
-                      // Always the filled button, never the muted outline the
-                      // "done" state used before - a completed mock's "Take
-                      // again" control looked identical to the rest of the
-                      // app's disabled/secondary controls (border-divider,
-                      // text-text-2, no fill), which is a plausible reading of
-                      // the owner's live-testing report that mock buttons
-                      // "are not being clicked": a control that looks inert
-                      // does not get pressed. Every card's button is now the
-                      // same solid, unmistakably-interactive style regardless
-                      // of session state.
-                      className="flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
+                      className="mt-auto flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
                     />
-                  </form>
+                  ) : (
+                    <form action={openMock} className="mt-auto">
+                      <input type="hidden" name="mockId" value={mock.id} />
+                      {/* StartMockButton adds a real pending state - the plain
+                          <button> here had none, so a tap that triggers several
+                          sequential server reads/writes before the redirect
+                          target even starts loading gave zero feedback, reading
+                          as "starts to lag... feels like it is not working" on a
+                          slow connection. Also closes the double-submit gap an
+                          impatient second tap could open. */}
+                      <StartMockButton
+                        label={actionLabel}
+                        // Only ever a NEW attempt now: an attempt in progress
+                        // takes the Resume link above, so this form never
+                        // resumes anything and never says it does.
+                        pendingLabel="Starting…"
+                        // Every one of these buttons said only "Start exam", so a
+                        // screen reader listing the controls read the same label
+                        // five times with no way to tell which 2h14m exam it was
+                        // about to open. The title goes into the name.
+                        ariaLabel={`${actionLabel} ${mock.title}`}
+                        // Always the filled button, never the muted outline the
+                        // "done" state used before - a completed mock's "Take
+                        // again" control looked identical to the rest of the
+                        // app's disabled/secondary controls (border-divider,
+                        // text-text-2, no fill), which is a plausible reading of
+                        // the owner's live-testing report that mock buttons
+                        // "are not being clicked": a control that looks inert
+                        // does not get pressed. Every card's button is now the
+                        // same solid, unmistakably-interactive style regardless
+                        // of session state.
+                        className="flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
+                      />
+                    </form>
+                  )}
                 </div>
 
                 {/* THE RESULT OF A 2h14m EXAM HAD NO WAY BACK TO IT.

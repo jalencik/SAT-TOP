@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import Link from "next/link";
 import { MountainMark } from "@/components/landing/MountainMark";
 import { reportClientError } from "@/lib/client-errors";
@@ -20,11 +20,21 @@ import { reportClientError } from "@/lib/client-errors";
 // work at all today, so there is nothing there to fail.
 export default function RootError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  // retry, NOT reset. reset() re-renders from the router cache, and for a
+  // server-side failure - the /app layout's profile sync or unread count,
+  // which is most of what reaches this file - that cached payload still holds
+  // the error, so the same screen came straight back. retry() (Next 16.3) is
+  // router.refresh() plus reset() in one transition: it actually re-asks the
+  // server. src/app/app/error.tsx explains the same choice at more length.
+  retry: () => void;
 }) {
+  // Disabled and saying so while the refetch is in flight, so a slow
+  // connection does not read as a dead button.
+  const [retrying, startRetry] = useTransition();
+
   useEffect(() => {
     console.error("Root route error:", error);
     // Also record it where the owner can see it. Until this existed, the only
@@ -61,10 +71,12 @@ export default function RootError({
       <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
         <button
           type="button"
-          onClick={reset}
-          className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
+          onClick={() => startRetry(() => retry())}
+          disabled={retrying}
+          aria-busy={retrying}
+          className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
         >
-          Try again
+          {retrying ? "Trying again…" : "Try again"}
         </button>
         <Link
           href="/"

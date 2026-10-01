@@ -27,6 +27,7 @@ export function NotesPanel({
   focusKey,
   onChangeNote,
   onRemoveNote,
+  renamedIds,
 }: {
   annotations: Annotation[];
   // The highlight whose note should be focused - set when the student presses
@@ -38,11 +39,27 @@ export function NotesPanel({
   focusKey: number;
   onChangeNote: (annotationId: string, note: string) => void;
   onRemoveNote: (annotationId: string) => void;
+  // Which temporary highlight id became which stored one (old -> new), for a
+  // screen that draws a mark before the server has minted its row. The mock
+  // exam (ExamScreen), bank practice (QuestionScreen) and Past Papers
+  // (PastPaperRunner) all pass it. Without it, a card opened on a fresh mark
+  // is keyed by the temporary id, so when the stored row takes its place the
+  // card comes back empty (the note has not saved yet), the textarea is
+  // remounted out from under the caret, and anything typed into the new card
+  // then overwrites what was typed into the old one. With it, the card keeps
+  // its FIRST id as its identity - draft, pending save and React key - and
+  // nothing typed is lost. Optional: a screen that passes nothing keeps every
+  // card keyed by its own id.
+  renamedIds?: ReadonlyMap<string, string>;
 }) {
+  // Keyed by each card's first id - see renamedIds and cardKey.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  // One pending save per card, keyed by highlight id, so typing in a second
-  // note never cancels the first one's save.
+  // One pending save per card, keyed the same way, so typing in a second note
+  // never cancels the first one's save, and a card whose highlight changed id
+  // mid-word still has exactly one save pending, not one under each id.
   const timers = useRef<Map<string, number>>(new Map());
+  const firstIdOf = originalIds(renamedIds);
+  const cardKey = (a: Annotation) => firstIdOf.get(a.id) ?? a.id;
 
   useEffect(() => {
     const pending = timers.current;
@@ -72,22 +89,29 @@ export function NotesPanel({
   // A card the student is mid-way through typing stays on screen even before
   // its first save, which is why drafts count towards visibility.
   const cards = annotations
-    .filter((a) => a.note !== null || a.id === focusId || a.id in drafts)
+    .filter((a) => a.note !== null || a.id === focusId || cardKey(a) in drafts)
     .sort((a, b) => a.startOffset - b.startOffset);
 
   if (cards.length === 0) return null;
 
-  function schedule(annotationId: string, value: string) {
-    setDrafts((previous) => ({ ...previous, [annotationId]: value }));
-    const running = timers.current.get(annotationId);
+  // `key` is the card's first id (where its draft and timer live); the
+  // annotation id is what the screen is told about, which may be the same id
+  // or the stored one it became. A save scheduled under the temporary id and
+  // fired after the swap still names the temporary id - each screen resolves
+  // that to the stored row itself: realAnnotationId and rowMatcher in the
+  // mock, storedIdOf and sameAnnotation in bank practice, currentAnnotationId
+  // in Past Papers.
+  function schedule(key: string, annotationId: string, value: string) {
+    setDrafts((previous) => ({ ...previous, [key]: value }));
+    const running = timers.current.get(key);
     if (running) window.clearTimeout(running);
     // The value is captured here rather than read back from state inside the
     // timeout, which would be whatever `drafts` was when this render closed
     // over it - one keystroke behind.
     timers.current.set(
-      annotationId,
+      key,
       window.setTimeout(() => {
-        timers.current.delete(annotationId);
+        timers.current.delete(key);
         onChangeNote(annotationId, value);
       }, SAVE_DEBOUNCE_MS)
     );
@@ -97,23 +121,23 @@ export function NotesPanel({
   // saves now instead of waiting out the debounce. Only when something is
   // actually pending - otherwise tabbing across a panel of untouched notes
   // would rewrite every one of them.
-  function flush(annotationId: string, value: string) {
-    const running = timers.current.get(annotationId);
+  function flush(key: string, annotationId: string, value: string) {
+    const running = timers.current.get(key);
     if (!running) return;
     window.clearTimeout(running);
-    timers.current.delete(annotationId);
+    timers.current.delete(key);
     onChangeNote(annotationId, value);
   }
 
-  function discard(annotationId: string) {
-    const running = timers.current.get(annotationId);
+  function discard(key: string, annotationId: string) {
+    const running = timers.current.get(key);
     if (running) {
       window.clearTimeout(running);
-      timers.current.delete(annotationId);
+      timers.current.delete(key);
     }
     setDrafts((previous) => {
       const next = { ...previous };
-      delete next[annotationId];
+      delete next[key];
       return next;
     });
     onRemoveNote(annotationId);
@@ -128,9 +152,14 @@ export function NotesPanel({
 
       <ul className="flex flex-col gap-2">
         {cards.map((annotation) => {
-          const value = drafts[annotation.id] ?? annotation.note ?? "";
+          const key = cardKey(annotation);
+          const value = drafts[key] ?? annotation.note ?? "";
           return (
-            <li key={annotation.id} className="rounded-[2px] border border-divider bg-canvas p-2">
+            // Keyed by the first id, so a highlight that changes id keeps the
+            // same <li> and the same textarea - focus and caret included.
+            // The textarea's DOM id follows the CURRENT id, which is what the
+            // focus effect above looks up.
+            <li key={key} className="rounded-[2px] border border-divider bg-canvas p-2">
               {/* The quoted text is what makes a note findable later. Without
                   it a card reads "check the tense here" against nothing.
                   break-words because a highlight can land on a long unbroken
@@ -145,7 +174,7 @@ export function NotesPanel({
                   {preview(annotation.quotedText)}
                 </p>
                 <button
-                  onClick={() => discard(annotation.id)}
+                  onClick={() => discard(key, annotation.id)}
                   aria-label="Delete this note"
                   title="Delete this note"
                   className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] text-text-3 hover:text-red"
@@ -167,15 +196,21 @@ export function NotesPanel({
               <label htmlFor={`note-${annotation.id}`} className="sr-only">
                 Note on “{preview(annotation.quotedText)}”
               </label>
+              {/* text-base (16px), not text-sm, at every width. iPhone Safari
+                  zooms the whole page when a field under 16px takes focus,
+                  and this panel sits inside .exam-surface, where pinch-zoom
+                  is withdrawn - so the student could not zoom back out until
+                  they left the question. An iPad is iOS Safari too, which is
+                  why there is no smaller size from sm up. */}
               <textarea
                 id={`note-${annotation.id}`}
                 value={value}
-                onChange={(event) => schedule(annotation.id, event.target.value)}
-                onBlur={(event) => flush(annotation.id, event.target.value)}
+                onChange={(event) => schedule(key, annotation.id, event.target.value)}
+                onBlur={(event) => flush(key, annotation.id, event.target.value)}
                 maxLength={MAX_NOTE_CHARS}
                 rows={2}
                 placeholder="Why does this matter?"
-                className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas p-2 text-sm text-text placeholder:text-text-3"
+                className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas p-2 text-base text-text placeholder:text-text-3"
               />
             </li>
           );
@@ -190,6 +225,17 @@ export function NotesPanel({
       <p className="mt-2 text-xs text-text-3">Notes are saved automatically.</p>
     </section>
   );
+}
+
+// The renamedIds map turned round: for each id a card has NOW, the id it was
+// first drawn under. A mark is renamed at most once (temporary -> stored), so
+// one flip is the whole answer. Rebuilt on each render; it holds one entry per
+// highlight made on this screen, which is a handful.
+function originalIds(renamed: ReadonlyMap<string, string> | undefined): ReadonlyMap<string, string> {
+  const first = new Map<string, string>();
+  if (!renamed) return first;
+  for (const [from, to] of renamed) first.set(to, from);
+  return first;
 }
 
 // Passage HTML is full of newlines and runs of spaces from its source markup,

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getMockReview } from "@/lib/mock-review";
-import { parseFilter, rowsFor, type ReviewFilter, type ReviewRow } from "@/lib/mock-review-grade";
+import type { ReviewModule } from "@/lib/mock-review-grade";
 import { formatTashkentDate } from "@/lib/tashkent-time";
+import { ReviewQuestionTables, type ReviewTableModule } from "@/components/mock/ReviewQuestionTables";
 
 // SCORE DETAILS - every question of a finished mock, and whether the student
 // got it right.
@@ -25,35 +26,54 @@ import { formatTashkentDate } from "@/lib/tashkent-time";
 //     mistakes" explicitly, and a filter puts every mistake one tap away. The
 //     default is still the whole table in exam order, as theirs is.
 //
+// THE FILTER IS THE BROWSER'S, so this page never reads ?show=. It used to,
+// and every chip was a server round trip that rebuilt this whole review to
+// return rows the phone already had. The tables and the chips are now
+// ReviewQuestionTables, a client component that filters the rows below in the
+// same frame as the tap - see the note at the top of it.
+//
 // THIS PAGE SHIPS NO QUESTION HTML. Passages, stems and explanations for 98
 // questions, some carrying inline SVG, run to hundreds of kilobytes on Uzbek
 // mobile data, and a table of letters needs none of it. A question's HTML
-// travels only when its own page is opened. tests/mock-review.test.ts pins it.
+// travels only when its own page is opened. tests/mock-review.test.ts and
+// tests/mock-review-taps.test.ts pin it.
 
 export const metadata = { title: "Score details · SAT TOP" };
 
 const SECTION_LABEL = { rw: "Reading and Writing", math: "Math" } as const;
 
-const FILTERS: { value: ReviewFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "incorrect", label: "Incorrect" },
-  { value: "omitted", label: "Omitted" },
-];
-
-function reviewHref(sessionId: string, filter: ReviewFilter, index?: number): string {
-  const base = `/app/mocks/${sessionId}/review${index === undefined ? "" : `/${index}`}`;
-  return filter === "all" ? base : `${base}?show=${filter}`;
+// THE ROWS THE BROWSER IS HANDED, built field by field and never by spreading
+// a row. These become client props, so every field here is shipped to the
+// phone: exactly what the table prints, and nothing it does not - not the
+// question id, the domain, the skill or the difficulty, which wait for the
+// question's own page. A withheld row already carries a null answer key and a
+// null verdict from buildReview, and keeps them.
+//
+// Lifted out of this file and run by tests/mock-review-taps.test.ts, so it
+// keeps its types in the signature, none in the body, and uses nothing from
+// module scope.
+function forTheTable(modules: readonly ReviewModule[]): ReviewTableModule[] {
+  return modules.map((m) => ({
+    seq: m.seq,
+    section: m.section,
+    moduleNo: m.moduleNo,
+    questionCount: m.questionCount,
+    rawScore: m.rawScore,
+    endedBy: m.endedBy,
+    voided: m.voided,
+    rows: m.rows.map((r) => ({
+      index: r.index,
+      numberInModule: r.numberInModule,
+      yourAnswer: r.yourAnswer,
+      correctAnswer: r.correctAnswer,
+      verdict: r.verdict,
+      withheld: r.withheld,
+    })),
+  }));
 }
 
-export default async function MockReviewPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ show?: string | string[] }>;
-}) {
-  const [{ sessionId }, query] = await Promise.all([params, searchParams]);
-  const filter = parseFilter(query.show);
+export default async function MockReviewPage({ params }: { params: Promise<{ sessionId: string }> }) {
+  const { sessionId } = await params;
 
   const review = await getMockReview(sessionId);
   if (review.kind === "not_found") notFound();
@@ -62,7 +82,6 @@ export default async function MockReviewPage({
   // where "Resume" leads anyway.
   if (review.kind === "in_progress") redirect(`/app/mocks/${sessionId}`);
 
-  const shown = new Set(rowsFor(review.rows, filter).map((r) => r.index));
   // EVERY MODULE SAT, a voided one counting 0 of its questions - the same rule
   // as the results screen (ExamResults sumBy) and Performance
   // (mock_attempt_history). This first left voided modules out of both sides,
@@ -148,56 +167,7 @@ export default async function MockReviewPage({
           Questions
         </h2>
 
-        <nav aria-label="Show" className="mt-3 flex flex-wrap gap-2">
-          {FILTERS.map((f) => {
-            const active = f.value === filter;
-            return (
-              <Link
-                key={f.value}
-                href={reviewHref(sessionId, f.value)}
-                aria-current={active ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-[2px] border px-3.5 text-sm ${
-                  active
-                    ? "border-blue bg-blue/10 text-text"
-                    : "border-divider text-text-2 hover:border-input-border hover:text-text"
-                }`}
-              >
-                {f.label}
-                <span className="text-xs text-text-3">{review.counts[f.value]}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {shown.size === 0 && (
-          <p className="mt-6 rounded-[2px] border border-divider bg-surface px-4 py-6 text-center text-sm text-text-2">
-            {filter === "incorrect"
-              ? "No incorrect answers on this attempt."
-              : filter === "omitted"
-                ? "You answered every question you reached."
-                : "There are no questions to show for this attempt."}
-          </p>
-        )}
-
-        {review.modules.map((m) => {
-          const rows = m.rows.filter((r) => shown.has(r.index));
-          if (rows.length === 0) return null;
-          return (
-            <div key={m.seq} className="mt-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <h3 className="text-sm font-medium text-text">
-                  {SECTION_LABEL[m.section]} · Module {m.moduleNo}
-                </h3>
-                <p className="text-xs text-text-3">
-                  {m.voided
-                    ? `0 / ${m.questionCount} — ended by focus mode`
-                    : `${m.rawScore} / ${m.questionCount} correct${m.endedBy === "timeout" ? " · time ran out" : ""}`}
-                </p>
-              </div>
-              <QuestionTable rows={rows} sessionId={sessionId} filter={filter} />
-            </div>
-          );
-        })}
+        <ReviewQuestionTables sessionId={sessionId} modules={forTheTable(review.modules)} counts={review.counts} />
       </section>
 
       <div className="mt-10 flex flex-col gap-3 sm:flex-row">
@@ -219,79 +189,6 @@ export default async function MockReviewPage({
 }
 
 // ---------------------------------------------------------------------------
-
-function QuestionTable({
-  rows,
-  sessionId,
-  filter,
-}: {
-  rows: ReviewRow[];
-  sessionId: string;
-  filter: ReviewFilter;
-}) {
-  return (
-    // A real <table>: this IS tabular data, and a screen reader should announce
-    // "Correct Answer, B" rather than a run of loose letters. Square corners -
-    // CLAUDE.md sets 0 on tables.
-    <table className="mt-2 w-full table-fixed border-collapse border border-divider text-sm">
-      <thead className="bg-surface text-left text-xs text-text-2">
-        <tr>
-          <th scope="col" className="w-12 border-b border-divider px-2 py-2 font-medium sm:w-20 sm:px-3">
-            <span className="sm:hidden">#</span>
-            <span className="hidden sm:inline">Question</span>
-          </th>
-          <th scope="col" className="border-b border-divider px-2 py-2 font-medium sm:px-3">
-            Correct answer
-          </th>
-          <th scope="col" className="border-b border-divider px-2 py-2 font-medium sm:px-3">
-            Your answer
-          </th>
-          <th scope="col" className="w-[5.5rem] border-b border-divider px-2 py-2 font-medium sm:w-28 sm:px-3">
-            <span className="sr-only">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.index} className="border-b border-divider last:border-b-0">
-            <td className="px-2 py-1 font-heading text-text-2 sm:px-3">{r.numberInModule}</td>
-            <td className="px-2 py-1 break-words text-text sm:px-3">
-              {r.withheld ? <span className="text-text-3">Hidden for now</span> : r.correctAnswer}
-            </td>
-            <td className="px-2 py-1 break-words sm:px-3">
-              <YourAnswer row={r} />
-            </td>
-            <td className="px-2 py-1 sm:px-3">
-              <Link
-                href={reviewHref(sessionId, filter, r.index)}
-                aria-label={`Review question ${r.numberInModule}`}
-                className="flex min-h-11 items-center justify-center rounded-[2px] border border-input-border px-2 text-sm text-text hover:border-blue"
-              >
-                Review
-              </Link>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-// "B; Correct" in green and "B; Incorrect" in red is College Board's own
-// wording and colour. The word is always spelled out, never colour alone: a
-// student who cannot tell red from green must not lose the one fact this
-// column exists to give.
-function YourAnswer({ row }: { row: ReviewRow }) {
-  if (row.withheld) {
-    return <span className="text-text-2">{row.yourAnswer ?? "—"}</span>;
-  }
-  if (row.verdict === "omitted") return <span className="text-text-3">Omitted</span>;
-  return (
-    <span className={row.verdict === "correct" ? "text-green" : "text-red"}>
-      {row.yourAnswer}; {row.verdict === "correct" ? "Correct" : "Incorrect"}
-    </span>
-  );
-}
 
 // KNOWLEDGE AND SKILLS, as College Board prints it: the eight domains in two
 // groups, each with a seven-segment bar. Their bar reports a performance band;

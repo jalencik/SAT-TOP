@@ -69,11 +69,24 @@ describe("a wrong grid-in answer says so", () => {
     // being right - that is the earlier fix, and the test below guards it -
     // while `attempted` is set either way, because a miss has just as much to
     // say to the student as a hit does.
+    // Its own useState, beside `checked` and not derived from it. It starts
+    // from the page's seed now, by the rule `checked` starts by: a verdict only
+    // for a stored CORRECT answer, so a question re-opened with a wrong one
+    // loads with no banner until the student presses Check
+    // (tests/practice-core-seed.test.ts pins that the two match).
+    const declared = screen.match(/const \[attempted, setAttempted\] = useState\(([^\n]*)\);/);
+    assert.ok(declared, "there is no separate flag for 'an answer has been checked'");
     assert.match(
       screen,
-      /const \[attempted, setAttempted\] = useState\(false\)/,
-      "there is no separate flag for 'an answer has been checked'"
+      /const \[checked, setChecked\] = useState\(/,
+      "the settled flag is gone, so the two meanings are one again"
     );
+    assert.match(
+      declared[1],
+      /^(false|\(\) => seed\?\.attempt\.isCorrect === true)$/,
+      "attempted starts from something other than 'no verdict' or 'the stored answer was correct'"
+    );
+    assert.doesNotMatch(declared[1], /\bchecked\b/, "attempted is derived from checked again");
     const spr = sprBranch();
     assert.match(
       spr,

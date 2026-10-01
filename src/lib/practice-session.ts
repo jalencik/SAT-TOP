@@ -673,15 +673,23 @@ export async function getSessionAnsweredResults(
   // exactly ONE question with a 147-question live mock, and the student got
   // "This page did not load" for all twenty-five. Withholding the one is the
   // containment; refusing the other twenty-four was collateral damage.
-  const blocked = await liveExamQuestionIds(supabase, userId, questionIds);
-
   let attemptQuery = supabase
     .from("question_attempts")
     .select("question_id, is_correct, selected_choice")
     .eq("user_id", userId)
     .in("question_id", questionIds);
   if (startedAt) attemptQuery = attemptQuery.gte("answered_at", startedAt);
-  const { data: attempts, error: aErr } = await attemptQuery;
+  // THE CHECK AND THE READ GO OUT TOGETHER. Both need only the ids, and the
+  // check used to be awaited on its own first - a whole database round trip,
+  // back to back with the read, on every Start, resume and refresh of the
+  // practice page. Running them side by side does not loosen the containment:
+  // nothing below returns until both have settled, the blocked set is applied
+  // to every row before anything leaves this function, and a check that fails
+  // still throws exactly as it did when it ran alone.
+  const [blocked, { data: attempts, error: aErr }] = await Promise.all([
+    liveExamQuestionIds(supabase, userId, questionIds),
+    attemptQuery,
+  ]);
   // A failed ATTEMPTS read used to be folded in with the rest and returned as
   // an empty array, which does not mean "the read failed" to any caller - it
   // means "this student answered nothing". A student who resumed a 25-question

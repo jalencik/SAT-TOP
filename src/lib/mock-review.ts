@@ -48,6 +48,11 @@ import {
 //      moves each of them to its NEXT module rather than ending it.
 //   3. only then is correct_answer read, and only for modules the student sat.
 //   4. anything that is also on an exam they are sitting right now is withheld.
+//
+// Steps 3 and 4 live in ONE function, gradeFinishedAttempt, with two callers:
+// the Score details table (getMockReview, the full road above) and one opened
+// question (getMockReviewQuestion, a short road - see the note on it). Each
+// caller settles steps 1 and 2 its own way before it may call in.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -95,7 +100,9 @@ export async function getMockReview(sessionId: string): Promise<MockReviewResult
   if (state.phase !== "complete" || state.status === "in_progress") return { kind: "in_progress" };
 
   // mock_session_modules carries no user_id. It is reached only through the
-  // session id that has just been proved to be this student's.
+  // session id that has just been proved to be this student's - and read only
+  // AFTER getExamState, because reconcile may have just closed a module and
+  // queued the next one, and a read from before that would grade a stale list.
   const { data: smRows, error: smErr } = await supabase
     .from("mock_session_modules")
     .select("seq, mock_module_id, submitted_at, raw_score, ended_by")
@@ -104,6 +111,45 @@ export async function getMockReview(sessionId: string): Promise<MockReviewResult
   if (smErr) throw smErr;
   const sessionModules = (smRows ?? []) as SessionModuleInput[];
 
+  const built = await gradeFinishedAttempt(supabase, userId, sessionId, sessionModules);
+
+  const finishedAt =
+    sessionModules
+      .map((m) => m.submitted_at)
+      .filter((t): t is string => t !== null)
+      .sort()
+      .at(-1) ?? null;
+
+  return {
+    kind: "ready",
+    ...built,
+    sessionId,
+    mockTitle: state.mockTitle,
+    status: state.status,
+    finishedAt,
+    estimate: state.scoreEstimate,
+    finished: state.finished,
+  };
+}
+
+// THE ONE READ OF THE ANSWER KEY - steps 3 and 4 of the security model above.
+//
+// NEVER CALL THIS FOR AN ATTEMPT NOT YET PROVED FINISHED. It does not check;
+// its callers do, each before calling in: getMockReview through getExamState's
+// phase, getMockReviewQuestion through a finished status on a user-filtered
+// read. tests/mock-review.test.ts pins both gates, and pins that nothing else
+// calls this. `sessionModules` must come from a read of THIS student's session.
+//
+// Shared rather than copied because the table and the question page must
+// agree: the same rows, the same numbering, the same questions withheld. Two
+// copies of this would sooner or later number one question differently on the
+// two screens, and Next would open a different question from the one tapped.
+async function gradeFinishedAttempt(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string,
+  sessionId: string,
+  sessionModules: SessionModuleInput[]
+): Promise<BuiltReview> {
   // Only modules that were SAT. The questions of a Module 2 variant routing
   // did not choose, or of a module the attempt never reached, are not read at
   // all - not merely hidden.
@@ -178,23 +224,7 @@ export async function getMockReview(sessionId: string): Promise<MockReviewResult
     }
   }
 
-  const finishedAt =
-    sessionModules
-      .map((m) => m.submitted_at)
-      .filter((t): t is string => t !== null)
-      .sort()
-      .at(-1) ?? null;
-
-  return {
-    kind: "ready",
-    ...built,
-    sessionId,
-    mockTitle: state.mockTitle,
-    status: state.status,
-    finishedAt,
-    estimate: state.scoreEstimate,
-    finished: state.finished,
-  };
+  return built;
 }
 
 // ---------------------------------------------------------------------------
@@ -215,22 +245,82 @@ export type ReviewQuestionDetail = {
   selectedLabel: string | null;
 };
 
+// What the question page needs of the whole attempt: every row, for
+// Previous / Next and the "3 of 12" count, and the modules, for the "Module 2"
+// label and the voided note. Deliberately NOT the title, the score estimate or
+// the finished list: the page never prints them, and getting them is what
+// getExamState costs.
+export type ReviewQuestionContext = Pick<BuiltReview, "modules" | "rows">;
+
 export type MockReviewQuestionResult =
   | { kind: "not_found" }
   | { kind: "in_progress" }
-  | { kind: "ready"; review: MockReview; row: ReviewRow; detail: ReviewQuestionDetail };
+  | { kind: "ready"; review: ReviewQuestionContext; row: ReviewRow; detail: ReviewQuestionDetail };
 
+// ONE QUESTION, ON THE SHORT ROAD.
+//
+// This runs on every Previous / Next tap, and the Next link prefetches it for
+// the question after. It used to call getMockReview, which runs getExamState -
+// and for a finished attempt that is nine database round trips one after
+// another (the session three times over, the module rows twice, the module
+// definitions twice, the banked score), most of whose answers this page threw
+// away. On Uzbek mobile data that was the skeleton on every tap.
+//
+// A FINISHED ATTEMPT CANNOT CHANGE. 'submitted' and 'expired' are final: the
+// only writes that set them are guarded .eq("status", "in_progress"), nothing
+// ever sets a session back, and reconcile() returns a finished session
+// untouched. So for a finished attempt, getExamState has nothing to settle and
+// the short road is four waits:
+//   1. the session, filtered by this student, with its module rows riding
+//      along in the same read (the rows have no user_id - they are reached
+//      only through the session the filter has just proved)
+//   2. module definitions | module questions | this attempt's answers
+//   3. the answer key | anything withheld by a live exam
+//   4. this one question's HTML
+//
+// AN ATTEMPT WHOSE ROW STILL SAYS in_progress takes the full road. Its last
+// module may have run out of time while the student was away, and only
+// getExamState's reconcile may decide that - so it goes through getMockReview
+// exactly as before, and comes back in_progress (the page sends the student to
+// the exam) unless reconcile has just finished it.
+//
+// What the short road gives up: it never banks the score estimate. The
+// results screen and Score details both call getExamState, which banks it on
+// the first view, and this page never printed the estimate anyway.
 export async function getMockReviewQuestion(
   sessionId: string,
   index: number
 ): Promise<MockReviewQuestionResult> {
-  const review = await getMockReview(sessionId);
-  if (review.kind !== "ready") return review;
+  if (!UUID.test(sessionId)) return { kind: "not_found" };
+
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+
+  const { data: own, error: ownErr } = await supabase
+    .from("mock_sessions")
+    .select("status, mock_session_modules(seq, mock_module_id, submitted_at, raw_score, ended_by)")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (ownErr) throw ownErr;
+  if (!own) return { kind: "not_found" };
+
+  const session = own as unknown as {
+    status: "in_progress" | "submitted" | "expired";
+    mock_session_modules: SessionModuleInput[] | null;
+  };
+
+  let review: ReviewQuestionContext;
+  if (session.status === "in_progress") {
+    const full = await getMockReview(sessionId);
+    if (full.kind !== "ready") return full;
+    review = { modules: full.modules, rows: full.rows };
+  } else {
+    review = await gradeFinishedAttempt(supabase, userId, sessionId, session.mock_session_modules ?? []);
+  }
 
   const row = review.rows.find((r) => r.index === index);
   if (!row) return { kind: "not_found" };
-
-  const supabase = createServerSupabaseClient();
 
   // The row came from the grading above, which read only this student's sat
   // modules - so its question id is already known to belong to their attempt.

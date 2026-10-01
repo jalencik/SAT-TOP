@@ -103,17 +103,28 @@ function buildGroups(opts: {
   ];
 }
 
-// Whether a nav row stands for the page on screen. Exact equality for every
-// destination except Vocabulary, which is a SECTION: its row links the word
-// bank, and must stay lit on Flashcards, Activate and My library too - the
-// vocabulary shell's own tab strip says which of the four it is.
-// (/app/vocabulary itself is kept for an old bookmark that lands there on its
-// way to the bank.)
+// Whether a nav row stands for the SECTION the student is in - the same rule
+// as the phone bar's isTabCurrent (MobileBottomBar.tsx), so a laptop and a
+// phone never disagree about where the student is. It used to be exact
+// equality, so Question Bank went grey the moment a student picked Math, and
+// a whole practice session or mock review showed a rail where they were
+// nowhere, while the phone's tab stayed lit.
+//
+// Each row stays lit on every page beneath it, matched by whole path segments
+// ("/app/mocks/..." but never a sibling like "/app/mocks-archive"), so
+// /app/admin/mocks lights Admin and not Mocks. Home is the exception: every
+// page in the app sits under /app, so Home lights on Home alone. Vocabulary's
+// row links the word bank, one level below its section, so its section is
+// /app/vocabulary: it stays lit on Flashcards, Activate and My library, and on
+// the old /app/vocabulary bookmark that redirects to the bank.
+//
+// Kept free of type annotations in its body and of anything at module scope:
+// tests/fu-ui-sidebar-section.test.ts lifts it out and runs it against every
+// page route that exists, and against the phone bar's rule.
 function isCurrent(href: string, pathname: string): boolean {
-  if (href.startsWith("/app/vocabulary/")) {
-    return pathname === "/app/vocabulary" || pathname.startsWith("/app/vocabulary/");
-  }
-  return pathname === href;
+  if (href === "/app") return pathname === "/app";
+  const section = href.startsWith("/app/vocabulary/") ? "/app/vocabulary" : href;
+  return pathname === section || pathname.startsWith(section + "/");
 }
 
 // Persisted client-side only - a student's collapse preference is a device
@@ -232,6 +243,7 @@ export function Sidebar({
                   <SidebarLink
                     item={item}
                     active={item.href ? isCurrent(item.href, pathname) : false}
+                    here={pathname === item.href}
                     collapsed={collapsed}
                   />
                 </li>
@@ -269,7 +281,8 @@ export function Sidebar({
                     badge: openCommunityReports || undefined,
                     badgeLabel: "reported messages waiting",
                   }}
-                  active={pathname.startsWith("/app/admin")}
+                  active={isCurrent("/app/admin", pathname)}
+                  here={pathname === "/app/admin"}
                   collapsed={collapsed}
                 />
               </li>
@@ -379,13 +392,18 @@ function MessageIconStand() {
   );
 }
 
+// Two different questions, as on the phone bar. `active`: is the student
+// somewhere in this row's section (the colour, and aria-current). `here`: is
+// this row's own page the one on screen (the pending bar, below).
 function SidebarLink({
   item,
   active,
+  here,
   collapsed,
 }: {
   item: NavItem;
   active: boolean;
+  here: boolean;
   collapsed: boolean;
 }) {
   const Icon = item.icon;
@@ -468,9 +486,19 @@ function SidebarLink({
   // screen reader walking this list heard nine identical links with no way to
   // tell which page it was already on. Left undefined, not false, when
   // inactive - aria-current="false" is valid but reads as noise.
+  //
+  // "page" on every lit row, inside its section as well as on its own page,
+  // as this rail has always said for Vocabulary and Admin. The phone bar says
+  // "true" inside a section instead; both are announced as current.
+  // tests/a11y.test.ts (A11Y-04) pins this line.
+  //
+  // The pending bar is keyed on `here`, NOT `active`: PendingBar draws nothing
+  // for the row it is given as current, and tapping Question Bank from a
+  // filter page or a practice session is a real navigation - half a second or
+  // more on mobile data - that must still show the tap landed.
   return (
     <Link href={item.href!} title={item.label} className={className} aria-current={active ? "page" : undefined}>
-      <PendingBar isActive={active} />
+      <PendingBar isActive={here} />
       {content}
     </Link>
   );

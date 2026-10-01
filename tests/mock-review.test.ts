@@ -291,6 +291,94 @@ describe("where the answer key is allowed to live", () => {
   });
 });
 
+// ONE TOP-LEVEL FUNCTION OF THE LOADER, read as text.
+//
+// The gate tests above ask whether the right words appear in the right order
+// across the whole FILE. Once the question page got a road of its own to the
+// answer key, file order stopped proving anything about that road: a
+// getExamState( in getMockReview, higher up, satisfies "gate before key" for
+// a function that never calls it. So these read one function at a time. A
+// top-level declaration starts at column 0 in this codebase, which is where
+// one body ends.
+function topLevelFunction(src: string, name: string): string {
+  const start = src.search(new RegExp(`^(?:export )?(?:async )?function ${name}\\(`, "m"));
+  assert.ok(start !== -1, `${name} is gone or renamed`);
+  const rest = src.slice(start + 1);
+  const next = rest.search(/^(?:export |async function |function |const |type )/m);
+  return next === -1 ? src.slice(start) : src.slice(start, start + 1 + next);
+}
+
+// The braced block a statement opens: from the first "{" at or after `from`
+// to the brace that closes it.
+function blockAfter(src: string, from: number): string {
+  const open = src.indexOf("{", from);
+  assert.ok(open !== -1, "no block after the gate");
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}" && --depth === 0) return src.slice(open, i + 1);
+  }
+  throw new Error("unbalanced block after the gate");
+}
+
+describe("the question page's own road to the answer key", () => {
+  // Previous / Next used to rebuild the WHOLE review - getExamState and all,
+  // nine database round trips one after another - for every tap. A finished
+  // attempt cannot change any more, so the question page now takes a short
+  // road: one read that proves the attempt is this student's and finished,
+  // then the grading reads, then the question. These pin that the short road
+  // still has every gate the long one has.
+  const LOADER = "src/lib/mock-review.ts";
+  const src = () => stripComments(read(LOADER));
+
+  test("its first read is the session, filtered by the signed-in student, with the module rows in the same read", () => {
+    const body = topLevelFunction(src(), "getMockReviewQuestion");
+    const at = body.indexOf(".from(");
+    assert.ok(at !== -1, "the question page reads nothing of its own any more");
+    const first = body.slice(at, at + 300);
+    assert.match(first, /^\.from\("mock_sessions"\)/, "something is read before the student's ownership of the attempt is proved");
+    assert.match(first, /\.eq\("user_id", userId\)/, "the session read is not filtered by the signed-in student (CLAUDE.md rule 3)");
+    // mock_session_modules carries no user_id. Embedded here it can only be
+    // reached through the session row the filter above has already proved -
+    // and it saves the separate round trip a second read would cost per tap.
+    assert.match(first, /mock_session_modules\(/, "the module rows are no longer read with the session - a second round trip on every tap");
+  });
+
+  test("an attempt whose row still says in_progress is reconciled through getExamState, and only that one", () => {
+    const body = topLevelFunction(src(), "getMockReviewQuestion");
+    const gate = body.search(/\.status\s*===\s*"in_progress"/);
+    assert.ok(gate !== -1, "the question page no longer asks whether the attempt is finished");
+    const branch = blockAfter(body, gate);
+    // The last module may have run out of time while the student was away:
+    // only reconcile (inside getExamState, inside getMockReview) can say
+    // whether the attempt is really still running.
+    assert.match(branch, /\bgetMockReview\(/, "an attempt that looks unfinished is graded without being reconciled first");
+    const outside = body.replace(branch, "");
+    assert.doesNotMatch(outside, /\bgetMockReview\(/, "a finished attempt rebuilds the whole review on every Previous/Next tap again");
+    assert.doesNotMatch(body, /\bgetExamState\(/, "a finished attempt pays for getExamState on every tap again");
+  });
+
+  test("the answer key is read in one place, and every road to it passes a gate first", () => {
+    const s = src();
+    assert.equal((s.match(/correct_answer/g) ?? []).length, 1, "the answer key is read in more than one place - two reads drift apart");
+    assert.match(topLevelFunction(s, "gradeFinishedAttempt"), /correct_answer/);
+
+    const gates: Record<string, RegExp> = {
+      getMockReview: /phase\s*!==\s*"complete"/,
+      getMockReviewQuestion: /\.status\s*===\s*"in_progress"/,
+    };
+    for (const [name, gate] of Object.entries(gates)) {
+      const body = topLevelFunction(s, name);
+      const call = body.indexOf("gradeFinishedAttempt(");
+      assert.ok(call !== -1, `${name} no longer grades through the one shared reader`);
+      const at = body.search(gate);
+      assert.ok(at !== -1 && at < call, `${name} reaches the answer key before it has settled that the attempt is finished`);
+    }
+    // The declaration and those two calls - nothing else may reach it.
+    assert.equal((s.match(/\bgradeFinishedAttempt\(/g) ?? []).length, 3, "something new calls the answer-key reader");
+  });
+});
+
 describe("what the review pages hand to the browser", () => {
   const LIST = "src/app/app/mocks/[sessionId]/review/(table)/page.tsx";
   const ONE = "src/app/app/mocks/[sessionId]/review/[n]/page.tsx";

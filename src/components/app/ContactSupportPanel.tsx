@@ -106,13 +106,17 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
             <label htmlFor="support-body" className="mb-2 text-sm text-text-2">
               Your message
             </label>
+            {/* text-base (16px) at every width, not text-sm: iOS Safari zooms
+                the whole page when a field under 16px takes focus, and leaves
+                it zoomed past the edge of a 375px screen. An iPad is iOS
+                Safari too. */}
             <textarea
               id="support-body"
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={6}
               placeholder={topic === "Other" ? "Tell us what's going on…" : "Write your question here…"}
-              className="min-h-32 w-full flex-1 rounded-[2px] border border-input-border bg-canvas p-3 text-sm text-text placeholder:text-text-3"
+              className="min-h-32 w-full flex-1 rounded-[2px] border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
             />
           </div>
 

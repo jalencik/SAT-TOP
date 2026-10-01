@@ -131,6 +131,11 @@ export function AiExplainPanel({ questionId }: { questionId: string }) {
           }}
           className="mt-2 flex flex-col gap-2"
         >
+          {/* text-base (16px), not text-sm, at every width: iPhone Safari
+              zooms the page when a field under 16px takes focus, and this
+              tab lives inside .exam-surface, where pinch-zoom is withdrawn,
+              so the zoom could not be undone on the question. Same rule as
+              the notes field in NotesPanel.tsx. */}
           <textarea
             id="ask-ai"
             rows={3}
@@ -138,7 +143,7 @@ export function AiExplainPanel({ questionId }: { questionId: string }) {
             maxLength={MAX_QUESTION_CHARS}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Why is the answer not B?"
-            className="w-full rounded-[2px] border border-input-border bg-canvas p-2 text-sm text-text placeholder:text-text-3"
+            className="w-full rounded-[2px] border border-input-border bg-canvas p-2 text-base text-text placeholder:text-text-3"
           />
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-text-3">
