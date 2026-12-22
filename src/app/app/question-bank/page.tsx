@@ -1,4 +1,5 @@
 import { Suspense, cache } from "react";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { MathArt, ReadingArt } from "@/components/practice/SectionArt";
@@ -13,22 +14,56 @@ import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 // it painted anything at all - and what the counting produces is the grey
 // line UNDER a card title. The student came here to tap the card.
 //
+// SO THE BANK IS COUNTED ONCE AN HOUR, NOT ONCE A VISIT. An hour is safe: the
+// bank changes a few times a year, when scripts/import-questions.ts is run, and
+// nothing in the app writes to it. The first visit after the hour still shows
+// the old number, while the new one is counted behind it.
+//
+// A FAILED COUNT IS NEVER KEPT. Next stores what this returns, and nothing if
+// it throws, so a bad read throws. It used to print "0 questions" instead;
+// kept, that would be everybody's number for the next hour. A null count is a
+// bad read too: a head request has no body, and the database library reports a
+// missing table as no error and no count.
+const countSections = unstable_cache(
+  async () => {
+    const supabase = createServerSupabaseClient();
+    const [math, rw] = await Promise.all([
+      supabase.from("questions").select("id", { count: "exact", head: true }).eq("section", "math"),
+      supabase.from("questions").select("id", { count: "exact", head: true }).eq("section", "rw"),
+    ]);
+    if (math.error || rw.error || math.count === null || rw.count === null) {
+      throw new Error(`could not count the bank (math: HTTP ${math.status}, rw: HTTP ${rw.status})`, {
+        cause: math.error ?? rw.error,
+      });
+    }
+    return { math: math.count, rw: rw.count };
+  },
+  ["question-bank-section-counts"],
+  { revalidate: 3600 }
+);
+
 // cache() rather than two independent reads: both cards ask for the counts,
-// and React dedupes the call within one request, so this is still one pair of
-// queries however many boundaries read it. Next only does that automatically
-// for fetch(), and supabase-js does not go through fetch in a way Next can
-// memoise - the same reason /courses/[id] wraps getCourseById.
+// and React dedupes the call within one request, so this is one lookup, and at
+// most one pair of queries, however many boundaries read it. Next only does
+// that automatically for fetch(), and supabase-js does not go through fetch in
+// a way Next can memoise - the same reason /courses/[id] wraps getCourseById.
+//
+// Null when there is no count to show. The cards work without one, so a failed
+// count must not put "This page did not load" over them. The server log says
+// what went wrong.
 const getSectionCounts = cache(async () => {
-  const supabase = createServerSupabaseClient();
-  const [math, rw] = await Promise.all([
-    supabase.from("questions").select("id", { count: "exact", head: true }).eq("section", "math"),
-    supabase.from("questions").select("id", { count: "exact", head: true }).eq("section", "rw"),
-  ]);
-  return { math: math.count ?? 0, rw: rw.count ?? 0 };
+  try {
+    return await countSections();
+  } catch (error) {
+    console.error("[question-bank] the cards are shown without their counts:", error);
+    return null;
+  }
 });
 
 async function SectionCount({ section }: { section: "math" | "rw" }) {
   const counts = await getSectionCounts();
+  // One line of words, so the card is exactly as tall as it is with a number.
+  if (!counts) return <>Practice by topic</>;
   return <>{counts[section].toLocaleString("en-US")} questions</>;
 }
 

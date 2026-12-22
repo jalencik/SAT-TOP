@@ -170,9 +170,11 @@ describe("the admin home stops downloading the exam papers to print two numbers"
   test("the tile's two numbers are counted in Postgres instead", () => {
     assert.match(HOME, /from\("past_papers"\)/);
     assert.match(HOME, /from\("past_paper_questions"\)/);
+    // Every read on the page, not just this tile's two: Messages, Bug reports
+    // and Mocks are counted here as well now.
     assert.equal(
-      (HOME.match(/count: "exact", head: true/g) ?? []).length,
-      2,
+      (HOME.match(/\.select\("id", \{ count: "exact", head: true \}\)/g) ?? []).length,
+      (HOME.match(/\.select\(/g) ?? []).length,
       "head:true fetches no rows at all - that is the entire point"
     );
   });

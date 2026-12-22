@@ -771,23 +771,20 @@ async function readSectionRows(supabase: SupabaseServerClient): Promise<SectionR
 // back and take the round trip - but measure the list first: the whole point is
 // that this one is small enough not to need it.
 //
-// TWO WAVES, FIVE READS, ONCE PER VISIT. The sections have to arrive before the
-// papers can be looked up by id, so that stays ordered. Everything in the
-// second wave depends only on the sections, depends on nothing else, and writes
-// nothing, so none of it can race - the same test applied when this was first
-// parallelised. (getExamClock is the one place in this codebase where that
-// would be a real bug: its reconcile MUTATES rows the second read fetches.)
+// ONE WAVE, FIVE READS, ONCE PER VISIT. The sections used to go first so that
+// the papers and the questions could be asked for by id. That cost a second
+// trip to the database and left nothing out: on 2026-12-22 all 6 papers were in
+// use and all 571 questions sat in one of the 42 sections. So both are read
+// whole and matched up below, where a row that fits no section is ignored. Each
+// read is pure and needs no other's answer, so none of it can race.
+// (getExamClock is the one place in this codebase where that would be a real
+// bug: its reconcile MUTATES rows the second read fetches.)
 export async function listPastPaperSections(): Promise<PastPaperListRow[]> {
   const supabase = createServerSupabaseClient();
-  const sections = await readSectionRows(supabase);
-  if (sections.length === 0) return [];
-
-  const paperIds = [...new Set(sections.map((s) => s.past_paper_id))];
-  const sectionIds = sections.map((s) => s.id);
-
-  const [{ data: papers, error: paperError }, countRows, myResults, takerCounts] =
+  const [sections, { data: papers, error: paperError }, countRows, myResults, takerCounts] =
     await Promise.all([
-      supabase.from("past_papers").select(PAPER_COLUMNS).in("id", paperIds),
+      readSectionRows(supabase),
+      supabase.from("past_papers").select(PAPER_COLUMNS),
       // Paged. This asks for one row per question purely to count them - 571
       // rows today - and PostgREST silently caps an unbounded select at 1000.
       // The bank is growing, and the day it passes that cap some sections would
@@ -795,16 +792,12 @@ export async function listPastPaperSections(): Promise<PastPaperListRow[]> {
       // anywhere. .order("id") is the unique tiebreak a paged read needs so
       // that no row is skipped or repeated between pages.
       fetchAllRows<{ section_id: string }>((from, to) =>
-        supabase
-          .from("past_paper_questions")
-          .select("section_id")
-          .in("section_id", sectionIds)
-          .order("id")
-          .range(from, to)
+        supabase.from("past_paper_questions").select("section_id").order("id").range(from, to)
       ),
       readMyPastPaperResults(supabase),
       readSectionTakerCounts(supabase),
     ]);
+  if (sections.length === 0) return [];
   if (paperError) throw paperError;
   const paperById = new Map((papers ?? []).map((p) => [p.id, mapPaper(p)]));
 

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { lookupWord, type DictionaryEntry } from "@/lib/dictionary";
 import { suggestSpelling } from "@/lib/datamuse";
 import { groqChat } from "@/lib/groq";
@@ -498,38 +499,37 @@ export async function listWords(
 ): Promise<WordWithRating[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("vocabulary_words")
-    .select("id, word, definition, example, image_url")
-    .eq("user_id", userId)
-    .eq("status", "active")
-    .order("created_at", { ascending: false });
+  // The student's own hard/medium/easy rating (set from Flashcards or
+  // Activate) is the only real per-word difficulty signal this app has -
+  // there is no editorial difficulty column on vocabulary_words.
+  //
+  // Read BESIDE the words, not after them. It used to wait for their ids, a
+  // second trip to the database on every visit, but vocabulary_progress has a
+  // user_id of its own. That brings the ratings of archived words along too:
+  // they match nothing below, and they count towards the 1,000 rows Supabase
+  // silently stops at, which is why this read is paged.
+  const [{ data, error }, progressRows] = await Promise.all([
+    supabase
+      .from("vocabulary_words")
+      .select("id, word, definition, example, image_url")
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .order("created_at", { ascending: false }),
+    fetchAllRows<{ word_id: string; rating: Rating | null }>((from, to) =>
+      supabase
+        .from("vocabulary_progress")
+        .select("word_id, rating")
+        .eq("user_id", userId)
+        .order("word_id")
+        .range(from, to)
+    ),
+  ]);
   if (error) throw error;
 
   const words = (data as WordRow[]).map(mapWordRow);
   if (words.length === 0) return [];
 
-  // The student's own hard/medium/easy rating (set from Flashcards or
-  // Activate) is the only real per-word difficulty signal this app has -
-  // there is no editorial difficulty column on vocabulary_words. Read it
-  // here, scoped to the same signed-in student, rather than joining in SQL,
-  // to keep this a plain follow-up select like the rest of this file.
-  const { data: progressRows, error: progressError } = await supabase
-    .from("vocabulary_progress")
-    .select("word_id, rating")
-    .eq("user_id", userId)
-    .in(
-      "word_id",
-      words.map((w) => w.id)
-    );
-  if (progressError) throw progressError;
-
-  const ratingByWordId = new Map(
-    (progressRows as { word_id: string; rating: Rating | null }[]).map((row) => [
-      row.word_id,
-      row.rating,
-    ])
-  );
+  const ratingByWordId = new Map(progressRows.map((row) => [row.word_id, row.rating]));
 
   let result: WordWithRating[] = words.map((w) => ({
     ...w,

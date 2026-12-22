@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAccountsSummary, listBugReports } from "@/lib/admin";
-import { countUnreadThreadsForStaff, listAllThreads } from "@/lib/support";
+import { getAccountsSummary } from "@/lib/admin";
+import { countUnreadThreadsForStaff } from "@/lib/support";
 import { getCourses } from "@/lib/courses";
 import { getCommunityAdminSummary } from "@/lib/community";
 import { countUnresolvedClientErrors } from "@/lib/client-errors";
 import { countLessonSignups } from "@/lib/lesson-signups-action";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isAdminLevel, isStaffRole, mentorSubject } from "@/lib/roles";
-import { listMocksAdmin } from "@/lib/mocks-admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 // Every staff role lands here with the same dashboard. The /app/admin layout
@@ -18,7 +17,9 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 // into the address bar, and listAllThreads() (which re-checks the role
 // itself) threw "Access denied" into the server log each time. The guard
 // below is the same one every other admin page carries, placed before the
-// reads so a student probe costs nothing and logs nothing.
+// reads so a student probe costs nothing and logs nothing. It is also the only
+// check in front of the counts written in this file, which do not look at the
+// role themselves.
 // The only two differences for Math Mentor / English Mentor: no "Landing
 // page" card (site content stays Developer/Owner only, see
 // site-content-admin.ts) and the Video courses card is scoped to their own
@@ -45,29 +46,31 @@ export default async function AdminOverviewPage() {
   const [
     accounts,
     reports,
+    openReports,
     threads,
     unreadThreads,
     courses,
     pastPapers,
     mocks,
+    publishedMocks,
     community,
     clientErrors,
     lessonSignups,
   ] = await Promise.all([
     getAccountsSummary(),
-    listBugReports(),
-    listAllThreads(),
+    countRows("bug_reports"),
+    countRows("bug_reports", "open"),
+    countRows("support_threads"),
     countUnreadThreadsForStaff(),
     getCourses(subject ?? undefined),
     countPastPapers(),
-    listMocksAdmin(),
+    countRows("mocks"),
+    countRows("mocks", "published"),
     getCommunityAdminSummary(),
     countUnresolvedClientErrors(),
     countLessonSignups(),
   ]);
-  const openReports = reports.filter((r) => r.status === "open").length;
   const activeStudents = accounts.active;
-  const publishedMocks = mocks.filter((m) => m.status === "published").length;
   const publishedCourses = courses.filter((c) => c.status === "published").length;
 
   return (
@@ -121,8 +124,8 @@ export default async function AdminOverviewPage() {
           highlight={unreadThreads > 0}
           note={
             unreadThreads === 0
-              ? `nothing waiting · ${threads.length} conversation${threads.length === 1 ? "" : "s"} so far`
-              : `waiting for your reply, out of ${threads.length}`
+              ? `nothing waiting · ${threads} conversation${threads === 1 ? "" : "s"} so far`
+              : `waiting for your reply, out of ${threads}`
           }
         />
         <Card
@@ -133,8 +136,8 @@ export default async function AdminOverviewPage() {
           highlight={openReports > 0}
           note={
             openReports === 0
-              ? `nothing to fix · ${reports.length} reported so far`
-              : `still to fix, out of ${reports.length} reported`
+              ? `nothing to fix · ${reports} reported so far`
+              : `still to fix, out of ${reports} reported`
           }
         />
         <Card
@@ -174,8 +177,8 @@ export default async function AdminOverviewPage() {
           index={6}
           href="/app/admin/mocks"
           title="Mocks"
-          value={mocks.length}
-          note={mocks.length === 0 ? "none built yet" : `${publishedMocks} of them published`}
+          value={mocks}
+          note={mocks === 0 ? "none built yet" : `${publishedMocks} of them published`}
         />
         <Card
           index={7}
@@ -240,6 +243,30 @@ async function countPastPapers(): Promise<{ papers: number; questions: number }>
   if (papers.error) throw papers.error;
   if (questions.error) throw questions.error;
   return { papers: papers.count ?? 0, questions: questions.count ?? 0 };
+}
+
+// THE SAME, FOR THE NUMBERS ON MESSAGES, BUG REPORTS AND MOCKS.
+//
+// Those tiles loaded everything behind them to print how many there are: every
+// report with its reporter and a signed link to each screenshot, every
+// conversation with its student and up to 5,000 messages, every mock with its
+// parts. Those lists leave no row out, so these are the same numbers.
+//
+// A failed read throws. Zero would tell the owner there is nothing to fix. The
+// error says which count and carries the HTTP status, because a head request
+// has no body to explain itself: a timeout is an error with no message, and a
+// missing table is no error at all, only a null count.
+async function countRows(
+  table: "bug_reports" | "support_threads" | "mocks",
+  status?: "open" | "published"
+): Promise<number> {
+  const all = createServerSupabaseClient().from(table).select("id", { count: "exact", head: true });
+  const reply = await (status ? all.eq("status", status) : all);
+  if (reply.error || reply.count === null) {
+    const what = status ? `${status} ${table}` : table;
+    throw new Error(`[admin] could not count ${what} (HTTP ${reply.status})`, { cause: reply.error });
+  }
+  return reply.count;
 }
 
 function Card({

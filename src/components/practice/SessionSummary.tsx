@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 
 export type SessionResult = {
   questionId: string;
@@ -220,7 +220,7 @@ export function SessionSummary({
               href={continueHref}
               className="flex min-h-14 flex-col items-center justify-center rounded-[2px] bg-blue-button px-6 py-3 text-on-accent hover:brightness-110"
             >
-              <span className="text-base font-medium">Continue practice</span>
+              <ContinueLabel />
               <span className="text-xs opacity-80">
                 {reusingAnswered
                   ? "Going again over questions you have seen"
@@ -271,6 +271,19 @@ export function SessionSummary({
       </div>
     </div>
   );
+}
+
+// THE BUTTON ANSWERS THE TAP ITSELF, because nothing else on the way can. The
+// next set is this same page with a different query, so Next leaves this screen
+// up until the set is ready and practice/loading.tsx never paints. The button
+// looked dead all that time, and a student who sees nothing taps again.
+//
+// useLinkStatus only works in a component rendered inside the Link, which is
+// why this is one - see ResumeLink.tsx. The word is the only thing that
+// changes: one line either way, so nothing on the screen moves.
+function ContinueLabel() {
+  const { pending } = useLinkStatus();
+  return <span className="text-base font-medium">{pending ? "Starting…" : "Continue practice"}</span>;
 }
 
 function Stat({ value, label }: { value: string; label: string }) {

@@ -163,11 +163,13 @@ describe("the auth host is resolved before the JS that needs it", () => {
   });
 
   test("the host is derived from the publishable key, not hardcoded", () => {
-    // It differs per environment - production is clerk.sattop.uz, a branch
+    // It differs per environment - production is clerk.satop.uz, a branch
     // deploy is its own accounts.dev host. A hardcoded value would preconnect
     // to the wrong host on every preview and cost a handshake instead of
     // saving one. The key base64-decodes to "<host>$".
-    assert.doesNotMatch(layout, /preconnect"\s+href="https:\/\/clerk\.sattop\.uz"/);
+    // Any typed-out host, not one by name: this named clerk.sattop.uz, and
+    // stopped guarding anything the day the domain changed.
+    assert.doesNotMatch(layout, /preconnect"\s+href="https:\/\//);
     assert.match(layout, /NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY/);
     assert.match(layout, /clerkFapiHost/);
   });

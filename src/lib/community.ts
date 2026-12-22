@@ -140,11 +140,6 @@ async function hydrateMessages(
   // resolution and admin.ts's account merges. At most MESSAGE_PAGE_SIZE
   // distinct authors.
   const authorIds = [...new Set(rows.map((m) => m.author_id as string))];
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, name, role")
-    .in("id", authorIds);
-  const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
 
   // Read counts for the viewer's own messages only (spec: "the sender can
   // see 'Read by 3'").
@@ -155,8 +150,16 @@ async function hydrateMessages(
   // that shows no counts. getReadCounts() below is the opposite - it exists
   // only to fetch counts, so there it is an error worth reporting.
   const myIds = rows.filter((m) => m.author_id === userId).map((m) => m.id as string);
-  const readCounts: Record<string, number> =
-    myIds.length > 0 ? await readCountsFor(supabase, myIds).catch(() => ({})) : {};
+  const counting: Promise<Record<string, number>> =
+    myIds.length > 0 ? readCountsFor(supabase, myIds).catch(() => ({})) : Promise.resolve({});
+
+  // The names and the counts together. The counts used to wait for the names,
+  // a trip to the database for nothing: both are asked for from `rows` alone.
+  const [{ data: profiles }, readCounts] = await Promise.all([
+    supabase.from("profiles").select("id, name, role").in("id", authorIds),
+    counting,
+  ]);
+  const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
 
   return rows.map((m) => {
     const profile = profileById.get(m.author_id as string);
