@@ -57,7 +57,7 @@ export default async function AdminCoursesPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
       <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Video courses</h1>
       <p className="mt-1 text-text-2">

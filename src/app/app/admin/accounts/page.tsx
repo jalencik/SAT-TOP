@@ -50,7 +50,7 @@ export default async function AdminAccountsPage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-4xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
       <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Accounts</h1>
       <p className="mt-1 text-text-2">
@@ -58,7 +58,7 @@ export default async function AdminAccountsPage({
         started practicing · {summary.staff.toLocaleString("en-US")} staff
       </p>
       {!canEditRole && (
-        <p className="mt-1 text-xs text-text-3">Only the Developer account can change a role.</p>
+        <p className="mt-1 text-sm text-text-2">Only the Developer account can change a role.</p>
       )}
 
       <form method="get" action="/app/admin/accounts" className="mt-6 flex flex-col gap-2 sm:flex-row">
@@ -75,7 +75,7 @@ export default async function AdminAccountsPage({
         />
         <button
           type="submit"
-          className="min-h-11 shrink-0 rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
+          className="min-h-11 shrink-0 rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
         >
           Search
         </button>
@@ -89,7 +89,7 @@ export default async function AdminAccountsPage({
         )}
       </form>
 
-      <p className="mt-4 text-sm text-text-3">
+      <p className="mt-4 text-sm text-text-2">
         {result.total === 0
           ? query
             ? // A dead end with no next step. Most accounts arrive through
@@ -114,20 +114,20 @@ export default async function AdminAccountsPage({
           {result.page > 1 ? (
             <Link
               href={pageHref(result.page - 1)}
-              className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
+              className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
             >
               Previous
             </Link>
           ) : (
             <span aria-hidden="true" />
           )}
-          <span className="text-sm text-text-3">
+          <span className="text-sm text-text-2">
             Page {result.page.toLocaleString("en-US")} of {lastPage.toLocaleString("en-US")}
           </span>
           {result.page < lastPage ? (
             <Link
               href={pageHref(result.page + 1)}
-              className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
+              className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
             >
               Next
             </Link>

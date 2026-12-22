@@ -259,7 +259,7 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
                   <img
                     src={teacher.photoUrl}
                     alt=""
-                    className="h-14 w-11 shrink-0 rounded-card border border-divider bg-canvas object-cover"
+                    className="h-14 w-11 shrink-0 rounded-control bg-canvas object-cover"
                   />
                   {!isSafePhotoUrl(teacher.photoUrl) && (
                     <p className="text-note text-red">
@@ -356,19 +356,19 @@ function TeacherPhotoUpload({
   }
 
   return (
-    <div className="rounded-card border border-divider p-3">
+    <div className="border-t border-divider pt-4">
       {/* Named exactly what the rest of the screen calls it. The refusal beside
           a switched-off Save button tells him to "use the Choose a picture
           button under {name}", so that phrase has to be findable here - it is
           this box's heading and the picker's own accessible name. */}
-      <p className="text-xs font-medium text-text-2">Choose a picture</p>
-      <p className="mt-0.5 text-xs text-text-3">
+      <p className="text-sm font-medium text-text-2">Choose a picture</p>
+      <p className="mt-0.5 text-sm text-text-2">
         Pick a photo from this phone or computer. It fills in the Picture box above for you.
       </p>
       {/* ABOVE the picker, not below it. This is what tells him whether the
           file in his hand will work at all, and he was being shown it only
           after he had already chosen one. */}
-      <p className="mt-2 text-xs text-text-3">
+      <p className="mt-2 text-sm text-text-2">
         PNG, JPEG or WebP, up to 5 MB. Portrait photos work best — at least {PHOTO_SLOT.width} by{" "}
         {PHOTO_SLOT.height} pixels.
       </p>
@@ -464,12 +464,12 @@ function TeacherPhotoUpload({
           // without this, picking a photo with a long name widens the track
           // past the screen and the whole admin page scrolls sideways. At
           // 375px this control has 255px to live in, and at 320px only 200.
-          className="min-h-11 w-full min-w-0 text-sm text-text-2 file:mr-3 file:min-h-11 file:rounded-control file:border file:border-divider file:bg-canvas file:px-3 file:text-sm file:text-text sm:w-auto"
+          className="min-h-11 w-full min-w-0 text-sm text-text-2 file:mr-3 file:min-h-11 file:rounded-control file:border file:border-input-border file:bg-canvas file:px-3 file:text-sm file:text-text sm:w-auto"
         />
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 w-full rounded-control border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60 sm:w-auto"
+          className="min-h-11 w-full rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift disabled:opacity-60 sm:w-auto"
         >
           {pending ? "Uploading…" : "Upload photo"}
         </button>
@@ -479,9 +479,9 @@ function TeacherPhotoUpload({
           numbers disagree": this is not an error and the upload will go
           through, it is a warning that the result will look worse than it
           could. */}
-      {tooSmall && <p className="mt-2 text-xs text-orange">{tooSmall}</p>}
+      {tooSmall && <p className="mt-2 text-sm text-orange">{tooSmall}</p>}
       {note && (
-        <p className={note.good ? "mt-2 text-xs text-green" : "mt-2 text-xs text-red"}>{note.text}</p>
+        <p className={note.good ? "mt-2 text-sm text-green" : "mt-2 text-sm text-red"}>{note.text}</p>
       )}
     </div>
   );
@@ -591,7 +591,7 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
       </div>
 
       {drifted && (
-        <p className="rounded-control border border-orange/50 bg-orange/10 px-3 py-2 text-xs text-orange">
+        <p className="rounded-control bg-orange/10 px-4 py-3 text-sm text-orange">
           The {students.length} results listed below average {listedAverage}, but
           the headline average says {section.stats.averageScore}. The page
           prints the headline number — check which one is right.
@@ -617,7 +617,7 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
       </div>
 
       {students.length === 0 && (
-        <p className="text-xs text-text-3">
+        <p className="text-sm text-text-2">
           No individual results published yet. The section shows the headline
           numbers on their own until you add some.
         </p>
@@ -810,8 +810,8 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
             />
           </Field>
 
-          <div className="rounded-card border border-divider p-3">
-            <p className="text-xs font-medium text-text-2">Prices</p>
+          <div className="border-t border-divider pt-4">
+            <p className="text-sm font-medium text-text-2">Prices</p>
             <div className="mt-3 grid gap-3">
               {course.prices.map((price, p) => (
                 <div key={p} className="grid gap-3 sm:grid-cols-[10rem_1fr_auto]">
@@ -850,7 +850,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
                           }),
                         )
                       }
-                      className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+                      className="min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:border-red hover:text-red"
                     >
                       Remove
                     </button>
@@ -858,7 +858,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-xs text-text-3">
+            <p className="mt-3 text-sm text-text-2">
               {course.prices.length === 0
                 ? "No price shown on this card."
                 : `Prints as ${course.prices
@@ -874,7 +874,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
                   }),
                 )
               }
-              className="mt-3 min-h-11 w-full rounded-control border border-dashed border-input-border text-xs text-text-2 hover:border-blue hover:text-text"
+              className="mt-3 min-h-11 w-full rounded-control border border-dashed border-input-border text-sm text-text-2 hover:border-blue hover:text-text"
             >
               Add a price
             </button>

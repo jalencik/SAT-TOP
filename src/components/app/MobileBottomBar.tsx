@@ -24,6 +24,7 @@ import {
   ListIcon,
 } from "@/components/app/icons";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { CloseIcon } from "@/components/practice/exam-icons";
 
 // Five tabs at 375px is 75px each - comfortably past the 44px minimum
 // (CLAUDE.md non-negotiable #6), and mocks are too central to bury in a menu.
@@ -314,9 +315,9 @@ export function MobileBottomBar({
               <button
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close"
-                className="min-h-11 min-w-11 text-text-2 transition-colors hover:text-text"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
               >
-                ✕
+                <CloseIcon aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 

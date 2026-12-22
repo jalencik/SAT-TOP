@@ -27,7 +27,7 @@ export default async function AdminMessagesPage({
   const visible = includeClosed ? threads : threads.filter((t) => t.status === "open");
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
       <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Messages</h1>
       <p className="mt-1 text-text-2">
@@ -38,31 +38,31 @@ export default async function AdminMessagesPage({
       <p className="mt-3">
         <a
           href={includeClosed ? "/app/admin/messages" : "/app/admin/messages?all=1"}
-          className="inline-flex min-h-11 items-center rounded-control border border-divider bg-surface px-4 text-sm text-blue"
+          className="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
         >
           {includeClosed ? "Show open only" : "Show closed too"}
         </a>
       </p>
 
       {visible.length === 0 ? (
-        <p className="mt-8 rounded-card border border-divider bg-surface p-5 text-text-2">
+        <p className="mt-8 rounded-card bg-surface p-5 text-text-2">
           {threads.length === 0
             ? "No student has written in yet."
             : "Nothing outstanding. Every conversation has been closed."}
         </p>
       ) : (
-        <ul className="mt-6 flex flex-col gap-3">
+        <ul className="mt-6 overflow-hidden rounded-card bg-surface">
           {visible.map((t) => (
-            <li key={t.id}>
+            <li key={t.id} className="border-t border-divider first:border-t-0">
               <Link
                 href={`/app/admin/messages/${t.id}`}
-                className="flex flex-col gap-1 rounded-card border border-divider bg-surface p-4 hover:border-blue"
+                className="flex flex-col gap-1 px-4 py-3.5 hover:bg-lift sm:px-5"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium text-text">{t.studentName ?? t.studentEmail}</span>
+                  <span className="font-medium text-text">{t.studentName ?? t.studentEmail}</span>
                   <span
                     className={`shrink-0 rounded-chip border px-2 py-0.5 text-xs ${
-                      t.status === "open" ? "border-green/50 text-green" : "border-divider text-text-3"
+                      t.status === "open" ? "border-green/50 text-green" : "border-input-border text-text-2"
                     }`}
                   >
                     {/* The database word, printed raw, was the only lowercase
@@ -70,7 +70,7 @@ export default async function AdminMessagesPage({
                     {t.status === "open" ? "Open" : "Closed"}
                   </span>
                 </div>
-                <span className="text-xs text-text-3">{t.topic}</span>
+                <span className="text-sm text-text-2">{t.topic}</span>
                 <span className="line-clamp-2 text-sm text-text-2">{t.lastMessage}</span>
               </Link>
             </li>

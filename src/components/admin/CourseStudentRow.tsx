@@ -28,7 +28,7 @@ export function CourseStudentRow({ student }: { student: CourseStudent }) {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium break-all text-text">{student.email}</p>
-          <p className="mt-0.5 text-sm text-text-3">
+          <p className="mt-0.5 text-sm text-text-2">
             Added {formatTashkentDate(student.addedAt)} ·{" "}
             {student.openedAt ? (
               <span className="text-green">opened {formatTashkentDate(student.openedAt)}</span>
@@ -41,7 +41,7 @@ export function CourseStudentRow({ student }: { student: CourseStudent }) {
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="min-h-11 shrink-0 rounded-control border border-divider px-3 text-sm text-text-2 hover:text-text"
+            className="min-h-11 shrink-0 rounded-control border border-input-border px-3 text-sm text-text hover:bg-lift"
           >
             Remove
           </button>
@@ -57,7 +57,7 @@ export function CourseStudentRow({ student }: { student: CourseStudent }) {
               type="button"
               disabled={pending}
               onClick={remove}
-              className="min-h-11 rounded-control border border-red px-4 text-sm text-red disabled:opacity-50"
+              className="min-h-11 rounded-control border border-red px-4 text-sm text-red hover:bg-red/12 disabled:opacity-50"
             >
               {pending ? "Removing…" : "Yes, close them"}
             </button>
@@ -65,7 +65,7 @@ export function CourseStudentRow({ student }: { student: CourseStudent }) {
               type="button"
               disabled={pending}
               onClick={() => setConfirming(false)}
-              className="min-h-11 rounded-control border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-50"
+              className="min-h-11 rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift disabled:opacity-50"
             >
               Keep
             </button>

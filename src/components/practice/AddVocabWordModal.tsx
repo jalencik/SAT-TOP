@@ -210,7 +210,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="animate-scale-in w-full max-w-sm rounded-card border border-divider bg-surface p-6"
+        className="animate-scale-in w-full max-w-sm rounded-card bg-surface p-6"
       >
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="add-word-title" className="font-heading text-lg font-semibold text-text">

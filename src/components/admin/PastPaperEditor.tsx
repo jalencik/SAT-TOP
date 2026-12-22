@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { TrashIcon } from "@/components/app/icons";
+import { ChevronDownIcon, CloseIcon } from "@/components/practice/exam-icons";
 import {
   createPastPaper,
   deletePastPaper,
@@ -41,7 +43,7 @@ function ConfirmDelete({
   disabled,
   className,
 }: {
-  label: string;
+  label: ReactNode;
   confirm: string;
   onConfirm: () => void;
   disabled?: boolean;
@@ -80,14 +82,14 @@ function ConfirmDelete({
           setArmed(false);
           onConfirm();
         }}
-        className="min-h-11 rounded-control border border-red px-3 text-xs text-red disabled:opacity-50"
+        className="min-h-11 rounded-control border border-red px-3 text-sm text-red hover:bg-red/12 disabled:opacity-50"
       >
         Delete
       </button>
       <button
         type="button"
         onClick={() => setArmed(false)}
-        className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
+        className="min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:bg-lift"
       >
         Keep
       </button>
@@ -96,10 +98,10 @@ function ConfirmDelete({
 }
 
 const FIELD =
-  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3";
+  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3";
 const TEXTAREA =
-  "w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-sm text-text placeholder:text-text-3 font-mono";
-const LABEL = "text-xs text-text-3";
+  "w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-text placeholder:text-text-3 font-mono";
+const LABEL = "text-sm text-text-2";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -161,14 +163,14 @@ export function PastPaperEditor({ papers }: { papers: AdminPastPaper[] }) {
 
   return (
     <div>
-      <div className="rounded-card border border-divider bg-surface p-5">
+      <div className="rounded-card bg-surface p-5">
         <div className="flex items-center justify-between gap-3">
-          <p className="font-medium text-text">Add a sitting</p>
+          <p className="font-heading text-lg font-semibold text-text">Add a sitting</p>
           {!addingPaper && (
             <button
               type="button"
               onClick={() => setAddingPaper(true)}
-              className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
+              className="min-h-11 rounded-control bg-blue-button px-4 font-medium text-on-accent hover:brightness-110"
             >
               New sitting
             </button>
@@ -238,7 +240,7 @@ export function PastPaperEditor({ papers }: { papers: AdminPastPaper[] }) {
               <button
                 type="submit"
                 disabled={pending}
-                className="min-h-11 rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
+                className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
               >
                 {pending ? "Saving…" : "Add sitting"}
               </button>
@@ -247,29 +249,32 @@ export function PastPaperEditor({ papers }: { papers: AdminPastPaper[] }) {
         )}
       </div>
 
-      <div className="mt-4 flex flex-col gap-4">
-        {papers.map((paper) => (
-          <PaperCard key={paper.id} paper={paper} />
-        ))}
-      </div>
+      {papers.length > 0 && (
+        <ul className="mt-4 overflow-hidden rounded-card bg-surface">
+          {papers.map((paper) => (
+            <PaperRow key={paper.id} paper={paper} />
+          ))}
+        </ul>
+      )}
 
       {error && <p className="mt-3 text-sm text-red">{error}</p>}
     </div>
   );
 }
 
-function PaperCard({ paper }: { paper: AdminPastPaper }) {
+function PaperRow({ paper }: { paper: AdminPastPaper }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const totalQuestions = paper.sections.reduce((sum, s) => sum + s.questions.length, 0);
 
   return (
-    <div className="rounded-card border border-divider bg-surface p-5">
+    <li className="border-t border-divider first:border-t-0">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-start justify-between gap-3 text-left"
+        aria-expanded={open}
+        className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-lift sm:px-5"
       >
         <span>
           <span className="block font-medium text-text">{paper.title}</span>
@@ -279,13 +284,11 @@ function PaperCard({ paper }: { paper: AdminPastPaper }) {
             {totalQuestions} question{totalQuestions === 1 ? "" : "s"}
           </span>
         </span>
-        <span aria-hidden className="shrink-0 text-text-3">
-          {open ? "▾" : "▸"}
-        </span>
+        <ChevronDownIcon aria-hidden="true" className={`shrink-0 text-text-2 ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
-        <div className="mt-4 border-t border-divider pt-4">
+        <div className="px-4 pb-5 sm:px-5">
           {paper.sections.map((section) => (
             <SectionBlock key={section.id} section={section} />
           ))}
@@ -294,12 +297,12 @@ function PaperCard({ paper }: { paper: AdminPastPaper }) {
 
           {paper.sections.length === 0 && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-text-3">No sections yet. Add one below, or delete this sitting.</p>
+              <p className="text-sm text-text-2">No sections yet. Add one below, or delete this sitting.</p>
               <ConfirmDelete
                 label="Delete sitting"
                 confirm={`Delete "${paper.title}"?`}
                 disabled={pending}
-                className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+                className="min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:border-red hover:text-red"
                 onConfirm={() =>
                   startTransition(async () => {
                     setError(null);
@@ -317,7 +320,7 @@ function PaperCard({ paper }: { paper: AdminPastPaper }) {
           {error && <p className="mt-2 text-sm text-red">{error}</p>}
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -344,7 +347,7 @@ function AddSectionForm({ pastPaperId }: { pastPaperId: string }) {
           }
         });
       }}
-      className="mt-3 flex flex-wrap items-end gap-2 rounded-card border border-dashed border-divider p-3"
+      className="flex flex-wrap items-end gap-3 border-t border-divider pt-4"
     >
       <input type="hidden" name="pastPaperId" value={pastPaperId} />
       {/* ONE QUESTION, ASKED IN THE OWNER'S WORDS.
@@ -377,7 +380,7 @@ function AddSectionForm({ pastPaperId }: { pastPaperId: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 w-full rounded-control border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60 sm:w-auto"
+        className="min-h-11 w-full rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift disabled:opacity-60 sm:w-auto"
       >
         {/* It was disabled with static text, so on a slow connection - which
             is the normal one here - the only feedback was a button that had
@@ -397,33 +400,34 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
   const health = sectionHealth(section);
 
   return (
-    <div className="mb-3 rounded-card border border-divider p-3">
+    <div className="border-t border-divider">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 text-left"
+        aria-expanded={open}
+        className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left hover:brightness-110"
       >
-        <span className="text-sm text-text">
+        <span className="text-text">
           {SUBJECT_LABEL[section.subject]} · pages{" "}
           {section.sourcePageStart}-{section.sourcePageEnd} · {section.questions.length} question
           {section.questions.length === 1 ? "" : "s"}
         </span>
         <span className="flex items-center gap-2">
           {health.length > 0 && (
-            <span className="rounded-chip border border-red/40 bg-red/10 px-2 py-0.5 text-note text-red">
+            <span className="rounded-chip bg-red/12 px-2 py-0.5 text-note text-red">
               {health.length} issue{health.length === 1 ? "" : "s"}
             </span>
           )}
-          <span aria-hidden className="text-text-3">{open ? "▾" : "▸"}</span>
+          <ChevronDownIcon aria-hidden="true" className={`shrink-0 text-text-2 ${open ? "rotate-180" : ""}`} />
         </span>
       </button>
 
       {open && (
-        <div className="mt-3 border-t border-divider pt-3">
+        <div className="mb-4 rounded-control bg-canvas p-3 sm:p-4">
           {health.length > 0 && (
             <ul className="mb-3 flex flex-col gap-0.5">
               {health.map((problem, i) => (
-                <li key={i} className="text-xs text-red">
+                <li key={i} className="text-sm text-red">
                   {problem}
                 </li>
               ))}
@@ -446,7 +450,7 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
             <button
               type="button"
               onClick={() => setAddingQuestion(true)}
-              className="mt-3 min-h-11 rounded-control border border-divider px-4 text-sm text-text-2 hover:text-text"
+              className="mt-3 min-h-11 rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
             >
               Add question
             </button>
@@ -454,7 +458,7 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
 
           {section.questions.length === 0 && !addingQuestion && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-text-3">No questions yet. Add one below, or delete this section.</p>
+              <p className="text-sm text-text-2">No questions yet. Add one below, or delete this section.</p>
               <ConfirmDelete
                 label="Delete section"
                 // The row above reads SUBJECT_LABEL; so must the sentence that
@@ -474,7 +478,7 @@ function SectionBlock({ section }: { section: AdminPastPaperSection }) {
                     }
                   })
                 }
-                className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+                className="min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:border-red hover:text-red"
               />
             </div>
           )}
@@ -511,16 +515,16 @@ function QuestionRow({
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 border-b border-divider py-2 text-sm last:border-b-0">
-      <span className="min-w-0 flex-1 truncate text-text-2">
-        <span className="mr-2 text-text-3">Q{question.position}</span>
+      <span className="min-w-0 flex-1 basis-full truncate text-text-2 sm:basis-0">
+        <span className="mr-2 text-text">Q{question.position}</span>
         <span dangerouslySetInnerHTML={{ __html: question.stemHtml.replace(/<[^>]+>/g, " ").slice(0, 90) }} />
       </span>
-      <span className="shrink-0 text-xs text-text-3">Ans: {question.correctAnswer}</span>
+      <span className="shrink-0 text-sm text-text-2">Ans: {question.correctAnswer}</span>
       <span className="flex min-w-0 flex-wrap justify-end gap-2">
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
+          className="min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:bg-lift"
         >
           Edit
         </button>
@@ -528,7 +532,12 @@ function QuestionRow({
             those are one gesture apart, and this one destroys a question
             outright. */}
         <ConfirmDelete
-          label="✕"
+          label={
+            <>
+              <TrashIcon className="h-5 w-5" />
+              <span className="sr-only">Delete question {question.position}</span>
+            </>
+          }
           confirm={`Delete question ${question.position}?`}
           disabled={pending}
           onConfirm={() =>
@@ -542,10 +551,10 @@ function QuestionRow({
               }
             })
           }
-          className="min-h-11 min-w-11 rounded-control border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-red disabled:opacity-50"
         />
       </span>
-      {error && <p className="w-full text-xs text-red">{error}</p>}
+      {error && <p className="w-full text-sm text-red">{error}</p>}
     </li>
   );
 }
@@ -598,7 +607,7 @@ function QuestionForm({
           }
         });
       }}
-      className="mt-2 flex flex-col gap-3 rounded-card border border-divider bg-canvas/40 p-3"
+      className="mt-2 flex flex-col gap-4"
     >
       <input type="hidden" name="sectionId" value={sectionId} />
       {question && <input type="hidden" name="id" value={question.id} />}
@@ -688,9 +697,9 @@ function QuestionForm({
                   type="button"
                   aria-label={`Remove choice ${i + 1}`}
                   onClick={() => setChoices((prev) => prev.filter((_, idx) => idx !== i))}
-                  className="min-h-11 min-w-11 shrink-0 rounded-control border border-divider text-xs text-text-3 hover:border-red hover:text-red"
+                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-red"
                 >
-                  ✕
+                  <CloseIcon aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -698,7 +707,7 @@ function QuestionForm({
           <button
             type="button"
             onClick={() => setChoices((prev) => [...prev, { label: "", html: "" }])}
-            className="mt-2 min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
+            className="mt-2 min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:bg-lift"
           >
             Add choice
           </button>
@@ -726,7 +735,7 @@ function QuestionForm({
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
+          className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
         >
           {pending ? "Saving…" : question ? "Save changes" : "Add question"}
         </button>

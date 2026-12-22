@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronRightIcon } from "@/components/app/icons";
 import { getAccountsSummary } from "@/lib/admin";
 import { countUnreadThreadsForStaff } from "@/lib/support";
 import { countCourseStudents } from "@/lib/course-students";
@@ -77,7 +78,7 @@ export default async function AdminOverviewPage() {
   const publishedCourses = courses.filter((c) => c.status === "published").length;
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <h1 className="font-heading text-2xl font-semibold text-text">Admin</h1>
       <p className="mt-1 text-text-2">
         See who has signed up, reply to students, and check what is broken.
@@ -86,20 +87,18 @@ export default async function AdminOverviewPage() {
       {admin && (
         <Link
           href="/app/admin/content"
-          className="mt-6 flex items-center justify-between gap-4 rounded-card border border-divider bg-surface p-5 transition-colors hover:border-blue"
+          className="mt-6 flex items-center justify-between gap-4 rounded-card bg-surface p-5 hover:bg-lift"
         >
           <span>
             <span className="block text-sm text-text-2">Landing page</span>
-            <span className="mt-0.5 block font-heading text-lg text-text">
+            <span className="mt-0.5 block font-heading text-lg font-semibold text-text">
               Teachers, results, courses and prices
             </span>
-            <span className="mt-0.5 block text-xs text-text-3">
+            <span className="mt-0.5 block text-sm text-text-2">
               Edit what visitors read before they sign up
             </span>
           </span>
-          <span aria-hidden className="shrink-0 text-text-3">
-            &rarr;
-          </span>
+          <ChevronRightIcon className="h-5 w-5 shrink-0 text-text-2" />
         </Link>
       )}
 
@@ -222,12 +221,12 @@ export default async function AdminOverviewPage() {
             owner he had one more tool than he has. Kept visible rather than
             deleted so the gap is a known gap, not a forgotten one. */}
         <div
-          className="animate-rise block rounded-card border border-divider bg-surface p-5 opacity-60"
+          className="animate-rise block rounded-card bg-surface p-5 opacity-60"
           style={{ animationDelay: "400ms" }}
         >
-          <p className="text-sm text-text-3">Vocabulary</p>
-          <p className="font-heading text-2xl text-text-3">—</p>
-          <p className="mt-0.5 text-xs text-text-3">Not built yet</p>
+          <p className="text-sm text-text-2">Vocabulary</p>
+          <p className="mt-1 font-heading text-2xl font-semibold text-text-2">—</p>
+          <p className="mt-0.5 text-sm text-text-2">Not built yet</p>
         </div>
       </div>
     </div>
@@ -307,14 +306,12 @@ function Card({
   return (
     <Link
       href={href}
-      className={`animate-rise block rounded-card border bg-surface p-5 transition-colors hover:border-blue ${
-        highlight ? "border-orange/50" : "border-divider"
-      }`}
+      className="animate-rise block rounded-card bg-surface p-5 hover:bg-lift"
       style={{ animationDelay: `${index * 40}ms` }}
     >
       <p className="text-sm text-text-2">{title}</p>
-      <p className={`font-heading text-2xl ${highlight ? "text-orange" : "text-text"}`}>{value}</p>
-      <p className="mt-0.5 text-xs text-text-3">{note}</p>
+      <p className={`mt-1 font-heading text-2xl font-semibold ${highlight ? "text-orange" : "text-text"}`}>{value}</p>
+      <p className="mt-0.5 text-sm text-text-2">{note}</p>
     </Link>
   );
 }

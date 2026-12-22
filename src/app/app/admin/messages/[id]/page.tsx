@@ -24,7 +24,7 @@ export default async function AdminThreadPage({ params }: { params: Promise<{ id
   if (!thread) notFound();
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 py-6 sm:py-8">
       <BackLink href="/app/admin/messages" label="All conversations" />
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">

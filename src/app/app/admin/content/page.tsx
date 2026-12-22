@@ -17,7 +17,7 @@ export default async function AdminContentPage() {
   const content = await loadSiteContentForAdmin();
 
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-4xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -29,13 +29,13 @@ export default async function AdminContentPage() {
         </div>
         <Link
           href="/"
-          className="flex min-h-11 shrink-0 items-center rounded-control border border-divider px-4 text-sm text-text-2 hover:border-blue hover:text-text"
+          className="flex min-h-11 shrink-0 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
         >
           View the page
         </Link>
       </div>
 
-      <p className="mt-4 rounded-card border border-divider bg-surface px-4 py-3 text-sm leading-6 text-text-2">
+      <p className="mt-4 rounded-card bg-surface px-4 py-3 text-sm leading-6 text-text-2">
         Never publish a student&apos;s name, score or story without their
         permission, and never print a number you cannot point at a source for.
         Everything here is public the moment you press Save.

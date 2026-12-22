@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon } from "@/components/app/icons";
+import { CloseIcon } from "@/components/practice/exam-icons";
 import { DailySocialPrompt } from "@/components/app/DailySocialPrompt";
 
 // Changes.pdf item 13: a one-time confirmation banner right after a
@@ -83,7 +84,7 @@ export function AuthToast({ variant }: { variant: "login" | "signup" | null }) {
           aria-label="Dismiss"
           className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-canvas/70 hover:text-canvas"
         >
-          ✕
+          <CloseIcon aria-hidden="true" className="h-5 w-5" />
         </button>
       </div>
     </div>

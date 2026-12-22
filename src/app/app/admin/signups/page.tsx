@@ -72,7 +72,7 @@ export default async function AdminLessonSignupsPage({
   const hasOlder = lastOnPage < total;
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
       <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Lesson sign-ups</h1>
       <p className="mt-1 text-text-2">
@@ -80,7 +80,7 @@ export default async function AdminLessonSignupsPage({
       </p>
 
       {signups.length === 0 ? (
-        <p className="mt-8 rounded-card border border-divider bg-surface p-5 text-text-2">
+        <p className="mt-8 rounded-card bg-surface p-5 text-text-2">
           {total === 0
             ? "Nobody has asked for a lesson yet. When somebody fills in the booking page, their name and phone number appear here - and the number on the Admin screen goes up."
             : "Nobody has asked for a lesson this far back. Go to the newest ones and work forwards."}
@@ -90,7 +90,7 @@ export default async function AdminLessonSignupsPage({
           {/* Deliberately a sentence and not "1-50 / 128". He needs to know
               that what he is looking at is not everybody, and a fraction does
               not say that to somebody who does not already know it does. */}
-          <p className="mt-3 text-sm text-text-3">
+          <p className="mt-3 text-sm text-text-2">
             Showing the {firstOnPage === lastOnPage ? "one" : `${firstOnPage} to ${lastOnPage}`} of{" "}
             {total} newest.
           </p>
@@ -101,23 +101,23 @@ export default async function AdminLessonSignupsPage({
                 ? (teacherNames.get(s.mentorSlug) ?? prettyMentorName(s.mentorSlug))
                 : null;
               return (
-                <div key={s.id} className="rounded-card border border-divider bg-surface p-4">
+                <div key={s.id} className="rounded-card bg-surface p-4">
                   <p className="font-heading text-lg break-words text-text">{s.fullName}</p>
                   <p className="mt-1 text-sm text-text-2">
                     {ENGLISH_LEVEL_LABELS[s.englishLevel]} English
                   </p>
-                  <p className="mt-0.5 text-xs text-text-3">
+                  <p className="mt-0.5 text-sm text-text-2">
                     {teacher ? `Asked for ${teacher}` : "Did not pick a teacher"} ·{" "}
                     {LANGUAGE_THEY_READ[s.locale]}
                   </p>
-                  <p className="mt-0.5 text-xs text-text-3">{formatTashkentDateTime(s.createdAt)}</p>
+                  <p className="mt-0.5 text-sm text-text-2">{formatTashkentDateTime(s.createdAt)}</p>
                   {/* THE TWO THINGS HE ACTUALLY DOES. Full width at 375px so
                       each is a comfortable target, side by side once there is
                       room. Both clear the 44px minimum on their own. */}
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                     <a
                       href={`tel:${s.phone}`}
-                      className="inline-flex min-h-11 items-center justify-center rounded-control border border-divider bg-canvas px-4 text-sm text-blue"
+                      className="inline-flex min-h-11 items-center justify-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
                     >
                       Call {readableNumber(s.phone)}
                     </a>
@@ -126,7 +126,7 @@ export default async function AdminLessonSignupsPage({
                         href={telegramLink(s.telegram)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center justify-center rounded-control border border-divider bg-canvas px-4 text-sm text-blue"
+                        className="inline-flex min-h-11 items-center justify-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
                       >
                         Telegram: @{s.telegram}
                       </a>
@@ -146,7 +146,7 @@ export default async function AdminLessonSignupsPage({
               {page > 1 ? (
                 <a
                   href={page === 2 ? "/app/admin/signups" : `/app/admin/signups?page=${page - 1}`}
-                  className="inline-flex min-h-11 items-center rounded-control border border-divider bg-surface px-4 text-sm text-blue"
+                  className="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
                 >
                   Newer
                 </a>
@@ -156,7 +156,7 @@ export default async function AdminLessonSignupsPage({
               {hasOlder && (
                 <a
                   href={`/app/admin/signups?page=${page + 1}`}
-                  className="inline-flex min-h-11 items-center rounded-control border border-divider bg-surface px-4 text-sm text-blue"
+                  className="inline-flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
                 >
                   Older
                 </a>

@@ -446,7 +446,7 @@ describe("the question-to-question transition", () => {
   });
 
   test("prefers-reduced-motion switches it off BY NAME, and outranks the ticks", () => {
-    // globals.css nulls .animate-ring, .animate-rise, .animate-pop,
+    // globals.css nulls .animate-rise, .animate-pop,
     // .animate-spin, .animate-mountain-fill, .animate-loader-appear,
     // .animate-fade-in, .animate-scale-in and .animate-slide-in-right by name.
     // An animation those rules cannot see is a bug, and a gate that loses on

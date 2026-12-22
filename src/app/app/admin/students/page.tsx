@@ -38,7 +38,7 @@ export default async function AdminCourseStudentsPage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
       <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Course students</h1>
       <p className="mt-1 max-w-prose text-text-2">
@@ -46,7 +46,7 @@ export default async function AdminCourseStudentsPage({
       </p>
 
       {!result.ready ? (
-        <p className="mt-6 rounded-card border border-orange/40 bg-orange/10 p-4 text-text-2">
+        <p className="mt-6 rounded-card bg-orange/10 p-4 text-text-2">
           The books are not switched on in the database yet, so there is nobody to add them for. One
           file has to be run in Supabase first:{" "}
           <span className="break-all text-text">
@@ -71,7 +71,7 @@ export default async function AdminCourseStudentsPage({
             />
             <button
               type="submit"
-              className="min-h-11 shrink-0 rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
+              className="min-h-11 shrink-0 rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
             >
               Search
             </button>
@@ -85,7 +85,7 @@ export default async function AdminCourseStudentsPage({
             )}
           </form>
 
-          <p className="mt-4 text-sm text-text-3">
+          <p className="mt-4 text-sm text-text-2">
             {result.total === 0
               ? query
                 ? "Nobody on the list has that in their email."
@@ -93,14 +93,14 @@ export default async function AdminCourseStudentsPage({
               : `${result.total.toLocaleString("en-US")} student${result.total === 1 ? "" : "s"}${query ? ` matching "${query}"` : ""}`}
           </p>
           {result.students.length > 0 && (
-            <ul className="mt-3 divide-y divide-divider rounded-card border border-divider bg-surface">
+            <ul className="mt-3 divide-y divide-divider rounded-card bg-surface">
               {result.students.map((student) => (
                 <CourseStudentRow key={student.key} student={student} />
               ))}
             </ul>
           )}
           {result.students.some((s) => s.openedAt === null) && (
-            <p className="mt-3 max-w-prose text-sm text-text-3">
+            <p className="mt-3 max-w-prose text-sm text-text-2">
               &ldquo;Not opened yet&rdquo; can mean the email is spelled wrong, or that the student
               signs in with another one. The locked book shows a student the email they are using.
             </p>
@@ -111,20 +111,20 @@ export default async function AdminCourseStudentsPage({
               {result.page > 1 ? (
                 <Link
                   href={pageHref(result.page - 1)}
-                  className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
+                  className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
                 >
                   Previous
                 </Link>
               ) : (
                 <span aria-hidden="true" />
               )}
-              <span className="text-sm text-text-3">
+              <span className="text-sm text-text-2">
                 Page {result.page} of {lastPage}
               </span>
               {result.page < lastPage ? (
                 <Link
                   href={pageHref(result.page + 1)}
-                  className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
+                  className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
                 >
                   Next
                 </Link>

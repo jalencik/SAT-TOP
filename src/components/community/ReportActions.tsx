@@ -66,7 +66,7 @@ export function ReportActions({
   }
 
   const buttonBase =
-    "flex min-h-11 items-center justify-center rounded-control border px-3 text-xs transition-colors disabled:opacity-50";
+    "flex min-h-11 items-center justify-center rounded-control border px-3 text-sm disabled:opacity-50";
 
   return (
     <div className="mt-3 border-t border-divider pt-3">
@@ -82,7 +82,7 @@ export function ReportActions({
               type="button"
               disabled={pending}
               onClick={() => run(() => setReportStatus(messageId, "reviewed"))}
-              className={`${buttonBase} border-divider text-text-2 hover:border-blue hover:text-text`}
+              className={`${buttonBase} border-input-border text-text hover:bg-lift`}
             >
               Mark reviewed
             </button>
@@ -90,7 +90,7 @@ export function ReportActions({
               type="button"
               disabled={pending}
               onClick={() => run(() => setReportStatus(messageId, "dismissed"))}
-              className={`${buttonBase} border-divider text-text-2 hover:border-blue hover:text-text`}
+              className={`${buttonBase} border-input-border text-text hover:bg-lift`}
             >
               Dismiss report
             </button>
@@ -100,7 +100,7 @@ export function ReportActions({
         {!deleted && (
           <ConfirmDelete
             disabled={pending}
-            className={`${buttonBase} border-red/50 text-red hover:border-red`}
+            className={`${buttonBase} border-red text-red hover:bg-red/12`}
             onConfirm={() => run(() => deleteReportedMessage(messageId))}
           />
         )}
@@ -113,16 +113,16 @@ export function ReportActions({
           <ConfirmBlock
             authorName={authorName}
             disabled={pending}
-            className={`${buttonBase} border-red/50 text-red hover:border-red`}
+            className={`${buttonBase} border-red text-red hover:bg-red/12`}
             onConfirm={(reason) => run(() => blockReportedAuthor(messageId, reason))}
           />
         )}
       </div>
 
-      {authorBlocked && <p className="mt-2 text-xs text-text-3">This student is already paused from posting.</p>}
-      {pending && <p className="mt-2 text-xs text-text-3">Working…</p>}
+      {authorBlocked && <p className="mt-2 text-sm text-text-2">This student is already paused from posting.</p>}
+      {pending && <p className="mt-2 text-sm text-text-2">Working…</p>}
       {error && (
-        <p role="alert" className="mt-2 text-xs text-red">
+        <p role="alert" className="mt-2 text-sm text-red">
           {error}
         </p>
       )}
@@ -168,14 +168,14 @@ function ConfirmDelete({
           setArmed(false);
           onConfirm();
         }}
-        className="min-h-11 rounded-control border border-red px-3 text-xs text-red disabled:opacity-50"
+        className="min-h-11 rounded-control border border-red px-3 text-sm text-red hover:bg-red/12 disabled:opacity-50"
       >
         Delete
       </button>
       <button
         type="button"
         onClick={() => setArmed(false)}
-        className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
+        className="min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:bg-lift"
       >
         Keep
       </button>
@@ -221,7 +221,7 @@ function ConfirmBlock({
           autoFocus
           onChange={(e) => setReason(e.target.value)}
           placeholder="Reason (optional)"
-          className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3"
+          className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
         />
       </label>
       <button
@@ -231,7 +231,7 @@ function ConfirmBlock({
           setArmed(false);
           onConfirm(reason);
         }}
-        className="min-h-11 rounded-control border border-red px-3 text-xs text-red disabled:opacity-50"
+        className="min-h-11 rounded-control border border-red px-3 text-sm text-red hover:bg-red/12 disabled:opacity-50"
       >
         Pause {authorName}
       </button>
@@ -241,7 +241,7 @@ function ConfirmBlock({
           setArmed(false);
           setReason("");
         }}
-        className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
+        className="min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:bg-lift"
       >
         Keep
       </button>

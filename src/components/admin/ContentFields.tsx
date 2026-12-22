@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ChevronDownIcon, ChevronUpIcon } from "@/components/practice/exam-icons";
 
 // Form primitives for the landing-page content editor. Built for someone who
 // cannot read code: every control is labelled in plain words, lists of short
@@ -8,7 +9,7 @@ import { useState, type ReactNode } from "react";
 // that can be half-added, and nothing is destructive without a second click.
 
 const INPUT =
-  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-sm text-text placeholder:text-text-3";
+  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-text placeholder:text-text-3";
 
 export function Field({
   label,
@@ -21,8 +22,8 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="block text-xs font-medium text-text-2">{label}</span>
-      {hint && <span className="mt-0.5 block text-xs text-text-3">{hint}</span>}
+      <span className="block text-sm font-medium text-text-2">{label}</span>
+      {hint && <span className="mt-0.5 block text-sm text-text-2">{hint}</span>}
       <span className="mt-1.5 block">{children}</span>
     </label>
   );
@@ -180,32 +181,32 @@ export function EntryCard({
   const label = title || `${noun} ${index + 1}`;
 
   return (
-    <div className="rounded-card border border-divider bg-canvas p-4">
+    <div className="rounded-card bg-canvas p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 flex-1 truncate text-sm font-medium text-text">{label}</p>
+        <p className="min-w-0 flex-1 truncate font-medium text-text">{label}</p>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => onMove(-1)}
             disabled={index === 0}
             aria-label="Move up"
-            className="flex h-11 w-11 items-center justify-center rounded-control text-text-3 hover:text-text disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text disabled:opacity-30"
           >
-            &uarr;
+            <ChevronUpIcon aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => onMove(1)}
             disabled={index === total - 1}
             aria-label="Move down"
-            className="flex h-11 w-11 items-center justify-center rounded-control text-text-3 hover:text-text disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text disabled:opacity-30"
           >
-            &darr;
+            <ChevronDownIcon aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => setArmed(true)}
-            className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+            className="min-h-11 rounded-control border border-input-border px-3 text-sm text-text hover:border-red hover:text-red"
           >
             Remove
           </button>
@@ -217,8 +218,8 @@ export function EntryCard({
           taking a card off this screen is not the same as taking it off the
           site. At 375px the two answers sit side by side, half the card each. */}
       {armed && (
-        <div className="mt-3 rounded-card border border-red/50 bg-red/10 p-3">
-          <p className="text-xs text-text">
+        <div className="mt-3 rounded-control bg-red/12 px-4 py-3">
+          <p className="text-sm text-text">
             Remove {label}? They stay on the site until you press Save.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -228,14 +229,14 @@ export function EntryCard({
                 setArmed(false);
                 onRemove();
               }}
-              className="min-h-11 flex-1 rounded-control border border-red px-4 text-xs text-red hover:brightness-125 sm:flex-none"
+              className="min-h-11 flex-1 rounded-control border border-red px-4 text-sm text-red hover:bg-red/12 sm:flex-none"
             >
               Yes, remove
             </button>
             <button
               type="button"
               onClick={() => setArmed(false)}
-              className="min-h-11 flex-1 rounded-control border border-divider px-4 text-xs text-text-2 hover:text-text sm:flex-none"
+              className="min-h-11 flex-1 rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift sm:flex-none"
             >
               Keep
             </button>
@@ -289,29 +290,29 @@ export function SectionShell({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-card border border-divider bg-surface p-4 sm:p-5">
+    <section className="rounded-card bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-heading text-lg text-text">{title}</h2>
+          <h2 className="font-heading text-lg font-semibold text-text">{title}</h2>
           <p className="mt-1 max-w-lg text-sm text-text-2">{description}</p>
         </div>
         {/* Full width on a phone so the sentence has room to wrap and Save is a
             full-width target; back beside the heading from sm up. */}
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
           {saveBlocked ? (
-            <span className="basis-full text-xs text-red sm:max-w-xs sm:basis-auto sm:text-right">
+            <span className="basis-full text-sm text-red sm:max-w-xs sm:basis-auto sm:text-right">
               {saveBlocked}
             </span>
           ) : status ? (
             <span
-              className={`basis-full text-xs sm:basis-auto sm:text-right ${
+              className={`basis-full text-sm sm:basis-auto sm:text-right ${
                 status.startsWith("Saved") ? "text-green" : "text-red"
               }`}
             >
               {status}
             </span>
           ) : unsaved ? (
-            <span className="basis-full text-xs text-text-3 sm:basis-auto sm:text-right">
+            <span className="basis-full text-sm text-text-2 sm:basis-auto sm:text-right">
               Not saved yet — the site still shows the old version.
             </span>
           ) : null}

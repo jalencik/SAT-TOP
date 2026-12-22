@@ -3,6 +3,7 @@
 import type { ComponentType, SVGProps } from "react";
 import { useDialog } from "@/components/app/useDialog";
 import { InstagramIcon, TelegramIcon } from "@/components/app/icons";
+import { CloseIcon } from "@/components/practice/exam-icons";
 
 export type SocialPlatform = "instagram" | "telegram";
 
@@ -64,7 +65,7 @@ export function SocialNudgeModal({
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-card border border-divider bg-surface p-6"
+        className="w-full max-w-sm rounded-card bg-surface p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -77,10 +78,10 @@ export function SocialNudgeModal({
           </div>
           <button
             onClick={onClose}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-2 hover:text-text"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
             aria-label="Close"
           >
-            ✕
+            <CloseIcon aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 

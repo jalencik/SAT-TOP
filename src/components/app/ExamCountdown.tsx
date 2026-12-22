@@ -67,7 +67,7 @@ export function ExamCountdown({ examDate, options }: { examDate: string | null; 
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="flex min-h-11 items-center rounded-control px-3 text-sm text-text-2 transition-colors hover:text-text"
+                className="flex min-h-11 items-center rounded-control px-3 text-sm text-text-2 hover:bg-lift hover:text-text"
               >
                 Cancel
               </button>
@@ -101,7 +101,7 @@ export function ExamCountdown({ examDate, options }: { examDate: string | null; 
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="flex min-h-11 shrink-0 items-center rounded-control border border-input-border px-3.5 text-sm text-text-2 transition-colors hover:border-input-border hover:text-text"
+          className="flex min-h-11 shrink-0 items-center rounded-control border border-input-border px-3.5 text-sm text-text-2 hover:bg-lift hover:text-text"
         >
           Change
         </button>

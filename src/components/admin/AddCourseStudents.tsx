@@ -34,7 +34,7 @@ export function AddCourseStudents() {
         event.preventDefault();
         add();
       }}
-      className="mt-6 rounded-card border border-divider bg-surface p-4"
+      className="mt-6 rounded-card bg-surface p-4"
     >
       <label htmlFor="course-student-emails" className="block font-medium text-text">
         Add students

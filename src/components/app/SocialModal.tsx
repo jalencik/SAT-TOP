@@ -2,6 +2,7 @@
 
 import { useDialog } from "@/components/app/useDialog";
 import { InstagramIcon, TelegramIcon } from "@/components/app/icons";
+import { CloseIcon } from "@/components/practice/exam-icons";
 
 const SOCIAL_LINKS = [
   // DELIBERATE, and not a mistake to "fix" again. The in-app Follow us points
@@ -32,7 +33,7 @@ export function SocialModal({ open, onClose }: { open: boolean; onClose: () => v
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="animate-scale-in w-full max-w-sm rounded-card border border-divider bg-surface p-6"
+        className="animate-scale-in w-full max-w-sm rounded-card bg-surface p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="social-modal-title" className="font-heading text-lg text-text">
@@ -40,10 +41,10 @@ export function SocialModal({ open, onClose }: { open: boolean; onClose: () => v
           </h2>
           <button
             onClick={onClose}
-            className="min-h-11 min-w-11 text-text-2 transition-colors hover:text-text"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
             aria-label="Close"
           >
-            ✕
+            <CloseIcon aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 

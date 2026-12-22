@@ -10,8 +10,8 @@ import { setTargetScore } from "@/lib/profile";
 // the same read/save logic, just given its own box so it reads as its own
 // goal rather than a footnote under the countdown. Matches the visual
 // language of the other standalone dashboard cards (StreakCard,
-// ExamCountdown, the Accuracy tile): rounded-card border, bg-surface,
-// p-5, a big font-heading number for the "set" state.
+// ExamCountdown, the Accuracy tile): rounded-card, bg-surface, p-5, a big
+// font-heading number for the "set" state.
 export function TargetScoreCard({ targetScore }: { targetScore: number | null }) {
   const [editing, setEditing] = useState(targetScore === null);
   const [value, setValue] = useState(targetScore?.toString() ?? "");
@@ -110,7 +110,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
           <button
             type="submit"
             disabled={saving}
-            className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+            className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
           >
             {saving ? "Saving…" : "Save"}
           </button>
@@ -122,7 +122,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
                 setError(null);
                 setEditing(false);
               }}
-              className="flex min-h-11 items-center rounded-control px-3 text-sm text-text-2 transition-colors hover:text-text"
+              className="flex min-h-11 items-center rounded-control px-3 text-sm text-text-2 hover:bg-lift hover:text-text"
             >
               Cancel
             </button>
@@ -134,7 +134,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
           <p
             id="target-score-help"
             role={error ? "alert" : undefined}
-            className={`w-full text-xs ${error ? "text-red" : "text-text-3"}`}
+            className={`w-full text-sm ${error ? "text-red" : "text-text-2"}`}
           >
             {error ?? "Any score from 400 to 1600."}
           </p>
@@ -154,13 +154,13 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
                 setJustSaved(false);
                 setEditing(true);
               }}
-              className="flex min-h-11 shrink-0 items-center rounded-control border border-input-border px-3.5 text-sm text-text-2 transition-colors hover:border-input-border hover:text-text"
+              className="flex min-h-11 shrink-0 items-center rounded-control border border-input-border px-3.5 text-sm text-text-2 hover:bg-lift hover:text-text"
             >
               Change
             </button>
           </div>
           <div aria-live="polite">
-            {justSaved && <p className="mt-2 text-xs text-green">Saved.</p>}
+            {justSaved && <p className="mt-2 text-sm text-green">Saved.</p>}
           </div>
         </>
       )}

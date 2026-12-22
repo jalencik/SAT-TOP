@@ -272,7 +272,7 @@ describe("the vocabulary tab strip answers within a frame", () => {
   });
 
   test("the pending cue is static, so prefers-reduced-motion covers it", () => {
-    // globals.css nulls .animate-ring, .animate-rise, .animate-pop,
+    // globals.css nulls .animate-rise, .animate-pop,
     // .animate-spin, .animate-mountain-fill, .animate-loader-appear,
     // .animate-fade-in, .animate-scale-in and .animate-slide-in-right BY NAME.
     // An animation this file invents would be covered by none of them.

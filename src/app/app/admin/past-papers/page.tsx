@@ -22,7 +22,7 @@ export default async function AdminPastPapersPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
       <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Past papers</h1>
       <p className="mt-1 text-text-2">
@@ -34,7 +34,7 @@ export default async function AdminPastPapersPage() {
           cannot run a script and cannot read code, so all it told him was
           that this screen was not for him - on the one screen that is. It now
           says what the screen does, in his terms, and names nothing. */}
-      <p className="mt-1 text-xs text-text-3">
+      <p className="mt-1 text-sm text-text-2">
         Everything you add here shows up for students straight away. Papers that were loaded in
         bulk are in this same list, so you can fix or finish them here too.
       </p>

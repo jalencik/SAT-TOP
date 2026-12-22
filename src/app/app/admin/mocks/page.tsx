@@ -19,7 +19,7 @@ export default async function AdminMocksPage() {
   const [mocks, headroom] = await Promise.all([listMocksAdmin(), getMockBuildHeadroom()]);
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
       <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Mocks</h1>
       <p className="mt-1 text-text-2">
@@ -33,7 +33,7 @@ export default async function AdminMocksPage() {
           never be used in another mock, so how many are left is a real limit -
           and finding it out from a refusal, after naming a mock, is a worse way
           to learn it. */}
-      <p className="mt-1 text-sm text-text-3">
+      <p className="mt-1 text-sm text-text-2">
         {headroom.mocksRemaining > 0
           ? `There are enough unused questions left for ${headroom.mocksRemaining} more mock${
               headroom.mocksRemaining === 1 ? "" : "s"

@@ -31,7 +31,7 @@ const CARDS = 4;
 
 export default function AdminLoading() {
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8" aria-busy="true">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8" aria-busy="true">
       <p role="status" className="sr-only">
         Loading admin
       </p>
@@ -40,7 +40,7 @@ export default function AdminLoading() {
         <span className="mt-2 block h-4 w-72 max-w-full rounded-chip bg-surface" />
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {Array.from({ length: CARDS }, (_, i) => (
-            <div key={i} className="rounded-card border border-divider bg-surface p-5">
+            <div key={i} className="rounded-card bg-surface p-5">
               <span className="block h-3 w-24 rounded-chip bg-divider" />
               <span className="mt-3 block h-6 w-16 rounded-chip bg-divider" />
               <span className="mt-2 block h-3 w-32 rounded-chip bg-divider" />

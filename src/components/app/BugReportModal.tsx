@@ -3,6 +3,7 @@
 import { useRef, useState, type DragEvent } from "react";
 import { createBugReportAttachmentUpload, submitBugReport } from "@/lib/bug-reports";
 import { useDialog } from "@/components/app/useDialog";
+import { CloseIcon } from "@/components/practice/exam-icons";
 
 const URGENCY_OPTIONS = [
   { value: "urgent", label: "Urgent" },
@@ -158,7 +159,7 @@ export function BugReportModal({
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-card border border-divider bg-surface p-6"
+        className="w-full max-w-md rounded-card bg-surface p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="bug-report-title" className="font-heading text-lg text-text">
@@ -166,10 +167,10 @@ export function BugReportModal({
           </h2>
           <button
             onClick={resetAndClose}
-            className="min-h-11 min-w-11 text-text-2 hover:text-text"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
             aria-label="Close"
           >
-            ✕
+            <CloseIcon aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 

@@ -127,23 +127,11 @@ export function WordCard({ word }: { word: VocabularyWord }) {
 
   return (
     <li className="rounded-card bg-surface p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="font-heading font-semibold break-words text-text">{word.word}</p>
-          {needsDefinition ? (
-            <p className="mt-1 text-text-2 italic">
-              No meaning yet — add one so you can practice it.
-            </p>
-          ) : (
-            // break-words on both: the student typed these, and one long
-            // unbroken token would otherwise stretch the card past 375px.
-            <p className="mt-1 break-words text-text">{word.definition}</p>
-          )}
-          {word.example && (
-            <p className="mt-1 break-words text-text-2 italic">&ldquo;{word.example}&rdquo;</p>
-          )}
-        </div>
-        <div className="flex shrink-0 gap-1">
+      {/* The word and its buttons share this row and the meaning has the whole
+          width under it: beside the buttons, a phone left it half a line. */}
+      <div className="-mt-2 flex items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 font-heading font-semibold break-words text-text">{word.word}</p>
+        <div className="-mr-2 flex shrink-0 gap-1">
           <button
             type="button"
             onClick={() => setEditing(true)}
@@ -161,11 +149,19 @@ export function WordCard({ word }: { word: VocabularyWord }) {
           </button>
         </div>
       </div>
+      {needsDefinition ? (
+        <p className="text-text-2 italic">No meaning yet — add one so you can practice it.</p>
+      ) : (
+        // break-words on both: the student typed these, and one long unbroken
+        // token would otherwise stretch the card past 375px.
+        <p className="break-words text-text">{word.definition}</p>
+      )}
+      {word.example && <p className="mt-1 break-words text-text-2 italic">&ldquo;{word.example}&rdquo;</p>}
 
       {confirmingDelete && (
         // Deleting is permanent and takes the practice history with it, so it
         // asks first rather than vanishing the word on a mis-tap.
-        <div className="mt-3 rounded-control border border-red/40 bg-red/10 p-3">
+        <div className="mt-3 rounded-control bg-red/12 px-4 py-3">
           <p className="text-text">Delete &ldquo;{word.word}&rdquo; for good?</p>
           <div className="mt-2 flex gap-2">
             <button

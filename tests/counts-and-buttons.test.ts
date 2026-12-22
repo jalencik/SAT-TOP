@@ -273,6 +273,8 @@ describe("Admin home counts its tiles instead of loading what is behind them", (
           throw new Error("not found");
         },
       },
+      // A picture, with no words of its own.
+      "@/components/app/icons": { ChevronRightIcon: () => null },
       "@/lib/roles": roles,
       "@/lib/profile": { syncCurrentProfile: async () => ({ role }) },
       "@/lib/admin": {

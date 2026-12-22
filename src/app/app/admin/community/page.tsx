@@ -32,7 +32,7 @@ export default async function AdminCommunityPage() {
   const openCount = reported.filter((r) => r.status === "open").length;
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app/admin" label="Admin" />
 
       <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Community</h1>
@@ -40,19 +40,19 @@ export default async function AdminCommunityPage() {
 
       <section aria-labelledby="reported-heading" className="mt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="reported-heading" className="font-heading text-lg text-text">
+          <h2 id="reported-heading" className="font-heading text-lg font-semibold text-text">
             Reported messages
           </h2>
           {/* The honest number, not the number of reports: three students
               reporting one slur is one thing to look at. Same count as the
               badge in the sidebar (countOpenCommunityReports). */}
-          <p className={`text-sm ${openCount > 0 ? "text-orange" : "text-text-3"}`}>
+          <p className={`text-sm ${openCount > 0 ? "text-orange" : "text-text-2"}`}>
             {openCount} waiting
           </p>
         </div>
 
         {reported.length === 0 ? (
-          <p className="mt-6 rounded-card border border-divider bg-surface p-4 text-center text-text-2">
+          <p className="mt-6 rounded-card bg-surface p-4 text-center text-text-2">
             Nothing has been reported.
           </p>
         ) : (
@@ -69,7 +69,7 @@ export default async function AdminCommunityPage() {
       </section>
 
       <section aria-labelledby="blocked-heading" className="mt-10">
-        <h2 id="blocked-heading" className="font-heading text-lg text-text">
+        <h2 id="blocked-heading" className="font-heading text-lg font-semibold text-text">
           Paused from posting
         </h2>
         <p className="mt-1 text-sm text-text-2">
@@ -77,7 +77,7 @@ export default async function AdminCommunityPage() {
         </p>
 
         {blocked.length === 0 ? (
-          <p className="mt-6 rounded-card border border-divider bg-surface p-4 text-center text-text-2">
+          <p className="mt-6 rounded-card bg-surface p-4 text-center text-text-2">
             Nobody is currently blocked.
           </p>
         ) : (
@@ -85,12 +85,12 @@ export default async function AdminCommunityPage() {
             {blocked.map((b) => (
               <li
                 key={b.userId}
-                className="flex flex-col gap-3 rounded-card border border-divider bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-card bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <p className="text-sm font-medium text-text">{b.name}</p>
-                  <p className="text-xs text-text-3">{b.email}</p>
-                  <p className="mt-1 text-xs text-text-3">
+                  <p className="text-sm text-text-2">{b.email}</p>
+                  <p className="mt-1 text-sm text-text-2">
                     Blocked {formatWhen(b.blockedAt)} by {b.blockedByLabel}
                   </p>
                   {b.reason && <p className="mt-1 text-sm text-text-2">Reason: {b.reason}</p>}
@@ -111,7 +111,7 @@ function ReportCard({ report }: { report: ReportedMessage }) {
   const isOpen = report.status === "open";
 
   return (
-    <li className={`rounded-card border bg-surface p-4 ${isOpen ? "border-orange/50" : "border-divider"}`}>
+    <li className="rounded-card bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span
           className={`rounded-chip border px-1.5 py-0.5 text-note ${
@@ -119,21 +119,21 @@ function ReportCard({ report }: { report: ReportedMessage }) {
               ? "border-orange/50 text-orange"
               : report.status === "action_taken"
                 ? "border-green/40 text-green"
-                : "border-divider text-text-3"
+                : "border-input-border text-text-2"
           }`}
         >
           {REPORT_STATUS_LABELS[report.status]}
         </span>
-        <span className="text-xs text-text-3">
+        <span className="text-sm text-text-2">
           {report.reporterCount} {report.reporterCount === 1 ? "reporter" : "reporters"}
         </span>
-        <span aria-hidden className="text-xs text-text-3">
+        <span aria-hidden className="text-sm text-text-2">
           ·
         </span>
-        <span className="text-xs text-text-3">last report {formatWhen(report.lastReportAt)}</span>
+        <span className="text-sm text-text-2">last report {formatWhen(report.lastReportAt)}</span>
       </div>
 
-      <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-text-3">
+      <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm text-text-2">
         <span className="font-medium text-text-2">{report.authorName}</span>
         {report.authorRoleLabel && (
           <span className="rounded-chip border border-blue/40 px-1 text-note text-blue">
@@ -149,18 +149,18 @@ function ReportCard({ report }: { report: ReportedMessage }) {
           Once the message is deleted the body is gone from the database
           entirely (deleteMessage nulls it), so this card stops showing the
           words - deleting means the words are gone, on this screen too. */}
-      <p className="mt-2 rounded-card border border-divider bg-canvas p-3 text-sm break-words whitespace-pre-wrap text-text">
-        {report.deleted ? <span className="text-text-3 italic">Message deleted</span> : report.body}
+      <p className="mt-2 rounded-control bg-canvas p-3 break-words whitespace-pre-wrap text-text">
+        {report.deleted ? <span className="text-text-2 italic">Message deleted</span> : report.body}
       </p>
 
       <ul className="mt-2 flex flex-wrap gap-1.5">
         {report.categories.map((c) => (
           <li
             key={c.category}
-            className="rounded-chip border border-divider px-1.5 py-0.5 text-note text-text-2"
+            className="rounded-chip border border-input-border px-1.5 py-0.5 text-note text-text-2"
           >
             {c.label}
-            {c.count > 1 && <span className="text-text-3"> ×{c.count}</span>}
+            {c.count > 1 && <span> ×{c.count}</span>}
           </li>
         ))}
       </ul>

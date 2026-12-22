@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { startThread } from "@/lib/support";
 import { SUPPORT_TOPICS } from "@/lib/support-topics";
 import { useDialog } from "@/components/app/useDialog";
+import { CloseIcon } from "@/components/practice/exam-icons";
 
 // The conversation now lives on the site rather than handing off to Telegram,
 // so the history stays attached to the student's account and an admin can
@@ -65,10 +66,10 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
           </h2>
           <button
             onClick={onClose}
-            className="min-h-11 min-w-11 text-text-2 transition-colors hover:text-text"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
             aria-label="Close"
           >
-            ✕
+            <CloseIcon aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 
