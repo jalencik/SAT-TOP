@@ -57,6 +57,13 @@ export async function getBook(id: string): Promise<Book | null> {
   return (await listBooks()).find((book) => book.id === id) ?? null;
 }
 
+/** How many questions of each book this student has answered. A book not in it is untouched. */
+export async function getBooksDone(userId: string): Promise<Map<string, number>> {
+  const { data, error } = await createServerSupabaseClient().rpc("books_done", { p_user_id: userId });
+  if (error) throw error;
+  return new Map((data as { book_id: string; done: number }[]).map((row) => [row.book_id, row.done]));
+}
+
 // The student's own row on the list, or null when they are not on it.
 //
 // The email being compared is the one they SIGNED IN with: profiles.email is

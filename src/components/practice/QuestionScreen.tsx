@@ -18,6 +18,7 @@ import {
 } from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import type { DrawnSolution } from "@/lib/book-text";
 import { recordCheckpoint } from "@/lib/performance";
 import { ExamTopBar } from "@/components/practice/ExamTopBar";
 import { ExamProgressDashes } from "@/components/practice/ExamProgressDashes";
@@ -246,16 +247,17 @@ export type PracticeSessionMeta = {
 };
 
 // A sitting out of one of SAT TOP's own books (src/app/app/materials). Like Saved
-// and Mistakes it is a fixed list of bank questions with no session row behind
-// it; this is what only a book has.
+// and Mistakes it is a fixed list of questions with no session row behind it;
+// this is what only a book has.
 export type BookRun = {
   // What the header says instead of "Practice — Reading & Writing".
   label: string;
-  // The number the book prints on this sitting's first question. A teacher
-  // says "number 27" in class, so 27 is what the screen has to say as well.
-  firstNumber: number;
-  // The book's Uzbek solutions, by question id.
-  solutions: Record<string, string[]>;
+  // The number the book prints on each question of this sitting. A teacher says
+  // "number 27" in class, so 27 is what the screen has to say as well. The math
+  // books leave some numbers out, so they do not always follow one another.
+  numbers: number[];
+  // The book's Uzbek solutions to the bank questions in it, by question id.
+  solutions: Record<string, DrawnSolution>;
   next: { href: string; note: string } | null;
 };
 
@@ -321,10 +323,10 @@ export function QuestionScreen({
   session?: PracticeSessionMeta;
   book?: BookRun;
 }) {
-  // What a question is CALLED starts here: 1, or the book's own number. How far
-  // through the sitting it is stays 1 of 25 in a book too - "36 of 60" read as
-  // if the chapter had sixty questions.
-  const firstNumber = book?.firstNumber ?? 1;
+  // What a question is CALLED: its place in the sitting, or the book's own
+  // number. How far through the sitting it is stays 1 of 25 in a book too -
+  // "36 of 60" read as if the chapter had sixty questions.
+  const numberOf = (at: number) => book?.numbers[at] ?? at + 1;
 
   // THE FIRST RENDER IS THE QUESTION, NOT "LOADING…".
   //
@@ -2396,7 +2398,7 @@ export function QuestionScreen({
           accessible name for the focus move above, so a student who presses
           Next hears "Question 4 of 25" instead of silence. */}
       <h1 className="sr-only">
-        Question {firstNumber + index}
+        Question {numberOf(index)}
         {book ? `, ${index + 1} of ${questionIds.length} in this set` : ` of ${questionIds.length}`}
       </h1>
       <ExamTopBar
@@ -2497,7 +2499,7 @@ export function QuestionScreen({
               communityStats={communityStats}
               headerBar={
                 <QuestionHeaderBar
-                  questionNumber={firstNumber + index}
+                  questionNumber={numberOf(index)}
                   marked={bookmarked}
                   onToggleMark={() => void toggleBookmark()}
                   eliminateVisible={eliminateVisible}
@@ -2512,7 +2514,10 @@ export function QuestionScreen({
               // Phase 10, practice only. ExamScreen passes neither of these two, so
               // the exam keeps the plain renderer and the fixed 50/50 split.
               splitResizable
-              renderHtml={({ html, block, className }) => (
+              sprHint={question.own?.hint}
+              // Highlights and notes are kept by bank question, so a question
+              // that stands only in a book is drawn without them.
+              renderHtml={question.own ? undefined : ({ html, block, className }) => (
                 <AnnotatableHtml
                   // New question, new offset space - remount rather than repaint.
                   key={`${question.id}-${block}`}
@@ -2529,7 +2534,7 @@ export function QuestionScreen({
               // and from the stem together - a student looking for what they
               // wrote does not care which half of the screen it came from.
               notesPanel={
-                <NotesPanel
+                question.own ? null : <NotesPanel
                   annotations={annotations}
                   focusId={noteFocus?.id ?? null}
                   focusKey={noteFocus?.nonce ?? 0}
@@ -2602,7 +2607,9 @@ export function QuestionScreen({
                         skill={question.skill}
                         difficulty={question.difficulty}
                       />
-                      <p className="mt-1.5 text-[11px] text-text-3">Question ID {question.id}</p>
+                      <p className="mt-1.5 text-[11px] text-text-3">
+                        {question.own?.place ?? `Question ID ${question.id}`}
+                      </p>
                     </div>
                     {/* Deliberately does NOT advance or submit when it hits zero.
                         Running out of time reports that and nothing more:
@@ -2645,7 +2652,7 @@ export function QuestionScreen({
                   ) : (
                     <>
                       <span className="min-w-0 flex-1">
-                        Question {firstNumber + saveFailure.number - 1}: that answer did not save.
+                        Question {numberOf(saveFailure.number - 1)}: that answer did not save.
                       </span>
                       {/* A one-tap way to act on it. Without this the banner is
                           a nag: it stays on every question for the rest of the
@@ -2658,7 +2665,7 @@ export function QuestionScreen({
                         onClick={() => goTo(saveFailure.number - 1)}
                         className="min-h-11 shrink-0 rounded-[2px] border border-red px-3 text-xs text-red"
                       >
-                        Go to question {firstNumber + saveFailure.number - 1}
+                        Go to question {numberOf(saveFailure.number - 1)}
                       </button>
                     </>
                   )}
@@ -2767,12 +2774,7 @@ export function QuestionScreen({
             <ExplanationPanel
               key={question.id}
               question={question}
-              solution={
-                book?.solutions[question.id] && {
-                  number: firstNumber + index,
-                  steps: book.solutions[question.id],
-                }
-              }
+              solution={question.own?.solution ?? book?.solutions[question.id]}
               selectedChoice={pendingChoice}
               expanded={explanationExpanded}
               onClose={() => setExplanationExpanded(false)}
@@ -2880,7 +2882,7 @@ export function QuestionScreen({
               // "Loading question N" status in it could go unspoken.
               <div className="mx-auto w-full max-w-2xl px-6 py-6">
                 <p role="status" className="sr-only">
-                  Loading question {firstNumber + index}
+                  Loading question {numberOf(index)}
                 </p>
                 <div aria-hidden="true">
                   <div className="flex flex-col gap-2">
@@ -2921,7 +2923,7 @@ export function QuestionScreen({
       {navOpen && (
         <QuestionNavigator
           total={questionIds.length}
-          firstNumber={firstNumber}
+          numbers={book?.numbers}
           currentIndex={index}
           markedIndexes={markedIndexes}
           answeredIndexes={answeredIndexes}

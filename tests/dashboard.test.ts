@@ -62,7 +62,11 @@ const dashboard = stripComments(read("src/lib/dashboard.ts"));
 // about SQL living in a file named after a TypeScript module is confusing
 // exactly once; a rule quietly deleted because its file moved is confusing for
 // ever.
-const COUNTING_MIGRATION = "20260910190000_the_database_does_the_counting.sql";
+//
+// Written a second time on 2026-12-22, with the answers to the books' own
+// questions beside the bank's. The database runs the last one, so that is the
+// one read here.
+const COUNTING_MIGRATION = "20261222220000_the_math_books.sql";
 const counting = stripSql(read(`supabase/migrations/${COUNTING_MIGRATION}`));
 
 function sqlFunction(name: string): string {
@@ -534,7 +538,7 @@ describe("past papers count as practising", () => {
 // catastrophically wrong. While the home screen was JavaScript, each of these
 // reads was a separate `.eq("user_id", userId)` sitting next to the function
 // that made it, and the three tests above each carried their own copy of the
-// rule. They are one statement over four tables now, so the rule is one thing
+// rule. They are one statement over five tables now, so the rule is one thing
 // and belongs in one place.
 //
 // tests/scale-under-load.test.ts pins the grants and counts the filters. This
@@ -543,7 +547,7 @@ describe("past papers count as practising", () => {
 describe("no read in the home-screen fold can reach another student's rows", () => {
   // THE SUBTLE ONE.
   //
-  // Of the four tables dashboard_stats touches, three carry user_id and are
+  // Of the five tables dashboard_stats touches, four carry user_id and are
   // filtered in their own WHERE. mock_session_modules carries NO user_id: a
   // module row knows only which session it belongs to. So it is the one read
   // in the whole fold that cannot be checked by reading its own WHERE clause,
@@ -566,14 +570,26 @@ describe("no read in the home-screen fold can reach another student's rows", () 
   });
 
   test("the answer history itself is filtered by the signed-in student", () => {
-    // The first and largest of the four reads, and the one every count above
-    // is derived from.
+    // The first and largest of the reads, and the one every count above is
+    // derived from. It is two tables now: the bank's answers and the books'.
     const mine = statsFn.slice(statsFn.indexOf("mine as ("), statsFn.indexOf("answered as ("));
     assert.match(mine, /from public\.question_attempts a/);
     assert.match(mine, /where a\.user_id = p_user_id/);
     // The bank it joins is shared content and deliberately unfiltered, so the
     // only unfiltered read in this body is public.questions.
     assert.match(mine, /join public\.questions q on q\.id = a\.question_id/);
+    assert.match(mine, /from public\.book_attempts b\s+join public\.book_own_questions o on o\.id = b\.question_id\s+where b\.user_id = p_user_id/);
+    assert.equal(countOf(statsFn, "public.book_attempts"), 1, "the books' answers are read somewhere without the filter");
+  });
+
+  test("a book's own question is work done, and never one of the bank's", () => {
+    // "312 of 1,697 done" is about the question bank. A question that is not in
+    // it has to count for the streak and for "answered", and not for that.
+    assert.match(scalarExpr("math_solved"), /where section = 'math' and in_bank\)/);
+    assert.match(scalarExpr("rw_solved"), /where section = 'rw' and in_bank\)/);
+    for (const name of ["total_answered", "total_correct", "saved_count", "mistake_count"]) {
+      assert.doesNotMatch(scalarExpr(name), /in_bank/, `${name} leaves the books out`);
+    }
   });
 
   test("and the id it filters on is never the caller's to choose", () => {

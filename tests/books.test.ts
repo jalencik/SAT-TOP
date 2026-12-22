@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { emailKey, parseEmails } from "../src/lib/course-email";
-import { problemsIn, type BookFile } from "../scripts/book-file";
+import { problemsIn, type BookFile, type OwnQuestion } from "../scripts/book-file";
 
 // WHO MAY OPEN A BOOK.
 //
@@ -254,16 +254,35 @@ describe("the list of course students is staff's alone", () => {
 });
 
 describe("the tables are closed to the browser", () => {
-  const sql = read("supabase/migrations/20261222120000_the_sat_top_books.sql").replace(/--.*$/gm, "");
+  const migration = (name: string) => read(`supabase/migrations/${name}.sql`).replace(/--.*$/gm, "");
+  const sql = migration("20261222120000_the_sat_top_books");
+  const math = migration("20261222220000_the_math_books");
 
   test("row level security is on, nothing is granted and there is no policy", () => {
-    const tables = [...sql.matchAll(/create table if not exists public\.(\w+)/g)].map((m) => m[1]);
-    assert.deepEqual(tables, ["books", "book_chapters", "book_questions", "course_students"]);
-    for (const table of tables) {
-      assert.match(sql, new RegExp(`alter table public\\.${table}\\s+enable row level security;`), table);
-      assert.match(sql, new RegExp(`revoke all on table public\\.${table}\\s+from public, anon, authenticated;`), table);
+    const expected = [
+      [sql, ["books", "book_chapters", "book_questions", "course_students"]],
+      [math, ["book_own_questions", "book_attempts"]],
+    ] as const;
+    for (const [text, names] of expected) {
+      const tables = [...text.matchAll(/create table if not exists public\.(\w+)/g)].map((m) => m[1]);
+      assert.deepEqual(tables, names);
+      for (const table of tables) {
+        assert.match(text, new RegExp(`alter table public\\.${table}\\s+enable row level security;`), table);
+        assert.match(text, new RegExp(`revoke all on table public\\.${table}\\s+from public, anon, authenticated;`), table);
+      }
+      assert.doesNotMatch(text, /create policy|grant [^;]* on table/i);
     }
-    assert.doesNotMatch(sql, /\bgrant\b|create policy/i);
+    assert.doesNotMatch(sql, /\bgrant\b/i);
+  });
+
+  test("a function the books came with can only be called by the server", () => {
+    const made = [...math.matchAll(/create or replace function public\.(\w+)\(/g)].map((m) => m[1]);
+    assert.ok(made.includes("record_book_answer") && made.includes("books_done"));
+    for (const name of made) {
+      assert.match(math, new RegExp(`revoke all on function public\\.${name}\\([^)]*\\)\\s+from public, anon, authenticated;`), name);
+      assert.match(math, new RegExp(`grant execute on function public\\.${name}\\([^)]*\\)\\s+to service_role;`), name);
+    }
+    assert.doesNotMatch(math, /security definer|grant [^;]*\b(anon|authenticated)\b/i);
   });
 
   test("a book is a draft until somebody says otherwise", () => {
@@ -295,8 +314,44 @@ describe("a book file is checked before a row of it is loaded", () => {
     ],
   });
 
+  // A question only the book has, in the place of one of the bank's.
+  const own = (file: BookFile, change: Partial<OwnQuestion> = {}) => {
+    const { chapter_id, number, steps } = file.questions[0];
+    const question: OwnQuestion = {
+      id: "book:english-1:1:1",
+      skill: "Circles",
+      difficulty: "H",
+      question_type: "mcq",
+      question: "What is $x$?",
+      picture: null,
+      choices: ["1", "2", "3", "4"].map((text, i) => ({ label: "ABCD"[i], text, picture: null })),
+      answer: "B",
+      ...change,
+    };
+    file.questions[0] = { chapter_id, number, steps, own: question };
+  };
+  const typed = (answer: string) => ({ question_type: "spr", choices: null, answer }) as const;
+
   test("a good file has nothing wrong with it", () => {
     assert.deepEqual(problemsIn(good()), []);
+    for (const change of [{}, typed("5/8"), typed("$114t + 20$"), typed("Equal"), typed("5776√3 or 10004")]) {
+      const file = good();
+      own(file, change);
+      assert.deepEqual(problemsIn(file), [], JSON.stringify(change));
+    }
+  });
+
+  test("a number may be missing only when the file says so", () => {
+    const file = good();
+    file.questions[1].number = 3;
+    file.left_out = [{ chapter_id: "english-1-words", number: 2 }];
+    assert.deepEqual(problemsIn(file), []);
+  });
+
+  test("money is not a formula somebody forgot to close", () => {
+    const file = good();
+    file.questions[0].steps = ["1984: $350 million"];
+    assert.deepEqual(problemsIn(file), []);
   });
 
   test("each way a file can be wrong is named", () => {
@@ -311,6 +366,20 @@ describe("a book file is checked before a row of it is loaded", () => {
       [/belongs to no chapter/, (f) => void (f.questions[0].chapter_id = "other")],
       [/belongs to no book/, (f) => void (f.chapters[0].book_id = "other")],
       [/not a plain address/, (f) => void (f.chapters[0].slug = "Words in Context")],
+      [/has a \$ with no partner/, (f) => void (f.questions[0].steps = ["Demak $x + 5 bo‘ladi"])],
+      [/a formula that cannot be drawn: .*\\frac/, (f) => void (f.questions[0].steps = ["$\\frac{1}$"])],
+      [/one of the two/, (f) => void delete f.questions[0].question_id],
+      [/one of the two/, (f) => (own(f), void (f.questions[0].question_id = "a"))],
+      [/is not an id for a book's own question/, (f) => own(f, { id: "hardbook-1-1" })],
+      [/the topic is empty/, (f) => own(f, { skill: "" })],
+      [/not Easy, Medium or Hard/, (f) => own(f, { difficulty: undefined })],
+      [/the question has an HTML tag in it/, (f) => own(f, { question: "<i>x</i>" })],
+      [/no words say what p\.png shows/, (f) => own(f, { picture: { file: "p.png", alt: "" } })],
+      [/the answer is empty/, (f) => own(f, typed(" "))],
+      [/the answer "x > 5" cannot be compared/, (f) => own(f, typed("x > 5"))],
+      [/the choices are not A, B, C and D/, (f) => own(f, { choices: [{ label: "A", text: "1", picture: null }] })],
+      [/the answer "E" is not one of the choices/, (f) => own(f, { answer: "E" })],
+      [/two choices are "1"/, (f) => own(f, { choices: [..."ABCD"].map((label) => ({ label, text: "1", picture: null })) })],
     ];
     for (const [says, spoil] of cases) {
       const file = good();

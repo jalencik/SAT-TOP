@@ -24,7 +24,7 @@ import { useDialog } from "@/components/app/useDialog";
 // and the student needs to see both.
 export function QuestionNavigator({
   total,
-  firstNumber = 1,
+  numbers,
   currentIndex,
   markedIndexes,
   answeredIndexes,
@@ -32,8 +32,9 @@ export function QuestionNavigator({
   onClose,
 }: {
   total: number;
-  // What the first tile says. A sitting out of a book keeps the book's numbers.
-  firstNumber?: number;
+  // What each tile says, when it is not 1, 2, 3: a sitting out of a book keeps
+  // the book's numbers.
+  numbers?: number[];
   currentIndex: number;
   // Zero-based positions marked for review. Optional so a caller with
   // nothing to report still gets the plain grid rather than a required prop
@@ -96,7 +97,8 @@ export function QuestionNavigator({
               // in the same order they read on screen. A screen reader user got
               // a bare "Question 4" before, which is exactly the grid this
               // change exists to stop shipping.
-              const parts = [`Question ${firstNumber + i}`];
+              const number = numbers?.[i] ?? i + 1;
+              const parts = [`Question ${number}`];
               if (answered !== null) parts.push(answered ? "answered" : "not answered");
               if (marked) parts.push("marked for review");
               return (
@@ -117,7 +119,7 @@ export function QuestionNavigator({
                           : "border-divider text-text-2 hover:border-input-border hover:text-text"
                   }`}
                 >
-                  {firstNumber + i}
+                  {number}
                   {/* The same bookmark glyph the Mark for Review button itself
                       draws, not an abstract dot. This was a 6px yellow circle,
                       which the owner read as a stray speck rather than as

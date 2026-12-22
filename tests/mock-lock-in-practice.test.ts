@@ -310,7 +310,8 @@ describe("opening a question that is held back", () => {
       "getQuestionWithAttempt",
       "getAnnotations",
       "isLiveExamLock",
-    ])(core, notes, (error: unknown) => error === LOCK);
+      "isBookOwnId",
+    ])(core, notes, (error: unknown) => error === LOCK, (id: string) => id.startsWith("book:"));
 
   test("the student is told it is locked, and is sent nothing about it", async () => {
     const open = bundle(() => Promise.reject(LOCK), async () => [{ id: "note" }]);
@@ -327,6 +328,12 @@ describe("opening a question that is held back", () => {
     const core = { question: { id: "q" }, attempt: { selectedChoice: null } };
     assert.deepEqual(await bundle(async () => core, async () => ["n"])("q"), { ...core, annotations: ["n"] });
     assert.deepEqual(await bundle(async () => core, () => Promise.reject(new Error("no")))("q"), { ...core, annotations: [] });
+  });
+
+  test("a book's own question has no notes, so none are asked for", async () => {
+    const core = { question: { id: "book:hardbook:1:1" }, attempt: { selectedChoice: null } };
+    const open = bundle(async () => core, () => Promise.reject(new Error("asked for notes")));
+    assert.deepEqual(await open("book:hardbook:1:1"), { ...core, annotations: [] });
   });
 
   for (const [name, page] of Object.entries(pages)) {

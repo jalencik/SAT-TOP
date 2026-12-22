@@ -6,7 +6,18 @@ import { getAnnotations, type Annotation } from "@/lib/annotations";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import {
+  answerOwnQuestion,
+  flagOwnQuestion,
+  getMarkedOwnIds,
+  getOwnAttempts,
+  getOwnQuestion,
+  isBookOwnId,
+  ownCard,
+} from "@/lib/book-own-questions";
+import type { DrawnSolution } from "@/lib/book-text";
 import { renderableHtml } from "@/lib/mathml";
+import { ATTEMPT_LIST, type AttemptListKind } from "@/lib/practice-filters";
 import { questionCardHtml } from "@/lib/question-card-text";
 import type { Section } from "@/lib/practice";
 import {
@@ -30,6 +41,16 @@ export type QuestionData = {
   choices: Choice[] | null;
   correctAnswer: string;
   rationaleHtml: string;
+  // Only on a question that stands in one of SAT TOP's books and not in the
+  // bank (src/lib/book-own-questions.ts). It has no official explanation, so
+  // rationaleHtml is empty and the book's own solution is what there is.
+  own?: {
+    // "SAT TOP HardBook, Practice 3, question 18"
+    place: string;
+    // How to type an answer that is not a plain number.
+    hint: string | null;
+    solution: DrawnSolution;
+  };
 };
 
 export type AttemptState = {
@@ -789,6 +810,10 @@ export async function getSessionAnsweredResults(
 export async function getQuestionWithAttempt(
   id: string
 ): Promise<{ question: QuestionData; attempt: AttemptState }> {
+  // Never on a mock, so there is no live exam to look out for. The book asks
+  // at its own door instead.
+  if (isBookOwnId(id)) return getOwnQuestion(id);
+
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
@@ -891,7 +916,8 @@ export async function getQuestionBundle(id: string): Promise<QuestionBundle | { 
   try {
     const [core, annotations] = await Promise.all([
       getQuestionWithAttempt(id),
-      getAnnotations(id).catch(() => [] as Annotation[]),
+      // Highlights belong to bank questions; a book's own question has none.
+      isBookOwnId(id) ? [] : getAnnotations(id).catch(() => [] as Annotation[]),
     ]);
     return { ...core, annotations };
   } catch (error) {
@@ -912,6 +938,8 @@ export async function submitAnswer(
   questionId: string,
   choice: string
 ): Promise<{ isCorrect: boolean }> {
+  if (isBookOwnId(questionId)) return answerOwnQuestion(questionId, choice);
+
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
@@ -987,6 +1015,8 @@ export async function submitAnswer(
 }
 
 export async function setMarkedForReview(questionId: string, marked: boolean): Promise<void> {
+  if (isBookOwnId(questionId)) return flagOwnQuestion(questionId, { marked_for_review: marked });
+
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("question_attempts").upsert(
@@ -997,6 +1027,8 @@ export async function setMarkedForReview(questionId: string, marked: boolean): P
 }
 
 export async function setSaved(questionId: string, saved: boolean): Promise<void> {
+  if (isBookOwnId(questionId)) return flagOwnQuestion(questionId, { saved });
+
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
   const { error } = await supabase.from("question_attempts").upsert(
@@ -1014,6 +1046,14 @@ export async function setSaved(questionId: string, saved: boolean): Promise<void
 // for them. This is what feeds that grid's marked badge; see its own
 // comment.
 export async function getMarkedQuestionIds(questionIds: string[]): Promise<string[]> {
+  const [bank, own] = await Promise.all([
+    getMarkedBankIds(questionIds.filter((id) => !isBookOwnId(id))),
+    getMarkedOwnIds(questionIds.filter(isBookOwnId)),
+  ]);
+  return [...bank, ...own];
+}
+
+async function getMarkedBankIds(questionIds: string[]): Promise<string[]> {
   if (questionIds.length === 0) return [];
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -1065,8 +1105,6 @@ export type QuestionListItem = {
 // strict SUPERSET of the old one - across all five students with attempts,
 // 0 rows dropped and 7 added, every one of them a real miss that a correct
 // re-pick had erased from the list.
-type AttemptListKind = "saved" | "mistakes";
-
 type AttemptRow = { question_id: string; updated_at: string; wrong_count: number };
 
 // WHICH OF THIS STUDENT'S ATTEMPTS BELONG TO THE LIST - the only copy.
@@ -1094,8 +1132,7 @@ async function fetchAttemptRows(userId: string, kind: AttemptListKind): Promise<
       // the OR predicate alone matches 49 rows while each student's own count
       // stays at their own 1-18.
       .eq("user_id", userId);
-    const scoped =
-      kind === "saved" ? mine.eq("saved", true) : mine.or("is_correct.eq.false,wrong_count.gt.0");
+    const scoped = mine.or(ATTEMPT_LIST[kind]);
     // question_id is a tiebreaker, not decoration. updated_at is not unique and
     // .range() is OFFSET/LIMIT, so two rows sharing a timestamp can straddle a
     // page boundary - one comes back on both pages while another is never
@@ -1107,6 +1144,13 @@ async function fetchAttemptRows(userId: string, kind: AttemptListKind): Promise<
   });
 }
 
+// A student's list is one list, wherever a question stands: the bank's rows and
+// the books' (src/lib/book-own-questions.ts), newest first. Two rows of the same
+// moment keep the order they came in.
+function newestFirst<T extends { updated_at: string }>(rows: T[]): T[] {
+  return rows.sort((a, b) => (a.updated_at === b.updated_at ? 0 : a.updated_at > b.updated_at ? -1 : 1));
+}
+
 // THE WIDE SIBLING: everything the Saved and Mistakes screens draw in a row -
 // the question's first words, the domain, the skill, the difficulty chip. It pays for a
 // second read of the bank because it renders what that read returns.
@@ -1114,8 +1158,15 @@ async function getAttemptQuestionList(
   userId: string,
   kind: AttemptListKind
 ): Promise<QuestionListItem[]> {
+  const [attempts, own] = await Promise.all([fetchAttemptRows(userId, kind), getOwnAttempts(kind)]);
+  const cards = new Map([...(await bankCards(userId, attempts)), ...own.map(ownCard)].map((card) => [card.id, card]));
+  return newestFirst<{ question_id: string; updated_at: string }>([...attempts, ...own])
+    .map((row) => cards.get(row.question_id))
+    .filter((card) => card !== undefined);
+}
+
+async function bankCards(userId: string, attempts: AttemptRow[]): Promise<QuestionListItem[]> {
   const supabase = createServerSupabaseClient();
-  const attempts = await fetchAttemptRows(userId, kind);
   const ids = attempts.map((a) => a.question_id);
   if (ids.length === 0) return [];
   const wrongById = new Map(attempts.map((a) => [a.question_id, a.wrong_count]));
@@ -1154,19 +1205,15 @@ async function getAttemptQuestionList(
     card_html: string;
   }[];
 
-  const byId = new Map(questions.map((q) => [q.id, q]));
-  return ids
-    .map((id) => byId.get(id))
-    .filter((q): q is NonNullable<typeof q> => q != null)
-    .map((q) => ({
-      id: q.id,
-      section: q.section,
-      domain: q.domain,
-      skill: q.skill,
-      difficulty: q.difficulty,
-      cardHtml: questionCardHtml(q.card_html),
-      wrongCount: wrongById.get(q.id) ?? 0,
-    }));
+  return questions.map((q) => ({
+    id: q.id,
+    section: q.section,
+    domain: q.domain,
+    skill: q.skill,
+    difficulty: q.difficulty,
+    cardHtml: questionCardHtml(q.card_html),
+    wrongCount: wrongById.get(q.id) ?? 0,
+  }));
 }
 
 // THE NARROW SIBLING: the same rows, decided by the same predicate, minus the
@@ -1186,8 +1233,8 @@ async function getAttemptQuestionList(
 // list always resolves; the wide sibling's `.filter(q => q != null)` is
 // defending against a row the schema cannot produce.
 async function getAttemptQuestionIds(userId: string, kind: AttemptListKind): Promise<string[]> {
-  const attempts = await fetchAttemptRows(userId, kind);
-  return attempts.map((a) => a.question_id);
+  const [attempts, own] = await Promise.all([fetchAttemptRows(userId, kind), getOwnAttempts(kind)]);
+  return newestFirst<{ question_id: string; updated_at: string }>([...attempts, ...own]).map((a) => a.question_id);
 }
 
 export async function getSavedQuestions(): Promise<QuestionListItem[]> {
@@ -1249,6 +1296,8 @@ const COMMUNITY_STAT_THRESHOLD = 30;
 export type CommunityChoiceStat = { choice: string; percent: number };
 
 export async function getCommunityStats(questionId: string): Promise<CommunityChoiceStat[] | null> {
+  if (isBookOwnId(questionId)) return null;
+
   const userId = await getCurrentUserId();
   // THE FIFTH DOOR INTO A LIVE EXAM'S ANSWER KEY, and the one that was left
   // open. getChoiceStats below is deliberately private because it would let a

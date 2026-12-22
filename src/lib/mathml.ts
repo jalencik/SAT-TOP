@@ -309,9 +309,14 @@ const NO_GAP = /<mo>((?:[$%°'.\u00a0 ]|\.\d+|&(?:nbsp|deg|#160|#36|#176|#x0*24)
 //   <mo>△</mo>                       a triangle stood away from its letters
 //   a formula wider than a phone     goes on in the next line
 //   a comma or full stop             never starts a line on its own
+//
+// Safe to run twice: what a book's text already had repaired (book-text.ts)
+// comes back exactly as it was.
 export function repairFormulas<T extends string | null | undefined>(html: T): T {
   if (!html || !html.includes("<math")) return html;
-  return html.replace(/<math\b([^>]*)>([\s\S]*?)<\/math>/g, (_, attributes: string, inner: string) => {
+  const inside = (text: string, at: number, name: string) => text.endsWith(`<span class="${name}">`, at);
+  return html.replace(/<math\b([^>]*)>([\s\S]*?)<\/math>/g, (formula, attributes: string, inner: string, at: number) => {
+    if (inside(html, at, "math-wide")) return formula;
     const fixed = inner
       .replace(/<menclose\s+notation="top"\s*>/g, '<mrow class="math-bar">')
       .replace(/<\/menclose>/g, "</mrow>")
@@ -322,8 +327,8 @@ export function repairFormulas<T extends string | null | undefined>(html: T): T 
       .replace(NO_GAP, '<mo lspace="0" rspace="0">$1</mo>');
     const whole = `<math${attributes}>${fixed}</math>`;
     return /display="block"/.test(attributes) ? whole : fitLine(whole, fixed);
-  }).replace(WITH_ITS_COMMA, (all, before, _formula, after) =>
-    before || after ? `<span class="math-line">${all}</span>` : all
+  }).replace(WITH_ITS_COMMA, (all: string, before: string, _formula: string, after: string, at: number, text: string) =>
+    (before || after) && !inside(text, at, "math-line") ? `<span class="math-line">${all}</span>` : all
   ) as T;
 }
 

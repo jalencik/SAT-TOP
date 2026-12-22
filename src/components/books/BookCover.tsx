@@ -2,6 +2,8 @@ import Image, { type StaticImageData } from "next/image";
 import { MountainMark } from "@/components/landing/MountainMark";
 import english1 from "./covers/english-1.webp";
 import english2 from "./covers/english-2.webp";
+import hardbook from "./covers/hardbook.webp";
+import mathBook1 from "./covers/math-book-1.webp";
 
 // THE PRINTED COVERS, by book id. They are the same files the books are printed
 // from with one word changed: the old site address on them no longer works.
@@ -11,6 +13,8 @@ import english2 from "./covers/english-2.webp";
 const COVERS: Record<string, StaticImageData> = {
   "english-1": english1,
   "english-2": english2,
+  hardbook,
+  "math-book-1": mathBook1,
 };
 
 // Decorative on every page it is on: the title stands beside it in words.

@@ -12,6 +12,8 @@
 // Plain module on purpose: no "use server", no secrets, no I/O.
 // Tested in tests/answer-check.test.ts - change the rules there first.
 
+import { readExpression, sameExpression } from "@/lib/typed-math";
+
 export type QuestionType = "mcq" | "spr";
 
 // Multiple choice compares a single letter, case-insensitively.
@@ -39,6 +41,13 @@ export type QuestionType = "mcq" | "spr";
 // understands from the text as it is. Anything it cannot read falls back to
 // the old exact-text comparison, so an unforeseen format cannot mark a
 // correct student wrong for a NEW reason.
+//
+// SAT TOP's own math books ask for three more kinds of answer, all of them on
+// questions with no choices:
+//
+//   114t + 20, 5776√3     a formula, compared by what it is worth
+//   3, 3, 6 / I and II    several things at once, all of them, in any order
+//   Equal                 a word
 export function isAnswerCorrect(
   questionType: QuestionType,
   given: string,
@@ -48,18 +57,26 @@ export function isAnswerCorrect(
     return given.trim().toUpperCase() === correctAnswer.trim().toUpperCase();
   }
 
+  const all = splitList(correctAnswer);
+  if (all) return isWholeList(given, all);
+
   const alternatives = splitAlternatives(correctAnswer);
   const student = parseStudentAnswer(given);
 
   for (const alt of alternatives) {
     const accepted = parseAcceptedAnswer(alt);
-    if (accepted === null) {
-      // Not a number in any form this file knows. Exact text is the only
-      // honest comparison left - and it is exactly what the old code did.
-      if (given.trim().toLowerCase() === alt.trim().toLowerCase()) return true;
+    if (accepted !== null) {
+      if (student && matches(student, accepted)) return true;
       continue;
     }
-    if (student && matches(student, accepted)) return true;
+    const formulas = readExpression(alt);
+    if (formulas.length > 0) {
+      if (isSameFormula(given, student, formulas)) return true;
+      continue;
+    }
+    // Not a number or a formula in any form this file knows. The text itself
+    // is the only honest comparison left.
+    if (isSameText(given, alt)) return true;
   }
   return false;
 }
@@ -70,7 +87,48 @@ export function isAnswerCorrect(
 // every form is understood. Run after every import; a new format in the bank
 // should be found by the QA gate, not by a student.
 export function unreadableAnswerForms(correctAnswer: string): string[] {
-  return splitAlternatives(correctAnswer).filter((alt) => parseAcceptedAnswer(alt) === null);
+  return splitAlternatives(correctAnswer).filter(
+    (alt) => parseAcceptedAnswer(alt) === null && readExpression(alt).length === 0
+  );
+}
+
+/**
+ * What to say under the answer box when a number is not what is asked for.
+ * Null for a number, which is every question outside the books. It says how to
+ * type and never what: it is on the screen before the student has answered.
+ */
+export function howToType(correctAnswer: string): string | null {
+  if (splitList(correctAnswer)) return "If there is more than one, type them all with a comma between.";
+  const forms = splitAlternatives(correctAnswer).filter((alt) => parseAcceptedAnswer(alt) === null);
+  if (forms.length === 0) return null;
+  return forms.some((alt) => readExpression(alt).length > 0)
+    ? "Type a root as sqrt(3), π as pi and a fraction as (a+b)/c. A decimal needs at least four digits."
+    : "Answer with a word.";
+}
+
+/**
+ * The forms worth showing to a student: "5776√3" out of "5776√3 or 10004.33 or
+ * 10004", "3.12" out of "3.12 or 78/25", and all three of "41 or 42 or 43". A
+ * form that is an earlier one again, or an earlier one cut short, is only
+ * listed so that it is marked right when somebody types it. "3.5 or 3" are two
+ * answers, though: nobody cuts a number down to one digit.
+ */
+export function answersToShow(correctAnswer: string): string[] {
+  if (splitList(correctAnswer)) return [correctAnswer];
+  const forms = splitAlternatives(correctAnswer).map((text) => {
+    const number = parseStudentAnswer(text);
+    const value = number?.value ?? readExpression(text).find((e) => e.letters.length === 0)?.at({}) ?? null;
+    return { text, value, decimals: number?.decimals ?? 0, digits: number?.digits ?? 0 };
+  });
+  type Form = (typeof forms)[number];
+  const isAgain = (short: Form, whole: Form): boolean => {
+    if (short.value === null || whole.value === null) return false;
+    if (same(short.value, whole.value)) return true;
+    return (short.decimals >= 2 || short.digits >= 4) && isCutTo(whole.value, short.value, short.decimals);
+  };
+  return forms
+    .filter((form, i) => !forms.slice(0, i).some((earlier) => isAgain(form, earlier) || isAgain(earlier, form)))
+    .map(({ text }) => text);
 }
 
 // ---------------------------------------------------------------------------
@@ -80,9 +138,11 @@ export function unreadableAnswerForms(correctAnswer: string): string[] {
 type StudentNumber = {
   value: number;
   // How many digits the student typed after the decimal point, or 0 for an
-  // integer or a fraction. This is what decides whether the truncate-or-round
-  // rule applies, and at how many places.
+  // integer or a fraction: how many places the answer was cut or rounded to.
   decimals: number;
+  // How many digits they typed in all, a zero in front of the point included.
+  // This is what decides whether the truncate-or-round rule applies.
+  digits: number;
 };
 
 // $ , % and whitespace are formatting, not meaning: "$12", "3,540" and "1 / 2"
@@ -98,14 +158,18 @@ function parseStudentAnswer(raw: string): StudentNumber | null {
     const n = Number(fraction[1]);
     const d = Number(fraction[2]);
     if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) return null;
-    return { value: n / d, decimals: 0 };
+    return { value: n / d, decimals: 0, digits: 0 };
   }
 
   const decimal = s.match(/^-?(?:\d+\.?(\d*)|\.(\d+))$/);
   if (!decimal) return null;
   const value = Number(s);
   if (!Number.isFinite(value)) return null;
-  return { value, decimals: (decimal[1] ?? decimal[2] ?? "").length };
+  return {
+    value,
+    decimals: (decimal[1] ?? decimal[2] ?? "").length,
+    digits: s.replace(/\D/g, "").length,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -122,6 +186,53 @@ function splitAlternatives(correctAnswer: string): string[] {
     .split(/\s+or\s+/i)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
+}
+
+// "3, 3, 6" and "I and II": every one of them is needed. "7, 8, or 13" is not
+// such a list - the "or" says any one of them will do.
+function splitList(correctAnswer: string): string[] | null {
+  if (/\sor\s/i.test(correctAnswer)) return null;
+  const items = correctAnswer.split(/,\s+(?:and\s+)?|\s+and\s+/i).map((s) => s.trim());
+  return items.length > 1 && items.every(Boolean) ? items : null;
+}
+
+// In any order, each one used once. Students separate them with whatever is at
+// hand: "3,3,6", "3 3 6", "I & II", "I and II only".
+function isWholeList(given: string, items: string[]): boolean {
+  const typed = given.replace(/\bonly\b/gi, " ").split(/\s*(?:[,;&]|\band\b|\s)\s*/i).filter(Boolean);
+  if (typed.length !== items.length) return false;
+  const left = [...items];
+  return typed.every((text) => {
+    const at = left.findIndex((item) => isAnswerCorrect("spr", text, item));
+    if (at === -1) return false;
+    left.splice(at, 1);
+    return true;
+  });
+}
+
+function isSameFormula(
+  given: string,
+  student: StudentNumber | null,
+  formulas: ReturnType<typeof readExpression>
+): boolean {
+  return formulas.some((formula) => {
+    // 5776√3 is a number, so 10004.33 is a right way to type it.
+    if (student) return formula.letters.length === 0 && matches(student, formula.at({}));
+    return readExpression(given).some((typed) => sameExpression(typed, formula));
+  });
+}
+
+// "Equal", "equal." and "They are equal" are one answer; "not equal" is another.
+// Statement II may be typed as 2.
+const ROMAN = ["", "i", "ii", "iii", "iv", "v"];
+
+function isSameText(given: string, accepted: string): boolean {
+  const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
+  if (given.trim().toLowerCase() === accepted.trim().toLowerCase()) return true;
+  const wanted = words(accepted);
+  const typed = words(given).map((word) => (ROMAN.includes(wanted[0]) ? (ROMAN[Number(word)] ?? word) : word));
+  if (wanted.length === 0 || typed.length > wanted.length + 3 || typed.includes("not")) return false;
+  return ` ${typed.join(" ")} `.includes(` ${wanted.join(" ")} `);
 }
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -190,16 +301,20 @@ const EPSILON = 1e-9;
 const same = (a: number, b: number) => Math.abs(a - b) < EPSILON;
 
 // The exam's rule for a decimal that does not fit the answer box: truncate or
-// round at the fourth digit. Four is the floor, not the only length - a
-// student who types .17647 for 3/17 has done the harder thing, not the wrong
-// one. Below four digits, only an exact value counts: .18 for 3/17 is wrong on
-// the exam and wrong here, while .25 for 1/4 is exact and needs no padding.
+// round at the fourth digit. The fourth digit of the NUMBER, not the fourth
+// after the point: the directions printed on the exam give .6666, .6667, 0.666
+// and 0.667 as right for 2/3, and .66 and 0.67 as wrong, and 97.33 fills the
+// box for 292/3. Four is the floor, not the only length - a student who types
+// .17647 for 3/17 has done the harder thing, not the wrong one. Below four
+// digits, only an exact value counts: .18 for 3/17 is wrong on the exam and
+// wrong here, while .25 for 1/4 is exact and needs no padding.
 function matches(student: StudentNumber, accepted: number): boolean {
   if (same(student.value, accepted)) return true;
-  if (student.decimals < 4) return false;
+  return student.digits >= 4 && isCutTo(accepted, student.value, student.decimals);
+}
 
-  const scale = 10 ** student.decimals;
-  const truncated = Math.trunc(accepted * scale) / scale;
-  const rounded = Math.round(accepted * scale) / scale;
-  return same(student.value, truncated) || same(student.value, rounded);
+// Whether `short` is `whole` truncated or rounded to that many decimals.
+function isCutTo(whole: number, short: number, decimals: number): boolean {
+  const scale = 10 ** decimals;
+  return same(whole, short) || same(Math.trunc(whole * scale) / scale, short) || same(Math.round(whole * scale) / scale, short);
 }

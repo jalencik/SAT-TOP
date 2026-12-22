@@ -6,9 +6,9 @@ import { readOpeningQuestion } from "@/lib/opening-question";
 import { syncCurrentProfile } from "@/lib/profile";
 
 // A SITTING OUT OF A BOOK: 25 questions from the printed number in the address
-// on, in the book's order. The screen, the saving of answers, highlights,
-// Saved and Mistakes are the question bank's own; a book adds its numbers and
-// its Uzbek solutions.
+// on, in the book's order. The screen, the saving of answers, Saved and
+// Mistakes are the question bank's own; a book adds its numbers and its Uzbek
+// solutions.
 
 export default async function BookPracticePage({
   params,
@@ -57,7 +57,7 @@ export default async function BookPracticePage({
         returnHref={base}
         book={{
           label: `${book.title} — ${chapter.title}`,
-          firstNumber: sitting[0].number,
+          numbers: sitting.map((q) => q.number),
           solutions,
           next:
             after.length > 0

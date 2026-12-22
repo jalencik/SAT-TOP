@@ -1,7 +1,7 @@
 import { BackLink } from "@/components/app/BackLink";
 import { LockIcon, MaterialsIcon } from "@/components/app/icons";
 import { BookCard } from "@/components/books/BookCard";
-import { canOpenBooks, listBooks, type BookSubject } from "@/lib/books";
+import { canOpenBooks, getBooksDone, listBooks, type BookSubject } from "@/lib/books";
 import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
 import { syncCurrentProfile } from "@/lib/profile";
 
@@ -20,7 +20,10 @@ const SHELVES: { subject: BookSubject; heading: string }[] = [
 
 export default async function MaterialsPage() {
   const [books, profile] = await Promise.all([listBooks(), syncCurrentProfile()]);
-  const open = await canOpenBooks(profile.email, profile.role);
+  const [open, done] = await Promise.all([
+    canOpenBooks(profile.email, profile.role),
+    getBooksDone(profile.id),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
@@ -48,7 +51,7 @@ export default async function MaterialsPage() {
                 </h2>
                 <ul className="mt-3 grid gap-4 md:grid-cols-2">
                   {shelf.map((book) => (
-                    <BookCard key={book.id} book={book} open={open} />
+                    <BookCard key={book.id} book={book} open={open} done={done.get(book.id) ?? 0} />
                   ))}
                 </ul>
               </section>

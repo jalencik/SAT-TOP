@@ -47,6 +47,17 @@
 // The last two are a promise and its fulfilment, so a difference between them
 // is a lie told to the student. Change one, change all three.
 export type Difficulty = "E" | "M" | "H";
+
+// Which of a student's own rows stand in Saved and which in Mistakes, as the
+// database is asked for them: every question ever got wrong, for the reason
+// above. Both tables of answers are read through this - question_attempts by
+// practice-session.ts and book_attempts by book-own-questions.ts.
+export const ATTEMPT_LIST = {
+  saved: "saved.eq.true",
+  mistakes: "is_correct.eq.false,wrong_count.gt.0",
+} as const;
+export type AttemptListKind = keyof typeof ATTEMPT_LIST;
+
 export type Status = "unanswered" | "correct" | "incorrect" | "marked";
 
 const DIFFICULTIES: Difficulty[] = ["E", "M", "H"];

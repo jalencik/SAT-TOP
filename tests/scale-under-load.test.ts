@@ -42,10 +42,11 @@ const migrationText = readdirSync(migrationsDir)
   .join("\n")
   .replace(/^\s*--.*$/gm, "");
 
-// Written twice so far, and the database runs the last one.
-const cardsFunction = migrationText
-  .match(/create or replace function public\.attempt_question_cards[\s\S]*?\$\$;/gi)
-  ?.at(-1);
+// Each written twice so far, and the database runs the last one.
+const newest = (name: string) =>
+  migrationText.match(new RegExp(`create or replace function public\\.${name}\\b[\\s\\S]*?\\$\\$;`, "gi"))?.at(-1);
+const cardsFunction = newest("attempt_question_cards");
+const statsFunction = newest("dashboard_stats");
 
 // ---------------------------------------------------------------- B1
 
@@ -119,10 +120,9 @@ describe("B2 - the home screen does not re-read the whole history", () => {
   });
 
   test("every user table the RPC touches is filtered by p_user_id", () => {
-    const fn = migrationText.match(/create or replace function public\.dashboard_stats[\s\S]*?\$\$;/i);
-    assert.ok(fn, "expected the dashboard_stats body");
-    const body = fn[0];
-    for (const table of ["question_attempts", "mock_sessions", "past_paper_attempts"]) {
+    const body = statsFunction;
+    assert.ok(body, "expected the dashboard_stats body");
+    for (const table of ["question_attempts", "book_attempts", "mock_sessions", "past_paper_attempts"]) {
       assert.ok(body.includes(table), `dashboard_stats must read ${table}`);
     }
     // mock_session_modules carries no user_id - it reaches its owner only
@@ -133,15 +133,15 @@ describe("B2 - the home screen does not re-read the whole history", () => {
     // One user_id = p_user_id per user-owned table read.
     const scoped = body.match(/user_id\s*=\s*p_user_id/gi) ?? [];
     assert.ok(
-      scoped.length >= 5,
+      scoped.length >= 7,
       `every read of a user-owned table must carry user_id = p_user_id; found ${scoped.length}`
     );
   });
 
   test("and it is not a security definer that could be pointed at anyone", () => {
-    const fn = migrationText.match(/create or replace function public\.dashboard_stats[\s\S]*?\$\$;/i)![0];
-    assert.doesNotMatch(fn, /security definer/i);
-    assert.match(fn, /security invoker/i);
+    assert.ok(statsFunction, "expected the dashboard_stats body");
+    assert.doesNotMatch(statsFunction, /security definer/i);
+    assert.match(statsFunction, /security invoker/i);
     assert.match(
       migrationText,
       /revoke all on function public\.dashboard_stats\(text\)\s*from public, anon, authenticated/i

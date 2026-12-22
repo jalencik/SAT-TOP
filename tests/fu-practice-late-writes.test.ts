@@ -317,7 +317,7 @@ describe("the loading status is not held back by a busy region", () => {
     assert.ok(branchStart !== -1 && loading !== -1 && branchEnd > loading);
     const branch = component.slice(branchStart, branchEnd);
     assert.doesNotMatch(branch, /aria-busy/, "the loading status sits inside a busy region");
-    assert.match(branch, /role="status"[^>]*>\s*Loading question \{firstNumber \+ index\}/, "the loading status is gone");
+    assert.match(branch, /role="status"[^>]*>\s*Loading question \{numberOf\(index\)\}/, "the loading status is gone");
   });
 });
 

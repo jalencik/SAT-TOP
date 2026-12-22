@@ -30,12 +30,19 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { isAnswerCorrect } from "../src/lib/answer-check";
 
 const MIGRATION = "supabase/migrations/20260906180000_item_stats_grade_spr_numerically.sql";
 const migrationSql = readFileSync(MIGRATION, "utf8");
 const answerCheckSource = readFileSync("src/lib/answer-check.ts", "utf8");
+// The grader itself was written again on 2026-12-22, and the database runs the
+// last one. The word tables and question_item_stats are still the first file's.
+const newestGrader = readdirSync("supabase/migrations")
+  .sort()
+  .map((name) => readFileSync(`supabase/migrations/${name}`, "utf8").replace(/^\s*--.*$/gm, ""))
+  .flatMap((sql) => sql.match(/create or replace function public\.spr_answer_is_correct[\s\S]*?\$fn\$;/g) ?? [])
+  .at(-1);
 
 // ---------------------------------------------------------------------------
 // 1. The rule itself
@@ -63,6 +70,12 @@ const SPR_CASES: { given: string; stored: string; correct: boolean; sqlTextRuleW
   // Fewer than four digits has to be exact - .18 is wrong for 3/17 on the
   // real exam too.
   { given: ".18", stored: "3/17", correct: false, sqlTextRuleWouldSay: false },
+  // The zero in front of the point is one of the four digits. The directions
+  // printed on the exam accept 0.667 for 2/3 and refuse .667.
+  { given: "0.667", stored: "2/3", correct: true, sqlTextRuleWouldSay: false },
+  { given: ".667", stored: "2/3", correct: false, sqlTextRuleWouldSay: false },
+  { given: "97.33", stored: "292/3", correct: true, sqlTextRuleWouldSay: false },
+  { given: "97.3", stored: "292/3", correct: false, sqlTextRuleWouldSay: false },
   // Symbols are formatting, not meaning.
   { given: "$12", stored: "12", correct: true, sqlTextRuleWouldSay: false },
   { given: "3,540", stored: "3540", correct: true, sqlTextRuleWouldSay: false },
@@ -125,6 +138,17 @@ test("the database no longer grades SPR answers by comparing text", () => {
     /public\.spr_answer_is_correct\(\s*ma\.choice\s*,\s*q\.correct_answer\s*\)/,
     "the mock branch must grade through the shared SQL grader"
   );
+});
+
+test("the database counts the digits of an answer the way answer-check does", () => {
+  // The two used to agree with each other and not with the exam: both asked for
+  // four digits AFTER the point, so 0.667 and 97.33 were marked wrong.
+  assert.ok(newestGrader, "expected the grader's body");
+  assert.match(newestGrader, /length\(regexp_replace\(r\.raw, '\\D', '', 'g'\)\)/, "it no longer counts every digit typed");
+  assert.match(newestGrader, /s\.digits >= 4 and/);
+  assert.doesNotMatch(newestGrader, /s\.decimals >= 4/, "the old rule is back");
+  assert.match(answerCheckSource, /digits: s\.replace\(\/\\D\/g, ""\)\.length/, "answer-check counts something else now");
+  assert.match(answerCheckSource, /student\.digits >= 4 &&/);
 });
 
 test("item stats count one response per student, not one per row", () => {

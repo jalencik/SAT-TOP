@@ -6,7 +6,7 @@ import type { Book } from "@/lib/books";
 // One book on the Materials page. The same card for everybody - the owner wants
 // every student to see what the course gives - with a lock on it until the book
 // is open for the person looking.
-export function BookCard({ book, open }: { book: Book; open: boolean }) {
+export function BookCard({ book, open, done }: { book: Book; open: boolean; done: number }) {
   const href = `/app/materials/${book.id}`;
   return (
     <li className="animate-rise flex flex-col rounded-card border border-divider bg-surface p-4 transition-colors hover:border-input-border">
@@ -30,7 +30,11 @@ export function BookCard({ book, open }: { book: Book; open: boolean }) {
       </div>
       <div className="mt-auto flex items-center justify-between gap-3 pt-4">
         {open ? (
-          <span className="text-sm text-text-2">Open for you</span>
+          <span className="text-sm text-text-2 tabular-nums">
+            {done > 0
+              ? `${done.toLocaleString("en-US")} of ${book.questions.toLocaleString("en-US")} done`
+              : "Open for you"}
+          </span>
         ) : (
           <span className="flex items-center gap-1.5 text-sm text-text-2">
             <LockIcon className="h-4 w-4 shrink-0" />

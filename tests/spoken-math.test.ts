@@ -165,6 +165,22 @@ describe("formulas the browser needs help with", () => {
     assert.equal(repairFormulas(`${math("<mi>x</mi>")}, and`), `<span class="math-line">${math("<mi>x</mi>")},</span> and`);
   });
 
+  test("done a second time it changes nothing", () => {
+    // A book's question is repaired where it is typed out and again on the way
+    // to the screen, like every question.
+    const long = Array.from({ length: 9 }, (_, n) => `<mn>${n + 10}</mn><mi>x</mi><mo>+</mo>`).join("") + "<mn>4</mn>";
+    for (const html of [
+      `${math("<mi>x</mi>")}, and (${math("<mi>y</mi>")}).`,
+      math(long),
+      `If ${math("<mi>cos</mi><mi>x</mi><mo>=</mo><mo>-</mo><mn>5</mn>")}, ${math("<mo>$</mo><mn>35</mn>")}.`,
+    ]) {
+      const once = repairFormulas(html);
+      assert.notEqual(once, html);
+      assert.equal(repairFormulas(once), once);
+      assert.equal(renderableHtml(once), once);
+    }
+  });
+
   test("text without a formula comes back as it was", () => {
     for (const html of ["<p>No maths here.</p>", "", null, undefined]) assert.equal(repairFormulas(html), html);
   });

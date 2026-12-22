@@ -105,6 +105,7 @@ export function QuestionBody({
   splitResizable = false,
   defaultSplitPercent = DEFAULT_SPLIT,
   notesPanel,
+  sprHint,
   children,
 }: {
   question: RenderableQuestion;
@@ -158,6 +159,10 @@ export function QuestionBody({
   beforeStem?: ReactNode;
   // Practice puts the save-question button here; the exam puts nothing.
   stemAside?: ReactNode;
+  // How to type the answer, on the few questions out of a book whose answer is
+  // a formula, a list or a word. Everywhere else it is a number and this is
+  // left out.
+  sprHint?: string | null;
   // Wave 1. The notes panel, drawn at the TOP of the right-hand pane - which
   // on a desktop split is to the right of the passage, and on a phone, where
   // the panes stack, is directly under it. Practice passes it; the exam has no
@@ -773,7 +778,9 @@ export function QuestionBody({
         {notesPanel}
         {beforeStem}
         <div className="flex items-start justify-between gap-3">
-          {block(question.stemHtml, "stem", "prose-question flex-1")}
+          {/* min-w-0: a wide table scrolls inside itself. Without it this box
+              grows to the table's width and pushes the words off the screen. */}
+          {block(question.stemHtml, "stem", "prose-question min-w-0 flex-1")}
           {stemAside}
         </div>
 
@@ -818,6 +825,7 @@ export function QuestionBody({
                 disabled={locked}
                 onChange={(e) => onSprChange(e.target.value)}
                 onBlur={() => onSprBlur?.()}
+                aria-describedby={sprHint ? "spr-hint" : undefined}
                 className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-surface px-3 text-text placeholder:text-text-3"
               />
               {onCheck && !locked && (
@@ -831,6 +839,11 @@ export function QuestionBody({
                 </button>
               )}
             </div>
+            {sprHint && (
+              <p id="spr-hint" className="max-w-md text-sm text-text-2">
+                {sprHint}
+              </p>
+            )}
           </div>
         )}
 

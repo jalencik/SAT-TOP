@@ -6,6 +6,7 @@ import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
 import { DifficultyChip } from "@/components/practice/QuestionChips";
 import { useDialog } from "@/components/app/useDialog";
 import { BookSolution } from "@/components/books/BookSolution";
+import type { DrawnSolution } from "@/lib/book-text";
 import type { QuestionData } from "@/lib/practice-session";
 
 // The explanation surface, docked to the right of the question on desktop and
@@ -13,7 +14,8 @@ import type { QuestionData } from "@/lib/practice-session";
 //
 // EVERYTHING ON THE "EXPLANATION" TAB IS THE OFFICIAL RATIONALE - except the
 // book's own Uzbek solution, which stands above it under its own heading when
-// the question was opened from one of SAT TOP's books. Not a summary
+// the question was opened from one of SAT TOP's books, and stands alone on the
+// questions that are only in a book (question.own). Not a summary
 // of it, not a rewrite of it - literal slices of the same rationale_html the
 // question has always carried, cut up by src/lib/rationale-parse.ts and given
 // headings. No network call, no API key, no rate limit can touch it, which is
@@ -73,10 +75,9 @@ export function ExplanationPanel({
   onReport,
 }: {
   question: QuestionData;
-  // The book's Uzbek steps and the number it prints on the question, when this
-  // was opened from a book by somebody the book is open for. Decided on the
-  // server, in the book pages.
-  solution?: { number: number; steps: string[] };
+  // The book's Uzbek solution, when somebody the book is open for has the
+  // question in front of them. Decided on the server, never here.
+  solution?: DrawnSolution;
   selectedChoice: string | null;
   // false = docked on desktop and out of the way on a phone; true = the student
   // asked for it, so it takes over the screen on a phone too. Chosen with CSS
@@ -113,7 +114,7 @@ export function ExplanationPanel({
   // card that had just shown that same sentence. On a 375px phone that doubled
   // the sheet. needsWholeRationale answers the question the ternary was really
   // asking: is anything else on this panel carrying the official text?
-  const showWholeRationale = needsWholeRationale(parsed);
+  const showWholeRationale = question.rationaleHtml !== "" && needsWholeRationale(parsed);
 
   // The correct answer's working when there are no numbered steps. It is
   // already on the card when the student is looking at the correct option, so
@@ -205,7 +206,9 @@ export function ExplanationPanel({
       {/* the three things this panel can show */}
       <div role="tablist" aria-label="Explanation views" className="flex shrink-0 border-b border-divider">
         <PanelTab id="explanation" current={tab} onSelect={setTab} label="Explanation" />
-        <PanelTab id="ask" current={tab} onSelect={setTab} label="Ask AI" />
+        {/* The AI is given the official explanation to work from, and a
+            question that stands only in a book has none. */}
+        {!question.own && <PanelTab id="ask" current={tab} onSelect={setTab} label="Ask AI" />}
         <PanelTab id="info" current={tab} onSelect={setTab} label="Question Info" />
       </div>
 
@@ -214,13 +217,7 @@ export function ExplanationPanel({
           <div role="tabpanel" aria-labelledby="tab-explanation">
             {/* First, because it is short and in the student's own language.
                 The official explanation follows in full, as it always does. */}
-            {solution && (
-              <BookSolution
-                number={solution.number}
-                answer={question.correctAnswer}
-                steps={solution.steps}
-              />
-            )}
+            {solution && <BookSolution {...solution} />}
             {/* Option A / B / C / D. Absent on student-response questions,
                 which have no choices to be right or wrong about. */}
             {parsed.parsed && question.choices && question.choices.length > 0 && (
@@ -428,11 +425,17 @@ export function ExplanationPanel({
                 </button>
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-                <InfoCell label="Question ID">
-                  {/* Every question has one and it is shown in full - a
-                      truncated id is useless in a bug report. */}
-                  <span className="font-mono text-xs break-all text-text">{question.id}</span>
-                </InfoCell>
+                {question.own ? (
+                  <InfoCell label="Book">
+                    <span className="text-sm text-text">{question.own.place}</span>
+                  </InfoCell>
+                ) : (
+                  <InfoCell label="Question ID">
+                    {/* Every question has one and it is shown in full - a
+                        truncated id is useless in a bug report. */}
+                    <span className="font-mono text-xs break-all text-text">{question.id}</span>
+                  </InfoCell>
+                )}
                 <InfoCell label="Domain">
                   <span className="text-sm text-text">{question.domain}</span>
                 </InfoCell>

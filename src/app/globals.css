@@ -835,6 +835,14 @@ html {
   vertical-align: middle;
   background: var(--color-surface);
 }
+/* A phone has 327px for a table. Five columns fit with these paddings and do
+   not with the ones above, and a column nobody can see is a wrong answer. */
+@media (max-width: 480px) {
+  .prose-question table td,
+  .prose-question table th {
+    padding: 0.5em;
+  }
+}
 /* Header cells, including the <th scope="row"> label column the x/y tables
    use. Mixed off --color-text rather than hardcoded per theme, so one
    declaration gets a darker band in light and a lighter band in dark - either

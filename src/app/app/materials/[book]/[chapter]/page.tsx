@@ -44,6 +44,8 @@ export default async function BookChapterPage({
   if (!chapter) notFound();
   const base = `/app/materials/${book.id}/${chapter.slug}`;
   const total = chapter.questions.length;
+  // Not always 1: the math books leave some numbers out.
+  const first = chapter.questions[0]?.number ?? 1;
   const progress =
     chapter.done === 0
       ? `${total} ta savol`
@@ -72,7 +74,7 @@ export default async function BookChapterPage({
           <ProgressBar done={chapter.done} total={total} label={progress} />
         </div>
         <Link
-          href={`${base}/practice?from=${chapter.next ?? 1}`}
+          href={`${base}/practice?from=${chapter.next ?? first}`}
           className="mt-4 flex min-h-14 items-center justify-center rounded-control bg-book-ink px-5 font-medium text-white hover:brightness-125"
         >
           {chapter.next === null
@@ -98,7 +100,10 @@ export default async function BookChapterPage({
                 </div>
               ))}
             </dl>
-            {chapter.tip && <Tip text={chapter.tip} />}
+            {/* Each book's own words above its tip. */}
+            {chapter.tip && (
+              <Tip title={book.subject === "math" ? "Kalkulyator maslahati" : "Maslahat"} text={chapter.tip} />
+            )}
           </section>
         )}
 
@@ -120,10 +125,10 @@ export default async function BookChapterPage({
 // White on black with an orange label, and what the book sets in bold in the
 // same orange. The tokens are turned round on the card, so MarkedText needs to
 // know nothing about where it stands.
-function Tip({ text }: { text: string }) {
+function Tip({ title, text }: { title: string; text: string }) {
   return (
     <div className="mt-3 rounded-card bg-book-ink px-4 py-3 text-white [--color-text:var(--color-book)] [--color-book-brown:var(--color-book-cream)]">
-      <h3 className="font-mono text-[13px] tracking-[0.16em] text-book uppercase">Maslahat</h3>
+      <h3 className="font-mono text-[13px] tracking-[0.16em] text-book uppercase">{title}</h3>
       <p className="mt-1">
         <MarkedText text={text} />
       </p>

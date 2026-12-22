@@ -24,7 +24,7 @@ import path from "node:path";
 // does anywhere else.
 const readFileSync = (file: string, encoding: "utf8"): string =>
   readFileRaw(file, encoding).split("\r\n").join("\n");
-import { isAnswerCorrect } from "@/lib/answer-check";
+import { answersToShow, howToType, isAnswerCorrect, unreadableAnswerForms } from "@/lib/answer-check";
 
 const ROOT = path.resolve(__dirname, "..");
 
@@ -141,6 +141,152 @@ describe("SPR: truncating or rounding at the fourth digit", () => {
   });
   test("a negative repeating decimal truncates toward zero", () => {
     assert.equal(isAnswerCorrect("spr", "-.6666", "-2/3"), true);
+  });
+});
+
+// The table printed on the exam itself, "Examples: Answer / Acceptable ways to
+// enter answer / Unacceptable", row by row. The digits are counted as they are
+// typed: 0.666 has four and is right, .666 has three and is not.
+describe("SPR: the examples in the exam's own directions", () => {
+  const rows: [answer: string, right: string[], wrong: string[]][] = [
+    ["7/2", ["3.5", "3.50", "7/2"], ["31/2", "3 1/2"]],
+    ["2/3", ["2/3", ".6666", ".6667", "0.666", "0.667"], ["0.66", ".66", "0.67", ".67", ".666", ".667"]],
+    ["-1/3", ["-1/3", "-.3333", "-0.333"], ["-.33", "-0.33", ".3333"]],
+  ];
+  for (const [answer, right, wrong] of rows) {
+    test(`${answer}: every acceptable way`, () => {
+      for (const typed of right) assert.equal(isAnswerCorrect("spr", typed, answer), true, typed);
+    });
+    test(`${answer}: every unacceptable way`, () => {
+      for (const typed of wrong) assert.equal(isAnswerCorrect("spr", typed, answer), false, typed);
+    });
+  }
+
+  test("a big number has its four digits in front of the point too", () => {
+    assert.equal(isAnswerCorrect("spr", "97.33", "292/3"), true);
+    assert.equal(isAnswerCorrect("spr", "97.3", "292/3"), false);
+  });
+});
+
+// SAT TOP's own math books. Every answer here is one that is printed in them.
+describe("SPR: a formula is compared by what it is worth", () => {
+  const right = (answer: string, ...typed: string[]) => {
+    for (const text of typed) assert.equal(isAnswerCorrect("spr", text, answer), true, `${text} for ${answer}`);
+  };
+  const wrong = (answer: string, ...typed: string[]) => {
+    for (const text of typed) assert.equal(isAnswerCorrect("spr", text, answer), false, `${text} for ${answer}`);
+  };
+
+  test("in any order, with or without the sign for times", () => {
+    right("$114t + 20$", "114t+20", "20 + 114t", "114*t + 20", "2(57t + 10)", "T(114) + 20", "114T + 20");
+    wrong("$114t + 20$", "114t - 20", "114 + 20t", "134t", "114x + 20", "114", "t", "");
+  });
+
+  test("multiplied out or not, with the letter in front or without", () => {
+    right("$c = 100(b - 1)$", "100(b-1)", "100b - 100", "c = 100b-100", "C=100(B−1)");
+    right("$f(x) = 205x + 205$", "205x+205", "205(x + 1)", "f(x)=205x+205", "y = 205x+205");
+    wrong("$c = 100(b - 1)$", "100b - 1", "100(b+1)");
+  });
+
+  test("a fraction, however it is bracketed", () => {
+    right("$\\frac{220p}{3} + 240$", "220p/3 + 240", "(220p)/3+240", "240 + 220/3 p", "(220p + 720)/3");
+    right("$91 + \\frac{p^2}{16}$", "91 + p^2/16", "91+p²/16", "(p^2 + 1456)/16", "(p/4)^2 + 91");
+    right("$q = \\frac{prs}{pr + ps + rs}$", "prs/(pr+ps+rs)", "q=(p*r*s)/(rs + pr + ps)", "1/(1/p + 1/r + 1/s)");
+    wrong("$q = \\frac{prs}{pr + ps + rs}$", "(pr+ps+rs)/prs", "prs/pr+ps+rs", "p + r + s");
+  });
+
+  test("a root with letters under it", () => {
+    const answer = "$x = \\frac{\\sqrt{6y - 7z}}{yz\\sqrt{42}}$";
+    right(answer, "sqrt(6y-7z)/(yz sqrt(42))", "√(6y−7z)/(yz√42)", "sqrt((6y-7z)/42)/(yz)", "x = sqrt(6y - 7z)/(y*z*sqrt42)");
+    wrong(answer, "sqrt(7z-6y)/(yz sqrt(42))", "(6y-7z)/(42yz)", "sqrt(6y-7z)/(yz)");
+  });
+
+  test("a number with a root or pi is right as itself and as a decimal", () => {
+    right("5776√3 or 10004.33 or 10004", "5776√3", "5776sqrt(3)", "5776 sqrt 3", "5776*3^(1/2)", "10004.33", "10,004.33", "10004.3", "10004");
+    right("12π or 37.70 or 37.69", "12π", "12pi", "12 pi", "pi*12", "37.70", "37.7", "37.69", "37.699");
+    right("√3 or 1.73 or 1.732", "√3", "sqrt3", "1.732", "1.73");
+    right("297+27√73 or 527.69 or 527.6 or 527.7", "297 + 27√73", "27(11 + sqrt(73))", "527.7");
+    wrong("5776√3 or 10004.33 or 10004", "5776", "5776√2", "10005", "5776x");
+    wrong("12π or 37.70 or 37.69", "12", "38", "12p");
+  });
+});
+
+describe("SPR: several things at once", () => {
+  test("all of them are needed, in any order", () => {
+    for (const typed of ["3, 3, 6", "3,3,6", "6 3 3", "3; 6; 3", "3 and 3 and 6"]) {
+      assert.equal(isAnswerCorrect("spr", typed, "3, 3, 6"), true, typed);
+    }
+    for (const typed of ["3", "6", "3, 6", "3, 6, 6", "3, 3, 6, 6", "336", ""]) {
+      assert.equal(isAnswerCorrect("spr", typed, "3, 3, 6"), false, typed);
+    }
+  });
+
+  test("statements by their number", () => {
+    for (const typed of ["I and II", "i, ii", "II & I", "I and II only", "1 and 2", "1,2"]) {
+      assert.equal(isAnswerCorrect("spr", typed, "I and II"), true, typed);
+    }
+    for (const typed of ["I", "II", "I and III", "I, II and III", "III"]) {
+      assert.equal(isAnswerCorrect("spr", typed, "I and II"), false, typed);
+    }
+  });
+
+  test("an answer with \"or\" in it is still any one of them", () => {
+    assert.equal(isAnswerCorrect("spr", "8", "7, 8, or 13"), true);
+    assert.equal(isAnswerCorrect("spr", "7, 8, 13", "7, 8, or 13"), false);
+  });
+});
+
+describe("SPR: a word", () => {
+  test("small letters, a full stop and a short sentence are all fine", () => {
+    for (const typed of ["Equal", "equal", " equal. ", "They are equal", "both equal"]) {
+      assert.equal(isAnswerCorrect("spr", typed, "Equal"), true, typed);
+    }
+    for (const typed of ["not equal", "A", "unequal", "", "0"]) {
+      assert.equal(isAnswerCorrect("spr", typed, "Equal"), false, typed);
+    }
+  });
+});
+
+describe("the line under the answer box", () => {
+  test("a question that wants a number has none", () => {
+    for (const answer of ["7", ".5 or 1/2", "3,540", "five sevenths", "7, 8, or 13", "7 over 6"]) {
+      assert.equal(howToType(answer), null, answer);
+    }
+  });
+
+  test("it says how to type and never gives the answer away", () => {
+    for (const answer of ["$114t + 20$", "5776√3 or 10004.33 or 10004", "3, 3, 6", "I and II", "Equal"]) {
+      const says = howToType(answer);
+      assert.ok(says, answer);
+      assert.doesNotMatch(says, /114|20|5776|10004|\b6\b|\bII\b|equal/i);
+    }
+  });
+
+  test("every form in the books can be read, so the bank's check stays quiet", () => {
+    for (const answer of ["$114t + 20$", "5776√3 or 10004.33 or 10004", "$f(x) = 205x + 205$"]) {
+      assert.deepEqual(unreadableAnswerForms(answer), []);
+    }
+  });
+});
+
+describe("the forms of an answer a student is shown", () => {
+  test("one that is only there to be marked right is not shown", () => {
+    const shown: [string, string[]][] = [
+      ["5776√3 or 10004.33 or 10004", ["5776√3"]],
+      ["3.12 or 78/25", ["3.12"]],
+      ["2/3 or 0.6666 or 0.6667 or 0.667", ["2/3"]],
+      ["41 or 42 or 43", ["41", "42", "43"]],
+      ["-1/3 or -.3333", ["-1/3"]],
+      ["$114t + 20$", ["$114t + 20$"]],
+      ["Equal", ["Equal"]],
+      ["3, 3, 6", ["3, 3, 6"]],
+    ];
+    for (const [answer, forms] of shown) assert.deepEqual(answersToShow(answer), forms, answer);
+  });
+
+  test("two answers that are close to each other are both shown", () => {
+    assert.deepEqual(answersToShow("4 or 4.5"), ["4", "4.5"]);
+    assert.deepEqual(answersToShow("3.5 or 3"), ["3.5", "3"]);
   });
 });
 

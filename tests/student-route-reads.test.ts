@@ -116,10 +116,11 @@ describe("/app/practice loads the ids it uses, not the question HTML behind them
     // ...and it is the WIDE sibling that makes it, the one that renders what
     // comes back. The ids path making this call would be the old bug wearing
     // the new read.
-    assert.match(body(lib, "async function getAttemptQuestionList("), /attempt_question_cards/);
+    assert.match(body(lib, "async function bankCards("), /attempt_question_cards/);
+    assert.match(body(lib, "async function getAttemptQuestionList("), /bankCards\(/);
     assert.doesNotMatch(
       body(lib, "async function getAttemptQuestionIds("),
-      /attempt_question_cards/,
+      /attempt_question_cards|bankCards/,
       "the ids path is paying for the preview again",
     );
     // And the select it replaced has not crept back in beside it.
@@ -133,16 +134,17 @@ describe("/app/practice loads the ids it uses, not the question HTML behind them
   test("there is exactly ONE copy of which attempts count as saved, and one of mistakes", () => {
     // The whole risk of adding a narrow sibling: two predicates that drift, so
     // the list screen shows one set and the sitting practises another.
-    assert.equal(
-      count(lib, '.or("is_correct.eq.false,wrong_count.gt.0")'),
-      1,
-      "the mistakes predicate has been copied - the list and the sitting can now disagree",
-    );
-    assert.equal(
-      count(lib, '.eq("saved", true)'),
-      1,
-      "the saved predicate has been copied - the list and the sitting can now disagree",
-    );
+    //
+    // It is read by two files now, the bank's and the books', so it is written
+    // down in a third and neither of the two may spell it out.
+    const own = read("src/lib/book-own-questions.ts");
+    const rule = read("src/lib/practice-filters.ts");
+    assert.match(rule, /saved: "saved\.eq\.true"/);
+    assert.match(rule, /mistakes: "is_correct\.eq\.false,wrong_count\.gt\.0"/);
+    for (const [name, source] of Object.entries({ "practice-session.ts": lib, "book-own-questions.ts": own })) {
+      assert.equal(count(source, ".or(ATTEMPT_LIST[kind])"), 1, `${name} does not use the shared rule`);
+      assert.doesNotMatch(source, /is_correct\.eq\.false|"saved", true|saved\.eq\.true/, `${name} has a copy of the rule`);
+    }
   });
 
   test("both siblings reach that predicate through the same helper", () => {
