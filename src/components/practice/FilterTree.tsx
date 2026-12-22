@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { FilterChip } from "@/components/app/FilterControls";
+import { CheckIcon, ChevronRightIcon } from "@/components/app/icons";
+import { MAIN_BUTTON } from "@/components/practice/QuestionBar";
 import { DEFAULT_TIMING_MODE, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 // Type-only: erased at compile time, so importing from practice.ts (a
 // server-only module - it talks to Supabase) here is safe.
@@ -9,7 +12,7 @@ import type { DomainGroup, Section } from "@/lib/practice";
 // Value imports must come from the dependency-free practice-filters module,
 // not practice.ts - that one pulls in the server-only Supabase client, which
 // cannot be bundled into this client component. See practice-filters.ts.
-import { countMatching, sumMatrices } from "@/lib/practice-filters";
+import { COUNT_NAMES, countMatching, sumMatrices } from "@/lib/practice-filters";
 import { countFilteredQuestions } from "@/lib/practice-session";
 
 const DIFFICULTIES = [
@@ -18,10 +21,12 @@ const DIFFICULTIES = [
   { value: "H", label: "Hard" },
 ] as const;
 
+// The values are what the server is asked for. "correct" there means never
+// answered wrong and "incorrect" ever answered wrong, and the labels say so.
 const STATUSES = [
   { value: "unanswered", label: "Unanswered" },
-  { value: "correct", label: "Correct" },
-  { value: "incorrect", label: "Incorrect" },
+  { value: "correct", label: COUNT_NAMES.neverWrong },
+  { value: "incorrect", label: COUNT_NAMES.everWrong },
   { value: "marked", label: "Marked for review" },
 ] as const;
 
@@ -90,7 +95,7 @@ function relativeTime(iso: string): string {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return `${days} days ago`;
   if (days < 35) return `${Math.floor(days / 7)}w ago`;
   return `${Math.floor(days / 30)}mo ago`;
 }
@@ -165,7 +170,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
   //
   // This used to be a sum of the selected skills' totals, computed here in
   // the browser. That number ignored the difficulty and status chips
-  // completely, so pressing Easy or Incorrect left it sitting at 1,697 and
+  // completely, so pressing Easy or Mistakes left it sitting at 1,697 and
   // the filters looked dead - and it ignored session length too, so the
   // button promised 1,697 questions and then started a session of 25. It is
   // now the same count, from the same code path, as the pool the session is
@@ -306,185 +311,164 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
     });
   }
 
-  return (
-    <div>
-      {showFinishedNotice && (
-        <p role="status" className="mt-6 rounded-[2px] border border-divider bg-surface px-3 py-2 text-sm text-text-2">
-          That session is finished - pick filters to start a new one.
-        </p>
-      )}
+  const chosen =
+    selectedSkills.size > 0 ||
+    difficulties.size > 0 ||
+    statuses.size > 0 ||
+    sessionLength !== DEFAULT_SESSION_LENGTH ||
+    timingMode !== DEFAULT_TIMING_MODE;
 
-      <div className="mt-6 flex flex-col gap-1">
-        <p className="text-sm text-text-2">
-          <span className="font-medium text-text">{summaryCount.toLocaleString("en-US")}</span>{" "}
+  return (
+    <>
+      <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-4 pb-8">
+        {showFinishedNotice && (
+          <p role="status" className="mb-4 rounded-control bg-surface px-4 py-3 text-text">
+            That session is finished - pick filters to start a new one.
+          </p>
+        )}
+
+        <p className="text-text-2">
+          <span className="font-semibold text-text">{summaryCount.toLocaleString("en-US")}</span>{" "}
           {isDefaultView ? "unanswered question" : "question"}
           {summaryCount === 1 ? "" : "s"} {isDefaultView ? "ready to practice" : "match your filters"}
         </p>
         {willReuseAnswered && (
-          <p className="text-xs text-text-3">You&apos;ve answered every question here - Start will let you try them again.</p>
+          <p className="mt-0.5 text-sm text-text-2">
+            You&apos;ve answered every question here. Start will let you try them again.
+          </p>
         )}
-      </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        {SORTS.map((s) => (
-          <button
-            key={s.value}
-            type="button"
-            // Tapping the active sort returns to the alphabetical default -
-            // see the SortMode comment for why a neutral state has to stay
-            // reachable.
-            onClick={() => setSortMode((prev) => (prev === s.value ? "default" : s.value))}
-            aria-pressed={sortMode === s.value}
-            className={`flex min-h-11 items-center rounded-[2px] border px-3 text-xs ${
-              sortMode === s.value ? "border-blue bg-blue/10 text-text" : "border-divider text-text-2"
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Timing modes. A separate row from the sorts on purpose: ordering the
-          skill list and putting a clock on each question are two different
-          axes, and the old single row mixed them only because both happened to
-          be chips. Each mode's per-question allotment is derived from the
-          question's own section, difficulty and type - see
-          src/lib/practice-timing.ts, which both this screen and the practice
-          screen read from so the promise here matches the clock there. */}
-      <div className="mt-3">
-        <p className="text-xs text-text-3">Timing</p>
-        <div className="mt-1.5 flex flex-wrap gap-2">
-          {TIMING_MODES.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              onClick={() => setTimingMode(m.value)}
-              aria-pressed={timingMode === m.value}
-              className={`flex min-h-11 flex-col items-start justify-center rounded-[2px] border px-3 py-1 text-left ${
-                timingMode === m.value ? "border-blue bg-blue/10 text-text" : "border-divider text-text-2"
-              }`}
-            >
-              <span className="text-xs">{m.label}</span>
-              <span className="text-[10px] text-text-3">{m.blurb}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-col gap-2">
-        {domains.map((group) => {
-          const isOpen = expanded.has(group.domain);
-          const domainMatrix = sumMatrices(group.skills.map((sk) => sk.matrix));
-          const domainCount = countMatching(domainMatrix, difficultyArray, effectiveStatuses);
-          const domainEmpty = !isDefaultView && domainCount === 0;
-          const sortedSkills = sortSkills(group.skills, sortMode);
-
-          return (
-            <div
-              key={group.domain}
-              // "No matches" is signalled by a dashed edge, NOT by opacity.
-              // opacity multiplies every descendant, so dimming the card took
-              // its own text down with it: measured against this project's
-              // tokens on #141820, text-2 drops from 6.90:1 to 2.68:1 and
-              // text-3 from 5.67:1 to 2.37:1 - both under the 4.5:1 floor,
-              // and the row that says "0 matches" is exactly the text a
-              // student needs to read there.
-              className={`rounded-[2px] border bg-surface ${
-                domainEmpty ? "border-dashed border-input-border" : "border-divider"
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => toggleDomain(group.domain)}
-                aria-expanded={isOpen}
-                className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2 text-left"
-              >
-                <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <span className="font-medium text-text">{group.domain}</span>
-                  <span className="whitespace-nowrap text-xs text-text-3">
-                    {countLabel(domainCount, isDefaultView ? "unanswered" : "match", isDefaultView ? "unanswered" : "matches")}
-                  </span>
-                </span>
-                <span aria-hidden="true" className={`shrink-0 text-text-3 transition-transform ${isOpen ? "rotate-90" : ""}`}>
-                  ›
-                </span>
-              </button>
-              {isOpen && (
-                <ul className="flex flex-col gap-1 border-t border-divider px-2 py-2">
-                  {sortedSkills.map((skill) => {
-                    const checked = selectedSkills.has(skill.skill);
-                    const skillCount = countMatching(skill.matrix, difficultyArray, effectiveStatuses);
-                    const skillEmpty = !isDefaultView && skillCount === 0;
-                    // At most one trailing badge plus the count, so a long
-                    // skill name never gets squeezed off a 375px row: the
-                    // active sort's own badge takes the coverage percent's
-                    // place rather than sitting alongside it.
-                    const showPercent = isDefaultView && sortMode === "default" && skill.solvedPercent !== null;
-                    return (
-                      <li key={skill.skill}>
-                        <button
-                          type="button"
-                          onClick={() => toggleSkill(skill.skill)}
-                          // The tick below is drawn as a styled <span>, so
-                          // without this a screen reader announced "Linear
-                          // equations, 214 unanswered, button" identically
-                          // whether the skill was selected or not - on the
-                          // screen where a student chooses what to practise.
-                          // aria-pressed rather than role="checkbox" to match
-                          // the sort and timing chips in this same file, which
-                          // already do it this way.
-                          aria-pressed={checked}
-                          // Same rule as the domain card above: no opacity on
-                          // anything carrying text. The count beside the name
-                          // already reads "0", which is the actual signal.
-                          className={`flex min-h-11 w-full items-center gap-2 rounded-[2px] px-2 text-left hover:bg-canvas ${
-                            skillEmpty ? "border border-dashed border-divider" : ""
-                          }`}
-                        >
-                          <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border ${
-                              checked ? "border-blue bg-blue" : "border-input-border"
-                            }`}
-                          >
-                            {checked && (
-                              <span aria-hidden="true" className="text-xs text-text">
-                                ✓
-                              </span>
-                            )}
-                          </span>
-                          <span className="min-w-0 flex-1 text-sm text-text">{skill.skill}</span>
-                          {sortMode === "missed" && skill.incorrectCount > 0 && (
-                            <span className="shrink-0 rounded-[2px] border border-red/40 bg-red/10 px-1.5 py-0.5 text-[10px] whitespace-nowrap text-red">
-                              {skill.incorrectCount} incorrect
-                            </span>
-                          )}
-                          {sortMode === "recent" && (
-                            <span className="shrink-0 text-[10px] whitespace-nowrap text-text-3">
-                              {skill.lastPracticedAt ? relativeTime(skill.lastPracticedAt) : "Not started"}
-                            </span>
-                          )}
-                          <span className="shrink-0 text-right text-xs text-text-3">
-                            {countLabel(skillCount, isDefaultView ? "unanswered" : "match", isDefaultView ? "unanswered" : "matches")}
-                          </span>
-                          {showPercent && (
-                            <span className="w-10 shrink-0 text-right text-xs font-medium text-text-2">
-                              {skill.solvedPercent}%
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+        <section aria-labelledby="topics-title" className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="topics-title" className="font-heading text-lg font-semibold text-text">
+              Topics
+            </h2>
+            <div className="flex gap-2">
+              {SORTS.map((s) => (
+                <FilterChip
+                  key={s.value}
+                  label={s.label}
+                  active={sortMode === s.value}
+                  // Tapping the active sort returns to the alphabetical default -
+                  // see the SortMode comment for why a neutral state has to stay
+                  // reachable.
+                  onClick={() => setSortMode((prev) => (prev === s.value ? "default" : s.value))}
+                />
+              ))}
             </div>
-          );
-        })}
-      </div>
+          </div>
 
-      <div className="mt-6 flex flex-col gap-4 rounded-[2px] border border-divider bg-surface p-4">
-        <div>
-          <p className="mb-2 text-sm text-text-2">Difficulty</p>
+          <div className="mt-3 flex flex-col gap-2">
+            {domains.map((group) => {
+              const isOpen = expanded.has(group.domain);
+              const domainMatrix = sumMatrices(group.skills.map((sk) => sk.matrix));
+              const domainCount = countMatching(domainMatrix, difficultyArray, effectiveStatuses);
+              const domainEmpty = !isDefaultView && domainCount === 0;
+              const sortedSkills = sortSkills(group.skills, sortMode);
+
+              return (
+                <div
+                  key={group.domain}
+                  // "No matches" is signalled by a dashed edge, NOT by opacity.
+                  // opacity multiplies every descendant, so dimming the card took
+                  // its own text down with it, under 4.5:1 - and the row that
+                  // says "0 matches" is exactly the text a student needs there.
+                  className={`overflow-hidden rounded-card border bg-surface ${
+                    domainEmpty ? "border-dashed border-input-border" : "border-transparent"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDomain(group.domain)}
+                    aria-expanded={isOpen}
+                    className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-lift"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="font-medium text-text">{group.domain}</span>
+                      <span className="text-sm whitespace-nowrap text-text-2">
+                        {countLabel(domainCount, isDefaultView ? "unanswered" : "match", isDefaultView ? "unanswered" : "matches")}
+                      </span>
+                    </span>
+                    <ChevronRightIcon className={`h-4 w-4 shrink-0 text-text-2 ${isOpen ? "rotate-90" : ""}`} />
+                  </button>
+                  {isOpen && (
+                    <ul className="flex flex-col border-t border-divider px-2 py-2">
+                      {sortedSkills.map((skill) => {
+                        const checked = selectedSkills.has(skill.skill);
+                        const skillCount = countMatching(skill.matrix, difficultyArray, effectiveStatuses);
+                        const skillEmpty = !isDefaultView && skillCount === 0;
+                        // At most one trailing badge plus the count, so a long
+                        // skill name never gets squeezed off a 375px row: the
+                        // active sort's own badge takes the coverage percent's
+                        // place rather than sitting alongside it.
+                        const showPercent = isDefaultView && sortMode === "default" && skill.solvedPercent !== null;
+                        return (
+                          <li key={skill.skill}>
+                            <button
+                              type="button"
+                              onClick={() => toggleSkill(skill.skill)}
+                              // The tick below is drawn as a styled <span>, so
+                              // without this a screen reader announced "Linear
+                              // equations, 214 unanswered, button" identically
+                              // whether the skill was selected or not - on the
+                              // screen where a student chooses what to practice.
+                              // aria-pressed rather than role="checkbox" to match
+                              // the sort and timing chips in this same file, which
+                              // already do it this way.
+                              aria-pressed={checked}
+                              // Same rule as the domain card above: no opacity on
+                              // a row that has nothing in it.
+                              className={`flex min-h-12 w-full items-center gap-3 rounded-control px-2 py-1.5 text-left hover:bg-lift ${
+                                skillEmpty ? "border border-dashed border-input-border" : ""
+                              }`}
+                            >
+                              <span
+                                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-chip border ${
+                                  checked ? "border-picked-edge bg-picked text-on-picked" : "border-input-border"
+                                }`}
+                              >
+                                {checked && <CheckIcon className="h-4 w-4" strokeWidth={2.5} />}
+                              </span>
+                              <span className="min-w-0 flex-1 text-text">{skill.skill}</span>
+                              {sortMode === "missed" && skill.incorrectCount > 0 && (
+                                <span className="shrink-0 text-sm whitespace-nowrap text-red">
+                                  {countLabel(skill.incorrectCount, "mistake", "mistakes")}
+                                </span>
+                              )}
+                              {sortMode === "recent" && (
+                                <span className="shrink-0 text-sm whitespace-nowrap text-text-2">
+                                  {skill.lastPracticedAt ? relativeTime(skill.lastPracticedAt) : "Not started"}
+                                </span>
+                              )}
+                              {/* The word is on the card's own row, three lines up at
+                                  most, so here the number is enough to see. */}
+                              <span className="shrink-0 text-right text-sm text-text-2">
+                                {skillCount.toLocaleString("en-US")}
+                                <span className="sr-only">
+                                  {" "}
+                                  {isDefaultView ? "unanswered" : skillCount === 1 ? "match" : "matches"}
+                                </span>
+                                {showPercent && (
+                                  <span className="block text-note text-text-3">{skill.solvedPercent}% done</span>
+                                )}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section aria-labelledby="which-title" className="mt-8">
+          <h2 id="which-title" className="font-heading text-lg font-semibold text-text">
+            Which questions
+          </h2>
+          <h3 className="mt-3 mb-2 text-sm text-text-2">Difficulty</h3>
           <div className="flex flex-wrap gap-2">
             {DIFFICULTIES.map((d) => {
               const count = countMatching(poolMatrix, [d.value], effectiveStatuses);
@@ -498,9 +482,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               );
             })}
           </div>
-        </div>
-        <div>
-          <p className="mb-2 text-sm text-text-2">Status</p>
+          <h3 className="mt-4 mb-2 text-sm text-text-2">Status</h3>
           <div className="flex flex-wrap gap-2">
             {STATUSES.map((s) => {
               const count = countMatching(poolMatrix, difficultyArray, [s.value]);
@@ -514,106 +496,120 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               );
             })}
           </div>
-        </div>
+        </section>
 
-        <div>
-          <p className="mb-2 text-sm text-text-2">Session length</p>
-          <div className="grid grid-cols-2 gap-2">
-            {SESSION_LENGTHS.map((option) => {
-              const active = sessionLength === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setSessionLength(option.value)}
-                  aria-pressed={active}
-                  className={`flex min-h-11 flex-col justify-center rounded-[2px] border px-3 py-2 text-left ${
-                    active ? "border-blue bg-blue/10" : "border-divider"
-                  }`}
-                >
-                  <span className={`text-sm ${active ? "text-text" : "text-text-2"}`}>
-                    {option.title}
-                    {option.value === DEFAULT_SESSION_LENGTH && (
-                      <span className="ml-1.5 text-[10px] uppercase tracking-wide text-yellow">Best</span>
-                    )}
-                  </span>
-                  <span className="text-xs text-text-3">{option.detail}</span>
-                </button>
-              );
-            })}
+        <section aria-labelledby="set-title" className="mt-8">
+          <h2 id="set-title" className="font-heading text-lg font-semibold text-text">
+            Your set
+          </h2>
+          <h3 className="mt-3 mb-2 text-sm text-text-2">Length</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {SESSION_LENGTHS.map((option) => (
+              <SetOption
+                key={option.value}
+                title={option.title}
+                detail={option.detail}
+                active={sessionLength === option.value}
+                onClick={() => setSessionLength(option.value)}
+              />
+            ))}
           </div>
-          <p className="mt-2 text-xs text-text-3">
-            A checkpoint, not a limit — you can carry straight on afterwards.
+          <p className="mt-2 text-sm text-text-2">
+            A checkpoint, not a limit: you can carry straight on afterwards.
           </p>
-        </div>
+
+          {/* The clock is its own choice, apart from the order of the topics:
+              one sorts a list, the other changes how the set feels. Each mode's
+              time for a question comes from the question's own section,
+              difficulty and type - see src/lib/practice-timing.ts, which both
+              this screen and the practice screen read from, so the promise here
+              matches the clock there. */}
+          <h3 className="mt-4 mb-2 text-sm text-text-2">Timing</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {TIMING_MODES.map((m) => (
+              <SetOption
+                key={m.value}
+                title={m.label}
+                detail={m.blurb}
+                active={timingMode === m.value}
+                onClick={() => setTimingMode(m.value)}
+              />
+            ))}
+          </div>
+        </section>
       </div>
 
-      {/* Pinned to the viewport, so on desktop it has to be told where the
-          sidebar ends. Sidebar.tsx is w-72 expanded and w-20 collapsed, and
-          exposes the state as nothing but that width class - no attribute,
-          no CSS variable - so the collapsed offset is keyed off the class
-          itself: the shell renders <nav> then the main column <div>, and
-          `nav.w-20 ~ div &` matches this bar only while the nav is at w-20.
-          Both offsets and the selector name the same two widths as
-          Sidebar.tsx; change one there and all three here must follow.
-          The 200ms left transition matches the sidebar's own width
-          transition, so the bar slides with it instead of jumping. */}
-      <div className="fixed inset-x-0 bottom-14 z-30 flex items-center justify-between border-t border-divider bg-surface px-4 py-3 md:bottom-0 md:left-72 md:transition-[left] md:duration-200 md:[nav.w-20~div_&]:left-20">
-        <button
-          type="button"
-          onClick={handleClear}
-          className="flex min-h-11 items-center rounded-[2px] px-4 text-sm text-text-2 hover:text-text"
-        >
-          Clear all
-        </button>
-        {/* The count sits next to the button rather than under it: at 375px the
-            bar is 343px wide and "Clear all" + a short count + "Start (25)"
-            fits on one line, where a second line would push the bar over the
-            mobile tab bar. */}
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="truncate text-xs text-text-3" role="status" aria-live="polite">
-            {counting
-              ? "Counting…"
-              : currentTotal === null
-                ? ""
-                : currentTotal === 0
-                  ? "Nothing matches"
-                  : `${currentTotal.toLocaleString("en-US")} match`}
-          </span>
+      {/* sticky, not fixed. It was fixed to the window and had to be told where
+          the menu beside it ends, and at one of the menu's two widths it was
+          told wrong: 208px too far to the right. A sticky bar stands at the
+          bottom of the column it is in, whatever is beside that column. */}
+      <div data-bar="bottom" className="sticky bottom-0 z-30 border-t border-divider bg-canvas">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-5 py-3">
+          {/* Out of sight while there is nothing to clear, and still in its
+              place, so the row does not move under a thumb. */}
           <button
             type="button"
-            onClick={handleStart}
-            // Disabled when the server has confirmed the filter matches
-            // nothing - never on the client's own instant count, which is
-            // deliberately approximate for 250ms (see above) - and while a
-            // Start is already on its way, so a second tap cannot open a
-            // second session behind the first.
-            disabled={currentTotal === 0 || starting}
-            aria-busy={starting}
-            className="flex min-h-11 shrink-0 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
+            onClick={handleClear}
+            className={`-ml-2 flex min-h-12 shrink-0 items-center rounded-control px-2 text-text-2 hover:text-text ${chosen ? "" : "invisible"}`}
           >
-            {starting ? "Starting…" : startCount === null ? "Start" : `Start (${startCount})`}
+            Clear all
           </button>
+          {/* The count sits next to the button rather than under it: at 375px
+              "Clear all", a short count and "Start (25)" fit on one line. */}
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="truncate text-sm text-text-2" role="status" aria-live="polite">
+              {counting
+                ? "Counting…"
+                : currentTotal === null
+                  ? ""
+                  : currentTotal === 0
+                    ? "Nothing matches"
+                    : `${currentTotal.toLocaleString("en-US")} match`}
+            </span>
+            <button
+              type="button"
+              onClick={handleStart}
+              // Disabled when the server has confirmed the filter matches
+              // nothing - never on the client's own instant count, which is
+              // deliberately approximate for 250ms (see above) - and while a
+              // Start is already on its way, so a second tap cannot open a
+              // second session behind the first.
+              disabled={currentTotal === 0 || starting}
+              aria-busy={starting}
+              className={`${MAIN_BUTTON} shrink-0 px-7`}
+            >
+              {starting ? "Starting…" : startCount === null ? "Start" : `Start (${startCount})`}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
-function FilterChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+// One of four, of a kind: how long the set is, or what clock is on it.
+function SetOption({
+  title,
+  detail,
+  active,
+  onClick,
+}: {
+  title: string;
+  detail: string;
+  active: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      // Used for both the Difficulty and Status rows. Selection was conveyed
-      // by border and background colour alone, which is invisible to a screen
-      // reader and to anyone who cannot distinguish the two states by hue.
       aria-pressed={active}
-      className={`flex min-h-11 items-center rounded-[2px] border px-3 text-sm ${
-        active ? "border-blue bg-blue/10 text-text" : "border-divider text-text-2"
+      className={`flex min-h-15 flex-col justify-center rounded-control border px-3.5 py-2 text-left ${
+        active ? "border-picked-edge bg-lift" : "border-divider hover:border-input-border"
       }`}
     >
-      {label}
+      <span className="font-medium text-text">{title}</span>
+      <span className="text-sm text-text-2">{detail}</span>
     </button>
   );
 }

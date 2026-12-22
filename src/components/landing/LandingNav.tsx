@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowRightIcon, MountainIcon } from "@/components/app/icons";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
-import { MountainMark } from "@/components/landing/MountainMark";
 
 // ROOT-RELATIVE, not bare fragments. "#features" resolves against whatever
 // path the visitor is on, so on /sat-mavzulari, /sat-imtihon-sanalari, the 29
@@ -19,12 +19,30 @@ import { MountainMark } from "@/components/landing/MountainMark";
 // without a reload; anywhere else Next does a client navigation to "/" and
 // then scrolls, instead of the full document load a bare <a> would cost a
 // student on a slow mobile connection.
-const LINKS = [
-  { href: "/#features", label: "Features" },
-  { href: "/#results", label: "Results" },
-  { href: "/#mocks", label: "Mocks" },
-  { href: "/#courses", label: "Pricing" },
-];
+const ENGLISH = {
+  links: [
+    { href: "/#features", label: "Features" },
+    { href: "/#results", label: "Results" },
+    { href: "/#mocks", label: "Mocks" },
+    { href: "/#courses", label: "Pricing" },
+  ],
+  signIn: "Log in",
+  start: "Start free",
+  other: { href: "/uz", label: "O'zbekcha", lang: "uz" },
+};
+
+// The page for parents, /uz. Its bar leads to its own sections, in its language.
+const UZBEK: typeof ENGLISH = {
+  links: [
+    { href: "/uz#sat", label: "SAT nima" },
+    { href: "/uz#natijalar", label: "Natijalar" },
+    { href: "/uz#oqituvchilar", label: "O'qituvchilar" },
+    { href: "/uz#narxlar", label: "Narxlar" },
+  ],
+  signIn: "Kirish",
+  start: "Boshlash",
+  other: { href: "/", label: "English", lang: "en" },
+};
 
 export function LandingNav() {
   const [scrolled, setScrolled] = useState(false);
@@ -32,21 +50,20 @@ export function LandingNav() {
   const pathname = usePathname();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  // IS THERE A PHOTOGRAPH BEHIND THIS BAR? Only on "/" - the summit hero is
-  // the homepage's alone. Everywhere else the bar sits on the plain canvas.
+  // IS THERE A SKY BEHIND THIS BAR? Only on "/" and on its page for parents.
+  // Everywhere else the bar stands on the plain page.
   //
-  // This used to be assumed rather than asked, and the bar forced
-  // data-theme="dark" on itself unconditionally. Over the hero that is right:
-  // the photograph is dark whatever theme the student picked, so the wordmark
-  // and links have to be light. On the other 31 pages it meant dark-theme text
-  // on the light canvas, and a light-mode student saw the SAT TOP wordmark and
-  // every link in the bar disappear into the background.
+  // This used to be assumed rather than asked, and the bar wore the hero's
+  // colors on all 32 pages. On 31 of them a visitor with the other theme saw
+  // the SAT TOP wordmark and every link disappear into the page.
   //
   // Derived from the route rather than taken as a prop on purpose. A prop puts
   // the answer at five call sites, and a public page added next month gets it
   // wrong by omission - which is exactly how this shipped. The component knows
   // its own route; that is one place to look when it breaks.
-  const onHero = pathname === "/";
+  const uzbek = pathname === "/uz";
+  const onHero = pathname === "/" || uzbek;
+  const words = uzbek ? UZBEK : ENGLISH;
 
   // Over the hero the bar starts transparent and turns solid past the fold.
   // Off it there is nothing to float over and page content would otherwise
@@ -132,16 +149,17 @@ export function LandingNav() {
     main.scrollIntoView();
   }
 
-  // "solid" means both things at once: an opaque bar, and no forced palette.
-  // The two always travel together - the dark override exists only to survive
-  // the photograph, and there is no photograph behind a solid bar.
+  // "solid" is both things at once: a ground of its own, and the words in the
+  // colors of the page. Over the sky there is no ground, and the words are the
+  // sky's own navy in both themes, because the sky is the same in both.
   const solid = !onHero || scrolled || menuOpen;
+  const quiet = solid ? "text-text-2 hover:text-text" : "text-sky-ink-2 hover:text-sky-ink";
 
   return (
     <header
-      data-theme={solid ? undefined : "dark"}
-      className={`sticky top-0 z-50 ${
-        solid ? "border-b border-divider bg-canvas" : "border-b border-transparent bg-transparent"
+      lang={uzbek ? "uz" : undefined}
+      className={`sticky top-0 z-50 border-b ${
+        solid ? "border-divider bg-canvas text-text" : "border-transparent text-sky-ink"
       }`}
     >
       {/* First focusable thing in the document, exactly as in the signed-in
@@ -152,15 +170,15 @@ export function LandingNav() {
       <button
         type="button"
         onClick={skipToContent}
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:flex focus-visible:min-h-11 focus-visible:items-center focus-visible:rounded-[2px] focus-visible:bg-blue-button focus-visible:px-4 focus-visible:text-sm focus-visible:font-medium focus-visible:text-on-accent"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:flex focus-visible:min-h-11 focus-visible:items-center focus-visible:rounded-control focus-visible:bg-blue-button focus-visible:px-4 focus-visible:text-sm focus-visible:font-medium focus-visible:text-on-accent"
       >
         Skip to content
       </button>
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-5 sm:gap-3 sm:px-8">
         {/* THE ONE SHRINKABLE THING IN THIS ROW, which is what stops the bar
             overflowing a 320px phone.
             Everything else here has a floor it cannot go below - 44px for
-            each of the three controls on the right, 36px for the mark - so
+            each of the three controls on the right, 28px for the mark - so
             when the row ran out of room something had to give, and with
             shrink-0 on this link nothing could. The overflow went to the
             hamburger, which is the only navigation a phone gets: clipped by
@@ -171,52 +189,19 @@ export function LandingNav() {
             the wordmark truncates rather than pushing. */}
         <Link
           href="/"
-          className="flex min-h-11 min-w-0 items-center gap-2"
+          className="flex min-h-11 min-w-0 items-center gap-2 max-[374px]:-ml-2 max-[374px]:px-2"
           aria-label="SAT TOP home"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-divider bg-surface">
-            <MountainMark className="h-5 w-5 text-text" />
-          </span>
-          {/* MEASURED, not estimated - the previous sum here was done for the
-              wrong question. It budgeted what fits at 320px in order to pick
-              where to HIDE the wordmark, and never checked that the wordmark
-              FITS at the width where it is shown. It did not. On a 375px
-              iPhone, live on 2026-09-06:
-
-                span clientWidth 76.4px, scrollWidth 80px  ->  "SAT T..."
-
-              The brand name rendered clipped, with an ellipsis, on the single
-              most important screen in the product.
-
-              The real arithmetic, all figures read off the live page:
-                375.2  the row
-                -32    px-4, both sides
-                -200.8 the right-hand group, which is shrink-0 and cannot give:
-                       44 ThemeToggle + 4 + 104.8 "Start free" + 4 + 44 burger
-                -8     gap to that group (was 12; gap-2 below sm now)
-                =126.4 left for the mark and the wordmark
-                -36    the h-9 w-9 mark
-                -8     gap to the wordmark (was 10)
-                =80.0  for a wordmark that needs 80.0
-
-              Measured after the change, not predicted: the wordmark sits at its
-              natural 80px, unclipped, with 10.7px of the row still free. (My
-              first attempt at this freed only the two gaps and left 2.7px,
-              which is not headroom - it is luck. The CTA dropping to px-3
-              below sm is what bought the rest; it stays 104.8x44, so the
-              44px rule is untouched.) The reveal moves to min-[375px] to
-              match: below that the mark stands alone, which is the fallback
-              this component already had, and is strictly better than showing
-              a brand name cut in half.
-              strictly better than showing a brand name cut in half.
-
-              truncate stays as the belt to those braces. It is not what
-              failed here; it did exactly its job, which is to clip rather
-              than shove the hamburger off the screen if a font ever swaps
-              wider. The bug was that it was load-bearing at 375px instead of
-              being the last resort it was written to be. */}
-          <span className="hidden truncate font-heading text-base font-semibold tracking-tight text-text min-[375px]:block">
-            SAT <span className="text-yellow">TOP</span>
+          <MountainIcon className="h-7 w-7 shrink-0" strokeWidth={2.25} />
+          {/* 375px IS MEASURED, not picked. In a 375px row, less 20px on both
+              sides, the group on the right takes 201px and cannot give (44 the
+              theme, 105 "Start free", 44 the menu, 4 between them). With the
+              28px mark and two 8px gaps that leaves 90px for a wordmark that
+              needs 80. It once came up 4px short and the brand read "SAT T..."
+              on the most important screen there is. Below 375px the mark stands
+              alone. truncate is the last resort, if a font ever comes out wider. */}
+          <span className="hidden truncate font-heading text-base font-semibold tracking-tight min-[375px]:block">
+            SAT TOP
           </span>
         </Link>
 
@@ -225,11 +210,11 @@ export function LandingNav() {
             as "navigation"; without a name the student picks between three
             identical entries. Sidebar.tsx already labels the app's own. */}
         <nav aria-label="Main" className="ml-6 hidden flex-1 items-center gap-1 md:flex">
-          {LINKS.map((link) => (
+          {words.links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="flex min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:text-text"
+              className={`flex min-h-11 items-center rounded-control px-3 transition-colors ${quiet}`}
             >
               {link.label}
             </Link>
@@ -240,25 +225,32 @@ export function LandingNav() {
             up: these are the controls with a 44px floor, so shrinking them is
             never the right answer - the brand text is. */}
         <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
-          <ThemeToggle className="min-w-11 justify-center px-2 text-text-2 hover:text-text" />
+          <Link
+            href={words.other.href}
+            lang={words.other.lang}
+            className={`hidden min-h-11 items-center rounded-control px-3 transition-colors lg:flex ${quiet}`}
+          >
+            {words.other.label}
+          </Link>
+          <ThemeToggle className={`min-w-11 justify-center px-2 ${quiet}`} />
 
           <Link
             href="/sign-in"
-            className="hidden min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:text-text sm:flex"
+            className={`hidden min-h-11 items-center rounded-control px-3 transition-colors sm:flex ${quiet}`}
           >
-            Log in
+            {words.signIn}
           </Link>
 
-          {/* Blue, not the spec's yellow. Yellow is the summit on this page,
-              and CLAUDE.md caps it at twice per screen - the hero spends both
-              (the headline mark and the primary CTA). A yellow bar button
-              would be a third, sitting directly above the one it duplicates. */}
+          {/* Not yellow: that is the big button in the hero and the flag on the
+              summit, and a third would stand right above the one it repeats. */}
           <Link
             href="/sign-in"
-            className="flex min-h-11 items-center gap-1.5 rounded-[2px] bg-blue-button px-3 text-sm sm:px-4 font-semibold text-on-accent transition-[filter] hover:brightness-110"
+            className={`flex min-h-11 items-center gap-1.5 rounded-control px-3 text-sm font-semibold hover:brightness-110 sm:px-4 ${
+              solid ? "bg-blue-button text-on-accent" : "bg-sky-ink text-white"
+            }`}
           >
-            Start free
-            <span aria-hidden>&rarr;</span>
+            {words.start}
+            <ArrowRightIcon className="h-4 w-4" strokeWidth={2} />
           </Link>
 
           {/* shrink-0 is load-bearing, not decoration. h-11 w-11 asks for
@@ -272,7 +264,7 @@ export function LandingNav() {
             aria-expanded={menuOpen}
             aria-controls="landing-menu"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-text-2 hover:text-text md:hidden"
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-control md:hidden ${quiet}`}
           >
             <svg
               width="20"
@@ -307,14 +299,14 @@ export function LandingNav() {
         id="landing-menu"
         hidden={!menuOpen}
         aria-label="Main menu"
-        className="border-t border-divider bg-canvas px-4 pb-3 md:hidden"
+        className="border-t border-divider bg-canvas px-5 pb-3 md:hidden"
       >
-        {LINKS.map((link) => (
+        {words.links.map((link) => (
           <Link
             key={link.href}
             href={link.href}
             onClick={() => setMenuOpen(false)}
-            className="flex min-h-12 items-center border-b border-divider text-base text-text-2 last:border-b-0 hover:text-text"
+            className="flex min-h-12 items-center border-b border-divider text-base text-text-2 hover:text-text"
           >
             {link.label}
           </Link>
@@ -322,9 +314,17 @@ export function LandingNav() {
         <Link
           href="/sign-in"
           onClick={() => setMenuOpen(false)}
-          className="flex min-h-12 items-center text-base text-text-2 hover:text-text sm:hidden"
+          className="flex min-h-12 items-center border-b border-divider text-base text-text-2 hover:text-text sm:hidden"
         >
-          Log in
+          {words.signIn}
+        </Link>
+        <Link
+          href={words.other.href}
+          lang={words.other.lang}
+          onClick={() => setMenuOpen(false)}
+          className="flex min-h-12 items-center text-base text-text-2 hover:text-text"
+        >
+          {words.other.label}
         </Link>
       </nav>
     </header>

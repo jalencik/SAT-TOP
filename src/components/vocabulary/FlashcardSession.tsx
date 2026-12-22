@@ -1,23 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import type { VocabularyWord } from "@/lib/vocabulary";
-import { isSpeechSupported, speak } from "@/lib/speech";
-
-// Speech support differs between server (always "no") and client, so it's
-// read through useSyncExternalStore rather than an effect + setState -
-// keeps the first client render consistent with the server's HTML.
-function noopSubscribe() {
-  return () => {};
-}
-
-function useSpeechSupported(): boolean {
-  return useSyncExternalStore(noopSubscribe, isSpeechSupported, () => false);
-}
+import { ChevronRightIcon } from "@/components/app/icons";
+import { SpeakButton } from "./SpeakButton";
 
 export function FlashcardSession({ words }: { words: VocabularyWord[] }) {
   const [index, setIndex] = useState(0);
-  const speechSupported = useSpeechSupported();
   const word = words[index] as VocabularyWord | undefined;
 
   if (!word) return null;
@@ -50,39 +39,35 @@ export function FlashcardSession({ words }: { words: VocabularyWord[] }) {
       </p>
 
       {/* keyed by word id so flip state resets cleanly on a new card */}
-      <Flip key={word.id} word={word} speechSupported={speechSupported} />
+      <Flip key={word.id} word={word} />
 
-      <div className="mt-4 flex items-center justify-center gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-3">
         <button
           type="button"
           aria-label="Previous card"
           onClick={goPrev}
           disabled={index === 0}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-divider text-text disabled:opacity-40"
+          className="flex min-h-12 items-center justify-center gap-1.5 rounded-control border border-input-border text-text enabled:hover:bg-lift disabled:opacity-40"
         >
-          ‹
+          <ChevronRightIcon className="h-5 w-5 rotate-180" />
+          Previous
         </button>
         <button
           type="button"
           aria-label="Next card"
           onClick={goNext}
           disabled={index === words.length - 1}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-divider text-text disabled:opacity-40"
+          className="flex min-h-12 items-center justify-center gap-1.5 rounded-control bg-blue-button font-medium text-on-accent enabled:hover:brightness-110 disabled:opacity-40"
         >
-          ›
+          Next
+          <ChevronRightIcon className="h-5 w-5" />
         </button>
       </div>
     </div>
   );
 }
 
-function Flip({
-  word,
-  speechSupported,
-}: {
-  word: VocabularyWord;
-  speechSupported: boolean;
-}) {
+function Flip({ word }: { word: VocabularyWord }) {
   const [flipped, setFlipped] = useState(false);
 
   return (
@@ -124,7 +109,7 @@ function Flip({
             surplus paints outside the card. */}
         <div
           inert={flipped}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-control border border-divider bg-surface p-6 [backface-visibility:hidden]"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-card bg-surface p-6 [backface-visibility:hidden]"
         >
           {word.imageUrl && (
             // vocab images are pre-compressed .webp in Supabase Storage, not
@@ -136,20 +121,8 @@ function Flip({
               className="max-h-28 max-w-full rounded-control object-contain"
             />
           )}
-          <p className="font-heading text-3xl text-text">{word.word}</p>
-          {speechSupported && (
-            <button
-              type="button"
-              aria-label="Pronounce word"
-              onClick={(e) => {
-                e.stopPropagation();
-                speak(word.word);
-              }}
-              className="flex h-11 w-11 items-center justify-center rounded-control border border-divider text-text"
-            >
-              🔊
-            </button>
-          )}
+          <p className="max-w-full font-heading text-3xl font-semibold break-words text-text">{word.word}</p>
+          <SpeakButton label="Pronounce word" text={word.word} />
           {/* Was a <p>. It is the only thing on this face that described the
               flip, so it becomes the real control that performs it - which is
               what gives a keyboard student a way to turn the card now that
@@ -162,7 +135,7 @@ function Flip({
               e.stopPropagation();
               setFlipped(true);
             }}
-            className="flex min-h-11 items-center px-3 text-xs text-text-3 hover:text-text"
+            className="flex min-h-11 items-center px-3 text-text-2 hover:text-text"
           >
             Tap to flip
           </button>
@@ -170,28 +143,19 @@ function Flip({
 
         <div
           inert={!flipped}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-y-auto rounded-control border border-divider bg-surface p-6 text-center [backface-visibility:hidden]"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-y-auto rounded-card bg-lift p-6 text-center [backface-visibility:hidden]"
           style={{ transform: "rotateY(180deg)" }}
         >
           {/* break-words: the definition and example are the student's own
               typing (or pasted from a dictionary), and one long unbroken
               token - a URL, a run of hyphen-less characters - would otherwise
               push the back of a 375px card wider than the card. */}
-          <p className="break-words text-text">{word.definition}</p>
-          {word.example && <p className="break-words text-sm italic text-text-2">{word.example}</p>}
-          {speechSupported && (
-            <button
-              type="button"
-              aria-label="Pronounce definition"
-              onClick={(e) => {
-                e.stopPropagation();
-                speak([word.definition, word.example].filter(Boolean).join(". "));
-              }}
-              className="flex h-11 w-11 items-center justify-center rounded-control border border-divider text-text"
-            >
-              🔊
-            </button>
-          )}
+          <p className="max-w-full text-lg break-words text-text">{word.definition}</p>
+          {word.example && <p className="max-w-full text-text-2 italic break-words">{word.example}</p>}
+          <SpeakButton
+            label="Pronounce definition"
+            text={[word.definition, word.example].filter(Boolean).join(". ")}
+          />
           {/* The back face's own flip control. Worded differently from the
               front's so the two are distinguishable in a screen reader's list
               of controls, and worded to CONTAIN its visible text so voice
@@ -202,7 +166,7 @@ function Flip({
               e.stopPropagation();
               setFlipped(false);
             }}
-            className="flex min-h-11 items-center px-3 text-xs text-text-3 hover:text-text"
+            className="flex min-h-11 items-center px-3 text-text-2 hover:text-text"
           >
             Tap to flip back
           </button>

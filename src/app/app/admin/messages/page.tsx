@@ -29,7 +29,7 @@ export default async function AdminMessagesPage({
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <BackLink href="/app/admin" label="Admin" />
-      <h1 className="mt-3 font-heading text-2xl text-text">Messages</h1>
+      <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Messages</h1>
       <p className="mt-1 text-text-2">
         {open} open of {threads.length} conversation{threads.length === 1 ? "" : "s"}.
       </p>
@@ -38,14 +38,14 @@ export default async function AdminMessagesPage({
       <p className="mt-3">
         <a
           href={includeClosed ? "/app/admin/messages" : "/app/admin/messages?all=1"}
-          className="inline-flex min-h-11 items-center rounded-[2px] border border-divider bg-surface px-4 text-sm text-blue"
+          className="inline-flex min-h-11 items-center rounded-control border border-divider bg-surface px-4 text-sm text-blue"
         >
           {includeClosed ? "Show open only" : "Show closed too"}
         </a>
       </p>
 
       {visible.length === 0 ? (
-        <p className="mt-8 rounded-[2px] border border-divider bg-surface p-5 text-text-2">
+        <p className="mt-8 rounded-card border border-divider bg-surface p-5 text-text-2">
           {threads.length === 0
             ? "No student has written in yet."
             : "Nothing outstanding. Every conversation has been closed."}
@@ -56,12 +56,12 @@ export default async function AdminMessagesPage({
             <li key={t.id}>
               <Link
                 href={`/app/admin/messages/${t.id}`}
-                className="flex flex-col gap-1 rounded-[2px] border border-divider bg-surface p-4 hover:border-blue"
+                className="flex flex-col gap-1 rounded-card border border-divider bg-surface p-4 hover:border-blue"
               >
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-medium text-text">{t.studentName ?? t.studentEmail}</span>
                   <span
-                    className={`shrink-0 rounded-[2px] border px-2 py-0.5 text-xs ${
+                    className={`shrink-0 rounded-chip border px-2 py-0.5 text-xs ${
                       t.status === "open" ? "border-green/50 text-green" : "border-divider text-text-3"
                     }`}
                   >

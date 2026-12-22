@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Section, SectionTitle } from "@/components/landing/Section";
 import { bookALessonHref } from "@/lib/lesson-signup-content";
 import type { TeachersSection } from "@/lib/site-content";
 
@@ -86,17 +87,8 @@ export function Teachers({ content }: { content: TeachersSection }) {
   if (content.items.length === 0) return null;
 
   return (
-    <section
-      id="teachers"
-      className="border-t border-divider bg-canvas px-4 py-16 sm:px-6 sm:py-24 lg:px-8"
-    >
-      <div className="mx-auto max-w-6xl">
-        <p className="font-heading text-xs font-semibold tracking-[0.18em] text-text-3 uppercase">
-          {content.eyebrow}
-        </p>
-        <h2 className="mt-3 font-heading text-2xl leading-tight font-semibold tracking-tight text-text sm:text-4xl">
-          {content.heading}
-        </h2>
+    <Section id="teachers">
+      <SectionTitle>{content.heading}</SectionTitle>
 
         {/* The spec's reference uses a carousel because that school has a lot
             of teachers. Three fit on one screen, and a carousel on a phone
@@ -107,14 +99,13 @@ export function Teachers({ content }: { content: TeachersSection }) {
           {content.items.map((teacher) => (
             <article
               key={teacher.id}
-              // Pinned dark, like the hero: these are photographs, and a
-              // translucent light panel over a dark portrait leaves dark text
-              // sitting on a near-black plate. The spec's own reference does
-              // the same thing - cream page, dark photo cards.
+              // Dark in both themes: this is a photograph with words on it, and
+              // a pale plate over a dark portrait would leave dark words on
+              // near-black.
               data-theme="dark"
-              className="relative isolate overflow-hidden border border-divider bg-canvas"
+              className="flex flex-col overflow-hidden rounded-card bg-surface"
             >
-              <div className="relative aspect-3/4">
+              <div className="relative aspect-5/6">
                 {teacher.photoUrl !== "" && (
                   <Image
                     src={teacher.photoUrl}
@@ -134,71 +125,51 @@ export function Teachers({ content }: { content: TeachersSection }) {
                     className="object-cover object-top"
                   />
                 )}
+              </div>
 
-                {/* Covers the lower body without hiding it - the founder was
-                    specific that the shape should still read through. The top
-                    border is the difference between a plate laid over the
-                    photograph and a wash that ran out: without it the panel
-                    ends on an invisible seam halfway down a person, which is
-                    most of why the section read as unfinished. One divider
-                    line, no gradient - the hero owns the page's only one. */}
-                <div className="absolute inset-x-0 bottom-0 border-t border-divider bg-canvas/85 px-4 pt-4 pb-4">
-                  {/* Name on its own line, score paired with the role beneath.
-                      Sharing one row truncated "Omadbek Abdumannobov" at three
-                      columns - a teacher's name is the last thing on this page
-                      that should be cut off to fit. */}
-                  <h3 className="font-heading text-base leading-tight font-semibold text-balance text-text">
-                    {teacher.name}
-                  </h3>
-                  <div className="mt-1 flex items-baseline justify-between gap-3">
-                    {teacher.role !== "" ? (
-                      <p className="min-w-0 truncate text-xs text-blue">
-                        {teacher.role}
-                      </p>
-                    ) : (
-                      <span />
-                    )}
-                    <span className="shrink-0 font-heading text-sm font-semibold whitespace-nowrap text-text">
-                      {teacher.scoreLabel}
-                    </span>
-                  </div>
+              {/* THE PLATE LIES OVER THE LOWER BODY AND NEVER OVER A FACE. The
+                  founder asked for it and for the shape to read through it, so
+                  its first 5rem cover the foot of the photograph and the rest
+                  stands under it. The whole of it used to lie on the photograph,
+                  and a longer text climbed up to the chin. */}
+              <div className="relative -mt-20 flex flex-1 flex-col bg-surface/85 px-5 pt-4 pb-5">
+                {/* The name has a line of its own. Beside the score it was cut
+                    off at three columns, and a teacher's name is the last
+                    thing on this page to cut off. */}
+                <h3 className="font-heading text-lg leading-tight font-semibold text-balance text-text">
+                  {teacher.name}
+                </h3>
+                <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 text-base text-text-2">
+                  <span>{teacher.role}</span>
+                  <span className="font-heading font-semibold whitespace-nowrap text-text">{teacher.scoreLabel}</span>
+                </p>
 
-                  {/* text-pretty: at the live four-teacher layout this is
-                      three or four lines of 12px text in a 406px column, and
-                      it asks the browser not to end such a paragraph on a
-                      single stranded word. Nothing about the text changes,
-                      and a browser that ignores it breaks the lines exactly
-                      as it does today. */}
-                  {teacher.blurb !== "" && (
-                    <p className="mt-2.5 text-xs leading-5 text-pretty text-text-2">
-                      {teacher.blurb}
-                    </p>
-                  )}
+                {teacher.blurb !== "" && (
+                  <p className="mt-3 text-sm leading-normal text-pretty text-text-2">{teacher.blurb}</p>
+                )}
+                {teacher.highlight !== "" && (
+                  <p className="mt-2 text-sm leading-normal font-medium text-pretty text-text">{teacher.highlight}</p>
+                )}
 
-                  {teacher.highlight !== "" && (
-                    <p className="mt-3 border-l-2 border-blue pl-2.5 text-xs leading-5 text-pretty text-text-2 italic">
-                      {teacher.highlight}
-                    </p>
-                  )}
+                {/* THIS USED TO OPEN TELEGRAM with a pre-written sentence.
+                    It now goes to /book-a-lesson carrying this teacher's
+                    slug, so the page can greet the student by the mentor
+                    they picked and the mentor learns they were asked for -
+                    neither of which survived a student opening a chat
+                    window, retyping something else and never sending it.
+                    bookALessonHref builds the URL; the route and the
+                    parameter name are stated once, in
+                    src/lib/lesson-signup-content.ts.
 
-                  {/* THIS USED TO OPEN TELEGRAM with a pre-written sentence.
-                      It now goes to /book-a-lesson carrying this teacher's
-                      slug, so the page can greet the student by the mentor
-                      they picked and the mentor learns they were asked for -
-                      neither of which survived a student opening a chat
-                      window, retyping something else and never sending it.
-                      bookALessonHref builds the URL; the route and the
-                      parameter name are stated once, in
-                      src/lib/lesson-signup-content.ts.
-
-                      A plain <a> rather than next/link, matching the other
-                      links out of this section: this is a server component
-                      inside a page whose tests load this module directly, and
-                      the destination is a small static form, not a screen the
-                      student is coming back from. */}
+                    A plain <a> rather than next/link, matching the other
+                    links out of this section: this is a server component
+                    inside a page whose tests load this module directly, and
+                    the destination is a small static form, not a screen the
+                    student is coming back from. */}
+                <div className="mt-auto pt-4">
                   <a
                     href={bookALessonHref(teacher.id)}
-                    className="mt-3.5 flex min-h-11 items-center justify-center rounded-[2px] border border-input-border text-sm font-medium text-text transition-colors hover:border-text-3"
+                    className="flex min-h-12 items-center justify-center rounded-control border border-input-border text-base font-medium text-text hover:bg-lift"
                   >
                     Book a lesson
                   </a>
@@ -207,7 +178,6 @@ export function Teachers({ content }: { content: TeachersSection }) {
             </article>
           ))}
         </div>
-      </div>
-    </section>
+    </Section>
   );
 }

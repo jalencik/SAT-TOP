@@ -66,7 +66,7 @@ export function ReportActions({
   }
 
   const buttonBase =
-    "flex min-h-11 items-center justify-center rounded-[2px] border px-3 text-xs transition-colors disabled:opacity-50";
+    "flex min-h-11 items-center justify-center rounded-control border px-3 text-xs transition-colors disabled:opacity-50";
 
   return (
     <div className="mt-3 border-t border-divider pt-3">
@@ -168,14 +168,14 @@ function ConfirmDelete({
           setArmed(false);
           onConfirm();
         }}
-        className="min-h-11 rounded-[2px] border border-red px-3 text-xs text-red disabled:opacity-50"
+        className="min-h-11 rounded-control border border-red px-3 text-xs text-red disabled:opacity-50"
       >
         Delete
       </button>
       <button
         type="button"
         onClick={() => setArmed(false)}
-        className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text"
+        className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
       >
         Keep
       </button>
@@ -221,7 +221,7 @@ function ConfirmBlock({
           autoFocus
           onChange={(e) => setReason(e.target.value)}
           placeholder="Reason (optional)"
-          className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3"
+          className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3"
         />
       </label>
       <button
@@ -231,7 +231,7 @@ function ConfirmBlock({
           setArmed(false);
           onConfirm(reason);
         }}
-        className="min-h-11 rounded-[2px] border border-red px-3 text-xs text-red disabled:opacity-50"
+        className="min-h-11 rounded-control border border-red px-3 text-xs text-red disabled:opacity-50"
       >
         Pause {authorName}
       </button>
@@ -241,7 +241,7 @@ function ConfirmBlock({
           setArmed(false);
           setReason("");
         }}
-        className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text"
+        className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
       >
         Keep
       </button>

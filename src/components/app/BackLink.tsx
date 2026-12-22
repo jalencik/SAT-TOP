@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeftIcon } from "@/components/app/icons";
 
 // One small "go back to where this screen was opened from" link, meant for
 // the top of every drill-down page - an individual message thread, a course
@@ -30,9 +31,9 @@ export function BackLink({
   return (
     <Link
       href={href}
-      className={`-mx-2 inline-flex min-h-11 items-center gap-1 rounded-[2px] px-2 text-sm text-text-2 transition-colors hover:text-text ${className}`}
+      className={`-mx-2 inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm text-text-2 transition-colors hover:text-text ${className}`}
     >
-      <span aria-hidden="true">←</span>
+      <ArrowLeftIcon className="h-4 w-4" />
       {label}
     </Link>
   );

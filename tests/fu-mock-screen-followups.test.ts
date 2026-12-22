@@ -29,7 +29,7 @@ import ts from "typescript";
 // the source and RUN, the way tests/mock-screen-smoothness.test.ts does it.
 
 const ROOT = path.resolve(__dirname, "..");
-// Normalised to LF, so a multi-line pattern means the same thing whether the
+// Normalized to LF, so a multi-line pattern means the same thing whether the
 // checkout is CRLF (core.autocrlf=true) or LF.
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").split("\r\n").join("\n");
 const stripComments = (src: string) =>
@@ -308,7 +308,7 @@ describe("4. a refusal from the module that just closed never shows on the next 
   test("the notice carries the module it was raised in", () => {
     assert.match(screen, /useState<\{ seq: number \| null; text: string \} \| null>\(null\)/);
     const raised = [...screen.matchAll(/setSaveNotice\(([^)]*)/g)].map((m) => m[1]).filter((arg) => arg !== "null");
-    // A refused save, recolour, note and delete: four.
+    // A refused save, recolor, note and delete: four.
     assert.ok(raised.length >= 4, `expected every failure to raise a notice, found ${raised.length}`);
     for (const arg of raised) assert.match(arg, /^\{\s*seq,\s*text:/, `a notice without its module: ${arg}`);
   });
@@ -366,17 +366,34 @@ describe("5. the notice is named, announced, and does not stay on Mark for Revie
 // 7. THE TIMER'S CONTROLS ARE 44PX EVERY WAY
 
 describe("7. ExamTimer: every control is at least 44x44", () => {
-  test("every button in the timer carries min-h-11 and min-w-11", () => {
-    const buttons = [...timer.matchAll(/<button\b[\s\S]*?>/g)].map((m) => m[0]);
-    assert.ok(buttons.length >= 3, `expected Show, pause and Hide, found ${buttons.length}`);
+  // Up to the end of the class list, because an arrow function in an onClick
+  // carries a ">" of its own.
+  const buttonsIn = (src: string) =>
+    [...src.matchAll(/<button\b[\s\S]*?className=(?:"[^"]*"|\{`[\s\S]*?`\})/g)].map((m) => m[0]);
+  // Tailwind's min-h-N and min-w-N are N x 4px.
+  const px = (button: string, axis: "min-h" | "min-w") =>
+    Number(button.match(new RegExp(`[\\s"\`]${axis}-(\\d+)\\b`))?.[1] ?? 0) * 4;
+
+  test("every button in the timer says it is at least 44px both ways", () => {
+    const buttons = buttonsIn(timer);
+    assert.equal(buttons.length, (timer.match(/<button\b/g) ?? []).length, "a button has no class list");
+    assert.ok(buttons.length >= 3, `expected the clock, Show time and pause, found ${buttons.length}`);
     for (const button of buttons) {
-      assert.match(button, /\bmin-h-11\b/, `a button under 44px tall: ${button}`);
-      assert.match(button, /\bmin-w-11\b/, `a button under 44px wide: ${button}`);
+      assert.ok(px(button, "min-h") >= 44, `a button under 44px tall: ${button}`);
+      assert.ok(px(button, "min-w") >= 44, `a button under 44px wide: ${button}`);
     }
   });
 
-  test("Hide in particular, which was ~41.5px", () => {
-    const hide = timer.slice(timer.lastIndexOf("<button", timer.indexOf("Hide\n")), timer.indexOf("Hide\n"));
-    assert.match(hide, /\bmin-w-11\b/);
+  test("Hide in particular, which was ~41.5px: the time and the word are one button", () => {
+    // Practice and the mock exam both hide the clock by pressing the clock.
+    const clock = fnBody(timer, "export function ClockButton(");
+    const [button] = buttonsIn(clock);
+    assert.ok(px(button, "min-w") >= 44 && px(button, "min-h") >= 44);
+    const inside = clock.slice(clock.indexOf("<button"), clock.indexOf("</button>"));
+    assert.match(inside, /\{time\}/);
+    assert.match(inside, /\{note\}/);
+    assert.match(inside, /aria-label=\{label\}/, "a screen reader hears the digits and not what a press does");
+    assert.match(timer, /<ClockButton[\s\S]*?label=\{`Hide the time/);
+    assert.match(screen, /<ClockButton[\s\S]*?note="Hide"[\s\S]*?label=\{`Hide the timer/);
   });
 });

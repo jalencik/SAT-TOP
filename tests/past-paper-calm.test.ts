@@ -14,7 +14,7 @@ import path from "node:path";
 // green, the same "does not discuss this option" sentence up to three times a
 // question, and a result card that repeated the navigation right under it.
 //
-// These tests pin the fixed state. They read SOURCE, because the files are
+// These tests hold the answers to that list. They read SOURCE, because the files are
 // "use client" components and `node --conditions=react-server` cannot import
 // them - the same constraint every other past-paper test in this folder
 // works under. Where a rule is about what a student SEES, comments are
@@ -83,32 +83,34 @@ describe("a past paper covers the screen from its first frame", () => {
 });
 
 // ---------------------------------------------------------------------------
-// C. ONE ROW OF CHROME, ONE WAY OUT
+// C. ONE STRIP OF CONTROLS, ONE WAY OUT
 // ---------------------------------------------------------------------------
 
-describe("the runner's chrome is one row with one way out", () => {
+describe("the controls over the paper are one strip with one way out", () => {
   const runner = stripComments(read(RUNNER));
   const view = stripComments(read(VIEW));
   const menu = stripComments(read(MENU));
 
-  test("there is no second bar inside the card", () => {
-    assert.doesNotMatch(runner, /PastPaperHeaderBar/, "the grey bar above the card is back");
-    assert.doesNotMatch(view, /headerBar/, "the paper view still takes a header bar");
+  test("there is one strip over the paper and one under it", () => {
+    assert.equal((runner.match(/<QuestionBar\b/g) ?? []).length, 1);
+    assert.equal((runner.match(/<BottomBar\b/g) ?? []).length, 1);
+    assert.doesNotMatch(view, /<(QuestionBar|BottomBar|BarButton)\b/, "the page draws a bar of its own");
   });
 
-  test("the ABC toggle lives in the top row, before the menu", () => {
-    const abc = runner.indexOf("aria-pressed={eliminateVisible}");
-    const menuAt = runner.indexOf("<MoreMenu");
-    const card = runner.indexOf("<PaperSectionView");
-    assert.ok(abc > -1, "the cross-out toggle is gone");
-    assert.ok(abc < menuAt && menuAt < card, "the toggle and the menu must share the row above the paper");
+  test("the ABC toggle stands on the top strip, before the menu", () => {
+    const strip = runner.slice(runner.indexOf("<QuestionBar"), runner.indexOf("</QuestionBar>"));
+    const abc = strip.indexOf("aria-pressed={eliminateVisible}");
+    const menuAt = strip.indexOf("<MoreMenu");
+    assert.ok(abc > -1, "the cross-out toggle is gone from the strip");
+    assert.ok(abc < menuAt, "the menu is the last thing on the strip");
+    assert.ok(runner.indexOf("</QuestionBar>") < runner.indexOf("<PaperSectionView"), "the strip is under the paper");
   });
 
   test("leaving paper mode is ONE control, named for paper mode", () => {
-    // A bordered "Exit paper mode" button used to sit beside a menu row saying
-    // "Exit focus mode" that did the same thing.
-    assert.doesNotMatch(runner, />\s*Exit paper mode\s*</, "a second exit button is back in the row");
+    // Two buttons with two names did the same thing: "Exit paper mode" on the
+    // screen and "Exit focus mode" in the menu.
     assert.match(runner, /focusModeLabels=\{\{ enter: "Paper mode", exit: "Exit paper mode" \}\}/);
+    assert.equal((runner.match(/focus\.exit\(\)/g) ?? []).length, 1, "there is a second way out");
     assert.match(menu, /focusModeLabels\?\.exit \?\? "Exit focus mode"/, "the bank's own label must not change");
     assert.match(menu, /focusModeLabels\?\.enter \?\? "Focus mode"/);
   });
@@ -123,9 +125,10 @@ describe("the runner's chrome is one row with one way out", () => {
     // words (NotesPanel.tsx). A 2026-09-30 declutter hid it on Past Papers; it
     // was restored, because removing an owner-requested line needs the owner.
     const notes = stripComments(read(NOTES));
-    assert.match(notes, /<p className="mt-2 text-xs text-text-3">Notes are saved automatically\.<\/p>/);
-    assert.doesNotMatch(notes, /autosaveNote/);
-    assert.doesNotMatch(runner, /autosaveNote/);
+    assert.match(runner, /<NotesPanel\b/);
+    // Straight after the list and with no condition round it, so no screen can
+    // turn it off.
+    assert.match(notes, /<\/ul>\s*<p className="[^"]*">Notes are saved automatically\.<\/p>\s*<\/section>/);
   });
 });
 
@@ -144,16 +147,16 @@ describe("the explanation says each thing once", () => {
     assert.match(guard, /question\.choices \? null :/, "multiple choice already shows the answer in green");
   });
 
-  test("an option the source never discussed is named once, not given a card", () => {
-    assert.doesNotMatch(explanation, /does not discuss this option separately/);
-    assert.match(explanation, /discussedChoices\.map/);
+  test("an option the source never discussed is named once, on one line", () => {
     assert.match(explanation, /Not discussed by the source paper: \{undiscussedLabels\.join\(", "\)\}/);
-    // Nothing is invented for an undiscussed option: only a real reason gets a card.
+    assert.equal((explanation.match(/undiscussedLabels\.(join|map)/g) ?? []).length, 1);
+    // Nothing is invented for it: only a real reason gets an entry.
     assert.match(view, /=> Boolean\(choice\.reasonHtml\)/);
   });
 
-  test("no 'Every option' eyebrow above either set of cards", () => {
-    assert.doesNotMatch(view, /Every option/);
+  test("no heading above either list of reasons - the letters say what they are", () => {
+    assert.match(explanation, /discussedChoices\.length > 0 && \(\s*<div className="[^"]*">\s*\{discussedChoices\.map/);
+    assert.match(view, /explanation\.choices\.length > 0 \? \(\s*<div className="[^"]*">\s*\{explanation\.choices\.map/);
   });
 
   test("the source paper's words and SAT TOP's badge are both still drawn", () => {
@@ -170,24 +173,26 @@ describe("the explanation says each thing once", () => {
 describe("the foot of the paper is one bar and a quiet result", () => {
   const runner = stripComments(read(RUNNER));
 
-  test("there is one nav bar, and no duplicate Previous/Next passage row", () => {
+  test("there is one nav bar, and each way on is offered once", () => {
     assert.equal((runner.match(/<nav\b/g) ?? []).length, 1);
-    assert.doesNotMatch(runner, />\s*Previous passage\s*</);
-    assert.doesNotMatch(runner, />\s*Next passage\s*</);
-    assert.doesNotMatch(runner, /Continue &rarr;/, "the non-clickable CONTINUE strip is back");
+    for (const to of ["previousSection", "nextSection", "otherSubject"]) {
+      const links = runner.split(`href={\`/app/past-papers/\${${to}.id}\`}`).length - 1;
+      assert.equal(links, 1, `${to} is linked ${links} times`);
+    }
   });
 
-  test("the next passage group is still reachable from the bottom of the questions", () => {
+  test("the other passage of a paired sitting is reachable from the bar", () => {
     const bar = runner.slice(runner.indexOf('aria-label="Sections in this paper"'));
     assert.match(bar, /goToGroup\(groupIndex \+ 1\)/);
     assert.match(bar, /goToGroup\(groupIndex - 1\)/);
   });
 
   test("the result is a raw count in words, with no scaled-score disclaimer", () => {
-    const result = runner.slice(runner.indexOf('aria-label="Section result"'));
-    assert.match(result.slice(0, 600), /of \{questions\.length\} correct/);
-    assert.doesNotMatch(runner, /not an estimated SAT score/);
-    assert.doesNotMatch(runner, /in this paper\s*</, "the duplicate position line is back");
+    const result = runner.slice(runner.indexOf('aria-label="Section result"'), runner.indexOf("</section>"));
+    assert.match(result, /\{rawScore\}/);
+    assert.match(result, /of \{questions\.length\} correct/);
+    assert.doesNotMatch(result, /estimat|scaled|\bSAT\b/i, "a raw count needs no word about a scaled score");
+    assert.doesNotMatch(result, /sectionPosition/, "the strip already says which passage this is");
   });
 
   test("the result offers a way on only when the bar below has none", () => {
@@ -197,35 +202,54 @@ describe("the foot of the paper is one bar and a quiet result", () => {
   });
 
   test("everything-answered-but-unchecked is a line, not a card", () => {
-    const at = runner.indexOf("Every question has an answer. Check them to see your score.");
+    const at = runner.indexOf("Check every question to see your score.");
+    assert.ok(at > -1, "nothing says why there is no score yet");
     const opener = runner.slice(runner.lastIndexOf("<", runner.lastIndexOf("className", at)), at);
     assert.match(opener, /^<p /);
-    assert.doesNotMatch(opener, /border|bg-surface|p-5/);
+    assert.doesNotMatch(opener, /border|\bbg-|\bp-\d/);
   });
 });
 
 // ---------------------------------------------------------------------------
-// F. ONE WIDTH FOR THE WHOLE PAPER SURFACE
+// F. THE WHOLE SCREEN IS THE PAPER
 // ---------------------------------------------------------------------------
 
-describe("the paper surface is capped once, not the card alone", () => {
+describe("the paper takes the whole screen, and Math keeps one narrow column", () => {
   const runner = stripComments(read(RUNNER));
+  const view = stripComments(read(VIEW));
 
-  test("the fixed surface covers the screen; only Math's one column is capped", () => {
-    assert.match(runner, /fixed inset-0 z-50 overflow-y-auto bg-canvas/);
-    // One wrapper carries the cap for the header, the card and the bar alike.
-    // A PASSAGE in paper mode is uncapped - the owner: "they should basically
-    // cover the whole screen". An independent reviewer caught a max-w-6xl
-    // that had spread from Math to passages and left ~384px empty each side
-    // on a 1920px desktop. Math keeps max-w-2xl so nothing spans a wide empty
-    // card; outside paper mode passages keep their old max-w-6xl.
-    const CAP = 'isSplit ? (focus.active ? "" : "max-w-6xl") : "max-w-2xl"';
-    assert.ok(runner.includes(CAP), "passages are capped in paper mode again, or Math lost its column");
-    const container = runner.indexOf("ref={containerRef}");
-    const cap = runner.indexOf(CAP);
-    const title = runner.indexOf("{sectionLabel}");
-    const nav = runner.indexOf("<nav");
-    assert.ok(container < cap && cap < title && title < nav, "the cap must wrap the header and the bar too");
+  test("the surface covers the screen and nothing round the paper caps its width", () => {
+    // The owner: "they should basically cover the whole screen". A cap that
+    // spread from Math to the passages left about 384px empty on each side of
+    // a 1920px screen.
+    const boxes = [
+      /ref=\{containerRef\}[^>]*?className=\{`([\s\S]*?)`\}/,
+      /ref=\{pageRef\} className="([^"]*)"/,
+      /ref=\{scrollerRef\}\s*className=\{`([\s\S]*?)`\}/,
+    ].map((box) => box.exec(runner)?.[1]);
+    assert.match(boxes[0] ?? "", /focus\.active \? "fixed inset-0 z-50"/);
+    assert.match(boxes[0] ?? "", /\bbg-canvas\b/, "the app shows through the paper");
+    for (const box of boxes) {
+      assert.ok(box, "one of the three boxes round the paper has moved");
+      assert.doesNotMatch(box, /max-w-/, "the paper is capped again");
+    }
+  });
+
+  test("a Math section is one narrow column, and beside a passage only the reading text is", () => {
+    // Nothing stands beside a Math question, so a full-width card would be
+    // mostly empty.
+    const at = view.indexOf("if (!hasPassage) {");
+    assert.ok(at > -1, "the one-column layout is gone");
+    const end = view.indexOf("\n  }\n", at);
+    const one = view.slice(at, end);
+    const cap = one.search(/<div className="[^"]*\bmax-w-2xl\b[^"]*">/);
+    assert.ok(cap > -1 && cap < one.indexOf("{intro}"), "the narrow column is gone, or the notice stands outside it");
+    assert.ok(cap < one.indexOf("{questionColumn}"), "the questions stand outside the narrow column");
+
+    const two = view.slice(end, view.indexOf("type PaperQuestionCardProps"));
+    assert.equal((two.match(/max-w-/g) ?? []).length, 1, "the passage layout has a second cap");
+    const reading = two.search(/<div className="[^"]*\bmax-w-2xl\b[^"]*">/);
+    assert.ok(two.indexOf("paper-pane-left") < reading && reading < two.indexOf("{renderPassage("));
   });
 });
 
@@ -236,6 +260,7 @@ describe("the paper surface is capped once, not the card alone", () => {
 describe("the catalogue is calmer and fills a desktop", () => {
   const page = stripComments(read(CATALOGUE));
   const list = stripComments(read(LIST));
+  const filters = stripComments(read("src/components/app/FilterControls.tsx"));
 
   test("the page is wide enough for a four-column grid", () => {
     assert.match(page, /max-w-6xl/);
@@ -243,30 +268,29 @@ describe("the catalogue is calmer and fills a desktop", () => {
     assert.match(list, /xl:grid-cols-4/);
   });
 
-  test("the disclosure is a single ruled line, not a filled yellow box", () => {
+  test("the disclosure is plain words, not a filled box louder than the papers", () => {
     const at = page.indexOf("Paper SAT, 2017–2020 format.");
     const opener = page.slice(page.lastIndexOf("<", page.lastIndexOf("className", at)), at);
-    assert.match(opener, /border-l-2 border-yellow\/60 pl-2\.5 text-xs/);
-    assert.doesNotMatch(opener, /bg-yellow/);
+    assert.match(opener, /^<p /);
+    assert.doesNotMatch(opener, /\bbg-|\bp-\d|\bborder\b/);
   });
 
-  test("the filters carry no 'Sort by:' label and no boxes", () => {
-    assert.doesNotMatch(list, /Sort by:/);
-    assert.doesNotMatch(list, /Passage type:/);
+  test("the filters have names for the ear and no headings for the eye", () => {
+    assert.match(filters, /<label[^>]*>\s*<span className="sr-only">\{label\}<\/span>\s*<select/);
     assert.match(list, /role="group"\s*aria-label="Passage type"/);
-    assert.match(list, /overflow-x-auto/, "the passage types scroll sideways instead of wrapping");
-    assert.doesNotMatch(list, /flex flex-wrap gap-2/, "the chips wrap onto three lines again");
+    assert.match(list, /aria-label="Passage type"\s*className="[^"]*\boverflow-x-auto\b/, "the passage types do not scroll sideways");
+    assert.match(filters, /shrink-0[^`]*whitespace-nowrap/, "a chip can be squeezed onto two lines");
   });
 
   test("Region is only offered when there is a region to choose", () => {
     assert.match(list, /const showRegion = regionOptions\.length > 2 \|\| region !== "all";/);
-    assert.match(list, /\{showRegion && \(\s*<SortSelect\s*label="Region"/);
+    assert.match(list, /\{showRegion && \(\s*<\w+\s*label="Region"/);
   });
 
   test("a card is one meta line, not a four-row list", () => {
-    for (const gone of ["<dl", "MetaRow", "Duration", "Taken by", "formatDuration"]) {
-      assert.ok(!list.includes(gone), `${gone} is back on the card`);
-    }
+    // The rows still carry the printed clock and how many students took each
+    // paper. Neither helps a student choose, so the card draws neither.
+    assert.doesNotMatch(list, /row\.(durationMinutes|takerCount)/);
     // "USA paper" only for a paper that is not USA.
     assert.match(list, /row\.paper\.region === "USA" \? null : REGION_LABELS\[row\.paper\.region\]/);
   });
@@ -277,19 +301,24 @@ describe("the catalogue is calmer and fills a desktop", () => {
     assert.ok(bar > -1, "a started card has lost its Continue bar");
     assert.equal((list.match(/bg-blue-button/g) ?? []).length, 1, "a filled bar is back on every card");
     assert.match(list.slice(list.lastIndexOf("{inProgress && (", bar), bar), /^\{inProgress && \(/);
-    assert.doesNotMatch(list, /Open section|Continue section/);
   });
 
-  test("the passage types are plain words, not pills you cannot press", () => {
-    assert.match(list, /PASSAGE_TYPE_LABEL\[type\]/);
-    assert.doesNotMatch(list, /rounded-full border border-divider px-2 py-0\.5/);
+  test("the passage types are plain words, not boxes you cannot press", () => {
+    const detail = /const detail = \[([\s\S]*?)\]\.filter/.exec(list);
+    assert.match(detail?.[1] ?? "", /PASSAGE_TYPE_LABEL\[type\]/);
+    assert.match(list, /<span className="[^"]*">\{detail\.join\("[^"]*"\)\}<\/span>/);
   });
 
   test("the progress is counted, never typed and never scaled", () => {
-    const fn = read(LIST).slice(read(LIST).indexOf("function formatMyResult"));
-    const body = fn.slice(0, fn.indexOf("\n}\n"));
-    assert.match(body, /"Not started"/);
-    assert.match(body, /\$\{answered\}\/\$\{total\} answered/);
-    assert.match(body, /\$\{correct\}\/\$\{total\} correct/);
+    // The function itself, lifted out of the file and run.
+    const src = read(LIST);
+    const at = src.indexOf("function formatMyResult(");
+    assert.ok(at > -1, "formatMyResult is gone or renamed");
+    const body = src.slice(src.indexOf("{", at) + 1, src.indexOf("\n}\n", at));
+    const says = new Function("correct", "answered", "total", body) as (...n: number[]) => string;
+    assert.equal(says(0, 0, 10), "Not started");
+    // Part-way it is progress and not a verdict: "1 correct" of 3 says nothing.
+    assert.match(says(1, 3, 10), /^3( of |\/)10 answered$/);
+    assert.match(says(7, 10, 10), /^7( of |\/)10 correct$/);
   });
 });

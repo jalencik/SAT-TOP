@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-// THE HERO PHOTOGRAPH LEANS TOWARDS THE CURSOR.
+// THE MOUNTAIN LEANS TOWARDS THE CURSOR.
 //
 // The owner: "we gotta add some kind of effect that when you actually move
 // your cursor you know, there should be background effect".
@@ -11,8 +11,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 // it awaits the question count and the mentor score - so it cannot hold state
 // or an effect. This is the smallest possible client boundary: it renders its
 // children untouched and only ever writes two CSS custom properties on its own
-// element. The photograph, the washes and every word above them stay server-
-// rendered, so none of that markup enters the client bundle.
+// element. The mountain and every word over it stay server-rendered, so none of
+// that markup enters the client bundle.
 //
 // WHAT IT COSTS, WHICH IS THE PART THAT MATTERS HERE. This audience is on
 // cheap Android phones on slow data:
@@ -30,7 +30,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 //     rule animates transform only, which the compositor can do without the
 //     main thread.
 //
-// The damping - the way the image trails the cursor instead of snapping to it -
+// The damping - the way the mountain trails the cursor instead of snapping to it -
 // is a CSS transition on the same rule, not a spring in JavaScript. It costs
 // nothing per frame and stops the moment the cursor does.
 
@@ -43,7 +43,7 @@ export function HeroAtmosphere({ children }: { children: ReactNode }) {
     // has no box of its own, and getBoundingClientRect() on it is zeros. The
     // panel the cursor is actually moving over is the hero <section>, so the
     // listener and the custom properties both go there; the properties
-    // inherit down to the photograph from anywhere above it.
+    // inherit down to the mountain from anywhere above it.
     const host = ref.current?.closest("section");
     if (!(host instanceof HTMLElement)) return;
     const el = host;
@@ -68,7 +68,7 @@ export function HeroAtmosphere({ children }: { children: ReactNode }) {
       const box = el.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) return;
       // -1 at one edge, 0 in the middle, 1 at the other. Negated so the
-      // photograph leans INTO the cursor rather than fleeing it, which is what
+      // mountain leans INTO the cursor rather than fleeing it, which is what
       // reads as depth rather than as a bug.
       px = -((event.clientX - box.left) / box.width - 0.5) * 2;
       py = -((event.clientY - box.top) / box.height - 0.5) * 2;
@@ -76,7 +76,7 @@ export function HeroAtmosphere({ children }: { children: ReactNode }) {
     };
 
     // Leaving the panel settles it back to centre instead of stranding the
-    // photograph wherever the cursor happened to exit.
+    // mountain wherever the cursor happened to exit.
     const onLeave = () => {
       px = 0;
       py = 0;

@@ -173,8 +173,8 @@ describe("a teacher card stays usable on a phone", () => {
 
   test("Book a lesson keeps its 44px touch target", () => {
     // CLAUDE.md: every interactive element is at least 44x44 CSS pixels.
-    // min-h-11 is 2.75rem, and the link is a full-width block, so the width
-    // half is satisfied by the card.
+    // min-h-11 is 2.75rem and min-h-12 is 3rem, and the link is a full-width
+    // block, so the width half is satisfied by the card.
     //
     // The destination changed in September 2026 - the button used to open
     // Telegram with a pre-written message (buildTelegramLink) and now goes to
@@ -184,7 +184,20 @@ describe("a teacher card stays usable on a phone", () => {
     // tests/lesson-signup.test.ts.
     const link = /<a\b[\s\S]*?bookALessonHref[\s\S]*?<\/a>/.exec(source);
     assert.ok(link, "the booking link has gone from the card");
-    assert.match(link[0], /min-h-11/);
+    assert.match(link[0], /min-h-1[1-9]\b/);
+  });
+
+  test("the text never lies over a face", () => {
+    // It used to be one plate laid over the photograph from the bottom up, so a
+    // longer text climbed to the chin: with a four-line text it covered the
+    // mouth of the first teacher on a phone. Now the photograph keeps a height
+    // of its own and the text overlaps its foot by a fixed amount.
+    assert.match(source, /relative aspect-5\/6/, "the photograph no longer has a height of its own");
+    const plate = source.match(/className="relative -mt-(\d+) [^"]*bg-surface\/85/);
+    assert.ok(plate, "the text no longer overlaps the photograph by a fixed amount");
+    // On a 375px phone the photograph is 402px high; 80px is its lowest fifth.
+    assert.ok(Number(plate[1]) * 4 <= 80, `the text covers ${Number(plate[1]) * 4}px of the photograph`);
+    assert.doesNotMatch(source, /absolute inset-x-0 bottom-0/, "the text is laid over the photograph again");
   });
 });
 

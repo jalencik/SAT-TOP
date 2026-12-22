@@ -30,10 +30,10 @@ export default async function ProfilePage() {
     : null;
 
   return (
-    <div className="mx-auto w-full max-w-lg flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Profile</h1>
+    <div className="mx-auto w-full max-w-lg flex-1 px-5 py-6 sm:py-8">
+      <h1 className="font-heading text-2xl font-semibold text-text">Profile</h1>
 
-      <div className="mt-6 flex items-center gap-4 rounded-[2px] border border-divider bg-surface p-5">
+      <div className="mt-6 flex items-center gap-4 rounded-card bg-surface p-5">
         {profile.avatarUrl ? (
           <Image
             src={profile.avatarUrl}
@@ -60,7 +60,7 @@ export default async function ProfilePage() {
 
       <div className="mt-6">
         <SignOutButton>
-          <button className="flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text">
+          <button className="flex min-h-11 w-full items-center justify-center rounded-control border border-input-border px-4 text-text hover:bg-surface">
             Sign out
           </button>
         </SignOutButton>

@@ -2,7 +2,25 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { RidgeLine } from "@/components/climb/RidgeLine";
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from "@/components/app/icons";
+import { CalculatorIcon, ChevronUpIcon, CloseIcon, ReferenceIcon } from "@/components/practice/exam-icons";
+import {
+  BACK_BUTTON,
+  BarButton,
+  BottomBar,
+  MAIN_BUTTON,
+  QuestionBar,
+} from "@/components/practice/QuestionBar";
+import {
+  CALCULATOR_ROOM,
+  DesmosCalculator,
+  prefetchDesmosNow,
+} from "@/components/practice/DesmosCalculator";
+import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
+import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { PaperSectionView } from "@/components/practice/PaperSectionView";
+import { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
 import type {
   PaperNeighbour,
@@ -242,6 +260,10 @@ function clearStuckSelection(event: PointerEvent): void {
 // the same shape SECTION_CLOCK encodes as 52 / 44 / 58 questions.
 const PRINTED_UNITS: Record<PastPaperSubject, number> = { reading: 5, writing: 4, math: 1 };
 
+// The printed Math test is two tests, and the first 20 of its 58 questions are
+// the one without a calculator. This screen has a calculator, so it says so.
+const NO_CALCULATOR_QUESTIONS = 20;
+
 // A HEADING THAT CONTRADICTS THE NUMBER ON ITS OWN CARD.
 //
 // A math section here is the 20-question no-calculator test and the
@@ -354,6 +376,11 @@ type PerQuestionState = {
   gaveUp: boolean;
 };
 
+// Tried in any way: picked, checked, missed, or asked to be shown.
+function hasAnswer(st: PerQuestionState | undefined): boolean {
+  return Boolean(st?.checked || st?.selectedChoice || (st?.wrongChoices?.length ?? 0) > 0);
+}
+
 export function PastPaperRunner({
   // sectionKind is still part of the props the page passes, but the layout no
   // longer branches on rw vs math - whether the group HAS a passage is what
@@ -372,7 +399,7 @@ export function PastPaperRunner({
   previousSection = null,
   nextSection = null,
   otherSubject = null,
-  sectionLabel,
+  paperTitle,
   sectionPosition = 1,
   sectionTotal = 1,
 }: {
@@ -402,10 +429,10 @@ export function PastPaperRunner({
   nextSection?: PaperNeighbour | null;
   // The same paper's other subject, when it has one.
   otherSubject?: PaperNeighbour | null;
-  // The paper being sat, e.g. "May 2017 (USA) - Reading". Rendered INSIDE this
-  // component on purpose: paper mode covers everything the page draws around
-  // it, so a heading left on the page is a heading the student never sees.
-  sectionLabel: string;
+  // The paper being sat, e.g. "May 2017 USA". Rendered INSIDE this component on
+  // purpose: paper mode covers everything the page draws around it, so a
+  // heading left on the page is a heading the student never sees.
+  paperTitle: string;
   sectionPosition?: number;
   sectionTotal?: number;
 }) {
@@ -569,11 +596,20 @@ export function PastPaperRunner({
   // a deliberate difference - do not "fix" it by writing crossings into the
   // answer column.
   const [eliminatedMap, setEliminatedMap] = useState<Record<string, string[]>>({});
-  // The ABC toggle in the question header. On by default, exactly as Bluebook
-  // opens, and deliberately NOT reset per question - a student who turned the
-  // cross-out circles off wants them off for the whole sitting.
-  const [eliminateVisible, setEliminateVisible] = useState(true);
+  // The ABC switch on the strip. Off until it is asked for, as on every other
+  // question screen, and deliberately NOT reset per question - a student who
+  // turned the cross-out circles on wants them on for the whole sitting.
+  const [eliminateVisible, setEliminateVisible] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
+  // The Math tools, the same two practice and the mock exam have.
+  const mathTools = subject === "math";
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [calculatorEverOpened, setCalculatorEverOpened] = useState(false);
+  const [calculatorDocked, setCalculatorDocked] = useState(true);
+  const [referenceOpen, setReferenceOpen] = useState(false);
+  // The list of questions: null while it is closed, else the index of the
+  // question it marks as the one in view (-1 for none).
+  const [navigatorAt, setNavigatorAt] = useState<number | null>(null);
   // Highlights are stored WITH the question they were loaded for, rather than
   // in a bare array cleared by an effect on every question change. Two reasons,
   // both copied from QuestionScreen: clearing synchronously inside an effect is
@@ -1083,6 +1119,10 @@ export function PastPaperRunner({
   // inside this container below - an element outside the fullscreen element is
   // not painted at all.
   const containerRef = useRef<HTMLDivElement>(null);
+  // Between the two strips. It holds still...
+  const pageRef = useRef<HTMLDivElement>(null);
+  // ...and on a phone this, inside it, is what scrolls.
+  const scrollerRef = useRef<HTMLDivElement>(null);
   // Untimed practice, so nothing to be fair about: no departure counting and
   // no banner. See useFocusMode's own note on why this flag exists.
   //
@@ -1526,9 +1566,10 @@ export function PastPaperRunner({
     // passage later would resurrect an empty card. Same reason QuestionScreen
     // clears it as part of loading a question.
     setNoteFocus(null);
-    // A new passage starts at the top of its own column rather than wherever
-    // the previous one was scrolled to.
-    containerRef.current?.scrollTo({ top: 0 });
+    // A new passage starts at the top rather than wherever the previous one was
+    // scrolled to. This is the phone's half; on a computer the two panes are
+    // new ones, because PaperSectionView is keyed by the passage.
+    scrollerRef.current?.scrollTo({ top: 0 });
   }
 
   // ATTEMPTED, not solved.
@@ -1539,17 +1580,15 @@ export function PastPaperRunner({
   // missed them read "0 / 11 answered" and could never reach the
   // end-of-section summary. Their own effort was invisible to the only
   // progress number on the screen.
-  const answeredCount = questions.filter((q) => {
-    const st = states[q.id];
-    return Boolean(st?.checked || st?.selectedChoice || (st?.wrongChoices?.length ?? 0) > 0);
-  }).length;
+  const answeredIndexes = new Set(questions.flatMap((q, i) => (hasAnswer(states[q.id]) ? [i] : [])));
+  const answeredCount = answeredIndexes.size;
   const allAnswered = answeredCount === questions.length;
   // THE SUMMARY IS AN ANSWER KEY, so it may only appear once the student has
   // actually asked for every answer.
   //
   // answeredCount counts a PICK, deliberately - it is the progress number, and
-  // a student who worked ten questions should see that. But the card below it
-  // draws a green tick or a red cross per question and prints the raw score,
+  // a student who worked ten questions should see that. But the result draws a
+  // green tick or a red cross per question and prints the raw score,
   // which tells a student who marked a whole passage without checking it
   // exactly which of their answers are wrong while every question is still
   // open. That is the same disclosure the reveal rule exists to prevent.
@@ -1567,8 +1606,7 @@ export function PastPaperRunner({
   const rawScore = questions.filter((q) => states[q.id]?.serverCorrect === true).length;
 
   // Does this chain of passages actually cover the printed test? See
-  // PRINTED_UNITS. Only the last passage asks - everywhere else the foot says
-  // CONTINUE, which is true either way.
+  // PRINTED_UNITS. Only the last passage asks.
   const chainCoversTest = sectionTotal >= PRINTED_UNITS[subject];
   // Math never reaches the shortfall sentence - its printed unit count is 1 -
   // so this only ever names one of the two reading tests.
@@ -1695,313 +1733,245 @@ export function PastPaperRunner({
 
   // WHAT ONE UNIT OF THIS BOOKLET IS CALLED. Reading and Writing are read as
   // passages; the Math unit is a section. The same two words
-  // getSectionNeighbours uses for the neighbour labels, so the top row and the
-  // bar at the bottom never call one thing by two names.
-  const unitWord = subject === "math" ? "Section" : "Passage";
+  // getSectionNeighbours uses for the neighbour labels, so the strip at the top
+  // and the one at the bottom never call one thing by two names.
+  const unitWord = subject === "math" ? "section" : "passage";
+  const subjectName = PAST_PAPER_SUBJECT_LABEL[subject];
 
-  // A passage group's printed range, "Questions 12-20". Only ever needed on the
-  // one paired-passage sitting, where a section holds two groups.
+  // A passage group's printed range, "12-20". Only ever needed on the one
+  // paired-passage sitting, where a section holds two groups.
   function groupRange(i: number): string {
     const g = groups[i];
     const first = g.questions[0].position;
     const last = g.questions[g.questions.length - 1].position;
-    return `Questions ${first}-${last}`;
+    return `${first}-${last}`;
   }
 
-  // IS THERE A WAY FORWARD FROM HERE? The bar at the bottom offers the next
-  // passage group, then the next passage, then the same paper's next subject.
-  // When none of the three exists the student has reached the end of the
-  // booklet, and the result card is the one place left to offer the way home.
+  // IS THERE A WAY FORWARD FROM HERE? The bottom strip offers the next passage
+  // group, then the next passage, then the same paper's next subject. When none
+  // of the three exists the student has reached the end of the booklet, and the
+  // result is the one place left to offer the way home.
   const hasForward = !isLastGroup || Boolean(nextSection) || Boolean(otherSubject);
 
-  // ONE SHAPE FOR EVERY CONTROL IN THE BOTTOM BAR, so the quiet way back and the
-  // filled way on differ in weight and in nothing else.
-  const barBack =
-    "inline-flex min-h-11 shrink-0 items-center justify-center rounded-[2px] border border-divider px-3 text-sm font-medium text-text-2 hover:border-input-border hover:text-text";
-  const barOn =
-    "inline-flex min-h-11 shrink-0 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent";
+  // THE WAY ON TURNS YELLOW WHEN THE PASSAGE IS DONE, and not before. It leads
+  // out of this passage, and the strip is always on screen: yellow from the
+  // start, it would be the first thing on the page and the wrong thing to press.
+  const groupDone = group.questions.every((q) => hasAnswer(states[q.id]));
+  const forward = `${groupDone ? MAIN_BUTTON : BACK_BUTTON} px-4 whitespace-nowrap min-[360px]:px-5`;
+  const back = `${BACK_BUTTON} hover:bg-lift sm:px-5`;
+
+  // To one question, from the list or from a tile of the result. The frame is
+  // waited for because the question may be in the other passage.
+  function goToQuestion(index: number) {
+    const question = questions[index];
+    const target = groups.findIndex((g) => g.questions.includes(question));
+    if (target !== groupIndex) goToGroup(target);
+    requestAnimationFrame(() => {
+      const card = document.getElementById(`paper-question-${question.position}`);
+      card?.scrollIntoView({ block: "start" });
+      card?.focus({ preventScroll: true });
+    });
+  }
+
+  // The list marks where the student is. Many questions are on this screen at
+  // once, so that is the first one still in view.
+  function openNavigator() {
+    const page = pageRef.current?.getBoundingClientRect();
+    if (!page) return;
+    setNavigatorAt(
+      questions.findIndex((q) => {
+        const card = document.getElementById(`paper-question-${q.position}`)?.getBoundingClientRect();
+        return card !== undefined && card.bottom > page.top + 80 && card.top < page.bottom - 80;
+      })
+    );
+  }
 
   return (
-    // THE SURFACE IS THE SCREEN, AND THE CONTENT IS ONE WIDTH.
+    // ONE LAYOUT IN TWO BOXES, and it is the layout of every question screen: a
+    // strip, the page, a strip. In paper mode, which is the state this
+    // component is born in (see useFocusMode's initialActive), the box is the
+    // whole screen, so no sidebar and no mobile bar is visible beside it or
+    // under it. After "Exit paper mode" the same three rows stand inside the
+    // app: a phone's height less its own bottom bar, which is 57px tall
+    // (AppShellClient).
     //
-    // Two decisions, and they are separate on purpose.
-    //
-    // The OUTER element is what covers the app. In paper mode - which is the
-    // state this component is born in, see useFocusMode's initialActive - it is
-    // `fixed inset-0 z-50` with the canvas behind it, full width and full
-    // height, so no sidebar, no banner and no mobile bar is visible down either
-    // side or under it at any width. It is also the phone's scroller: below md
-    // the passage and its questions are one continuous page, and this is what
-    // scrolls it.
-    //
-    // The INNER element is what the student reads, and it is capped once, for
-    // everything inside it - the top row, the disclosure, the paper and the bar
-    // under it. This used to be the other way round: in paper mode the cap came
-    // off entirely, so on a desktop the top row and the card ran the full width
-    // of the monitor while a Math section's questions sat in a 672px column in
-    // the middle of that card - measured, about 288px of empty card either side
-    // of every question, with the header hanging out past both of them. One cap
-    // on the wrapper means the edges of the header, the card and the bar all
-    // line up with the thing inside them.
-    //
-    // max-w-6xl (1152px) when there is a passage: the passage pane takes 55% of
-    // it, which puts the passage at roughly 80 characters a line - QuestionBody
-    // caps its passage column the same way for the same reason. max-w-2xl
-    // (672px) when there is not, which is every Math section: a numbered list of
-    // questions has nothing to put in a wider box, and a printed Math section is
-    // exactly one column.
-    //
-    // WHY ONE CAPPED COLUMN FOR MATH RATHER THAN TWO COLUMNS FROM lg, which a
-    // printed booklet does use. Every Math card grows in place when it is
-    // checked - the explanation opens under it, and its close button's scroll
-    // correction was measured on a single column - and a student resumes by
-    // being scrolled to `paper-question-N`. Two CSS columns would reorder the
-    // reading (1, 3, 5 down the left) or leave ragged gaps every time one card
-    // opened; a grid would push a whole row down when one explanation opened.
-    // One centred column keeps the reading order, the resume scroll and the
-    // explanation's scroll arithmetic exactly as they were measured.
+    // THE STRIPS HAVE FIXED HEIGHTS AND THE PAGE TAKES THE REST. Everything
+    // whose height depends on its text - the disclosure, the passage tabs, the
+    // result, the note about missing passages - is INSIDE the page and scrolls.
+    // They used to be rows of this column, and on a 375x667 phone they left the
+    // paper itself 1.6px.
     <div
       ref={containerRef}
-      className={`flex w-full flex-col px-4 ${
-        focus.active ? "fixed inset-0 z-50 overflow-y-auto bg-canvas py-2 sm:py-3" : "flex-1 py-5"
+      data-paper="page"
+      className={`flex flex-col bg-canvas ${
+        focus.active ? "fixed inset-0 z-50" : "h-[calc(100dvh-57px)] shrink-0 md:h-dvh"
       }`}
     >
-      {/* THE CAP COMES OFF FOR A PASSAGE IN PAPER MODE. Math keeps its one
-          narrow column (max-w-2xl) so the header, card and bar line up with it
-          instead of spanning a wide empty card. A passage section in paper
-          mode is uncapped, because the owner's words are "they should
-          basically cover the whole screen" and "it's not covering up the whole
-          thing" - a max-w-6xl here left ~384px of empty canvas each side on a
-          1920px desktop. An independent reviewer caught the cap spreading from
-          Math to passages; tests/past-paper-calm.test.ts now pins both. Outside
-          paper mode the in-shell layout keeps its old max-w-6xl. */}
-      <div
-        className={`mx-auto flex w-full flex-col md:min-h-0 md:flex-1 ${
-          isSplit ? (focus.active ? "" : "max-w-6xl") : "max-w-2xl"
-        }`}
-      >
-        {/* ONE ROW OF CHROME, NOT THREE.
-            The owner, on this screen: "There's too many things." Above the
-            passage there used to be a back link and an exit button in one row,
-            a title band under it, and inside the card a third grey bar holding a
-            Report flag and the ABC toggle - three strips of controls, 180px of a
-            667px phone, before the first word of the paper.
-
-            Now it is one row: the way back, which paper this is and where in it
-            the student stands, the ABC toggle, and the menu. The menu holds
-            what used to be spread across the other two strips - the theme,
-            Report a problem, and the single way out of paper mode. A second
-            "Exit paper mode" button used to sit here beside a menu row that did
-            the same thing under a different name; one of them is enough, and
-            the one in the menu is the one that does not cost a phone 130px of
-            its only row.
-
-            The title is still the page's h1 and is still rendered INSIDE the
-            surface that covers the screen - tests/copy.test.ts checks that. It
-            may take two lines on a phone rather than being cut off: a
-            truncated "January 2017 U..." does not tell a student which paper
-            they are in, which is the one job this line has. */}
-        <div className="flex min-h-11 items-center gap-2">
-          {/* The way back to the catalogue. An arrow on a phone, where the row
-              has room for nothing else, with the words from lg up; the
-              accessible name says the destination at every width. */}
-          <Link
-            href={backHref}
-            aria-label={`Back to ${backLabel}`}
-            className="-ml-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] px-2 text-sm text-text-2 transition-colors hover:text-text"
-          >
-            <span aria-hidden="true">←</span>
-            <span className="hidden lg:inline">{backLabel}</span>
-          </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="font-heading line-clamp-2 text-sm leading-5 text-text sm:text-base">
-              {sectionLabel}
-            </h1>
-            {/* Where the student is and how far they have got, in one line.
-                The passage position used to live only at the BOTTOM of the
-                screen, which is the last place a student arriving on a passage
-                looks; the answered count used to sit alone in the top-right
-                corner. A Math section is one unit, so it gets no "1 of 1". */}
-            <p className="text-xs leading-4 text-text-3">
-              {sectionTotal > 1 && `${unitWord} ${sectionPosition} of ${sectionTotal} · `}
-              <span className="tabular-nums">
-                {answeredCount}/{questions.length}
-              </span>{" "}
-              answered
-            </p>
-          </div>
-
-          {/* THE ABC TOGGLE, MOVED UP FROM ITS OWN BAR.
-              It was the only control in a grey strip across the top of the
-              card - a strip that also carried a Report flag duplicating the
-              menu's own "Report a problem" row. The toggle is used on every
-              question, so it earns a place in the one row that is always on
-              screen; the report is used rarely and lives in the menu.
-
-              Blue fill = the cross-out circles are showing. Unfilled = hidden,
-              and the options take back that width - which is why it belongs on
-              a 375px screen at all. text-canvas rather than a text-on-blue
-              token because canvas flips with the theme and stays readable on
-              both blues. */}
-          <button
-            type="button"
-            onClick={() => setEliminateVisible((v) => !v)}
-            aria-pressed={eliminateVisible}
-            aria-label={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
-            title={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
-            className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border px-2.5 text-sm font-medium ${
-              eliminateVisible
-                ? "border-blue bg-blue text-canvas"
-                : "border-input-border bg-canvas text-text-2 hover:text-text"
-            }`}
-          >
-            <span className="relative">
-              ABC
+      <QuestionBar
+        start={
+          <>
+            {/* The way back to the catalogue. An arrow on a phone, where the
+                strip has to hold the paper's name as well. */}
+            <Link
+              href={backHref}
+              aria-label={`Back to ${backLabel}`}
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control px-2 text-base text-text-2 hover:bg-surface hover:text-text"
+            >
+              <ArrowLeftIcon className="h-5 w-5" />
+              <span className="hidden lg:inline">{backLabel}</span>
+            </Link>
+            {/* Two lines that give way before the tools do, like the label of a
+                mock exam. At 13px "January 2017 USA" fits beside the four Math
+                buttons on a 375px phone. On a narrower one it takes both lines,
+                and the word "Math" gives up its own. */}
+            <h1 className="-ml-1.5 min-w-0 sm:ml-0">
               <span
-                aria-hidden="true"
-                className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-current"
-              />
-            </span>
-          </button>
+                className={`block truncate text-text sm:text-base ${
+                  mathTools
+                    ? "text-note max-[374px]:line-clamp-2 max-[374px]:leading-tight max-[374px]:whitespace-normal"
+                    : "text-base"
+                }`}
+              >
+                {paperTitle}
+              </span>
+              <span className={`block truncate text-note text-text-2 ${mathTools ? "max-[374px]:hidden" : ""}`}>
+                {subjectName}
+                {sectionTotal > 1 && `, ${unitWord} ${sectionPosition} of ${sectionTotal}`}
+              </span>
+            </h1>
+          </>
+        }
+        clock={null}
+        end={
+          <>
+            {mathTools && (
+              <>
+                <BarButton
+                  active={calculatorOpen}
+                  onClick={() => {
+                    setCalculatorEverOpened(true);
+                    setCalculatorOpen((open) => !open);
+                  }}
+                  label="Calculator"
+                  icon={<CalculatorIcon className="h-5 w-5" />}
+                  onIntent={prefetchDesmosNow}
+                />
+                <BarButton
+                  active={referenceOpen}
+                  onClick={() => setReferenceOpen((open) => !open)}
+                  label="Reference"
+                  icon={<ReferenceIcon className="h-5 w-5" />}
+                />
+              </>
+            )}
+            {/* THE ABC SWITCH. Practice draws it in the row over its one
+                question. Here one switch serves every question on the page, so
+                it stands on the strip, which is always on screen. */}
+            <button
+              type="button"
+              onClick={() => setEliminateVisible((v) => !v)}
+              aria-pressed={eliminateVisible}
+              aria-label={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
+              title={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control hover:bg-surface"
+            >
+              <span
+                className={`relative rounded-chip px-1.5 py-1 text-sm font-medium ${
+                  eliminateVisible ? "bg-lift text-blue-on-wash" : "text-text-2"
+                }`}
+              >
+                ABC
+                <span aria-hidden="true" className="absolute inset-x-1 top-1/2 h-px bg-current" />
+              </span>
+            </button>
+            {/* The same overflow menu the other question screens use: the way
+                in and out of paper mode, the white or dark page, and the
+                report. The focus row is named for what it does HERE. */}
+            <MoreMenu
+              focusActive={focus.active}
+              onToggleFocusMode={() => (focus.active ? focus.exit() : focus.enter())}
+              onBugReport={() => setBugOpen(true)}
+              focusModeLabels={{ enter: "Paper mode", exit: "Exit paper mode" }}
+            />
+          </>
+        }
+      >
+        <RidgeLine done={answeredCount} total={questions.length} />
+      </QuestionBar>
 
-          {/* The same overflow menu the exam surface uses: the way in and out of
-              paper mode, the theme switch and a bug report. Past Papers passes
-              no onContinueLater/onCloseMock - there is no timed session here
-              to leave, the student can simply walk away and the answers are
-              already saved.
+      {/* NO INTERRUPTION BANNER HERE, deliberately.
+          It used to report "You left the question. Focus mode: N
+          interruptions." That belongs on the mock exam, which is timed and
+          scored. Past Papers is untimed practice on 2017-2020 papers: a
+          student who checks a word in another tab is studying, and telling
+          them it was noticed teaches them to feel watched for doing the right
+          thing. useFocusMode is passed trackInterruptions:false, so nothing is
+          counted and there is nothing to announce. */}
 
-              THE ONE WAY OUT OF PAPER MODE, named for what it is. Paper mode is
-              where this screen starts, and the fullscreen request behind it is
-              usually refused (no user gesture survives the navigation), so Esc
-              has no real fullscreen to leave - this row is the explicit door,
-              alongside the arrow back to the catalogue. */}
-          <MoreMenu
-            focusActive={focus.active}
-            onToggleFocusMode={() => (focus.active ? focus.exit() : focus.enter())}
-            onBugReport={() => setBugOpen(true)}
-            focusModeLabels={{ enter: "Paper mode", exit: "Exit paper mode" }}
-          />
-        </div>
-
-        {/* WHAT THIS PAPER IS NOT, IN ONE LINE UNDER THE TITLE.
-            Required verbatim on every past-paper screen by
-            SAT-TOP-BUILD-SPEC-v2.md section D, and tests/copy.test.ts checks
-            that the runner carries it whole and inside the surface that covers
-            the screen - a disclosure drawn by the page behind this component
-            would be covered by paper mode before anyone read it.
-
-            It used to share a flex band with the title, and that band was
-            measured at 444px on a 375px phone because the disclosure's flex
-            base size was 0 (see tests/paper-mode-phone.test.ts). The title now
-            lives in the row above, so this is simply a full-width paragraph:
-            nothing beside it to squeeze it, at any width. A yellow rule down
-            its left edge says "notice" as clearly as the old filled box did,
-            and is one of the two yellows this screen is allowed. */}
-        <p className="mt-1 border-l-2 border-yellow/60 pl-2.5 text-xs leading-5 text-text-2">
-          Paper SAT, 2017–2020 format. Useful for content practice. The section
-          timing and passage length differ from the digital exam you&apos;ll sit.
-        </p>
-
-        {/* NO INTERRUPTION BANNER HERE, deliberately.
-            It used to report "You left the question. Focus mode: N
-            interruptions." That belongs on the mock exam, which is timed and
-            scored. Past Papers is untimed practice on 2017-2020 papers: a
-            student who checks a word in another tab is studying, and telling
-            them it was noticed teaches them to feel watched for doing the right
-            thing. useFocusMode is now passed trackInterruptions:false, so
-            nothing is counted and there is nothing to announce. */}
-
-        {/* Passage tabs, only when the section actually has more than one -
-            which today is the single paired-passage sitting,
-            2017-05-usa-reading-p2. A row of one tab is noise, so it is not
-            drawn. Scrolls horizontally on a phone rather than wrapping, so it
-            never pushes the passage below the fold at 375px. */}
-        {groups.length > 1 && (
-          <div className="-mx-4 mt-2 overflow-x-auto px-4">
-            <div className="flex gap-1.5 pb-1">
-              {groups.map((g, i) => {
-                const done = g.questions.every((q) => states[q.id]?.checked);
-                const isCurrent = i === groupIndex;
-                return (
-                  <button
-                    key={g.questions[0].id}
-                    type="button"
-                    onClick={() => goToGroup(i)}
-                    aria-current={isCurrent ? "true" : undefined}
-                    className={`flex min-h-11 shrink-0 items-center rounded-[2px] border px-3 text-xs font-medium ${
-                      isCurrent
-                        ? "border-blue text-text"
-                        : done
-                          ? "border-divider text-green"
-                          : "border-divider text-text-3"
-                    }`}
-                  >
-                    {groupRange(i)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* The card is height-BOUNDED from md up, and only from md up.
-            Without a bounded height the `min-h-0 flex-1 overflow-y-auto` chain
-            inside has nothing to be a percentage of, so both panes grew to their
-            full content height (measured: 8139px) and the PAGE scrolled instead
-            of the panes - which loses the whole point, because scrolling to
-            question 9 also scrolled the passage off the screen.
-            Bounding it means the passage stays put while the question column
-            moves, exactly as the paper sits on a desk.
-            Below md it stays unbounded on purpose: at 375px the two panes are
-            one continuous scroll (see PaperSectionView), and pinning that to the
-            viewport would make a student read a 7,600-character passage through
-            a letterbox. dvh, not vh, so the mobile browser's collapsing address
-            bar does not leave a dead strip under the card. */}
+      {/* THE PAGE. It holds still, and what is in it scrolls, so the calculator
+          and the reference sheet can stand on it without moving. */}
+      <div ref={pageRef} className="question-page relative flex min-h-0 flex-1">
         <div
-          // THE 13rem IS THE APP SHELL, AND IN PAPER MODE THERE IS NO APP SHELL.
-          //
-          // Outside paper mode the card is bounded to the viewport minus 13rem,
-          // which is the sidebar header, the page banner and this screen's own
-          // controls. That bound is what makes the two panes scroll instead of
-          // the page (see the note above).
-          //
-          // In paper mode the surface is `fixed inset-0` and covers all of that
-          // chrome - so subtracting 13rem reserved room for furniture that is no
-          // longer on screen, and left a ~200px dead black band under the
-          // question column. The owner's report: "it is not actually fully
-          // covering the screen, there is basically a [space] below the
-          // question, it should have covered the whole screen".
-          //
-          // So in paper mode the card simply takes the space that is left, which
-          // is the whole viewport minus this screen's own header.
-          //
-          // AND BELOW md THE CARD IS NOT A FLEX CHILD AT ALL.
-          //
-          // `min-h-0 flex-1 overflow-hidden` was unconditional - only the md:
-          // variants branched - so at every width the card was the one sibling
-          // in a `fixed inset-0` column that could absorb a height deficit, and
-          // it absorbed all of it. Measured at 375x667 on the real stylesheet:
-          // band 444px, top row 44px, STOP 113px, nav 56px, and the card came
-          // out at 1.6px with its passage scroller at 0px. The page could not be
-          // scrolled to reach the paper because there was no paper to reach.
-          // Seven of ten real (paper x subject) pages measured a 0px scroller.
-          //
-          // The comment further up already said what a phone should do: "below
-          // md it stays unbounded on purpose... the two panes are one continuous
-          // scroll". That is now what the classes do. The card takes its content
-          // height, the surface's own overflow-y-auto scrolls it, and from md up
-          // every bound comes back exactly as it was.
-          //
-          // EDGE TO EDGE ON A PHONE. -mx-4 and no side borders below sm, so the
-          // paper uses the full 375px instead of sitting inside the surface's
-          // 16px gutter, a 1px border, the pane's own padding and then the
-          // question card's - four insets deep, which left a stem 275px wide on
-          // a 375px screen. From sm up it is a bordered card again.
-          className={`-mx-4 mt-2 flex flex-col rounded-[2px] border-y border-divider bg-surface sm:mx-0 sm:border-x md:overflow-hidden ${
-            focus.active ? "md:min-h-0 md:flex-1" : "md:h-[calc(100dvh-13rem)] md:min-h-[30rem] md:flex-none"
+          // BELOW md THIS IS THE ONE THING THAT SCROLLS: the passage runs its
+          // full height and its questions follow it, the way the paper reads in
+          // the hand. From md up it is bounded instead, and the two panes in
+          // PaperSectionView scroll on their own: the passage stays put while
+          // the questions move, the way the paper sits on a desk.
+          ref={scrollerRef}
+          className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:overflow-hidden ${
+            mathTools && calculatorOpen && calculatorDocked ? CALCULATOR_ROOM : ""
           }`}
         >
+          {/* Passage tabs, only when the section actually has more than one -
+              which today is the single paired-passage sitting,
+              2017-05-usa-reading-p2. A row of one tab is noise. It scrolls
+              sideways on a phone rather than wrapping. */}
+          {groups.length > 1 && (
+            <div className="shrink-0 overflow-x-auto border-b border-divider px-5 py-2">
+              <div className="flex gap-2">
+                {groups.map((g, i) => {
+                  const done = g.questions.every((q) => states[q.id]?.checked);
+                  const isCurrent = i === groupIndex;
+                  return (
+                    <button
+                      key={g.questions[0].id}
+                      type="button"
+                      onClick={() => goToGroup(i)}
+                      aria-current={isCurrent ? "true" : undefined}
+                      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-control px-4 text-base ${
+                        isCurrent ? "bg-lift font-medium text-text" : "text-text-2 hover:bg-surface hover:text-text"
+                      }`}
+                    >
+                      Questions {groupRange(i)}
+                      {done && <CheckIcon className="h-4 w-4 text-green" title="All checked" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <PaperSectionView
+            // A new passage starts at the top of both of its panes.
+            key={groupIndex}
+            intro={
+              // WHAT THIS PAPER IS NOT, BEFORE THE FIRST WORD OF IT. Required
+              // verbatim on every past-paper screen by SAT-TOP-BUILD-SPEC-v2.md
+              // section D, and tests/copy.test.ts checks that it is whole and
+              // inside the box that covers the screen.
+              <>
+                <p className="mb-4 text-sm leading-6 text-text-2">
+                  Paper SAT, 2017–2020 format. Useful for content practice. The section
+                  timing and passage length differ from the digital exam you&apos;ll sit.
+                </p>
+                {mathTools && (
+                  <p className="mb-6 text-sm leading-6 text-text-2">
+                    On the printed test, questions 1-{NO_CALCULATOR_QUESTIONS} were solved without a
+                    calculator.
+                  </p>
+                )}
+              </>
+            }
             subject={subject}
             passageHtml={group.passage}
             eliminateVisible={eliminateVisible}
@@ -2105,222 +2075,244 @@ export function PastPaperRunner({
                 renamedIds={renamedIds}
               />
             }
+            afterQuestions={
+              isLastGroup ? (
+                <>
+                  {/* THE RESULT, WHERE THE QUESTIONS END. The strip under the
+                      page says the number as soon as there is one; here it is
+                      again with every question behind it, and a tile leads
+                      back to its question.
+
+                      There is no section or skill breakdown, because
+                      getSectionQuestions() never carries that for past papers
+                      (see the rawScore comment above), and no word about a
+                      scaled score: "7 of 11 correct" cannot be read as 520. */}
+                  {allAnswered && allChecked && (
+                    <section
+                      id="paper-result"
+                      aria-label="Section result"
+                      className="animate-pop scroll-mt-4 rounded-card bg-surface p-5"
+                    >
+                      <p className="font-heading text-2xl text-text">
+                        {rawScore}{" "}
+                        <span className="font-sans text-base text-text-2">of {questions.length} correct</span>
+                      </p>
+
+                      <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-2">
+                        {questions.map((q, i) => {
+                          const correct = states[q.id]?.serverCorrect === true;
+                          return (
+                            // The drawn mark carries the meaning for the eye and
+                            // the label carries it for the ear. Colour alone is
+                            // red against green, the pair a colour-blind student
+                            // most often cannot tell apart.
+                            <button
+                              key={q.id}
+                              type="button"
+                              onClick={() => goToQuestion(i)}
+                              aria-label={`Question ${q.position}: ${correct ? "correct" : "incorrect"}`}
+                              className={`flex min-h-11 items-center justify-center gap-1 rounded-control text-base hover:brightness-95 ${
+                                correct ? "bg-green/12 text-green" : "bg-red/12 text-red"
+                              }`}
+                            >
+                              {correct ? <CheckIcon className="h-4 w-4" /> : <CloseIcon className="h-4 w-4" />}
+                              {q.position}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* The end of the booklet: no next passage, no next group
+                          and no other subject in this paper. The strip has
+                          nothing forward to offer, so this is the one next step
+                          there is. */}
+                      {!hasForward && (
+                        <Link href={backHref} className={`${MAIN_BUTTON} mt-5 w-fit px-6`}>
+                          Back to {backLabel}
+                        </Link>
+                      )}
+                    </section>
+                  )}
+
+                  {/* WHERE THE PRINTED PAPER SPEAKS. The booklet ends its last
+                      page with STOP, so STOP appears only where the paper puts
+                      it: under the last question of a chain that actually covers
+                      the printed test (PRINTED_UNITS).
+
+                      When the transcription simply ran out before the test did,
+                      that is said in words instead - a student must not be told
+                      a test is over when 20 of its questions are just missing
+                      from the source. */}
+                  {sectionPosition === sectionTotal && chainCoversTest && (
+                    <p className="text-center font-heading text-base tracking-[0.2em] text-text-2">STOP</p>
+                  )}
+                  {sectionPosition === sectionTotal && !chainCoversTest && (
+                    <p className="text-sm leading-6 text-text-2">
+                      The printed {printedTestName} Test has {PRINTED_UNITS[subject]} passages and this
+                      sitting has {sectionTotal}. The rest could not be read from the source paper. This
+                      is where the transcription ends, not where the test does.
+                    </p>
+                  )}
+                </>
+              ) : null
+            }
           />
         </div>
 
-        {/* Answered everything, but not checked everything: say so rather than
-            showing the score card, which would mark each question right or
-            wrong while they are all still open. One quiet line - it used to be
-            a bordered, padded card of its own, the same visual weight as the
-            result it is standing in for. */}
-        {isLastGroup && allAnswered && !allChecked && (
-          <p className="mt-3 text-center text-xs text-text-2">
-            Every question has an answer. Check them to see your score.
-          </p>
+        {/* Mounted from the first time it is opened and only hidden after that:
+            removing it would lose what the student typed into it. */}
+        {calculatorEverOpened && (
+          <div className={calculatorOpen ? "contents" : "contents invisible"}>
+            <DesmosCalculator
+              onClose={() => setCalculatorOpen(false)}
+              boundsRef={pageRef}
+              docked={calculatorDocked}
+              onDockedChange={setCalculatorDocked}
+            />
+          </div>
         )}
+        {referenceOpen && <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={pageRef} />}
+      </div>
 
-        {/* THE RESULT, AND NOTHING THAT IS ALREADY ON THE SCREEN.
-            mock/ExamResults.tsx is the reference pattern - the same animate-pop
-            headline, the same animate-rise detail, the same raw count. What is
-            deliberately absent is a section/domain breakdown, because
-            getSectionQuestions() never carries that for past papers (see the
-            rawScore comment above).
-
-            It used to carry three more things. A three-line note explaining
-            that the number is not a scaled SAT score - the number now says
-            what it is in its own words, "7 of 11 correct", which cannot be
-            read as 520 or 1280. A row of Previous / Back / Next buttons that
-            repeated the bar directly under this card. And "2 of 5 in this
-            paper", which the top row already says. What stays is the count,
-            the tiles, and - only when the bar below has nowhere further to go -
-            the one way home. */}
-        {isLastGroup && allAnswered && allChecked && (
-          <section
-            aria-label="Section result"
-            className="animate-pop mt-3 rounded-[2px] border border-divider bg-surface p-4"
-          >
-            <p className="font-heading text-2xl text-text">
-              <span className="tabular-nums">{rawScore}</span>{" "}
-              <span className="font-sans text-base text-text-2">
-                of {questions.length} correct
-              </span>
-            </p>
-
-            <div
-              className="animate-rise mt-3 grid grid-cols-6 gap-1.5 sm:grid-cols-10"
-              style={{ animationDelay: "100ms" }}
-            >
-              {questions.map((q) => {
-                const correct = states[q.id]?.serverCorrect === true;
-                return (
-                  <span
-                    key={q.id}
-                    // COLOUR WAS THE ONLY SIGNAL. Red and green squares, with
-                    // the question number inside and nothing else - so a
-                    // colour-blind student (most commonly red/green, which is
-                    // exactly this pairing) read a grid of identical tiles, and
-                    // a screen-reader student heard a list of bare numbers.
-                    // `title` is not a text alternative: it is not announced by
-                    // most screen readers and never appears on a touch device,
-                    // which is what these students are on.
-                    //
-                    // The glyph carries the meaning for the eye, the aria-label
-                    // carries it for the ear, and the colour stays as the
-                    // fast-scanning cue it was always meant to be.
-                    aria-label={`Question ${q.position}: ${correct ? "correct" : "incorrect"}`}
-                    className={`flex h-9 items-center justify-center gap-1 rounded-[2px] border text-xs font-medium ${
-                      correct ? "border-green bg-green/15 text-green" : "border-red bg-red/15 text-red"
-                    }`}
+      {/* THE WAY ON, IN ORDER. The next passage GROUP inside this section first
+          (the paired sitting), then the next passage of this test, then this
+          same paper's next subject - the last passage of a Reading test is not
+          the end of a sitting that also has a Math test, and sending the
+          student out to a filtered list to switch a tab to reach it is the
+          seam this closes. */}
+      <nav aria-label="Sections in this paper" className="shrink-0">
+        <BottomBar
+          notice={
+            <div className="mx-auto w-full max-w-[47rem] px-4 text-base">
+              {/* It stays until it is dismissed: a highlight that did not save is
+                  worth one tap to acknowledge, and it must not race a student
+                  who is mid-sentence. */}
+              {saveNotice && (
+                <div role="alert" className="flex items-center gap-3 pt-3 text-red">
+                  <p className="min-w-0 flex-1">{saveNotice}</p>
+                  <button
+                    type="button"
+                    onClick={() => setSaveNotice(null)}
+                    className="min-h-11 shrink-0 rounded-control bg-surface px-4 text-text hover:bg-lift"
                   >
-                    <span aria-hidden="true">{correct ? "✓" : "✕"}</span>
-                    {q.position}
-                  </span>
-                );
-              })}
+                    Close
+                  </button>
+                </div>
+              )}
+              {/* Always here and usually empty: a screen reader announces a
+                  change inside a box it already knows. */}
+              <div role="status">
+                {isLastGroup && allAnswered && !allChecked && (
+                  <p className="pt-3 text-text-2">Check every question to see your score.</p>
+                )}
+                {isLastGroup && allAnswered && allChecked && (
+                  <p className="flex items-center justify-between gap-3 pt-2 text-text">
+                    <span className="font-medium">
+                      {rawScore} of {questions.length} correct
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById("paper-result")?.scrollIntoView({ block: "start" })}
+                      className="min-h-11 shrink-0 rounded-control bg-surface px-4 hover:bg-lift"
+                    >
+                      See every question
+                    </button>
+                  </p>
+                )}
+              </div>
             </div>
-
-            {/* The end of the booklet: no next passage, no next group and no
-                other subject in this paper. The bar below has nothing forward
-                to offer, so this is the one next step there is. */}
-            {!hasForward && (
-              <Link
-                href={backHref}
-                className="animate-rise mt-4 inline-flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
-                style={{ animationDelay: "180ms" }}
-              >
-                Back to {backLabel}
+          }
+        >
+          <div className="flex min-w-0 flex-1 justify-start">
+            {!isFirstGroup ? (
+              <button type="button" onClick={() => goToGroup(groupIndex - 1)} className={back}>
+                <ArrowLeftIcon className="h-5 w-5" />
+                <span className="max-sm:sr-only">Questions {groupRange(groupIndex - 1)}</span>
+              </button>
+            ) : previousSection ? (
+              <Link href={`/app/past-papers/${previousSection.id}`} className={back}>
+                <ArrowLeftIcon className="h-5 w-5" />
+                <span className="max-sm:sr-only">{previousSection.label}</span>
               </Link>
-            )}
-          </section>
-        )}
-
-        {/* THE FOOT OF THE PAGE, IN ONE BAR.
-            This used to be three stacked strips: a non-clickable CONTINUE or
-            STOP foot copied from the printed booklet, a row of section links
-            under it, and - on the one paired-passage sitting - a third row of
-            "Previous passage / Next passage" buttons that did what the tabs at
-            the top already do. Three rows to say "here is the next thing".
-
-            Now one: the way back on the left, where the student is in the
-            middle, the way on at the right.
-
-            THE WAY ON, IN ORDER. The next passage GROUP inside this section
-            first (the paired sitting - kept here as well as in the tabs,
-            because the bottom of the questions is where a student is when they
-            finish, and the tabs are a whole passage's scroll away above them),
-            then the next passage of this test, then this same paper's next
-            subject - the last passage of a Reading test is not the end of a
-            sitting that also has a Math test, and sending the student out to a
-            filtered list to switch a tab to reach it is the seam this closes.
-
-            THE MIDDLE IS WHERE THE PRINTED PAPER SPEAKS. The booklet ends its
-            last page with STOP - page 361 of the source ends passage 1 of the
-            June 2017 Reading Test with CONTINUE, not STOP - so STOP appears
-            only where the paper puts it: the last passage of a chain that
-            actually covers the printed test (PRINTED_UNITS). Everywhere else
-            the middle says where the student is, and the filled button to its
-            right is the CONTINUE. The booklet's own sentence under STOP, "If
-            you finish before time is called...", is gone: this screen has no
-            clock, so a timing instruction on it was an instruction about
-            nothing - and "Do not turn to any other section" sat beside a
-            button whose whole job is to turn to the next one.
-
-            When the transcription simply ran out before the test did, that is
-            said in words under the bar rather than printed as STOP - a student
-            must not be told a test is over when 20 of its questions are just
-            missing from the source. */}
-        {/* THREE COLUMNS, THE OUTER TWO EQUAL. The middle is centred on the
-            bar whether or not there is a way back, and the way on stays against
-            the right edge on every passage, so it never slides between pages.
-            The old row held that position with an invisible select-none
-            placeholder; an equal-width column does it with nothing to see or
-            to tab to. */}
-        <nav aria-label="Sections in this paper" className="mt-3 border-t border-divider pt-2 pb-1">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div className="flex min-w-0 justify-start">
-              {!isFirstGroup ? (
-                <button type="button" onClick={() => goToGroup(groupIndex - 1)} className={barBack}>
-                  ← {groupRange(groupIndex - 1)}
-                </button>
-              ) : previousSection ? (
-                <Link href={`/app/past-papers/${previousSection.id}`} className={barBack}>
-                  ← {previousSection.label}
-                </Link>
-              ) : null}
-            </div>
-
-            <p className="text-center text-xs text-text-3">
-              {isLastGroup && sectionPosition === sectionTotal && chainCoversTest ? (
-                <span className="font-heading text-sm tracking-[0.2em] text-text">STOP</span>
-              ) : (
-                sectionTotal > 1 && (
-                  <span className="tabular-nums">
-                    {sectionPosition} of {sectionTotal}
-                  </span>
-                )
-              )}
-            </p>
-
-            <div className="flex min-w-0 justify-end">
-              {!isLastGroup ? (
-                <button type="button" onClick={() => goToGroup(groupIndex + 1)} className={barOn}>
-                  {groupRange(groupIndex + 1)} →
-                </button>
-              ) : nextSection ? (
-                <Link href={`/app/past-papers/${nextSection.id}`} className={barOn}>
-                  {nextSection.label} →
-                </Link>
-              ) : (
-                otherSubject && (
-                  <Link href={`/app/past-papers/${otherSubject.id}`} className={barOn}>
-                    {otherSubject.label} →
-                  </Link>
-                )
-              )}
-            </div>
+            ) : null}
           </div>
 
-          {isLastGroup && sectionPosition === sectionTotal && !chainCoversTest && (
-            <p className="mx-auto mt-2 max-w-md text-center text-xs leading-5 text-text-3">
-              The printed {printedTestName} Test has {PRINTED_UNITS[subject]} passages and this
-              sitting has {sectionTotal} — the rest could not be read from the source paper. This
-              is where the transcription ends, not where the test does.
-            </p>
-          )}
-        </nav>
-
-        {/* THE ONE THING ON THIS SCREEN THAT HAS TO FIND THE STUDENT WHEREVER
-            THEY ARE. Below md the paper is one long scroll, so an alert in the
-            flow would be announced at the top of a 7,000px page while the
-            student is reading line 40. `fixed` inside a surface that is itself
-            `fixed inset-0` puts it against the viewport. It stays until it is
-            dismissed - a highlight that did not save is worth one tap to
-            acknowledge, and it must not race a student who is mid-sentence. */}
-        {saveNotice && (
-          <div
-            role="alert"
-            className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-[2px] border border-red/40 bg-surface px-4 py-3"
+          {/* The same control practice has here, with the same list behind it.
+              Practice counts places; a page of questions has no place, so this
+              counts answers. */}
+          <button
+            type="button"
+            onClick={openNavigator}
+            aria-haspopup="dialog"
+            aria-expanded={navigatorAt !== null}
+            className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-control px-1 text-base whitespace-nowrap text-text-2 hover:bg-surface hover:text-text min-[360px]:px-3"
           >
-            <p className="min-w-0 flex-1 text-sm text-red">{saveNotice}</p>
+            <span>
+              {answeredCount} of {questions.length}
+              <span className="max-sm:sr-only"> answered</span>
+            </span>
+            <span className="sr-only">Open the question navigator</span>
+            <ChevronUpIcon className="h-4 w-4 shrink-0" />
+          </button>
+
+          <div className="flex min-w-fit flex-1 justify-end">
+            {!isLastGroup ? (
+              <button type="button" onClick={() => goToGroup(groupIndex + 1)} className={forward}>
+                <span>
+                  <span className="max-sm:sr-only">Questions </span>
+                  {groupRange(groupIndex + 1)}
+                </span>
+                <ArrowRightIcon className="h-5 w-5" />
+              </button>
+            ) : nextSection ? (
+              <Link href={`/app/past-papers/${nextSection.id}`} className={forward}>
+                {nextSection.label}
+                <ArrowRightIcon className="h-5 w-5" />
+              </Link>
+            ) : (
+              otherSubject && (
+                <Link href={`/app/past-papers/${otherSubject.id}`} className={forward}>
+                  {otherSubject.label}
+                  <ArrowRightIcon className="h-5 w-5" />
+                </Link>
+              )
+            )}
+          </div>
+        </BottomBar>
+      </nav>
+
+      {navigatorAt !== null && (
+        <QuestionNavigator
+          total={questions.length}
+          numbers={questions.map((q) => q.position)}
+          currentIndex={navigatorAt}
+          answeredIndexes={answeredIndexes}
+          onPick={(i) => {
+            setNavigatorAt(null);
+            goToQuestion(i);
+          }}
+          onClose={() => setNavigatorAt(null)}
+        >
+          {/* On a phone the passage is over the questions, a long way up. */}
+          {isSplit && (
             <button
               type="button"
-              onClick={() => setSaveNotice(null)}
-              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider px-3 text-xs font-medium text-text-2 hover:text-text"
+              onClick={() => {
+                setNavigatorAt(null);
+                scrollerRef.current?.scrollTo({ top: 0 });
+              }}
+              className="mt-4 min-h-12 w-full rounded-control border border-input-border text-base text-text hover:bg-lift md:hidden"
             >
-              Close
+              Go to the passage
             </button>
-          </div>
-        )}
+          )}
+        </QuestionNavigator>
+      )}
 
-        {/* Rendered inside the surface, never through a portal to <body>: in
-            paper mode the surface may be the fullscreen element, and a dialog
-            outside it would simply not be painted. The menu's "Report a
-            problem" row is the one way in now - the flag that used to sit in
-            the grey bar above the card opened this same modal with nothing
-            more attached to it, so moving it into the menu costs a report no
-            context it ever carried. */}
-        <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
-      </div>
+      {/* Rendered inside the surface, never through a portal to <body>: in paper
+          mode the surface may be the fullscreen element, and a dialog outside it
+          would simply not be painted. */}
+      <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
     </div>
   );
 }

@@ -42,8 +42,8 @@ export default async function PastPapersPage({
     // screen - the owner's "it's not covering up the whole thing". At 6xl the
     // grid runs to four columns (PastPapersList adds xl:grid-cols-4) and a
     // phone is unchanged, because a phone was never wider than 3xl anyway.
-    <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
-      <h1 className="font-heading text-2xl text-text">Past Papers</h1>
+    <div className="mx-auto w-full max-w-6xl flex-1 px-5 py-6 sm:py-8">
+      <h1 className="font-heading text-2xl font-semibold text-text">Past Papers</h1>
       {/* THE SUBTITLE IS GONE, AND WHAT IT LEARNED STAYS WRITTEN DOWN HERE.
           The owner, on this screen: "There's too many things." The subtitle
           was a sentence of description between the heading and the one line
@@ -99,11 +99,9 @@ export default async function PastPapersPage({
           to be visible before a student starts, on every past-paper screen.
           The WORDS are fixed; the box around them was not. It was a filled
           yellow panel - the loudest object on the page, above the papers it
-          describes. It is now the same single line the paper surface itself
-          uses: a yellow rule down its left edge, small grey text, one of the
-          two yellows a screen is allowed. Still read before the first card,
-          and no longer shouted. */}
-      <p className="mt-2 border-l-2 border-yellow/60 pl-2.5 text-xs leading-5 text-text-2">
+          describes. It is a plain line under the name of the page now, still
+          read before the first card. */}
+      <p className="mt-1 max-w-[70ch] text-text-2">
         Paper SAT, 2017–2020 format. Useful for content practice. The section
         timing and passage length differ from the digital exam you&apos;ll sit.
       </p>

@@ -36,7 +36,7 @@ describe("A11Y-06: one app-wide focus ring", () => {
 });
 
 describe("A11Y-04: the sidebar names the current page", () => {
-  test("the active link carries aria-current=page, not only a colour class", () => {
+  test("the active link carries aria-current=page, not only a color class", () => {
     const src = stripComments(read("src/components/app/Sidebar.tsx"));
     assert.match(src, /aria-current=\{active \? "page" : undefined\}/);
     // The profile link compares pathname inline rather than through
@@ -79,7 +79,7 @@ describe("A11Y-01: the mock exam announces and focuses each new question", () =>
   });
 });
 
-describe("A11Y-07: the three ungated transitions honour prefers-reduced-motion", () => {
+describe("A11Y-07: the three ungated transitions honor prefers-reduced-motion", () => {
   test("globals.css turns the flip, the sidebar width and the score bars off under reduced motion", () => {
     const css = stripComments(read("src/app/globals.css"));
     // One rule under the existing media-query pattern, keyed on the Tailwind
@@ -317,7 +317,7 @@ describe("A11Y-10 (round 3): the paper divider is a rule, not a control", () => 
 
   test("the drag machinery is gone rather than merely hidden", () => {
     // A disabled handle that still ships its listeners is the same bug with a
-    // longer fuse: the next person to restore the markup gets the behaviour
+    // longer fuse: the next person to restore the markup gets the behavior
     // back by accident.
     for (const gone of ["setPercent", "draggingRef", "pointermove", "setPointerCapture"]) {
       assert.ok(!paper.includes(gone), `${gone} should have been removed with the handle`);
@@ -365,7 +365,7 @@ describe("OBS-08: the Errors filter is a real 44px control", () => {
 describe("R6-01: the explanation panel is only a modal when it is an overlay", () => {
   const src = stripComments(read("src/components/practice/ExplanationPanel.tsx"));
 
-  test("dialog behaviour is gated on the panel actually covering the screen", () => {
+  test("dialog behavior is gated on the panel actually covering the screen", () => {
     // The gate itself: useDialog's `open` must not be the raw `expanded`
     // prop, because from lg up the panel is docked BESIDE the question and
     // aria-modal would hide that question from assistive tech while the focus
@@ -384,6 +384,13 @@ describe("R6-01: the explanation panel is only a modal when it is an overlay", (
     assert.match(src, /\{\.\.\.\(isOverlay\s*\?\s*dialogProps/);
     // Docked, it is a landmark rather than a dialog.
     assert.match(src, /role:\s*"complementary"/);
+  });
+
+  test("the panel is named by its own title, and its cross says what it closes", () => {
+    assert.match(src, /labelledBy:\s*"explanation-panel-title"/);
+    assert.match(src, /<h2 id="explanation-panel-title"/);
+    assert.match(src, /aria-label="Close the explanation"/);
+    assert.doesNotMatch(src, /aria-label="Close"/);
   });
 
   test("the media query is read through a store, so hydration cannot disagree", () => {
@@ -429,25 +436,31 @@ describe("R6-02: the app chrome is inert for the length of a mock exam", () => {
   });
 });
 
-describe("R6-03: the mock's question navigator is the dialog it claims to be", () => {
-  const src = stripComments(read("src/components/mock/ExamScreen.tsx"));
+describe("R6-03: the list of questions is the dialog it claims to be", () => {
+  // Practice, a book and the mock exam all open the same list.
+  const screens = ["src/components/mock/ExamScreen.tsx", "src/components/practice/QuestionScreen.tsx"].map(
+    (file) => [file, stripComments(read(file))] as const
+  );
+  const nav = stripComments(read("src/components/practice/QuestionNavigator.tsx"));
   const bar = stripComments(read("src/components/practice/ExamActionBar.tsx"));
 
-  test("the opener still announces a dialog, and now closes what it opens", () => {
+  test("the opener announces a dialog, and the same press closes what it opened", () => {
     assert.match(bar, /aria-haspopup="dialog"/);
-    assert.match(src, /onOpenNavigator=\{\(\)\s*=>\s*setNavOpen\(\(open\)\s*=>\s*!open\)\}/);
+    for (const [file, src] of screens) {
+      assert.match(src, /onOpenNavigator=\{\(\)\s*=>\s*setNavOpen\(\((\w+)\)\s*=>\s*!\1\)\}/, `${file} only opens it`);
+      assert.match(src, /navigatorOpen=\{navOpen\}/, `${file} does not say whether it is open`);
+      assert.match(src, /\{navOpen && \(\s*<QuestionNavigator\b/, `${file} opens some other list`);
+    }
   });
 
   test("the panel has real dialog semantics and a name", () => {
-    const nav = src.slice(src.indexOf("function Navigator("));
     assert.match(nav, /useDialog\(\{/);
-    assert.match(nav, /labelledBy:\s*"mock-navigator-title"/);
-    assert.match(nav, /id="mock-navigator-title"/);
+    assert.match(nav, /labelledBy:\s*"question-navigator-title"/);
+    assert.match(nav, /<h2 id="question-navigator-title"/);
     assert.match(nav, /\{\.\.\.dialogProps\}/);
   });
 
   test("its close button says which of the screen's four crosses it is", () => {
-    const nav = src.slice(src.indexOf("function Navigator("));
     assert.doesNotMatch(nav, /aria-label="Close"/);
     assert.match(nav, /aria-label="Close the question navigator"/);
   });
@@ -501,7 +514,7 @@ describe("R6-06: no ARIA role promises a keyboard contract that is not there", (
   const menu = stripComments(read("src/components/practice/MoreMenu.tsx"));
   const annot = stripComments(read("src/components/practice/AnnotatableHtml.tsx"));
 
-  test("the exam overflow menu is a labelled group of plain buttons", () => {
+  test("the exam overflow menu is a labeled group of plain buttons", () => {
     for (const lie of ['role="menu"', 'role="menuitem"', 'aria-haspopup="menu"']) {
       assert.ok(!menu.includes(lie), lie + " still promises arrow-key navigation");
     }
@@ -509,7 +522,7 @@ describe("R6-06: no ARIA role promises a keyboard contract that is not there", (
     assert.match(menu, /aria-label="More options"/);
   });
 
-  test("the highlight strip is a labelled group, not a toolbar", () => {
+  test("the highlight strip is a labeled group, not a toolbar", () => {
     // role="toolbar" means one tab stop and left/right arrows between the
     // controls. The arrows here belong to the text selection.
     assert.ok(!annot.includes('role="toolbar"'));
@@ -580,11 +593,20 @@ describe("R5-01 / R6-08 / R6-09: the public nav fits, is named, and can be left"
     );
 
     // And the headroom that makes 375 true rather than lucky: the row gap and
-    // the brand gap drop to 8px below sm, and the CTA to px-3. With those the
-    // wordmark sits at its natural 80px with 10.7px of the row still free;
-    // without them it has 2.7px, which is not headroom.
-    assert.match(src, /items-center gap-2 px-4 sm:gap-3/, "the header row must tighten below sm");
-    assert.match(src, /bg-blue-button px-3 text-sm sm:px-4/, "the CTA must give back 8px below sm");
+    // the brand gap drop to 8px below sm, and the CTA to px-3. In a 375px row
+    // with 20px at the sides that leaves 90px for a wordmark that needs 80.
+    assert.match(src, /items-center gap-2 px-5 sm:gap-3/, "the header row must tighten below sm");
+    assert.match(src, /px-3 text-sm font-semibold hover:brightness-110 sm:px-4/, "the CTA must give back 8px below sm");
+  });
+
+  test("where the wordmark is not drawn, the mark alone is still 44px wide", () => {
+    // Below 375px the link holds nothing but a 28px mark.
+    assert.match(logoLink(), /max-\[374px\]:px-2/);
+    assert.match(logoLink(), /min-h-11/);
+    function logoLink() {
+      const end = src.indexOf('aria-label="SAT TOP home"');
+      return src.slice(src.lastIndexOf("<Link", end), end);
+    }
   });
 
   test("every public page gets a skip control that MOVES FOCUS to the content", () => {
@@ -651,7 +673,7 @@ describe("R6-10: a new flashcard announces itself", () => {
 // (CommunityChat, AddVocabWordModal, TargetScoreCard, PastPapersList,
 // ExamCountdown); these four were missed.
 
-describe("a failed send is announced, not only coloured red", () => {
+describe("a failed send is announced, not only colored red", () => {
   const surfaces = [
     "src/components/app/BugReportModal.tsx",
     "src/components/app/ContactSupportPanel.tsx",
@@ -690,7 +712,7 @@ describe("a failed send is announced, not only coloured red", () => {
 //   * Selection IS announced, by aria-pressed, which this file's own comments
 //     say was chosen deliberately.
 //   * The outcome IS announced: "Correct" and "Incorrect" are real text nodes
-//     inside the button, not colour and not an aria-hidden icon.
+//     inside the button, not color and not an aria-hidden icon.
 //   * An eliminated option is a disabled button, which screen readers announce
 //     as unavailable, and the cross-out control beside it carries its own
 //     aria-label.
@@ -709,7 +731,7 @@ describe("the answer choices keep list-and-toggle semantics on purpose", () => {
 
   test("options are real list items in a real list", () => {
     assert.match(list, /<ul className="exam-choice-region/);
-    assert.match(choice, /<li className="flex items-stretch gap-2">/);
+    assert.match(choice, /return \(\s*<li\b/);
     assert.doesNotMatch(list, /role="radiogroup"/);
   });
 
@@ -717,7 +739,7 @@ describe("the answer choices keep list-and-toggle semantics on purpose", () => {
     assert.match(choice, /aria-pressed=\{selected\}/);
   });
 
-  test("the result is a word, never only a colour", () => {
+  test("the result is a word, never only a color", () => {
     assert.match(choice, /boxState === "correct" \? "Correct" : "Incorrect"/);
   });
 });
@@ -747,7 +769,7 @@ describe("the SAT TOP mark is one shape, everywhere", () => {
     // Tall left peak (9.4,6) -> inward notch (12.5,12.1) -> shorter right peak
     // (16,8.4) -> flat base. If this line ever changes, the brand changed.
     assert.ok(mark.includes(CANONICAL), "the canonical path must not be reinterpreted");
-    assert.match(mark, /fill="none"/, "the centre is hollow - it is an outline, not a solid");
+    assert.match(mark, /fill="none"/, "the center is hollow - it is an outline, not a solid");
   });
 
   test("MountainIcon renders the same silhouette, not a second one", () => {
@@ -799,21 +821,32 @@ describe("a tap is answered in the first frame, not after a blank pause", () => 
 
 // CONTRAST, COMPUTED RATHER THAN EYEBALLED.
 //
-// The design tokens themselves are fine on the surface colour. What broke was
-// dimming a whole card with opacity to mean "no matches": opacity multiplies
-// every descendant, so the text inside went with it.
-//
-// Measured against the project's own tokens (surface #141820):
-//   text    16.13:1  ->  4.87:1  under opacity-50   (ok)
-//   text-2   6.90:1  ->  2.68:1  under opacity-50   (fails 4.5:1)
-//   text-3   5.67:1  ->  2.37:1  under opacity-50   (fails 4.5:1)
+// The text tokens themselves are readable on every ground they stand on. What
+// broke was dimming a whole card with opacity to mean "no matches": opacity
+// multiplies every descendant, so the text inside went with it. At 50% the two
+// quieter text tokens fall under 4.5:1 in every set of colors on the site.
 //
 // On the Question Bank filter screen that meant every topic with no matching
-// questions faded to near-invisible grey-on-grey - including the row that
+// questions faded to near-invisible gray-on-gray - including the row that
 // says "0 matches", which is the one thing the student needs to read there.
 describe("dimming never takes text below AA", () => {
-  const CANVAS = "#0A0C10";
-  const SURFACE = "#141820";
+  // Read out of globals.css, so a color that is changed there is measured here.
+  const css = stripComments(read("src/app/globals.css")).split("\r\n").join("\n");
+  function tokensOf(selector: string): Record<string, string> {
+    const at = css.indexOf(`${selector} {`);
+    assert.notEqual(at, -1, `globals.css has no "${selector}" set`);
+    const body = css.slice(at, css.indexOf("\n}", at));
+    const stated = [...body.matchAll(/--color-([\w-]+):\s*(?:(#[0-9a-f]{6})|var\(--color-([\w-]+)\))\s*;/gi)];
+    // The books' ink is named once, in @theme, and pointed at from their set.
+    return Object.fromEntries(stated.map((m) => [m[1], m[2] ?? tokensOf("@theme")[m[3]]]));
+  }
+  const SETS = {
+    navy: tokensOf("@theme"),
+    "a bar or a dark page": tokensOf('\n:root[data-page="dark"] [data-paper="page"]'),
+    sky: tokensOf(':root[data-theme="light"]'),
+    "the white page": tokensOf(':root:not([data-page="dark"]) [data-paper="page"]'),
+    "a book": tokensOf('\n[data-paper="book"] [data-bar]'),
+  };
 
   const channel = (c: number) => {
     const s = c / 255;
@@ -833,11 +866,14 @@ describe("dimming never takes text below AA", () => {
     return `#${[1, 3, 5].map((i) => mix(i).toString(16).padStart(2, "0")).join("")}`;
   };
 
-  test("the body-text tokens pass AA on both backgrounds", () => {
-    for (const bg of [CANVAS, SURFACE]) {
-      for (const [name, fg] of [["text", "#F2F4F7"], ["text-2", "#98A2B3"], ["text-3", "#8792A6"]]) {
-        const r = contrast(fg, bg);
-        assert.ok(r >= 4.5, `${name} on ${bg} is ${r.toFixed(2)}:1, below 4.5:1`);
+  test("the body-text tokens pass AA on the page and on a card, in every set of colors", () => {
+    for (const [set, tokens] of Object.entries(SETS)) {
+      for (const bg of ["canvas", "surface"]) {
+        for (const fg of ["text", "text-2", "text-3"]) {
+          assert.ok(tokens[fg] && tokens[bg], `${set} does not state ${fg} or ${bg}`);
+          const r = contrast(tokens[fg], tokens[bg]);
+          assert.ok(r >= 4.5, `${fg} on ${bg} of ${set} is ${r.toFixed(2)}:1, below 4.5:1`);
+        }
       }
     }
   });
@@ -845,15 +881,21 @@ describe("dimming never takes text below AA", () => {
   test("opacity-50 over the secondary tokens would fail, which is why it is not used on text", () => {
     // This is the arithmetic that makes the rule below non-negotiable rather
     // than a matter of taste.
-    assert.ok(contrast(over("#98A2B3", SURFACE, 0.5), SURFACE) < 4.5);
-    assert.ok(contrast(over("#8792A6", SURFACE, 0.5), SURFACE) < 4.5);
+    for (const [set, tokens] of Object.entries(SETS)) {
+      for (const fg of ["text-2", "text-3"]) {
+        const r = contrast(over(tokens[fg], tokens.surface, 0.5), tokens.surface);
+        assert.ok(r < 4.5, `${fg} of ${set} at half strength is ${r.toFixed(2)}:1`);
+      }
+    }
   });
 
   test("the filter tree signals 'no matches' without dimming its text", () => {
     const tree = read("src/components/practice/FilterTree.tsx");
     // A disabled control may still use opacity - it is not readable content
     // and its state is exposed to assistive tech separately.
-    const contentDimming = tree.match(/(domainEmpty|skillEmpty)\s*\?\s*"opacity-50"/g) ?? [];
+    assert.match(tree, /domainEmpty\s*\?/, "an empty topic no longer looks any different");
+    assert.match(tree, /skillEmpty\s*\?/, "an empty skill no longer looks any different");
+    const contentDimming = tree.match(/(domainEmpty|skillEmpty)\s*\?\s*"[^"]*opacity-[^"]*"/g) ?? [];
     assert.deepEqual(
       contentDimming,
       [],
@@ -864,18 +906,19 @@ describe("dimming never takes text below AA", () => {
 
 // FOCUS MODE PAINTS OVER THE APP; IT MUST ALSO TAKE IT OUT OF THE TAB ORDER.
 //
-// Both practice runners render the question as `fixed inset-0` in focus mode,
-// which covers the sidebar, the nav and the mobile bottom bar. Covering is a
+// Practice always covers the screen, and a past paper does while it is in paper
+// mode: `fixed inset-0` over the sidebar, the nav and the mobile bottom bar.
+// Covering is a
 // visual fact only: every one of those links stayed focusable and stayed in
 // the accessibility tree. A student sitting a past paper with a keyboard
 // pressed Tab and the first stop was "Skip to content", then every sidebar
 // link - none of them visible, so focus vanished off screen with no way to
 // tell where it had gone.
 //
-// The mock exam already solved this with lockAppChrome(). The fix belongs in
-// useFocusMode rather than in each runner, because "the rest of the app is
-// inert" is part of what focus mode MEANS - point 2 of the hook's own list.
-describe("focus mode makes the app chrome inert, not merely hidden", () => {
+// lockAppChrome() takes the menu away for real. Each screen holds it for exactly
+// as long as it covers the app: practice until its summary, a past paper while
+// useFocusMode is active.
+describe("a screen that covers the app chrome makes it inert, not merely hidden", () => {
   const hook = read("src/components/practice/useFocusMode.ts");
 
   test("the hook holds the chrome lock while it is active", () => {
@@ -886,20 +929,36 @@ describe("focus mode makes the app chrome inert, not merely hidden", () => {
     );
     // Held only while active, and released on exit - not for the life of the
     // component, which would leave the sidebar inert on an ordinary screen.
-    const fn = hook.slice(hook.indexOf("lockAppChrome"));
-    assert.match(hook, /if \(!active\) return;/, "the lock must be conditional on active");
-    assert.ok(fn.length > 0);
+    assert.match(
+      hook,
+      /if \(!active\) return;\s*return lockAppChrome\(\);\s*\}, \[active\]\)/,
+      "the lock must be conditional on active",
+    );
   });
 
-  test("both runners get it without repeating themselves", () => {
-    // If either runner grew its own copy, the two could drift.
-    for (const f of [
-      "src/components/practice/QuestionScreen.tsx",
-      "src/components/practice/PastPaperRunner.tsx",
-    ]) {
-      assert.doesNotMatch(read(f), /lockAppChrome/, `${f} should inherit this from useFocusMode`);
-      assert.match(read(f), /useFocusMode\(/, `${f} must actually use the hook`);
-    }
+  test("a past paper gets the lock from the hook, for paper mode only", () => {
+    // A lock of its own would keep the menu dead after "Exit paper mode", when
+    // the paper stands inside the app again.
+    const paper = stripComments(read("src/components/practice/PastPaperRunner.tsx"));
+    assert.match(paper, /useFocusMode\(containerRef/);
+    assert.match(paper, /focus\.active \? "fixed inset-0/, "paper mode no longer covers the screen");
+    assert.doesNotMatch(paper, /lockAppChrome/, "the runner should inherit the lock from useFocusMode");
+  });
+
+  test("practice covers the screen from its first frame, so it holds a lock of its own until the summary", () => {
+    const screen = stripComments(read("src/components/practice/QuestionScreen.tsx"));
+    assert.match(screen, /ref=\{containerRef\}[\s\S]{0,300}?className="[^"]*\bfixed inset-0\b/);
+    // The summary stands inside the app, so finishing gives the menu back.
+    assert.match(
+      screen,
+      /useEffect\(\(\) => \{\s*if \(finished\) return;\s*return lockAppChrome\(\);\s*\}, \[finished\]\)/,
+      "the menu under a practice question can be reached with Tab"
+    );
+  });
+
+  test("a finished mock question covers the screen too, and holds the lock while it is open", () => {
+    const review = stripComments(read("src/components/mock/MockReviewQuestion.tsx"));
+    assert.match(review, /useEffect\(\(\)\s*=>\s*lockAppChrome\(\),\s*\[\]\)/);
   });
 });
 
@@ -945,11 +1004,10 @@ describe("a practice sitting is capped", () => {
   const page = read("src/app/app/practice/page.tsx");
 
   test("Mistakes and Saved hand over one sitting, not the whole backlog", () => {
-    // ExamProgressDashes renders one span per question in a single flex row;
-    // 200 mistakes is 400 elements and 398px of gaps inside a 375px phone.
-    // The Question Bank's own practice route already caps this.
+    // 200 mistakes in one go is a set nobody finishes, and a question list with
+    // 200 tiles. The Question Bank's own practice route already caps this.
     assert.match(page, /const SESSION_SIZE = \d+;/);
-    // The slice moved to the least-recently-practised end so the sitting
+    // The slice moved to the least-recently-practiced end so the sitting
     // rotates - see the dedicated test in practice-page.test.ts. What this one
     // guards is only that a cap exists at all.
     assert.match(page, /\.slice\(start, start \+ SESSION_SIZE\)/);
@@ -960,14 +1018,22 @@ describe("a practice sitting is capped", () => {
 });
 
 describe("motion and paging invariants", () => {
-  test("the one infinite animation honours prefers-reduced-motion", () => {
-    // animate-spin is Tailwind's `spin 1s linear infinite` - the only endless
-    // animation in the app, and it sits on the mock exam's submitting screen,
-    // where a student is most likely to be staring at it and least able to
-    // leave. The other three animations run once and stop.
-    const css = read("src/app/globals.css");
-    const gate = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    assert.match(gate, /\.animate-spin/, "animate-spin is not gated");
+  test("the endless animations stop under prefers-reduced-motion", () => {
+    // Two of them never end by themselves. animate-spin (Tailwind's own) sits
+    // on the mock exam's submitting screen, where a student is most likely to
+    // be staring at it and least able to leave. animate-mountain-fill is the
+    // loading screen.
+    const css = stripComments(read("src/app/globals.css")).split("\r\n").join("\n");
+    const gates = css
+      .split("@media (prefers-reduced-motion: reduce) {")
+      .slice(1)
+      .map((rest) => rest.slice(0, rest.indexOf("\n}")));
+    for (const name of ["animate-spin", "animate-mountain-fill"]) {
+      assert.ok(
+        gates.some((gate) => new RegExp(`\\.${name}\\b[^{}]*\\{[^}]*animation:\\s*none`).test(gate)),
+        `${name} is not gated`
+      );
+    }
   });
 
   test("the past-paper result count is paged, not silently truncated at 1000 rows", () => {
@@ -996,9 +1062,10 @@ describe("ARIA that promises nothing it cannot keep", () => {
     // handler. A screen reader announced "tab, 1 of 4, selected" and Left/Right
     // did nothing. aria-pressed on plain buttons is what FilterTree already
     // uses for this exact shape.
-    const src = read("src/components/practice/ExplanationPanel.tsx");
-    const block = src.slice(src.indexOf('aria-label="Answer choices"'));
-    const scope = block.slice(0, 1600);
+    const src = stripComments(read("src/components/practice/OfficialExplanation.tsx"));
+    const at = src.indexOf('aria-label="Answer choices"');
+    assert.notEqual(at, -1, "the choice buttons have no group name");
+    const scope = src.slice(at, src.indexOf("</button>", at));
     assert.doesNotMatch(scope, /role="tab"/, "the choice buttons still claim to be tabs");
     assert.doesNotMatch(scope, /aria-selected/, "aria-selected belongs to a real tab");
     assert.match(scope, /aria-pressed=\{isOn\}/);
@@ -1006,19 +1073,26 @@ describe("ARIA that promises nothing it cannot keep", () => {
   });
 
   test("every full-screen exam state has a heading", () => {
-    // grep for headings across ExamScreen used to return exactly one, inside
-    // the live-question branch. The results, submitting and ejection screens
-    // are whole screens with no h1 at all, so a screen-reader user landing on
-    // them had nothing to orient by.
-    const src = read("src/components/mock/ExamScreen.tsx");
-    // "Module ended - focus mode" replaced "Mock ended - academic integrity" on
-    // 2026-09-30, when a third strike stopped ending the whole attempt.
-    for (const title of ["Exam complete", "Submitting your answers", "Module ended - focus mode"]) {
-      // The three titles carry no regex metacharacters, so they go in as-is.
-      assert.ok(
-        src.includes(`>${title}</h1>`),
-        `"${title}" is not a heading`,
-      );
+    // The results, submitting and ejection screens once had no h1 at all, so a
+    // screen-reader user landing on them had nothing to orient by.
+    const src = stripComments(read("src/components/mock/ExamScreen.tsx"));
+    for (const title of ["Submitting your answers", "Module ended - focus mode", "This mock is being updated"]) {
+      assert.ok(src.includes(`>${title}</h1>`), `"${title}" is not a heading`);
+    }
+    // The results hand their title to the header they share with practice.
+    const header = src.slice(src.indexOf("<ResultHeader"), src.indexOf("</ResultHeader>"));
+    assert.match(header, /title=\{[^}]*"Attempt ended early"[^}]*"Exam complete"[^}]*\}/);
+    assert.match(
+      stripComments(read("src/components/climb/ResultHeader.tsx")),
+      /<h1\b[^>]*>\{title\}<\/h1>/,
+      "the title of the results is not a heading"
+    );
+    // And every other whole screen: each one is drawn in a Shell. Only the
+    // "Loading" line has none, and that one is a status.
+    const shells = src.split("<Shell>").slice(1).map((rest) => rest.slice(0, rest.indexOf("</Shell>")));
+    assert.ok(shells.length >= 6, `expected the exam's whole screens, found ${shells.length}`);
+    for (const shell of shells) {
+      assert.match(shell, /<h1\b|<ResultHeader\b|role="status">\s*Loading/, `a screen with no heading: ${shell.slice(0, 200)}`);
     }
   });
 });

@@ -44,20 +44,26 @@ describe("UI-02: the header nav has to work off the homepage too", () => {
   });
 });
 
-describe("UI-01: the bar forces the dark palette only where a dark hero is behind it", () => {
+describe("UI-01: the bar wears the sky's colors only where the sky is behind it", () => {
   const src = stripComments(read("src/components/landing/LandingNav.tsx"));
 
-  test("the forced dark theme is conditional, never unconditional", () => {
-    // Production shipped `data-theme="dark"` on the bar of all 32 pages that
-    // render it. Over the homepage's summit photograph that is right; on the
-    // other 31 the bar sits on the light canvas, and a light-mode student saw
-    // the wordmark and all four links vanish into the background.
-    assert.doesNotMatch(src, /data-theme="dark"(?![\s\S]{0,40}\?)/);
-    assert.match(src, /data-theme=\{[^}]*\?[^}]*"dark"[^}]*\}/);
+  test("the sky's navy is conditional, never unconditional", () => {
+    // Production once shipped the hero's colors on the bar of all 32 pages that
+    // render it. Over the hero that is right; on the other 31 the bar stands on
+    // the plain page, and a student with the other theme saw the wordmark and
+    // all four links vanish into the background. The sky's navy would do the
+    // same on a dark page, so each use of it hangs on "solid".
+    const uses = [...src.matchAll(/["`]([^"`]*\b(?:text|bg)-sky-ink[^"`]*)["`]/g)];
+    assert.ok(uses.length >= 3, "the bar no longer takes the sky's colors over the hero");
+    for (const use of uses) {
+      const before = src.slice(Math.max(0, use.index - 120), use.index);
+      assert.match(before, /solid \?[^?]*:\s*$/, `"${use[1]}" is worn whatever is behind the bar`);
+    }
+    assert.doesNotMatch(src, /data-theme=/, "the bar forces a theme again");
   });
 
   test("whether a hero is behind the bar is decided from the route", () => {
-    // Only "/" puts a photograph behind the bar. Deriving that here rather
+    // Only "/" puts the mountain behind the bar. Deriving that here rather
     // than requiring a prop at each of the five call sites means a page added
     // later cannot forget it - which is exactly how the bug shipped.
     assert.match(src, /usePathname/);
@@ -66,7 +72,7 @@ describe("UI-01: the bar forces the dark palette only where a dark hero is behin
 
   test("off the hero the bar is solid at every scroll position", () => {
     // A transparent sticky bar with page content sliding under it is only
-    // survivable because a photograph is behind it. On the canvas it has to
+    // survivable because the sky is behind it. On the canvas it has to
     // be opaque from the first pixel, not from scrollY > 24.
     assert.match(src, /const solid = !onHero \|\| scrolled \|\| menuOpen/);
   });

@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { quickAddWord } from "@/lib/vocabulary";
 import { markLibraryChangedElsewhere, takeLibraryChangedElsewhere } from "@/lib/vocab-library-mark";
 import { useDialog } from "@/components/app/useDialog";
+import { CheckIcon } from "@/components/app/icons";
+import { CloseIcon } from "@/components/practice/exam-icons";
 
 type Invalid = { word: string; suggestions: string[] };
 
@@ -208,27 +210,27 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="animate-scale-in w-full max-w-sm rounded-[2px] border border-divider bg-surface p-6"
+        className="animate-scale-in w-full max-w-sm rounded-card border border-divider bg-surface p-6"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="add-word-title" className="font-heading text-lg text-text">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="add-word-title" className="font-heading text-lg font-semibold text-text">
             Add a word
           </h2>
           <button
+            type="button"
             onClick={closeAndReset}
-            className="min-h-11 min-w-11 text-text-2 transition-colors hover:text-text"
+            // Pulled right by the space around the cross, so the cross itself
+            // lines up with the edge of the field below.
+            className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
             aria-label="Close"
           >
-            ✕
+            <CloseIcon aria-hidden="true" />
           </button>
         </div>
         {state === "done" ? (
-          <div
-            role="status"
-            className="animate-rise flex items-start gap-2 rounded-[2px] border border-green/40 bg-green/10 p-3 text-green"
-          >
-            <span aria-hidden="true">✓</span>
-            <p>
+          <div role="status" className="animate-rise flex items-start gap-2">
+            <CheckIcon className="mt-0.5 shrink-0 text-green" />
+            <p className="min-w-0 break-words text-text">
               {addedOutcome === "duplicate"
                 ? `"${addedWord}" is already in My library.`
                 : addedOutcome === "defined"
@@ -243,36 +245,39 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
             </label>
             <input
               id="add-vocab-word"
-              autoFocus
+              // Not autoFocus: that moves the focus before useDialog has noted
+              // where it came from, so the cross took it away from the field
+              // again and closing did not give it back to "Add a word".
+              data-dialog-autofocus
               value={word}
               onChange={(e) => {
                 setWord(e.target.value);
                 if (invalid) setInvalid(null);
               }}
-              className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
+              className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
             />
 
             {errorMsg && (
-              // Distinct from the "not a real word" panel below: that one is a
+              // Distinct from the "not a real word" message below: that one is a
               // judgement about the word, this one is the network. Telling a
               // student their word looks fake when the request simply never
               // left the phone would be a lie, and would send them off editing
               // a spelling that was right.
-              <p role="alert" className="rounded-[2px] border border-red/40 bg-red/10 p-3 text-sm text-red">
+              <p role="alert" className="text-sm text-red">
                 {errorMsg}
               </p>
             )}
             {invalid && (
-              <div role="alert" className="rounded-[2px] border border-red/40 bg-red/10 p-3 text-sm">
+              <div role="alert">
                 <p className="flex items-start gap-2 text-red">
-                  <span aria-hidden="true">✕</span>
-                  <span>
+                  <CloseIcon aria-hidden="true" className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 break-words">
                     &ldquo;{invalid.word}&rdquo; doesn&apos;t look like a real word.
                     {invalid.suggestions.length > 0 && " Did you mean:"}
                   </span>
                 </p>
                 {invalid.suggestions.length > 0 && (
-                  <ul className="mt-2 flex flex-wrap gap-2">
+                  <ul className="mt-3 flex flex-wrap gap-2">
                     {invalid.suggestions.map((s) => (
                       <li key={s}>
                         <button
@@ -281,7 +286,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
                             setWord(s);
                             setInvalid(null);
                           }}
-                          className="min-h-11 rounded-[2px] border border-divider px-3 text-text transition-colors hover:border-blue"
+                          className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
                         >
                           {s}
                         </button>
@@ -292,7 +297,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
                 <button
                   type="button"
                   onClick={() => addAnyway(invalid.word)}
-                  className="mt-2 min-h-11 text-text-2 underline transition-colors hover:text-text"
+                  className="mt-1 min-h-11 text-text-2 underline hover:text-text"
                 >
                   It&apos;s a real word - add it anyway
                 </button>
@@ -302,11 +307,11 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
             <button
               type="submit"
               disabled={state === "saving" || !word.trim()}
-              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
+              className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
             >
               {state === "saving" ? "Adding…" : "Add"}
             </button>
-            <p className="text-xs text-text-3">
+            <p className="text-sm text-text-2">
               We&apos;ll check it against a dictionary and fill in the definition for you.
             </p>
           </form>

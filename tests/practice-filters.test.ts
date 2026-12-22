@@ -1,6 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { countMatching, emptyMatrix, sumMatrices, type SkillMatrix } from "@/lib/practice-filters";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { COUNT_NAMES, countMatching, emptyMatrix, sumMatrices, type SkillMatrix } from "@/lib/practice-filters";
 
 // countMatching is the "N match" figure under the Start button. It has to
 // agree with what Start then draws, and these tests pin the rules both sides
@@ -56,5 +58,55 @@ describe("sumMatrices", () => {
 
   test("the sum of nothing is empty", () => {
     assert.deepEqual(sumMatrices([]), emptyMatrix());
+  });
+});
+
+// TWO DIFFERENT COUNTS NEVER SHARE A NAME.
+//
+// Home said 38 correct, the filter's chip said "Correct (24)", and both were
+// right: Home counts the answers that are right now, and the chip leaves out
+// every question that was ever answered wrong. A student could only conclude
+// that the site cannot count. The numbers stay, each has a use. Their names come
+// from one list, and this fails when two of them become one word again.
+describe("every count built from right and wrong has a name of its own", () => {
+  const read = (p: string) =>
+    readFileSync(path.join(path.resolve(__dirname, ".."), p), "utf8")
+      .split("\r\n")
+      .join("\n")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const filters = read("src/components/practice/FilterTree.tsx");
+  const home = read("src/app/app/page.tsx");
+  const nameIn = (src: string, place: RegExp, what: string): string => {
+    const m = src.match(place);
+    assert.ok(m, `${what} does not take its name from COUNT_NAMES any more`);
+    return m[1];
+  };
+
+  test("the names differ, and none is a word that already means something else", () => {
+    const names = Object.values(COUNT_NAMES).map((name) => name.toLowerCase());
+    assert.equal(new Set(names).size, names.length, names.join(" / "));
+    // "Correct" and "Incorrect" are the verdict on one answer. "Accuracy" is
+    // what Performance calls the share of the finished sets.
+    for (const name of names) assert.doesNotMatch(name, /correct|accura/);
+  });
+
+  test("Home and the filter's chips each use the name of what they count", () => {
+    assert.deepEqual(
+      {
+        // The values are the server's own words and must stay as they are.
+        correctChip: nameIn(filters, /value: "correct", label: COUNT_NAMES\.(\w+)/, 'the "correct" chip'),
+        incorrectChip: nameIn(filters, /value: "incorrect", label: COUNT_NAMES\.(\w+)/, 'the "incorrect" chip'),
+        home: nameIn(home, /accuracyPercent\}%`\} label=\{COUNT_NAMES\.(\w+)\}/, "Home's percentage"),
+      },
+      { correctChip: "neverWrong", incorrectChip: "everWrong", home: "rightNow" }
+    );
+  });
+
+  test("a question ever answered wrong is a mistake wherever it is counted", () => {
+    const title = read("src/app/app/mistakes/page.tsx").match(/<h1\b[^>]*>([^<{]+)<\/h1>/);
+    assert.equal(title?.[1], COUNT_NAMES.everWrong, "the chip and the page that lists them have different names");
+    assert.match(home, /stats\.mistakeCount === 1 \? "mistake" : "mistakes"/);
+    assert.match(filters, /countLabel\(skill\.incorrectCount, "mistake", "mistakes"\)/);
   });
 });

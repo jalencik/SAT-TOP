@@ -1,75 +1,98 @@
+/* Clerk's styles go under ours: see src/lib/clerk-appearance.ts. This line has to
+   stay the first one, the order of the layers is fixed where they are first named. */
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "./math-font.css";
 
-/* Design tokens - see CLAUDE.md "Design tokens". Never use raw hex in
-   components; use the Tailwind utilities these generate instead
-   (bg-canvas, text-text-2, border-divider, bg-blue-button, etc). */
+/* THE CLIMB - the site's look, chosen by the owner in December 2026. The colours
+   are in CLAUDE.md under "Design tokens" as well. Never use raw hex in
+   components; use the Tailwind utilities these generate instead (bg-canvas,
+   text-text-2, border-divider, bg-blue-button, ...).
+
+   HOW IT FITS TOGETHER. The app is night-blue and a page of questions is a
+   white sheet of paper on it. Four sets of the same names, one below another:
+     navy    the app as it opens, and every menu and bar in either theme
+     sky     the app for a student who picks Light in Settings
+     page    the sheet a question stands on, white in both themes, unless the
+             student asks for a dark one (data-page="dark" on <html>)
+     book    a page of a SAT TOP book: its printed colours, at the end of this file
+   Every set states EVERY name, because one left out would leak another set's
+   value. tests/climb-colours.test.ts checks that, and that every pair of ink
+   and ground in use is readable (4.5:1 for words, 3:1 for the edge of a field). */
 @theme {
-  --color-canvas: #0a0c10;
-  --color-surface: #141820;
-  --color-divider: #242a35;
-  --color-input-border: #5c6880;
+  --color-canvas: #10235a;
+  /* A card on the page. The step is small on purpose: the edge draws the card. */
+  --color-surface: #182e6d;
+  /* One step up again: the item you are on, the choice under your finger. */
+  --color-lift: #203b84;
+  --color-divider: #2f4891;
+  --color-input-border: #6f86c4;
 
-  --color-text: #f2f4f7;
-  --color-text-2: #98a2b3;
-  --color-text-3: #8792a6;
+  --color-text: #f4f7ff;
+  --color-text-2: #bccaee;
+  --color-text-3: #9fb1dd;
 
-  --color-blue: #3d7bff;
-  /* Blue TEXT drawn on a wash of blue, which is a case the dark palette was
-     never checked against the way the light one was (see light's --color-blue,
-     annotated "4.84:1 on its own 15% wash"). Measured: #3d7bff is 4.38:1 on
-     blue/15 over canvas and 3.88:1 over surface - both under AA - so the Math
-     chip and the explanation step numbers were failing. Blue is the only
-     accent that does: yellow, green, red and orange sit at 5.2-8.1:1 on their
-     own washes because they are far lighter to begin with. This one is 4.88:1
-     in the worst of those cases and 5.51:1 in the other. --color-blue itself
-     is untouched - on plain canvas or surface it is fine, and it is the
-     brand blue everywhere else. */
-  --color-blue-on-wash: #5c90ff;
-  --color-blue-button: #2450c7;
+  --color-blue: #79a8ff;
+  /* Blue words on a wash of blue, where the plain blue is too faint. */
+  --color-blue-on-wash: #8fb7ff;
+  --color-blue-button: #2f63e6;
   --color-yellow: #ffc53d;
-  --color-green: #3dd68c;
-  --color-red: #ff6b6b;
-  /* the build spec's 4-tier skill-progress color (0-32 red / 33-64 orange /
-     65-85 yellow / 86-100 green) needs a 5th token CLAUDE.md's original
-     palette didn't list - chosen to match the same passing contrast ratio
-     pattern as the others (7.2:1 on canvas, same family as --color-red). */
-  --color-orange: #ff9142;
+  --color-green: #4ade98;
+  --color-red: #ff8c8c;
+  /* Skill progress has four steps: red, orange, yellow, green. */
+  --color-orange: #ffa25c;
 
-  /* Text drawn on a filled accent surface. Primary buttons used --color-text,
-     which is near-white in dark mode (6.25:1 on the button blue) but near-BLACK
-     in light mode - 2.59:1, well under the 4.5:1 AA minimum, on every primary
-     button in the app. This token is white in both themes: 7.0:1 on
-     --color-blue-button either way.
-     --color-on-blue is for the lighter --color-blue fill, where white would
-     only reach 3.9:1 but the dark canvas colour reaches 5.10:1. Unlike
-     --color-on-accent it is NOT theme-invariant - light's --color-blue is a
-     dark #1d4ed8, on which this near-black is 2.92:1 - so it is overridden in
-     both the light and the dark-subtree blocks below. It was not, for a while,
-     and that was the worst single defect in the light theme. */
+  /* Words on a filled button, and words on the lighter --color-blue fill. */
   --color-on-accent: #ffffff;
-  --color-on-blue: #0a0c10;
+  --color-on-blue: #10235a;
 
-  /* The card a College Board figure sits on. Those figures are black strokes
-     on a transparent background (the matplotlib exports literally back them
-     with `<path style="fill:none">`), so on the dark canvas they are black on
-     black and the student sees nothing at all - the plate is not decoration,
-     it is the only reason the figure is visible. The plate is constant white
-     in both themes: on the light canvas (#f2f4f8) a white card reads as an
-     elevated panel, exactly the way --color-surface does.
-     The FRAME is what stops that plate reading as a raw white rectangle
-     dropped on the page. It has to be visible against the white plate on its
-     inside AND against the canvas on its outside, which is why in dark it is
-     not --color-divider (invisible on both) but the mid-tone
-     --color-input-border value; in light, where the card only has to separate
-     white from near-white, the softer divider value is enough. */
+  /* An answer choice, and the one that is picked. */
+  --color-choice: #1d3679;
+  /* Darker than the buttons: a picked answer has the watermark behind its white
+     words, and on #2f63e6 they drop to 3.83:1 there. Here it is 4.77:1. */
+  --color-picked: #2450c7;
+  --color-picked-edge: #79a8ff;
+  --color-on-picked: #ffffff;
+
+  /* The card a College Board figure sits on. Those figures are black strokes on
+     a transparent background, so without a white plate behind them a dark page
+     shows nothing at all. The frame has to be seen against the plate inside it
+     and against the page outside it. */
   --color-figure-plate: #ffffff;
-  --color-figure-frame: #5c6880;
+  --color-figure-frame: #6f86c4;
 
-  /* Two corners, one for things you press and one for the boxes they sit in.
-     Change either here and it changes everywhere. */
-  --radius-control: 2px;
-  --radius-card: 2px;
+  /* THE SAME IN EVERY SET. The deep blue of the menu and the phone's tab bar;
+     the one yellow button on a screen, the thing to do next; the two sections;
+     the sky the mountain stands in; and the bars that show how much is right.
+     The third step of those is the yellow above. */
+  --color-bar: #0b1a45;
+  --color-sun: #ffc53d;
+  --color-on-sun: #10235a;
+  --color-math: #79a8ff;
+  --color-rw: #ff9176;
+  --color-on-tile: #10235a;
+  --color-sky: #b9d0ff;
+  --color-sky-ink: #10235a;
+  --color-sky-ink-2: #2b4180;
+  --color-step-red: #f2555a;
+  --color-step-orange: #f5872e;
+  --color-step-green: #2fb56e;
+
+  /* The corners: a small tag, a thing you press, the box things sit in, and an
+     answer choice. Change one here and it changes everywhere. */
+  --radius-chip: 6px;
+  --radius-control: 12px;
+  --radius-card: 14px;
+  --radius-choice: 14px;
+
+  /* The smallest words on the site: a count, a tag, a line under a chart. 13px,
+     because a phone held at arm's length shows nothing smaller. */
+  /* Nothing on the site is smaller than 13px. text-xs is Tailwind's own name,
+     and there it means 12. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.125rem;
 
   /* THE BOOKS' OWN INK, read out of the printed files. The owner wants the
      books on the site to look the way they do on paper, so these do not move
@@ -90,175 +113,121 @@
   --font-sans: var(--font-onest);
 }
 
-/* Originally a single fixed dark surface. A light theme was added because
-   official SAT figures are black line art on transparent backgrounds, which
-   is close to unreadable on a dark canvas. The toggle lives in the question
-   screen's overflow menu and in Settings.
-
-   RETUNED after the owner's verdict on light mode ("it looks like hell").
-   Measured in a browser at 375px against the real components, three things
-   were wrong here, and all three come from the same mistake: these values
-   were picked as "the dark ones, flipped" rather than measured against the
-   light ground they actually sit on.
-
-   1. NOTHING HAD AN EDGE. A card is `bg-surface` inside `bg-canvas` with a
-      `border-divider` around it. #ffffff on #f7f8fa is a 1.06:1 step and
-      #dfe3ea on #f7f8fa is 1.21:1, so neither the fill nor the border drew a
-      card - every screen read as one flat white sheet with text loose on it.
-      The dark theme's equivalents are 1.10:1 and 1.36:1, and those DO read.
-      Canvas and divider below now hit those same two numbers instead of a
-      fraction of them. Same fix covers the progress dashes and every meter
-      track, which are all `bg-divider` and were simply not visible.
-
-   2. CONTROLS FAILED THE UI-BOUNDARY MINIMUM. --color-input-border draws
-      every text field, select and textarea, plus the neutral answer-choice
-      badge. #9aa4b8 was 2.36:1 on the canvas, under WCAG 1.4.11's 3:1 for a
-      control boundary; the dark theme's #5c6880 is 3.49:1.
-
-   3. THE ACCENTS FAILED AA ON THEIR OWN TINTS. Status chips and banners are
-      drawn as `text-<accent>` over `bg-<accent>/10` or `/15` (QuestionChips,
-      the past-papers notices, ExamResults badges, the offline banner). On a
-      light ground that wash DARKENS the background while the ink stays put,
-      so the pair loses contrast instead of gaining it: yellow landed at
-      3.81:1, orange 3.50:1, green 3.87:1 - all under the 4.5:1 AA minimum.
-      Orange missed even as plain text on the canvas (4.24:1). Each accent is
-      now dark enough to clear 4.5:1 against its own 15% wash, which is the
-      hardest place it has to work.
-
-   Every value carries the ratio it was chosen for, so the next person to
-   nudge one can see what it would cost. */
+/* SKY: the light theme. White cards on a pale blue page. Yellow, green, red and
+   orange are dark here because they are used as words, on white and on a wash
+   of themselves. */
 :root[data-theme="light"] {
-  /* 1.10:1 under the white card surface - the same lift the dark theme gets
-     from #0a0c10 under #141820. */
-  --color-canvas: #f2f4f8;
+  --color-canvas: #eaf1ff;
   --color-surface: #ffffff;
-  /* 1.41:1 on canvas, 1.55:1 on surface (dark: 1.36:1 / 1.23:1). In this
-     design the border is what actually draws a card, so it has to carry the
-     separation a near-white fill never can. */
-  --color-divider: #c8d0de;
-  /* 3.64:1 on canvas, 4.01:1 on surface - clears the 3:1 the old #9aa4b8
-     (2.36:1) missed, and matches dark's 3.49:1. */
-  --color-input-border: #767f94;
+  --color-lift: #d8e5ff;
+  --color-divider: #c3d2f0;
+  --color-input-border: #7081b0;
 
-  --color-text: #111726; /* 16.24:1 on canvas */
-  --color-text-2: #4a5468; /* 6.91:1 on canvas */
-  /* 4.94:1 on canvas. The old #667085 was 4.68:1 on the old canvas and would
-     have fallen to 4.39:1 - under AA - against this slightly deeper one. */
-  --color-text-3: #5f6a80;
+  --color-text: #14234f;
+  --color-text-2: #43527f;
+  --color-text-3: #55638f;
 
-  --color-blue: #1d4ed8; /* 6.09:1 on canvas, 4.84:1 on its own 15% wash */
-  /* Light's blue already clears AA on its own wash - that ratio is the note
-     above - so there is nothing to lift here. Declared anyway so the token
-     resolves in both themes rather than leaking dark's #5c90ff into light. */
-  --color-blue-on-wash: #1d4ed8;
-  --color-blue-button: #2450c7; /* same in both themes; white on it is 6.89:1 */
-  /* 5.74:1 on canvas, 4.64:1 on its own 15% wash; the old #a16207 was 3.70:1
-     on that wash. Still an amber rather than a brown, which matters because
-     this token also draws the SAT TOP wordmark and the mountain mark. Brand
-     yellow #ffc53d is 1.71:1 on white and can never be the light theme's TEXT
-     yellow - the highlighter keeps the real thing, via --color-marker-yellow
-     further down this file. */
-  --color-yellow: #8a5305;
-  --color-green: #136c34; /* 5.92:1 on canvas, 4.78:1 on its own 15% wash */
-  --color-red: #b91c1c; /* 5.88:1 on canvas, 4.58:1 on its own 15% wash */
-  --color-orange: #9e4709; /* 5.68:1 on canvas, 4.56:1 on its own 15% wash */
+  --color-blue: #2450c7;
+  --color-blue-on-wash: #2450c7;
+  --color-blue-button: #2450c7;
+  --color-yellow: #875104;
+  --color-green: #136c34;
+  --color-red: #b01b1b;
+  --color-orange: #97430a;
 
-  /* THE ONE TOKEN THAT HAD NO LIGHT VALUE AT ALL. Every other colour in the
-     @theme block above is re-declared here; --color-on-blue was not, so the
-     light theme silently inherited dark's near-black #0a0c10 and painted it
-     on the light theme's much darker blue: 2.92:1, against a 4.5:1 minimum.
-     It lands on the mock exam's ACTIVE question in the navigator (ExamScreen
-     statusClasses) - the one square the student is looking at. White is
-     6.70:1 on #1d4ed8. AnswerChoice and QuestionHeaderBar had each worked
-     around this bug locally by reaching for text-canvas instead; with the
-     token fixed, text-on-blue means what it says again. */
+  --color-on-accent: #ffffff;
   --color-on-blue: #ffffff;
 
-  /* Plate stays white - see the token comment above. Only the frame softens,
-     because here it is separating white from near-white, not white from
-     near-black. Tracks --color-divider above: at the old #dfe3ea the frame
-     was 1.14:1 on the new canvas, i.e. no frame at all. */
-  --color-figure-frame: #c8d0de;
+  --color-choice: #ffffff;
+  --color-picked: #2450c7;
+  --color-picked-edge: #2450c7;
+  --color-on-picked: #ffffff;
+
+  --color-figure-plate: #ffffff;
+  --color-figure-frame: #c3d2f0;
 }
 
-/* The landing hero is a photograph of a night sky over a summit, and the
-   sticky nav sits on top of it. Dark ink on that photo is unreadable, so
-   those two elements opt out of the light theme rather than trying to be two
-   things at once. Re-declaring the dark palette on the bare attribute (not
-   :root) lets any element carry `data-theme="dark"` and re-theme its whole
-   subtree. `:root[data-theme="light"]` above is more specific, so the <html>
-   element itself is unaffected and the page still flips normally. */
-[data-theme="dark"] {
-  --color-canvas: #0a0c10;
-  --color-surface: #141820;
-  --color-divider: #242a35;
-  --color-input-border: #5c6880;
+/* PAGE: the white sheet. The same pale blue for a choice in both themes, so a
+   question looks the same to every student.
 
-  --color-text: #f2f4f7;
-  --color-text-2: #98a2b3;
-  --color-text-3: #8792a6;
+   The one selector below is the whole switch: a student who asks for a dark
+   page (More, Dark page) gets data-page="dark" on <html>, this stops matching,
+   and the sheet takes the navy set instead. */
+:root:not([data-page="dark"]) [data-paper="page"] {
+  --color-canvas: #ffffff;
+  --color-surface: #f4f8ff;
+  --color-lift: #dbe6ff;
+  --color-divider: #cbd8f2;
+  --color-input-border: #7081b0;
 
-  --color-blue: #3d7bff;
-  /* Blue TEXT drawn on a wash of blue, which is a case the dark palette was
-     never checked against the way the light one was (see light's --color-blue,
-     annotated "4.84:1 on its own 15% wash"). Measured: #3d7bff is 4.38:1 on
-     blue/15 over canvas and 3.88:1 over surface - both under AA - so the Math
-     chip and the explanation step numbers were failing. Blue is the only
-     accent that does: yellow, green, red and orange sit at 5.2-8.1:1 on their
-     own washes because they are far lighter to begin with. This one is 4.88:1
-     in the worst of those cases and 5.51:1 in the other. --color-blue itself
-     is untouched - on plain canvas or surface it is fine, and it is the
-     brand blue everywhere else. */
-  --color-blue-on-wash: #5c90ff;
+  --color-text: #14234f;
+  --color-text-2: #43527f;
+  --color-text-3: #55638f;
+
+  --color-blue: #2450c7;
+  --color-blue-on-wash: #2450c7;
   --color-blue-button: #2450c7;
-  --color-yellow: #ffc53d;
-  --color-green: #3dd68c;
-  --color-red: #ff6b6b;
-  --color-orange: #ff9142;
-  /* Must be re-stated here, not just in @theme. The light root now sets
-     --color-on-blue to white, and this block exists precisely so a subtree
-     can opt back into dark INSIDE a light page - without this line such a
-     subtree would inherit the light theme's white and paint it on the dark
-     theme's much lighter blue (1.9:1). --color-on-accent needs no such line:
-     it is white in both themes. */
-  --color-on-blue: #0a0c10;
+  --color-yellow: #875104;
+  --color-green: #136c34;
+  --color-red: #b01b1b;
+  --color-orange: #97430a;
+
+  --color-on-accent: #ffffff;
+  --color-on-blue: #ffffff;
+
+  --color-choice: #e8efff;
+  --color-picked: #2450c7;
+  --color-picked-edge: #2450c7;
+  --color-on-picked: #ffffff;
+
   --color-figure-plate: #ffffff;
-  --color-figure-frame: #5c6880;
+  --color-figure-frame: #cbd8f2;
+}
+
+/* NAVY again, for whatever stays night-blue inside something lighter: every bar
+   and menu (data-bar), a subtree that asks for it (data-theme="dark"), and the
+   sheet of a student who wants it dark. */
+[data-theme="dark"],
+[data-bar],
+:root[data-page="dark"] [data-paper="page"] {
+  --color-canvas: #10235a;
+  --color-surface: #182e6d;
+  --color-lift: #203b84;
+  --color-divider: #2f4891;
+  --color-input-border: #6f86c4;
+
+  --color-text: #f4f7ff;
+  --color-text-2: #bccaee;
+  --color-text-3: #9fb1dd;
+
+  --color-blue: #79a8ff;
+  --color-blue-on-wash: #8fb7ff;
+  --color-blue-button: #2f63e6;
+  --color-yellow: #ffc53d;
+  --color-green: #4ade98;
+  --color-red: #ff8c8c;
+  --color-orange: #ffa25c;
+
+  --color-on-accent: #ffffff;
+  --color-on-blue: #10235a;
+
+  --color-choice: #1d3679;
+  --color-picked: #2450c7;
+  --color-picked-edge: #79a8ff;
+  --color-on-picked: #ffffff;
+
+  --color-figure-plate: #ffffff;
+  --color-figure-frame: #6f86c4;
+}
+/* Words without a colour of their own take the page's, not the set's. */
+[data-bar],
+[data-paper] {
+  color: var(--color-text);
 }
 
 body {
   background: var(--color-canvas);
   color: var(--color-text);
-}
-
-/* "Continue with Google" is the primary way into the app, but Clerk renders it
-   through an internal class that sets 62% opacity - about 3.5:1 at 13px, under
-   the 4.5:1 AA minimum. The appearance `elements` classes in layout.tsx do land
-   on the element; they just lose the cascade to that internal rule, so this
-   overrides it by Clerk's own stable class name. Verified in the browser: the
-   computed colour was rgb(102,110,123) before this rule. */
-.cl-socialButtonsBlockButtonText {
-  color: var(--color-text) !important;
-  opacity: 1 !important;
-}
-
-/* Google is the primary way in, but Clerk renders the social button borderless
-   so it read as plain text floating above the card rather than a control. Give
-   it the same frame, height and hover as our own buttons. */
-.cl-socialButtonsBlockButton {
-  border: 1px solid var(--color-divider) !important;
-  border-radius: 2px !important;
-  min-height: 44px !important;
-  background-color: var(--color-canvas) !important;
-}
-.cl-socialButtonsBlockButton:hover {
-  border-color: var(--color-input-border) !important;
-}
-/* Clerk floats a "Last used" chip over the button's top-right corner, where it
-   overlapped the new border. */
-.cl-socialButtonsProviderInitialBadge,
-.cl-badge {
-  color: var(--color-text-3) !important;
 }
 
 /* Anchored sections must clear the sticky landing nav when jumped to. */
@@ -289,6 +258,10 @@ html {
 :focus-visible {
   outline: 2px solid var(--color-blue);
   outline-offset: 2px;
+}
+/* On the pale sky of the mountain that blue is hard to see in the dark theme. */
+:is(.bg-sky, .text-sky-ink) :focus-visible {
+  outline-color: var(--color-sky-ink);
 }
 
 /* A PRESSED CONTROL ANSWERS THE PRESS, IN THE SAME FRAME.
@@ -821,6 +794,11 @@ html {
 .prose-question math[display="block"] {
   overflow-x: auto;
 }
+/* An equation on a line of its own is a paragraph. Past papers put it straight
+   into the stem, with the sentence about it right behind. */
+.prose-question > math[display="block"] {
+  margin-bottom: 0.75em;
+}
 /* The grid. Cells carry the surface colour rather than the table element,
    because the table element is the scroll box and is often wider than the rows
    inside it - a background there would paint an empty strip beside a narrow
@@ -911,6 +889,19 @@ html {
   vertical-align: baseline;
   font-variant-numeric: tabular-nums;
 }
+/* Writing and Language prints no line numbers, so it needs no gutter. */
+.paper-passage:not(:has(.line-num)) {
+  padding-left: 0;
+}
+/* A phone's column is 335px, and the gutter was a seventh of it. */
+@media (max-width: 47.99rem) {
+  .paper-passage:has(.line-num) {
+    padding-left: 2rem;
+  }
+  .paper-passage .line-num {
+    width: 1.25rem;
+  }
+}
 /* WRITING AND LANGUAGE: THE NUMBERED, UNDERLINED PORTION.
    A Reading question quotes a line number. A Writing and Language question does
    something different - it points at a specific run of words inside the passage
@@ -936,7 +927,7 @@ html {
   min-width: 1.25em;
   padding: 0 0.25em;
   margin-right: 0.25em;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--color-blue);
   color: var(--color-canvas);
   font-size: 0.75em;
@@ -984,7 +975,7 @@ html {
   padding: 14px;
   background: var(--color-figure-plate);
   border: 1px solid var(--color-figure-frame);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   /* The student's dark-figures switch, and the ONLY place in the app a filter
      reaches a figure. --figure-ink is unset for everybody by default, so this
      resolves to `none` and costs nothing; it is only ever given a value by
@@ -994,6 +985,7 @@ html {
      underneath can opt out with one line and never has to out-specify
      anything. */
   filter: var(--figure-ink, none);
+  mix-blend-mode: var(--figure-blend, normal);
 }
 /* EXCEPTION to the plate above. Not every <img> here is a College Board
    figure - "math as an image" (some questions carry a formula as
@@ -1042,11 +1034,14 @@ html {
      the site theme already decides how it is drawn, and a student turning
      figures dark is not asking for the algebra in their sentences to move. */
   --figure-ink: none;
+  --figure-blend: normal;
 }
 :root[data-theme="dark"] .prose-question .math-container img,
 :root[data-theme="dark"] .prose-question img.math-img,
 :root:not([data-theme="light"]) .prose-question .math-container img,
-:root:not([data-theme="light"]) .prose-question img.math-img {
+:root:not([data-theme="light"]) .prose-question img.math-img,
+:root[data-page="dark"] [data-paper="page"] .prose-question .math-container img,
+:root[data-page="dark"] [data-paper="page"] .prose-question img.math-img {
   filter: invert(1);
 }
 
@@ -1153,106 +1148,33 @@ html {
   min-height: 26px;
 }
 
-/* === STUDENT-CHOSEN DARK FIGURES === */
+/* === FIGURES ON A DARK PAGE === */
 
-/* The owner's binding decision on figures was: enlarge them, put each on a
-   deliberate white card, and add a student-facing dark toggle - "explicitly
-   NOT auto-inversion, because inverting silently changes colours on
-   scatterplots and shaded regions". This block is that toggle's whole effect.
-   Nothing here runs unless the student has turned it on: the attribute is
-   absent by default, so every figure keeps shipping on its white card.
+/* A College Board figure is black strokes on white or on nothing. On a dark page
+   the owner wants it dark as well (2026-09-10: "it should stay inherently
+   black"), and there is no dark version to serve, so it is turned over:
 
-   WHY A FILTER AT ALL. A College Board figure is black strokes on a
-   transparent background, drawn by matplotlib. There is no "dark version" of
-   it to serve and no metadata saying which stroke is an axis and which is
-   data, so the only way to draw it light-on-dark is to invert it. That is
-   exactly why this is a switch the student flips, having seen both, and not
-   something the site does to them because the clock says night.
+   invert, then hue-rotate   turning over alone would make a red line cyan. The
+                             half turn after it puts each colour back near where
+                             it was. Measured over every figure in the bank: no
+                             photograph, and only two inks that are not grey.
+   screen                    what is black after the turn disappears into the
+                             page, so the figure stands on the page's own navy
+                             instead of on a black card.
+   the plate and the frame   are painted on the same element the filter runs on,
+                             so what is written here is what gets turned over:
+                             white becomes nothing, and #7d8bbc the frame's blue.
 
-   WHY hue-rotate FOLLOWS THE INVERT. Bare invert(1) turns a red trend line
-   cyan and a blue one orange - the figure stops meaning what its legend says.
-   hue-rotate(180deg) after the invert lands each hue back near where it
-   started while the black/white flip stays flipped, so a red line is still
-   red on the dark card. It is an approximation (the SVG hue matrix is
-   linear), which is the other half of why the student gets to look at a real
-   graph and decide: the settings preview shows a coloured line for that
-   reason. Rows of the hue matrix sum to 1, so it is the identity on greys -
-   the plate and frame below pass through it untouched.
-
-   WHY THE TWO TOKENS ARE PRE-INVERTED. The plate and frame are painted on the
-   same element the filter runs on, so whatever is declared here is what gets
-   inverted. Declaring the values the student should END UP seeing would show
-   them the opposite. So: #ebebeb inverts to #141414, one notch off
-   --color-surface, which reads as a raised dark panel instead of the pure
-   black a white plate would have become; #a3a3a3 inverts to #5c5c5c, which
-   holds an edge both against that plate (2.8:1) and against the dark canvas
-   outside it (2.9:1), the same job --color-figure-frame does the rest of the
-   time. Both are neutral greys so the hue-rotate cannot shift them.
-
-   These two are the only tokens touched, and --figure-ink is read by exactly
-   three rules: the figure card above, the zoom plate below, and the settings
-   preview. No other element in the app inherits a filter from this.
-
-   ─────────────────────────────────────────────────────────────────────────
-   2026-09-10: THIS IS NOW THE DEFAULT, NOT THE OPT-IN.
-
-   The owner, looking at a Geometry question on his phone: "by default, those
-   kind of things or small images background black, you know which can be
-   changed through settings section, it should stay inherently black". The
-   screenshot is a white rectangle with a black-on-white graph in it, sitting
-   on the #0A0C10 canvas. He is right that it looks pasted on.
-
-   Nothing about the FILTER changed. What changed is the selector: the ink is
-   armed for a root that has not been told to draw figures light, instead of
-   for one that has been told to draw them dark. `light` is the opt-out now.
-
-   The block above says inverting is dangerous because it "silently changes
-   colours on scatterplots and shaded regions". That was the right worry and
-   it was never measured. It has been now - every image in the bank decoded,
-   2026-09-10, tests/question-figure-paint.test.ts carries the counts:
-
-     110 figure <img>s, ALL fully opaque, ALL with a near-white baked-in
-         background of rgb(248,248,248) - that white paper is the slab in the
-         screenshot, and invert turns it into rgb(7,7,7), i.e. the canvas.
-       0 of the 110 carry a genuinely coloured region.
-     266 inline <svg> figures and exactly TWO non-grey inks between them:
-         `#176` teal, twice, and `red`, seventeen times. Measured hue drift
-         through invert(1) hue-rotate(180deg): 0 degrees for both. Teal stays
-         teal (lighter), red stays red (salmon).
-
-   So the class of figure this was guarding against - one whose colour carries
-   meaning - does not exist in this bank, and no "which figures may be
-   inverted" rule is needed. If the bank ever gains one, that test is where
-   the counts are and this is the rule to narrow.
-
-   TWO SELECTORS, and both are load-bearing:
-
-     [data-figure-theme="dark"]      the explicit choice. Kept so a student on
-                                     the LIGHT site theme, whom the default
-                                     below deliberately skips, can still ask
-                                     for dark figures and get them.
-     :not([data-theme="light"])      the default. Skips the light canvas: there
-     :not([data-figure-theme=        a figure is already black on white and
-      "light"])                      inverting it would BE the bug. And it is
-                                     keyed on "not light" rather than on "no
-                                     attribute at all", so a student who has
-                                     explicitly chosen dark still matches.
-
-   WHAT SETTINGS STILL OWES THIS RULE. profiles.figure_theme is NOT NULL
-   DEFAULT 'light' and lib/profile.ts narrows anything that is not 'dark' to
-   'light', so FigureThemeToggle's mount effect writes data-figure-theme="light"
-   onto <html> - and into localStorage, where the root layout's pre-paint
-   script reads it - for every student whose row still holds the old default.
-   That means the first visit to Settings silently turns this back off, for
-   ever. The column default, that narrowing line and the toggle's own wording
-   have to move with this rule; they are named in the report that shipped it.
-   Until they do, this default holds for every student who has not opened
-   Settings and for nobody else. */
+   WHO GETS IT. A student who asked for dark figures; the navy app, unless the
+   student asked for white cards; and a question page the student made dark. On
+   the white question page and in the books a figure stays as it was printed. */
 :root[data-figure-theme="dark"],
-:root:not([data-theme="light"]):not([data-figure-theme="light"]) {
+:root:not([data-theme="light"]):not([data-figure-theme="light"]),
+:root[data-page="dark"]:not([data-figure-theme="light"]) [data-paper="page"] {
   --figure-ink: invert(1) hue-rotate(180deg);
-  --color-figure-plate: #ebebeb;
-  --color-figure-frame: #a3a3a3;
+  --figure-blend: screen;
+  --color-figure-plate: #ffffff;
+  --color-figure-frame: #7d8bbc;
 }
 
 /* === wave5-figure-size-and-zoom === */
@@ -1423,13 +1345,14 @@ html {
   padding: 12px;
   background: var(--color-figure-plate);
   border: 1px solid var(--color-figure-frame);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   /* The enlarged copy has to obey the dark-figures switch too - a figure that
      flips back to a white card the moment the student taps to see it bigger
      is the one moment the glare would hurt most. One filter on the plate
      covers the clone inside it, which carries no background of its own. Math
      images never reach here: QuestionBody refuses to make them zoomable. */
   filter: var(--figure-ink, none);
+  mix-blend-mode: var(--figure-blend, normal);
 }
 .figure-zoom-plate svg,
 .figure-zoom-plate img {
@@ -1472,8 +1395,9 @@ html {
   padding: 10px;
   background: var(--color-figure-plate);
   border: 1px solid var(--color-figure-frame);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   filter: var(--figure-ink, none);
+  mix-blend-mode: var(--figure-blend, normal);
   /* Real figure ink is plain black - it is College Board's, not ours, and it
      does not follow our palette. Drawing the preview in --color-text would
      make it track the site theme and show the student a card no question ever
@@ -1559,7 +1483,6 @@ math > mi:last-child {
 @media (min-width: 48rem) {
   .split-pane-left {
     flex: 0 0 var(--split-left, 50%);
-    border-right: 1px solid var(--color-divider);
   }
   .split-pane-right {
     flex: 1 1 0%;
@@ -1642,23 +1565,25 @@ math > mi:last-child {
                      toolbar swatch - everywhere the student is being shown
                      "this is the yellow pen". */
 @theme {
-  --color-pink: #ff7ac6;
-  --color-on-yellow: #0a0c10;
+  --color-pink: #ff8fd0;
+  --color-on-yellow: #10235a;
   --color-marker-yellow: #ffc53d;
   /* Ink for a control FILLED with --color-marker-yellow. Theme-invariant for
      the same reason --color-on-accent is: the fill it sits on does not move,
      so neither can the ink. 12.40:1 on #ffc53d. Distinct from
      --color-on-yellow, which is ink for the THEME's yellow and therefore does
-     flip (near-black on dark's #ffc53d, white on light's #8a5305). */
-  --color-on-marker: #0a0c10;
+     flip (navy on the navy set's #ffc53d, white on light's amber). */
+  --color-on-marker: #10235a;
 }
 :root[data-theme="light"] {
   --color-pink: #b83280;
   --color-on-yellow: #ffffff;
 }
-[data-theme="dark"] {
-  --color-pink: #ff7ac6;
-  --color-on-yellow: #0a0c10;
+[data-theme="dark"],
+[data-bar],
+:root[data-page="dark"] [data-paper="page"] {
+  --color-pink: #ff8fd0;
+  --color-on-yellow: #10235a;
 }
 
 /* Bluebook item 28: three cursors, and which one you see tells you what the
@@ -1749,16 +1674,11 @@ math > mi:last-child {
      the two are the same #ffc53d, so this changes nothing there; in light it
      is the difference between a highlighter and a coffee stain. */
   --annotation-ink: var(--color-marker-yellow);
-  /* 40%, up from 26%. The owner asked for the marks to be "a little more
-     shinier", and at 26% a highlight over the near-black canvas read as a
-     faint smudge rather than a pen stroke.
-
-     Checked before raising it, not after: --color-marker-yellow #FFC53D at 40%
-     over canvas #0A0C10 composites to rgb(108,86,34), which against body text
-     #F2F4F7 is 6.36:1 - comfortably past WCAG AA's 4.5:1. The wash got louder
-     and the passage stayed readable, which is the only trade that was
-     acceptable here. */
-  background: color-mix(in srgb, var(--annotation-ink) 40%, transparent);
+  /* 30% on the navy page. It was 40% while the page was nearly black: the owner
+     asked for marks "a little more shinier". On navy the same 40% takes a
+     passage under the watermark down to 3.85:1; at 30% it keeps 4.67:1 there
+     and 7:1 everywhere else. The shine is the ring below, and that stayed. */
+  background: color-mix(in srgb, var(--annotation-ink) 30%, transparent);
   /* The shine. A tight ring of the same ink at full-ish strength plus a soft
      bloom just outside it, so the stroke has an edge and a glow instead of
      fading into the paragraph.
@@ -1777,7 +1697,9 @@ math > mi:last-child {
      I-beam has to keep saying so. */
   cursor: text;
 }
-:root[data-theme="light"] .annotation-highlight {
+/* Not on the dark question page of a student whose app is light: that page is
+   navy, and has the navy's own strength. */
+:root[data-theme="light"]:not([data-page="dark"]) .annotation-highlight {
   /* Light needs less: the wash sits on white, so the same percentage reads
      far stronger and tips into unreadable. 34% is the matched step up from
      22%. */
@@ -1789,8 +1711,10 @@ math > mi:last-child {
 .annotation-highlight[data-colour="yellow"] {
   --annotation-ink: var(--color-marker-yellow);
 }
+/* --color-marker-blue is set in books only, where --color-blue is the printed
+   orange. */
 .annotation-highlight[data-colour="blue"] {
-  --annotation-ink: var(--color-blue);
+  --annotation-ink: var(--color-marker-blue, var(--color-blue));
 }
 .annotation-highlight[data-colour="pink"] {
   --annotation-ink: var(--color-pink);
@@ -1855,7 +1779,7 @@ math > mi:last-child {
   background: var(--color-marker-yellow);
 }
 .swatch-blue {
-  background: var(--color-blue);
+  background: var(--color-marker-blue, var(--color-blue));
 }
 .swatch-pink {
   background: var(--color-pink);
@@ -1877,9 +1801,11 @@ math > mi:last-child {
 :root[data-theme="light"] {
   color-scheme: light;
 }
-/* Subtree opt-outs (the landing hero and its nav) get the dark treatment too,
-   so a scroller inside them cannot come back white. */
-[data-theme="dark"] {
+/* Whatever stays navy inside something lighter gets the dark treatment too, so a
+   scroller inside it cannot come back white. */
+[data-theme="dark"],
+[data-bar],
+:root[data-page="dark"] [data-paper="page"] {
   color-scheme: dark;
 }
 
@@ -1981,10 +1907,10 @@ select:autofill {
 }
 *::-webkit-scrollbar-thumb {
   background-color: var(--color-input-border);
-  /* 2px to match the radius on controls. The transparent border plus
-     padding-box clip insets the thumb so it reads as a floating bar rather than
-     a block filling the gutter edge to edge. */
-  border-radius: 2px;
+  /* Round, like the controls. The transparent border plus padding-box clip
+     insets the thumb so it reads as a floating bar rather than a block filling
+     the gutter edge to edge. */
+  border-radius: 6px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -2035,23 +1961,23 @@ select:autofill {
      vestibular disorders are not an edge case at this age.
    --------------------------------------------------------------------------- */
 
-/* THE HERO PHOTOGRAPH FOLLOWS THE CURSOR, a little.
+/* THE MOUNTAIN ON THE LANDING PAGE LEANS WITH THE CURSOR, a little.
    --hero-px/--hero-py are written by HeroAtmosphere as numbers in -1..1. The
-   scale is not decoration: translating an image that exactly covers its box
-   would drag its edge into view, so it is drawn 6% larger than it needs to be
-   and the translation spends that margin. 14px of travel at the extremes is
-   deliberately small - the intent is depth, not a funhouse. */
+   scale is not decoration: moving a picture that exactly fills its box would
+   drag its edge into view, so it is drawn 3% larger than it needs to be and
+   the 1% it moves to each side comes out of that. It stands on its bottom edge
+   and only ever moves down from there, never up, or the sky would show under
+   the forest. */
 .hero-parallax {
   /* The resting value is a FALLBACK inside the calc, never a declaration on
      this element. Declaring `--hero-px: 0` here reads as an equivalent
      default and is not: a custom property set on the element shadows the one
      inherited from its ancestors, so the values HeroAtmosphere writes on the
-     <section> would be masked by this element's own zero and the photograph
-     would never move. It still SCALED, which is what made it look wired up.
-     Verified after the fix by dispatching a pointer move at each edge and
-     reading the computed matrix. */
-  transform: scale(1.06)
-    translate3d(calc(var(--hero-px, 0) * 14px), calc(var(--hero-py, 0) * 14px), 0);
+     <section> would be masked by this element's own zero and the picture
+     would never move. It still SCALED, which is what made it look wired up. */
+  transform-origin: 50% 100%;
+  transform: translate3d(calc(var(--hero-px, 0) * 1%), calc((var(--hero-py, 0) + 1) * 4px), 0)
+    scale(1.03);
   /* The damping. The pointer handler writes the variables on every animation
      frame; this is what turns those steps into a glide that trails the cursor
      rather than snapping to it. */
@@ -2124,15 +2050,14 @@ select:autofill {
    the channel as ordinary text, so an address that changes is a one-word edit.
 
    WHERE IT GOES - every screen that draws a question:
-     .exam-surface            practice and the mock exam
-     .min-h-full:has(...)     the mock review - see the last rule below
-     .paper-passage           a past paper's passage
-     [id^="paper-question-"]  each past-paper question
-   It has to be INSIDE those elements. Practice and the mock go fullscreen, and
-   a fullscreen element hides everything outside itself, so a mark on the page
-   around them would vanish exactly when a student is sitting an exam.
-   :not(.exam-surface *) because QuestionBody is an .exam-surface inside an
-   .exam-surface, and two marks on top of each other are a smudge.
+     .question-page     practice, the mock exam, the mock review and Past
+                        Papers: the page between the two strips
+     .explanation-page  the official explanation, where it covers that page
+   It has to be INSIDE those screens. Practice and the mock go fullscreen, and
+   a fullscreen element hides everything outside itself, so a mark on the site
+   around them would vanish exactly when a student is sitting an exam. And it
+   has to be on a box that holds still: a mark inside a scrolling box scrolls
+   away with it.
 
    WHAT IT MUST NEVER DO:
      take a tap or a selection   pointer-events: none
@@ -2140,11 +2065,9 @@ select:autofill {
                                  this is a pseudo-element, never a text node
      cover a menu or a dialog    no z-index: it is last in its own element, so
                                  it sits on the question and under all of those
-     cost a question its         22% is the most that keeps passages and answer
-     contrast                    choices above 4.5:1 in both themes, measured
-                                 where a stroke crosses a letter. A yellow
-                                 highlight on the dark page is the exception:
-                                 4.37:1 there, 6.37:1 without the mark
+     cost a question its         22% is the most that keeps passages, highlighted
+     contrast                    passages and answer choices above 4.5:1 on every
+                                 page, measured where a stroke crosses a letter
 
    ONE GREY FOR BOTH THEMES. A picture cannot read the colour tokens. This is
    dark's --color-text-3, which shows on the dark canvas, the light canvas and
@@ -2159,96 +2082,114 @@ select:autofill {
   }
 }
 @layer components {
-  /* In a layer so the exam's own `fixed` utility still wins. */
-  .exam-surface:not(.exam-surface *),
-  [id^="paper-question-"] {
+  .question-page,
+  .explanation-page {
     position: relative;
   }
 }
-.exam-surface:not(.exam-surface *)::after,
-.paper-passage::after,
-[id^="paper-question-"]::after {
+.question-page::after,
+.explanation-page::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: var(--watermark) center repeat-y;
+  background: var(--watermark) center 2rem;
 }
-/* The whole-screen surfaces: fill a wide desktop, and stop above the bar that
-   holds Back and Next. */
-.exam-surface:not(.exam-surface *)::after {
-  bottom: 3.5rem;
-  background-position: center 2rem;
-  background-repeat: repeat;
-}
-/* The mock review. There the question is both the surface and the box that
-   scrolls, and a mark inside a scrolling box scrolls away with it. The box
-   around it holds still, so that one carries the mark instead. A browser too
-   old for :has() skips this block and keeps the mark at the question's top. */
-@supports selector(:has(*)) {
-  .min-h-full:has(> .exam-surface) {
-    position: relative;
-  }
-  .min-h-full:has(> .exam-surface)::after {
-    content: "";
-    position: absolute;
-    inset: 0 0 3.5rem;
-    pointer-events: none;
-    background: var(--watermark) center 2rem repeat;
-  }
-  .min-h-full > .exam-surface::after {
+/* The explanation covers the question on a phone, so it carries its own. On a
+   computer it stands on the page, which already has one. */
+@media (min-width: 64rem) {
+  .explanation-page::after {
     content: none;
   }
 }
 
+/* === THE MOUNTAIN ===
+
+   The top of the picture fades into the plain sky of its box, for a box that is
+   taller than the picture; its foot fades into the page. In the light theme the
+   page is pale, so there the forest simply ends. */
+.mountain-sky {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 5rem);
+  mask-image: linear-gradient(to bottom, transparent, #000 5rem);
+}
+.mountain-foot {
+  background: linear-gradient(to bottom, transparent, var(--foot, #10235a));
+}
+
 /* === PAPER ===
 
-   A page out of one of SAT TOP's books is paper, in the light theme and in the
-   dark one. data-paper re-themes everything under the element that carries it,
-   the way data-theme="dark" does for the landing hero, and for the same reason
-   it states EVERY colour token: one left out would leak the dark theme's value
-   onto a white page.
-
-   Three things beside the colours have to change with it, because the dark
-   theme decides them on <html>:
-     figures      drawn light-on-dark there by a filter, invisible on paper
-     formulas     the same, by a rule of their own
-     color-scheme the browser's scrollbars and form controls */
-[data-paper] {
+   What else is different on something white in a navy app, beside the colours:
+     figures      turned light-on-dark by a filter there, invisible on paper
+     formulas     that are pictures, the same, by a rule of their own
+     color-scheme the browser's scrollbars and form controls
+   The white question page and the books share it. A question page the student
+   made dark does not take part: it wants what the navy app has. */
+[data-paper="book"],
+:root:not([data-page="dark"]) [data-paper="page"] {
   color-scheme: light;
-  color: var(--color-text);
   --figure-ink: none;
-  --color-figure-plate: #ffffff;
+  --figure-blend: normal;
   --color-pink: #b83280;
   --color-on-yellow: #ffffff;
 }
-:root [data-paper] .prose-question .math-container img,
-:root [data-paper] .prose-question img.math-img {
+:root [data-paper="book"] .prose-question .math-container img,
+:root [data-paper="book"] .prose-question img.math-img,
+:root:not([data-page="dark"]) [data-paper="page"] .prose-question .math-container img,
+:root:not([data-page="dark"]) [data-paper="page"] .prose-question img.math-img {
   filter: none;
 }
-:root [data-paper] .annotation-highlight {
+/* The picked choice is solid blue with white words, and so are its formulas. */
+:root:not([data-page="dark"]) [data-paper="page"] [data-choice="picked"] .prose-question .math-container img,
+:root:not([data-page="dark"]) [data-paper="page"] [data-choice="picked"] .prose-question img.math-img {
+  filter: invert(1);
+}
+:root [data-paper="book"] .annotation-highlight,
+:root:not([data-page="dark"]) [data-paper="page"] .annotation-highlight {
   /* The light theme's strength: the wash sits on white here too. */
   background: color-mix(in srgb, var(--annotation-ink) 34%, transparent);
 }
 
-[data-paper="book"] {
+/* A page of a book: the printed colours, and the printed corners. The bars above
+   and below it are part of the page, so they are named here as well, or they
+   would come out in the app's navy. */
+[data-paper="book"],
+[data-paper="book"] [data-bar] {
   --color-canvas: #f7f7f5;
   --color-surface: #ffffff;
+  --color-lift: #f3ede5;
   --color-divider: #dcdde1;
   --color-input-border: #7c8290; /* 3.6:1 on the paper */
   --color-text: var(--color-book-ink);
   --color-text-2: #374151;
   --color-text-3: #636977; /* 5.1:1 on the paper; the printed grey is 4.5 */
-  /* What the site does in blue, the book does in orange and in black. */
+  /* What the site does in blue, the book does in orange and in black. Only the
+     blue pen of the highlighter stays blue. */
+  --color-marker-blue: #2450c7;
   --color-blue: var(--color-book-deep);
   --color-blue-on-wash: #8a4a1c;
   --color-blue-button: var(--color-book-ink);
+  --color-on-accent: #ffffff;
   --color-on-blue: #ffffff;
   --color-yellow: #8a5305;
   --color-green: #136c34;
   --color-red: #b91c1c;
   --color-orange: #9e4709;
+  --color-choice: #ffffff;
+  --color-picked: #f1e4da;
+  --color-picked-edge: var(--color-book-deep);
+  --color-on-picked: var(--color-book-ink);
+  --color-figure-plate: #ffffff;
   --color-figure-frame: #dcdde1;
+  /* The next step is a black button here, not a yellow one. */
+  --color-sun: var(--color-book-ink);
+  --color-on-sun: #ffffff;
+  --radius-chip: 2px;
+  --radius-control: 2px;
+  --radius-card: 2px;
+  --radius-choice: 8px;
+  color-scheme: light;
+  --color-pink: #b83280;
+  --color-on-yellow: #ffffff;
 }
 
 /* The name of the site across the paper, as every page of the books has it.
@@ -2283,12 +2224,12 @@ select:autofill {
   background: #fcfbf8;
   padding: 0.75rem 1rem;
 }
-/* Only while a choice is neither picked nor marked: those two states draw
-   their own border and their own ring. */
-[data-paper="book"] .exam-choice-region button.border-transparent {
+/* Only while a choice is neither picked nor marked: those states draw their own
+   border and their own letter. */
+[data-paper="book"] [data-choice="neutral"] {
   border-color: var(--color-divider);
 }
-[data-paper="book"] .exam-choice-region .border-input-border {
+[data-paper="book"] [data-choice="neutral"] [data-choice-letter] {
   border-color: var(--color-book-ink);
   color: var(--color-book-ink);
 }

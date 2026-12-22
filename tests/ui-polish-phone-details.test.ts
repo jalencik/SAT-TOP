@@ -1,11 +1,11 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 // THREE SMALL THINGS A PHONE GOT WRONG, EACH PINNED AS THE RULE IT BROKE.
 //
-//   1. The Mistakes "Sort by:" bar is a column on a phone, and a fully round
+//   1. The Mistakes "Sort by:" bar was a column on a phone, and a fully round
 //      corner on a 150px-tall column cut through its own label and controls.
 //   2. Home spent three yellows for a student in the 65-85% band.
 //   3. The two text fields inside the practice screen were 14px, which makes
@@ -31,95 +31,80 @@ const spacing = (cls: string, prefix: string): number | null => {
 };
 
 // ---------------------------------------------------------------------------
-// 1 - the Mistakes sort bar keeps its round corners AND its contents
+// 1 - the filters of Saved and Mistakes keep their round corners AND contents
 // ---------------------------------------------------------------------------
 
-describe("the Mistakes sort bar is rounded without cutting through what it holds", () => {
-  const SORTED = "src/components/practice/SortedQuestionList.tsx";
-  const src = stripComments(read(SORTED));
+describe("the filters of Saved and Mistakes are rounded without cutting through what they hold", () => {
+  // WHAT TOOK THE PLACE OF THE PILL. The owner had asked for the bar on Mistakes
+  // to be fully rounded, and on a phone that box was a column whose corners
+  // crossed its own label and controls. There is no box any more: "Filter by"
+  // stands on the page, and each select is a control of its own with the corners
+  // every control has. So the rule is now about that one control: round, and
+  // nothing it holds touches the round part.
+  const list = stripComments(read("src/components/practice/SortedQuestionList.tsx"));
+  const controls = stripComments(read("src/components/app/FilterControls.tsx"));
 
-  // The bar's own className: a template literal whose ternary picks the pill
-  // classes for Mistakes and the 2px radius for Saved.
-  const bar = /className=\{`(flex flex-col[^`$]*)\$\{\s*pill \? "([^"]*)" : "([^"]*)"\s*\}`\}/.exec(src);
+  // The row of the two selects, in the row that also has the words.
+  const row = /<div className="([^"]*)">\s*<span [^>]*>Filter by<\/span>\s*<div className="([^"]*)">([\s\S]*?)<\/div>/.exec(list);
+  const classes = (found: RegExpExecArray | null) => (found?.[1] ?? "").split(/\s+/);
+  const label = classes(/<label className="([^"]*)"/.exec(controls));
+  const select = classes(/<select\b[\s\S]*?className="([^"]*)"/.exec(controls));
+  const arrow = classes(/<ChevronRightIcon className="([^"]*)"/.exec(controls));
+  const px = (from: string[], prefix: string) => from.map((c) => spacing(c, prefix)).find((n) => n !== null) ?? NaN;
 
-  test("the bar and its pill switch can still be found", () => {
-    assert.ok(bar, `${SORTED}: the sort bar's className is no longer \`... \${pill ? "..." : "..."}\``);
-  });
-
-  const base = (bar?.[1] ?? "").trim().split(/\s+/);
-  const pill = (bar?.[2] ?? "").trim().split(/\s+/);
-  const saved = (bar?.[3] ?? "").trim().split(/\s+/);
-
-  // The arithmetic of a rounded box: a point inset `x` across and `y` down
-  // from a corner sits inside the curve when it is past the corner's circle
-  // on either axis, or within the circle itself. The inner edge of a 1px
-  // border is a circle of radius r - 1 about the same centre, and the content
-  // must stay inside THAT, or the border is drawn across it.
-  const insideCurve = (r: number, x: number, y: number) => {
-    if (x >= r || y >= r) return true;
-    return Math.hypot(r - x, r - y) <= r - 1;
-  };
-
-  // Measured from the source, not assumed: p-3 all round on a phone, and the
-  // sm:px-* the pill adds when it becomes a row.
-  const pad = base.map((c) => spacing(c, "p")).find((n) => n !== null) ?? NaN;
-  const smPadX = pill.map((c) => spacing(c.replace(/^sm:/, ""), "px")).find((n, i) => n !== null && pill[i].startsWith("sm:")) ?? pad;
+  // The first --radius-control is the site's. The books have their own further
+  // down, and no filters.
+  const radius = Number(/--radius-control:\s*(\d+)px/.exec(stripComments(read("src/app/globals.css")))?.[1]);
   const BORDER = 1;
-  const CONTROL = 44; // min-h-11 on each native select
-  const LABEL_LINE = 20; // text-sm "Sort by:"
-  const GAP = 8; // gap-2
 
-  test("on a phone the bar is a column, which is what makes it tall", () => {
-    assert.ok(base.includes("flex-col"), "the bar is no longer a column below sm - re-measure this test");
-    assert.ok(base.includes("sm:flex-row"), "the bar no longer becomes a row from sm - re-measure this test");
-    assert.ok(!Number.isNaN(pad), "the bar's padding is not a p-* class any more");
+  test("there is no box around the words and the two selects, so nothing to cut them", () => {
+    assert.ok(row, "the row that says Filter by is not where it was - re-measure this test");
+    assert.equal(row[3].split("<FilterSelect").length - 1, 2, "a type and a skill");
+    for (const cls of `${row[1]} ${row[2]}`.split(/\s+/)) {
+      assert.doesNotMatch(cls, /(?:^|:)(?:bg-|border|rounded|ring|shadow|p[xytrbl]?-)/, `${cls}: a box again, with corners of its own`);
+    }
   });
 
-  test("the owner's rounded bar is still rounded on a phone, where he looks", () => {
-    // He asked for this bar to be fully rounded (mistakes/page.tsx). Taking
-    // the rounding away below 640px would reverse that on the screen this
-    // audience actually uses.
-    const phoneRadius = pill.find((c) => /^rounded-/.test(c));
-    assert.ok(phoneRadius, "the pill has no phone radius at all");
-    assert.notEqual(phoneRadius, "rounded-[2px]", "the pill is a plain 2px box on phones - the owner asked for round");
-    assert.ok(pill.includes("sm:rounded-full"), "from sm up, where it is one row, it is a true pill");
+  test("each select is round on a phone, where the owner looks", () => {
+    assert.ok(select.includes("rounded-control"), `the select's corners are not the site's: ${select.join(" ")}`);
+    assert.ok(radius >= 8, `a control's corner is ${radius}px, which reads as square - the owner asked for round`);
   });
 
-  test("on a phone, the label and both selects sit inside the curve", () => {
-    const phoneRadius = pill.find((c) => /^rounded-/.test(c)) ?? "";
-    const height = 2 * BORDER + 2 * pad + LABEL_LINE + GAP + CONTROL + GAP + CONTROL;
-    const width = 343; // 375 minus the 16px gutter each side
-    // rounded-full clamps to half the short side; a bracketed radius is what
-    // it says, also clamped.
-    const m = /^rounded-\[(\d+)px\]$/.exec(phoneRadius);
-    const r =
-      phoneRadius === "rounded-full"
-        ? Math.min(width, height) / 2
-        : m
-          ? Math.min(Number(m[1]), Math.min(width, height) / 2)
-          : NaN;
-    assert.ok(!Number.isNaN(r), `cannot read a radius out of "${phoneRadius}"`);
-    // The content box's corner is the worst point: the label's first glyph
-    // at the top, the second select's corners at the bottom (both span the
-    // full width of a column).
-    const inset = BORDER + pad;
-    assert.ok(
-      insideCurve(r, inset, inset),
-      `a ${r}px corner on a ${height}px-tall bar cuts ${inset}px-inset content - the curve crosses the label and the Skill select`,
-    );
+  test("its words start where the corner has ended", () => {
+    // Clear of the corner altogether. A point can be inside a curve and still
+    // look cut by it, and this asks for no arithmetic about heights.
+    const x = BORDER + px(select, "pl");
+    assert.ok(x >= radius, `the corner takes ${radius}px and the words start ${x}px in`);
   });
 
-  test("from sm up, the one-row pill still clears its content too", () => {
-    const height = 2 * BORDER + 2 * pad + CONTROL; // one row, the selects are the tallest thing in it
-    const r = height / 2;
-    assert.ok(
-      insideCurve(r, BORDER + smPadX, BORDER + pad),
-      `the ${height}px pill needs more horizontal padding than ${smPadX}px`,
-    );
+  test("and stop short of the arrow, however long the name of the skill is", () => {
+    const arrowTakes = px(arrow, "right") + px(arrow, "w");
+    const wordsLeave = BORDER + px(select, "pr");
+    assert.ok(wordsLeave >= arrowTakes + 4, `the words leave ${wordsLeave}px and the arrow takes ${arrowTakes}px`);
+    assert.ok(select.includes("truncate"), "a long name runs on under the arrow");
+    assert.ok(select.includes("appearance-none"), "the browser draws an arrow of its own beside ours");
+    // It lies over the select. Without this a tap right on the arrow, the
+    // likeliest place for one, opens nothing.
+    assert.ok(arrow.includes("pointer-events-none"));
   });
 
-  test("Saved keeps the 2px radius every other control uses", () => {
-    assert.deepEqual(saved, ["rounded-[2px]"]);
+  test("the two stand side by side on the narrowest phone, with room for their words", () => {
+    // Neither may push the other off the screen when a skill has a long name.
+    assert.ok(label.includes("min-w-0") && label.includes("flex-1") && select.includes("w-full"));
+    const page = 320 - 2 * 20; // px-5 on both sides
+    const each = (page - px((row?.[2] ?? "").split(/\s+/), "gap")) / 2;
+    const room = each - 2 * BORDER - px(select, "pl") - px(select, "pr");
+    // Measured in Chrome: "All types" is 65px wide in this font, and "All skills"
+    // is shorter.
+    assert.ok(room >= 65, `${room}px are left for "All types", which needs 65`);
+  });
+
+  test("Saved and Mistakes have the very same ones", () => {
+    for (const page of ["saved", "mistakes"]) {
+      const src = stripComments(read(`src/app/app/${page}/page.tsx`));
+      assert.match(src, /<SortedQuestionList\b/);
+      assert.doesNotMatch(src, /\bpill\b|<FilterSelect\b|<select\b/, `${page} has a look of its own for them again`);
+    }
   });
 });
 
@@ -128,34 +113,51 @@ describe("the Mistakes sort bar is rounded without cutting through what it holds
 // ---------------------------------------------------------------------------
 
 describe("Home never shows more than two yellows (CLAUDE.md design tokens)", () => {
+  // Home AND every component under it, however deep. The page used to hold all
+  // of its yellow itself; now some of it is a file away, and counting only the
+  // page would never find a third one. text-on-sun is the dark ink ON the yellow
+  // and is not counted.
   const HOME = "src/app/app/page.tsx";
-  const PRACTICE = "src/lib/practice.ts";
-  const home = stripComments(read(HOME));
-  const lib = stripComments(read(PRACTICE));
+  const MOUNTAIN = "src/components/climb/Mountain.tsx";
+  const spent = new Map<string, string[]>();
+  (function count(file: string) {
+    if (spent.has(file)) return;
+    const src = stripComments(read(file));
+    spent.set(file, src.match(/\b(?:text|bg|border|fill|stroke|ring|outline|decoration)-(?:sun|yellow)\b/g) ?? []);
+    for (const [, name] of src.matchAll(/from\s+"((?:@\/components|\.\.?)\/[^"]+)"/g)) {
+      const base = name.startsWith("@/") ? `src/${name.slice(2)}` : path.posix.join(path.posix.dirname(file), name);
+      const next = [`${base}.tsx`, `${base}.ts`].find((p) => existsSync(path.join(ROOT, p)));
+      if (next) count(next);
+    }
+  })(HOME);
 
-  test("the worst case - a student in the yellow accuracy band with saved questions - is two", () => {
-    // Every literal yellow class on the page can be on screen at once: the
-    // stat tiles stack in one column at 375px.
-    const literal = [...home.matchAll(/\b(?:text|bg|border|fill|stroke|ring|outline|decoration)-yellow\b/g)].length;
-    // percentColor is the Accuracy tile's colour, and it returns yellow for
-    // the 65-85% band. Read out of the library rather than assumed, so if the
-    // bands ever stop using yellow this stops counting it.
-    const percentBody = lib.slice(lib.indexOf("export function percentColor("));
-    const scaleCanBeYellow =
-      /percentColor\(/.test(home) && /"text-yellow"/.test(percentBody.slice(0, percentBody.indexOf("\n}")));
-    const worst = literal + (scaleCanBeYellow ? 1 : 0);
-    assert.ok(
-      worst <= 2,
-      `Home can show ${worst} yellows (${literal} literal + ${scaleCanBeYellow ? 1 : 0} from percentColor)`,
-    );
+  test("the count reaches what Home draws", () => {
+    for (const file of [MOUNTAIN, "src/components/climb/SectionTile.tsx", "src/components/app/StreakCard.tsx"]) {
+      assert.ok(spent.has(file), `${file} is not under Home any more - is the count still looking in the right place?`);
+    }
   });
 
-  test("the Saved tile's icon is neutral like the Accuracy tile's, the count carries the colour", () => {
-    // One tile spending two yellows (number AND icon) is what tipped Home
-    // over. The count stays yellow; the icon reads as a label, so it takes
-    // the same quiet ink as the Accuracy tile's target.
-    assert.match(home, /<SavedIcon className="h-4 w-4 text-text-3" \/>/);
-    assert.match(home, /<TargetIcon className="h-4 w-4 text-text-3" \/>/);
+  test("the worst case is two: the one main button, and the flag on the summit", () => {
+    const yellow = [...spent].flatMap(([file, found]) => found.map((cls) => `${cls} in ${file}`));
+    assert.ok(yellow.length <= 2, `Home can show ${yellow.length} yellows: ${yellow.join(", ")}`);
+    // The button is a yellow box, so that it is the thing to press. No number and
+    // no icon may take that from it: the Saved tile once spent two on its own.
+    const button = stripComments(read(HOME)).match(/function NextStep\([\s\S]*?\n\}/)?.[0] ?? "";
+    assert.match(button, /\bbg-sun\b/, "the thing to do next is not the yellow thing on the screen");
+    for (const [file, found] of spent) {
+      if (found.length > 0) assert.ok([HOME, MOUNTAIN].includes(file), `${file} spends yellow on Home`);
+    }
+  });
+
+  test("and there is one flag at a time, whatever the width", () => {
+    // The way up is drawn twice, for a phone's picture and for a wide one, and
+    // the window hides one of them. (tests/flows.test.ts holds the two copies of
+    // the button to the same rule.)
+    const mountain = stripComments(read(MOUNTAIN));
+    const phone = /<Way view=\{PHONE\}[^>]*className="min-\[(\d+)px\]:hidden"/.exec(mountain);
+    const wide = /<Way view=\{WIDE\}[^>]*className="max-\[(\d+)px\]:hidden"/.exec(mountain);
+    assert.ok(phone && wide, "cannot tell when each of the two ways up is hidden");
+    assert.equal(Number(phone[1]), Number(wide[1]) + 1, "at some width there are two flags, or none");
   });
 });
 
@@ -173,10 +175,10 @@ describe("text fields on the practice screen are 16px, so iOS does not zoom on f
   //
   // Every size class counts, breakpoint-prefixed ones too: an iPad is iOS
   // Safari at sm and md widths.
-  const SIZE: Record<string, number> = { xs: 12, sm: 14, base: 16, lg: 18, xl: 20 };
+  const SIZE: Record<string, number> = { xs: 13, note: 13, sm: 14, base: 16, lg: 18, xl: 20 };
   const sizeOf = (cls: string): number | null => {
     const bare = cls.replace(/^[a-z0-9-]+:/, "");
-    const named = /^text-(xs|sm|base|lg|xl)$/.exec(bare);
+    const named = /^text-(xs|note|sm|base|lg|xl)$/.exec(bare);
     if (named) return SIZE[named[1]];
     const px = /^text-\[(\d+(?:\.\d+)?)px\]$/.exec(bare);
     return px ? Number(px[1]) : null;

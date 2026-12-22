@@ -14,18 +14,18 @@ export function QuestionListCard({
   return (
     <Link
       href={href}
-      className="flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-4 transition-colors hover:border-blue"
+      className="flex flex-col gap-2.5 rounded-card bg-surface p-4 hover:bg-lift"
     >
+      {/* No domain: the heading this card stands under is the domain. */}
       <QuestionChips
         section={item.section}
-        domain={item.domain}
         skill={item.skill}
         difficulty={item.difficulty}
         missedCount={showMissedCount ? item.wrongCount : undefined}
       />
       {/* Words and formulas written by src/lib/question-card-text.ts from the
           question itself, the same trusted text the question screen draws. */}
-      <p className="text-sm leading-relaxed text-text" dangerouslySetInnerHTML={{ __html: item.cardHtml }} />
+      <p className="leading-relaxed text-text" dangerouslySetInnerHTML={{ __html: item.cardHtml }} />
     </Link>
   );
 }

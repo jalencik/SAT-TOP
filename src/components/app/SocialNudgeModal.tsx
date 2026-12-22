@@ -64,11 +64,11 @@ export function SocialNudgeModal({
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-[2px] border border-divider bg-surface p-6"
+        className="w-full max-w-sm rounded-card border border-divider bg-surface p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border border-divider text-text">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-divider text-text">
               <Icon className="h-5 w-5" />
             </span>
             <h2 id="social-nudge-title" className="font-heading text-lg text-text">
@@ -99,14 +99,14 @@ export function SocialNudgeModal({
             target="_blank"
             rel="noopener noreferrer"
             onClick={onClose}
-            className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent hover:brightness-110"
+            className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent hover:brightness-110"
           >
             {content.cta}
           </a>
           <button
             type="button"
             onClick={onClose}
-            className="flex min-h-11 items-center justify-center rounded-[2px] text-sm text-text-2 hover:text-text"
+            className="flex min-h-11 items-center justify-center rounded-control text-sm text-text-2 hover:text-text"
           >
             Maybe later
           </button>

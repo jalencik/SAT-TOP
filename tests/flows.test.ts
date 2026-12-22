@@ -2,6 +2,10 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
+import ts from "typescript";
+import { heightOf } from "../src/components/climb/way";
+import * as practiceFilters from "../src/lib/practice-filters";
 
 // The way back into work a student has already started, and the two places it
 // was being thrown away.
@@ -25,9 +29,10 @@ import path from "node:path";
 // Page and client-component modules cannot be imported under the react-server
 // condition (React has no createContext there, and every one of these pulls in
 // a client component), and "use server" modules may export only async
-// functions, so the rules below are asserted from source text with comments
+// functions, so most rules below are asserted from source text with comments
 // stripped - the house pattern; see tests/dashboard.test.ts and
-// tests/practice-page.test.ts.
+// tests/practice-page.test.ts. What a student SEES on Home and on Activate is
+// not read but run: see appFile below.
 
 const ROOT = path.resolve(__dirname, "..");
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
@@ -42,7 +47,6 @@ const sectionPage = stripComments(read("src/app/app/question-bank/[section]/page
 const practiceSession = stripComments(read("src/lib/practice-session.ts"));
 const questionScreen = stripComments(read("src/components/practice/QuestionScreen.tsx"));
 const support = stripComments(read("src/lib/support.ts"));
-const activatePage = stripComments(read("src/app/app/vocabulary/activate/page.tsx"));
 
 // The body of one named function, from its declaration to the next top-level
 // `export` - enough to assert "this rule holds INSIDE this function" rather
@@ -55,17 +59,134 @@ function functionBody(src: string, name: string): string {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-// Just the home screen's one big call-to-action, from the branch that fires
-// when a run is open to the end of the block that renders it - so an assertion
-// about "the button" cannot accidentally be satisfied (or broken) by the
-// review banner or the section cards further down the page.
-function ctaBlock(src: string): string {
-  const start = src.indexOf("if (activeRun)");
-  assert.notEqual(start, -1, "expected the home screen to branch on an open run");
-  const end = src.indexOf("})()}", start);
-  assert.notEqual(end, -1, "expected the call-to-action block to close");
-  return src.slice(start, end);
+// A page is transpiled and run WHOLE, with its imports faked, and what it draws
+// is read back (as in tests/counts-and-buttons.test.ts).
+type Props = Record<string, unknown>;
+type Drawn = { tag: string; props: Props; inside: Piece[] };
+type Piece = Drawn | string;
+const jsx = (type: unknown, props: Props) => ({ type, props });
+const nothing = () => null;
+
+function appFile(file: string, fakes: Props): Props {
+  const js = ts.transpileModule(read(file), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+    },
+    fileName: file,
+  }).outputText;
+  const imports: Props = {
+    "react/jsx-runtime": { jsx, jsxs: jsx },
+    "next/link": { __esModule: true, default: "a" },
+    ...fakes,
+  };
+  const exported: Props = {};
+  const start = vm.runInThisContext(`(function (exports, require) {\n${js}\n})`, { filename: file }) as (
+    exported: Props,
+    load: (name: string) => unknown
+  ) => void;
+  start(exported, (name) => {
+    assert.ok(name in imports, `${file} imports ${name}, and this test has no stand-in for it`);
+    return imports[name];
+  });
+  return exported;
 }
+
+async function draw(node: unknown): Promise<Piece[]> {
+  const it = await node;
+  if (it === null || it === undefined || typeof it === "boolean") return [];
+  if (typeof it === "string" || typeof it === "number") return [String(it)];
+  if (Array.isArray(it)) {
+    const pieces: Piece[] = [];
+    for (const child of it) pieces.push(...(await draw(child)));
+    return pieces;
+  }
+  const { type, props } = it as { type: unknown; props: Props };
+  if (typeof type === "function") return draw(type(props));
+  return [{ tag: String(type), props, inside: await draw(props.children) }];
+}
+
+const text = (pieces: Piece[]): string => pieces.map((p) => (typeof p === "string" ? p : text(p.inside))).join("");
+const links = (pieces: Piece[]): Drawn[] =>
+  pieces.flatMap((p) => (typeof p === "string" ? [] : p.tag === "a" ? [p] : links(p.inside)));
+const classOf = ({ props }: Drawn) => String(props.className ?? "");
+
+// The least height a control has at any width, in px: Tailwind's 11 is 44.
+function leastHeight(control: Drawn): number {
+  let phone = 0;
+  const wider: number[] = [];
+  for (const token of classOf(control).split(/\s+/)) {
+    const size = token.match(/^(.+:)?(?:min-)?h-(?:([\d.]+)|\[([\d.]+)(rem|px)\])$/);
+    if (!size) continue;
+    const px = size[2] ? Number(size[2]) * 4 : Number(size[3]) * (size[4] === "rem" ? 16 : 1);
+    if (size[1]) wider.push(px);
+    else phone = Math.max(phone, px);
+  }
+  return Math.min(phone, ...wider);
+}
+
+// Home draws its button twice, beside the mountain for a computer and under it
+// for a phone, and CSS hides one of them. This is the screen as one width shows
+// it, so a rule about "the button" has to hold on both.
+const HIDDEN = { phone: /(?:^|\s)hidden(?:\s|$)/, computer: /:hidden(?:\s|$)/ };
+const WIDTHS = ["phone", "computer"] as const;
+const seenOn = (width: (typeof WIDTHS)[number], pieces: Piece[]): Piece[] =>
+  pieces
+    .filter((p) => typeof p === "string" || !HIDDEN[width].test(classOf(p)))
+    .map((p) => (typeof p === "string" ? p : { ...p, inside: seenOn(width, p.inside) }));
+
+type Section = "math" | "rw";
+type Run = { id: string; href: string; position: number; total: number };
+const openRun = (section: Section, position: number, total: number): Run => ({
+  id: `run-${section}`,
+  href: `/app/question-bank/${section}/practice?sid=run-${section}`,
+  position,
+  total,
+});
+
+// Home for a student who last answered in this section and has these runs open.
+async function home(resumeSection: Section | null, runs: Partial<Record<Section, Run>>): Promise<Piece[]> {
+  const icons = { BookIcon: nothing, ChevronRightIcon: nothing, MountainIcon: nothing };
+  const { default: Home } = appFile("src/app/app/page.tsx", {
+    "@/lib/profile": {
+      syncCurrentProfile: async () => ({ name: "Aziza K", email: null, examDate: null, targetScore: null }),
+      listExamDates: async () => [],
+    },
+    "@/lib/dashboard": {
+      getDashboardStats: async () => ({
+        resumeSection,
+        sections: [
+          { section: "math", solved: 40, total: 1697 },
+          { section: "rw", solved: 60, total: 1590 },
+        ],
+        streakDays: 2,
+        practicedToday: true,
+        last7Days: [],
+        mistakeCount: 9,
+        savedCount: 4,
+        accuracyPercent: 71,
+      }),
+    },
+    "@/lib/practice-session": { getActiveSession: async (section: Section) => runs[section] ?? null },
+    "@/lib/practice-filters": practiceFilters,
+    "@/lib/exam-date": { daysUntil: () => 40 },
+    "@/components/app/ExamCountdown": { ExamCountdown: nothing },
+    "@/components/app/StreakCard": { StreakPeaks: nothing, streakTitle: () => "2 days in a row", streakWarning: nothing },
+    "@/components/app/TargetScoreCard": { TargetScoreCard: nothing },
+    "@/components/app/icons": icons,
+    "@/components/app/AuthToast": { DashboardNotice: nothing },
+    "@/components/climb/Mountain": { Mountain: nothing },
+    "@/components/climb/SectionTile": appFile("src/components/climb/SectionTile.tsx", { "@/components/app/icons": icons }),
+    "@/components/climb/way": { heightOf },
+  });
+  return draw(jsx(Home, { searchParams: Promise.resolve({}) }));
+}
+
+// Every way into practice on it, top to bottom. The section tiles are not among
+// them: they open a section, not a set.
+const waysIn = (screen: Piece[]) => links(screen).filter((link) => String(link.props.href).includes("/practice?"));
 
 describe("the resume link goes to the run, not to a new draw", () => {
   test("getActiveSession returns the URL that REOPENS a run", () => {
@@ -84,30 +205,56 @@ describe("the resume link goes to the run, not to a new draw", () => {
     assert.match(dashboardPage, /getActiveSession\(/);
   });
 
-  test("and its main button points at that run, naming the position", () => {
-    // Everything the home screen renders when there IS an open run.
-    const branch = ctaBlock(dashboardPage);
-    const firstHref = branch.match(/href=\{([^}]+)\}/);
-    assert.ok(firstHref, "expected the open-run branch to render a link");
-    // The FIRST link in that branch is the primary one, and it must be the
-    // run's own URL - not `/practice?len=25`, which draws a new set and ends
-    // this one.
-    assert.match(firstHref[1], /activeRun\.href/);
-    // Truthful, not "Continue": a student is told which question they land on,
-    // and both numbers come off the row.
-    assert.match(branch, /\{activeRun\.position\}/);
-    assert.match(branch, /\{activeRun\.total\}/);
+  test("and its main button points at that run, naming the position", async () => {
+    for (const [section, run] of [
+      ["math", openRun("math", 12, 25)],
+      ["rw", openRun("rw", 3, 10)],
+    ] as const) {
+      const screen = await home(section, { [section]: run });
+      for (const width of WIDTHS) {
+        // The FIRST way in is the main button, and it must be the run's own URL
+        // - not `/practice?len=25`, which draws a new set and ends this one.
+        const [main] = waysIn(seenOn(width, screen));
+        assert.ok(main, `no way back into practice on a ${width}`);
+        assert.equal(main.props.href, run.href, `on a ${width} the main button leaves the open run behind`);
+        // Truthful, not "Continue": a student is told which question they land
+        // on, and both numbers come off the row.
+        assert.match(text([main]), new RegExp(`\\b${run.position} of ${run.total}(?!\\d)`));
+        // CLAUDE.md #6: every interactive element is at least 44x44 CSS pixels.
+        assert.ok(leastHeight(main) >= 44, `on a ${width} the main button is ${leastHeight(main)}px tall`);
+      }
+    }
   });
 
-  test("a new set is still one tap away, and says what it costs", () => {
-    const branch = ctaBlock(dashboardPage);
-    assert.match(branch, /freshHref/, "the fresh draw must remain available as a secondary action");
-    // CLAUDE.md #6: every interactive element is at least 44x44 CSS pixels.
-    const links = branch.match(/className="[^"]*"/g) ?? [];
-    const tapTargets = links.filter((c) => c.includes("rounded-[2px]") && c.includes("flex"));
-    assert.ok(tapTargets.length >= 2, "expected both the resume and the new-set links");
-    for (const cls of tapTargets) {
-      assert.ok(cls.includes("min-h-11"), `a tap target must be 44px tall: ${cls}`);
+  test("a new set is still one tap away, and says what it costs", async () => {
+    const screen = await home("math", { math: openRun("math", 12, 25) });
+    for (const width of WIDTHS) {
+      const [, fresh, ...more] = waysIn(seenOn(width, screen));
+      assert.ok(fresh, `on a ${width} the fresh draw is gone, and it must remain available as a second choice`);
+      assert.equal(more.length, 0);
+      const url = new URL(String(fresh.props.href), "https://satop.uz");
+      assert.equal(url.pathname, "/app/question-bank/math/practice");
+      assert.equal(url.searchParams.has("sid"), false, "the second way in is not a new set");
+      assert.match(text([fresh]), /ends this one/, "a student is not told that a new set ends the one they left open");
+      assert.ok(leastHeight(fresh) >= 44, `on a ${width} the second link is ${leastHeight(fresh)}px tall`);
+    }
+  });
+
+  test("with nothing open there is one button, and it does not promise a run to go back to", async () => {
+    // A run left open in the OTHER section is that section's own to offer: here
+    // it would be the wrong subject under a button that names this one.
+    for (const [section, runs] of [
+      [null, {}],
+      ["math", {}],
+      ["math", { rw: openRun("rw", 3, 10) }],
+    ] as const) {
+      const screen = await home(section, runs);
+      for (const width of WIDTHS) {
+        const ways = waysIn(seenOn(width, screen));
+        assert.equal(ways.length, 1);
+        assert.doesNotMatch(String(ways[0].props.href), /sid=/);
+        assert.doesNotMatch(text(ways), /Resume|question \d/);
+      }
     }
   });
 
@@ -218,19 +365,34 @@ describe("support: the unread badge can actually clear", () => {
 });
 
 describe("the Activate empty state has a way out", () => {
-  test("it links to the two screens it names", () => {
-    const empty = activatePage.slice(activatePage.indexOf("Nothing due for practice"));
-    assert.match(empty, /href="\/app\/vocabulary\/bank"/);
-    assert.match(empty, /href="\/app\/vocabulary\/my-words"/);
+  const SESSION = "the cards that are due";
+  async function activate(due: unknown[]): Promise<Piece[]> {
+    const { default: Page } = appFile("src/app/app/vocabulary/activate/page.tsx", {
+      "@/lib/vocabulary": { getPracticeQueue: async () => due },
+      "@/components/vocabulary/ActivateSession": { ActivateSession: () => SESSION },
+    });
+    return draw(jsx(Page, {}));
+  }
+
+  test("it links to the two screens it names", async () => {
+    const empty = await activate([]);
+    assert.match(text(empty), /Nothing due/);
+    assert.match(text(empty), /Word bank/);
+    assert.deepEqual(
+      links(empty).map((link) => link.props.href),
+      ["/app/vocabulary/bank", "/app/vocabulary/my-words"]
+    );
   });
 
-  test("and both links are real 44px tap targets", () => {
-    const empty = activatePage.slice(activatePage.indexOf("Nothing due for practice"));
-    const classes = empty.match(/className="[^"]*"/g) ?? [];
-    const linkClasses = classes.filter((c) => c.includes("px-5"));
-    assert.ok(linkClasses.length >= 2, "expected two links out of the empty state");
-    for (const cls of linkClasses) {
-      assert.ok(cls.includes("min-h-11"), `a tap target must be 44px tall: ${cls}`);
+  test("and both links are real 44px tap targets", async () => {
+    for (const link of links(await activate([]))) {
+      assert.ok(leastHeight(link) >= 44, `"${text([link])}" is ${leastHeight(link)}px tall`);
     }
+  });
+
+  test("and a word that is due is practiced, not talked about", async () => {
+    const screen = text(await activate([{ id: "word-1" }]));
+    assert.ok(screen.includes(SESSION));
+    assert.doesNotMatch(screen, /Nothing due/);
   });
 });

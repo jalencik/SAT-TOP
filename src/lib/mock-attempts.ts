@@ -51,6 +51,12 @@ export type MockAttempt = {
   // Both sections together - the raw "x / y correct" a card falls back to.
   correct: number;
   total: number;
+  // A MOCK OPENED AND LEFT EMPTY. It still ends with a score, because the test
+  // gives 400 for nothing, and in a history of scores that reads as the worst
+  // day of the year. Not one right answer out of a whole exam is that case and
+  // no other: guessing alone gets one in four. An attempt that focus mode ended
+  // is not blank. Its zeros have a reason, and the card says it.
+  blank: boolean;
   // THE BANKED ESTIMATE, ONLY WHERE IT MEANS WHAT IT SAYS. Exposed only for an
   // attempt with all four modules sat and none voided by focus mode. A partial
   // attempt has no second module to route on, and a voided module is a
@@ -167,6 +173,7 @@ export async function getMyMockHistory(): Promise<MockAttempt[] | null> {
       math,
       correct: rw.correct + math.correct,
       total: rw.total + math.total,
+      blank: rw.correct + math.correct === 0 && modulesVoided === 0,
       // parseStoredEstimate returns null for anything that is not a whole,
       // well-formed estimate, so a malformed row falls back to the raw count
       // rather than drawing NaN.

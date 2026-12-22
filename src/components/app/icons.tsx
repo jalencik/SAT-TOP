@@ -108,6 +108,14 @@ export function ArrowLeftIcon(props: IconProps) {
   );
 }
 
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </Icon>
+  );
+}
+
 export function TargetIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -165,11 +173,13 @@ export function CoursesIcon(props: IconProps) {
   );
 }
 
+// Two letters, not one more book: the Question Bank beside it is the book.
 export function VocabIcon(props: IconProps) {
   return (
     <Icon {...props}>
-      <path d="M4 4.8c2-.9 5-.9 8 0 3-.9 6-.9 8 0v13.4c-2-.9-5-.9-8 0-3-.9-6-.9-8 0V4.8Z" />
-      <path d="M12 4.8v13.4" />
+      <path d="M2.5 18.5 7.6 5.5l5.1 13M4.3 14h6.6" />
+      <circle cx="17.6" cy="15.2" r="3.3" />
+      <path d="M20.9 11.7v6.8" />
     </Icon>
   );
 }
@@ -287,6 +297,22 @@ export function TelegramIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M20.5 4 3 11.2l5.3 1.9M20.5 4 17 20l-8.7-6.9M20.5 4 8.3 13.1v5.3l2.8-3" />
+    </Icon>
+  );
+}
+
+export function SpeakerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4ZM15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6" />
+    </Icon>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5" />
     </Icon>
   );
 }

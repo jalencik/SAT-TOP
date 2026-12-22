@@ -36,7 +36,7 @@ export function CommunityUnblockButton({ userId, name }: { userId: string; name:
             }
           });
         }}
-        className="flex min-h-11 items-center justify-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:border-blue hover:text-text disabled:opacity-50"
+        className="flex min-h-11 items-center justify-center rounded-control border border-divider px-4 text-sm text-text-2 hover:border-blue hover:text-text disabled:opacity-50"
       >
         {pending ? "Unblocking…" : `Unblock ${name}`}
       </button>

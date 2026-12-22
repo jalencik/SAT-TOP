@@ -2,7 +2,10 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
+import ts from "typescript";
 import { createPracticeClock } from "../src/components/practice/practice-clock";
+import { clockMayBeHidden } from "../src/lib/practice-timing";
 
 // THE BUG THIS REPLACES. QuestionScreen held both clocks as its own state and
 // ran two setState calls a second:
@@ -212,5 +215,238 @@ describe("the exam countdown never shows a time the student does not have", () =
       /const elapsed = performance\.now\(\) - startedAt;/.test(countdown),
       "the tick must measure elapsed time itself"
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// THE LAST FIVE MINUTES OF A MODULE.
+//
+// In the real exam software a student may hide the clock. It comes back by
+// itself when five minutes are left, and then it cannot be hidden. Ours turned
+// red and could be hidden all the same: a student who had hidden it was told
+// nothing before the module closed.
+//
+// RUN, not read. Countdown is lifted out of the exam screen and drawn with a
+// small stand-in for React - state and refs by the order they are asked for,
+// effects after the draw - and with a clock this test moves by hand.
+
+describe("the exam clock in the last five minutes", () => {
+  const screen = readFileSync(
+    path.join(path.resolve(__dirname, ".."), "src/components/mock/ExamScreen.tsx"),
+    "utf8"
+  )
+    .split("\r\n")
+    .join("\n");
+  const lifted = (name: string) => {
+    const at = screen.indexOf(`function ${name}(`);
+    assert.notEqual(at, -1, `${name} is not in the exam screen any more`);
+    return screen.slice(at, screen.indexOf("\n}\n", at) + 3);
+  };
+  const js = ts.transpileModule(`${lifted("formatClock")}\n${lifted("Countdown")}\nexports.Countdown = Countdown;`, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+    fileName: "Countdown.tsx",
+  }).outputText;
+
+  type Props = Record<string, unknown>;
+  type Node = { type: unknown; props: Props };
+  const MINUTE = 60_000;
+
+  // One module, opened with this much time left. What the strip shows is read
+  // back as `shown`: "hide" is the clock with its Hide button, "show" the button
+  // that brings it back, "last" the clock that has no button.
+  function sit(remainingMs: number) {
+    const cells: unknown[] = [];
+    let slot = 0;
+    let changed = false;
+    let pending: (() => void)[] = [];
+    let ticks: (() => void)[] = [];
+    let now = 0;
+    const jsx = (type: unknown, props: Props) => ({ type, props });
+    const react = {
+      useState(first: unknown) {
+        const at = slot++;
+        if (!(at in cells)) cells[at] = typeof first === "function" ? (first as () => unknown)() : first;
+        const set = (value: unknown) => {
+          if (Object.is(cells[at], value)) return;
+          cells[at] = value;
+          changed = true;
+        };
+        return [cells[at], set];
+      },
+      useRef(first: unknown) {
+        const at = slot++;
+        cells[at] ??= { current: first };
+        return cells[at];
+      },
+      useEffect(run: () => (() => void) | void, deps: unknown[]) {
+        const at = slot++;
+        const before = cells[at] as { deps: unknown[]; stop: (() => void) | void } | undefined;
+        if (before && deps.every((dep, i) => Object.is(dep, before.deps[i]))) return;
+        pending.push(() => {
+          before?.stop?.();
+          cells[at] = { deps, stop: run() };
+        });
+      },
+    };
+    const exported: { Countdown?: (props: Props) => unknown } = {};
+    const load = vm.runInThisContext(
+      `(function (exports, require, useState, useRef, useEffect, clockMayBeHidden, ClockButton, ShowClockButton, LastMinutesClock, performance, setInterval, clearInterval) {\n${js}\n})`
+    ) as (...args: unknown[]) => void;
+    load(
+      exported,
+      () => ({ jsx, jsxs: jsx, Fragment: "fragment" }),
+      react.useState,
+      react.useRef,
+      react.useEffect,
+      clockMayBeHidden,
+      "hide",
+      "show",
+      "last",
+      { now: () => now },
+      (tick: () => void) => {
+        ticks.push(tick);
+        return tick;
+      },
+      (tick: () => void) => {
+        ticks = ticks.filter((t) => t !== tick);
+      }
+    );
+
+    const flat = (node: unknown): Node[] => {
+      if (Array.isArray(node)) return node.flatMap(flat);
+      if (!node || typeof node !== "object") return [];
+      const { type, props } = node as Node;
+      return [node as Node, ...(type === "fragment" ? flat(props.children) : [])];
+    };
+    const seen = { shown: "", time: "", said: [] as string[], ended: 0, region: false };
+    let clock: Node | undefined;
+    const props: Props = {
+      remainingAtLoadMs: remainingMs,
+      visible: true,
+      onHide: () => redraw({ visible: false }),
+      onShow: () => redraw({ visible: true }),
+      onExpire: () => (seen.ended += 1),
+    };
+    function draw() {
+      let nodes: Node[] = [];
+      do {
+        changed = false;
+        slot = 0;
+        pending = [];
+        nodes = flat(exported.Countdown!(props));
+      } while (changed);
+      for (const effect of pending) effect();
+      clock = nodes.find(({ type }) => type === "hide" || type === "show" || type === "last");
+      seen.shown = String(clock?.type);
+      seen.time = String(clock?.props.time ?? "");
+      const region = nodes.find(({ props: p }) => p.role === "status");
+      seen.region = region !== undefined;
+      const words = String(region?.props.children ?? "");
+      // A screen reader speaks when the words in the region change to new ones.
+      if (words !== (seen.said.at(-1) ?? "")) seen.said.push(words);
+    }
+    function redraw(change: Props) {
+      Object.assign(props, change);
+      draw();
+    }
+    draw();
+    return {
+      seen,
+      press: () => (clock!.props.onClick as () => void)(),
+      canPress: () => typeof clock!.props.onClick === "function",
+      // Four ticks a second, as in the browser.
+      wait(ms: number) {
+        for (let passed = 0; passed < ms; passed += 250) {
+          now += 250;
+          for (const tick of [...ticks]) tick();
+          if (changed) draw();
+        }
+      },
+      serverSays: (ms: number) => redraw({ remainingAtLoadMs: ms }),
+    };
+  }
+
+  test("before them it is hidden and shown as the student likes", () => {
+    const module = sit(35 * MINUTE);
+    assert.equal(module.seen.shown, "hide");
+    module.press();
+    assert.equal(module.seen.shown, "show");
+    module.wait(10 * MINUTE);
+    assert.equal(module.seen.shown, "show");
+    module.press();
+    assert.equal(module.seen.shown, "hide");
+    assert.equal(module.seen.time, "25:00");
+    assert.deepEqual(module.seen.said, []);
+  });
+
+  test("a hidden clock comes back by itself at 5:00, and there is nothing to hide it with", () => {
+    const module = sit(35 * MINUTE);
+    module.press();
+    module.wait(30 * MINUTE - 250);
+    assert.equal(module.seen.shown, "show", "it came back early");
+    module.wait(250);
+    assert.equal(module.seen.shown, "last");
+    assert.equal(module.seen.time, "5:00");
+    assert.equal(module.canPress(), false);
+  });
+
+  test("a clock that was never hidden loses its Hide at the same moment", () => {
+    const module = sit(6 * MINUTE);
+    module.wait(MINUTE - 250);
+    assert.equal(module.seen.shown, "hide");
+    module.wait(250);
+    assert.equal(module.seen.shown, "last");
+    assert.equal(module.canPress(), false);
+  });
+
+  test("a screen reader is told once, in a region that was there before the words", () => {
+    const module = sit(6 * MINUTE);
+    assert.equal(module.seen.region, true, "a region that arrives with its words is mostly not read out");
+    module.wait(6 * MINUTE);
+    assert.equal(module.seen.said.length, 1);
+    assert.match(module.seen.said[0], /last five minutes/i);
+  });
+
+  test("the server handing back a second does not hide it again or say it twice", () => {
+    // The check runs once a minute from the start of the module, so it lands on
+    // the five-minute mark, and its answer is as old as the phone is slow.
+    const module = sit(35 * MINUTE);
+    module.press();
+    module.wait(30 * MINUTE + 500);
+    module.serverSays(5 * MINUTE + 900);
+    assert.equal(module.seen.time, "5:01");
+    assert.equal(module.seen.shown, "last");
+    module.wait(2000);
+    assert.equal(module.seen.shown, "last");
+    assert.equal(module.seen.said.length, 1);
+  });
+
+  test("a server check long before them does not start them early", () => {
+    // The new time minus the old elapsed count is up to a minute too low, for
+    // the one draw in which React puts the count back to nothing.
+    const module = sit(7 * MINUTE);
+    module.press();
+    module.wait(MINUTE);
+    module.serverSays(6 * MINUTE - 400);
+    assert.equal(module.seen.shown, "show");
+    module.wait(250);
+    assert.equal(module.seen.shown, "show");
+    assert.deepEqual(module.seen.said, []);
+  });
+
+  test("a page opened inside them shows the clock from the first moment", () => {
+    const module = sit(3 * MINUTE);
+    assert.equal(module.seen.shown, "last");
+    assert.equal(module.seen.time, "3:00");
+  });
+
+  test("the module is still handed in at zero, once, whatever the student hid", () => {
+    const module = sit(6 * MINUTE);
+    module.press();
+    module.wait(6 * MINUTE - 250);
+    assert.equal(module.seen.ended, 0);
+    module.wait(5000);
+    assert.equal(module.seen.ended, 1);
+    assert.equal(module.seen.time, "0:00");
   });
 });

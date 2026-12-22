@@ -21,10 +21,10 @@ import Link from "next/link";
 //
 // So this is the one file under src/ where raw hex is acceptable (CLAUDE.md:
 // "design tokens - use these, never raw hex in components"). The values in
-// the <style> block are the dark palette from CLAUDE.md, copied rather than
+// the <style> block are the sky and the navy from CLAUDE.md, copied rather than
 // referenced, because there is nothing left to reference. The font is the
-// system stack for the same reason. Keep it dark only - the theme toggle and
-// the light palette live in globals.css and are gone with it.
+// system stack for the same reason, and there is no picture: whatever broke the
+// root layout may break that too. The sky is the same in both themes.
 export default function GlobalError({
   error,
   reset,
@@ -49,46 +49,44 @@ export default function GlobalError({
     <html lang="en">
       <body>
         <style>{`
-          /* Palette: CLAUDE.md design tokens, dark. See the comment above for
-             why these are literal here and nowhere else. */
+          /* Colors: the sky of the mountain, from CLAUDE.md. See the comment
+             above for why they are literal here and nowhere else. */
           body {
             margin: 0;
             min-height: 100vh;
+            min-height: 100dvh;
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 64px 16px;
-            background: #0A0C10;            /* canvas */
-            color: #F2F4F7;                 /* text */
+            padding: 48px 20px;
+            background: #B9D0FF;            /* sky */
+            color: #10235A;                 /* sky-ink */
             font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
             text-align: center;
             -webkit-font-smoothing: antialiased;
           }
-          .ge-wrap { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; max-width: 24rem; }
-          .ge-wrap h1 { margin: 0; font-size: 20px; font-weight: 600; }
-          .ge-wrap p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #98A2B3; } /* text-2 */
-          .ge-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-          @media (min-width: 640px) { .ge-actions { flex-direction: row; justify-content: center; } }
-          /* 44px minimum, the same rule every button in the app follows. */
+          .ge-wrap { display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; max-width: 26rem; }
+          .ge-wrap h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; }
+          .ge-wrap p { margin: 12px 0 0; font-size: 17px; line-height: 1.6; color: #2B4180; } /* sky-ink-2 */
+          .ge-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+          @media (min-width: 480px) { .ge-actions { flex-direction: row; justify-content: center; } }
+          /* 44px is the least any button in the app may be. */
           .ge-btn {
             display: flex; align-items: center; justify-content: center;
-            min-height: 44px; padding: 0 20px;
-            border-radius: 2px; font-size: 14px; font-family: inherit;
+            min-height: 44px; padding: 2px 24px;
+            border-radius: 12px; font-size: 16px; font-family: inherit;
             text-decoration: none; cursor: pointer;
           }
-          .ge-primary { background: #2450C7; color: #FFFFFF; border: 0; font-weight: 500; } /* blue-button, on-accent */
-          .ge-secondary { background: transparent; color: #98A2B3; border: 1px solid #242A35; } /* text-2, divider */
-          .ge-ref { margin: 0; font-size: 12px; color: #8792A6; } /* text-3 */
+          .ge-primary { background: #FFC53D; color: #10235A; border: 0; font-weight: 600; } /* sun, on-sun */
+          .ge-secondary { background: #FFFFFF; color: #10235A; border: 0; font-weight: 500; }
+          .ge-wrap .ge-ref { margin: 0; font-size: 14px; }
         `}</style>
         <div className="ge-wrap">
           <div>
-            <h1>Something went wrong</h1>
-            <p>
-              The site could not load. It is a problem on our side - trying again
-              usually fixes it.
-            </p>
+            <h1>The site did not load</h1>
+            <p>Something broke on our side, not yours. Trying again usually fixes it.</p>
           </div>
           <div className="ge-actions">
             <button type="button" onClick={reset} className="ge-btn ge-primary">

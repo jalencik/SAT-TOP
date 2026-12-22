@@ -366,9 +366,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </>
         )}
         {/* Runs before first paint so a light-mode student never sees a
-            dark flash on load. Reads the same key ThemeToggle writes.
+            dark flash on load. Reads the same two keys ThemeToggle.tsx writes:
+            the theme (light, dark, or the same as the phone) and the colour of
+            the page a question stands on.
 
-            The second line does the same job for dark figures, and it is what
+            The last part does the same job for dark figures, and it is what
             FigureThemeToggle's own comment was waiting for ("a future one-line
             addition to the root layout's pre-paint script"). Until it existed,
             data-figure-theme was set only by that component, which is mounted
@@ -425,7 +427,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             under it has changed meaning underneath the student. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('sat-top-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}var f=localStorage.getItem('sat-top-figure-theme-v2');if(f==='light'||f==='dark'){document.documentElement.setAttribute('data-figure-theme',f);}localStorage.removeItem('sat-top-figure-theme');}catch(e){}})();`,
+            __html: `(function(){try{var d=document.documentElement,t=localStorage.getItem('sat-top-theme');if(t==='system'){var m=matchMedia('(prefers-color-scheme: light)');d.setAttribute('data-theme-system','');t=m.matches?'light':'dark';m.addEventListener('change',function(){if(d.hasAttribute('data-theme-system'))d.setAttribute('data-theme',m.matches?'light':'dark');});}if(t==='light'||t==='dark'){d.setAttribute('data-theme',t);}if(localStorage.getItem('sat-top-page')==='dark'){d.setAttribute('data-page','dark');}var f=localStorage.getItem('sat-top-figure-theme-v2');if(f==='light'||f==='dark'){document.documentElement.setAttribute('data-figure-theme',f);}localStorage.removeItem('sat-top-figure-theme');}catch(e){}})();`,
           }}
         />
       </head>

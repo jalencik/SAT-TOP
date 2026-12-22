@@ -5,9 +5,9 @@ import { AddWordButton } from "@/components/vocabulary/AddWordButton";
 import { LibrarySearchForm, OwnDefinitionForm } from "@/components/vocabulary/BankSearch";
 
 const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: string }[] = [
-  { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-green" },
-  { value: "medium", label: "Medium", className: "has-[:checked]:border-orange has-[:checked]:bg-orange/15 has-[:checked]:text-orange" },
-  { value: "hard", label: "Hard", className: "has-[:checked]:border-red has-[:checked]:bg-red/15 has-[:checked]:text-red" },
+  { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-text" },
+  { value: "medium", label: "Medium", className: "has-[:checked]:border-orange has-[:checked]:bg-orange/15 has-[:checked]:text-text" },
+  { value: "hard", label: "Hard", className: "has-[:checked]:border-red has-[:checked]:bg-red/15 has-[:checked]:text-text" },
   // text-blue-on-wash for the same reason as the Math chip: blue on blue/15 is
   // the one accent pairing in this palette that misses AA. Its three siblings
   // above are all 5.2-8.1:1 on their own washes and need nothing.
@@ -41,9 +41,9 @@ export default async function VocabularyMyWordsPage({
     // Not <main>: AppShellClient already renders the page's one <main>
     // landmark and this sits inside it. A nested <main> is invalid HTML and
     // gives a screen reader two "main" landmarks to choose between.
-    <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
-      <h1 className="font-heading text-2xl text-text">My library</h1>
-      <p className="mt-1 text-sm text-text-2">
+    <div className="mx-auto w-full max-w-2xl flex-1 px-5 py-6 sm:py-8">
+      <h1 className="font-heading text-2xl font-semibold text-text">My library</h1>
+      <p className="mt-1 text-text-2">
         {totalCount} word{totalCount === 1 ? "" : "s"} saved
       </p>
 
@@ -104,7 +104,7 @@ export default async function VocabularyMyWordsPage({
             {DIFFICULTY_OPTIONS.map((opt) => (
               <label
                 key={opt.value}
-                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[2px] border border-divider px-3 text-sm text-text-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${opt.className}`}
+                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-divider px-3 text-sm text-text-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${opt.className}`}
               >
                 <input
                   type="checkbox"
@@ -125,7 +125,7 @@ export default async function VocabularyMyWordsPage({
           <WordCard key={word.id} word={word} />
         ))}
         {words.length === 0 && (
-          <li className="rounded-control border border-divider bg-surface p-4 text-sm text-text-2">
+          <li className="rounded-card bg-surface p-4 text-text-2">
             {/* A FILTER FINDING NOTHING IS NOT AN EMPTY LIBRARY.
                 This branched on the search box alone, so ticking a difficulty
                 chip and matching nothing printed "No words saved yet" directly
@@ -147,7 +147,7 @@ export default async function VocabularyMyWordsPage({
                 <Link href="/app/vocabulary/bank" className="text-blue underline">
                   Word bank
                 </Link>
-                , or tap the vocabulary button while practising a Reading &amp;
+                , or tap the vocabulary button while practicing a Reading &amp;
                 Writing question to collect a word you didn&apos;t know.
               </>
             )}
@@ -160,8 +160,8 @@ export default async function VocabularyMyWordsPage({
           The form inside IS a client component now: it has to say "Adding…",
           refuse a second tap and say when the word was already saved, and a
           server-action form here could do none of the three. */}
-      <details className="mt-6 rounded-control border border-divider bg-surface">
-        <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-medium text-text">
+      <details className="mt-6 rounded-card bg-surface">
+        <summary className="min-h-11 cursor-pointer list-none px-4 py-3 font-medium text-text">
           Add one with my own definition
         </summary>
         <OwnDefinitionForm />

@@ -162,7 +162,7 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
 
           <section className="mt-8">
             <h2 className="font-heading text-xl text-text">SAT TOP bankida</h2>
-            <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-divider bg-divider sm:grid-cols-4">
+            <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-divider bg-divider sm:grid-cols-4">
               <Figure label="Jami savol" value={topic.total} />
               <Figure label="Oson" value={topic.easy} />
               <Figure label="O'rta" value={topic.medium} />
@@ -180,7 +180,7 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
             </p>
           </section>
 
-          <section className="mt-8 rounded-[2px] border border-divider bg-surface p-5">
+          <section className="mt-8 rounded-card border border-divider bg-surface p-5">
             <h2 className="font-heading text-xl text-text">
               Shu mavzudan mashq qiling
             </h2>
@@ -192,13 +192,13 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/sign-in"
-                className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
+                className="flex min-h-11 items-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent"
               >
                 Bepul boshlash
               </Link>
               <Link
                 href="/courses"
-                className="flex min-h-11 items-center rounded-[2px] border border-divider px-5 text-sm text-text-2 hover:text-text"
+                className="flex min-h-11 items-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
               >
                 Kurslarni ko&apos;rish
               </Link>
@@ -215,7 +215,7 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
                   <li key={sib.slug}>
                     <Link
                       href={`/sat-mavzulari/${sib.slug}`}
-                      className="flex min-h-11 items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface px-4 py-2.5 hover:border-input-border"
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-divider bg-surface px-4 py-2.5 hover:border-input-border"
                     >
                       <span className="min-w-0 text-text">{sib.title}</span>
                       <span className="shrink-0 font-heading text-sm text-text-2">

@@ -180,14 +180,14 @@ describe("the auth host is resolved before the JS that needs it", () => {
   });
 });
 
-describe("one accuracy scale, drawn two ways", () => {
+describe("one accuracy scale", () => {
   const lib = read("src/lib/practice.ts");
   const page = read("src/app/app/performance/page.tsx");
 
-  test("the bar and the headline share the same bands", () => {
-    // They used to disagree: an inline three-tier scale on the bar (green from
-    // 65, yellow from 33) against the four-tier build-spec scale on the
-    // headline. 70% was a green bar under a yellow number, on the same row.
+  test("the bar takes its band from the one place that decides them", () => {
+    // It used to have an inline three-tier scale of its own (green from 65,
+    // yellow from 33) beside the four-tier one of the build spec, so 70% was
+    // green here and yellow there.
     assert.match(lib, /export function percentTier\(/);
     assert.match(page, /percentBar\(percent\)/);
     assert.doesNotMatch(
@@ -200,8 +200,7 @@ describe("one accuracy scale, drawn two ways", () => {
   test("every class name is a literal Tailwind can see", () => {
     // `bg-${tier}` is invisible to Tailwind's source scan, so the colour would
     // never be generated and the bar would render with no fill at all.
-    for (const cls of ["text-red", "text-orange", "text-yellow", "text-green",
-                       "bg-red", "bg-orange", "bg-yellow", "bg-green"]) {
+    for (const cls of ["bg-step-red", "bg-step-orange", "bg-sun", "bg-step-green"]) {
       assert.ok(lib.includes(`"${cls}"`), `${cls} must appear as a literal string`);
     }
     // Comments stripped first: the rule is explained in a comment that quotes
@@ -348,10 +347,16 @@ describe("the Performance screen counts a student's past-paper work", () => {
   });
 
   test("a student who has done none of it is told where to start", () => {
-    assert.match(page, /No past-paper answers yet/);
-    assert.match(page, /href="\/app\/past-papers"/);
-    // CLAUDE.md non-negotiable #6.
-    assert.match(page, /href="\/app\/past-papers"[\s\S]{0,200}min-h-11/);
+    const block = fnBody(page, "function PastPaperPerformance(");
+    const empty = block.slice(block.indexOf("data.answered === 0"));
+    assert.match(empty, /No past-paper answers yet/);
+    const link = empty.match(/<Link\s+href="\/app\/past-papers"\s+className=(?:"([^"]*)"|\{(\w+)\})/);
+    assert.ok(link, "the empty block names the past papers and does not lead there");
+    // The classes of this page's quiet links have a name, and one place.
+    const classes = link[1] ?? page.match(new RegExp(`const ${link[2]} =\\s*"([^"]*)"`))?.[1];
+    // CLAUDE.md non-negotiable #6: Tailwind's 11 is 44px.
+    const height = classes?.match(/(?:^|\s)min-h-(\d+)(?:\s|$)/);
+    assert.ok(height && Number(height[1]) >= 11, `the way out is under 44px tall: ${classes}`);
   });
 
   test("the block renders whatever the checkpoint history says", () => {

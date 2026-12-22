@@ -479,7 +479,7 @@ describe("Book a lesson leads to this page and says who was chosen", () => {
     // CLAUDE.md rule 6.
     assert.match(
       link[0],
-      /min-h-11/,
+      /min-h-1[1-9]\b/,
       "the booking button lost its 44px touch target",
     );
     assert.doesNotMatch(

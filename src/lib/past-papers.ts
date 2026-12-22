@@ -1089,10 +1089,6 @@ export async function getSectionSatTopExplanations(
   return byQuestion;
 }
 
-export function formatSectionLabel(section: PastPaperSectionWithPaper): string {
-  return `${section.paper.title} — ${PAST_PAPER_SUBJECT_LABEL[section.subject]}`;
-}
-
 // THE OTHER PASSAGES IN THE SAME PAPER.
 //
 // A printed Reading Test is five passages in one booklet - the data says so:

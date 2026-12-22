@@ -39,7 +39,7 @@ const ROLE_POWERS: Record<Role, string> = {
     "Can see every student's account, reply to messages, handle bug reports and the community room, and edit Math courses and Math past-paper questions. Cannot change access levels or the landing page.",
   english_mentor:
     "Can see every student's account, reply to messages, handle bug reports and the community room, and edit English courses and Reading past-paper questions. Cannot change access levels or the landing page.",
-  student: "Practises on the site like everyone else. Cannot open the admin panel at all.",
+  student: "Practices on the site like everyone else. Cannot open the admin panel at all.",
 };
 
 // canEditRole is passed down from the Accounts page rather than re-derived
@@ -131,7 +131,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
   }
 
   return (
-    <div className="rounded-[2px] border border-divider bg-surface p-4">
+    <div className="rounded-card border border-divider bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           {editing ? (
@@ -140,7 +140,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
               onChange={(e) => setName(e.target.value)}
               aria-label="Student name"
               placeholder="Student name"
-              className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text"
+              className="min-h-11 w-full max-w-xs rounded-control border border-input-border bg-canvas px-3 text-sm text-text"
             />
           ) : (
             <p className="truncate font-medium text-text">{account.name ?? "Unnamed student"}</p>
@@ -162,7 +162,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
               }}
               disabled={pending}
               aria-label={`Access level for ${who}`}
-              className="min-h-11 rounded-[2px] border border-input-border bg-canvas px-2 text-xs text-text disabled:opacity-50"
+              className="min-h-11 rounded-control border border-input-border bg-canvas px-2 text-xs text-text disabled:opacity-50"
             >
               {ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -172,7 +172,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
             </select>
           ) : (
             <span
-              className={`rounded-[2px] border px-2 py-0.5 text-xs ${
+              className={`rounded-chip border px-2 py-0.5 text-xs ${
                 account.role === "developer" || account.role === "owner"
                   ? "border-yellow text-yellow"
                   : "border-divider text-text-3"
@@ -185,7 +185,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
             type="button"
             onClick={() => (editing ? handleSave() : setEditing(true))}
             disabled={pending}
-            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 transition-colors hover:text-text disabled:opacity-50"
+            className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 transition-colors hover:text-text disabled:opacity-50"
           >
             {editing ? (pending ? "Saving…" : "Save") : "Edit"}
           </button>
@@ -197,7 +197,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
                 setName(account.name ?? "");
                 setExamDate(account.examDate ?? "");
               }}
-              className="min-h-11 rounded-[2px] px-2 text-xs text-text-3 transition-colors hover:text-text"
+              className="min-h-11 rounded-control px-2 text-xs text-text-3 transition-colors hover:text-text"
             >
               Cancel
             </button>
@@ -213,7 +213,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
       {canEditRole && pendingRole !== account.role && (
         <section
           aria-label={`Access level change for ${who}`}
-          className="mt-3 rounded-[2px] border border-blue/40 bg-canvas p-3"
+          className="mt-3 rounded-card border border-blue/40 bg-canvas p-3"
         >
           {confirmingRole ? (
             <>
@@ -231,7 +231,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
                   type="button"
                   disabled={pending}
                   onClick={commitRoleChange}
-                  className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+                  className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
                 >
                   {pending ? "Changing…" : "Yes, change access"}
                 </button>
@@ -243,7 +243,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
                     setPendingRole(account.role);
                     setError(null);
                   }}
-                  className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 transition-colors hover:text-text disabled:opacity-60"
+                  className="min-h-11 rounded-control border border-divider px-4 text-sm text-text-2 transition-colors hover:text-text disabled:opacity-60"
                 >
                   Keep as is
                 </button>
@@ -259,7 +259,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
                 <button
                   type="button"
                   onClick={() => setConfirmingRole(true)}
-                  className="min-h-11 rounded-[2px] border border-blue px-4 text-sm text-text transition-colors hover:bg-blue/10"
+                  className="min-h-11 rounded-control border border-blue px-4 text-sm text-text transition-colors hover:bg-blue/10"
                 >
                   Change access
                 </button>
@@ -269,7 +269,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
                     setPendingRole(account.role);
                     setError(null);
                   }}
-                  className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 transition-colors hover:text-text"
+                  className="min-h-11 rounded-control border border-divider px-4 text-sm text-text-2 transition-colors hover:text-text"
                 >
                   Keep as is
                 </button>
@@ -291,7 +291,7 @@ export function AccountRow({ account, canEditRole }: { account: AdminAccount; ca
                 // that the identically named component in ContentFields renders,
                 // so this input has no implicit label to inherit.
                 aria-label="Exam date"
-                className="min-h-11 rounded-[2px] border border-input-border bg-canvas px-2 text-xs text-text"
+                className="min-h-11 rounded-control border border-input-border bg-canvas px-2 text-xs text-text"
               />
               {/* A span, not a div: Field puts its children inside a <p>. */}
               <span className="mt-1 block text-text-3">

@@ -15,23 +15,33 @@ import {
   type ExamQuestion,
 } from "@/lib/mock-session";
 import { useExamAutosave } from "@/lib/exam-autosave";
+import { clockMayBeHidden } from "@/lib/practice-timing";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
-import { MountainIcon, TimerIcon } from "@/components/app/icons";
 import { CalculatorIcon, ReferenceIcon } from "@/components/practice/exam-icons";
-import { DesmosCalculator, warmDesmos, prefetchDesmosNow } from "@/components/practice/DesmosCalculator";
+import {
+  DesmosCalculator,
+  CALCULATOR_ROOM,
+  warmDesmos,
+  prefetchDesmosNow,
+} from "@/components/practice/DesmosCalculator";
 import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
 import { MoreMenu } from "@/components/practice/MoreMenu";
 import { BatteryIndicator } from "@/components/practice/BatteryIndicator";
 import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
 import { ExamActionBar } from "@/components/practice/ExamActionBar";
-import { ExamProgressDashes } from "@/components/practice/ExamProgressDashes";
+import { QuestionBar, BarButton, BottomBar, BACK_BUTTON, MAIN_BUTTON } from "@/components/practice/QuestionBar";
+import { ClockButton, LastMinutesClock, ShowClockButton } from "@/components/practice/ExamTimer";
+import { QuestionNavigator, QuestionTile, TileKey } from "@/components/practice/QuestionNavigator";
+import { RidgeLine } from "@/components/climb/RidgeLine";
+import { Mountain } from "@/components/climb/Mountain";
+import { ResultHeader } from "@/components/climb/ResultHeader";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { useDialog } from "@/components/app/useDialog";
 import { lockAppChrome } from "@/components/app/AppShellClient";
 import { INTERRUPTION_GRACE_MS, STRIKE_LIMIT, createStrikeTracker } from "@/lib/strike-policy";
-import { ExamResults } from "@/components/mock/ExamResults";
+import { ExamResults, TierChip } from "@/components/mock/ExamResults";
 import { gridInTextAllowed } from "@/lib/mock-errors";
 import {
   getMockSessionAnnotations,
@@ -82,11 +92,10 @@ import {
 // preserved on purpose) and what each strike does.
 
 const SECTION_LABEL: Record<"rw" | "math", { full: string; short: string }> = {
-  rw: { full: "Reading and Writing", short: "R&W" },
+  rw: { full: "Reading & Writing", short: "R&W" },
   math: { full: "Math", short: "Math" },
 };
 
-const LOW_TIME_MS = 5 * 60 * 1000;
 const RESYNC_MS = 60 * 1000;
 
 type AnswerState = { choice: string | null; marked: boolean };
@@ -336,10 +345,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return firstUnanswered === -1 ? 0 : firstUnanswered;
   });
   const [eliminated, setEliminated] = useState<Map<string, Set<string>>>(new Map());
-  // The ABC toggle in the question header. On by default, exactly as Bluebook
-  // opens, and not reset per question or per module - a student who turned the
-  // cross-out circles off wants them off for the rest of the sitting.
-  const [eliminateVisible, setEliminateVisible] = useState(true);
+  // The ABC switch over the question. Off until it is asked for, as in the real
+  // exam. Not reset per question: a student who turned it on wants it for the
+  // whole module.
+  const [eliminateVisible, setEliminateVisible] = useState(false);
   const [view, setView] = useState<"question" | "review">("question");
   const [navOpen, setNavOpen] = useState(false);
   const [timerVisible, setTimerVisible] = useState(true);
@@ -361,6 +370,8 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // treatment. Once built, the calculator stays in the tree until the module
   // ends, and closing only hides it.
   const [calculatorMounted, setCalculatorMounted] = useState(false);
+  // Docked, it has a side of the page to itself and the question gives way.
+  const [calculatorDocked, setCalculatorDocked] = useState(true);
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
   // EVERY HIGHLIGHT OF THE SITTING, BY QUESTION - read once per module, not
@@ -422,6 +433,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // new module starts.
   const warmedFiguresRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
+  // The page between the two strips, where the calculator and the reference
+  // sheet live.
+  const pageRef = useRef<HTMLDivElement>(null);
 
   // Confine the keyboard to the exam for as long as this screen exists. Empty
   // dependency array on purpose: the lock is held across every phase this
@@ -1660,7 +1674,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       if (target?.closest("[data-exam-panel]")) return;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) return;
-      if (tag === "BUTTON" || tag === "A" || tag === "SELECT") return;
+      // A focused button owns its own keys, except an answer: after a click on B
+      // the letters still pick and the arrows still move.
+      if ((tag === "BUTTON" || tag === "A" || tag === "SELECT") && !target?.closest(".exam-choice-region")) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       if (event.key === "ArrowRight") {
@@ -1782,7 +1798,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             !!!
           </p>
           <h1 className="font-heading text-2xl text-text">Module ended - focus mode</h1>
-          <p className="mt-1 max-w-sm text-sm text-text-2">
+          <p className="mt-1 max-w-sm text-base text-text-2">
             We detected three separate interruptions - leaving the exam window, switching tabs, or
             exiting fullscreen - so {moduleName} was ended the moment the third one happened. It scores
             zero.
@@ -1791,12 +1807,12 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               cannot keep: an answer still queued offline at the third strike
               is refused once the module closes. What reached the server is
               kept and shown in the review, and that is what it says. */}
-          <p className="mt-1 max-w-sm text-sm text-text-2">
+          <p className="mt-1 max-w-sm text-base text-text-2">
             The answers that reached us are kept, and you can go through them in your review.
             {lastModule ? " That was the last module." : " The rest of your exam carries on as normal."}
           </p>
           {voidContinueError && (
-            <p role="alert" className="mt-1 max-w-sm text-sm text-red">
+            <p role="alert" className="mt-1 max-w-sm text-base text-red">
               Could not reach the server. Check your connection and try again.
             </p>
           )}
@@ -1804,7 +1820,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             type="button"
             onClick={() => void continueAfterVoid()}
             disabled={voidContinuing}
-            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-70"
+            className={`mt-4 ${MAIN_BUTTON} px-6`}
           >
             {voidContinuing ? "One moment…" : lastModule ? "See your results" : "Continue to the next module"}
           </button>
@@ -1836,11 +1852,11 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               90% is worse than an honest spinner. */}
           <div
             aria-hidden="true"
-            className="h-10 w-10 animate-spin rounded-full border-2 border-divider border-t-blue"
+            className="h-10 w-10 animate-spin rounded-full border-2 border-divider border-t-text"
           />
           <div className="flex flex-col gap-1.5" role="status" aria-live="polite">
             <h1 className="font-heading text-xl text-text">Submitting your answers</h1>
-            <p className="max-w-xs text-sm text-text-2">
+            <p className="max-w-xs text-base text-text-2">
               This can take a moment on a slow connection. Do not close this window.
             </p>
           </div>
@@ -1858,75 +1874,64 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // finished exam, said as such, with the zero explained underneath.
     const endedEarly = state.finished.length < 4;
     const voidedCount = state.finished.filter((m) => m.endedBy === "violation").length;
+    const estimate = state.scoreEstimate;
+    const correct = state.finished.reduce((sum, m) => sum + m.rawScore, 0);
+    const asked = state.finished.reduce((sum, m) => sum + m.questionCount, 0);
     return (
       <Shell>
-        <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-10">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* "You finished" is a claim, and for 36 of 71 finished attempts on the
-              live database it was false: the three-strike rule had ended them
-              in Module 1, 2 or 3. An attempt that stopped early says so. */}
-          {endedEarly ? (
-            <>
-              <h1 className="font-heading text-2xl text-text">Attempt ended early</h1>
-              <p className="mt-1 text-center text-sm text-text-2">
-                {state.mockTitle} stopped before the end. Your answers were saved.
-              </p>
-            </>
-          ) : (
-            <>
-              <h1 className="font-heading text-2xl text-text">Exam complete</h1>
-              <p className="mt-1 text-center text-sm text-text-2">
-                You finished {state.mockTitle}.
-                {state.status === "expired" && " Time ran out on the final module."}
-              </p>
-            </>
-          )}
+              live database it was false. The marker stands at the score: 400 is
+              the edge of the forest, 1600 the summit. */}
+          <ResultHeader
+            title={endedEarly ? "Attempt ended early" : "Exam complete"}
+            line={
+              endedEarly
+                ? `${state.mockTitle} stopped before the end. Your answers were saved.`
+                : `You finished ${state.mockTitle}.${state.status === "expired" ? " Time ran out on the final module." : ""}`
+            }
+            value={estimate ? String(estimate.totalMid) : `${correct} of ${asked}`}
+            note={
+              estimate ? `Estimated score, between ${estimate.totalLow} and ${estimate.totalHigh}` : "questions correct"
+            }
+            climb={
+              estimate
+                ? { height: (estimate.totalMid - 400) / 1200, flag: "1600" }
+                : { height: state.finished.length / 4, flag: "Finish" }
+            }
+          >
+            {estimate && <TierChip score={estimate.totalMid} scale="total" className="mt-3" />}
+          </ResultHeader>
           {/* Reaching these results must not quietly drop the fact of the
               ejection - that would be the opposite mistake. Said once, plainly,
               above the per-module rows that each carry their own label. */}
-          {voidedCount > 0 &&
-            (endedEarly ? (
-              <p className="mt-3 max-w-sm text-center text-sm text-red">
-                This attempt ended early on academic integrity. The module it ended
-                on scores zero; the modules you finished are scored as normal.
+          {voidedCount > 0 && (
+            <div className="mx-auto w-full max-w-5xl px-5 pt-6 sm:px-8">
+              <p className="rounded-control bg-red/12 px-4 py-3 text-base text-text">
+                {endedEarly
+                  ? "This attempt ended early on academic integrity. The module it ended on scores zero; the modules you finished are scored as normal."
+                  : `${voidedCount === 1 ? "One module was" : `${voidedCount} modules were`} ended by focus mode and ${voidedCount === 1 ? "scores" : "score"} zero. Every other module is scored as normal.`}
               </p>
-            ) : (
-              <p className="mt-3 max-w-sm text-center text-sm text-red">
-                {voidedCount === 1 ? "One module was" : `${voidedCount} modules were`} ended by focus
-                mode and {voidedCount === 1 ? "scores" : "score"} zero. Every other module is scored as
-                normal.
-              </p>
-            ))}
-
-          <div className="mt-6">
-            <ExamResults finished={state.finished} estimate={state.scoreEstimate} />
-          </div>
-
-          {/* THE BUTTON THE OWNER ASKED FOR: "once mock ends, there should
-              explicitly be a button ... to be able to view their mistakes".
-              This spot used to say "Per-question review for mocks is not here
-              yet". The review is its own route, in the normal app shell rather
-              than this locked exam one, so the sidebar and back button behave
-              as everywhere else - and it is the same page Performance links
-              to, so a student can come back to it any time. */}
-          <div className="mt-8 flex w-full max-w-md flex-col items-stretch gap-3">
-            <Link
-              href={`/app/mocks/${state.sessionId}/review`}
-              className="flex min-h-12 items-center justify-center rounded-[2px] bg-blue-button px-6 text-base font-medium text-on-accent"
-            >
-              Review your answers
-            </Link>
-            <p className="text-center text-xs text-text-3">
-              Every question, your answer, the correct answer and College Board&apos;s explanation. Saved in
-              Performance, so you can come back to it.
-            </p>
-            <Link
-              href="/app/mocks"
-              className="mt-1 flex min-h-11 items-center justify-center rounded-[2px] border border-input-border px-6 text-sm font-medium text-text hover:border-text-3"
-            >
-              Back to mocks
-            </Link>
-          </div>
+            </div>
+          )}
+          <ExamResults sessionId={state.sessionId} finished={state.finished} estimate={estimate} />
         </div>
+
+        {/* THE BUTTON THE OWNER ASKED FOR: "once mock ends, there should
+            explicitly be a button ... to be able to view their mistakes". The
+            review is its own route in the normal app, not in this locked exam
+            screen, and the same page Performance links to. */}
+        <BottomBar className="sm:max-w-md">
+          <Link
+            href="/app/mocks"
+            className="flex min-h-12 shrink-0 items-center rounded-control px-3 text-base text-text-2 hover:text-text"
+          >
+            Back to mocks
+          </Link>
+          <Link href={`/app/mocks/${state.sessionId}/review`} className={`${MAIN_BUTTON} flex-1 px-4`}>
+            Review your answers
+          </Link>
+        </BottomBar>
       </Shell>
     );
   }
@@ -1943,22 +1948,19 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <p className="font-heading text-2xl text-text">This mock is being updated</p>
-          <p className="mt-1 max-w-sm text-sm text-text-2">
+          <h1 className="font-heading text-2xl text-text">This mock is being updated</h1>
+          <p className="mt-1 max-w-sm text-base text-text-2">
             {state.mockTitle} was taken down for changes while you were between modules, so the
             next module can&apos;t start yet.
           </p>
           {/* The reassurance is the point. A student who has just sat a
               70-minute module needs to know instantly that it still counts -
               nothing here is lost, and the attempt resumes on republish. */}
-          <p className="mt-1 max-w-sm text-sm text-text-3">
+          <p className="mt-1 max-w-sm text-base text-text-3">
             Nothing is lost. Every module you have already finished is saved and scored, and this
             attempt carries on from here as soon as the mock is back.
           </p>
-          <Link
-            href="/app/mocks"
-            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent"
-          >
+          <Link href="/app/mocks" className={`mt-4 ${MAIN_BUTTON} px-6`}>
             Back to mocks
           </Link>
         </div>
@@ -1971,42 +1973,65 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     const minutes = Math.round(activeModule.timeLimitSec / 60);
     return (
       <Shell>
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          {/* THE EXPLANATION THAT SURVIVES A RELOAD. The "module ended" notice
-              lives in this tab's memory; this line is derived from what the
-              server holds, so a student who reloads - or comes back tomorrow -
-              after a voided module still learns why the last one scores 0
-              before they start the next. */}
-          {state.finished.at(-1)?.endedBy === "violation" && (
-            <p className="mb-2 max-w-sm rounded-[2px] border border-red/40 bg-red/10 px-3 py-2 text-sm text-text">
-              Your last module was ended by focus mode and scores zero. This one starts fresh, with no
-              interruptions counted.
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {/* Four modules, one climb: the marker stands where the finished ones
+              have brought the student. A short phone gets the words alone. */}
+          <header className="relative isolate overflow-hidden bg-sky px-5 pt-8 pb-[18.5rem] text-center text-sky-ink [@media(max-height:46rem)]:pb-6">
+            <Mountain
+              climb={{ height: (activeModule.seq - 1) / 4, flag: "Finish" }}
+              className="[@media(max-height:46rem)]:hidden"
+            />
+            <p className="text-base font-medium text-sky-ink-2">Module {activeModule.seq} of 4</p>
+            <h1 className="mt-1 font-heading text-2xl font-semibold">{label}</h1>
+            <p className="mt-1 text-base">
+              {activeModule.questionCount} questions · {minutes} minutes
             </p>
-          )}
-          <p className="text-xs tracking-wide text-text-3 uppercase">
-            Module {activeModule.seq} of 4
-          </p>
-          <p className="font-heading text-2xl text-text">{label}</p>
-          <p className="font-heading text-lg text-text-2">Module {activeModule.moduleNo}</p>
-          <p className="mt-1 text-sm text-text-2">
-            {activeModule.questionCount} questions · {minutes} minutes
-          </p>
-          <p className="mt-3 max-w-sm text-sm text-text-3">
-            The clock starts when you press Start and does not pause. Take your break before you
-            press it.
-          </p>
-          {/* Says the grace out loud on purpose. A student who does not know
-              a quick interruption is forgiven will sit through a ringing
-              phone rather than risk the module - and a rule nobody is told
-              about cannot deter anything, which is the only thing this rule
-              is for. */}
-          <p className="max-w-sm text-sm text-text-3">
-            Focus mode is mandatory for this module. Leaving the exam window - another tab,
-            another app, or exiting fullscreen - counts as an interruption, and three of them end
-            this module at a score of zero; the rest of the exam carries on. A quick interruption is
-            fine: if you are back within a few seconds, nothing is counted.
-          </p>
+          </header>
+
+          <div className="mx-auto flex max-w-md flex-col gap-3 px-5 py-6">
+            {/* THE EXPLANATION THAT SURVIVES A RELOAD. The "module ended" notice
+                lives in this tab's memory; this line is derived from what the
+                server holds, so a student who reloads - or comes back tomorrow -
+                after a voided module still learns why the last one scores 0
+                before they start the next. */}
+            {state.finished.at(-1)?.endedBy === "violation" && (
+              <p className="rounded-control bg-red/12 px-4 py-3 text-base text-text">
+                Your last module was ended by focus mode and scores zero. This one starts fresh, with no
+                interruptions counted.
+              </p>
+            )}
+            <p className="text-base text-text-2">
+              The clock starts when you press Start and does not pause. Take your break before you
+              press it.
+            </p>
+            {/* Says the grace out loud on purpose. A student who does not know
+                a quick interruption is forgiven will sit through a ringing
+                phone rather than risk the module - and a rule nobody is told
+                about cannot deter anything, which is the only thing this rule
+                is for. */}
+            <p className="text-base text-text-2">
+              Focus mode is mandatory for this module. Leaving the exam window - another tab,
+              another app, or exiting fullscreen - counts as an interruption, and three of them end
+              this module at a score of zero; the rest of the exam carries on. A quick interruption is
+              fine: if you are back within a few seconds, nothing is counted.
+            </p>
+            {startError && (
+              <p role="alert" className="rounded-control bg-red/12 px-4 py-3 text-base text-red">
+                {startError}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <BottomBar className="sm:max-w-md">
+          <Link
+            href="/app/mocks"
+            className="flex min-h-12 shrink-0 items-center rounded-control px-3 text-base text-text-2 hover:text-text"
+          >
+            Leave for now
+          </Link>
           <button
+            type="button"
             onClick={async () => {
               if (busy) return;
               setBusy(true);
@@ -2043,19 +2068,11 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               }
             }}
             disabled={busy}
-            className="mt-4 flex min-h-11 items-center rounded-[2px] bg-blue-button px-8 text-sm font-medium text-on-accent disabled:opacity-50"
+            className={`${MAIN_BUTTON} flex-1 px-4`}
           >
             {busy ? "Starting…" : "Start module"}
           </button>
-          {startError && (
-            <p role="alert" className="mt-3 max-w-sm rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red">
-              {startError}
-            </p>
-          )}
-          <Link href="/app/mocks" className="mt-1 flex min-h-11 items-center text-sm text-text-3">
-            Leave for now
-          </Link>
-        </div>
+        </BottomBar>
       </Shell>
     );
   }
@@ -2075,6 +2092,8 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const section = SECTION_LABEL[activeModule.section];
   const mathTools = activeModule.section === "math";
   const isLast = index === questions.length - 1;
+  const placesWhere = (test: (answer: AnswerState | undefined) => boolean) =>
+    new Set(questions.flatMap((q, i) => (test(answers.get(q.id)) ? [i] : [])));
 
   return (
     // Bounded to the app shell (fixed inset-0) in every phase - unlike
@@ -2092,6 +2111,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       // a keyboard user could reach, so it gives up nothing; the same call
       // QuestionScreen's surface makes.
       tabIndex={-1}
+      data-paper="page"
       className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas outline-none"
     >
       {/* The mock had NO heading at all, the same gap QuestionScreen closed
@@ -2104,106 +2124,85 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       <h1 className="sr-only">
         {view === "review" ? "Check your work" : <>Question {index + 1} of {questions.length}</>}
       </h1>
-      {/* top bar: which module, how long is left, and the Math tools.
-
-          ON A PHONE THE LABEL GIVES WAY - NEVER THE TOOLS, NEVER THE CLOCK.
-          Both side groups are flex-1 from a zero basis, so each is offered
-          half of what the clock leaves. On Math the right group is
-          Calculator, Reference and the battery-over-More column: three 44px
-          boxes and two 4px gaps, ~144px once the battery's "100%" widens
-          More's column. Half of what the padding, the gaps and an ~78px
-          clock leave is 136px at 375, 129px at 360 and 109px at 320 - all
-          short. That group used to be min-w-0, so it was squeezed below its
-          own buttons and justify-end spilled them LEFT, over the countdown:
-          ~11px at 360, where the Calculator's border ran through the clock's
-          last digit and took taps meant for it, and ~3px of hit area at 375.
-          It is min-w-fit now - never narrower than its tools - and this left
-          group, min-w-0, absorbs the shortfall (114px at 360, 74px at 320):
-          both label lines truncate rather than slide under the clock. The
-          clock sits a little left of centre on a phone and keeps its 4px gap
-          from the tools at every width down to 320. Do not put min-w-0 back
-          on the right group. */}
-      <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-divider px-2 sm:gap-2 sm:px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
-          <MountainIcon className="h-5 w-5 shrink-0 text-yellow" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="truncate text-sm text-text">
+      {/* THE STRIP: which module, how long is left, and the Math tools. The same
+          one practice stands on. On a phone the two lines of the label give way,
+          never the tools and never the clock - see QuestionBar for why. */}
+      <QuestionBar
+        start={
+          <div className="min-w-0 pl-2 max-[359px]:pl-1 sm:pl-0">
+            <p className="truncate text-base text-text">
               <span className="sm:hidden">{section.short}</span>
               <span className="hidden sm:inline">{section.full}</span>
-              {" · Module "}
-              {activeModule.moduleNo}
             </p>
-            <p className="truncate text-xs text-text-3">Module {activeModule.seq} of 4</p>
+            <p className="truncate text-note text-text-2">Module {activeModule.seq} of 4</p>
           </div>
-        </div>
-
-        {/* ALWAYS MOUNTED, even when the student has hidden the timer.
-            This used to be a ternary that swapped Countdown out for a "Show
-            timer" button - and Countdown owns the only client-side expiry
-            watch, so hiding the timer unmounted the one thing that submits a
-            module when the clock reaches zero. A student who found the
-            countdown stressful and turned it off - exactly the student least
-            likely to be watching the time - could sit past the end of their
-            module with the screen still accepting answers.
-            The server is the backstop and does close the module, but only on
-            the next read: reconcile() runs inside the 60-second poll, so the
-            screen could stay wrong for up to a minute. The clock should not
-            depend on whether it is being looked at.
-            Remounted whenever the server hands back a new expiry, which is how
-            the countdown re-anchors after a refresh, a resync or a new module. */}
-        <Countdown
-          key={state.expiresAtMs ?? "none"}
-          remainingAtLoadMs={remainingAtLoadMs}
-          visible={timerVisible}
-          onHide={() => setTimerVisible(false)}
-          onShow={() => setTimerVisible(true)}
-          onExpire={finishModule}
-        />
-
-        <div className="flex min-w-fit flex-1 items-center justify-end gap-1 sm:gap-2">
-          {mathTools && (
-            <>
-              <ToolButton
-                active={calculatorOpen}
-                onClick={() => {
-                  setCalculatorOpen((v) => !v);
-                  // Unconditional, and safe to be: the only way to reach this
-                  // button with the calculator already mounted is to have
-                  // opened it, so setting it again is a no-op React drops.
-                  setCalculatorMounted(true);
-                }}
-                // A finger on the button is a student who wants the
-                // calculator: start fetching and running the script in the
-                // 100-300ms before the click lands, connection gate or not.
-                // Practice's top bar does the same (see prefetchDesmosNow).
-                onIntent={prefetchDesmosNow}
-                label="Calculator"
-                icon={<CalculatorIcon className="h-5 w-5" />}
+        }
+        clock={
+          // ALWAYS MOUNTED, even when the student has hidden the timer. Countdown
+          // owns the only watch in the browser for the end of the module, so
+          // swapping it for the button that shows the time meant that hiding the
+          // clock stopped the module from being handed in at zero. A student who
+          // finds the countdown stressful is the one least likely to be watching it.
+          //
+          // The server closes the module either way, but the screen would only
+          // hear of it at the next 60-second check.
+          //
+          // Remounted whenever the server hands back a new expiry, which is how
+          // the countdown re-anchors after a refresh, a resync or a new module.
+          <Countdown
+            key={state.expiresAtMs ?? "none"}
+            remainingAtLoadMs={remainingAtLoadMs}
+            visible={timerVisible}
+            onHide={() => setTimerVisible(false)}
+            onShow={() => setTimerVisible(true)}
+            onExpire={finishModule}
+          />
+        }
+        end={
+          <>
+            {mathTools && (
+              <>
+                <BarButton
+                  active={calculatorOpen}
+                  onClick={() => {
+                    setCalculatorOpen((v) => !v);
+                    // Unconditional, and safe to be: the only way to reach this
+                    // handler while the calculator is unmounted is to be opening it.
+                    setCalculatorMounted(true);
+                  }}
+                  // A finger on the button is a student who wants the
+                  // calculator, so this skips the slow-connection check the
+                  // idle warm-up makes.
+                  onIntent={prefetchDesmosNow}
+                  label="Calculator"
+                  icon={<CalculatorIcon className="h-5 w-5" />}
+                />
+                <BarButton
+                  active={referenceOpen}
+                  onClick={() => setReferenceOpen((v) => !v)}
+                  label="Reference"
+                  icon={<ReferenceIcon className="h-5 w-5" />}
+                />
+              </>
+            )}
+            <div className="flex shrink-0 flex-col items-center">
+              {/* Always, where practice shows it only in focus mode: this screen
+                  is only ever reached while a module is running, and focus mode
+                  has no off in here. */}
+              <BatteryIndicator />
+              <MoreMenu
+                hideFocusModeToggle
+                onBugReport={() => setBugOpen(true)}
+                onContinueLater={() => openLeavePrompt("later")}
+                onCloseMock={() => openLeavePrompt("close")}
               />
-              <ToolButton
-                active={referenceOpen}
-                onClick={() => setReferenceOpen((v) => !v)}
-                label="Reference"
-                icon={<ReferenceIcon className="h-5 w-5" />}
-              />
-            </>
-          )}
-
-          <div className="flex shrink-0 flex-col items-center gap-0.5">
-            {/* Unconditional, not gated on a focus.active flag the way
-                practice's is - this branch is only ever reached while the
-                module is live (see the "complete"/"awaiting_start" returns
-                above), and focus mode has no "off" state here to key off. */}
-            <BatteryIndicator />
-            <MoreMenu
-              hideFocusModeToggle
-              onBugReport={() => setBugOpen(true)}
-              onContinueLater={() => openLeavePrompt("later")}
-              onCloseMock={() => openLeavePrompt("close")}
-            />
-          </div>
-        </div>
-      </div>
+            </div>
+          </>
+        }
+      >
+        {/* Checking the work stands at the flag. */}
+        <RidgeLine done={view === "review" ? questions.length : index} total={questions.length} />
+      </QuestionBar>
 
       {/* OUT OF THE COLUMN'S FLOW, on purpose, and this is the fix for "when I
           actually choose the option, the whole website is gonna tremble go up
@@ -2220,8 +2219,8 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           A zero-height slot with the bar drawn absolutely inside it puts the
           message exactly where it has always been and takes its effect on
           everything below it to nothing. h-0 is the whole point - do not give
-          this wrapper a height. z-20 clears the dash strip it now floats over
-          and stays under every z-50 dialog on this screen.
+          this wrapper a height. z-20 puts it over the question and under every
+          dialog on this screen.
           The highlight notice shares the slot, stacked under the save bar in
           one absolutely positioned column so the two can never cover each
           other - they tend to arrive together, because the dropped
@@ -2241,9 +2240,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           {shownSaveNotice && (
             <div
               role="alert"
-              className="flex items-center gap-2 border-b border-red/40 bg-surface py-0.5 pl-4 pr-1"
+              className="flex items-center gap-2 border-b border-divider bg-surface py-0.5 pl-4 pr-1"
             >
-              <p className="min-w-0 flex-1 text-xs text-red">{shownSaveNotice}</p>
+              <p className="min-w-0 flex-1 text-sm text-red">{shownSaveNotice}</p>
               {/* Named for what it closes, like this screen's other close
                   buttons ("Close the question navigator", the calculator's
                   and reference sheet's panels): a bare "Close" in a screen
@@ -2253,7 +2252,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                 type="button"
                 onClick={() => setSaveNotice(null)}
                 aria-label="Close the highlight notice"
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] px-3 text-xs font-medium text-text-2 hover:text-text"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control px-3 text-sm font-medium text-text-2 hover:text-text"
               >
                 Close
               </button>
@@ -2262,154 +2261,159 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         </div>
       </div>
 
+      {/* THE PAGE. The calculator and the reference sheet live inside it, so
+          neither can cover the clock or the buttons. question-page is what the
+          watermark stands on. */}
+      <div ref={pageRef} className="question-page relative flex min-h-0 flex-1">
+        <div
+          className={`flex min-h-0 min-w-0 flex-1 flex-col ${
+            mathTools && calculatorOpen && calculatorDocked ? CALCULATOR_ROOM : ""
+          }`}
+        >
+          {view === "review" ? (
+            <CheckYourWork
+              questions={questions}
+              answers={answers}
+              answeredCount={answeredCount}
+              onGoTo={goTo}
+            />
+          ) : (
+            // The shared renderer. revealAnswer is null: in an exam the browser
+            // is never told which choice is correct. renderHtml and notesPanel
+            // add highlighting and notes on top without touching that.
+            <QuestionBody
+              question={current}
+              selectedChoice={current.questionType === "mcq" ? (answered?.choice ?? null) : null}
+              sprValue={current.questionType === "spr" ? (answered?.choice ?? "") : ""}
+              eliminated={eliminated.get(current.id) ?? new Set()}
+              revealAnswer={null}
+              onPick={pick}
+              onSprChange={pickGridIn}
+              onToggleEliminate={toggleEliminate}
+              eliminateVisible={eliminateVisible}
+              headerBar={
+                <QuestionHeaderBar
+                  questionNumber={index + 1}
+                  marked={answered?.marked ?? false}
+                  onToggleMark={toggleMark}
+                  eliminateVisible={eliminateVisible}
+                  onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+                  onReport={() => setBugOpen(true)}
+                />
+              }
+              splitResizable
+              renderHtml={({ html, block, className }) => (
+                <AnnotatableHtml
+                  // New question, new offset space - remount rather than repaint.
+                  key={`${current.id}-${block}`}
+                  html={html}
+                  className={className}
+                  annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+                  onSave={(request, openNote) => handleSaveHighlight(block, request, openNote)}
+                  onRestyle={(id, colour, underline) => handleRestyleAnnotation(id, colour, underline)}
+                  onRemove={(id) => handleRemoveAnnotation(id)}
+                  onOpenNote={(id) => focusNote(id)}
+                />
+              )}
+              notesPanel={
+                <NotesPanel
+                  annotations={annotations}
+                  focusId={noteFocus?.id ?? null}
+                  focusKey={noteFocus?.nonce ?? 0}
+                  onChangeNote={(id, note) => handleSaveNote(id, note)}
+                  onRemoveNote={(id) => {
+                    handleSaveNote(id, "");
+                    setNoteFocus((prev) => (prev?.id === id ? null : prev));
+                  }}
+                  renamedIds={renamedAnnotationIds}
+                />
+              }
+            />
+          )}
+        </div>
+        {/* Rendered inside the surface, never through a portal to <body>: in
+            focus mode the surface is the fullscreen element, and anything
+            outside it would simply not be painted. */}
+        {/* Closed is hidden, not removed, and `invisible` rather than `hidden`.
+            Under display:none the panel's box collapses to 0x0, Desmos tears
+            its drawing down, and reopening shows an EMPTY calculator until it
+            is rebuilt. Under visibility:hidden the box keeps its size and the
+            graph is there the instant it is shown, while a closed calculator
+            still cannot be seen, tapped or focused. `contents` keeps the
+            wrapper from being a box of its own in the row above. */}
+        {mathTools && calculatorMounted && (
+          <div className={calculatorOpen ? "contents" : "contents invisible"}>
+            <DesmosCalculator
+              onClose={() => setCalculatorOpen(false)}
+              boundsRef={pageRef}
+              docked={calculatorDocked}
+              onDockedChange={setCalculatorDocked}
+            />
+          </div>
+        )}
+        {mathTools && referenceOpen && (
+          <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={pageRef} />
+        )}
+      </div>
+
       {view === "review" ? (
-        <ReviewScreen
-          questions={questions}
-          answers={answers}
-          answeredCount={answeredCount}
-          busy={busy}
-          submitError={submitError}
-          onGoTo={goTo}
-          onBack={() => setView("question")}
-          onSubmit={finishModule}
-        />
+        <BottomBar
+          notice={
+            submitError && (
+              <p role="alert" className="mx-auto max-w-[47rem] px-4 pt-3 text-base text-red">
+                Couldn&apos;t submit - check your connection and press Submit module again. Your answers are
+                already saved.
+              </p>
+            )
+          }
+        >
+          <button
+            type="button"
+            onClick={() => setView("question")}
+            className={`${BACK_BUTTON} px-4`}
+          >
+            Back to questions
+          </button>
+          <button type="button" onClick={finishModule} disabled={busy} className={`${MAIN_BUTTON} px-6`}>
+            {busy ? "Submitting…" : "Submit module"}
+          </button>
+        </BottomBar>
       ) : (
-        <>
-          {/* Round 2: Bluebook's own segmented dash strip, not a plain fill
-              bar - see ExamProgressDashes' header comment. */}
-          <ExamProgressDashes total={questions.length} />
-
-          {/* The shared renderer. revealAnswer is null and onCheck is never
-              passed: in an exam the browser is never told which choice is
-              correct. renderHtml/notesPanel add highlighting and notes on top
-              of that without touching either guarantee. */}
-          <QuestionBody
-            question={current}
-            selectedChoice={current.questionType === "mcq" ? (answered?.choice ?? null) : null}
-            sprValue={current.questionType === "spr" ? (answered?.choice ?? "") : ""}
-            eliminated={eliminated.get(current.id) ?? new Set()}
-            revealAnswer={null}
-            onPick={pick}
-            onSprChange={pickGridIn}
-            onToggleEliminate={toggleEliminate}
-            eliminateVisible={eliminateVisible}
-            headerBar={
-              <QuestionHeaderBar
-                questionNumber={index + 1}
-                marked={answered?.marked ?? false}
-                onToggleMark={toggleMark}
-                eliminateVisible={eliminateVisible}
-                onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
-                onReport={() => setBugOpen(true)}
-              />
-            }
-            actionBar={
-              <ExamActionBar
-                onPrevious={() => goTo(index - 1)}
-                previousDisabled={index === 0}
-                onNext={() => (isLast ? setView("review") : goTo(index + 1))}
-                nextLabel={isLast ? "Review" : "Next"}
-                positionLabel={
-                  <>
-                    {index + 1} <span className="text-text-3">of</span> {questions.length}
-                  </>
-                }
-                // A TOGGLE, not an opener. ExamActionBar puts
-                // aria-haspopup="dialog" and aria-expanded on this button, and
-                // aria-expanded is a promise that the same press closes what
-                // it opened. setNavOpen(true) meant pressing it a second time
-                // did nothing at all while the button still announced itself
-                // as expanded - so the one control that says "I close this"
-                // was the one control that could not. (QuestionScreen's copy
-                // of this bar has always toggled; the mock's did not.)
-                onOpenNavigator={() => setNavOpen((open) => !open)}
-                navigatorOpen={navOpen}
-                // explanationOpen is typed as required on ExamActionBar even
-                // though it only does anything inside the onToggleExplanation
-                // block below it - and onToggleExplanation is never passed
-                // here, so this value is never read. false, not undefined,
-                // because the prop itself is required.
-                explanationOpen={false}
-              />
-            }
-            splitResizable
-            renderHtml={({ html, block, className }) => (
-              <AnnotatableHtml
-                // New question, new offset space - remount rather than repaint.
-                key={`${current.id}-${block}`}
-                html={html}
-                className={className}
-                annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
-                onSave={(request, openNote) => handleSaveHighlight(block, request, openNote)}
-                onRestyle={(id, colour, underline) => handleRestyleAnnotation(id, colour, underline)}
-                onRemove={(id) => handleRemoveAnnotation(id)}
-                onOpenNote={(id) => focusNote(id)}
-              />
-            )}
-            notesPanel={
-              <NotesPanel
-                annotations={annotations}
-                focusId={noteFocus?.id ?? null}
-                focusKey={noteFocus?.nonce ?? 0}
-                onChangeNote={(id, note) => handleSaveNote(id, note)}
-                onRemoveNote={(id) => {
-                  handleSaveNote(id, "");
-                  setNoteFocus((prev) => (prev?.id === id ? null : prev));
-                }}
-                renamedIds={renamedAnnotationIds}
-              />
-            }
-          />
-
-          {/* Round 2: the matching dash strip along the very bottom of the
-              exam screen - the same component as the top one. */}
-          <ExamProgressDashes total={questions.length} />
-        </>
+        <ExamActionBar
+          onPrevious={() => goTo(index - 1)}
+          previousDisabled={index === 0}
+          onNext={() => (isLast ? setView("review") : goTo(index + 1))}
+          nextLabel={isLast ? "Review" : "Next"}
+          positionLabel={`${index + 1} of ${questions.length}`}
+          // A TOGGLE, not an opener: aria-expanded on this button is a promise
+          // that the same press closes what it opened.
+          onOpenNavigator={() => setNavOpen((open) => !open)}
+          navigatorOpen={navOpen}
+        />
       )}
 
       {navOpen && (
-        <Navigator
-          questions={questions}
-          answers={answers}
-          activeIndex={index}
-          onGoTo={goTo}
+        <QuestionNavigator
+          total={questions.length}
+          currentIndex={index}
+          answeredIndexes={placesWhere((answer) => Boolean(answer?.choice))}
+          markedIndexes={placesWhere((answer) => answer?.marked === true)}
+          // Picking a question closes this and changes the index in one step,
+          // and the effect above then moves the focus to the new question.
+          onPick={goTo}
           onClose={() => setNavOpen(false)}
-          onReview={() => {
-            setNavOpen(false);
-            setView("review");
-          }}
-        />
-      )}
-
-      {/* Rendered inside the surface, never through a portal to <body>: in
-          focus mode the surface is the fullscreen element, and anything
-          outside it would simply not be painted. */}
-      {/* Hidden, not removed - the same trick FloatingPanel uses for collapse,
-          applied to close.
-          `contents` on the wrapper so it generates no box of its own:
-          DesmosCalculator's panel is absolutely positioned against this
-          container, and a wrapper with a box would become a stray zero-height
-          flex item in the column above it.
-          `invisible` (visibility:hidden), NOT `hidden` (display:none), and
-          that difference was measured rather than guessed. Under display:none
-          the panel's box collapses to 0x0, Desmos's own resize detector
-          notices and tears its drawing canvas down to 0 within about a second,
-          and reopening then shows an EMPTY calculator until Desmos rebuilds
-          the canvas - the graph is still in there, but the student is looking
-          at a blank one. Under visibility:hidden the box keeps its size, the
-          canvas measured a steady 429px across five seconds closed, and it
-          repaints the existing graph the instant it is shown. visibility:hidden
-          is still not painted, not hit-tested (elementFromPoint over the closed
-          panel returns the surface behind it) and not focusable (a button
-          inside it refuses focus), so a closed calculator is as inert as a
-          removed one. */}
-      {mathTools && calculatorMounted && (
-        <div className={calculatorOpen ? "contents" : "contents invisible"}>
-          <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
-        </div>
-      )}
-      {mathTools && referenceOpen && (
-        <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setNavOpen(false);
+              setView("review");
+            }}
+            className="mt-4 min-h-12 w-full rounded-control border border-input-border text-base text-text hover:bg-lift"
+          >
+            Review and submit
+          </button>
+        </QuestionNavigator>
       )}
 
       {/* No file picker while a module is live - see allowAttachment. Between
@@ -2503,7 +2507,8 @@ function LeaveExamDialog({
     <div
       ref={ref}
       {...dialogProps}
-      className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
+      data-theme="dark"
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center text-text"
     >
       {/* The button's own label changes too, but a disabled button loses
           focus and a screen reader would hear nothing; this says it. */}
@@ -2513,24 +2518,23 @@ function LeaveExamDialog({
       <p id="leave-exam-heading" className="font-heading text-xl text-text">
         {later ? "Continue later?" : "Close the mock?"}
       </p>
-      <p id="leave-exam-detail" className="max-w-sm text-sm text-text-2">
+      <p id="leave-exam-detail" className="max-w-sm text-base text-text-2">
         Every answer you have given is already saved, and this attempt stays open - it will say
         Resume on the mock list and reopen on your first unanswered question.
       </p>
-      <p id="leave-exam-warning" className="max-w-sm text-sm text-red">
+      <p id="leave-exam-warning" className="max-w-sm text-base text-red">
         This module&apos;s clock keeps running while you are away. It does not pause. If it runs out
         before you come back, the module is closed and scored as it stands.
       </p>
-      {/* Stacked, not side by side: at 375px two 44px buttons in a row leave
-          no room for labels this long. Staying is the outlined one - the
-          student is one tap from losing exam time, so the button that costs
-          them nothing should not be the loud one. */}
+      {/* Stacked, not side by side: at 375px two buttons in a row leave no room
+          for labels this long. Staying is the yellow one, because the other
+          costs exam time. */}
       <div className="mt-2 flex w-full max-w-xs flex-col gap-2">
         <button
           type="button"
           onClick={onConfirm}
           disabled={leaving}
-          className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-70"
+          className="flex min-h-12 items-center justify-center rounded-control border border-input-border px-6 text-base text-text hover:bg-surface disabled:opacity-60"
         >
           {leaving ? pendingLabel : later ? "Leave and continue later" : "Close the mock"}
         </button>
@@ -2542,7 +2546,7 @@ function LeaveExamDialog({
           // top-down as it looks, but a student who opened this by accident
           // and hits Enter stays in the exam instead of leaving it.
           data-dialog-autofocus
-          className="flex min-h-11 items-center justify-center rounded-[2px] border border-divider px-6 text-sm text-text-2 hover:text-text disabled:opacity-50"
+          className={`${MAIN_BUTTON} px-6`}
         >
           Stay in the exam
         </button>
@@ -2578,7 +2582,8 @@ function StrikeWarningOverlay({
     <div
       ref={ref}
       {...dialogProps}
-      className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
+      data-theme="dark"
+      className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-bar px-6 text-center text-text"
     >
       <p className="font-heading text-3xl text-red" aria-hidden="true">
         !!!
@@ -2586,53 +2591,18 @@ function StrikeWarningOverlay({
       <p id="strike-warning-heading" className="font-heading text-xl text-text">
         Please stay focused until your time ends.
       </p>
-      <p id="strike-warning-detail" className="max-w-sm text-sm text-text-2">
+      <p id="strike-warning-detail" className="max-w-sm text-base text-text-2">
         You left the exam. This is warning {strikeCount} of 2 - one more interruption ends this
         module immediately, and it will score zero.
       </p>
       <button
         type="button"
         onClick={onContinue}
-        className="mt-2 flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-8 text-sm font-medium text-on-accent"
+        className={`mt-2 ${MAIN_BUTTON} px-6`}
       >
         Continue
       </button>
     </div>
-  );
-}
-
-function ToolButton({
-  active,
-  onClick,
-  label,
-  icon,
-  onIntent,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  icon: React.ReactNode;
-  // Fired when a pointer arrives or the button takes focus, before any click.
-  // Optional, because only the calculator has anything expensive to start
-  // early - the same shape as practice's ExamTopBar ToolButton.
-  onIntent?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      onPointerEnter={onIntent}
-      onPointerDown={onIntent}
-      onFocus={onIntent}
-      aria-pressed={active}
-      aria-label={label}
-      title={label}
-      className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border ${
-        active ? "border-blue text-blue" : "border-divider text-text-2 hover:text-text"
-      }`}
-    >
-      {icon}
-    </button>
   );
 }
 
@@ -2653,7 +2623,7 @@ function ToolButton({
 // There is deliberately no pause control here, unlike practice's ExamTimer -
 // Hide/Show only. A real timed module's clock is never something the student
 // can stop; Bluebook itself offers the same trade (hide the number, not the
-// countdown).
+// countdown), and takes even that back for the last five minutes.
 function Countdown({
   remainingAtLoadMs,
   visible,
@@ -2662,9 +2632,10 @@ function Countdown({
   onExpire,
 }: {
   remainingAtLoadMs: number | null;
-  // Whether to DRAW the clock. Never whether to RUN it: the expiry watch below
-  // runs either way, which is the whole point of this prop existing rather
-  // than the caller swapping this component out for a button.
+  // Whether the student wants the clock DRAWN. Never whether to RUN it: the
+  // expiry watch below runs either way, which is the whole point of this prop
+  // existing rather than the caller swapping this component out for a button.
+  // In the last five minutes the clock is drawn whatever this says.
   visible: boolean;
   onHide: () => void;
   onShow: () => void;
@@ -2691,6 +2662,15 @@ function Countdown({
     setAnchorMs(remainingAtLoadMs);
     setElapsedMs(0);
   }
+  // THE LAST FIVE MINUTES, ONCE THEY HAVE STARTED, STAY STARTED. The server
+  // check runs once a minute from the start of the module, so it lands on this
+  // very mark, and its answer is as old as the connection is slow: 5:00 is
+  // often followed by 5:01. Read off the number alone, a hidden clock would
+  // come, go and come again, and the words below would be said twice. The next
+  // module mounts a new Countdown.
+  const [lastMinutes, setLastMinutes] = useState(
+    remainingAtLoadMs !== null && !clockMayBeHidden(remainingAtLoadMs / 1000)
+  );
   const firedRef = useRef(false);
   const onExpireRef = useRef(onExpire);
 
@@ -2708,6 +2688,7 @@ function Countdown({
     const timer = setInterval(() => {
       const elapsed = performance.now() - startedAt;
       setElapsedMs(elapsed);
+      if (!clockMayBeHidden((remainingAtLoadMs - elapsed) / 1000)) setLastMinutes(true);
       if (!firedRef.current && remainingAtLoadMs - elapsed <= 0) {
         firedRef.current = true;
         onExpireRef.current();
@@ -2717,38 +2698,33 @@ function Countdown({
   }, [remainingAtLoadMs]);
 
   if (remainingAtLoadMs === null) return null;
-  const remaining = Math.max(0, remainingAtLoadMs - elapsedMs);
-
-  // Hidden: draw the way back, but the interval above keeps running and will
-  // still fire onExpire at zero.
-  if (!visible) {
-    return (
-      <button
-        onClick={onShow}
-        className="min-h-11 shrink-0 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
-      >
-        Show timer
-      </button>
-    );
-  }
+  const time = formatClock(Math.max(0, remainingAtLoadMs - elapsedMs));
 
   return (
-    <button
-      onClick={onHide}
-      title="Hide the timer"
-      // NOT role="timer". This control HIDES the timer; announcing it as a
-      // timer told a screen-reader student the clock was a readout and gave no
-      // hint it could be pressed, so the one control that removes a stressful
-      // countdown was invisible to the students most likely to want it.
-      // ExamTimer.tsx keeps the timer role on the readout itself.
-      aria-label={`Hide the timer, ${formatClock(remaining)} remaining`}
-      className={`flex min-h-11 shrink-0 items-center gap-1.5 font-heading text-lg tabular-nums ${
-        remaining <= LOW_TIME_MS ? "text-red" : "text-text"
-      }`}
-    >
-      <TimerIcon className="h-4 w-4" />
-      {formatClock(remaining)}
-    </button>
+    <>
+      {/* Said once. The region is here, empty, from the start of the module:
+          one that arrives together with its words is mostly not read out. The
+          words are true until the end, so nobody finds an old number in it. */}
+      <p role="status" className="sr-only">
+        {lastMinutes ? "The last five minutes of this module have started." : ""}
+      </p>
+      {lastMinutes ? (
+        <LastMinutesClock time={time} label={`${time} remaining`} />
+      ) : visible ? (
+        <ClockButton
+          time={time}
+          note="Hide"
+          // The name says what a press does, and the time after it. The control
+          // was once announced as a timer, which gave no hint it could be pressed.
+          label={`Hide the timer, ${time} remaining`}
+          onClick={onHide}
+        />
+      ) : (
+        // Hidden: draw the way back, but the interval above keeps running and
+        // will still fire onExpire at zero.
+        <ShowClockButton onClick={onShow} />
+      )}
+    </>
   );
 }
 
@@ -2805,7 +2781,7 @@ function SaveIndicator({
 
   if (lastError === "module_closed") {
     return (
-      <div className="border-b border-red/40 bg-red/10 px-4 py-2 text-xs text-red" role="status">
+      <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-red" role="status">
         Time ran out before your last answer reached us, so it was not counted.
       </div>
     );
@@ -2814,7 +2790,7 @@ function SaveIndicator({
   // A save that is online and still inside its grace period is not news.
   if (online && !stuck) return null;
   return (
-    <div className="border-b border-divider bg-surface px-4 py-2 text-xs text-text-2" role="status">
+    <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-text-2" role="status">
       {online
         ? `Saving ${pendingCount} answer${pendingCount === 1 ? "" : "s"}…`
         : `Offline. ${pendingCount} answer${pendingCount === 1 ? "" : "s"} saved on this device and will be sent when you reconnect.`}
@@ -2822,241 +2798,55 @@ function SaveIndicator({
   );
 }
 
-// One box in the two question grids below - the navigator and the review
-// screen - so the two can never drift apart from each other again.
-//
-// What was wrong: marked-for-review was drawn by SWAPPING the box's colours,
-// so a question that was both answered and marked read as marked only. The
-// student lost the answered signal on exactly the questions they had flagged
-// to come back to, which is the worst possible place to lose it. All three
-// states were also carried by colour alone, which the house rules forbid.
-//
-// Now the box's shape says answered (solid border, filled) or not answered
-// (dashed, the way Bluebook draws it), and marked is a bookmark glyph in the
-// corner that sits on top of either. The practice run's QuestionNavigator
-// draws the same three states the same way.
-function boxClasses(answered: AnswerState | undefined, active: boolean): string {
-  // text-on-blue, not text-text: near-white on this lighter blue is 3.9:1,
-  // under the AA minimum. The dark canvas colour reaches 5.3:1.
-  if (active) return "border-blue bg-blue text-on-blue";
-  if (answered?.choice) return "border-blue/60 bg-blue/10 text-text";
-  return "border-dashed border-input-border text-text-3";
-}
-
-function NavBox({
-  index,
-  answered,
-  active,
-  onGoTo,
-}: {
-  index: number;
-  answered: AnswerState | undefined;
-  active: boolean;
-  onGoTo: (index: number) => void;
-}) {
-  // The state words go into the accessible name. Without them every box in
-  // this grid reads as a bare number, so the one thing the grid exists to show
-  // is invisible to a screen reader - the review screen's grid had no labels
-  // at all before this.
-  const parts = [`Question ${index + 1}`, answered?.choice ? "answered" : "not answered"];
-  if (answered?.marked) parts.push("marked for review");
-  return (
-    <button
-      onClick={() => onGoTo(index)}
-      aria-current={active ? "true" : undefined}
-      aria-label={parts.join(", ")}
-      className={`relative flex h-11 w-11 items-center justify-center rounded-[2px] border text-sm tabular-nums ${boxClasses(
-        answered,
-        active
-      )}`}
-    >
-      {index + 1}
-      {/* The same bookmark glyph the Mark for Review button draws, so it reads
-          as "the control you just pressed" rather than as a new symbol to
-          learn. Yellow everywhere except on the current question, whose solid
-          blue fill it cannot survive: computed from the tokens, yellow on blue
-          is 2.4:1 in dark and 1.06:1 in light - the light pair is effectively
-          invisible, and both are under the 3:1 minimum for a graphic that is
-          carrying meaning. text-on-blue is the colour that fill is already
-          contrast-checked against, in both themes. */}
-      {answered?.marked && (
-        <svg
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-          className={`absolute top-0.5 right-0.5 h-3 w-3 ${active ? "text-on-blue" : "text-yellow"}`}
-        >
-          <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" />
-        </svg>
-      )}
-    </button>
-  );
-}
-
-function Navigator({
-  questions,
-  answers,
-  activeIndex,
-  onGoTo,
-  onClose,
-  onReview,
-}: {
-  questions: { id: string }[];
-  answers: Map<string, AnswerState>;
-  activeIndex: number;
-  onGoTo: (index: number) => void;
-  onClose: () => void;
-  onReview: () => void;
-}) {
-  // The opener in ExamActionBar has always carried aria-haspopup="dialog", and
-  // this was a bare <div>: no role, no accessible name, no aria-modal, and no
-  // Escape. A screen reader was told a dialog would open and then given an
-  // unnamed group of 27 buttons with the exam still fully readable behind it,
-  // and a keyboard student had no way out except finding the ✕ by Tab. Every
-  // other overlay in this product goes through useDialog (four in the app
-  // shell, two on this very screen) - this one was the odd one out.
-  //
-  // Same hook, so it gets the same four behaviours the others have: the role
-  // and aria-modal, focus moved in on open and back to the opener on close,
-  // Tab cycling inside the panel instead of escaping to the exam behind it,
-  // and Escape closing it.
-  //
-  // Picking a question from here does not leave focus on the opener, which is
-  // right: goTo closes this and changes the index in one commit, and the
-  // screen's own question-change effect then moves focus to the exam surface
-  // so the new question is announced. This hook's restore runs first (a
-  // child's effect cleanup precedes the parent's effects), so the surface
-  // wins, which is the outcome that reads the student the question they asked
-  // for.
-  const { ref: dialogRef, dialogProps } = useDialog({
-    open: true,
-    onClose,
-    labelledBy: "mock-navigator-title",
-  });
-
-  return (
-    <div
-      ref={dialogRef}
-      {...dialogProps}
-      className="absolute inset-x-0 bottom-14 z-10 max-h-[60vh] overflow-y-auto border-t border-divider bg-surface p-4"
-    >
-      <div className="mb-3 flex items-center justify-between">
-        <p id="mock-navigator-title" className="text-sm text-text">
-          Go to question
-        </p>
-        {/* "Close" alone named nothing in a screen reader's list of controls -
-            this screen can have four ✕ buttons alive at once. */}
-        <button
-          onClick={onClose}
-          aria-label="Close the question navigator"
-          className="min-h-11 min-w-11 text-text-3"
-        >
-          ✕
-        </button>
-      </div>
-      <div className="grid grid-cols-6 gap-2 sm:grid-cols-9">
-        {questions.map((q, i) => (
-          <NavBox
-            key={q.id}
-            index={i}
-            answered={answers.get(q.id)}
-            active={i === activeIndex}
-            onGoTo={onGoTo}
-          />
-        ))}
-      </div>
-      {/* None of the three states is guessable until it is named once, and
-          this panel is where a student meets them first - the review screen
-          carries the same three phrases. */}
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
-        <span>Filled = answered</span>
-        <span>Dashed = not answered</span>
-        <span>Bookmark = marked for review</span>
-      </div>
-      <button
-        onClick={onReview}
-        className="mt-4 min-h-11 w-full rounded-[2px] border border-divider text-sm text-text-2"
-      >
-        Review and submit
-      </button>
-    </div>
-  );
-}
-
-function ReviewScreen({
+// The last look before a module is handed in: every question, in the tiles of
+// the question list. No tile is the current one, because this page is not on a
+// question. Its buttons are in the strip under it.
+function CheckYourWork({
   questions,
   answers,
   answeredCount,
-  busy,
-  submitError,
   onGoTo,
-  onBack,
-  onSubmit,
 }: {
   questions: { id: string }[];
   answers: Map<string, AnswerState>;
   answeredCount: number;
-  busy: boolean;
-  submitError: boolean;
   onGoTo: (index: number) => void;
-  onBack: () => void;
-  onSubmit: () => void;
 }) {
   const unanswered = questions.length - answeredCount;
   const markedCount = questions.filter((q) => answers.get(q.id)?.marked).length;
 
   return (
-    <>
-      <div className="flex-1 overflow-y-auto px-4 py-6">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="mx-auto max-w-[45rem] px-5 py-7">
         <p className="font-heading text-xl text-text">Check your work</p>
-        <p className="mt-1 text-sm text-text-2">
+        <p className="mt-1 text-base text-text-2">
           {answeredCount} of {questions.length} answered
           {unanswered > 0 && ` · ${unanswered} left blank`}
           {markedCount > 0 && ` · ${markedCount} marked for review`}
         </p>
 
-        <div className="mt-5 grid grid-cols-6 gap-2 sm:grid-cols-9">
-          {questions.map((q, i) => (
-            // No active box here: the review screen is not "on" a question.
-            <NavBox key={q.id} index={i} answered={answers.get(q.id)} active={false} onGoTo={onGoTo} />
-          ))}
+        <div className="mt-6 grid grid-cols-5 gap-2 min-[360px]:grid-cols-6 sm:grid-cols-9">
+          {questions.map((q, i) => {
+            const answer = answers.get(q.id);
+            return (
+              <QuestionTile
+                key={q.id}
+                number={i + 1}
+                answered={Boolean(answer?.choice)}
+                marked={answer?.marked}
+                onPick={() => onGoTo(i)}
+              />
+            );
+          })}
+        </div>
+        <div className="mt-6">
+          <TileKey />
         </div>
 
-        {/* "Yellow = marked for review" was the only description of that state
-            and it described a colour a colour-blind student cannot see. The
-            glyph is the thing to name. */}
-        <div className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
-          <span>Filled = answered</span>
-          <span>Dashed = not answered</span>
-          <span>Bookmark = marked for review</span>
-        </div>
-
-        <p className="mt-6 text-sm text-text-3">
+        <p className="mt-7 text-base text-text-2">
           Submitting ends this module. You cannot come back to it.
         </p>
       </div>
-
-      {submitError && (
-        <div className="border-t border-red/40 bg-red/10 px-4 py-2 text-xs text-red" role="alert">
-          Couldn&apos;t submit - check your connection and press Submit module again. Your answers are
-          already saved.
-        </div>
-      )}
-      <div className="flex min-h-14 items-center justify-between gap-2 border-t border-divider bg-canvas px-4">
-        <button
-          onClick={onBack}
-          className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2"
-        >
-          Back to questions
-        </button>
-        <button
-          onClick={onSubmit}
-          disabled={busy}
-          className="min-h-11 rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-50"
-        >
-          {busy ? "Submitting…" : "Submit module"}
-        </button>
-      </div>
-    </>
+    </div>
   );
 }

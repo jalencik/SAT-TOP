@@ -1,4 +1,6 @@
 import type { SVGProps } from "react";
+import { SampleChoice } from "@/components/landing/SampleChoice";
+import { Section, SectionTitle } from "@/components/landing/Section";
 
 // Hardcoded on purpose - not read from site_content. "I would like you to
 // remove features section altogether, admins should not touch features
@@ -9,8 +11,7 @@ import type { SVGProps } from "react";
 type FeatureStatus = "live" | "soon";
 type Feature = { id: string; title: string; body: string; status: FeatureStatus };
 
-const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
-  eyebrow: "Features",
+const FEATURES: { heading: string; items: Feature[] } = {
   heading: "Everything the exam asks of you, in one place.",
   items: [
     {
@@ -24,13 +25,13 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
       // ExplanationPanel.tsx, and QuestionScreen mounting it.
       id: "question-bank",
       title: "Every question, explained",
-      body: "Answer, and the official written explanation opens under the question. Every question in the bank has one.",
+      body: "Answer, then open the official written explanation. Every question in the bank has one.",
       status: "live",
     },
     {
       id: "mocks",
       title: "Real exam-style mocks",
-      body: "Practise in the same environment as the real exam, in a pixel-faithful test interface.",
+      body: "Full-length mocks under exam conditions: the same modules, the same timing and the same tools.",
       status: "live",
     },
     {
@@ -82,12 +83,11 @@ const FEATURES: { eyebrow: string; heading: string; items: Feature[] } = {
     {
       id: "calculator",
       title: "Built-in Desmos calculator",
-      // "every math question" was not true. DesmosCalculator is mounted in
-      // QuestionScreen (practice) and ExamScreen (mocks) and nowhere else -
-      // Past Papers, which is the most math-heavy surface in the product, has
-      // no calculator at all. Naming the two surfaces that do have it is both
-      // honest and more useful than a superlative.
-      body: "The exact graphing calculator from test day, built into practice and mock exam questions.",
+      // All three places where math is solved have it: QuestionScreen,
+      // ExamScreen and PastPaperRunner. Past papers went without one for a
+      // while and this sentence had to say so; truth.test.ts checks each place
+      // it names.
+      body: "The graphing calculator from test day, built into every math question: practice, past papers and mocks.",
       status: "live",
     },
     {
@@ -170,16 +170,6 @@ function MockIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-function PlanIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...base} {...props}>
-      <rect x="3.5" y="5" width="17" height="15" rx="1" />
-      <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
-      <path d="M7 13h3l2 3.5h5" />
-    </svg>
-  );
-}
-
 function CourseIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>
@@ -210,19 +200,6 @@ function VocabIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-function ExplainedIcon(props: SVGProps<SVGSVGElement>) {
-  // A question mark answered by a rule of text underneath it - the shape of
-  // the explanation panel, not a generic speech bubble.
-  return (
-    <svg {...base} {...props}>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="1" />
-      <path d="M9.4 8.8a2.6 2.6 0 1 1 3.1 2.6v1.3" />
-      <path d="M12.5 15.6h.01" />
-      <path d="M6.5 18.2h11" />
-    </svg>
-  );
-}
-
 function PaperIcon(props: SVGProps<SVGSVGElement>) {
   // A printed booklet with a folded corner: the past papers are paper.
   return (
@@ -245,89 +222,87 @@ function MentorIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-// Ordered along the spectrum, as the spec asks - every one a design token, no
-// raw hex (CLAUDE.md).
-//
-// YELLOW IS SPENT ONCE HERE, and that is the whole budget this screen has.
-// CLAUDE.md allows yellow twice per screen; the nav lockup is sticky, so its
-// yellow "TOP" is on every screen of this page and takes the first of the
-// two. Measured on the live page at 1280 and 375: exactly one yellow element
-// inside this section. Adding a second accent-yellow icon would break the
-// rule silently, which is why the two cards added on 2026-09-10 take blue and
-// orange and the soon card takes the muted text token rather than a colour.
-const ICONS: Record<string, { Icon: (p: SVGProps<SVGSVGElement>) => React.JSX.Element; tone: string }> = {
-  "question-bank": { Icon: ExplainedIcon, tone: "text-blue" },
-  mocks: { Icon: MockIcon, tone: "text-red" },
-  "past-papers": { Icon: PaperIcon, tone: "text-orange" },
-  courses: { Icon: CourseIcon, tone: "text-yellow" },
-  calculator: { Icon: GraphingIcon, tone: "text-green" },
-  vocabulary: { Icon: VocabIcon, tone: "text-blue" },
-  "live-lessons": { Icon: MentorIcon, tone: "text-blue-button" },
-  // The one thing on this grid that is not built yet is drawn in the same
-  // muted token as its own Coming soon pill, so the colour agrees with the
-  // caveat instead of competing with the seven cards that do ship.
-  "study-plan": { Icon: PlanIcon, tone: "text-text-3" },
+// One color for all of them: which one it is, the picture says.
+const ICONS: Record<string, (p: SVGProps<SVGSVGElement>) => React.JSX.Element> = {
+  mocks: MockIcon,
+  "past-papers": PaperIcon,
+  courses: CourseIcon,
+  calculator: GraphingIcon,
+  vocabulary: VocabIcon,
+  "live-lessons": MentorIcon,
 };
 
-const TONE_ORDER = [
-  "text-red",
-  "text-orange",
-  "text-yellow",
-  "text-green",
-  "text-blue",
-  "text-blue-button",
-];
-
 export function Features() {
-  return (
-    <section id="features" className="bg-canvas px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <p className="font-heading text-xs font-semibold tracking-[0.18em] text-text-3 uppercase">
-          {FEATURES.eyebrow}
-        </p>
-        <h2 className="mt-3 max-w-2xl font-heading text-2xl leading-tight font-semibold tracking-tight text-text sm:text-4xl">
-          {FEATURES.heading}
-        </h2>
+  // The first one is what nothing else here has, so it is shown and not only
+  // said. The ones that are built stand under it, and what is still to come is
+  // a line at the end: it must never be the first thing a visitor reads.
+  const [first, ...others] = FEATURES.items;
+  const built = others.filter((feature) => feature.status !== "soon");
+  const toCome = others.filter((feature) => feature.status === "soon");
 
-        {/* A ruled grid, not floating cards. CLAUDE.md puts radius 0 on
-            tables; hairlines read as a specification sheet rather than the
-            usual three-shadowed-boxes feature strip.
-            FOUR COLUMNS AT lg, NOT THREE. A ruled grid only reads as a table
-            when every row is full: eight cards in three columns leave a
-            half-drawn last row with two cells of hairline and one of nothing,
-            which is the single ugliest thing a bordered grid can do. 8 divides
-            by 1, 2 and 4, so every row is complete at every breakpoint this
-            page has - 8 rows at 375px, 4 rows from sm, 2 rows from lg. */}
-        <div className="mt-10 grid border-t border-l border-divider sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.items.map((feature, i) => {
-            // Admin-added features fall back to a neutral glyph and keep the
-            // spectrum going by position, so the grid never breaks.
-            const { Icon, tone } = ICONS[feature.id] ?? {
-              Icon: MockIcon,
-              tone: TONE_ORDER[i % TONE_ORDER.length],
-            };
-            return (
-              <div
-                key={feature.id}
-                className="border-r border-b border-divider p-5 sm:p-6"
-              >
-                <Icon className={`h-6 w-6 ${tone}`} aria-hidden />
-                <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <h3 className="font-heading text-base font-semibold text-text">
-                    {feature.title}
-                  </h3>
-                  {feature.status === "soon" && (
-                    <span className="rounded-[2px] border border-divider px-1.5 py-0.5 text-[0.6875rem] text-text-3">
-                      Coming soon
-                    </span>
-                  )}
-                </div>
-                <p className="mt-2 text-sm leading-6 text-text-2">{feature.body}</p>
-              </div>
-            );
-          })}
+  return (
+    <Section id="features">
+      <div className="grid items-center gap-6 lg:grid-cols-2 lg:gap-14">
+        <div>
+          <SectionTitle>{FEATURES.heading}</SectionTitle>
+          <h3 className="mt-7 font-heading text-xl font-semibold text-balance text-text sm:mt-9 sm:text-2xl">{first.title}</h3>
+          <p className="mt-2 max-w-md text-base leading-relaxed text-pretty text-text-2 sm:text-lg">{first.body}</p>
         </div>
+        <ExplainedQuestion />
       </div>
-    </section>
+
+      <ul className="mt-12 grid gap-x-10 gap-y-8 sm:mt-16 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
+        {built.map((feature) => {
+          const Icon = ICONS[feature.id] ?? MockIcon;
+          return (
+            <li key={feature.id} className="flex gap-4 sm:flex-col sm:gap-3">
+              <Icon className="h-7 w-7 shrink-0 text-blue" aria-hidden />
+              <div>
+                <h3 className="text-lg leading-snug font-semibold text-text">{feature.title}</h3>
+                <p className="mt-1 text-base leading-relaxed text-pretty text-text-2">{feature.body}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      {toCome.map((feature) => (
+        <p key={feature.id} className="mt-10 max-w-2xl text-base leading-relaxed text-pretty text-text-2">
+          <span className="font-semibold text-text">Coming soon: {feature.title.toLowerCase()}.</span> {feature.body}
+        </p>
+      ))}
+    </Section>
+  );
+}
+
+// A question after it was checked, with its explanation open: on the white page
+// every question stands on. The question is our own, not one from the bank.
+function ExplainedQuestion() {
+  return (
+    <figure data-paper="page" className="rounded-card bg-canvas p-5 text-base sm:p-7">
+      <figcaption className="sr-only">
+        A drawing of a math question after a wrong answer, with the explanation open under it.
+      </figcaption>
+      <p className="leading-relaxed">
+        Line <i>k</i> has the equation <span className="whitespace-nowrap"><i>y</i> = 4<i>x</i> − 7</span>. What is the
+        slope of line <i>k</i>?
+      </p>
+      <ul className="mt-4 space-y-2">
+        <SampleChoice letter="A" look="incorrect">
+          −7
+        </SampleChoice>
+        <SampleChoice letter="B" className="hidden sm:flex">
+          7
+        </SampleChoice>
+        <SampleChoice letter="C" look="correct">
+          4
+        </SampleChoice>
+      </ul>
+      <p className="mt-5 font-heading text-lg font-semibold">Explanation</p>
+      <p className="mt-1.5 leading-relaxed text-pretty text-text-2">
+        In <span className="whitespace-nowrap"><i>y</i> = <i>mx</i> + <i>b</i></span>, the number <i>m</i> is the slope,
+        and here it is 4. Choice A is where the line crosses the <i>y</i>-axis, not how steep it is.
+      </p>
+    </figure>
   );
 }

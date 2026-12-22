@@ -75,7 +75,7 @@ import { CourseCatalog, type CourseTab } from "@/components/app/CourseCatalog";
 export const metadata = {
   title: "SAT Courses with Uzbek Mentors",
   description:
-    "SAT TOP's course catalogue: video lessons recorded by our own mentors, free to watch on the site, with chapter markers where a lesson has them.",
+    "SAT TOP's course catalog: video lessons recorded by our own mentors, free to watch on the site, with chapter markers where a lesson has them.",
   alternates: { canonical: "/courses" },
   openGraph: {
     title: "SAT Courses with Uzbek Mentors · SAT TOP",
@@ -120,9 +120,9 @@ export default async function CoursesPage({
     // AppShellClient's <main> (see courses/layout.tsx), and a nested <main> is
     // invalid HTML that hands a screen reader two "main" landmarks to choose
     // between. The layout supplies the single <main> for signed-out visitors.
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
-      <h1 className="font-heading text-2xl text-text">Courses</h1>
-      <p className="mt-1 text-sm text-text-2">
+    <div className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 sm:py-8">
+      <h1 className="font-heading text-2xl font-semibold text-text">Courses</h1>
+      <p className="mt-1 text-text-2">
         Recorded lessons from real SAT TOP teachers. Watch right here on the site.
       </p>
 
@@ -144,10 +144,15 @@ export default async function CoursesPage({
 
 function CourseCard({ course }: { course: Course }) {
   return (
-    <li
-      className="animate-rise flex flex-col overflow-hidden rounded-[2px] border border-divider bg-surface transition-colors hover:border-input-border"
-    >
-      <CourseCover subject={course.subject} coverUrl={course.coverUrl} />
+    <li className="animate-rise flex flex-col overflow-hidden rounded-card bg-surface">
+      {/* The cover's own ground is the color of the page, with a line under it.
+          On a card without an edge that reads as a hole in the page, so here it
+          is a step lighter than the card, and the line goes. */}
+      <CourseCover
+        subject={course.subject}
+        coverUrl={course.coverUrl}
+        className="border-b-0! bg-lift!"
+      />
       <div className="flex flex-1 flex-col p-4">
         {/* min-h-11, and it is the 44x44 rule rather than taste. This was
             `block text-base`: a 16px line in a 24px line-box, so the course
@@ -165,14 +170,16 @@ function CourseCard({ course }: { course: Course }) {
             too, so the course is usually already in the router cache by the
             time the card is pressed. Two links, one destination: Next dedupes
             them into a single prefetch. */}
-        <Link
-          href={`/courses/${course.id}`}
-          prefetch
-          className="flex min-h-11 items-center text-base font-medium text-text"
-        >
-          {course.title}
-        </Link>
-        <p className="mt-1 text-sm text-text-2">
+        <h2 className="font-heading text-lg font-semibold text-text">
+          <Link
+            href={`/courses/${course.id}`}
+            prefetch
+            className="flex min-h-11 items-center"
+          >
+            {course.title}
+          </Link>
+        </h2>
+        <p className="text-sm text-text-2">
           {course.teacherName}
           {course.teacherTitle && <span className="text-text-3"> · {course.teacherTitle}</span>}
         </p>
@@ -182,13 +189,14 @@ function CourseCard({ course }: { course: Course }) {
 
         <div className="mt-auto pt-4">
           <div className="flex items-center justify-between gap-3">
-            <span className="font-heading text-lg text-text">
+            <span className="font-heading font-semibold text-text">
               {course.price === 0 ? "Free" : formatPrice(course.price, course.currency)}
             </span>
             <Link
               href={`/courses/${course.id}`}
               prefetch
-              className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent transition-[filter] hover:brightness-110"
+              aria-label={`Watch ${course.title}`}
+              className="flex min-h-11 items-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
             >
               Watch
             </Link>

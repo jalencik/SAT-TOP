@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { studentCount, averageScore, averageImprovement } = results.stats;
   const description =
     `Digital SAT practice for Uzbek students. ${studentCount} students have sat ` +
-    `the exam after preparing with us, averaging ${averageScore.toLocaleString("en-US")} ` +
+    `the exam after preparing with us, averaging ${averageScore} ` +
     `and gaining +${averageImprovement} points.`;
 
   return {
@@ -34,10 +34,9 @@ export async function generateMetadata(): Promise<Metadata> {
     // default from the root layout ("SAT TOP - Digital SAT Practice, Mock
     // Tests & Courses"). Setting it here again was what kept the old
     // tagline-only title on the one page where the brand query lands.
-    // "Reach your Summit" is still the <h1> below, which is where a tagline
-    // belongs.
+    // The tagline is the <h1> of the page, which is where a tagline belongs.
     description,
-    alternates: { canonical: "/" },
+    alternates: { canonical: "/", languages: { en: "/", uz: "/uz" } },
     openGraph: {
       type: "website",
       siteName: "SAT TOP",

@@ -1,6 +1,7 @@
 import { Suspense, cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import {
@@ -11,9 +12,9 @@ import {
 } from "@/lib/courses";
 import { getQuizForCourse, getQuizQuestions } from "@/lib/course-quiz";
 import { SITE_URL } from "@/lib/site-url";
-import { CourseCover } from "@/components/app/CourseCover";
 import { CourseQuiz } from "@/components/app/CourseQuiz";
 import { BackLink } from "@/components/app/BackLink";
+import { ArrowRightIcon } from "@/components/app/icons";
 import { CoursePlayer } from "@/components/courses/CoursePlayer";
 
 // generateMetadata and the page both need the course. React's cache() dedupes
@@ -129,19 +130,30 @@ export default async function CourseDetailPage({
     // A <div> for the same reason as the catalogue page - see its comment and
     // courses/layout.tsx: the one <main> comes from the shell when signed in
     // and from the layout when signed out.
-    <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/courses" label="Courses" />
 
-      <div className="mt-4 overflow-hidden rounded-[2px] border border-divider bg-surface">
-        <CourseCover subject={course.subject} coverUrl={course.coverUrl} heightClassName="h-16" />
-      </div>
+      {/* Only a picture somebody uploaded. The drawing a card shows in its
+          place, play mark and all, looked like a second player right above the
+          real one, and it pushed the video down the phone. */}
+      {course.coverUrl && (
+        <div className="relative mt-2 mb-4 h-24 overflow-hidden rounded-card">
+          <Image
+            src={course.coverUrl}
+            alt=""
+            fill
+            sizes="(min-width: 768px) 728px, 100vw"
+            className="object-cover"
+          />
+        </div>
+      )}
 
-      <h1 className="font-heading mt-4 text-2xl text-text">{course.title}</h1>
-      <p className="mt-1 text-sm text-text-2">
+      <h1 className="mt-2 font-heading text-2xl font-semibold text-text">{course.title}</h1>
+      <p className="mt-1 text-text-2">
         {course.teacherName}
         {course.teacherTitle && <span className="text-text-3"> · {course.teacherTitle}</span>}
       </p>
-      {course.summary && <p className="mt-3 text-sm leading-6 text-text-2">{course.summary}</p>}
+      {course.summary && <p className="mt-3 text-text-2">{course.summary}</p>}
 
       {/* The player and the chapter list are one client component now. Each
           chapter used to be a <Link> back to this page with a new ?t=, so
@@ -158,31 +170,31 @@ export default async function CourseDetailPage({
         initialStartTimeSec={startTimeSec}
       />
 
-
       {resources.length > 0 && (
-        <div className="mt-5">
-          <h2 className="text-sm font-medium text-text-2">Resources</h2>
-          <ul className="mt-2 flex flex-col gap-2">
+        <section aria-labelledby="resources-title" className="mt-8">
+          <h2 id="resources-title" className="font-heading text-lg font-semibold text-text">
+            Resources
+          </h2>
+          <ul className="mt-3 overflow-hidden rounded-card bg-surface">
             {resources.map((resource) => (
-              <li key={resource.id}>
+              <li key={resource.id} className="border-t border-divider first:border-t-0">
                 <a
                   href={resource.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-11 items-center gap-3 rounded-[2px] border border-divider bg-surface px-3 text-sm text-text transition-colors hover:border-input-border"
+                  className="flex min-h-13 items-center gap-3 px-4 py-2 text-text hover:bg-lift"
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-divider text-[10px] font-medium tracking-wide text-text-3 uppercase">
-                    {resource.kind}
+                  <span className="min-w-0 flex-1 break-words">{resource.title}</span>
+                  <span className="shrink-0 text-sm text-text-2">
+                    {resource.kind === "pdf" ? "PDF" : "Link"}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{resource.title}</span>
-                  <span aria-hidden className="shrink-0 text-text-3">
-                    ↗
-                  </span>
+                  {/* Up and out: it opens beside the lesson, not in its place. */}
+                  <ArrowRightIcon className="h-5 w-5 shrink-0 -rotate-45 text-text-3" />
                 </a>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
 
       {/* fallback={null}, deliberately, and not a skeleton. A skeleton is the
@@ -208,13 +220,15 @@ async function CourseQuizSection({ courseId }: { courseId: string }) {
   if (quizQuestions.length === 0) return null;
 
   return (
-    <div className="mt-5">
+    <div className="mt-8">
       {userId ? (
         <CourseQuiz quizId={quiz.id} title={quiz.title} questions={quizQuestions} />
       ) : (
-        <div className="rounded-[2px] border border-divider bg-surface p-4">
-          <h2 className="text-sm font-medium text-text-2">{quiz.title}</h2>
-          <p className="mt-2 text-sm text-text-2">
+        // Less at the foot: the link in the last line is 44px tall and brings
+        // its own space.
+        <div className="rounded-card bg-surface p-4 pb-1.5 sm:p-5 sm:pb-2.5">
+          <h2 className="font-heading text-lg font-semibold text-text">{quiz.title}</h2>
+          <p className="text-text-2">
             {/* Carries the way back. A bare /sign-in dropped the student
                 on the dashboard afterwards, so someone who was reading a
                 course, hit the quiz and signed in to take it landed
@@ -225,7 +239,7 @@ async function CourseQuizSection({ courseId }: { courseId: string }) {
                 honoured. */}
             <Link
               href={`/sign-in?redirect_url=${encodeURIComponent(`/courses/${courseId}`)}`}
-              className="text-blue hover:underline"
+              className="inline-flex min-h-11 items-center text-blue hover:underline"
             >
               Sign in
             </Link>{" "}

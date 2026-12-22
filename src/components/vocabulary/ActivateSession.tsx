@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import {
   checkDefinitionMatch,
@@ -11,21 +11,14 @@ import {
   type PracticeCard,
   type Rating,
 } from "@/lib/vocabulary";
-import { isSpeechSupported, speak } from "@/lib/speech";
+import { ChevronRightIcon } from "@/components/app/icons";
+import { SpeakButton } from "./SpeakButton";
 
 const BAND_STYLES: Record<MatchBand, string> = {
-  red: "bg-red text-canvas",
-  yellow: "bg-yellow text-canvas",
-  green: "bg-green text-canvas",
+  red: "text-red",
+  yellow: "text-orange",
+  green: "text-green",
 };
-
-function noopSubscribe() {
-  return () => {};
-}
-
-function useSpeechSupported(): boolean {
-  return useSyncExternalStore(noopSubscribe, isSpeechSupported, () => false);
-}
 
 // RATINGS THIS TAB HAS ALREADY SAVED: word id -> that card's next review time,
 // in ms, as it stood when the student rated it.
@@ -90,7 +83,11 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
   // where a student might otherwise close the app on a rating still leaving.
   const [saving, setSaving] = useState(0);
   const lastCardChange = useRef(-Infinity);
-  const speechSupported = useSpeechSupported();
+  // THE CARD WHOSE MEANING IS ON SCREEN. A rating is about how well the student
+  // knew the word, so it has nothing to say before they have seen the meaning:
+  // the three buttons come with it. It is a card's id and not a yes or no, so
+  // that the next card starts closed by itself.
+  const [answeredId, setAnsweredId] = useState<string | null>(null);
 
   const card = cards[index] as PracticeCard | undefined;
   const savingAfterDeck = !card && saving > 0;
@@ -100,10 +97,13 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
   // so the screen needs the failure and its Try again too, and the
   // "Saving your ratings…" live region has to be the same element on both.
 
+  // Going back to a card closes it again: its writing box starts empty too.
   function goNext() {
+    setAnsweredId(null);
     setIndex((i) => Math.min(i + 1, cards.length - 1));
   }
   function goPrev() {
+    setAnsweredId(null);
     setIndex((i) => Math.max(i - 1, 0));
   }
 
@@ -200,7 +200,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
           <button
             type="button"
             onClick={retryUnsaved}
-            className="mt-2 min-h-11 min-w-11 rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
+            className="mt-2 min-h-11 min-w-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
           >
             Try again
           </button>
@@ -218,7 +218,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
   // same div on both, so React keeps its children in place - in particular
   // the "Saving your ratings…" region, which is why there is no early return.
   return (
-    <div className={card ? undefined : "rounded-control border border-divider bg-surface p-6 text-center"}>
+    <div className={card ? undefined : "rounded-card bg-surface p-6 text-center"}>
       {card ? (
         <>
           {/* Announced, and it names the word - the same shape FlashcardSession
@@ -231,65 +231,79 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
           </p>
 
           {/* keyed by word id so the writing box resets cleanly on a new card */}
-          <ActivateCard key={card.id} card={card} speechSupported={speechSupported} />
+          <ActivateCard
+            key={card.id}
+            card={card}
+            onAnswered={() => {
+              // The buttons that just appeared may be under a finger that is
+              // still tapping.
+              lastCardChange.current = performance.now();
+              setAnsweredId(card.id);
+            }}
+          />
 
-          <p className="mt-4 text-sm text-text-2">How do you rate this word?</p>
-          <div className="mt-2 flex items-start gap-2">
+          {answeredId === card.id && (
+            <>
+              <h2 className="mt-6 text-center text-text">How well did you know it?</h2>
+              {/* Never disabled by a save in flight - see handleRate. */}
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleRate("hard")}
+                  className="min-h-13 rounded-control border border-red bg-red/10 px-2 font-medium text-text hover:bg-red/20"
+                >
+                  Hard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRate("medium")}
+                  className="min-h-13 rounded-control border border-orange bg-orange/10 px-2 font-medium text-text hover:bg-orange/20"
+                >
+                  Medium
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRate("easy")}
+                  className="min-h-13 rounded-control border border-green bg-green/10 px-2 font-medium text-text hover:bg-green/20"
+                >
+                  Easy
+                </button>
+              </div>
+            </>
+          )}
+
+          <div className="mt-4 flex items-center justify-between gap-2">
             <button
               type="button"
               aria-label="Previous"
               onClick={goPrev}
               disabled={index === 0}
-              className="flex h-11 w-11 flex-none items-center justify-center rounded-control border border-divider text-text disabled:opacity-40"
+              className="flex h-11 w-11 flex-none items-center justify-center rounded-control border border-input-border text-text enabled:hover:bg-lift disabled:opacity-40"
             >
-              ‹
+              <ChevronRightIcon className="h-5 w-5 rotate-180" />
             </button>
 
-            {/* Never disabled by a save in flight - see handleRate. */}
-            <div className="flex flex-1 flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleRate("hard")}
-                className="min-h-11 flex-1 basis-[45%] rounded-control bg-red px-2 text-sm font-medium text-canvas"
-              >
-                Hard
-              </button>
-              <button
-                type="button"
-                onClick={() => handleRate("medium")}
-                className="min-h-11 flex-1 basis-[45%] rounded-control bg-yellow px-2 text-sm font-medium text-canvas"
-              >
-                Medium
-              </button>
-              <button
-                type="button"
-                onClick={() => handleRate("easy")}
-                className="min-h-11 flex-1 basis-[45%] rounded-control bg-green px-2 text-sm font-medium text-canvas"
-              >
-                Easy
-              </button>
-              <button
-                type="button"
-                onClick={handleNeverShowAgain}
-                className="min-h-11 flex-1 basis-[45%] rounded-control border border-divider text-sm text-text-2"
-              >
-                Never show again
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleNeverShowAgain}
+              className="min-h-11 rounded-control px-3 text-text-2 hover:bg-lift hover:text-text"
+            >
+              Never show again
+            </button>
 
             <button
               type="button"
               aria-label="Next"
               onClick={goNext}
               disabled={index === cards.length - 1}
-              className="flex h-11 w-11 flex-none items-center justify-center rounded-control border border-divider text-text disabled:opacity-40"
+              className="flex h-11 w-11 flex-none items-center justify-center rounded-control border border-input-border text-text enabled:hover:bg-lift disabled:opacity-40"
             >
-              ›
+              <ChevronRightIcon className="h-5 w-5" />
             </button>
           </div>
         </>
       ) : (
-        <p className="text-text">Session complete.</p>
+        <h2 className="font-heading text-lg font-semibold text-text">Session complete.</h2>
       )}
 
       {/* On the page from the first card, empty, and given its words only
@@ -313,7 +327,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
       {!card && (
         <Link
           href="/app/vocabulary/my-words"
-          className="mt-3 inline-flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
+          className="mt-4 inline-flex min-h-11 items-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
         >
           Back to My library
         </Link>
@@ -322,17 +336,15 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
   );
 }
 
-function ActivateCard({
-  card,
-  speechSupported,
-}: {
-  card: PracticeCard;
-  speechSupported: boolean;
-}) {
+function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: () => void }) {
   const [writingInput, setWritingInput] = useState("");
+  // "done" without a result is a student who asked to see the meaning.
   const [checkState, setCheckState] = useState<
-    { status: "idle" } | { status: "checking" } | { status: "done"; result: MatchResult }
+    { status: "idle" } | { status: "checking" } | { status: "done"; result: MatchResult | null }
   >({ status: "idle" });
+  const result = checkState.status === "done" ? checkState.result : null;
+  // A check that did not go through can be tried again.
+  const canCheck = checkState.status !== "done" || result?.status === "unavailable";
 
   async function handleCheck() {
     setCheckState({ status: "checking" });
@@ -351,26 +363,23 @@ function ActivateCard({
         },
       });
     }
+    onAnswered();
+  }
+
+  function handleShow() {
+    setCheckState({ status: "done", result: null });
+    onAnswered();
   }
 
   return (
-    <div className="mt-4 rounded-control border border-divider bg-surface p-6">
-      <div className="flex items-center justify-center gap-2">
-        <p className="font-heading text-2xl text-text">{card.word}</p>
-        {speechSupported && (
-          <button
-            type="button"
-            aria-label="Pronounce word"
-            onClick={() => speak(card.word)}
-            className="flex h-11 w-11 items-center justify-center rounded-control border border-divider text-text"
-          >
-            🔊
-          </button>
-        )}
+    <div className="mt-3 rounded-card bg-surface p-4 sm:p-6">
+      <div className="flex min-h-11 items-center gap-2">
+        <h2 className="min-w-0 font-heading text-2xl font-semibold break-words text-text">{card.word}</h2>
+        <SpeakButton label="Pronounce word" text={card.word} />
       </div>
 
-      <label className="mt-4 block text-sm text-text-2" htmlFor="activate-input">
-        Type the definition
+      <label className="mt-3 block text-text-2" htmlFor="activate-input">
+        What does it mean?
       </label>
       <textarea
         id="activate-input"
@@ -379,37 +388,44 @@ function ActivateCard({
         rows={3}
         className="mt-1 w-full rounded-control border border-input-border bg-canvas p-3 text-text"
       />
-      <button
-        type="button"
-        disabled={!writingInput.trim() || checkState.status === "checking"}
-        onClick={handleCheck}
-        className="mt-3 min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
-      >
-        {checkState.status === "checking" ? "Checking..." : "Check"}
-      </button>
-
-      {checkState.status === "done" && (
-        <div className="mt-4">
-          {checkState.result.status === "ok" ? (
-            <span
-              className={`inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium ${BAND_STYLES[checkState.result.band]}`}
+      {canCheck && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={!writingInput.trim() || checkState.status === "checking"}
+            onClick={handleCheck}
+            className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent enabled:hover:brightness-110 disabled:opacity-40"
+          >
+            {checkState.status === "checking" ? "Checking…" : "Check"}
+          </button>
+          {checkState.status !== "done" && (
+            <button
+              type="button"
+              onClick={handleShow}
+              className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
             >
-              {checkState.result.percent}% match
-            </span>
-          ) : (
-            <p className="text-sm text-text-3">{checkState.result.message}</p>
-          )}
-          <p className="mt-3 text-sm text-text-2">Definition</p>
-          {/* break-words: these came from the student's own word list. */}
-          <p className="break-words text-text">{card.definition}</p>
-          {card.example && (
-            <>
-              <p className="mt-2 text-sm text-text-2">Example</p>
-              <p className="break-words text-text">{card.example}</p>
-            </>
+              Show the answer
+            </button>
           )}
         </div>
       )}
+
+      {/* On the page from the start, so that what appears in it is read out. */}
+      <div aria-live="polite">
+        {checkState.status === "done" && (
+          <div className="mt-4 border-t border-divider pt-4">
+            {result?.status === "ok" && (
+              <p className={`mb-3 font-heading text-lg font-semibold ${BAND_STYLES[result.band]}`}>
+                {result.percent}% match
+              </p>
+            )}
+            {result?.status === "unavailable" && <p className="mb-3 text-text-2">{result.message}</p>}
+            {/* break-words: these came from the student's own word list. */}
+            <p className="break-words text-text">{card.definition}</p>
+            {card.example && <p className="mt-2 text-text-2 italic break-words">{card.example}</p>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

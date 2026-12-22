@@ -2,6 +2,11 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
+import ts from "typescript";
+import * as practice from "../src/lib/practice";
+import * as scoreEstimate from "../src/lib/score-estimate";
+import type { MockAttempt } from "../src/lib/mock-attempts";
 
 // EVERY FINISHED MOCK IS SAVED ON THE PERFORMANCE SCREEN, AND EACH ONE LEADS
 // BACK INTO ITS REVIEW.
@@ -14,8 +19,10 @@ import path from "node:path";
 //
 // src/lib/mock-attempts.ts imports the service-role client and Clerk, and the
 // page is a server component; neither can be imported under the react-server
-// condition here ("@/lib/supabase/server" does not resolve). So these are
-// source-text assertions - the house pattern, see tests/performance.test.ts.
+// condition here ("@/lib/supabase/server" does not resolve). So most of these
+// are source-text assertions - the house pattern, see tests/performance.test.ts.
+// The ones about a score, or about what a card shows, run the two real files on
+// attempts as the database hands them over: see historyOf and performance below.
 //
 // The rules pinned below are the ones that would cost a student something if
 // they broke: another student's attempts reaching this page, a timed-out exam
@@ -56,6 +63,124 @@ function fnBody(src: string, decl: string): string {
   const end = rest.search(/\n\}(?:\n|$)/);
   assert.notEqual(end, -1, `${decl} has no closing brace in column 1`);
   return rest.slice(0, end);
+}
+
+// Runs one of the app's own files WHOLE, with stand-ins for its imports, and
+// hands back what it exports (as in tests/counts-and-buttons.test.ts).
+type Props = Record<string, unknown>;
+type Drawn = { tag: string; props: Props; inside: Piece[] };
+type Piece = Drawn | string;
+const jsx = (type: unknown, props: Props) => ({ type, props });
+const Fragment = Symbol("Fragment");
+const nothing = () => null;
+
+function appFile(file: string, fakes: Props): Props {
+  const js = ts.transpileModule(readLf(file), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+    },
+    fileName: file,
+  }).outputText;
+  const imports: Props = {
+    "react/jsx-runtime": { jsx, jsxs: jsx, Fragment },
+    "next/link": { __esModule: true, default: "a" },
+    ...fakes,
+  };
+  const exported: Props = {};
+  const start = vm.runInThisContext(`(function (exports, require) {\n${js}\n})`, { filename: file }) as (
+    exported: Props,
+    load: (name: string) => unknown
+  ) => void;
+  start(exported, (name) => {
+    assert.ok(name in imports, `${file} imports ${name}, and this test has no stand-in for it`);
+    return imports[name];
+  });
+  return exported;
+}
+
+// What a page returns, down to plain tags and text.
+async function draw(node: unknown): Promise<Piece[]> {
+  const it = await node;
+  if (it === null || it === undefined || typeof it === "boolean") return [];
+  if (typeof it === "string" || typeof it === "number") return [String(it)];
+  if (Array.isArray(it)) {
+    const pieces: Piece[] = [];
+    for (const child of it) pieces.push(...(await draw(child)));
+    return pieces;
+  }
+  const { type, props } = it as { type: unknown; props: Props };
+  if (typeof type === "function") return draw(type(props));
+  if (type === Fragment) return draw(props.children);
+  return [{ tag: String(type), props, inside: await draw(props.children) }];
+}
+
+const text = (pieces: Piece[]): string => pieces.map((p) => (typeof p === "string" ? p : text(p.inside))).join("");
+const tags = (pieces: Piece[], tag: string): Drawn[] =>
+  pieces.flatMap((p) => (typeof p === "string" ? [] : [...(p.tag === tag ? [p] : []), ...tags(p.inside, tag)]));
+const classOf = ({ props }: Drawn) => String(props.className ?? "");
+// The height a phone gives a control, in px: Tailwind's 11 is 44.
+const heightOf = (control: Drawn) => Number(classOf(control).match(/(?:^|\s)min-h-(\d+)(?:\s|$)/)?.[1] ?? 0) * 4;
+
+// A whole exam, as public.mock_attempt_history hands it over.
+const ESTIMATE: scoreEstimate.ScoreEstimate = {
+  rw: { section: "rw", raw: 30, rawMax: 54, low: 540, high: 580, mid: 560, ability: 0.2 },
+  math: { section: "math", raw: 24, rawMax: 44, low: 560, high: 600, mid: 580, ability: 0.3 },
+  totalLow: 1100,
+  totalHigh: 1180,
+  totalMid: 1140,
+  calibratedItems: 40,
+  totalItems: 98,
+};
+const ROW = {
+  session_id: "attempt-1",
+  mock_id: "mock-1",
+  mock_title: "Mock 1",
+  status: "submitted",
+  finished_at: "2026-12-05T13:00:00Z",
+  modules_sat: 4,
+  modules_voided: 0,
+  last_ended_by: "submit",
+  rw_correct: 30,
+  rw_total: 54,
+  math_correct: 24,
+  math_total: 44,
+  score_estimate: ESTIMATE,
+};
+
+// What the app makes of such rows.
+async function historyOf(...rows: Props[]): Promise<MockAttempt[]> {
+  const { getMyMockHistory } = appFile("src/lib/mock-attempts.ts", {
+    "server-only": {},
+    "@/lib/supabase/server": {
+      createServerSupabaseClient: () => ({ rpc: async () => ({ data: rows, error: null }) }),
+    },
+    "@/lib/current-user": { getCurrentUserId: async () => "me" },
+    "@/lib/score-estimate": scoreEstimate,
+  });
+  return (getMyMockHistory as () => Promise<MockAttempt[]>)();
+}
+
+// The Performance page for a student with this history and nothing else.
+async function performance(history: MockAttempt[]): Promise<Piece[]> {
+  const { default: Page } = appFile("src/app/app/performance/page.tsx", {
+    "@/lib/performance": { getUserCheckpoints: async () => [] },
+    "@/lib/past-papers": {
+      getMyPastPaperPerformance: async () => null,
+      getMyPastPaperImprovement: async () => null,
+      PAST_PAPER_SUBJECT_LABEL: {},
+    },
+    "@/lib/mock-attempts": { getMyMockHistory: async () => history },
+    "@/lib/practice": practice,
+    "@/lib/profile": { syncCurrentProfile: async () => ({ targetScore: null }) },
+    "@/components/app/BackLink": { BackLink: nothing },
+    "@/components/app/icons": { PerformanceIcon: nothing },
+    "@/components/climb/ScoreLine": { ScoreLine: nothing },
+    "@/components/climb/SectionTile": { SECTION_LABEL: { math: "Math", rw: "Reading & Writing" } },
+  });
+  return draw(jsx(Page, {}));
 }
 
 describe("the mock history RPC", () => {
@@ -151,14 +276,27 @@ describe("getMyMockHistory", () => {
     assert.match(fn(), /throw error;/);
   });
 
-  test("shows the banked estimate for every full four-module exam, a zeroed module included", () => {
+  test("shows the banked estimate for every full four-module exam, a zeroed module included", async () => {
     // This used to hide the estimate whenever a module was voided, so a card
     // said "54 / 98 correct" beside a results screen showing a scaled score for
     // the same attempt. Since 2026-09-30 a voided module is an ordinary part of
     // a finished exam, and the banked estimate already counts it as wrong.
-    assert.match(fn(), /const fullAttempt = modulesSat === 4;/);
-    assert.doesNotMatch(fn(), /modulesVoided === 0/);
-    assert.match(fn(), /fullAttempt \? parseStoredEstimate\(row\.score_estimate\)/);
+    const history = await historyOf(
+      ROW,
+      { ...ROW, session_id: "attempt-2", modules_voided: 1 },
+      { ...ROW, session_id: "attempt-3", modules_voided: 1, modules_sat: 3 }
+    );
+    const [whole, zeroed, early] = history;
+    assert.equal(whole.estimate?.totalMid, 1140);
+    assert.equal(zeroed.estimate?.totalMid, 1140, "a zeroed module hides the score that the results screen shows");
+    // Three modules are not an exam, so there is no score to show for them.
+    assert.equal(early.estimate, null);
+
+    // ...and that is what stands on the three cards.
+    const cards = tags(await performance(history), "li").map((card) => text([card]));
+    assert.match(cards[0], /1140estimated/);
+    assert.match(cards[1], /1140estimated.*1 module scored 0/);
+    assert.match(cards[2], /54 of 98correct.*Ended early/);
   });
 
   test("tells an old early-ended attempt apart from a finished exam with a zeroed module", () => {
@@ -217,9 +355,12 @@ describe("the Mock exams block on /app/performance", () => {
     assert.match(block, /Review answers/);
   });
 
-  test("points an empty history at the mocks page", () => {
-    const block = fnBody(page, "function MockHistory(");
-    assert.match(block, /href="\/app\/mocks"[\s\S]{0,200}min-h-11/);
+  test("points an empty history at the mocks page", async () => {
+    const screen = await performance([]);
+    assert.match(text(screen), /No finished mocks yet/);
+    const ways = tags(screen, "a").filter((link) => link.props.href === "/app/mocks");
+    assert.equal(ways.length, 1, "a student with no mocks is not shown the way to one");
+    assert.ok(heightOf(ways[0]) >= 44, `the way there is ${heightOf(ways[0])}px tall`);
   });
 
   test("names every way an attempt can end", () => {
@@ -228,14 +369,31 @@ describe("the Mock exams block on /app/performance", () => {
     assert.match(page, /focus: "Ended early - focus mode"/);
   });
 
-  test("shows the newest three and folds the rest, with one filled button", () => {
+  test("shows the newest three and folds the rest, with one filled button", async () => {
     // A long history must not push the past-paper results off a phone screen,
     // and must not stack a column of identical filled buttons.
-    const history = fnBody(page, "function MockHistory(");
-    assert.match(history, /attempts\.slice\(0, 3\)/);
-    assert.match(history, /<details[\s\S]{0,200}<summary[^>]*min-h-11/);
-    assert.match(history, /primary=\{i === 0\}/);
-    assert.match(history, /primary=\{false\}/);
+    const ids = ["attempt-5", "attempt-4", "attempt-3", "attempt-2", "attempt-1"];
+    const screen = await performance(await historyOf(...ids.map((session_id) => ({ ...ROW, session_id }))));
+    const reviews = (pieces: Piece[]) =>
+      tags(pieces, "a").filter((link) => /^\/app\/mocks\/[^/]+\/review$/.test(String(link.props.href)));
+    const all = reviews(screen);
+    assert.deepEqual(
+      all.map((link) => link.props.href),
+      ids.map((id) => `/app/mocks/${id}/review`),
+      "an attempt has no way back into its review, or they are not newest first"
+    );
+
+    const folds = tags(screen, "details");
+    assert.equal(folds.length, 1);
+    assert.equal(all.length - reviews(folds).length, 3, "three are in sight");
+    assert.ok(!("open" in folds[0].props), "the rest is open from the start");
+    const [fold] = tags(folds, "summary");
+    assert.match(text([fold]), /2 earlier mocks/);
+    assert.ok(heightOf(fold) >= 44, `the fold is ${heightOf(fold)}px tall`);
+
+    const filled = all.filter((link) => classOf(link).split(" ").includes("bg-blue-button"));
+    assert.deepEqual(filled, [all[0]], "only the newest attempt may have the filled button");
+    for (const link of all) assert.ok(heightOf(link) >= 44);
   });
 
   test("writes no statistic into the page", () => {

@@ -262,9 +262,9 @@ export async function listBugReports(): Promise<AdminBugReport[]> {
   // PostgREST caps an unbounded select at 1000 rows and reports no error, so
   // the 1001st report onwards simply would not exist as far as this screen is
   // concerned. Ordered created_at DESC the rows lost are the OLDEST - the
-  // direction that hides an unresolved report rather than a fresh one - and
-  // the admin dashboard counts the same rows, so the count would agree with
-  // the truncated list and nothing anywhere would look wrong.
+  // direction that hides an unresolved report rather than a fresh one. The
+  // number on the admin home is counted in Postgres, so it would still be
+  // right, and this list would be short of it without saying why.
   //
   // The id tiebreak is load-bearing, not decoration: .range() pages a SORT,
   // not a snapshot, so two reports created in the same millisecond have an

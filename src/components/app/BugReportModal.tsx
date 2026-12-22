@@ -158,7 +158,7 @@ export function BugReportModal({
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-[2px] border border-divider bg-surface p-6"
+        className="w-full max-w-md rounded-card border border-divider bg-surface p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="bug-report-title" className="font-heading text-lg text-text">
@@ -178,7 +178,7 @@ export function BugReportModal({
             <p className="text-text">Thanks — we got it.</p>
             <button
               onClick={resetAndClose}
-              className="mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent"
+              className="mt-4 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-4 font-medium text-on-accent"
             >
               Close
             </button>
@@ -199,7 +199,7 @@ export function BugReportModal({
                 required
                 placeholder="The answer choices overlapped the Check button…"
                 rows={4}
-                className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
+                className="w-full rounded-control border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
               />
             </div>
 
@@ -211,7 +211,7 @@ export function BugReportModal({
                     key={opt.value}
                     type="button"
                     onClick={() => setUrgency(opt.value)}
-                    className={`flex min-h-11 flex-1 items-center justify-center rounded-[2px] border px-2 text-sm ${
+                    className={`flex min-h-11 flex-1 items-center justify-center rounded-control border px-2 text-sm ${
                       urgency === opt.value
                         ? "border-blue bg-blue/10 text-text"
                         : "border-divider text-text-2"
@@ -235,7 +235,7 @@ export function BugReportModal({
                 htmlFor="bug-report-file"
                 onDrop={handleDrop}
                 onDragOver={(e) => e.preventDefault()}
-                className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-[2px] border border-dashed border-input-border p-4 text-center text-sm text-text-2 focus-within:border-blue"
+                className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-card border border-dashed border-input-border p-4 text-center text-sm text-text-2 focus-within:border-blue"
               >
                 {file ? file.name : "Drag a screenshot here, or click to choose a file"}
                 <input
@@ -268,7 +268,7 @@ export function BugReportModal({
             <button
               type="submit"
               disabled={state === "submitting"}
-              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
+              className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
             >
               {state === "submitting" ? "Sending…" : "Submit"}
             </button>

@@ -1,7 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync as readFileSyncRaw } from "node:fs";
+import { existsSync, readFileSync as readFileSyncRaw, statSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
 // Regression tests for the practice surface and the two error frames. Each
 // guards a specific thing that was wrong on 2026-09-05:
@@ -43,57 +44,41 @@ const stripComments = (src: string) =>
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-describe("landing hero image sizes", () => {
-  // Next's defaults, from node_modules/next/dist/shared/lib/image-config.js.
-  // next.config.ts overrides neither list.
-  const DEVICE_SIZES = [640, 750, 828, 1080, 1200, 1920, 2048, 3840];
-  const IMAGE_SIZES = [16, 32, 48, 64, 96, 128, 256, 384];
+describe("the landing hero's picture on a phone", () => {
+  // WHAT TOOK THE PLACE OF `sizes`. The hero was one wide photo behind
+  // next/image, and its `sizes` said in CSS pixels what was meant in device
+  // pixels, so every DPR-2 and DPR-3 phone fetched the full 83.5 KB source. It is
+  // the mountain of the climb now: two files, and the window's width alone picks
+  // one, so there is no arithmetic left to get wrong. What the old test protected
+  // is still worth protecting: a phone downloads one small picture.
+  const hero = stripComments(read("src/components/landing/Hero.tsx"));
+  const mountain = stripComments(read("src/components/climb/Mountain.tsx"));
+  const picture = mountain.match(/<picture>([\s\S]*?)<\/picture>/)?.[1] ?? "";
 
-  // The srcset Next emits for a `sizes` attribute, per getWidths() in
-  // get-img-props.js: when `sizes` contains any vw value, the candidates are
-  // every configured width at or above deviceSizes[0] x (smallest vw / 100).
-  function srcsetWidths(sizes: string): number[] {
-    const all = [...DEVICE_SIZES, ...IMAGE_SIZES].sort((a, b) => a - b);
-    const percents = [...sizes.matchAll(/(^|\s)(1?\d?\d)vw/g)].map((m) => Number(m[2]));
-    if (percents.length === 0) return all;
-    const smallest = Math.min(...percents) / 100;
-    return all.filter((w) => w >= DEVICE_SIZES[0] * smallest);
-  }
-
-  // What the browser picks: the smallest candidate whose width covers the
-  // slot in DEVICE pixels, i.e. sizes (CSS px) x devicePixelRatio.
-  function pick(widths: number[], slotCssPx: number, dpr: number): number {
-    const need = slotCssPx * dpr;
-    return widths.find((w) => w >= need) ?? widths[widths.length - 1];
-  }
-
-  const src = stripComments(read("src/components/landing/Hero.tsx"));
-  const sizesMatch = src.match(/sizes="(\(max-width: 768px\) (\d+)px, 100vw)"/);
-
-  test("keeps the two-slot shape: a fixed phone slot below 768px, 100vw above", () => {
-    assert.ok(sizesMatch, "Hero.tsx must declare sizes=\"(max-width: 768px) <N>px, 100vw\"");
+  test("the hero shows the shared mountain, and brings no picture of its own", () => {
+    assert.match(hero, /<Mountain\b/);
+    assert.doesNotMatch(hero, /next\/image|<(?:img|Image|picture|source)\b|\.(?:webp|avif|png|jpe?g)\b/);
   });
 
-  test("the phone slot never reaches past the 828w candidate at DPR 3", () => {
-    assert.ok(sizesMatch);
-    const phoneSlot = Number(sizesMatch[2]);
-    const widths = srcsetWidths(sizesMatch[1]);
-    assert.deepEqual(widths, DEVICE_SIZES, "100vw in sizes means the srcset is exactly deviceSizes");
-    for (const viewport of [375, 414]) {
-      for (const dpr of [1, 2, 3]) {
-        const chosen = pick(widths, phoneSlot, dpr);
-        assert.ok(
-          chosen <= 828,
-          `${viewport}px at DPR ${dpr}: sizes ${phoneSlot}px x ${dpr} = ${phoneSlot * dpr} selects ${chosen}w, must be <= 828w`
-        );
-      }
+  test("a phone held upright gets the phone's picture, whatever its pixel ratio", () => {
+    assert.match(picture, /<img\s+src=\{phonePicture\.src\}/, "what a phone falls back on is not its own picture");
+    const others = [...picture.matchAll(/<source\b[^>]*>/g)].map(([tag]) => tag);
+    assert.ok(others.length > 0, "a computer gets the phone's picture too");
+    for (const tag of others) {
+      // 430px is the widest phone there is. A source without a width of its own
+      // wins everywhere.
+      const starts = Number(tag.match(/media="\(min-width: (\d+)px\)"/)?.[1]);
+      assert.ok(starts > 430, `a phone takes this one instead: ${tag}`);
     }
+    // Either of these hands the choice back to the pixel ratio.
+    assert.doesNotMatch(picture, /\bsizes=|\b[123]x\b/);
   });
 
-  test("the arithmetic that made 828px wrong: 828 CSS px at DPR 2 and 3 selects 1920w and 3840w", () => {
-    const widths = srcsetWidths("(max-width: 768px) 828px, 100vw");
-    assert.equal(pick(widths, 828, 2), 1920);
-    assert.equal(pick(widths, 828, 3), 3840);
+  test("and it is a small file", () => {
+    const name = mountain.match(/import phonePicture from "\.\/([^"]+)"/)?.[1];
+    assert.ok(name, "cannot tell which file the phone's picture is");
+    const { size } = statSync(path.join(ROOT, "src/components/climb", name));
+    assert.ok(size <= 50_000, `${name} is ${Math.round(size / 1000)} KB, on a slow connection`);
   });
 });
 
@@ -133,32 +118,69 @@ describe("filter screen (FilterTree)", () => {
     );
   });
 
-  test("the Start bar tracks the sidebar at both of its widths", () => {
-    // The bar is position: fixed, so it has to be told the sidebar's width,
-    // and Sidebar exposes no attribute or CSS variable for its state - the
-    // offset is keyed off the width class itself through an arbitrary variant.
-    //
-    // READ OFF Sidebar.tsx rather than hardcoded. The rail widened from w-64
-    // to w-72 to fit the profile controls on one row, and a hardcoded
-    // md:left-64 here would have left this bar 32px adrift of the rail with
-    // nothing failing - it is a fixed element, so nothing else would notice.
-    const sidebar = readFileSync(
-      path.join(ROOT, "src/components/app/Sidebar.tsx"),
-      "utf8"
-    );
-    const widths = /collapsed \? "w-(\d+)" : "w-(\d+)"/.exec(sidebar);
-    assert.ok(widths, "cannot read the sidebar's two width classes");
-    const [, collapsedW, expandedW] = widths;
+  // An element, and every box it stands in, from the inside out: the classes of
+  // each. The file is parsed and not searched, so a box somebody puts around the
+  // bar later is seen too.
+  type Box = { classes: string[]; before: string[] | null };
+  function boxesFrom(file: string, opening: RegExp): Box[] {
+    const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const classesOf = (node: ts.Node) => {
+      const tag = ts.isJsxElement(node) ? node.openingElement : node;
+      return (/className="([^"]*)"/.exec(tag.getText())?.[1] ?? "").split(/\s+/).filter(Boolean);
+    };
+    const isBox = (node: ts.Node) => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node);
+    let inner: ts.Node | undefined;
+    const look = (node: ts.Node): void => {
+      const tag = ts.isJsxElement(node) ? node.openingElement : node;
+      if (isBox(node) && opening.test(tag.getText())) inner ??= node;
+      ts.forEachChild(node, look);
+    };
+    look(source);
+    assert.ok(inner, `${file} has no ${opening}`);
+    const boxes: Box[] = [];
+    for (let node: ts.Node | undefined = inner; node; node = node.parent) {
+      if (!isBox(node)) continue;
+      const beside = ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent) ? node.parent.children.filter(isBox) : [];
+      const previous = beside[beside.indexOf(node as ts.JsxChild) - 1];
+      boxes.push({ classes: classesOf(node), before: previous ? classesOf(previous) : null });
+    }
+    return boxes;
+  }
 
-    const bar = code.match(/className="fixed inset-x-0 bottom-14[^"]*"/)?.[0] ?? "";
-    assert.ok(
-      bar.includes(`md:left-${expandedW}`),
-      `the sidebar is w-${expandedW} expanded, so the bar must start at md:left-${expandedW}`
-    );
-    assert.ok(
-      bar.includes(`md:[nav.w-${collapsedW}~div_&]:left-${collapsedW}`),
-      `collapsed the sidebar is w-${collapsedW}, so the bar must follow nav.w-${collapsedW}`
-    );
+  test("the Start bar stands beside the menu, whatever width the menu has", () => {
+    // It was position: fixed, so it had to be told where the menu ends, and this
+    // test held the two numbers together - while at one of the menu's two widths
+    // the bar stood 208px too far to the right. A sticky bar is told nothing: it
+    // stands at the bottom of the column it is in, and the shell puts that column
+    // beside the menu. These are the things that takes.
+    const [bar, ...around] = boxesFrom("src/components/practice/FilterTree.tsx", /data-bar="bottom"/);
+    assert.ok(bar.classes.includes("sticky") && bar.classes.includes("bottom-0"), `the bar is ${bar.classes.join(" ")}`);
+    for (const cls of bar.classes) {
+      assert.doesNotMatch(
+        cls,
+        /(?:^|:)(?:fixed|absolute|relative|static|-?(?:left|right|inset|start|end|ml|mr|translate-x)-.*)$/,
+        `${cls} puts the bar somewhere of its own again`
+      );
+    }
+
+    // Sticky counts from the nearest box that scrolls or cuts off, and that has
+    // to be the shell's <main>. Anything between the two that does either would
+    // leave the bar at the end of the list, a long way below the screen.
+    const [, ...page] = boxesFrom("src/app/app/question-bank/[section]/page.tsx", /^<FilterTree\b/);
+    const between = [...around, ...page];
+    assert.ok(between.length > 0);
+    for (const { classes } of between) {
+      assert.ok(!classes.some((cls) => /overflow-|contain-|(?:^|:)(?:max-)?h-/.test(cls)), `the bar is caught in "${classes.join(" ")}"`);
+      assert.ok(classes.includes("flex-1") && classes.includes("flex-col"), "the page no longer fills the screen it is on");
+    }
+    const [main, column, shell] = boxesFrom("src/components/app/AppShellClient.tsx", /^<main\b/);
+    assert.ok(main.classes.includes("overflow-y-auto"), "the page scrolls in some other box");
+    assert.ok(column.classes.includes("flex-1") && column.classes.includes("min-w-0"));
+    assert.ok(shell.classes.includes("flex") && !shell.classes.includes("flex-col"), "the menu and the page no longer stand side by side");
+
+    // And on a tall screen with a short list it is still the bottom of the
+    // screen, and not wherever the list ends: what is above it takes the rest.
+    assert.ok(bar.before?.includes("flex-1"), "nothing pushes the bar down when the list is short");
   });
 });
 
@@ -567,9 +589,9 @@ describe("in Past Papers, only Check reveals the answer", () => {
   test("picking an option saves it and judges nothing", () => {
     // handlePick wrote isCorrect straight into state, and `solved` is derived
     // from it - so tapping the right option turned the choice green, revealed
-    // the answer and locked the list BEFORE Check was ever pressed. The Check
-    // pill then vanished, because AnswerChoiceList only shows it while the row
-    // is unlocked. The owner saw the consequence: "why you are making first
+    // the answer and locked the list BEFORE Check was ever pressed. Check then
+    // went away, because a solved question has nothing left to check. The
+    // owner saw the consequence: "why you are making first
     // question as inherent correct and showing me its explanation man, it
     // should be concealed".
     const fn = runner.slice(runner.indexOf("async function handlePick"), runner.indexOf("async function handleCheck"));
@@ -639,54 +661,61 @@ describe("the paper's question number and section boundary", () => {
   test("the number box cannot shift the stem between 1, 9, 10 and 52", () => {
     // The printed paper sets each question number in a filled box with a rule
     // running to the column edge - that is what makes a page of questions
-    // scannable. The failure mode to design out is a box that grows with the
-    // digit count, because then the stem below slides sideways from question 9
-    // to question 10.
-    //
-    // min-w-8 reserves two digits' width and tabular-nums makes every digit
-    // the same width, so 1 and 52 occupy an identical box. shrink-0 stops the
-    // rule beside it squeezing the number.
-    // Anchored on the box's own class string, not on the first {q.position}
-    // in the file - that one belongs to questionRange further up, and slicing
-    // from it would test the wrong element entirely.
-    const box = view.match(/className="flex h-7 min-w-8[^"]*"/);
+    // scannable. The least width keeps room for two digits, tabular-nums makes
+    // every digit the same width, and shrink-0 stops the rule squeezing it.
+    const box = /<span className="([^"]*)">\s*\{q\.position\}\s*<\/span>/.exec(view);
     assert.ok(box, "the number box was not found");
-    assert.match(box[0], /min-w-8/);
-    assert.match(box[0], /tabular-nums/);
-    assert.match(box[0], /shrink-0/);
+    assert.ok(Number(/\bmin-w-(\d+)\b/.exec(box[1])?.[1] ?? 0) >= 8, "no room is kept for a second digit");
+    assert.match(box[1], /\btabular-nums\b/);
+    assert.match(box[1], /\bshrink-0\b/);
+    // The stem is under the number's row and never beside the number, so no
+    // number can push it sideways.
+    const row = view.slice(view.lastIndexOf("<div", box.index), view.indexOf("Question ID {q.id}", box.index));
+    assert.match(row, /<\/div>[\s{}]*<p className="[^"]*">$/, "the number's row does not end before the question starts");
+    assert.doesNotMatch(row, /renderStem/);
   });
 
   test("a rule runs from the number, as the booklet draws it", () => {
     assert.match(view, /<span aria-hidden className="h-px min-w-4 flex-1 bg-divider" \/>/);
   });
 
-  // The CONTINUE/STOP foot and the section links under it are now ONE bar at
-  // the bottom of the paper (the owner: "There's too many things"). These pin
-  // the printed paper's boundary inside that bar; tests/paper-mode-phone.test.ts
-  // pins the gate on a chain that does not cover the whole test.
-  const bar = (() => {
-    const at = runner.indexOf('aria-label="Sections in this paper"');
-    assert.ok(at > -1, "the bottom bar is gone");
-    return runner.slice(at, runner.indexOf("</nav>", at));
-  })();
+  // tests/paper-mode-phone.test.ts holds the other half of this: a chain that
+  // does not cover the whole printed test gets a sentence and no STOP.
 
   test("STOP appears only at the end of the section, never between passages", () => {
     // Page 361 of the source shows passage 1 of the June 2017 Reading Test
     // ending with CONTINUE, not STOP. A STOP after every passage would tell
     // the student the test had ended five times.
-    const stop = bar.indexOf(">STOP<");
-    assert.ok(stop > -1, "the printed paper's STOP is gone");
-    const condition = bar.slice(bar.lastIndexOf("{", bar.lastIndexOf("sectionPosition", stop)), stop);
-    assert.match(condition, /isLastGroup && sectionPosition === sectionTotal/);
+    const stops = [...runner.matchAll(/>\s*STOP\s*</g)];
+    assert.equal(stops.length, 1, "STOP is printed once, or the printed paper's STOP is gone");
+    const before = runner.slice(0, stops[0].index);
+    const gate = before.slice(before.lastIndexOf("{sectionPosition"));
+    assert.match(gate, /^\{sectionPosition === sectionTotal && chainCoversTest && \(\s*<p className="[^"]*"$/);
+    // And only under the last passage of a sitting that holds two.
+    assert.match(before.slice(before.lastIndexOf("afterQuestions={")), /^afterQuestions=\{\s*isLastGroup \? \(/);
   });
 
   test("every other passage ends with the way on - the CONTINUE made pressable", () => {
-    // The old foot printed a CONTINUE arrow nobody could press, with the real
-    // link one row below it. The filled button on the right of the bar is the
-    // same instruction, and it does the thing it says.
-    const right = bar.slice(bar.indexOf("justify-end"));
-    assert.match(right, /\{nextSection\.label\} →/);
-    assert.match(right, /bg-blue-button|className=\{barOn\}/);
+    // The booklet prints CONTINUE with an arrow at the foot of the page. Here
+    // the button on the right of the bar is that instruction, and it does the
+    // thing it says.
+    const bar = runner.slice(runner.indexOf('aria-label="Sections in this paper"'), runner.indexOf("</nav>"));
+    for (const to of ["nextSection", "otherSubject"]) {
+      assert.match(
+        bar,
+        new RegExp(
+          `<Link href=\\{\`/app/past-papers/\\$\\{${to}\\.id\\}\`\\} className=\\{forward\\}>\\s*\\{${to}\\.label\\}\\s*<ArrowRightIcon`
+        )
+      );
+    }
+    // It turns yellow when the passage is done, and is a full button before.
+    assert.match(runner, /const groupDone = group\.questions\.every\(\(q\) => hasAnswer\(states\[q\.id\]\)\);/);
+    assert.match(runner, /const forward = `\$\{groupDone \? MAIN_BUTTON : BACK_BUTTON\} /);
+    const bars = read("src/components/practice/QuestionBar.tsx");
+    for (const name of ["MAIN_BUTTON", "BACK_BUTTON"]) {
+      const height = new RegExp(`export const ${name} =\\s*"[^"]*\\bmin-h-(\\d+)\\b`).exec(bars);
+      assert.ok(height && Number(height[1]) >= 11, `${name} is under the 44px minimum`);
+    }
   });
 
   test("no timing instruction on a screen with no clock", () => {
@@ -694,6 +723,7 @@ describe("the paper's question number and section boundary", () => {
     // timed room. This screen is untimed practice, so it was an instruction
     // about nothing - and "Do not turn to any other section" sat beside a
     // button whose job is to turn to the next one.
+    assert.match(runner, /clock=\{null\}/, "the strip has a clock now, so the sentence is worth a second look");
     assert.doesNotMatch(runner, /If you finish before time is called/);
     assert.doesNotMatch(runner, /Do not turn to any other section/);
   });
@@ -708,11 +738,10 @@ describe("the paper's question number and section boundary", () => {
 //
 // handleRestart set the index back to 0 and cleared none of it. Question 1's
 // bundle was evicted from the cache when it was answered, so a real fetch runs
-// - up to the 15s load timeout - and for that whole window the header, the
-// progress dashes and the action bar read "1 of N" while the body still shows
-// the LAST question, with the student's pick highlighted, the answer revealed
-// and the green "Correct" banner up. On a set that yielded a single question,
-// currentId never changes and it never clears at all.
+// - up to the 15s load timeout - and for that whole window both bars read
+// "1 of N" while the body still showed the LAST question, with the student's
+// pick highlighted, the answer revealed and "Correct" over it. On a set that
+// yielded a single question, currentId never changes and it never cleared.
 describe("restarting a set does not leave the last question on screen", () => {
   const screen = read("src/components/practice/QuestionScreen.tsx");
 

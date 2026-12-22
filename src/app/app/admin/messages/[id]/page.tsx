@@ -29,7 +29,7 @@ export default async function AdminThreadPage({ params }: { params: Promise<{ id
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl text-text">{thread.studentName ?? thread.studentEmail}</h1>
+          <h1 className="font-heading text-2xl font-semibold text-text">{thread.studentName ?? thread.studentEmail}</h1>
           <p className="mt-1 text-sm text-text-2">
             {thread.topic} · {thread.studentEmail}
           </p>

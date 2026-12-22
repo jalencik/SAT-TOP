@@ -46,6 +46,7 @@ async function writeSection(
   // not bust that cache would look like it silently failed for up to five
   // minutes. The admin screen re-reads the same row it just wrote.
   revalidatePath("/");
+  revalidatePath("/uz");
   revalidatePath("/app/admin/content");
 }
 

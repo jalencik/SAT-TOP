@@ -138,7 +138,7 @@ export default async function SatExamDatesPage() {
           </p>
 
           {dates.length === 0 ? (
-            <p className="mt-8 rounded-[2px] border border-divider bg-surface p-5 text-text-2">
+            <p className="mt-8 rounded-card border border-divider bg-surface p-5 text-text-2">
               Hozircha yangi sanalar e&apos;lon qilinmagan. College Board yangi kalendarni
               chiqarganda bu sahifa yangilanadi.
             </p>
@@ -156,7 +156,7 @@ export default async function SatExamDatesPage() {
                 return (
                   <li
                     key={d.examDate}
-                    className="rounded-[2px] border border-divider bg-surface p-4 sm:p-5"
+                    className="rounded-card border border-divider bg-surface p-4 sm:p-5"
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <h2 className="font-heading text-xl text-text">{uzDate(d.examDate)}</h2>
@@ -242,13 +242,13 @@ export default async function SatExamDatesPage() {
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/sign-in"
-                className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
+                className="flex min-h-11 items-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent"
               >
                 Bepul mashq qilishni boshlash
               </Link>
               <Link
                 href="/courses"
-                className="flex min-h-11 items-center rounded-[2px] border border-divider px-5 text-sm text-text-2 hover:text-text"
+                className="flex min-h-11 items-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
               >
                 SAT kurslarini ko&apos;rish
               </Link>

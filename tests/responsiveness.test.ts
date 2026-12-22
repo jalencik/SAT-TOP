@@ -14,8 +14,8 @@ import path from "node:path";
 //      phone none of those ever show either. Preflight also removes Chrome's
 //      grey tap highlight. A tapped control looked dead until the server
 //      answered.
-//   2. Every loading.tsx renders LoadingMountain, and .animate-loader-appear
-//      held it at opacity 0 for 300ms. Dynamic routes here measure 0.5-0.6s,
+//   2. The loading screen, LoadingMountain, was held at opacity 0 for 300ms by
+//      .animate-loader-appear. Dynamic routes here measure 0.5-0.6s,
 //      so a tab tap showed empty canvas, then the logo, then the page. Home
 //      then faded its cards in over 0.45s with up to 260ms of stagger on top.
 //   3. The tapped nav item did nothing while its route loaded, and Vocabulary
@@ -266,18 +266,30 @@ describe("the mock review and admin answer a tap with their own shape", () => {
   const REVIEW = "src/app/app/mocks/[sessionId]/review/(table)/loading.tsx";
   const QUESTION = "src/app/app/mocks/[sessionId]/review/[n]/loading.tsx";
   const ADMIN = "src/app/app/admin/loading.tsx";
+  // One reviewed question loads in the frame every question screen shares.
+  const FRAME = "src/components/practice/QuestionLoading.tsx";
+  const PAGE = "src/app/app/mocks/[sessionId]/review/[n]/page.tsx";
 
-  for (const file of [REVIEW, QUESTION, ADMIN]) {
+  for (const file of [REVIEW, FRAME, ADMIN]) {
     test(`${file} exists and says it is loading`, () => {
       assert.ok(existsSync(path.join(ROOT, file)), `${file} is missing`);
       const src = stripComments(read(file));
-      assert.match(src, /export default function/);
+      assert.match(src, /export (default )?function/);
       assert.match(src, /role="status"|aria-busy/, "a skeleton with nothing for a screen reader to announce");
       assert.doesNotMatch(src, /"use client"/, "a loading boundary must paint before any JS has run");
     });
   }
 
-  for (const file of [REVIEW, QUESTION]) {
+  test("one reviewed question loads in the shared frame, and says so in words", () => {
+    const src = stripComments(read(QUESTION));
+    assert.match(src, /export default function/);
+    assert.doesNotMatch(src, /"use client"/);
+    // The words go in as `label`, and the frame says them out loud.
+    assert.match(src, /return <QuestionLoading label="Loading [a-z ]+" \/>;/);
+    assert.match(stripComments(read(FRAME)), /<p role="status"[^>]*>\s*\{label\}\s*<\/p>/);
+  });
+
+  for (const file of [REVIEW, QUESTION, FRAME]) {
     test(`${file} is a skeleton of the page, not the full-screen mountain`, () => {
       assert.doesNotMatch(stripComments(read(file)), /LoadingMountain/);
     });
@@ -299,16 +311,37 @@ describe("the mock review and admin answer a tap with their own shape", () => {
 
   test("the one-question skeleton keeps the Previous / Next bar where it will be", () => {
     // The whole point: a student stepping through mistakes taps Next, and the
-    // bar under their thumb is still there while the next question loads.
-    const src = stripComments(read(QUESTION));
-    assert.match(src, /sticky bottom-0/);
-    assert.match(src, /grid-cols-2/);
+    // bar under their thumb is still there while the next question loads. The
+    // page and its skeleton both draw the shared <BottomBar>, as the last thing
+    // in a column whose middle takes all the room there is.
+    for (const file of [PAGE, FRAME]) {
+      const src = stripComments(read(file));
+      assert.match(src, /import \{[^}]*\bBottomBar\b[^}]*\} from "@\/components\/practice\/QuestionBar"/);
+      assert.equal(count(src, "<BottomBar"), 1, `${file} does not end in the one shared bar`);
+      const middle = src.search(/className="[^"]*\bmin-h-0\b[^"]*\bflex-1\b/);
+      assert.ok(middle !== -1 && middle < src.indexOf("<BottomBar"), `${file}: nothing holds the bar at the bottom`);
+    }
+    const frame = stripComments(read(FRAME));
+    assert.match(frame, /<\/BottomBar>\s*<\/div>\s*\);/, "something is drawn under the bar");
+    // Two blocks, for the two buttons that will be there.
+    const bar = frame.slice(frame.indexOf("<BottomBar>"), frame.indexOf("</BottomBar>"));
+    assert.equal(count(bar, "<span"), 2);
+    assert.doesNotMatch(bar, /<(button|a|Link)\b/, "a block that is not a button yet can be pressed");
+  });
+
+  test("the skeleton covers the screen as the question does, so the menu does not flash", () => {
+    for (const file of [PAGE, FRAME]) {
+      const box = stripComments(read(file)).match(/<div\b[^>]*\bdata-paper=[^>]*>/)?.[0] ?? "";
+      for (const part of ["fixed", "inset-0", "z-50", "bg-canvas", "flex-col"]) {
+        assert.match(box, new RegExp(`[\\s"]${part}[\\s"]`), `${file}: the outer box is not ${part}`);
+      }
+    }
   });
 
   test("the skeletons draw nothing a student could mistake for a result", () => {
     // CLAUDE.md: never hardcode student statistics. A placeholder number
     // would be exactly that.
-    for (const file of [REVIEW, QUESTION, ADMIN]) {
+    for (const file of [REVIEW, QUESTION, FRAME, ADMIN]) {
       const src = stripComments(read(file));
       const text = src.replace(/className="[^"]*"/g, "").replace(/<[^>]+>/g, " ");
       assert.doesNotMatch(text, /\b\d+\s*(\/|of|%|correct)/i, `${file} prints a number that looks like a score`);

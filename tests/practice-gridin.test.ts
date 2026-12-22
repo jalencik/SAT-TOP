@@ -38,26 +38,40 @@ const stripComments = (src: string) =>
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 const screen = stripComments(
-  readFileSync(path.join(ROOT, "src/components/practice/QuestionScreen.tsx"), "utf8")
+  readFileSync(path.join(ROOT, "src/components/practice/QuestionScreen.tsx"), "utf8").replace(/\r\n/g, "\n")
 );
 
-// Which flag decides whether a block renders: the LAST `{flag && (` opened
-// before it. Reading the gate rather than searching the whole file for a
-// string means these tests point at the block that was actually broken, not at
-// any line that happens to mention the same word.
-function gateBefore(needle: string): string {
-  const at = screen.indexOf(needle);
-  assert.notEqual(at, -1, `expected to find ${needle} in QuestionScreen`);
-  const gates = [...screen.slice(0, at).matchAll(/\{(checked|attempted) && \(/g)];
-  assert.ok(gates.length > 0, `no render gate found before ${needle}`);
-  return gates[gates.length - 1][1];
+// Every block that one of the two flags switches on, `{flag && ( ... )`, cut at
+// its own closing bracket. "The last gate before this line" is not enough: the
+// line can stand after the end of that block.
+const gated = [...screen.matchAll(/\{(checked|attempted) && \(/g)].map((found) => {
+  const open = found.index + found[0].length - 1;
+  let depth = 0;
+  for (let i = open; i < screen.length; i += 1) {
+    if (screen[i] === "(") depth += 1;
+    else if (screen[i] === ")" && --depth === 0) return { flag: found[1], block: screen.slice(open, i + 1) };
+  }
+  throw new Error(`the block behind ${found[0]} never closes`);
+});
+
+// The block that holds `needle`, which has to stand under exactly one flag.
+function gateAround(needle: string): { flag: string; block: string } {
+  const around = gated.filter(({ block }) => block.includes(needle));
+  assert.equal(around.length, 1, `expected one gate around ${needle}, found ${around.length}`);
+  return around[0];
+}
+
+// One function, cut at its own closing brace, which stands two spaces in.
+function fn(name: string): string {
+  const at = screen.search(new RegExp(`(async )?function ${name}\\(`));
+  assert.notEqual(at, -1, `expected ${name} to exist`);
+  return screen.slice(at, screen.indexOf("\n  }\n", at));
 }
 
 // The grid-in half of handleCheck: everything from the function down to the
 // `} else {` that starts the multiple-choice path.
 function sprBranch(): string {
-  const fn = screen.slice(screen.indexOf("async function handleCheck"));
-  const body = fn.slice(0, fn.indexOf("\n  function clearQuestionView"));
+  const body = fn("handleCheck");
   const split = body.indexOf("} else {");
   assert.notEqual(split, -1, "handleCheck no longer has a grid-in branch to read");
   return body.slice(0, split);
@@ -100,43 +114,45 @@ describe("a wrong grid-in answer says so", () => {
     );
   });
 
-  test("the verdict banner is driven by the attempt, not by the latch", () => {
-    // This is the "nothing happens" the student sees. The banner carries both
-    // verdicts - "Correct" and "Not quite - pick another answer and check
-    // again" - so gating it on the settled flag means the miss half could
-    // never appear for a grid-in.
-    assert.equal(
-      gateBefore("Not quite"),
-      "attempted",
-      "the wrong-answer banner is still gated on the flag a miss never sets"
-    );
+  test("the verdict is driven by the attempt, not by the latch", () => {
+    // This is the "nothing happens" the student sees. The row over the buttons
+    // carries both verdicts, "Correct" and "Not quite", so gating it on the
+    // settled flag means the miss half could never appear for a grid-in.
+    const { flag, block } = gateAround('"Not quite"}');
+    assert.equal(flag, "attempted", "the wrong-answer verdict is gated on the flag a miss never sets");
+    assert.match(block, /\{answeredCorrectly \? "Correct" : "Not quite"\}/);
+  });
+
+  test("a screen reader hears it, and hears what to do with a typed answer", () => {
+    // The live region is on the page before there is anything to say, or it is
+    // not read out. A grid-in has nothing to pick, so it says "try".
+    const region = screen.match(/<p role="status" className="sr-only">\s*\{attempted\s*\?([\s\S]*?)<\/p>/);
+    assert.ok(region, "the verdict is not announced after a miss");
+    assert.match(region[1], /questionType === "spr"\s*\?\s*"Not quite\. Try another answer and check again\."/);
+    assert.ok(!gated.some(({ block }) => block.includes(region[0])), "the live region arrives with its words");
   });
 
   test("the explanation opens after a miss, on a phone and on a desktop", () => {
-    // Three separate doors to the same rationale, and all three were shut:
-    // the phone-only button under the answer, the panel it opens, and the
-    // Explanation control in the action bar. The rationale is the product -
+    // Two doors to the same rationale: the Explanation button beside the
+    // verdict, and the panel it opens. The rationale is the product -
     // CLAUDE.md: official rationales exist for 100% of questions, show them -
     // and a student who got it wrong is the one who needs it.
+    const door = gateAround("setExplanationExpanded((v) => !v)");
+    assert.equal(door.flag, "attempted", "the Explanation button is hidden after a miss");
+    const at = door.block.indexOf("setExplanationExpanded((v) => !v)");
+    const button = door.block.slice(door.block.lastIndexOf("<button", at), door.block.indexOf("</button>", at));
+    assert.match(button, />\s*Explanation\s*$/);
+    assert.doesNotMatch(button, /disabled/);
+    assert.doesNotMatch(button, /\bhidden\b/, "the button is missing at some width, and it is the only one");
+    assert.match(button, /\bmin-h-11\b/, "CLAUDE.md #6: still a 44px target");
+    // Not inside the part that only a right answer shows.
+    const onlyRight = door.block.slice(door.block.indexOf("{answeredCorrectly && ("));
+    assert.ok(onlyRight.indexOf(")}") < onlyRight.indexOf("setExplanationExpanded"));
+
     assert.equal(
-      gateBefore("View explanation"),
+      gateAround("<ExplanationPanel").flag,
       "attempted",
-      "the phone-only View explanation button is still hidden after a miss"
-    );
-    assert.equal(
-      gateBefore("<ExplanationPanel"),
-      "attempted",
-      "the explanation panel is still not mounted after a miss"
-    );
-    assert.match(
-      screen,
-      /explanationDisabled=\{!attempted\}/,
-      "the action bar's Explanation button is still dead after a miss"
-    );
-    assert.doesNotMatch(
-      screen,
-      /explanationDisabled=\{!checked\}/,
-      "the action bar's Explanation button is still gated on the settled flag"
+      "the explanation panel is not mounted after a miss"
     );
   });
 });
@@ -178,21 +194,27 @@ describe("a wrong grid-in still gives nothing away", () => {
   });
 
   test("Try again is still offered only to a student who got it right", () => {
-    const banner = screen.slice(screen.indexOf("Not quite"));
-    const card = banner.slice(0, banner.indexOf("</div>"));
-    assert.match(card, /\{answeredCorrectly && \(/, "the retry button lost its condition");
-    assert.match(card, /Try again/);
+    const { block } = gateAround('"Not quite"}');
+    const again = block.match(/\{answeredCorrectly && \(([\s\S]*?)\)\}/);
+    assert.ok(again, "the retry button lost its condition");
+    assert.match(again[1], /onClick=\{handleTryAgain\}/);
+    assert.match(again[1], /Try again/);
+    assert.equal((screen.match(/onClick=\{handleTryAgain\}/g) ?? []).length, 1);
   });
 
   test("a verdict never outlives the answer it was about", () => {
-    // Three places clear it, and each one destroys the answer the banner would
-    // otherwise still be judging: a different multiple-choice pick, the Try
-    // again button emptying the box, and moving to another question.
-    for (const fn of ["handlePick", "handleTryAgain", "clearQuestionView"]) {
-      const at = screen.indexOf(`function ${fn}(`);
-      assert.notEqual(at, -1, `expected ${fn} to exist`);
-      const body = screen.slice(at, at + 900);
-      assert.match(body, /setAttempted\(false\)/, `${fn} leaves a stale verdict on screen`);
+    // Four places clear it, and each one takes away the answer the verdict
+    // would otherwise still be judging: a different multiple-choice pick, the
+    // Try again button emptying the box, moving to another question, and typing
+    // in the box again.
+    for (const name of ["handlePick", "handleTryAgain", "clearQuestionView"]) {
+      assert.match(fn(name), /setAttempted\(false\)/, `${name} leaves a stale verdict on screen`);
     }
+    const typing = screen.slice(screen.indexOf("onSprChange={(next) => {"));
+    assert.match(
+      typing.slice(0, typing.indexOf("}}")),
+      /setAttempted\(false\)/,
+      "typing leaves the verdict on the answer before it"
+    );
   });
 });

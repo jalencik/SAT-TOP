@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { FloatingPanel } from "@/components/practice/FloatingPanel";
 import { DockIcon, UndockIcon, ExpandIcon, ShrinkIcon } from "@/components/practice/exam-icons";
-import { useTheme } from "@/components/app/ThemeToggle";
+import { usePage } from "@/components/app/ThemeToggle";
 
 // The Desmos graphing calculator the real Digital SAT ships with (spec items
 // 4-7).
@@ -240,16 +240,28 @@ export function prefetchDesmosNow(): void {
 // browser's own timeout.
 const SLOW_LOAD_MS = 12000;
 
+// What the question gives up to a docked calculator, for the box the question
+// is in: the left 25rem of a computer screen, the lower part of a phone's. The
+// two share the page instead of lying on each other, so the equation is still
+// there to be typed in. The other half of this is `docked` in FloatingPanel.
+export const CALCULATOR_ROOM = "max-lg:h-2/5 max-lg:flex-none max-lg:w-full lg:ml-[25rem]";
+
 export function DesmosCalculator({
   onClose,
   boundsRef,
+  docked,
+  onDockedChange,
+  onPaper = false,
 }: {
   onClose: () => void;
   boundsRef: RefObject<HTMLElement | null>;
+  // Held by the screen, because the question moves aside for it. Dragging the
+  // header releases it (the owner's list, item 5: it must not be static).
+  docked: boolean;
+  onDockedChange: (docked: boolean) => void;
+  // A page of a book is light whatever the student chose for the others.
+  onPaper?: boolean;
 }) {
-  // Opens docked on the left, as in the owner's screenshot. Dragging the
-  // header releases it (spec item 5: it must not be static).
-  const [docked, setDocked] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [slow, setSlow] = useState(false);
@@ -259,7 +271,8 @@ export function DesmosCalculator({
   const [retry, setRetry] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<DesmosInstance | null>(null);
-  const [theme] = useTheme();
+  const [page] = usePage();
+  const dark = page === "dark" && !onPaper;
 
   // The owner's report was "tapping Desmos throws me into a keyboard".
   // Traced it: this panel and FloatingPanel have no hidden input and nothing
@@ -307,7 +320,7 @@ export function DesmosCalculator({
           settingsMenu: false,
           // Desmos draws its own frame; the panel already has one.
           border: false,
-          invertedColors: theme === "dark",
+          invertedColors: dark,
         });
         setStatus("ready");
       })
@@ -320,15 +333,15 @@ export function DesmosCalculator({
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-    // theme is deliberately absent: re-theming is done with updateSettings
+    // dark is deliberately absent: re-colouring is done with updateSettings
     // below rather than by rebuilding the calculator, which would throw away
     // whatever the student had graphed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retry]);
 
   useEffect(() => {
-    instanceRef.current?.updateSettings?.({ invertedColors: theme === "dark" });
-  }, [theme]);
+    instanceRef.current?.updateSettings?.({ invertedColors: dark });
+  }, [dark]);
 
   // Desmos measures its container once. Docking, expanding and collapsing all
   // change that container's size, so it has to be told.
@@ -347,33 +360,33 @@ export function DesmosCalculator({
       onClose={onClose}
       boundsRef={boundsRef}
       initialPositionClass="top-2 left-2"
-      width={docked ? "min(400px, 92%)" : expanded ? "min(560px, calc(100% - 1rem))" : "min(400px, calc(100% - 1rem))"}
+      width={expanded ? "min(560px, calc(100% - 1rem))" : "min(400px, calc(100% - 1rem))"}
       docked={docked}
-      onUndock={() => setDocked(false)}
+      onUndock={() => onDockedChange(false)}
       headerControls={
         <>
           <button
             type="button"
-            onClick={() => setDocked((v) => !v)}
+            onClick={() => onDockedChange(!docked)}
             aria-pressed={docked}
-            aria-label={docked ? "Undock the calculator" : "Dock the calculator to the left"}
-            title={docked ? "Undock" : "Dock left"}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
+            aria-label={docked ? "Undock the calculator" : "Dock the calculator beside the question"}
+            title={docked ? "Undock" : "Dock"}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
           >
             {docked ? <UndockIcon className="h-4 w-4" /> : <DockIcon className="h-4 w-4" />}
           </button>
           <button
             type="button"
             onClick={() => {
-              setExpanded((v) => !v);
-              setDocked(false);
+              setExpanded(docked || !expanded);
+              onDockedChange(false);
             }}
-            aria-pressed={expanded}
-            aria-label={expanded ? "Shrink the calculator" : "Expand the calculator"}
-            title={expanded ? "Shrink" : "Expand"}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
+            aria-pressed={expanded && !docked}
+            aria-label={expanded && !docked ? "Shrink the calculator" : "Expand the calculator"}
+            title={expanded && !docked ? "Shrink" : "Expand"}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
           >
-            {expanded ? <ShrinkIcon className="h-4 w-4" /> : <ExpandIcon className="h-4 w-4" />}
+            {expanded && !docked ? <ShrinkIcon className="h-4 w-4" /> : <ExpandIcon className="h-4 w-4" />}
           </button>
         </>
       }
@@ -412,7 +425,7 @@ export function DesmosCalculator({
                     setSlow(false);
                     setRetry((n) => n + 1);
                   }}
-                  className="min-h-11 rounded-[2px] border border-input-border px-4 text-sm text-text hover:border-blue focus-visible:outline-2 focus-visible:outline-blue"
+                  className="min-h-11 rounded-control border border-input-border px-4 text-sm text-text hover:border-blue focus-visible:outline-2 focus-visible:outline-blue"
                 >
                   Try again
                 </button>

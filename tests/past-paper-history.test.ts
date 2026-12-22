@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
 // A PAST-PAPER ANSWER IS KEPT, NOT OVERWRITTEN.
 //
@@ -275,15 +276,26 @@ describe("a printed paper is counted, never scored", () => {
   test("a card says how many questions were right, not what the student scored", () => {
     // The card's four-row definition list became ONE meta line (the owner:
     // "There's too many things"), so there is no "Questions correct" label to
-    // pin any more. What it protected is pinned on the phrase itself: a
-    // finished card says "7/10 correct", counted from the student's own
-    // answers, and nothing on it says "score".
+    // pin any more. What it protected is pinned on the phrase itself, by running
+    // the function that writes it: a finished card says how many of its
+    // questions were right, counted from the student's own answers, and nothing
+    // on it says "score".
     assert.doesNotMatch(list, /Your score/, '"score" on a printed paper reads as an SAT score');
-    const fn = list.slice(list.indexOf("function formatMyResult"));
-    const body = fn.slice(0, fn.indexOf("\n}\n"));
-    assert.match(body, /\$\{correct\}\/\$\{total\} correct/, "a finished card counts right answers");
-    assert.match(body, /Not started/);
     assert.match(list, /formatMyResult\(row\.myCorrect, row\.myAnswered, row\.questionCount\)/);
+    const decl = "function formatMyResult(";
+    const body = tsFunction(list, decl);
+    const whole = list.slice(list.indexOf(decl), list.indexOf(body) + body.length);
+    const js = ts.transpile(whole, { target: ts.ScriptTarget.ES2020 });
+    const says = new Function(`${js}\nreturn formatMyResult;`)() as (correct: number, answered: number, total: number) => string;
+
+    assert.match(says(7, 10, 10), /^7\D+10 correct$/, "a finished card counts right answers");
+    // Part-way it is progress, not a verdict: "1 of 3 right" said to somebody
+    // three questions in is true, and reads as a disaster.
+    assert.match(says(1, 3, 10), /^3\D+10 answered$/);
+    assert.match(says(0, 0, 10), /^Not started$/);
+    for (const phrase of [says(10, 10, 10), says(0, 10, 10), says(7, 10, 10), says(1, 3, 10)]) {
+      assert.doesNotMatch(phrase, /score|%|points/i, `"${phrase}" reads as an SAT score`);
+    }
   });
 });
 

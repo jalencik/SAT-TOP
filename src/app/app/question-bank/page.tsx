@@ -1,8 +1,8 @@
 import { Suspense, cache } from "react";
 import { unstable_cache } from "next/cache";
-import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { MathArt, ReadingArt } from "@/components/practice/SectionArt";
+import { MountainTile } from "@/components/climb/MountainTile";
+import { SectionTile } from "@/components/climb/SectionTile";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 
 // THE TWO CARDS DO NOT WAIT ON THE TWO NUMBERS.
@@ -68,92 +68,57 @@ async function SectionCount({ section }: { section: "math" | "rw" }) {
 }
 
 // No spinner. The placeholder is the sentence the number is about to finish,
-// in the dimmer of the two greys, so it occupies exactly one line of the same
-// text-sm the real count does and the card cannot change height under a
-// thumb that is already reaching for it.
+// on one line of the same text-sm the real count has, so the tile cannot change
+// height under a thumb that is already reaching for it.
 function CountPlaceholder() {
-  return <span className="text-text-3">Counting questions…</span>;
+  return <>Counting questions…</>;
 }
 
 export default function QuestionBankPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Question Bank</h1>
-      <p className="mt-1 text-text-2">Pick a section to filter by topic and start practising.</p>
+    <div className="@container w-full flex-1">
+      <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8">
+        {/* The small yellow mountain is the owner's: "for both mocks and
+            question banks ... to show that it is our brand". */}
+        <h1 className="flex items-center gap-2.5 font-heading text-2xl font-semibold text-text">
+          <MountainTile />
+          Question Bank
+        </h1>
+        <p className="mt-1 text-text-2">Pick a section, then the topics you want.</p>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <SectionCard
-          href="/app/question-bank/math"
-          title="Math"
-          count={
-            <Suspense fallback={<CountPlaceholder />}>
-              <SectionCount section="math" />
-            </Suspense>
-          }
-          accent="text-blue"
-          hover="hover:border-blue"
-          art={<MathArt className="h-full w-full text-blue" />}
-        />
-        <SectionCard
-          href="/app/question-bank/rw"
-          title="Reading &amp; Writing"
-          count={
-            <Suspense fallback={<CountPlaceholder />}>
-              <SectionCount section="rw" />
-            </Suspense>
-          }
-          accent="text-yellow"
-          hover="hover:border-yellow"
-          art={<ReadingArt className="h-full w-full text-yellow" />}
-        />
+        {/* prefetch, not the default `auto`. A section's page is dynamic - it
+            reads the signed-in student's own filter tree - so on `auto` Next
+            prefetches only as far as loading.tsx and the whole read still
+            happens after the tap (question_filter_tree measured at 422-813 ms
+            on 2026-09-10). There are exactly two ways on from this screen and
+            the student is here to open one of them, which is precisely the
+            case a full prefetch is for. */}
+        <div className="mt-6 grid grid-cols-2 gap-3 @min-[46rem]:gap-4">
+          <SectionTile
+            section="math"
+            prefetch
+            note={
+              <Suspense fallback={<CountPlaceholder />}>
+                <SectionCount section="math" />
+              </Suspense>
+            }
+          />
+          <SectionTile
+            section="rw"
+            prefetch
+            note={
+              <Suspense fallback={<CountPlaceholder />}>
+                <SectionCount section="rw" />
+              </Suspense>
+            }
+          />
+        </div>
+
+        {/* Directly beneath the two tiles. One notice under the pair rather
+            than one under each, or a phone would print the same paragraph
+            twice. */}
+        <TrademarkNotice className="mt-4" />
       </div>
-
-      {/* Directly beneath the two section cards. One notice under the pair
-          rather than one under each: at 375px the cards stack, so a per-card
-          copy would print the same paragraph twice down a phone screen. */}
-      <TrademarkNotice className="mt-4" />
     </div>
-  );
-}
-
-function SectionCard({
-  href,
-  title,
-  count,
-  accent,
-  hover,
-  art,
-}: {
-  href: string;
-  title: string;
-  count: React.ReactNode;
-  accent: string;
-  hover: string;
-  art: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      // prefetch, not the default `auto`. This route is dynamic - the section
-      // page reads the signed-in student's own filter tree - so on `auto`
-      // Next prefetches only as far as loading.tsx and the whole read still
-      // happens after the tap (question_filter_tree measured at 422-813 ms on
-      // 2026-09-10). There are exactly two destinations on this screen and
-      // the student is here to open one of them, which is precisely the case
-      // a full prefetch is for.
-      prefetch
-      className={`group relative flex min-h-40 flex-col justify-end overflow-hidden rounded-[2px] border border-divider bg-surface p-6 ${hover}`}
-    >
-      {/* duration-150, down from 300ms. The owner asked for animation that is
-          "not forced"; a decorative hover fade has no business running for
-          two tenths of a second longer than the tap it decorates. */}
-      <div className="pointer-events-none absolute inset-0 opacity-[0.18] transition-opacity duration-150 group-hover:opacity-30">
-        {art}
-      </div>
-      <div className="relative">
-        <span className={`font-heading text-xl ${accent}`}>{title}</span>
-        <span className="mt-1 block text-sm text-text-2">{count}</span>
-      </div>
-    </Link>
   );
 }

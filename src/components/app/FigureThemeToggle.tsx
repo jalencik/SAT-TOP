@@ -141,34 +141,26 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
   }
 
   return (
-    <div className="rounded-[2px] border border-divider bg-surface p-5">
+    <div>
       {/* items-start, not items-center. Measured at 375px, where this
           description runs to five lines: centred, the switch floats beside the
           middle of the paragraph and stops reading as the control for the
           heading above it. */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p id="figure-theme-label" className="text-sm text-text">
+          <p id="figure-theme-label" className="font-medium text-text">
             Dark figures
           </p>
-          {/* REWORDED 2026-09-10, when dark stopped being the thing you
-              switch TO and became the thing you switch OFF. The old text
-              described the old direction - "Graphs and diagrams sit on a white
-              card ... This draws them light on dark instead" - and a switch
-              that is already on, above a sentence telling the student what
-              turning it on would do, is worse than no help text at all.
-
-              Same four short sentences, same order, same job: what it is now,
-              what the switch does, what it costs, and - because the site's own
-              light/dark switch is the card directly above this one - what it
-              does NOT touch. "Figures" is the owner's word and stays in the
+          {/* It says what the switch is NOW, and what turning it off does: it
+              has been on by default since 2026-09-10, and a switch that is
+              already on above a sentence about turning it on is worse than no
+              help at all. "Figures" is the owner's word and stays in the
               heading; the body says graphs, which is the word a 15-year-old
               uses. */}
-          <p id="figure-theme-help" className="mt-0.5 text-xs text-text-3">
-            Graphs and diagrams are drawn light on dark, like the rest of the
-            app. Turn this off to put them back on a white card. Colours shift
-            a little either way, so check the preview. Nothing else on the site
-            changes.
+          <p id="figure-theme-help" className="mt-0.5 text-sm text-text-2">
+            Graphs and diagrams are drawn light on dark, like the page. Turn
+            this off to put them on a white card. Colors shift a little either
+            way, so check the preview.
           </p>
         </div>
         <button
@@ -179,13 +171,13 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
           aria-describedby="figure-theme-help"
           onClick={handleToggle}
           disabled={saving}
-          className={`relative flex h-11 w-[68px] shrink-0 items-center rounded-[2px] border px-1 transition-colors disabled:opacity-60 ${
+          className={`relative flex h-11 w-[68px] shrink-0 items-center rounded-control border px-1 transition-colors disabled:opacity-60 ${
             on ? "border-blue-button bg-blue-button" : "border-input-border bg-canvas"
           }`}
         >
           <span
             aria-hidden="true"
-            className={`h-8 w-8 rounded-[2px] transition-transform ${
+            className={`h-8 w-8 rounded-chip transition-transform ${
               on ? "translate-x-[26px] bg-on-accent" : "translate-x-0 bg-text-2"
             }`}
           />
@@ -198,18 +190,18 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
         <div className="figure-theme-preview">
           <FigurePreview />
         </div>
-        <p className="mt-2 text-xs text-text-3">
+        <p className="mt-2 text-sm text-text-2">
           {on ? "Preview: dark figures are on." : "Preview: figures on the white card."}
         </p>
       </div>
 
       <div aria-live="polite">
         {error ? (
-          <p role="alert" className="mt-2 text-xs text-red">
+          <p role="alert" className="mt-2 text-sm text-red">
             {error}
           </p>
         ) : (
-          justSaved && <p className="mt-2 text-xs text-green">Saved.</p>
+          justSaved && <p className="mt-2 text-sm text-green">Saved.</p>
         )}
       </div>
     </div>

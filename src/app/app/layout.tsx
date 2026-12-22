@@ -54,6 +54,10 @@ export const viewport: Viewport = {
   // zoom available" while keeping a sane ceiling.
   maximumScale: 5,
   userScalable: true,
+  // On Android the keyboard covers the bottom of the page unless the page says
+  // otherwise, and the bottom is where Check and Next are while a student types
+  // an answer. This shrinks the page instead. An iPhone does not know the word.
+  interactiveWidget: "resizes-content",
 };
 
 export default async function AppLayout({ children }: { children: ReactNode }) {

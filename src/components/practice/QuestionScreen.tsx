@@ -21,8 +21,9 @@ import { isAnswerCorrect } from "@/lib/answer-check";
 import type { DrawnSolution } from "@/lib/book-text";
 import { recordCheckpoint } from "@/lib/performance";
 import { ExamTopBar } from "@/components/practice/ExamTopBar";
-import { ExamProgressDashes } from "@/components/practice/ExamProgressDashes";
-import { DesmosCalculator } from "@/components/practice/DesmosCalculator";
+import { RidgeLine } from "@/components/climb/RidgeLine";
+import { lockAppChrome } from "@/components/app/AppShellClient";
+import { DesmosCalculator, CALCULATOR_ROOM } from "@/components/practice/DesmosCalculator";
 import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
 import { useFocusMode } from "@/components/practice/useFocusMode";
 import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
@@ -268,9 +269,9 @@ export type BookRun = {
 // QuestionScreen would put a value that changes every second back into that
 // component's render and undo the whole point of practice-clock.ts.
 //
-// Clamped at zero: running out of time reports that and nothing more. It
-// deliberately does not advance or submit - see the comment at the render
-// site.
+// Clamped at zero: running out of time reports that and nothing more. It does
+// NOT move on or submit: that would throw away an answer a student was in the
+// middle of typing, which is worse than a clock that has run over.
 function LiveTimingChip({
   clock,
   allottedSeconds,
@@ -459,11 +460,10 @@ export function QuestionScreen({
   // rewarding moment of the session. The Finish button reads "Saving…" while
   // this is true; see handleAdvance.
   const [finishing, setFinishing] = useState(false);
-  // The ABC toggle in the question header. On by default, exactly as Bluebook
-  // opens. Deliberately NOT reset per question - a student who turned the
-  // cross-out circles off wants them off for the whole sitting, not until the
-  // next question reinstates them.
-  const [eliminateVisible, setEliminateVisible] = useState(true);
+  // The ABC switch over the question. Off to begin with, as in the real exam:
+  // the circles take a sixth of an answer's width on a phone. Deliberately NOT
+  // reset per question - a student who turned them on wants them for the set.
+  const [eliminateVisible, setEliminateVisible] = useState(false);
   // Not useState. See practice-clock.ts: these two numbers changing once a
   // second used to re-render this entire component, and everything under it.
   const clock = usePracticeClock(session?.elapsedSeconds ?? 0);
@@ -483,6 +483,9 @@ export function QuestionScreen({
   // State rather than a ref on purpose: this decides what renders, and a ref
   // may not be read during render.
   const [calculatorEverOpened, setCalculatorEverOpened] = useState(false);
+  // Docked, it has a side of the page to itself and the question gives way to
+  // it. Dragged loose, it floats and the question has the whole page again.
+  const [calculatorDocked, setCalculatorDocked] = useState(true);
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
@@ -536,6 +539,9 @@ export function QuestionScreen({
     message: string;
   } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // The page between the two strips. The calculator and the reference sheet
+  // live inside it, so neither can cover the time or the yellow button.
+  const pageRef = useRef<HTMLDivElement>(null);
 
   // Put keyboard focus back on the question when a new one arrives.
   //
@@ -601,6 +607,13 @@ export function QuestionScreen({
   // panels are rendered inside this container: an element outside the
   // fullscreen element is not painted at all.
   const focus = useFocusMode(containerRef);
+
+  // The question covers the whole screen, so the menu under it must be out of
+  // reach of a keyboard as well. The summary at the end gives it back.
+  useEffect(() => {
+    if (finished) return;
+    return lockAppChrome();
+  }, [finished]);
 
   function focusNote(id: string) {
     // A mark's popover keeps the mark as it was when it opened, so one opened
@@ -1829,11 +1842,8 @@ export function QuestionScreen({
       })();
       return;
     } else {
-      // Mirrors the inline Check pill's own guard (AnswerChoiceList: showCheck
-      // requires !isElim) - a student who crossed out their own pending pick
-      // never sees a Check button for it by mouse, but the Enter shortcut
-      // below has no such condition of its own and would otherwise submit it
-      // anyway.
+      // The same rule as answerWaiting below: an answer the student crossed out
+      // after picking it is not their answer.
       if (!pendingChoice || eliminated.has(pendingChoice)) return;
       const mcqCorrect = isAnswerCorrect("mcq", pendingChoice, question.correctAnswer);
       recordResult(question, mcqCorrect);
@@ -2162,18 +2172,39 @@ export function QuestionScreen({
     if (session?.id) void toggleSessionEliminated(session.id, session.section, currentId, forQuestion);
   }
 
+  // AN ANSWER THAT IS GIVEN AND NOT JUDGED YET. The yellow button is Check then.
+  // After a verdict, and when there is nothing to check, it moves on.
+  const answerWaiting =
+    question !== null &&
+    !checked &&
+    !attempted &&
+    (question.questionType === "mcq"
+      ? pendingChoice !== null && !eliminated.has(pendingChoice)
+      : sprValue.trim() !== "");
+
+  function handleNext() {
+    if (!answerWaiting) {
+      void handleAdvance();
+      return;
+    }
+    // Check takes the same short lock a move does. The second tap of a double
+    // tap lands when the button already says Next, and would skip the very
+    // result it asked for.
+    if (movedTooRecently()) return;
+    void handleCheck();
+  }
+
   // Students drilling a 100-question set work far faster on the keyboard than
   // with a mouse, and the real Bluebook app supports the same muscle memory.
   useEffect(() => {
     if (finished) return;
-    // While any overlay is open its keystrokes belong to it. Without this,
-    // pressing Enter in the bug-report textarea silently advanced the question
-    // behind the dialog, and a/b/c/d answered it. The explanation sheet only
-    // covers the screen below lg - see ExplanationPanel - but explanationExpanded
-    // only ever becomes true from the phone-only "View explanation" button, so
-    // this never blocks arrow-key navigation on desktop.
-    if (bugOpen || vocabOpen || navOpen || explanationExpanded) return;
+    // An open dialog owns its keystrokes: Enter in the bug-report box used to
+    // move the question on behind it, and a, b, c, d answered it.
+    if (bugOpen || vocabOpen || navOpen) return;
     function onKey(event: KeyboardEvent) {
+      // The explanation covers the question on a phone. On a computer it stands
+      // beside it, and there Enter still means Next.
+      if (explanationExpanded && !window.matchMedia("(min-width: 64rem)").matches) return;
       const target = event.target as HTMLElement | null;
       // A keystroke typed into the calculator or the reference sheet belongs
       // to that panel. Desmos types into a hidden <textarea>, and without this
@@ -2182,31 +2213,35 @@ export function QuestionScreen({
       if (target?.closest("[data-exam-panel]")) return;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) {
-        // INPUT only: a textarea's Enter means "new line", never "advance" -
-        // the Wave 1 notes field is the one place this fires now, and it is
-        // multi-line by design (NotesPanel's rows={2}).
-        if (tag === "INPUT" && event.key === "Enter") {
-          if (checked) handleAdvance();
-          // Enter in the answer box presses Check, the same as the button
-          // beside it. It used to do nothing until the answer was checked by
-          // mouse - on a phone keyboard that is a second reach for every one
-          // of the 407 typed-answer questions.
-          else if (question?.questionType === "spr" && sprValue.trim() !== "") handleCheck();
+        // The answer box and nothing else: Enter in a note is a new line, and
+        // in the box for a question to the AI it sends that question.
+        if (target?.id === "spr-answer" && event.key === "Enter" && !event.repeat) {
+          event.preventDefault();
+          // A phone's keyboard covers the half of the screen the result is on.
+          if (window.matchMedia("(pointer: coarse)").matches) target.blur();
+          if (answerWaiting || attempted) handleNext();
         }
         return;
       }
-      // A focused button or link owns its own Enter/Space - swallowing those
-      // here would leave keyboard-only students unable to use the sidebar.
-      if (tag === "BUTTON" || tag === "A" || tag === "SELECT") return;
+      // A focused button or link owns its own Enter and Space. An answer is the
+      // exception. After a click on B the letters still pick and the arrows
+      // still move, and Enter on the answer that is already picked checks it.
+      if (tag === "BUTTON" || tag === "A" || tag === "SELECT") {
+        if (!target?.closest(".exam-choice-region")) return;
+        const look = target.dataset.choice;
+        if (event.key === "Enter" && (!look || look === "neutral")) return;
+      }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       if (event.key === "Enter") {
         event.preventDefault();
-        if (checked) handleAdvance();
-        else handleCheck();
+        // Not while the key is held down: it would check, move on, and check
+        // again.
+        if (!event.repeat && (answerWaiting || attempted)) handleNext();
         return;
       }
-      if (event.key === "ArrowRight" && checked && !isLast) {
+      if (event.repeat) return;
+      if (event.key === "ArrowRight" && !isLast) {
         event.preventDefault();
         goTo(index + 1);
         return;
@@ -2217,7 +2252,9 @@ export function QuestionScreen({
         return;
       }
       const keyIndex = CHOICE_KEYS.indexOf(event.key.toLowerCase());
-      if (keyIndex !== -1 && question?.questionType === "mcq" && question.choices && !checked) {
+      // A wrong answer leaves the others open, to the keys as to a finger.
+      // handlePick itself refuses once the right one is found.
+      if (keyIndex !== -1 && question?.questionType === "mcq" && question.choices) {
         const choice = question.choices[keyIndex];
         if (choice) {
           event.preventDefault();
@@ -2236,7 +2273,6 @@ export function QuestionScreen({
         totalQuestions={questionIds.length}
         returnHref={returnHref}
         onPracticeAgain={handleRestart}
-        sessionNumber={session?.number}
         continueHref={session?.continueHref ?? book?.next?.href ?? null}
         continueNote={book?.next?.note}
         reusingAnswered={session?.reusingAnswered ?? false}
@@ -2308,76 +2344,28 @@ export function QuestionScreen({
   const surfaceSection = question?.section ?? shownSection;
   const sectionName =
     surfaceSection === "math" ? "Math" : surfaceSection === "rw" ? "Reading & Writing" : null;
-  // The shape of the real exam's strip ("Section 1, Module 1 - Reading &
-  // Writing") without claiming to be a module a practice session is not in.
-  // ExamScreen can pass the literal exam wording through the same prop.
-  const sectionSuffix = sectionName ? ` — ${sectionName}` : "";
   const moduleLabel = book
     ? book.label
-    : session
-      ? `Practice, session ${session.number}${sectionSuffix}`
-      : `Practice${sectionSuffix}`;
+    : [sectionName ?? "Practice", session && `session ${session.number}`].filter(Boolean).join(", ");
   // The calculator and the reference sheet belong to the Math modules, exactly
   // as they do in Bluebook. On a 375px Reading & Writing screen the passage
   // and the question need every pixel the strip is not already using.
   const mathTools = surfaceSection === "math";
 
-  // Previous / Next. ONE element, rendered in one of two places: inside the
-  // question's answer pane (see QuestionBody's actionBar) when there is a
-  // question, and at the foot of the loading block when there is not - so the
-  // bar the student just pressed is still there for the next press.
-  const actionBar = (
-    <ExamActionBar
-      onPrevious={() => goTo(index - 1)}
-      previousDisabled={index === 0}
-      onNext={handleAdvance}
-      // "Saving…" from the tap on Finish until the summary appears - see
-      // handleAdvance. Without it that tap changed nothing on screen for as
-      // long as the checkpoint took.
-      nextLabel={finishing ? "Saving…" : isLast ? "Finish" : "Next"}
-      positionLabel={
-        <>
-          {index + 1} <span className="text-text-3">of</span> {questionIds.length}
-        </>
-      }
-      // A toggle, not an opener. It was setNavOpen(true), while the
-      // sheet renders a full-screen backdrop directly over the very
-      // button that opened it - so the control could only ever open,
-      // and the only way to close was to hit the backdrop. Pressing
-      // the same button twice did not undo the first press, which is
-      // exactly the "it does not understand the command" complaint.
-      onOpenNavigator={() => setNavOpen((v) => !v)}
-      navigatorOpen={navOpen}
-      onAddVocab={surfaceSection === "rw" ? () => setVocabOpen(true) : undefined}
-      // Explanation is one state now, explanationExpanded: below lg
-      // it is literally "is the sheet open"; at lg+ ExplanationPanel
-      // ignores it and docks unconditionally once checked (see the
-      // panel below), so pressing this button there is harmless -
-      // there is simply nothing left for it to reveal.
-      explanationOpen={explanationExpanded}
-      onToggleExplanation={() => setExplanationExpanded((v) => !v)}
-      // Enabled by an ATTEMPT, not by settling the question - a
-      // missed grid-in never settles, and it left this button dead
-      // for the rest of that question.
-      explanationDisabled={!attempted}
-    />
-  );
+  // Where the question stands on the page. The calculator, docked, takes the
+  // left of a wide screen or the lower part of a phone, and this gives way.
+  const column = `flex min-h-0 min-w-0 flex-1 flex-col ${
+    calculatorOpen && mathTools && calculatorDocked ? CALCULATOR_ROOM : ""
+  }`;
 
   return (
-    // Bounded to the viewport so the answer controls stay pinned at the bottom
-    // and only the question body scrolls - a long math question must never
-    // push Check/Next off the screen.
+    // The question has the whole screen, over the menu: the strip with the time,
+    // the page, and the strip with the yellow button. Only the page scrolls, so
+    // both strips are always where the thumb left them.
     //
-    // relative: the floating panels are absolutely positioned against this
-    // element, which is also the element that goes fullscreen in focus mode.
-    // fixed inset-0 while focused covers the app shell even on browsers that
-    // refused the fullscreen request (iOS Safari), so "only the question is on
-    // screen" holds either way.
-    //
-    // exam-surface sets the default cursor for the whole practice screen to
-    // the arrow (item 28) - it has to be here rather than on QuestionBody
-    // alone, or the top bar's timer and clock keep the browser's default
-    // I-beam and the I-beam stops meaning "this text is selectable".
+    // exam-surface sets the arrow as the cursor for all of it. It has to be here
+    // and not on QuestionBody alone, or the time keeps the browser's I-beam and
+    // the I-beam stops meaning "this text can be marked".
     <div
       ref={containerRef}
       // tabIndex -1 makes this focusable by script but keeps it out of the
@@ -2385,18 +2373,15 @@ export function QuestionScreen({
       // when a new question arrives - see that comment for why focus was
       // being lost in the first place.
       tabIndex={-1}
-      className={`exam-surface flex h-full min-h-0 flex-1 flex-col bg-canvas outline-none ${
-        focus.active ? "fixed inset-0 z-50" : "relative"
-      }`}
+      // The white page. A question out of a book stands on the book's own paper,
+      // which the book's route has already set around this.
+      data-paper={book ? undefined : "page"}
+      className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas outline-none"
     >
-      {/* The exam surface had NO heading at all - not one h1 or h2 across
-          QuestionScreen, QuestionBody, ExamTopBar or QuestionHeaderBar. Screen
-          reader users navigate by heading before anything else, so the core
-          screen of the product offered them nothing to navigate by.
-          It is visually hidden because the question itself is the visible
-          heading; a second one on screen would be noise. It doubles as the
-          accessible name for the focus move above, so a student who presses
-          Next hears "Question 4 of 25" instead of silence. */}
+      {/* Screen reader users move by heading before anything else, and this is
+          the core screen of the product. Hidden, because the question itself is
+          the heading on screen. It is also the name read out by the focus move
+          above, so Next is heard as "Question 4 of 25". */}
       <h1 className="sr-only">
         Question {numberOf(index)}
         {book ? `, ${index + 1} of ${questionIds.length} in this set` : ` of ${questionIds.length}`}
@@ -2404,19 +2389,12 @@ export function QuestionScreen({
       <ExamTopBar
         backHref={backHref ?? returnHref}
         moduleLabel={moduleLabel}
-        // The whole-run clock, not the per-question one - see totalSeconds's
-        // own comment above. This is the wiring the ExamTimer/interval
-        // comments upstream were left waiting for.
+        // The clock of the whole set, not of one question - see totalSeconds.
         clock={clock}
         timerPaused={timerPaused}
         onToggleTimerPause={() => setTimerPaused((v) => !v)}
         timerHidden={timerHidden}
         onToggleTimerHidden={() => setTimerHidden((v) => !v)}
-        // No mark prop here on purpose. Wave 1 moved the single Mark for
-        // Review control into QuestionHeaderBar, directly above the question -
-        // see toggleBookmark's own comment for why there is only one now. This
-        // strip stays the timer/tools/focus row and ExamTopBar renders nothing
-        // for Mark when the prop is absent.
         tools={
           mathTools
             ? {
@@ -2430,376 +2408,179 @@ export function QuestionScreen({
               }
             : null
         }
+        onAddVocab={surfaceSection === "rw" ? () => setVocabOpen(true) : undefined}
         focusActive={focus.active}
         onToggleFocusMode={() => (focus.active ? focus.exit() : focus.enter())}
         onBugReport={() => setBugOpen(true)}
         interruptions={focus.interruptions}
         bannerVisible={focus.bannerVisible}
         onDismissBanner={focus.dismissBanner}
-      />
+        // A book has one colour of paper, and its printed strip has no ridge.
+        pageSwitch={!book}
+      >
+        {!book && <RidgeLine done={index} total={questionIds.length} />}
+      </ExamTopBar>
 
-      {/* Round 2: Bluebook's own segmented dash strip, not a plain fill bar -
-          see ExamProgressDashes' header comment for why it takes only a
-          count and not the current position. */}
-      <ExamProgressDashes total={questionIds.length} />
-
-      {/* body row - the question on the left, the explanation docked to its
-          right on desktop (ExplanationPanel is `hidden` below lg unless the
-          student opened it, and always visible at lg+ once checked).
-
-          ONLY THIS ROW CHANGES WHILE A QUESTION LOADS. The top bar above, the
-          dash strips, the calculator and the reference sheet below, and
-          Previous / Next all stay mounted and where they were - see goTo. */}
-      {question && attempt ? (
-        <div className="flex min-h-0 flex-1">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <QuestionBody
-              // ROUNDED HERE, SQUARE ON THE EXAM AND ON PAPER.
-              // The owner: the option boxes looked too "sharply rectangular" and
-              // should be rounded so they look "more professional" - then he drew
-              // the line himself, "everywhere except the mock exam and past
-              // papers man". Those two are imitations, one of Bluebook and one of
-              // a printed booklet, and square corners are part of the imitation.
-              // So this is the ONLY caller that asks for the rounded box; the
-              // other two say nothing and get the square default.
-              choiceSurface="practice"
-              question={question}
-              selectedChoice={pendingChoice}
-              sprValue={sprValue}
-              eliminated={eliminated}
-              // Locked only once they have it right. See handlePick.
-              locked={checked && answeredCorrectly}
-              revealAnswer={checked && revealCorrect ? question.correctAnswer : null}
-              // Every wrong pick so far stays struck, not just the latest one.
-              wrongChoices={wrongChoiceSet}
-              onPick={handlePick}
-              onSprChange={(next) => {
-                setSprValue(next);
-                // A VERDICT MUST NOT OUTLIVE THE ANSWER IT WAS ABOUT.
-                //
-                // handlePick clears the multiple-choice verdict the moment a
-                // different option is chosen, for exactly this reason. The
-                // grid-in path had no equivalent, so after a miss the red "not
-                // quite" banner stayed up judging an answer that was no longer
-                // in the box while the student typed a new one.
-                //
-                // Only `attempted` is cleared. `checked` is deliberately left
-                // alone: it is what keeps a CORRECT answer settled, and it is
-                // never true here anyway, because a settled question does not
-                // reach this handler.
-                setAttempted(false);
-              }}
-              // Blur is the invariant that holds: a draft can only exist if the
-              // student focused the box, and every way out of it blurs it first.
-              // saveAnswer de-duplicates, so blur-then-Check is still one write.
-              onSprBlur={() => void flushPendingAnswer()}
-              onToggleEliminate={toggleEliminate}
-              eliminateVisible={eliminateVisible}
-              onCheck={handleCheck}
-              communityStats={communityStats}
-              headerBar={
-                <QuestionHeaderBar
-                  questionNumber={numberOf(index)}
-                  marked={bookmarked}
-                  onToggleMark={() => void toggleBookmark()}
-                  eliminateVisible={eliminateVisible}
-                  onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
-                  onReport={() => setBugOpen(true)}
-                  // onOpenNotes is deliberately not passed yet: the notes surface
-                  // belongs to the annotation work, and a button that opens nothing
-                  // is worse than no button. Pass a handler here to light it up.
-                />
-              }
-              actionBar={actionBar}
-              // Phase 10, practice only. ExamScreen passes neither of these two, so
-              // the exam keeps the plain renderer and the fixed 50/50 split.
-              splitResizable
-              sprHint={question.own?.hint}
-              // Highlights and notes are kept by bank question, so a question
-              // that stands only in a book is drawn without them.
-              renderHtml={question.own ? undefined : ({ html, block, className }) => (
-                <AnnotatableHtml
-                  // New question, new offset space - remount rather than repaint.
-                  key={`${question.id}-${block}`}
-                  html={html}
-                  className={className}
-                  annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
-                  onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
-                  onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
-                  onRemove={(id) => void handleRemoveAnnotation(id)}
-                  onOpenNote={(id) => focusNote(id)}
-                />
-              )}
-              // One panel for the whole question, holding notes from the passage
-              // and from the stem together - a student looking for what they
-              // wrote does not care which half of the screen it came from.
-              notesPanel={
-                question.own ? null : <NotesPanel
-                  annotations={annotations}
-                  focusId={noteFocus?.id ?? null}
-                  focusKey={noteFocus?.nonce ?? 0}
-                  // A card opened on a mark that was still saving keeps its
-                  // key, draft and pending save when the mark's stored id
-                  // arrives - see handleSaveHighlight.
-                  renamedIds={renamedAnnotationIds}
-                  onChangeNote={(id, note) => void handleSaveNote(id, note)}
-                  onRemoveNote={(id) => {
-                    void handleSaveNote(id, "");
-                    // Deleting the note this card is focused on has to release
-                    // that focus too, or the empty card it leaves behind keeps
-                    // matching NotesPanel's "id === focusId" test and never
-                    // clears.
-                    setNoteFocus((prev) => (prev?.id === id ? null : prev));
-                  }}
-                />
-              }
-              beforeStem={
-                // Identity of the question sits in its own panel above the stem
-                // rather than trailing under the answer as a stray line of text.
-                // Question ID lives here too (not gated behind Check, unlike
-                // ExplanationPanel's own "Question Info" tab) so a student can
-                // reference it - for a bug report, for instance - immediately.
-                <div className="mb-5 rounded-[2px] border border-divider bg-surface px-4 py-3">
-                  {/* Two columns that collapse to two rows on a phone. The
-                      countdown is a peer of the Math/Hard chips rather than fine
-                      print beneath them - it was an 11px grey line here and the
-                      owner reported never noticing the mode was on at all.
-
-                      THE COLLAPSE NEEDS A REAL BASIS, AND FOR A LONG TIME IT DID
-                      NOT HAVE ONE. This column was `min-w-0 flex-1`. `flex-1` is
-                      `flex: 1 1 0%`, so its flex base size is 0, and `min-w-0`
-                      removes the automatic min-content floor that would otherwise
-                      lift its outer hypothetical main size back up - and that
-                      hypothetical size is the number flexbox uses to decide where
-                      a flex line breaks. A zero-wide item cannot push a sibling
-                      onto a second line, so `flex-wrap` had nothing to act on and
-                      the clock never left row 1. The comment above described
-                      behaviour the classes could not produce.
-
-                      What the student got instead, arithmetic off the classes:
-                      the row is viewport - 48 (QuestionBody's answer pane px-6)
-                      - 32 (this panel's px-4) - 2 (its border) = 293px at 375px
-                      and 238px at 320px, and the countdown is `shrink-0` at
-                      ~211px, so the credentials were left 293-16-211 = ~66px and
-                      238-16-211 = ~11px. Measured in a browser against the
-                      production stylesheet: 62.8px and 11.3px. Into that went a
-                      `whitespace-nowrap` "Medium" chip ~76px wide and a topic
-                      label up to 105 characters, which break-words then shattered
-                      mid-word - 12 lines at 375px, 68 at 320px, for a panel 385px
-                      and 1473px tall. The question itself was below the fold.
-
-                      `grow basis-64` (16rem = 256px) is the fix: 256 + 16 + 211 =
-                      483px, so the line breaks on any row narrower than that and
-                      the credentials take the whole 293px / 238px, with the clock
-                      on its own row under them. Deliberately NOT an `sm:` stack:
-                      at md+ a Reading & Writing question splits into two panes
-                      and this panel is ~302px wide inside the answer pane, so a
-                      viewport-keyed rule would put the same sliver back on a
-                      laptop. The break has to follow the width that actually
-                      varies. min-w-0 stays for the wrapped row, where it is what
-                      lets a long unbroken token wrap instead of overflowing.
-                      Covered by tests/question-screen-space.test.ts. */}
-                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-                    <div className="min-w-0 grow basis-64">
-                      <QuestionChips
-                        section={question.section}
-                        domain={question.domain}
-                        skill={question.skill}
-                        difficulty={question.difficulty}
-                      />
-                      <p className="mt-1.5 text-[11px] text-text-3">
-                        {question.own?.place ?? `Question ID ${question.id}`}
+      {/* ONLY THIS ROW CHANGES WHILE A QUESTION LOADS. The two strips, the
+          calculator and the reference sheet all stay mounted and where they
+          were - see goTo. question-page is what the watermark stands on. */}
+      <div ref={pageRef} className="question-page relative flex min-h-0 flex-1">
+        {question && attempt ? (
+          <>
+            <div className={column}>
+              <QuestionBody
+                question={question}
+                selectedChoice={pendingChoice}
+                sprValue={sprValue}
+                eliminated={eliminated}
+                // Locked only once they have it right. See handlePick.
+                locked={checked && answeredCorrectly}
+                revealAnswer={checked && revealCorrect ? question.correctAnswer : null}
+                // Every wrong pick so far stays struck, not just the latest one.
+                wrongChoices={wrongChoiceSet}
+                onPick={handlePick}
+                onSprChange={(next) => {
+                  setSprValue(next);
+                  // A VERDICT MUST NOT OUTLIVE THE ANSWER IT WAS ABOUT. The same
+                  // rule as handlePick's: after a miss, "Not quite" stayed up
+                  // over the new answer while the student was typing it.
+                  //
+                  // `checked` is left alone. It keeps a CORRECT answer settled,
+                  // and a settled question never reaches this handler.
+                  setAttempted(false);
+                }}
+                // Blur is the invariant that holds: a draft can only exist if the
+                // student focused the box, and every way out of it blurs it first.
+                // saveAnswer de-duplicates, so blur-then-Check is still one write.
+                onSprBlur={() => void flushPendingAnswer()}
+                onToggleEliminate={toggleEliminate}
+                eliminateVisible={eliminateVisible}
+                headerBar={
+                  <QuestionHeaderBar
+                    questionNumber={numberOf(index)}
+                    marked={bookmarked}
+                    onToggleMark={() => void toggleBookmark()}
+                    eliminateVisible={eliminateVisible}
+                    onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+                    onReport={() => setBugOpen(true)}
+                    countdown={
+                      allotment !== null ? (
+                        <LiveTimingChip clock={clock} allottedSeconds={allotment} modeLabel={timingModeLabel} />
+                      ) : undefined
+                    }
+                  />
+                }
+                splitResizable
+                sprHint={question.own?.hint}
+                // Highlights and notes are kept by bank question, so a question
+                // that stands only in a book is drawn without them.
+                renderHtml={question.own ? undefined : ({ html, block, className }) => (
+                  <AnnotatableHtml
+                    // New question, new offset space - remount rather than repaint.
+                    key={`${question.id}-${block}`}
+                    html={html}
+                    className={className}
+                    annotations={block === "stimulus" ? stimulusAnnotations : stemAnnotations}
+                    onSave={(request, openNote) => void handleSaveHighlight(block, request, openNote)}
+                    onRestyle={(id, colour, underline) => void handleRestyleAnnotation(id, colour, underline)}
+                    onRemove={(id) => void handleRemoveAnnotation(id)}
+                    onOpenNote={(id) => focusNote(id)}
+                  />
+                )}
+                // One panel for the whole question, holding notes from the passage
+                // and from the stem together - a student looking for what they
+                // wrote does not care which half of the screen it came from.
+                notesPanel={
+                  question.own ? null : <NotesPanel
+                    annotations={annotations}
+                    focusId={noteFocus?.id ?? null}
+                    focusKey={noteFocus?.nonce ?? 0}
+                    // A card opened on a mark that was still saving keeps its
+                    // key, draft and pending save when the mark's stored id
+                    // arrives - see handleSaveHighlight.
+                    renamedIds={renamedAnnotationIds}
+                    onChangeNote={(id, note) => void handleSaveNote(id, note)}
+                    onRemoveNote={(id) => {
+                      void handleSaveNote(id, "");
+                      // Deleting the note this card is focused on has to release
+                      // that focus too, or the empty card it leaves behind keeps
+                      // matching NotesPanel's "id === focusId" test and never
+                      // clears.
+                      setNoteFocus((prev) => (prev?.id === id ? null : prev));
+                    }}
+                  />
+                }
+                // Where it is printed, for a student with the book open too.
+                beforeStem={
+                  question.own && <p className="mb-2 text-sm text-text-3">{question.own.place}</p>
+                }
+              >
+                {/* A highlight, note or removal the server did not take. Shown on
+                    the question it is about: the mark has already been taken back
+                    (or, for a recolour or note, kept on screen but not stored), so
+                    this is the only thing that says why. It clears the next time
+                    the student highlights on this question. */}
+                {annotationFailure?.questionId === currentId && (
+                  <p
+                    role="alert"
+                    className="mt-6 rounded-card border border-red/40 bg-red/10 px-4 py-3 text-base text-red"
+                  >
+                    {annotationFailure.message}
+                  </p>
+                )}
+                {/* AFTER the answer. Standing over the question, the topic and the
+                    word "Hard" were a hint on how to solve it, and on a phone they
+                    took the room the question needed. */}
+                {attempted && (
+                  <div className="mt-8 border-t border-divider pt-5">
+                    <QuestionChips
+                      section={question.section}
+                      domain={question.domain}
+                      skill={question.skill}
+                      difficulty={question.difficulty}
+                    />
+                    {!question.own && (
+                      <p className="mt-2 text-sm text-text-3">
+                        Question ID {question.id}. Source: College Board.
                       </p>
-                    </div>
-                    {/* Deliberately does NOT advance or submit when it hits zero.
-                        Running out of time reports that and nothing more:
-                        auto-advancing would throw away an answer a student was
-                        midway through typing, which is a far worse outcome than
-                        an overrun clock, and whether a timed run should
-                        force-submit is a product decision, not an engineering
-                        one. */}
-                    {allotment !== null && (
-                      <LiveTimingChip
-                        clock={clock}
-                        allottedSeconds={allotment}
-                        modeLabel={timingModeLabel}
-                      />
                     )}
                   </div>
-                </div>
-              }
-              // stemAside used to hold a second bookmark button here, beside the
-              // stem. That was the duplicate: the only bookmark on the question
-              // is now the one in the header row above.
-            >
-              {/* Shown wherever the student is now, and NAMING the question it
-                  is about when that is not the one on screen.
+                )}
+              </QuestionBody>
+            </div>
 
-                  Tagging it fixed the first bug - a late failure from question N
-                  claiming that question N+1 had failed. But rendering it only on
-                  the matching question created the opposite one: goTo advances
-                  the index before the fire-and-forget flush can reject, so the
-                  banner had nowhere to appear and a dropped answer went
-                  completely silent. Both are wrong. This says the true thing:
-                  which answer was lost, and that it needs giving again. */}
-              {saveFailure && (
-                <div
-                  role="alert"
-                  className="mt-5 flex flex-wrap items-center gap-3 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red"
-                >
-                  {saveFailure.questionId === currentId ? (
-                    <span>That answer did not save - check your connection and choose again.</span>
-                  ) : (
-                    <>
-                      <span className="min-w-0 flex-1">
-                        Question {numberOf(saveFailure.number - 1)}: that answer did not save.
-                      </span>
-                      {/* A one-tap way to act on it. Without this the banner is
-                          a nag: it stays on every question for the rest of the
-                          session (correctly - the answer really is missing) and
-                          the only way to clear it is to find that question again
-                          by hand. Honest and unactionable is not good enough on
-                          a phone. */}
-                      <button
-                        type="button"
-                        onClick={() => goTo(saveFailure.number - 1)}
-                        className="min-h-11 shrink-0 rounded-[2px] border border-red px-3 text-xs text-red"
-                      >
-                        Go to question {numberOf(saveFailure.number - 1)}
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-              {/* A highlight, note or removal the server did not take. Shown on
-                  the question it is about, in the same red as the answer
-                  warning: the mark has already been taken back (or, for a
-                  recolour or note, kept on screen but not stored), so this is
-                  the only thing that says why. It clears the next time the
-                  student highlights on this question. */}
-              {annotationFailure?.questionId === currentId && (
-                <div
-                  role="alert"
-                  className="mt-5 rounded-[2px] border border-red/40 bg-red/10 px-4 py-3 text-sm text-red"
-                >
-                  {annotationFailure.message}
-                </div>
-              )}
-              {attempted && (
-                // `attempted`, not `checked`: a missed grid-in never sets
-                // `checked` (that is what leaves the box open), so gating the
-                // verdict on it meant the "Not quite" half of this card could
-                // never appear for a typed answer - the student pressed Check
-                // and the screen simply did not move.
-                //
-                // flex-wrap, not a forced single row: on a narrow phone, status
-                // text + "Correct answer: <value>" + a button all on one line
-                // had nowhere for a longer SPR answer to go, so it crowded or
-                // rode over the button - a real overflow bug, not a z-index
-                // issue (this screen has no fixed/absolute overlay outside
-                // actual dialogs). The status text also gets its own min-w-0
-                // column so it wraps independently instead of squeezing the
-                // button. Shared by MCQ and SPR - answeredCorrectly already
-                // branches on question.questionType above, so this one card
-                // covers both.
-                <div
-                  className={`animate-rise mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[2px] border px-4 py-3 ${
-                    answeredCorrectly ? "border-green/40 bg-green/10" : "border-red/40 bg-red/10"
-                  }`}
-                  role="status"
-                  aria-live="polite"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className={`font-medium ${answeredCorrectly ? "text-green" : "text-red"}`}>
-                      {answeredCorrectly
-                        ? "Correct"
-                        : question.questionType === "spr"
-                          ? // A grid-in has nothing to PICK. This banner only
-                            // started reaching grid-in students when the miss
-                            // case was given feedback at all, and the multiple
-                            // choice wording came with it - telling a student to
-                            // pick another answer while they look at a text box.
-                            // PaperSectionView already says it the neutral way.
-                            "Not quite — try another answer and check again"
-                          : "Not quite — pick another answer and check again"}
-                    </span>
-                  </span>
-                  {/* Only when they got it RIGHT. After a wrong answer the student
-                      can now just pick another option and check again, so this
-                      button was pure friction - a gate between wanting to try B
-                      and being allowed to. It stays for the correct case because
-                      that one genuinely does latch, and because a question opened
-                      from Saved or Mistakes loads ALREADY answered: without it
-                      there would be no way to re-attempt one they got right. */}
-                  {answeredCorrectly && (
-                    <button
-                      onClick={handleTryAgain}
-                      className="flex min-h-11 shrink-0 items-center rounded-[2px] border border-divider px-4 text-sm font-medium text-text-2 hover:text-text"
-                    >
-                      Try again
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Below lg, ExplanationPanel is a sheet the student opens, not a
-                  dock they can already see - see its header comment - so a phone
-                  needs its own way in. At lg+ the panel sits in the row to the
-                  right the moment the question is checked, and this button would
-                  be redundant, hence lg:hidden. The action bar's Explanation
-                  button opens the same sheet; this is the second, more obvious
-                  way in right where the student is already looking. */}
-              {attempted && (
-                <button
-                  onClick={() => setExplanationExpanded(true)}
-                  className="animate-rise mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] border border-divider text-sm text-text-2 hover:text-text lg:hidden"
-                >
-                  View explanation
-                </button>
-              )}
-            </QuestionBody>
-          </div>
-
-          {/* Explanation, Ask AI and Question Info - see ExplanationPanel's
-              header comment. Keyed by question id: its own "which choice is
-              open" state has to reset on a new question exactly like
-              AnnotatableHtml's offset space does above, and a key is the only
-              way to force that since the panel has no effect watching question.id. */}
-          {/* Mounted once an answer has been JUDGED, not once the question has
-              settled. A student who got a grid-in wrong is the one who most needs
-              the official rationale, and this panel - along with the phone button
-              above and the action bar's Explanation control - used to be shut to
-              them for the rest of that question. */}
-          {attempted && (
-            <ExplanationPanel
-              key={question.id}
-              question={question}
-              solution={question.own?.solution ?? book?.solutions[question.id]}
-              selectedChoice={pendingChoice}
-              expanded={explanationExpanded}
-              onClose={() => setExplanationExpanded(false)}
-              onReport={() => setBugOpen(true)}
-            />
-          )}
-        </div>
-      ) : (
-        // THE QUESTION IS ON ITS WAY, OR DID NOT COME. The same column the
-        // question will fill, with the same Previous / Next bar at its foot -
-        // the bar the student just pressed is still under their thumb.
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {/* Mounted once an answer has been JUDGED, not once the question has
+                settled: a student who got a grid-in wrong is the one who most
+                needs the official explanation. Keyed by question, because which
+                answer is open inside it has to start again on a new one. */}
+            {attempted && (
+              <ExplanationPanel
+                key={question.id}
+                question={question}
+                solution={question.own?.solution ?? book?.solutions[question.id]}
+                selectedChoice={pendingChoice}
+                communityStats={communityStats}
+                expanded={explanationExpanded}
+                onClose={() => setExplanationExpanded(false)}
+                onReport={() => setBugOpen(true)}
+              />
+            )}
+          </>
+        ) : (
+          // THE QUESTION IS ON ITS WAY, OR DID NOT COME.
+          <div className={`${column} overflow-y-auto overscroll-contain`}>
             {loadFailed && loadFailure.locked ? (
               // ON THE MOCK EXAM THEY ARE SITTING. Practice sends the answer
               // with the question, so it stays closed until the mock is over -
               // see src/lib/exam-containment.ts. No Try again: it would be
               // refused the same way every time.
               <div
-                className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center"
+                className="flex flex-1 flex-col items-center justify-center gap-5 px-5 py-12 text-center"
                 role="status"
               >
                 <div className="max-w-sm">
-                  <p className="text-text">This question is on your mock exam</p>
-                  <p className="mt-2 text-sm text-text-2">
+                  <p className="text-lg font-medium text-text">This question is on your mock exam</p>
+                  <p className="mt-2 text-base text-text-2">
                     You have a mock exam open with this question in it, so practice
                     keeps it closed for now. It opens again when you finish the mock,
                     or a day after you last worked on it. Every answer you have
@@ -2810,7 +2591,7 @@ export function QuestionScreen({
                   <button
                     type="button"
                     onClick={() => goTo(index + 1)}
-                    className="flex min-h-11 w-full max-w-sm items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110 sm:w-auto"
+                    className="flex min-h-11 w-full max-w-sm items-center justify-center rounded-control bg-blue-button px-5 text-base font-medium text-on-accent hover:brightness-110 sm:w-auto"
                   >
                     Skip to the next question
                   </button>
@@ -2818,23 +2599,23 @@ export function QuestionScreen({
               </div>
             ) : loadFailed ? (
               <div
-                className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center"
+                className="flex flex-1 flex-col items-center justify-center gap-5 px-5 py-12 text-center"
                 role="alert"
               >
                 <div className="max-w-sm">
-                  <p className="text-text">This question did not load</p>
-                  <p className="mt-2 text-sm text-text-2">
+                  <p className="text-lg font-medium text-text">This question did not load</p>
+                  <p className="mt-2 text-base text-text-2">
                     This is usually the connection. Every answer you have already
                     given is saved; none of them are lost.
                   </p>
                 </div>
                 {/* Column-first: two 44px targets side by side on a 375px phone
                     leave neither room for its label. */}
-                <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
+                <div className="flex w-full max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
                   <button
                     type="button"
                     onClick={retryLoad}
-                    className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110"
+                    className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-base font-medium text-on-accent hover:brightness-110"
                   >
                     Try again
                   </button>
@@ -2846,7 +2627,7 @@ export function QuestionScreen({
                     <button
                       type="button"
                       onClick={() => goTo(index + 1)}
-                      className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm font-medium text-text-2 hover:border-input-border hover:text-text"
+                      className="flex min-h-11 items-center justify-center rounded-control border border-input-border px-5 text-base text-text-2 hover:text-text"
                     >
                       Skip to the next question
                     </button>
@@ -2863,41 +2644,36 @@ export function QuestionScreen({
                   <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
+                    className="flex min-h-11 items-center justify-center rounded-control px-5 text-base text-text-2 hover:text-text"
                   >
                     Reload the page
                   </button>
                 </div>
               </div>
             ) : (
-              // An outline of the question where it will be - a few lines of
-              // stem, then four answer rows at the practice screen's own 56px
-              // minimum - the same shape the mock review's loading frame uses.
-              // Static rather than pulsing, so reduced motion has nothing to
-              // switch off, and nothing in it is pressable.
+              // An outline of the question where it will be. Static rather than
+              // pulsing, so reduced motion has nothing to switch off, and nothing
+              // in it is pressable.
               //
               // No aria-busy. Some screen readers hold back announcements from
               // inside a busy region until it stops being busy, and this block
               // is removed when the question arrives, never un-busied - so the
               // "Loading question N" status in it could go unspoken.
-              <div className="mx-auto w-full max-w-2xl px-6 py-6">
+              <div className="mx-auto w-full max-w-[45rem] px-5 pt-16 pb-10 sm:px-6">
                 <p role="status" className="sr-only">
                   Loading question {numberOf(index)}
                 </p>
                 <div aria-hidden="true">
-                  <div className="flex flex-col gap-2">
-                    <span className="h-4 w-full rounded-[2px] bg-surface" />
-                    <span className="h-4 w-full rounded-[2px] bg-surface" />
-                    <span className="h-4 w-3/4 rounded-[2px] bg-surface" />
+                  <div className="flex flex-col gap-3">
+                    <span className="h-4 w-full rounded-chip bg-lift" />
+                    <span className="h-4 w-full rounded-chip bg-lift" />
+                    <span className="h-4 w-3/4 rounded-chip bg-lift" />
                   </div>
-                  <div className="mt-6 flex flex-col gap-2">
+                  <div className="mt-7 flex flex-col gap-2.5">
                     {CHOICE_KEYS.slice(0, 4).map((key) => (
-                      <div
-                        key={key}
-                        className="flex min-h-14 items-center gap-3 rounded-[2px] border border-divider bg-surface px-3"
-                      >
-                        <span className="h-7 w-7 shrink-0 rounded-full border border-divider" />
-                        <span className="h-3 flex-1 rounded-[2px] bg-divider" />
+                      <div key={key} className="flex h-[3.875rem] items-center gap-4 rounded-choice bg-choice px-4">
+                        <span className="h-8 w-8 shrink-0 rounded-full bg-canvas" />
+                        <span className="h-3 w-1/2 rounded-chip bg-lift" />
                       </div>
                     ))}
                   </div>
@@ -2905,20 +2681,139 @@ export function QuestionScreen({
               </div>
             )}
           </div>
-          {actionBar}
-        </div>
-      )}
+        )}
 
-      {/* The bottom bar that used to live here has moved INSIDE the answer
-          pane - see ExamActionBar, passed to QuestionBody as actionBar. On a
-          split Reading & Writing screen that puts Previous / Next on the side
-          the student is answering on rather than under the passage, and Check
-          is no longer here at all: it is inline at the end of the option the
-          student selected. */}
+        {/* Mounted from the first time it is opened and kept mounted after that,
+            hidden rather than removed: removing it runs DesmosCalculator's
+            cleanup, which throws away everything the student has graphed. The
+            only gate is that first open, so a student who never taps it never
+            downloads it. On a Reading & Writing question in a mixed Saved or
+            Mistakes list it is hidden, not removed, so the graph is still there
+            on the next Math question.
 
-      {/* Round 2: the matching dash strip along the very bottom of the exam
-          screen - the same component as the top one, see its own comment. */}
-      <ExamProgressDashes total={questionIds.length} />
+            `contents` so the wrapper makes no box of its own, and `invisible`
+            (visibility:hidden), NOT `hidden` (display:none): ExamScreen
+            measured that under display:none Desmos tears its canvas down and a
+            reopened calculator shows blank. */}
+        {calculatorEverOpened && (
+          <div className={calculatorOpen && mathTools ? "contents" : "contents invisible"}>
+            <DesmosCalculator
+              onClose={() => setCalculatorOpen(false)}
+              boundsRef={pageRef}
+              docked={calculatorDocked}
+              onDockedChange={setCalculatorDocked}
+              onPaper={Boolean(book)}
+            />
+          </div>
+        )}
+        {mathTools && referenceOpen && (
+          <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={pageRef} />
+        )}
+      </div>
+
+      <ExamActionBar
+        onPrevious={() => goTo(index - 1)}
+        previousDisabled={index === 0}
+        onNext={handleNext}
+        // "Saving…" from the tap on Finish until the summary appears - see
+        // handleAdvance. Without it that tap changed nothing on screen for as
+        // long as the checkpoint took.
+        nextLabel={finishing ? "Saving…" : answerWaiting ? "Check" : isLast ? "Finish" : "Next"}
+        nextDisabled={finishing}
+        positionLabel={`${index + 1} of ${questionIds.length}`}
+        // A toggle, not an opener: pressing the same button twice has to undo
+        // the first press.
+        onOpenNavigator={() => setNavOpen((v) => !v)}
+        navigatorOpen={navOpen}
+      >
+        {/* The result, said out loud. Always here and usually empty: a screen
+            reader only speaks about a region it already knew. */}
+        <p role="status" className="sr-only">
+          {attempted
+            ? answeredCorrectly
+              ? "Correct"
+              : question?.questionType === "spr"
+                ? // A grid-in has nothing to PICK.
+                  "Not quite. Try another answer and check again."
+                : "Not quite. Pick another answer and check again."
+            : ""}
+        </p>
+        {/* `attempted`, not `checked`: a missed grid-in never sets `checked` (that
+            is what leaves the box open), so on that flag a student with a wrong
+            typed answer pressed Check and the screen did not move. */}
+        {attempted && (
+          <div className="animate-rise order-first flex w-full items-center gap-1 md:order-none md:w-auto md:gap-2">
+            <span
+              aria-hidden="true"
+              className={`mr-auto flex items-center gap-2 text-base font-medium ${
+                answeredCorrectly ? "text-green" : "text-red"
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5 shrink-0"
+              >
+                <path d={answeredCorrectly ? "m5 12.5 4.5 4.5L19 7.5" : "M7 7l10 10M17 7 7 17"} />
+              </svg>
+              {answeredCorrectly ? "Correct" : "Not quite"}
+            </span>
+            {/* Only when they got it RIGHT. After a wrong answer the student can
+                simply give another one. A right one latches, and a question
+                opened from Saved or Mistakes loads ALREADY answered: without
+                this there would be no way to do it again. */}
+            {answeredCorrectly && (
+              <button
+                type="button"
+                onClick={handleTryAgain}
+                className="min-h-11 rounded-control px-3 text-base text-text-2 hover:bg-surface hover:text-text"
+              >
+                Try again
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setExplanationExpanded((v) => !v)}
+              aria-expanded={explanationExpanded}
+              className="min-h-11 rounded-control bg-surface px-4 text-base text-text hover:bg-lift"
+            >
+              Explanation
+            </button>
+          </div>
+        )}
+        {/* Shown wherever the student is now, and NAMING the question it is about
+            when that is not the one on screen. Untagged, a late failure from
+            question 5 claimed that question 6 had failed. Shown only on question
+            5, a dropped answer was silent, because the student had moved on
+            before the save could fail. */}
+        {saveFailure && (
+          <div role="alert" className="order-first flex w-full items-center gap-3 text-base text-red">
+            {saveFailure.questionId === currentId ? (
+              <span>That answer did not save. Check your connection and choose again.</span>
+            ) : (
+              <>
+                <span className="min-w-0 flex-1">
+                  Question {numberOf(saveFailure.number - 1)}: that answer did not save.
+                </span>
+                {/* One tap to act on it. The answer really is missing, so the
+                    message stays for the rest of the set, and without this the
+                    only way to clear it was to find that question by hand. */}
+                <button
+                  type="button"
+                  onClick={() => goTo(saveFailure.number - 1)}
+                  className="min-h-11 shrink-0 rounded-control border border-red px-3 text-sm"
+                >
+                  Go to question {numberOf(saveFailure.number - 1)}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </ExamActionBar>
 
       {navOpen && (
         <QuestionNavigator
@@ -2935,47 +2830,11 @@ export function QuestionScreen({
         />
       )}
 
-      {/* Rendered inside the surface, never through a portal to <body>: in
-          focus mode the surface is the fullscreen element, and anything
-          outside it would simply not be painted. */}
-      {/* Mounted from the first time it is opened and kept mounted after that,
-          hidden rather than removed. Unmounting ran DesmosCalculator's cleanup,
-          which calls destroy() - so closing the calculator threw away
-          everything the student had graphed, and reopening gave them a blank
-          one. A student who closes it for a moment to read the question should
-          not lose their work. FloatingPanel already takes this approach for
-          collapse; this is the same idea applied to close.
-
-          calculatorEverOpened gates the FIRST mount, so a student who never
-          taps the calculator still never downloads or constructs it.
-
-          AND A QUESTION CHANGE DOES NOT REMOVE IT EITHER. It used to be gated
-          on mathTools as well, which read the question on screen - and the
-          question is null while the next one loads - so every Next and every
-          Previous destroyed the student's graph and rebuilt an empty Desmos,
-          even with the calculator closed. Now the only gate is the first
-          open. On a Reading & Writing question in a mixed Saved or Mistakes
-          list it is hidden, not removed, so the graph is still there on the
-          next Math question.
-
-          `contents` so the wrapper generates no box of its own (the panel is
-          absolutely positioned against this surface), and `invisible`
-          (visibility:hidden), NOT `hidden` (display:none): ExamScreen
-          measured that under display:none Desmos tears its canvas down and a
-          reopened calculator shows blank. visibility:hidden is still not
-          painted, not hit-tested and not focusable. */}
-      {calculatorEverOpened && (
-        <div className={calculatorOpen && mathTools ? "contents" : "contents invisible"}>
-          <DesmosCalculator onClose={() => setCalculatorOpen(false)} boundsRef={containerRef} />
-        </div>
-      )}
-      {mathTools && referenceOpen && (
-        <ReferenceSheet onClose={() => setReferenceOpen(false)} boundsRef={containerRef} />
-      )}
-
+      {/* Inside the surface, never through a portal to <body>: in focus mode the
+          surface is the fullscreen element, and anything outside it is simply
+          not painted. */}
       <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
       <AddVocabWordModal open={vocabOpen} onClose={() => setVocabOpen(false)} />
     </div>
   );
 }
-

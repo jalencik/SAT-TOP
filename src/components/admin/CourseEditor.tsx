@@ -20,6 +20,7 @@ import {
   type CourseQuizQuestion,
 } from "@/lib/courses-admin";
 import { CourseCover } from "@/components/app/CourseCover";
+import { CheckIcon, TrashIcon } from "@/components/app/icons";
 import type { Course, CourseChapter, CourseResource, CourseSubject } from "@/lib/courses";
 
 function formatSeconds(total: number): string {
@@ -31,8 +32,18 @@ function formatSeconds(total: number): string {
 }
 
 const FIELD =
-  "min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3";
-const LABEL = "text-xs text-text-3";
+  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3";
+const LABEL = "text-sm text-text-2";
+
+// The buttons of this page: a filled one finishes a form, a quiet one does
+// everything else, a bare one backs out, and the bin deletes.
+const FILLED =
+  "min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60";
+const QUIET =
+  "min-h-11 rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift disabled:opacity-60";
+const BARE = "min-h-11 rounded-control px-4 text-text-2 hover:bg-lift hover:text-text";
+const BIN =
+  "flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-red disabled:opacity-50";
 
 // One form shared by "add" and "edit" - the fields are identical, and keeping
 // them in one place stops the two drifting apart.
@@ -208,8 +219,8 @@ function CourseForm({
             placeholder="https://youtu.be/dQw4w9WgXcQ"
             className={FIELD}
           />
-          <p className="mt-1 text-[11px] text-text-3">
-            Paste the whole link — the id is pulled out for you.
+          <p className="mt-1 text-note text-text-3">
+            Paste the whole link: the id is pulled out for you.
           </p>
         </div>
         <div>
@@ -223,7 +234,7 @@ function CourseForm({
             placeholder="0:00"
             className={FIELD}
           />
-          <p className="mt-1 text-[11px] text-text-3">Use 1:30 or 90 — both work.</p>
+          <p className="mt-1 text-note text-text-3">1:30 and 90 both work.</p>
         </div>
       </div>
 
@@ -233,16 +244,12 @@ function CourseForm({
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
+          className={FILLED}
         >
           {pending ? "Saving…" : course ? "Save changes" : "Add course"}
         </button>
         {course && onDone && (
-          <button
-            type="button"
-            onClick={onDone}
-            className="min-h-11 rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
-          >
+          <button type="button" onClick={onDone} className={BARE}>
             Cancel
           </button>
         )}
@@ -274,11 +281,11 @@ function CoverImageUpload({ course }: { course: Course }) {
   const [pending, startTransition] = useTransition();
 
   return (
-    <div className="mt-4 border-t border-divider pt-4">
-      <p className="text-sm font-medium text-text-2">Cover image</p>
+    <div className="mt-5 border-t border-divider pt-4">
+      <h3 className="font-medium text-text">Cover image</h3>
       {/* Above the picker, not below it: the rule is no use to him after he has
           already chosen the wrong file. */}
-      <p className="mt-0.5 text-[11px] text-text-3">PNG, JPEG or WebP, up to 5 MB.</p>
+      <p className="mt-0.5 text-sm text-text-2">PNG, JPEG or WebP, up to 5 MB.</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <CourseCover
           subject={course.subject}
@@ -357,12 +364,14 @@ function CoverImageUpload({ course }: { course: Course }) {
             accept="image/png,image/jpeg,image/webp"
             required
             aria-label="Cover image"
-            className="min-h-11 max-w-64 text-sm text-text-2 file:mr-3 file:min-h-11 file:rounded-[2px] file:border file:border-divider file:bg-canvas file:px-3 file:text-sm file:text-text"
+            className="min-h-11 max-w-64 text-sm text-text-2 file:mr-3 file:min-h-11 file:rounded-control file:border file:border-input-border file:bg-canvas file:px-3 file:text-sm file:text-text"
           />
+          {/* QUIET, written out: tests/course-cover-upload.test.ts reads the
+              44px of these two controls off the class itself. */}
           <button
             type="submit"
             disabled={pending}
-            className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+            className="min-h-11 rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift disabled:opacity-60"
           >
             {pending ? "Uploading…" : course.coverUrl ? "Change cover" : "Upload cover"}
           </button>
@@ -380,22 +389,19 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
   const [pending, startTransition] = useTransition();
 
   return (
-    <div className="mt-4 border-t border-divider pt-4">
-      <p className="text-sm font-medium text-text-2">Chapters</p>
+    <div className="mt-5 border-t border-divider pt-4">
+      <h3 className="font-medium text-text">Chapters</h3>
       {chapters.length === 0 ? (
-        <p className="mt-1 text-xs text-text-3">
+        <p className="mt-1 text-sm text-text-2">
           No chapters yet. They let a student jump straight to a topic in the video.
         </p>
       ) : (
-        <ul className="mt-2 flex flex-col gap-1">
+        <ul className="mt-2 divide-y divide-divider">
           {chapters.map((chapter) => (
-            <li
-              key={chapter.id}
-              className="flex items-center justify-between gap-3 rounded-[2px] border border-divider px-3 py-2"
-            >
-              <span className="text-sm text-text">{chapter.label}</span>
-              <span className="flex items-center gap-2">
-                <span className="text-xs tabular-nums text-text-3">
+            <li key={chapter.id} className="flex items-center justify-between gap-3 py-1">
+              <span className="min-w-0 break-words text-text">{chapter.label}</span>
+              <span className="flex shrink-0 items-center gap-1">
+                <span className="text-sm tabular-nums text-text-2">
                   {formatSeconds(chapter.startTimeSec)}
                 </span>
                 <button
@@ -416,9 +422,9 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
                       }
                     })
                   }
-                  className="min-h-11 min-w-11 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
+                  className={BIN}
                 >
-                  ✕
+                  <TrashIcon className="h-5 w-5" />
                 </button>
               </span>
             </li>
@@ -469,7 +475,7 @@ function ChapterList({ course, chapters }: { course: Course; chapters: CourseCha
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+          className={QUIET}
         >
           {pending ? "Adding…" : "Add chapter"}
         </button>
@@ -488,25 +494,21 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
   const [pending, startTransition] = useTransition();
 
   return (
-    <div className="mt-4 border-t border-divider pt-4">
-      <p className="text-sm font-medium text-text-2">Resources (PDFs &amp; links)</p>
+    <div className="mt-5 border-t border-divider pt-4">
+      <h3 className="font-medium text-text">Resources (PDFs &amp; links)</h3>
       {resources.length === 0 ? (
-        <p className="mt-1 text-xs text-text-3">
+        <p className="mt-1 text-sm text-text-2">
           No resources yet. Attach a worksheet PDF or a reading list link.
         </p>
       ) : (
-        <ul className="mt-2 flex flex-col gap-1">
+        <ul className="mt-2 divide-y divide-divider">
           {resources.map((resource) => (
-            <li
-              key={resource.id}
-              className="flex items-center justify-between gap-3 rounded-[2px] border border-divider px-3 py-2"
-            >
+            <li key={resource.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0 flex-1">
-                <span className="mr-2 rounded-[2px] border border-divider px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-text-3 uppercase">
-                  {resource.kind}
+                <span className="block break-words text-text">{resource.title}</span>
+                <span className="block truncate text-sm text-text-2">
+                  {resource.kind === "pdf" ? "PDF" : "Link"} · {resource.url}
                 </span>
-                <span className="text-sm text-text">{resource.title}</span>
-                <span className="block truncate text-xs text-text-3">{resource.url}</span>
               </span>
               <button
                 type="button"
@@ -526,9 +528,9 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
                     }
                   })
                 }
-                className="min-h-11 min-w-11 shrink-0 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
+                className={BIN}
               >
-                ✕
+                <TrashIcon className="h-5 w-5" />
               </button>
             </li>
           ))}
@@ -593,7 +595,7 @@ function ResourceList({ course, resources }: { course: Course; resources: Course
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+          className={QUIET}
         >
           {pending ? "Adding…" : "Add resource"}
         </button>
@@ -630,9 +632,9 @@ function QuizEditor({
 
   if (!quiz) {
     return (
-      <div className="mt-4 border-t border-divider pt-4">
-        <p className="text-sm font-medium text-text-2">Quiz</p>
-        <p className="mt-1 text-xs text-text-3">
+      <div className="mt-5 border-t border-divider pt-4">
+        <h3 className="font-medium text-text">Quiz</h3>
+        <p className="mt-1 text-sm text-text-2">
           No quiz yet. Add one so students can check what they learned.
         </p>
         <form
@@ -672,7 +674,7 @@ function QuizEditor({
           <button
             type="submit"
             disabled={pending}
-            className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60"
+            className={QUIET}
           >
             {pending ? "Adding…" : "Add quiz"}
           </button>
@@ -683,15 +685,29 @@ function QuizEditor({
   }
 
   return (
-    <div className="mt-4 border-t border-divider pt-4">
+    <div className="mt-5 border-t border-divider pt-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-text-2">Quiz — {quiz.title}</p>
-        {confirmingDelete ? (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-text-2">
-              Delete this quiz and all {questions.length} question
-              {questions.length === 1 ? "" : "s"}?
-            </span>
+        {/* A new quiz is called "Quiz" until it is given a name. */}
+        <h3 className="min-w-0 font-medium break-words text-text">
+          {quiz.title === "Quiz" ? "Quiz" : `Quiz: ${quiz.title}`}
+        </h3>
+        <button
+          type="button"
+          aria-label="Delete quiz"
+          disabled={pending}
+          onClick={() => setConfirmingDelete(true)}
+          className={BIN}
+        >
+          <TrashIcon className="h-5 w-5" />
+        </button>
+      </div>
+
+      {confirmingDelete && (
+        <div className="mt-2 rounded-control border border-red/40 bg-red/10 p-3">
+          <p className="text-text">
+            Delete this quiz and all {questions.length} question{questions.length === 1 ? "" : "s"}?
+          </p>
+          <div className="mt-2 flex gap-2">
             <button
               type="button"
               disabled={pending}
@@ -709,38 +725,25 @@ function QuizEditor({
                   }
                 })
               }
-              className="min-h-11 rounded-[2px] border border-red px-3 text-xs text-red"
+              className="min-h-11 rounded-control bg-red px-5 font-medium text-canvas disabled:opacity-60"
             >
               {pending ? "Deleting…" : "Delete"}
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(false)}
-              className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2"
-            >
-              Cancel
+            <button type="button" onClick={() => setConfirmingDelete(false)} className={BARE}>
+              Keep it
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => setConfirmingDelete(true)}
-            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
-          >
-            Delete quiz
-          </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {questions.length === 0 ? (
-        <p className="mt-2 text-xs text-text-3">No questions yet.</p>
+        <p className="mt-1 text-sm text-text-2">No questions yet.</p>
       ) : (
-        <ul className="mt-2 flex flex-col gap-2">
+        <ul className="mt-1 divide-y divide-divider">
           {questions.map((question, qi) => (
-            <li key={question.id} className="rounded-[2px] border border-divider px-3 py-2">
+            <li key={question.id} className="py-3">
               <div className="flex items-start justify-between gap-3">
-                <p className="min-w-0 flex-1 text-sm text-text">
+                <p className="min-w-0 flex-1 break-words text-text">
                   {qi + 1}. {question.prompt}
                 </p>
                 <button
@@ -761,23 +764,24 @@ function QuizEditor({
                       }
                     })
                   }
-                  className="min-h-11 min-w-11 shrink-0 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
+                  className={BIN}
                 >
-                  ✕
+                  <TrashIcon className="h-5 w-5" />
                 </button>
               </div>
-              <ul className="mt-1.5 flex flex-col gap-0.5">
-                {question.choices.map((choice, ci) => (
-                  <li
-                    key={ci}
-                    className={`text-xs ${
-                      ci === question.correctChoiceIndex ? "text-green" : "text-text-3"
-                    }`}
-                  >
-                    {ci === question.correctChoiceIndex ? "✓ " : "· "}
-                    {choice}
-                  </li>
-                ))}
+              <ul className="mt-1 flex flex-col gap-1 text-sm">
+                {question.choices.map((choice, ci) => {
+                  const right = ci === question.correctChoiceIndex;
+                  return (
+                    <li key={ci} className={`flex gap-2 ${right ? "text-green" : "text-text-2"}`}>
+                      {/* The same width with and without the tick, so the four line up. */}
+                      <span className="w-5 shrink-0">
+                        {right && <CheckIcon title="Correct" className="h-5 w-5" />}
+                      </span>
+                      <span className="min-w-0 break-words">{choice}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </li>
           ))}
@@ -787,11 +791,7 @@ function QuizEditor({
       {addingQuestion ? (
         <QuizQuestionForm quiz={quiz} course={course} onDone={() => setAddingQuestion(false)} />
       ) : (
-        <button
-          type="button"
-          onClick={() => setAddingQuestion(true)}
-          className="mt-3 min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
-        >
+        <button type="button" onClick={() => setAddingQuestion(true)} className={`mt-3 ${QUIET}`}>
           Add question
         </button>
       )}
@@ -834,7 +834,7 @@ function QuizQuestionForm({
           }
         });
       }}
-      className="mt-3 flex flex-col gap-2 rounded-[2px] border border-divider p-3"
+      className="mt-3 flex flex-col gap-3"
     >
       <input type="hidden" name="quizId" value={quiz.id} />
       <input type="hidden" name="courseId" value={course.id} />
@@ -850,7 +850,7 @@ function QuizQuestionForm({
           className={FIELD}
         />
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
           <div key={i}>
             <label className={LABEL} htmlFor={`q-choice-${quiz.id}-${i}`}>
@@ -889,15 +889,11 @@ function QuizQuestionForm({
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+          className={FILLED}
         >
           {pending ? "Saving…" : "Add question"}
         </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="min-h-11 rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
-        >
+        <button type="button" onClick={onDone} className={BARE}>
           Cancel
         </button>
       </div>
@@ -928,15 +924,11 @@ export function CourseEditor({
 
   return (
     <div>
-      <div className="rounded-[2px] border border-divider bg-surface p-5">
+      <div className="rounded-card bg-surface p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
-          <p className="font-medium text-text">Add a course</p>
+          <h2 className="font-heading text-lg font-semibold text-text">Add a course</h2>
           {!addingNew && (
-            <button
-              type="button"
-              onClick={() => setAddingNew(true)}
-              className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
-            >
+            <button type="button" onClick={() => setAddingNew(true)} className={FILLED}>
               New course
             </button>
           )}
@@ -950,33 +942,35 @@ export function CourseEditor({
 
       <div className="mt-4 flex flex-col gap-4">
         {courses.map((course) => (
-          <div key={course.id} className="rounded-[2px] border border-divider bg-surface p-5">
+          <div key={course.id} className="rounded-card bg-surface p-4 sm:p-5">
             {editingId === course.id ? (
               <CourseForm course={course} lockedSubject={lockedSubject} onDone={() => setEditingId(null)} />
             ) : (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-text">{course.title}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="min-w-0 font-heading text-lg font-semibold break-words text-text">
+                        {course.title}
+                      </h2>
                       <span
-                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-medium tracking-wide ${
+                        className={`rounded-chip border px-2 py-0.5 text-note ${
                           course.status === "published"
-                            ? "border-green/40 text-green"
-                            : "border-text-3/40 text-text-3"
+                            ? "border-green/50 text-green"
+                            : "border-divider text-text-2"
                         }`}
                       >
                         {course.status === "published" ? "Published" : "Draft"}
                       </span>
-                    </p>
-                    <p className="mt-0.5 text-sm text-text-2">
+                    </div>
+                    <p className="mt-1 text-sm text-text-2">
                       {course.subject === "math" ? "Math" : "English"} · {course.teacherName}
                       {course.teacherTitle && ` (${course.teacherTitle})`} ·{" "}
                       {course.price === 0
                         ? "Free"
                         : `${course.price.toLocaleString("en-US")} ${course.currency}`}
                     </p>
-                    <p className="mt-0.5 text-xs text-text-3">
+                    <p className="mt-0.5 text-sm text-text-2">
                       Video starts at {formatSeconds(course.startTimeSec)}
                     </p>
                     {/* The id itself said nothing to him and there was no way
@@ -985,12 +979,12 @@ export function CourseEditor({
                       href={`https://www.youtube.com/watch?v=${course.videoId}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-1 inline-flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-xs text-blue"
+                      className={`mt-2 inline-flex items-center ${QUIET}`}
                     >
                       Watch on YouTube
                     </a>
                     {course.summary && (
-                      <p className="mt-1 text-xs text-text-3">{course.summary}</p>
+                      <p className="mt-2 text-sm break-words text-text-2">{course.summary}</p>
                     )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
@@ -1011,39 +1005,35 @@ export function CourseEditor({
                           }
                         })
                       }
-                      className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text disabled:opacity-50"
+                      className={QUIET}
                     >
                       {course.status === "published" ? "Unpublish" : "Publish"}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingId(course.id)}
-                      className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text"
-                    >
+                    <button type="button" onClick={() => setEditingId(course.id)} className={QUIET}>
                       Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingDeleteId(course.id)}
                       aria-label={`Delete ${course.title}`}
-                      className="min-h-11 min-w-11 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red"
+                      className={BIN}
                     >
-                      ✕
+                      <TrashIcon className="h-5 w-5" />
                     </button>
                   </div>
                 </div>
 
-                <p className="mt-2 text-[11px] text-text-3">
+                <p className="mt-3 text-sm text-text-2">
                   Published means anyone can watch it on the Courses page. Unpublished means only you
                   can see it.
                 </p>
 
                 {confirmingDeleteId === course.id && (
-                  <div className="mt-3 rounded-[2px] border border-red/40 bg-red/10 p-3">
-                    <p className="text-sm text-text">
+                  <div className="mt-3 rounded-control border border-red/40 bg-red/10 p-3">
+                    <p className="text-text">
                       Delete &ldquo;{course.title}&rdquo;? Its chapters, worksheets and quiz go with it.
                     </p>
-                    <p className="mt-1 text-xs text-text-2">Students lose access straight away.</p>
+                    <p className="mt-1 text-sm text-text-2">Students lose access straight away.</p>
                     <div className="mt-2 flex gap-2">
                       <button
                         type="button"
@@ -1063,15 +1053,11 @@ export function CourseEditor({
                             }
                           })
                         }
-                        className="min-h-11 rounded-[2px] bg-red px-4 text-sm font-medium text-canvas disabled:opacity-60"
+                        className="min-h-11 rounded-control bg-red px-5 font-medium text-canvas disabled:opacity-60"
                       >
                         {pending ? "Deleting…" : "Delete"}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmingDeleteId(null)}
-                        className="min-h-11 rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
-                      >
+                      <button type="button" onClick={() => setConfirmingDeleteId(null)} className={BARE}>
                         Keep it
                       </button>
                     </div>

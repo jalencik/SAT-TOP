@@ -368,11 +368,15 @@ describe("the Performance screen says what it is measuring", () => {
     assert.doesNotMatch(perfPage, /label="Overall accuracy"/);
   });
 
-  test('the domain breakdown no longer claims to be "all-time"', () => {
+  test('the topic breakdown does not claim to be "all-time"', () => {
     // It is built from checkpoints alone, so calling it all-time was a claim
-    // about data it does not contain.
-    assert.doesNotMatch(perfPage, /All-time, by domain/);
-    assert.match(perfPage, /By domain, across your sessions/);
+    // about data it does not contain. The heading right over the bars says what
+    // they count, whatever a domain is called there.
+    const bars = perfPage.indexOf("sortedDomainEntries(mathBreakdown)");
+    assert.notEqual(bars, -1, "the breakdown is gone, or is drawn some other way");
+    const heading = [...perfPage.slice(0, bars).matchAll(/<h2\b[^>]*>([^<]*)<\/h2>/g)].at(-1)?.[1] ?? "";
+    assert.match(heading, /\bacross your sessions\b/, `"${heading}" does not say which answers it counts`);
+    assert.doesNotMatch(perfPage, /\ball[- ]time\b/i);
   });
 
   test("the empty state explains why it can be empty while the tile is not", () => {

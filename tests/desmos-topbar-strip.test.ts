@@ -5,24 +5,25 @@ import path from "node:path";
 
 // THE CALCULATOR BUTTON SLID OVER THE TIMER ON A 360px PHONE.
 //
-// ExamTopBar's strip is three regions: a left group, the clock, a right group.
-// Both side groups were `flex-1 min-w-0`, so each got exactly half of the room
-// the clock left over - and `min-w-0` let the right group be narrower than the
-// tools inside it. On Math the right group holds Calculator + Reference + More,
-// three 44px boxes and two 4px gaps = 140px. Half the leftover is 133px at
-// 375, 125px at 360 and 105px at 320, so the tools overflowed their box and,
-// being `justify-end`, spilled LEFT - onto the clock. At 360 the Calculator's
-// border ran through "Hide", and because it comes later in the DOM a tap meant
-// to hide the clock opened the calculator instead.
+// The strip over a question is three regions: a left one, the clock, a right
+// one with the tools. Both side regions were `flex-1 min-w-0`, so each got
+// exactly half of the room the clock left over - and `min-w-0` let the right
+// one be narrower than the tools inside it. On Math those are Calculator,
+// Reference and More: three 44px boxes and the gaps, 140px. Half the leftover
+// was 133px at 375, 125px at 360 and 105px at 320, so the tools overflowed
+// their box and, being `justify-end`, spilled LEFT - onto the clock. At 360
+// the Calculator's edge ran through "Hide", and because it comes later in the
+// page a tap meant to hide the clock opened the calculator instead.
 //
-// The rules these tests pin:
-//   1. the tools group can never be narrower than its tools;
-//   2. the left group, which now absorbs the shortfall, drops its decorative
-//      mark instead of sliding it under the clock;
+// The strip is one component now, QuestionBar, and practice, the mock exam,
+// past papers and the mock review all stand on it. The rules these tests pin:
+//   1. the tools region can never be narrower than its tools;
+//   2. the left region absorbs the shortfall, and what is in it is cut short
+//      or not drawn instead of sliding under the clock;
 //   3. every control on the strip stays at least 44x44 (CLAUDE.md #6).
 //
 // Source-text assertions, the house pattern: client components cannot be
-// imported under --conditions=react-server. Line endings are normalised on
+// imported under --conditions=react-server. Line endings are normalized on
 // read (core.autocrlf=true on this repo).
 
 const ROOT = path.resolve(__dirname, "..");
@@ -34,108 +35,214 @@ const stripComments = (src: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-const bar = stripComments(read("src/components/practice/ExamTopBar.tsx"));
+const barFile = stripComments(read("src/components/practice/QuestionBar.tsx"));
+const questionBar = barFile.slice(
+  barFile.indexOf("export function QuestionBar("),
+  barFile.indexOf("export function BarButton(")
+);
+const barButton = barFile.slice(
+  barFile.indexOf("export function BarButton("),
+  barFile.indexOf("export function BottomBar(")
+);
+const practice = stripComments(read("src/components/practice/ExamTopBar.tsx"));
+const timer = stripComments(read("src/components/practice/ExamTimer.tsx"));
+const menu = stripComments(read("src/components/practice/MoreMenu.tsx"));
 
-// The class list of the nearest `<div className="...">` that opens before
-// `marker`. The strip's groups are plain divs with static class strings.
-function divClassesBefore(src: string, marker: string): string[] {
-  const at = src.indexOf(marker);
-  assert.notEqual(at, -1, `${marker} is not in ExamTopBar any more - re-point this test`);
-  const before = src.slice(0, at);
-  const opens = [...before.matchAll(/<div className="([^"]*)"/g)];
-  assert.ok(opens.length > 0, `no <div className> before ${marker}`);
-  return opens[opens.length - 1][1].split(/\s+/).filter(Boolean);
+// Every screen that fills the strip.
+const SCREENS = (
+  [
+    ["practice", "src/components/practice/ExamTopBar.tsx"],
+    ["the mock exam", "src/components/mock/ExamScreen.tsx"],
+    ["a past paper", "src/components/practice/PastPaperRunner.tsx"],
+    ["the mock review", "src/app/app/mocks/[sessionId]/review/[n]/page.tsx"],
+  ] as const
+).map(([name, file]) => {
+  const src = stripComments(read(file));
+  const at = src.indexOf("<QuestionBar");
+  assert.notEqual(at, -1, `${name} does not stand on the shared strip any more`);
+  return { name, src: src.slice(at) };
+});
+
+// What a screen hands to one region: the text between the braces of `prop={`.
+function region(src: string, prop: "start" | "clock" | "end"): string {
+  const at = src.indexOf(`${prop}={`);
+  assert.notEqual(at, -1, `nothing is passed as ${prop}`);
+  const open = at + prop.length + 1;
+  let depth = 0;
+  for (let i = open; i < src.length; i += 1) {
+    if (src[i] === "{") depth += 1;
+    else if (src[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return src.slice(open + 1, i);
+    }
+  }
+  assert.fail(`${prop} never closes`);
 }
 
-// Tailwind's spacing scale: N means N x 0.25rem. Only the unprefixed (phone)
-// class counts - the strip's problem is a phone problem.
-function spacingRem(classes: string[], prefix: string): number {
-  const hit = classes.find((c) => new RegExp(`^${prefix}-(\\d+(?:\\.\\d+)?)$`).test(c));
-  assert.ok(hit, `no ${prefix}-N class in [${classes.join(" ")}]`);
-  return Number(hit.slice(prefix.length + 1)) * 0.25;
+// The class names of an element's opening tag, whichever way they are written.
+// The words inside a ${...} count as well: they may apply.
+function classes(tag: string): string[] {
+  const m = tag.match(/className=(?:"([^"]*)"|\{`([\s\S]*?)`\})/);
+  assert.ok(m, `no className on ${tag.slice(0, 80)}`);
+  return (m[1] ?? m[2]).split(/[\s"'`${}()]+/).filter(Boolean);
 }
+
+// The div that `child` is drawn straight into.
+function divAround(src: string, child: string): string[] {
+  const at = src.indexOf(child);
+  assert.notEqual(at, -1, `${child} is not in the strip any more - re-point this test`);
+  const open = src.lastIndexOf("<div", at);
+  assert.notEqual(open, -1, `no div around ${child}`);
+  return classes(src.slice(open, at));
+}
+
+// Tailwind's spacing scale: N means N x 4px. Only the unprefixed (phone) class
+// counts - the strip's problem is a phone problem.
+function px(list: string[], prefix: string): number {
+  const hit = list.find((c) => new RegExp(`^${prefix}-(\\d+(?:\\.\\d+)?)$`).test(c));
+  assert.ok(hit, `no ${prefix}-N class in [${list.join(" ")}]`);
+  return Number(hit.slice(prefix.length + 1)) * 4;
+}
+
+// Opening tags of the controls in a piece of source. A `>` inside an arrow
+// function ends no tag, so the class name is where the match stops.
+const controls = (src: string) =>
+  [...src.matchAll(/<(button|Link)\b[\s\S]*?className=(?:"[^"]*"|\{`[\s\S]*?`\})/g)].map((m) => m[0]);
+
+const left = divAround(questionBar, "{start}");
+const right = divAround(questionBar, "{end}");
 
 describe("the tools never slide over the clock", () => {
-  test("the tools group is never narrower than the tools in it", () => {
-    const tools = divClassesBefore(bar, "{tools && (");
-    assert.ok(tools.includes("flex-1"), "the tools group stopped being a flex-1 side region");
+  test("the tools region is never narrower than the tools in it", () => {
     assert.ok(
-      !tools.includes("min-w-0"),
-      "min-w-0 on the tools group lets the flex algorithm squeeze it below its 44px buttons, and justify-end then spills them over the clock"
+      !right.includes("min-w-0"),
+      "min-w-0 on the tools region lets it be squeezed below its 44px buttons, and justify-end then spills them over the clock"
     );
     assert.ok(
-      tools.includes("min-w-fit") || tools.includes("min-w-max"),
-      "the tools group must declare that its minimum width is its content"
+      right.includes("min-w-fit") || right.includes("min-w-max"),
+      "the tools region must declare that its minimum width is its content"
     );
+    assert.ok(right.includes("flex-1"), "the tools region stopped being a side region beside the clock");
   });
 
-  test("every tool in that group refuses to shrink", () => {
-    // min-w-fit is the group's content width; a tool that could shrink would
+  test("a tool refuses to shrink, and so does everything else in the region", () => {
+    // min-w-fit is the region's content width; a tool that could shrink would
     // make that width a lie and squash a 44px button instead.
-    const tool = bar.slice(bar.indexOf("function ToolButton"));
-    assert.match(tool, /className=\{`flex min-h-11 min-w-11 shrink-0 /);
-    assert.match(bar, /<div className="flex shrink-0 flex-col items-center gap-0\.5">\s*\{focusActive && <BatteryIndicator \/>\}/);
+    assert.ok(classes(controls(barButton)[0]).includes("shrink-0"), "a tool on the strip can be squeezed");
+    for (const { name, src } of SCREENS.slice(0, 2)) {
+      const end = region(src, "end");
+      assert.ok(divAround(end, "<MoreMenu").includes("shrink-0"), `the menu of ${name} can be squeezed`);
+    }
+    for (const { name, src } of SCREENS) {
+      for (const control of controls(region(src, "end"))) {
+        assert.ok(classes(control).includes("shrink-0"), `a control of ${name} can be squeezed: ${control}`);
+      }
+    }
+  });
+
+  test("the clock refuses to shrink too", () => {
+    for (const control of ["export function ClockButton(", "export function ShowClockButton("]) {
+      const at = timer.indexOf(control);
+      assert.notEqual(at, -1, `${control} is gone`);
+      assert.ok(classes(controls(timer.slice(at))[0]).includes("shrink-0"), `${control} can be squeezed`);
+    }
+    assert.ok(divAround(timer, "<ClockButton").includes("shrink-0"), "the clock and its pause button can be squeezed");
+  });
+
+  test("the clock's three faces are one box, so none of them moves the strip", () => {
+    // The clock, the button that brings it back, and the clock of an exam's last
+    // five minutes, which takes the place of either by itself.
+    const box = (name: string) => {
+      const at = timer.indexOf(`export function ${name}(`);
+      assert.notEqual(at, -1, `${name} is gone`);
+      return classes(timer.slice(at)).filter((c) => /(^|:)(min-w|min-h|px|shrink)-/.test(c)).sort();
+    };
+    const clock = box("ClockButton");
+    assert.ok(clock.length >= 4, `cannot read the box: ${clock.join(" ")}`);
+    assert.deepEqual(box("ShowClockButton"), clock);
+    assert.deepEqual(box("LastMinutesClock"), clock);
+  });
+
+  test("no screen puts a tool on the clock's side of the strip", () => {
+    for (const { name, src } of SCREENS) {
+      assert.doesNotMatch(region(src, "start"), /<(BarButton|MoreMenu)\b/, `${name} has a tool in the left region`);
+      assert.doesNotMatch(region(src, "clock"), /<(BarButton|MoreMenu)\b/, `${name} has a tool in the middle`);
+    }
   });
 });
 
-describe("the left group gives way without sliding under the clock", () => {
-  const left = divClassesBefore(bar, "<Link");
-
-  test("it is the region that shrinks, and it is a size container", () => {
-    assert.ok(left.includes("flex-1") && left.includes("min-w-0"), "the left group must stay the one that absorbs the shortfall");
-    assert.ok(left.includes("@container"), "the mark's hide rule asks how wide THIS group is, so the group must be a container");
+describe("the left region gives way without sliding under the clock", () => {
+  test("it is the region that shrinks", () => {
+    assert.ok(left.includes("flex-1") && left.includes("min-w-0"), "the left region must stay the one that absorbs the shortfall");
   });
 
-  test("the mark hides at exactly the width where it would overflow", () => {
-    // The group holds the 44px Back link, a gap, then the 20px mountain. Below
-    // their sum, the mountain would overflow the group to the right - onto the
-    // clock - so it has to be gone by then. A threshold below the sum is the
-    // overlap again; a bigger mountain or gap without a bigger threshold is
-    // caught here.
-    //
-    // It is bounded from ABOVE too. Spec items 54-55 put our mark directly
-    // above the question, so it must stay visible whenever it fits: a
-    // "safe-looking" @max-[100rem]:hidden would hide it on every phone and
-    // still clear the lower bound. Half a rem (8px) of slack allows rounding,
-    // not a rule that hides the mark on phones where it fits.
-    const link = bar.slice(bar.indexOf("<Link"), bar.indexOf("</Link>"));
-    const linkClasses = (link.match(/className="([^"]*)"/) ?? [])[1]?.split(/\s+/) ?? [];
-    const mountain = bar.match(/<MountainIcon className="([^"]*)"/);
-    assert.ok(mountain, "the mountain mark is gone from the strip - re-point this test");
-    const mountainClasses = mountain[1].split(/\s+/);
-
-    const needed = spacingRem(linkClasses, "min-w") + spacingRem(left, "gap") + spacingRem(mountainClasses, "w");
-    const rule = mountainClasses.find((c) => /^@max-\[[\d.]+rem\]:hidden$/.test(c));
-    // Worded without the class syntax on purpose: Tailwind scans test files
-    // too, and a literal "@max-[Nrem]" here became an invalid container query
-    // in the production CSS.
-    assert.ok(rule, "the mountain has no container-width rule that hides it");
-    const threshold = Number(rule.match(/[\d.]+/)![0]);
-    assert.ok(
-      threshold >= needed,
-      `the mountain hides below ${threshold}rem but needs ${needed}rem - between the two it slides under the clock`
-    );
-    assert.ok(
-      threshold < needed + 0.5,
-      `the mountain hides below ${threshold}rem though it fits from ${needed}rem - the brand mark disappears on phones with room for it`
-    );
+  test("practice: Exit never shrinks or hides, and the words beside it are only for a wide screen", () => {
+    const start = region(SCREENS[0].src, "start");
+    const exit = classes(controls(start)[0]);
+    assert.ok(exit.includes("shrink-0"), "Exit can be squeezed");
+    assert.ok(!exit.some((c) => /(^|:)hidden$/.test(c)), "Exit is hidden at some width");
+    const label = classes(start.slice(start.lastIndexOf("<span", start.indexOf("{moduleLabel}"))));
+    // Not drawn on a phone, where there is no room, and cut with an ellipsis
+    // where it is drawn.
+    for (const c of ["hidden", "md:block", "truncate", "min-w-0"]) {
+      assert.ok(label.includes(c), `the module label lost ${c}, so it can slide under the clock`);
+    }
   });
 
-  test("the Back link itself never shrinks or hides", () => {
-    const link = bar.slice(bar.indexOf("<Link"), bar.indexOf("</Link>"));
-    const classes = (link.match(/className="([^"]*)"/) ?? [])[1] ?? "";
-    assert.match(classes, /\bshrink-0\b/);
-    assert.doesNotMatch(classes, /(^|\s)(@max-\[[^\]]*\]:)?hidden\b/);
+  test("everything a phone needs to show fits its strip side by side, at 360px and at 320px", () => {
+    // The smallest width of each thing, from its own class: Exit, the clock with
+    // its pause button, Calculator, Reference and More. "More" is a word and a
+    // little wider than its 44px minimum, so there has to be room to spare.
+    // The strip's row is the div straight inside its outer box.
+    const boxes = [...questionBar.matchAll(/<div\b[^>]*>/g)].map((m) => m[0]);
+    const row = classes(boxes[1]);
+    const exit = px(classes(controls(region(SCREENS[0].src, "start"))[0]), "min-w");
+    const clockAt = timer.indexOf("export function ClockButton(");
+    const clockBox = classes(controls(timer.slice(clockAt))[0]);
+    const clock = px(clockBox, "min-w");
+    const narrowClock = px(
+      clockBox.filter((c) => c.startsWith("max-[359px]:")).map((c) => c.slice("max-[359px]:".length)),
+      "min-w"
+    );
+    const pause = px(classes(controls(timer.slice(timer.indexOf("<ClockButton")))[0]), "min-w");
+    const tool = px(classes(controls(barButton)[0]), "min-w");
+    const more = px(classes(controls(menu)[0]), "min-w");
+    const needed =
+      2 * px(row, "px") + 2 * px(row, "gap") + exit + clock + pause + 2 * tool + more + 2 * px(right, "gap");
+    assert.ok(needed <= 360 - 16, `the strip needs ${needed}px of a 360px phone`);
+    // At 320px there is less to spare: "More" is 54px and not 44. With the wide
+    // clock the digits lay 4px over Exit.
+    const neededNarrow = needed - clock + narrowClock;
+    assert.ok(neededNarrow <= 320 - 10, `the strip needs ${neededNarrow}px of a 320px phone`);
   });
 });
 
 describe("every control on the strip is at least 44x44", () => {
-  test("each <button> and <Link> carries min-h-11 and min-w-11", () => {
-    const opens = [...bar.matchAll(/<(button|Link)\b[\s\S]*?className=(\{`[\s\S]*?`\}|"[^"]*")/g)];
-    assert.ok(opens.length >= 4, `expected the strip's controls, found ${opens.length}`);
-    for (const [, tag, cls] of opens) {
-      assert.match(cls, /\bmin-h-11\b/, `a <${tag}> on the strip is shorter than 44px: ${cls}`);
-      assert.match(cls, /\bmin-w-11\b/, `a <${tag}> on the strip is narrower than 44px: ${cls}`);
-    }
+  const all: [string, string[]][] = [
+    ["a tool", controls(barButton)],
+    ["the menu", controls(menu.slice(0, menu.indexOf("id={actionsId}")))],
+    ["the notice under the practice strip", controls(practice.slice(practice.indexOf("{bannerVisible")))],
+    ...SCREENS.flatMap(({ name, src }): [string, string[]][] => [
+      [`${name}, left`, controls(region(src, "start"))],
+      [`${name}, right`, controls(region(src, "end"))],
+    ]),
+  ];
+
+  test("there is something to measure", () => {
+    const count = all.reduce((sum, [, found]) => sum + found.length, 0);
+    assert.ok(count >= 7, `expected the strip's controls, found ${count}`);
   });
+
+  for (const [where, found] of all) {
+    for (const control of found) {
+      const name = control.match(/aria-label=(?:"([^"]*)"|\{([^}]*)\})/)?.slice(1).find(Boolean) ?? "a link in words";
+      test(`${where}: ${name}`, () => {
+        assert.ok(px(classes(control), "min-h") >= 44, `shorter than 44px: ${control}`);
+        // The review's way back says "All questions" at every width, with an
+        // arrow in front, so its words alone make it wider than 44px.
+        if (where === "the mock review, left") return;
+        assert.ok(px(classes(control), "min-w") >= 44, `narrower than 44px: ${control}`);
+      });
+    }
+  }
 });

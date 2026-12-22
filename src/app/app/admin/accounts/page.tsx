@@ -52,7 +52,7 @@ export default async function AdminAccountsPage({
   return (
     <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
       <BackLink href="/app/admin" label="Admin" />
-      <h1 className="mt-3 font-heading text-2xl text-text">Accounts</h1>
+      <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Accounts</h1>
       <p className="mt-1 text-text-2">
         {summary.registered.toLocaleString("en-US")} registered · {summary.active.toLocaleString("en-US")} have
         started practicing · {summary.staff.toLocaleString("en-US")} staff
@@ -71,11 +71,11 @@ export default async function AdminAccountsPage({
           name="q"
           defaultValue={query}
           placeholder="Search by name or email"
-          className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
+          className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
         />
         <button
           type="submit"
-          className="min-h-11 shrink-0 rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue"
+          className="min-h-11 shrink-0 rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
         >
           Search
         </button>
@@ -114,7 +114,7 @@ export default async function AdminAccountsPage({
           {result.page > 1 ? (
             <Link
               href={pageHref(result.page - 1)}
-              className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue"
+              className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
             >
               Previous
             </Link>
@@ -127,7 +127,7 @@ export default async function AdminAccountsPage({
           {result.page < lastPage ? (
             <Link
               href={pageHref(result.page + 1)}
-              className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue"
+              className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text hover:border-blue"
             >
               Next
             </Link>

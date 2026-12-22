@@ -200,6 +200,8 @@ describe("entering a course does not wait on reads the screen cannot show", () =
 
 describe("/app/question-bank paints its cards before it counts anything", () => {
   const page = stripComments(read("src/app/app/question-bank/page.tsx"));
+  // A card is a tile of its own file now: Home opens on the same two.
+  const tile = body(stripComments(read("src/components/climb/SectionTile.tsx")), "export function SectionTile(");
 
   test("the two count queries no longer gate the two cards", () => {
     // Measured 2026-09-10: `count exact` over the bank costs 776-1360 ms per
@@ -218,22 +220,33 @@ describe("/app/question-bank paints its cards before it counts anything", () => 
   });
 
   test("the section cards warm their destination", () => {
-    const links = [...page.matchAll(/<Link[\s\S]*?>/g)];
-    assert.ok(links.length >= 1);
-    assert.match(page, /prefetch/, "the section cards are not prefetched");
+    // Two halves: this page asks each tile for the full prefetch, and the tile
+    // hands the wish on to its link. Without either one the student waits for
+    // the whole filter tree after the tap.
+    const cards = page.split("<SectionTile").slice(1);
+    assert.deepEqual(cards.map((card) => card.match(/section="(\w+)"/)?.[1]), ["math", "rw"]);
+    for (const card of cards) {
+      assert.match(card, /\sprefetch(?=[\s/>]|=\{true\})/, "a section card is not prefetched");
+    }
+    assert.match(tile, /<Link\b[^>]*\sprefetch=\{prefetch\}/, "the tile keeps the wish to itself");
   });
 
   test("the count placeholder reserves its own line, so nothing jumps", () => {
     // A streamed number that arrives into zero height reflows the card under
     // the student's thumb. The fallback has to be the same shape and the same
-    // text size as the sentence it stands in for - never a spinner.
-    assert.match(page, /fallback=\{<CountPlaceholder \/>\}/);
-    const placeholder = body(page, "function CountPlaceholder(");
-    assert.match(placeholder, /questions/, "the placeholder does not carry the same words");
-    assert.doesNotMatch(placeholder, /animate-|spin/, "the placeholder is a spinner");
-    // Same one-line text-sm box: the real count renders into <span
-    // className="mt-1 block text-sm text-text-2">{count}</span>.
-    assert.match(page, /className="mt-1 block text-sm text-text-2">\{count\}<\/span>/);
+    // text size as the sentence it stands in for - never a spinner. So both are
+    // bare words, and the tile's one line under the name gives them their size.
+    assert.equal(count(page, "fallback={<CountPlaceholder />}"), 2, "a card waits with nothing in the number's place");
+    const said = (decl: string) =>
+      [...body(page, decl).matchAll(/\breturn ([\s\S]*?);/g)].map(([, words]) => words.trim());
+    const waiting = said("function CountPlaceholder(");
+    const counted = said("async function SectionCount(");
+    assert.match(waiting.join(), /questions/, "the placeholder does not carry the same words");
+    assert.match(counted.join(), /questions/);
+    for (const words of [...waiting, ...counted]) {
+      assert.match(words, /^<>[^<>]+<\/>$/, `${words} brings a box of its own, and that can be taller than a line`);
+    }
+    assert.match(tile, /<span className="[^"]*\btext-sm\b[^"]*">\{note\}<\/span>/, "the line under the name has moved");
   });
 });
 
@@ -290,6 +303,7 @@ describe("nothing this work added can outlast a frame budget", () => {
     "src/components/app/CourseCatalog.tsx",
     "src/app/app/vocabulary/layout.tsx",
     "src/app/app/question-bank/page.tsx",
+    "src/components/climb/SectionTile.tsx",
   ];
 
   test("every duration is 150ms or less", () => {

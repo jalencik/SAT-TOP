@@ -2,164 +2,100 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
-// THE RESULTS GRID FINISHES ITS BOTTOM EDGE, AT BOTH WIDTHS.
+// THE PUBLISHED SCORES ON THE LANDING PAGE.
 //
-// The defect this pins, measured at 375px on 2026-09-10: fifteen published
-// students in a two-column ruled grid put one card alone on the last row and
-// left a 171 x 71px hole beside it. A grid drawn in hairlines is read as a
-// table, and a table whose bottom edge stops half way across reads as
-// unfinished - which is the single most common reason a page that is
-// otherwise careful looks cheap.
+// They used to be a table of name cards, two across on a phone, with the chosen
+// student's report under all fifteen of them: a tap changed something more than
+// a screen further down, and nothing on the screen moved. Now the scores are a
+// small board and the report stands right under it.
 //
-// It is pinned as ARITHMETIC rather than as a class name because that is what
-// the fault actually is. The count is not a constant anybody can eyeball: the
-// owner publishes a new student whenever one agrees to be listed, so the
-// remainder changes under the page. Fifteen happens to be clean at three
-// columns and short by one at two; sixteen is clean at two and short by TWO
-// at three. Any check that only looked at today's fifteen would pass through
-// the next student.
-//
-// WHY THE FUNCTION IS IMPORTED AND NOT GREPPED. ScoreExplorer.tsx is a client
-// component, so under `--conditions=react-server` the file itself cannot be
-// loaded - React's server build has no useState to bind. The helper is a pure
-// function of one number with no React in it, so this file asserts on the
-// source text for the parts that are markup (the three Tailwind strings must
-// survive verbatim) and re-implements nothing: the arithmetic is checked by
-// running the exported function through a plain transpile-free evaluation of
-// its own source. See loadFillers below.
+// ScoreExplorer.tsx is a client component, so it can't be loaded here. Its two
+// small functions are lifted out of the source and run; the rest is markup and
+// is read as text.
 
-const root = process.cwd();
 const source = readFileSync(
-  path.join(root, "src/components/landing/ScoreExplorer.tsx"),
-  "utf8"
-  // core.autocrlf=true, so the working copy has CRLF line endings and every
-  // regex below would need \r\n?. Normalised once, here.
+  path.join(process.cwd(), "src/components/landing/ScoreExplorer.tsx"),
+  "utf8",
 ).replace(/\r\n/g, "\n");
 
-/**
- * Lifts `scoreGridFillers` out of the component source and evaluates it.
- *
- * The function is deliberately written in the file with no imports, no JSX
- * and no TypeScript beyond its annotations, so stripping the annotations is
- * enough to run it. That keeps the arithmetic under test as THE arithmetic
- * that ships, rather than a copy of it in this file that could drift.
- */
-function loadFillers(): (count: number) => string[] {
-  const match = source.match(
-    /export function scoreGridFillers\(count: number\): string\[\] \{[\s\S]*?\n\}/
-  );
-  assert.ok(match, "ScoreExplorer no longer exports scoreGridFillers");
-  const js = match[0]
-    .replace("export function", "function")
-    .replace("(count: number): string[]", "(count)")
-    .replace("const fillers: string[] = []", "const fillers = []")
-    .replace("(columns: number)", "(columns)");
-  assert.ok(
-    !/:\s*(number|string)\b/.test(js),
-    "scoreGridFillers grew a type annotation this loader does not strip"
-  );
-  return new Function(`${js}; return scoreGridFillers;`)() as (
-    count: number
-  ) => string[];
+/** Runs one of the file's own functions, so the arithmetic tested is the one that ships. */
+function lift<T>(name: string, before = ""): T {
+  const match = source.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\}`));
+  assert.ok(match, `ScoreExplorer no longer has ${name}`);
+  const js = ts.transpileModule(match[0], { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  return new Function(`${before}\n${js}\nreturn ${name};`)() as T;
 }
 
-const COLUMNS_NARROW = 2; // below sm
-const COLUMNS_WIDE = 3; // sm and up
+describe("the board of published scores", () => {
+  const button = source.match(/<button[\s\S]*?<\/button>/)?.[0] ?? "";
 
-describe("the published-scores grid never leaves a half-drawn row", () => {
-  const fillers = loadFillers();
+  test("every score is a button a thumb can hit", () => {
+    assert.ok(button, "the scores are no longer buttons");
+    assert.match(button, /min-h-(1[1-9]|[2-9]\d)\b/, "a score is lower than 44px");
+    const narrowest = source.match(/minmax\(([\d.]+)rem,1fr\)/);
+    assert.ok(narrowest, "the board no longer says how narrow a score may get");
+    assert.ok(Number(narrowest[1]) * 16 >= 44, `a score may shrink to ${Number(narrowest[1]) * 16}px`);
+  });
 
-  // The two class strings that hide a filler at one width have to reach the
-  // stylesheet, and Tailwind only finds what it can read as text.
-  test("the breakpoint classes are written out whole, not assembled", () => {
-    assert.match(source, /"sm:hidden"/, "the narrow-only filler class is missing");
-    assert.match(
-      source,
-      /"hidden sm:block"/,
-      "the wide-only filler class is missing"
+  test("a score says whose it is, and which one is chosen", () => {
+    // "1460" is on the board twice. Without the name both read the same aloud.
+    assert.match(button, /aria-label=\{`\$\{student\.total\}, \$\{student\.name\}`\}/);
+    assert.match(button, /aria-pressed=\{active\}/);
+  });
+
+  test("the board is named and says what a tap does", () => {
+    assert.match(source, /role="group"\s+aria-label="Published student scores"\s+aria-describedby="scores-hint"/);
+    assert.match(source, /<p id="scores-hint"/);
+  });
+
+  test("a short last row leaves no hole", () => {
+    // The old table was drawn in hairlines, so a missing card left an empty
+    // outlined square, and it needed filler cells for every count the owner
+    // might publish. Separate buttons with space between them need none.
+    assert.match(source, /grid-cols-\[repeat\(auto-fit,/);
+    assert.doesNotMatch(button, /\bborder/, "the scores have rules around them again");
+  });
+
+  test("the report stands right after the board, and is read out when it changes", () => {
+    const board = source.indexOf("</button>");
+    const report = source.indexOf('aria-live="polite"');
+    assert.ok(board > 0 && report > board, "the report has moved away from the board");
+    assert.doesNotMatch(source.slice(board, report), /<(section|h2|p)\b/, "something stands between them");
+  });
+});
+
+describe("one student's report", () => {
+  test("the gain is only shown where the score from before is known", () => {
+    const gainOf = lift<(s: { fromScore: number; total: number }) => number | null>("gainOf");
+    assert.equal(gainOf({ fromScore: 1430, total: 1500 }), 70);
+    assert.equal(gainOf({ fromScore: 0, total: 1500 }), null, "an unknown first score became a gain of 1500");
+    assert.equal(gainOf({ fromScore: 1500, total: 1500 }), null, "+0 points is not a gain");
+    assert.equal(gainOf({ fromScore: 1520, total: 1500 }), null, "a lower score was drawn as a gain");
+  });
+
+  test("a bar runs from 200 to 800, the range a section is scored in", () => {
+    // Drawn from zero, the lowest score there is would fill a quarter of it.
+    const sectionPercent = lift<(score: number) => number>(
+      "sectionPercent",
+      "const SECTION_MIN = 200, SECTION_MAX = 800;",
     );
+    assert.equal(sectionPercent(200), 0);
+    assert.equal(sectionPercent(500), 50);
+    assert.equal(sectionPercent(800), 100);
+    assert.equal(sectionPercent(900), 100, "a typing mistake in Admin draws past the end of the bar");
+    assert.equal(sectionPercent(0), 0);
+    assert.match(source, /const SECTION_MIN = 200;\s*const SECTION_MAX = 800;/);
   });
 
-  test("a filler cell is inert - no tab stop, nothing read out", () => {
-    const cell = source.match(/\{scoreGridFillers\([\s\S]*?\/>\s*\)\)\}/);
-    assert.ok(cell, "the filler cells are no longer rendered from the helper");
-    assert.match(cell[0], /aria-hidden/, "a filler cell is exposed to a screen reader");
-    assert.ok(
-      !/<button/.test(cell[0]),
-      "a filler cell is focusable, so the keyboard now stops on an empty square"
-    );
+  test("the bar is hidden from a screen reader, which already has the number", () => {
+    const bar = source.slice(source.indexOf("function SectionBar"));
+    assert.match(bar, /<dt[\s\S]*?<dd[\s\S]*?<dd aria-hidden="true"/);
+    assert.doesNotMatch(bar.slice(bar.indexOf("<dt")), /<\/dd>\s*<div/, "only dt and dd may stand in a group of a dl");
   });
 
-  test("a filler is drawn with the same hairlines as a real cell", () => {
-    const cell = source.match(/\{scoreGridFillers\([\s\S]*?\/>\s*\)\)\}/);
-    assert.ok(cell);
-    assert.match(
-      cell[0],
-      /border-r border-b border-divider/,
-      "a filler does not continue the rule, so the hole is now an outline"
-    );
-  });
-
-  // The real assertion. Every count the owner could publish, at both widths.
-  for (let count = 1; count <= 40; count++) {
-    test(`${count} student${count === 1 ? "" : "s"}: both rows close`, () => {
-      const out = fillers(count);
-
-      const drawnAt = (breakpoint: "narrow" | "wide") =>
-        out.filter((cls) =>
-          breakpoint === "narrow" ? cls !== "hidden sm:block" : cls !== "sm:hidden"
-        ).length;
-
-      const narrowTotal = count + drawnAt("narrow");
-      const wideTotal = count + drawnAt("wide");
-
-      assert.equal(
-        narrowTotal % COLUMNS_NARROW,
-        0,
-        `at 375px, ${count} students plus ${drawnAt("narrow")} fillers is ${narrowTotal} cells in 2 columns - one is stranded`
-      );
-      assert.equal(
-        wideTotal % COLUMNS_WIDE,
-        0,
-        `from sm, ${count} students plus ${drawnAt("wide")} fillers is ${wideTotal} cells in 3 columns - the last row is short`
-      );
-    });
-  }
-
-  test("a grid that is already square gets no fillers at all", () => {
-    // 6, 12, 18... divide by both 2 and 3, so there is nothing to fill and an
-    // empty cell would be a hole rather than a repair.
-    for (const count of [6, 12, 18, 24, 30, 36]) {
-      assert.deepEqual(
-        fillers(count),
-        [],
-        `${count} divides by 2 and by 3, so it should need no filler`
-      );
-    }
-  });
-
-  test("never more fillers than a single row could need", () => {
-    // Two is the ceiling: a three-column row can be short by at most two.
-    // More than that and the grid would grow a whole empty row.
-    for (let count = 1; count <= 40; count++) {
-      assert.ok(
-        fillers(count).length <= COLUMNS_WIDE - 1,
-        `${count} students asked for ${fillers(count).length} fillers`
-      );
-    }
-  });
-
-  test("today's fifteen students need exactly one, and only on a phone", () => {
-    // The measured case. 15 % 3 is 0, so the desktop grid was already square
-    // and must not change; 15 % 2 is 1, so the phone was short by one.
-    assert.deepEqual(fillers(15), ["sm:hidden"]);
-  });
-
-  test("the next student published breaks the OTHER width", () => {
-    // Guards the reasoning above, not the code: sixteen is clean in two
-    // columns and short by two in three, so a fix aimed only at the phone
-    // would have shipped the same hole to the desktop a student later.
-    assert.deepEqual(fillers(16), ["hidden sm:block", "hidden sm:block"]);
+  test("the students' own words are marked as Uzbek", () => {
+    assert.match(source, /<blockquote lang="uz"/);
   });
 });

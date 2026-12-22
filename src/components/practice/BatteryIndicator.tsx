@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 // Battery level above the More button while focus mode is on (spec item 23).
+// It stands in the blank top of that button's box, so the two together are no
+// taller than the strip, and a tap on it is a tap on More.
 //
 // navigator.getBattery() is a Chromium-only API: Firefox removed it in 2017
 // over fingerprinting, and Safari never shipped it. So this renders NOTHING at
@@ -59,8 +61,8 @@ export function BatteryIndicator() {
 
   return (
     <div
-      className={`flex items-center gap-1 text-[11px] leading-none tabular-nums ${
-        low ? "text-red" : "text-text-3"
+      className={`pointer-events-none relative z-10 -mb-2.5 flex items-center gap-1 pt-1 text-note leading-none tabular-nums ${
+        low ? "text-red" : "text-text-2"
       }`}
       title={reading.charging ? "Battery, charging" : "Battery"}
     >

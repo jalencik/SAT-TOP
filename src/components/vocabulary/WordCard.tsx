@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { updateWord, deleteWordForever, type VocabularyWord } from "@/lib/vocabulary";
+import { TrashIcon } from "@/components/app/icons";
 
 // A word collected from the question screen arrives with no definition. Until
 // this existed there was no way to fill one in, and no way to delete a typo -
@@ -37,7 +38,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
 
   if (editing) {
     return (
-      <li className="rounded-control border border-blue bg-surface p-3">
+      <li className="rounded-card border border-blue bg-surface p-4">
         <form
           action={(formData) =>
             startTransition(async () => {
@@ -65,7 +66,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
           className="flex flex-col gap-2"
         >
           <input type="hidden" name="id" value={word.id} />
-          <label className="text-xs text-text-3" htmlFor={`word-${word.id}`}>
+          <label className="text-sm text-text-2" htmlFor={`word-${word.id}`}>
             Word
           </label>
           <input
@@ -75,7 +76,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
             defaultValue={word.word}
             className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text"
           />
-          <label className="text-xs text-text-3" htmlFor={`definition-${word.id}`}>
+          <label className="text-sm text-text-2" htmlFor={`definition-${word.id}`}>
             What it means
           </label>
           <input
@@ -86,7 +87,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
             placeholder="Write it in your own words"
             className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
           />
-          <label className="text-xs text-text-3" htmlFor={`example-${word.id}`}>
+          <label className="text-sm text-text-2" htmlFor={`example-${word.id}`}>
             Example sentence (optional)
           </label>
           <input
@@ -104,7 +105,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
             <button
               type="submit"
               disabled={pending}
-              className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+              className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
             >
               {pending ? "Saving…" : "Save"}
             </button>
@@ -114,7 +115,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
                 setEditing(false);
                 setError(null);
               }}
-              className="min-h-11 rounded-control px-3 text-sm text-text-2 hover:text-text"
+              className="min-h-11 rounded-control px-4 text-text-2 hover:bg-lift hover:text-text"
             >
               Cancel
             </button>
@@ -125,28 +126,28 @@ export function WordCard({ word }: { word: VocabularyWord }) {
   }
 
   return (
-    <li className="rounded-control border border-divider bg-surface p-3">
+    <li className="rounded-card bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="font-heading text-text">{word.word}</p>
+          <p className="font-heading font-semibold break-words text-text">{word.word}</p>
           {needsDefinition ? (
-            <p className="mt-1 text-sm text-text-3 italic">
-              No meaning yet — add one so you can practise it.
+            <p className="mt-1 text-text-2 italic">
+              No meaning yet — add one so you can practice it.
             </p>
           ) : (
             // break-words on both: the student typed these, and one long
             // unbroken token would otherwise stretch the card past 375px.
-            <p className="mt-1 break-words text-sm text-text-2">{word.definition}</p>
+            <p className="mt-1 break-words text-text">{word.definition}</p>
           )}
           {word.example && (
-            <p className="mt-1 break-words text-sm text-text-3 italic">&ldquo;{word.example}&rdquo;</p>
+            <p className="mt-1 break-words text-text-2 italic">&ldquo;{word.example}&rdquo;</p>
           )}
         </div>
         <div className="flex shrink-0 gap-1">
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text"
+            className="min-h-11 rounded-control px-3 text-blue hover:bg-lift"
           >
             Edit
           </button>
@@ -154,9 +155,9 @@ export function WordCard({ word }: { word: VocabularyWord }) {
             type="button"
             onClick={() => setConfirmingDelete(true)}
             aria-label={`Delete ${word.word}`}
-            className="min-h-11 min-w-11 rounded-control border border-divider text-xs text-text-3 hover:border-red hover:text-red"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-red"
           >
-            ✕
+            <TrashIcon className="h-5 w-5" />
           </button>
         </div>
       </div>
@@ -165,20 +166,20 @@ export function WordCard({ word }: { word: VocabularyWord }) {
         // Deleting is permanent and takes the practice history with it, so it
         // asks first rather than vanishing the word on a mis-tap.
         <div className="mt-3 rounded-control border border-red/40 bg-red/10 p-3">
-          <p className="text-sm text-text">Delete &ldquo;{word.word}&rdquo; for good?</p>
+          <p className="text-text">Delete &ldquo;{word.word}&rdquo; for good?</p>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
               onClick={handleDelete}
               disabled={pending}
-              className="min-h-11 rounded-control bg-red px-4 text-sm font-medium text-canvas disabled:opacity-60"
+              className="min-h-11 rounded-control bg-red px-5 font-medium text-canvas disabled:opacity-60"
             >
               {pending ? "Deleting…" : "Delete"}
             </button>
             <button
               type="button"
               onClick={() => setConfirmingDelete(false)}
-              className="min-h-11 rounded-control px-3 text-sm text-text-2 hover:text-text"
+              className="min-h-11 rounded-control px-4 text-text-2 hover:bg-lift hover:text-text"
             >
               Keep it
             </button>

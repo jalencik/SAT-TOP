@@ -19,12 +19,12 @@ import {
 // belong. tests/mocks-admin-usability.test.ts holds the two apart.
 
 const FIELD =
-  "min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3";
+  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-sm text-text placeholder:text-text-3";
 
 // The six slots, named exactly as src/lib/mocks-admin.ts names them in a
 // publish refusal - so the message and the table underneath it agree.
 const SECTION_LABEL: Record<"rw" | "math", string> = {
-  rw: "Reading and Writing",
+  rw: "Reading & Writing",
   math: "Math",
 };
 
@@ -57,7 +57,7 @@ const WHAT_DELETE_LOSES =
 
 const WHAT_ADDING_DOES =
   "This saves the mock’s name. A mock a student can actually sit also needs six parts of real " +
-  "questions - Reading and Writing and Math, each with an easier and a harder second part. Once " +
+  "questions - Reading & Writing and Math, each with an easier and a harder second part. Once " +
   "the mock is created, press “Add the questions” on it and SAT TOP fills all six from the " +
   "question bank. It stays a draft until you publish it.";
 
@@ -111,7 +111,7 @@ function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother:
   const published = mock.status === "published";
 
   return (
-    <div className="rounded-[2px] border border-divider bg-surface p-5">
+    <div className="rounded-card border border-divider bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium text-text">{mock.title}</p>
@@ -122,7 +122,7 @@ function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother:
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span
-            className={`rounded-[2px] border px-2 py-0.5 text-xs ${
+            className={`rounded-chip border px-2 py-0.5 text-xs ${
               published ? "border-green/50 text-green" : "border-divider text-text-3"
             }`}
           >
@@ -146,7 +146,7 @@ function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother:
                 }
               })
             }
-            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-2 hover:text-text disabled:opacity-50"
+            className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-2 hover:text-text disabled:opacity-50"
           >
             {published ? "Unpublish" : "Publish"}
           </button>
@@ -155,7 +155,7 @@ function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother:
             aria-label={`Delete ${mock.title}`}
             disabled={pending}
             onClick={() => setConfirmingDelete(true)}
-            className="min-h-11 min-w-11 rounded-[2px] border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
+            className="min-h-11 min-w-11 rounded-control border border-divider text-xs text-text-3 hover:border-red hover:text-red disabled:opacity-50"
           >
             ✕
           </button>
@@ -171,7 +171,7 @@ function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother:
           disabled here AND refused on the server, since a disabled button is a
           courtesy and not a guarantee. */}
       {mock.modules.length === 0 && (
-        <div className="mt-3 rounded-[2px] border border-divider bg-canvas p-3">
+        <div className="mt-3 rounded-card border border-divider bg-canvas p-3">
           <p className="text-xs text-text-3">{WHAT_BUILDING_DOES}</p>
           {!canBuildAnother && (
             <p className="mt-2 text-xs text-yellow">
@@ -193,7 +193,7 @@ function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother:
                 }
               })
             }
-            className="mt-3 min-h-11 w-full rounded-[2px] bg-blue-button px-4 text-sm font-medium text-text disabled:opacity-50 sm:w-auto"
+            className="mt-3 min-h-11 w-full rounded-control bg-blue-button px-4 text-sm font-medium text-text disabled:opacity-50 sm:w-auto"
           >
             {pending ? "Adding the questions…" : "Add the questions"}
           </button>
@@ -203,7 +203,7 @@ function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother:
       <p className="mt-3 text-xs text-text-3">{published ? WHAT_UNPUBLISH_DOES : WHAT_PUBLISH_DOES}</p>
 
       {confirmingDelete && (
-        <div className="mt-3 rounded-[2px] border border-red/40 bg-red/10 p-3">
+        <div className="mt-3 rounded-card border border-red/40 bg-red/10 p-3">
           <p className="text-sm text-text">Delete &ldquo;{mock.title}&rdquo;?</p>
           <p className="mt-1 text-xs text-text-2">{WHAT_DELETE_LOSES}</p>
           <div className="mt-2 flex gap-2">
@@ -225,14 +225,14 @@ function MockCard({ mock, canBuildAnother }: { mock: AdminMock; canBuildAnother:
                   }
                 })
               }
-              className="min-h-11 rounded-[2px] bg-red px-4 text-sm font-medium text-canvas disabled:opacity-60"
+              className="min-h-11 rounded-control bg-red px-4 text-sm font-medium text-canvas disabled:opacity-60"
             >
               {pending ? "Deleting…" : "Delete it"}
             </button>
             <button
               type="button"
               onClick={() => setConfirmingDelete(false)}
-              className="min-h-11 rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
+              className="min-h-11 rounded-control px-3 text-sm text-text-2 hover:text-text"
             >
               Keep it
             </button>
@@ -259,14 +259,14 @@ export function MockEditor({
 
   return (
     <div>
-      <div className="rounded-[2px] border border-divider bg-surface p-5">
+      <div className="rounded-card border border-divider bg-surface p-5">
         <div className="flex items-center justify-between gap-3">
           <p className="font-medium text-text">Add a mock</p>
           {!addingNew && (
             <button
               type="button"
               onClick={() => setAddingNew(true)}
-              className="min-h-11 rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
+              className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
             >
               New mock
             </button>
@@ -316,7 +316,7 @@ export function MockEditor({
             <button
               type="submit"
               disabled={pending}
-              className="min-h-11 rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
+              className="min-h-11 rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-60"
             >
               {pending ? "Adding…" : "Add mock"}
             </button>
@@ -324,7 +324,7 @@ export function MockEditor({
               <button
                 type="button"
                 onClick={() => setAddingNew(false)}
-                className="min-h-11 rounded-[2px] px-3 text-sm text-text-2 hover:text-text"
+                className="min-h-11 rounded-control px-3 text-sm text-text-2 hover:text-text"
               >
                 Cancel
               </button>

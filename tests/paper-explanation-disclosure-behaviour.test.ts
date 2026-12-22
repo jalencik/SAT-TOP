@@ -5,7 +5,7 @@ import path from "node:path";
 
 // WHAT tests/paper-explanation-disclosure.test.ts PINNED, AND WHAT IT COULD NOT.
 //
-// That suite pins the WORDS on the two new controls and WHERE they are drawn.
+// That suite pins the WORDS on the two controls and WHERE they are drawn.
 // It was written from the source, and every assertion in it is still true - so
 // it went on passing over three defects that only show up once the thing is on
 // a screen with a finger on it. They were measured in a browser at 375x812 and
@@ -256,10 +256,9 @@ describe("nothing above was bought with something below", () => {
       src.indexOf("SOURCE_PAPER_HEADING") < src.indexOf("{SAT_TOP_OPEN_LABEL}"),
       "the source paper's heading fell below the SAT TOP trigger"
     );
-    const beforeSource = src.slice(0, src.indexOf("SOURCE_PAPER_HEADING"));
     assert.doesNotMatch(
-      beforeSource.slice(beforeSource.lastIndexOf("{")),
-      /satTopOpen/,
+      src.slice(src.indexOf("return ("), src.indexOf("SOURCE_PAPER_HEADING")),
+      /satTop/i,
       "the source paper's own explanation is now gated on SAT TOP's door"
     );
   });
@@ -302,13 +301,14 @@ describe("nothing above was bought with something below", () => {
     assert.match(view, /could not be read from the source paper/);
   });
 
-  test("the new attributes brought no raw hex and no new control shape", () => {
+  test("both controls are 44px or more, and take their colors and corners from the tokens", () => {
     const src = body();
     assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b/, "CLAUDE.md: design tokens, never raw hex in components");
     for (const marker of ["{SAT_TOP_OPEN_LABEL}", "EXPLANATION_CLOSE_LABEL"]) {
       const button = enclosingButton(src, marker);
-      assert.match(button, /min-h-11/, `${marker} is under the 44px minimum`);
-      assert.match(button, /rounded-\[2px\]/, `${marker} is not a 2px control`);
+      const height = Number(/\bmin-h-(\d+)\b/.exec(button)?.[1] ?? 0);
+      assert.ok(height >= 11, `${marker} is under the 44px minimum`);
+      assert.match(button, /\brounded-control\b/, `${marker} has a corner of its own`);
     }
   });
 });

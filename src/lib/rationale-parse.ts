@@ -255,6 +255,24 @@ export function htmlToPlainText(html: string): string {
     .trim();
 }
 
+// A FULL STOP THAT ENDS NO SENTENCE: "Mr. Ely", "Arturo A. Schomburg", "A.D.
+// Carson". Cutting there showed half a name as a step of its own.
+//
+// "the area of square B. Therefore ..." looks the same up to the full stop, so a
+// single letter is judged by what comes after it: a name goes on with a name, a
+// new sentence starts with one of the words below. Getting it wrong the other
+// way only leaves two sentences in one step.
+const TITLE = /(?:^|[^A-Za-z])(?:Mr|Mrs|Ms|Dr|St|Prof)$/;
+const INITIAL = /(?:^|[^A-Za-z])[A-Z]$/;
+const OPENS_A_SENTENCE =
+  /^(?:[A-Z][a-z]+ing|A|An|According|Additionally|As|Because|But|By|For|From|Furthermore|Hence|However|If|In|It|Let|Moreover|Next|Nothing|On|Only|Since|So|Some|That|The|Then|There|Therefore|These|This|Thus|To|When|Which|While)(?![A-Za-z.])/;
+
+function isInsideName(before: string, after: string): boolean {
+  const text = before.replace(/<[^>]*>/g, "");
+  if (TITLE.test(text)) return true;
+  return INITIAL.test(text) && !OPENS_A_SENTENCE.test(after);
+}
+
 // Sentence boundaries in HTML, found without a DOM. A full stop only counts
 // when it is outside every tag, outside every <math> block (where "3.5" and
 // "x sub 1." are everywhere), and followed by whitespace and something that
@@ -291,6 +309,7 @@ function splitHtmlSentences(html: string): string[] {
     }
     if (j >= html.length) break;
     if (!/[A-Z]/.test(html[j])) continue;
+    if (isInsideName(html.slice(Math.max(0, i - 40), i), html.slice(j, j + 40))) continue;
     cuts.push(i + 1);
   }
 
@@ -451,7 +470,11 @@ function findMarkers(html: string): Marker[] {
 
 // Trims the connective the marker left behind, so the card reads as a reason
 // rather than a fragment: "and may result from a calculation error." becomes
-// "May result from a calculation error."
+// "may result from a calculation error."
+//
+// ONLY FOR TEXT THAT STARTS RIGHT AFTER A MARKER. Any other sentence is whole,
+// and its first word is part of the official explanation: "Since 2x = 6, x = 3."
+// is not "2x = 6, x = 3."
 function tidyReason(fragment: string): string {
   const trimmed = fragment
     .replace(/^\s*(?:<[^>]+>\s*)*(?:and|but|because|since|as)\b\s*/i, (m) =>
@@ -459,6 +482,14 @@ function tidyReason(fragment: string): string {
     )
     .replace(/^[\s.,;:]+/, "");
   return balanceHtml(trimmed);
+}
+
+// Text cut out after "Choice B is incorrect and" starts in the middle of a
+// sentence. The slice stays the official one, letter for letter, and the screens
+// DRAW its first letter as a capital when this says so. Only a word gets one: an
+// "x" is a variable, and a capital X would be a different one.
+export function startsMidSentence(html: string): boolean {
+  return /^(?:<p[^>]*>\s*)*(?:a\s|[a-z][a-z])/.test(html);
 }
 
 export function parseRationale(args: {
@@ -489,7 +520,7 @@ export function parseRationale(args: {
   // to its slice.
   if (choiceLabels.length === 0) {
     const sentences = splitHtmlSentences(rationaleHtml)
-      .map((s) => tidyReason(s))
+      .map((s) => balanceHtml(s))
       .filter(Boolean);
 
     let highlightedSpr = 0;
@@ -621,7 +652,7 @@ export function parseRationale(args: {
   );
 
   const sentences = splitHtmlSentences(workingHtml)
-    .map((s) => tidyReason(s))
+    .map((s, i) => (i === 0 ? tidyReason(s) : balanceHtml(s)))
     .filter(Boolean);
 
   let highlighted = 0;

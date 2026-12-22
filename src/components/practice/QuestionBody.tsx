@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
-import type { AnswerChoiceSurface } from "@/components/practice/AnswerChoice";
 import { useDialog } from "@/components/app/useDialog";
 
 // The one place a question is drawn on screen. Practice and the mock exam both
@@ -14,15 +13,10 @@ import { useDialog } from "@/components/app/useDialog";
 // wrong, this is the file to fix, and fixing it fixes both screens at once
 // (CLAUDE.md non-negotiable #8: fix the renderer, never the question data).
 //
-// Phase 10 added two OPTIONAL props, renderHtml and splitResizable, both
-// defaulting to the exact behaviour that was here before. Wave 2 Agent 1 is
-// the "new decision" this comment used to warn about: ExamScreen now passes
-// renderHtml (AnnotatableHtml, backed by lib/mock-annotations.ts - NOT
-// practice's lib/annotations.ts, see that migration's comment for why) and
-// notesPanel, so highlighting and notes work inside a timed module too. What
-// stayed off: revealAnswer is still always null and onCheck is still never
-// passed to the exam's QuestionBody call, so none of this can touch scoring
-// or expiresAt - only the passage/stem markup gets touched.
+// The exam passes renderHtml and notesPanel too, so highlighting and notes work
+// inside a timed module (saved through lib/mock-annotations.ts, NOT practice's
+// lib/annotations.ts). It never passes revealAnswer: nothing here can tell a
+// student in an exam which answer is right.
 
 export const CHOICE_KEYS = ["a", "b", "c", "d", "e"];
 
@@ -81,9 +75,30 @@ const FIGURE_SELECTOR = "[data-figure-zoom='1']";
 const CHOICE_FIGURE_SELECTOR = "[data-figure-zoom='choice']";
 const ZOOM_TRIGGER_SELECTOR = "[data-figure-zoom-open]";
 
+// A formula that is still a picture: a glyph in a sentence, not something to
+// put on a side of its own.
+const FORMULA_IMAGE = /<img\b[^>]*\bmath-img\b[^>]*>/gi;
+
+// WHAT STANDS BESIDE THE QUESTION, AND WHAT STANDS ABOVE IT.
+//
+// Reading & Writing with a passage is always two sides, like the real exam.
+// Math is two sides only when the left one has something to look at while
+// solving: a graph, a table or a long story. An equation on one side of a wide
+// screen and its question on the other made a student read across the screen
+// for one line, so those stand above the question, in one column.
+//
+// Counted in the bank on 2026-12-22: 227 of 1,697 math questions have something
+// beside them, and 117 of those are one equation.
+function needsTwoSides(question: RenderableQuestion): boolean {
+  if (!question.stimulusHtml) return false;
+  if (question.section === "rw") return true;
+  const html = question.stimulusHtml.replace(FORMULA_IMAGE, "");
+  if (/<(svg|img|table)[\s>]/i.test(html)) return true;
+  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().length > 320;
+}
+
 export function QuestionBody({
   question,
-  choiceSurface,
   selectedChoice,
   sprValue,
   eliminated,
@@ -95,12 +110,9 @@ export function QuestionBody({
   onSprBlur,
   onToggleEliminate,
   eliminateVisible = true,
-  onCheck,
   headerBar,
-  actionBar,
   beforeStem,
   stemAside,
-  communityStats,
   renderHtml,
   splitResizable = false,
   defaultSplitPercent = DEFAULT_SPLIT,
@@ -109,14 +121,6 @@ export function QuestionBody({
   children,
 }: {
   question: RenderableQuestion;
-  // WHICH SCREEN THESE OPTIONS ARE DRAWN ON, which is the same question as how
-  // round their corners are. Practice gets the rounded box the owner asked for;
-  // the mock exam and Past Papers stay square because both are imitations - one
-  // of Bluebook, one of a printed paper - and square corners are part of the
-  // imitation. Threaded through rather than decided here because this one
-  // component renders BOTH the practice runner and the exam.
-  // Omitted means square, so a caller that has not been told stays as it was.
-  choiceSurface?: AnswerChoiceSurface;
   selectedChoice: string | null;
   sprValue: string;
   eliminated: Set<string>;
@@ -138,21 +142,9 @@ export function QuestionBody({
   // visible, which is exactly what this file did before the toggle existed, so
   // the mock exam is unchanged by it.
   eliminateVisible?: boolean;
-  // Check is drawn INSIDE the selected option, not in a footer. Omitted by the
-  // exam, which has no Check at all.
-  onCheck?: () => void;
-  // The grey bar above the question: number badge, Mark for Review, notes,
-  // Report, ABC. Rendered at the top of the ANSWER pane, so on a split Reading
-  // & Writing screen it sits over the question, never over the passage.
+  // The row above the question: its number, Mark, ABC, Report. Drawn at the top
+  // of the ANSWER side, so with a passage it stands over the question.
   headerBar?: ReactNode;
-  // Previous / position / Explanation / Next. Rendered at the foot of the
-  // ANSWER pane for the same reason - those controls belong on the side the
-  // student is answering on.
-  actionBar?: ReactNode;
-  // Percent of students who picked each choice, only once ~30 responses exist
-  // - see getCommunityStats. Undefined/null renders nothing; the exam never
-  // passes this, an unrevealed practice question never has one yet either.
-  communityStats?: { choice: string; percent: number }[] | null;
   // Practice's domain/skill/difficulty identity panel. The exam's
   // RenderableQuestion carries none of that data, so the exam never passes
   // this - there is nothing for it to show.
@@ -187,29 +179,7 @@ export function QuestionBody({
   // Rendered under the choices: practice's feedback, explanation and metadata.
   children?: ReactNode;
 }) {
-  // Two panes exist when, and only when, there are two things to put in them:
-  // a stimulus on the left, the question on the right. That is the rule now,
-  // for both sections - it used to be `section === "rw" && stimulusHtml`.
-  //
-  // This is how the owner's items 32 and 40 fit together, because read
-  // literally they disagree. Item 40 says a MATH question is a single column,
-  // question above and choices below, with no divider. Item 32 says the
-  // divider has to work on math too. Both are true of a real exam, about
-  // different questions:
-  //
-  //   math, no stimulus (most of them)  one column, no divider - item 40. A
-  //                                     question with nothing to put on the
-  //                                     left has no left pane to drag.
-  //   math WITH a stimulus (a figure,   two panes and a draggable divider -
-  //   a table, a scenario)              item 32, and the same behaviour as
-  //                                     English so a student learns one thing
-  //                                     rather than two.
-  //   English with a passage            two panes and the divider - item 42.
-  //   English standalone                one column.
-  //
-  // 206 of the math questions in the bank carry a stimulus, so this is a real
-  // case rather than a defensive branch.
-  const isSplit = Boolean(question.stimulusHtml);
+  const isSplit = needsTwoSides(question);
   const resizable = isSplit && splitResizable;
 
   const initialSplit = Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, defaultSplitPercent));
@@ -527,7 +497,7 @@ export function QuestionBody({
       replacement.setAttribute("aria-label", message);
       if (!(isFormula && description)) {
         replacement.className =
-          "my-2 inline-block rounded-[2px] border border-divider bg-surface px-3 py-2 text-xs text-text-2";
+          "my-2 inline-block rounded-card border border-divider bg-surface px-3 py-2 text-xs text-text-2";
       }
       img.replaceWith(replacement);
     }
@@ -673,7 +643,7 @@ export function QuestionBody({
       {isSplit && (
         <div
           data-question-scroll="passage"
-          className={`min-w-0 px-6 py-6 md:min-h-0 md:overflow-y-auto md:overscroll-contain ${
+          className={`min-w-0 px-5 py-6 sm:px-6 md:min-h-0 md:overflow-y-auto md:overscroll-contain ${
             resizable ? "split-pane-left" : "flex-1 md:w-1/2"
           }`}
         >
@@ -741,42 +711,36 @@ export function QuestionBody({
           className="group relative hidden w-11 shrink-0 cursor-col-resize touch-none select-none md:block"
         >
           <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-divider group-hover:bg-blue group-focus-visible:bg-blue" />
-          <span className="pointer-events-none absolute top-1/2 left-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-[2px] bg-divider group-hover:bg-blue group-focus-visible:bg-blue" />
+          <span className="pointer-events-none absolute top-1/2 left-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-chip bg-divider group-hover:bg-blue group-focus-visible:bg-blue" />
         </div>
       )}
 
-      {/* The ANSWER pane. headerBar and actionBar are rendered here, inside it,
-          which is what keeps Mark for Review / ABC / Previous / Next / Check on
-          the answering side of a split Reading & Writing screen rather than
-          floating under the passage. */}
+      {/* The ANSWER side. On a phone it follows the passage in one column, so
+          a rule says where the passage ends. */}
       <div
         className={`flex min-w-0 flex-col ${
           isSplit
-            ? resizable
-              ? "split-pane-right"
-              : "flex-1 md:w-1/2"
-            : "mx-auto w-full max-w-2xl flex-1"
-        } ${isSplit ? "md:min-h-0" : ""}`}
+            ? `border-t border-divider md:min-h-0 md:border-t-0 ${
+                resizable ? "split-pane-right" : "flex-1 md:w-1/2"
+              }`
+            : "mx-auto w-full max-w-[45rem] flex-1"
+        }`}
       >
         {headerBar}
-        {/* This inner block, not the pane wrapper above, is the answer
-            pane's own scroll region at md+ - headerBar and actionBar stay
-            put outside it, so only the stem/choices scroll, independently of
-            the passage pane on the left.
-            It is also the box the question transition runs on, and for the
-            same reason: it holds everything that CHANGES when the question
-            changes - the stem, the options, the feedback - while headerBar and
-            actionBar are its siblings outside it, so Previous, Next, the timer
-            and Mark for Review do not blink every time a student moves on. */}
+        {/* This block, not the side around it, is what scrolls at md and up, so
+            the row above stays put. It is also what the question transition
+            runs on: it holds everything that CHANGES with the question, and
+            Mark does not blink every time a student moves on. */}
         <div
           data-question-scroll="answer"
           data-question-tick={questionTick}
-          className={`animate-question-in min-w-0 flex-1 px-6 py-6 ${actionBar ? "" : "pb-24"} ${
+          className={`animate-question-in min-w-0 flex-1 px-5 pt-3 pb-10 sm:px-6 ${
             isSplit ? "md:min-h-0 md:overflow-y-auto md:overscroll-contain" : ""
           }`}
         >
         {notesPanel}
         {beforeStem}
+        {!isSplit && question.stimulusHtml && block(question.stimulusHtml, "stimulus", "prose-question mb-5")}
         <div className="flex items-start justify-between gap-3">
           {/* min-w-0: a wide table scrolls inside itself. Without it this box
               grows to the table's width and pushes the words off the screen. */}
@@ -801,44 +765,27 @@ export function QuestionBody({
             eliminateVisible={eliminateVisible}
             onPick={onPick}
             onToggleEliminate={onToggleEliminate}
-            onCheck={onCheck}
-            communityStats={communityStats}
-            surface={choiceSurface}
           />
         )}
 
         {question.questionType === "spr" && (
-          <div className="mt-5 flex flex-col gap-1">
-            <label htmlFor="spr-answer" className="text-sm text-text-2">
+          <div className="mt-6 flex flex-col gap-2">
+            <label htmlFor="spr-answer" className="text-base text-text-2">
               Your answer
             </label>
-            {/* A student-produced response has no option to hang Check off, so
-                it sits directly beside the box it belongs to - the same rule
-                the multiple-choice Check follows, never a distant footer. */}
-            <div className="flex items-center gap-2">
-              <input
-                id="spr-answer"
-                type="text"
-                inputMode="text"
-                autoComplete="off"
-                value={sprValue}
-                disabled={locked}
-                onChange={(e) => onSprChange(e.target.value)}
-                onBlur={() => onSprBlur?.()}
-                aria-describedby={sprHint ? "spr-hint" : undefined}
-                className="min-h-11 w-full max-w-xs rounded-[2px] border border-input-border bg-surface px-3 text-text placeholder:text-text-3"
-              />
-              {onCheck && !locked && (
-                <button
-                  type="button"
-                  onClick={onCheck}
-                  disabled={sprValue.trim() === ""}
-                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
-                >
-                  Check
-                </button>
-              )}
-            </div>
+            <input
+              id="spr-answer"
+              type="text"
+              inputMode="text"
+              enterKeyHint="done"
+              autoComplete="off"
+              value={sprValue}
+              disabled={locked}
+              onChange={(e) => onSprChange(e.target.value)}
+              onBlur={() => onSprBlur?.()}
+              aria-describedby={sprHint ? "spr-hint" : undefined}
+              className="h-14 w-full max-w-xs rounded-choice border border-input-border bg-canvas px-4 text-lg text-text"
+            />
             {sprHint && (
               <p id="spr-hint" className="max-w-md text-sm text-text-2">
                 {sprHint}
@@ -849,10 +796,6 @@ export function QuestionBody({
 
         {children}
         </div>
-        {/* Outside the padded block and after a flex-1 sibling, so on a short
-            question it settles at the foot of the pane instead of floating
-            halfway up the screen. */}
-        {actionBar}
       </div>
 
       {/* THE ENLARGED FIGURE. Same shell as the app's four other overlays
@@ -869,7 +812,7 @@ export function QuestionBody({
             // Without this a click anywhere on the figure would bubble to the
             // backdrop above and shut the dialog the student just opened.
             onClick={(event) => event.stopPropagation()}
-            className="flex h-full w-full max-w-4xl flex-col rounded-[2px] border border-divider bg-surface"
+            className="flex h-full w-full max-w-4xl flex-col rounded-card border border-divider bg-surface"
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-divider px-3 py-2">
               <h2 id="figure-zoom-title" className="text-sm font-medium text-text">
@@ -881,7 +824,7 @@ export function QuestionBody({
                   onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_STEP))}
                   disabled={zoom <= ZOOM_MIN}
                   aria-label="Zoom out"
-                  className="flex h-11 w-11 items-center justify-center rounded-[2px] text-lg text-text-2 hover:text-text disabled:opacity-40"
+                  className="flex h-11 w-11 items-center justify-center rounded-control text-lg text-text-2 hover:text-text disabled:opacity-40"
                 >
                   &minus;
                 </button>
@@ -898,14 +841,14 @@ export function QuestionBody({
                   onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))}
                   disabled={zoom >= ZOOM_MAX}
                   aria-label="Zoom in"
-                  className="flex h-11 w-11 items-center justify-center rounded-[2px] text-lg text-text-2 hover:text-text disabled:opacity-40"
+                  className="flex h-11 w-11 items-center justify-center rounded-control text-lg text-text-2 hover:text-text disabled:opacity-40"
                 >
                   +
                 </button>
                 <button
                   type="button"
                   onClick={closeZoom}
-                  className="flex h-11 min-w-11 items-center justify-center rounded-[2px] px-3 text-sm font-medium text-text-2 hover:text-text"
+                  className="flex h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm font-medium text-text-2 hover:text-text"
                 >
                   Close
                 </button>

@@ -71,6 +71,25 @@ function region(src: string, from: string, to: string): string {
   return src.slice(start, end);
 }
 
+// One element of the JSX, from its opening tag to its own closing tag: the
+// closing tag stands at the same indentation as the opening one.
+function element(src: string, tag: string, marker: string): string {
+  const at = src.indexOf(marker);
+  assert.notEqual(at, -1, `"${marker}" is not in the file any more`);
+  const start = src.lastIndexOf(`<${tag}`, at);
+  const indent = src.slice(src.lastIndexOf("\n", start) + 1, start);
+  assert.match(indent, /^ *$/);
+  const close = `\n${indent}</${tag}>`;
+  const end = src.indexOf(close, at);
+  assert.notEqual(end, -1, `the <${tag}> with "${marker}" never closes`);
+  return src.slice(start, end + close.length);
+}
+
+// Everything the screen draws, and inside it the page: the row that changes
+// from one question to the next.
+const surface = element(component, "div", "ref={containerRef}");
+const page = element(surface, "div", "ref={pageRef}");
+
 describe("moving between questions never tears the exam surface down", () => {
   test("the screen has one return for the whole surface, so loading cannot replace it", () => {
     // The bug was an early `return <div>Loading…</div>` taken whenever the
@@ -83,23 +102,23 @@ describe("moving between questions never tears the exam surface down", () => {
   });
 
   test("the loading and did-not-load states sit inside the surface, under its top bar", () => {
-    const surface = component.indexOf("ref={containerRef}");
-    const topBar = component.indexOf("<ExamTopBar");
-    const failed = component.indexOf("This question did not load");
-    const loading = component.indexOf("Loading question");
-    assert.ok(surface !== -1 && topBar > surface, "the surface no longer opens with its top bar");
-    assert.ok(failed > topBar, "the did-not-load card is rendered outside the surface again");
-    assert.ok(loading > topBar, "the loading state is rendered outside the surface again");
+    const topBar = surface.indexOf("<ExamTopBar");
+    assert.ok(topBar !== -1 && topBar < surface.indexOf(page), "the surface no longer opens with its top bar");
+    assert.match(page, /This question did not load/, "the did-not-load card is rendered outside the page again");
+    assert.match(page, /Loading question/, "the loading state is rendered outside the page again");
   });
 
-  test("Previous and Next stay under the thumb while a question loads", () => {
-    // One action bar element, handed to QuestionBody when there is a question
-    // and rendered directly in the body slot when there is not - so the bar
-    // the student just tapped is still there for the second tap.
+  test("Back and Next stay under the thumb while a question loads", () => {
+    // One action bar for the whole screen, straight after the page and under no
+    // condition - so the bar the student just tapped is still there, in the
+    // same place, for the second tap.
     assert.equal((component.match(/<ExamActionBar\b/g) ?? []).length, 1);
-    assert.match(component, /actionBar=\{actionBar\}/);
-    const loadingBody = component.slice(component.indexOf("This question did not load"));
-    assert.match(loadingBody, /\{actionBar\}/, "the loading body has no Previous/Next");
+    const under = surface.slice(surface.indexOf(page) + page.length);
+    assert.match(under, /^\s*<ExamActionBar\b/, "something decides whether the action bar is there");
+    // And they work: neither button waits for the question.
+    const bar = under.slice(0, under.indexOf("positionLabel="));
+    assert.match(bar, /previousDisabled=\{index === 0\}/);
+    assert.match(bar, /nextDisabled=\{finishing\}/);
   });
 
   test("a cached question is shown in the same event as the tap, with no Loading frame", () => {
@@ -143,9 +162,8 @@ describe("moving between questions never tears the exam surface down", () => {
 
 describe("a double tap cannot skip a question, and the answer still leaves first", () => {
   test("two moves inside the double-tap window collapse into one", () => {
-    // Today's second tap landed on a "Loading…" screen with no buttons. With
-    // the surface staying put, it lands on Next again - so it has to be told
-    // apart from a deliberate second press.
+    // The buttons stay where they are, so the second tap lands on Next again,
+    // and it has to be told apart from a deliberate second press.
     const m = screen.match(/const DOUBLE_TAP_MS = (\d+);/);
     assert.ok(m, "there is no named double-tap window");
     const ms = Number(m[1]);
@@ -167,6 +185,15 @@ describe("a double tap cannot skip a question, and the answer still leaves first
     const guard = advance.indexOf("movedTooRecently()");
     const latch = advance.indexOf("finishingRef.current = true");
     assert.ok(guard !== -1 && guard < latch);
+  });
+
+  test("a double tap on Check cannot skip the result it asked for", () => {
+    // Check and Next are one button. By the second tap it already says Next.
+    const next = fn(screen, "handleNext");
+    const guard = next.indexOf("movedTooRecently()");
+    const check = next.indexOf("handleCheck()");
+    assert.ok(guard !== -1 && check > guard, "Check does not take the lock a move takes");
+    assert.match(component, /onNext=\{handleNext\}/);
   });
 
   test("the position write never queues ahead of the question being waited for", () => {
@@ -369,7 +396,15 @@ describe("Finish answers the tap, and waits for one server action, not two", () 
   });
 
   test("the button says Saving… while it works", () => {
-    assert.match(component, /nextLabel=\{finishing \? "Saving…" : isLast \? "Finish" : "Next"\}/);
+    // "Saving…" comes before every other word the button can say, and the
+    // button cannot be pressed again while it says it.
+    assert.match(component, /nextLabel=\{finishing \? "Saving…" : /);
+    assert.match(component, /isLast \? "Finish" : "Next"/);
+    assert.match(component, /nextDisabled=\{finishing\}/);
+    const bar = stripComments(read("src/components/practice/ExamActionBar.tsx"));
+    const button = region(bar, "onClick={onNext}", "</button>");
+    assert.match(button, /disabled=\{nextDisabled\}/);
+    assert.match(button, /\{nextLabel\}/);
     const advance = fn(screen, "handleAdvance");
     assert.ok(advance.indexOf("setFinishing(true)") < advance.indexOf("await flushPendingAnswer()"));
   });
@@ -430,7 +465,10 @@ describe("Start on the filter screen answers the tap", () => {
     assert.match(button, /disabled=\{currentTotal === 0 \|\| starting\}/);
     assert.match(button, /aria-busy=\{starting\}/);
     assert.match(button, /starting\s*\?\s*"Starting…"/);
-    assert.match(button, /min-h-11/, "CLAUDE.md #6: still a 44px target");
+    // It is the yellow button of the question screens, whose height is stated once.
+    assert.match(button, /\$\{MAIN_BUTTON\}/);
+    const height = read("src/components/practice/QuestionBar.tsx").match(/MAIN_BUTTON =\s*"[^"]*\bmin-h-(\d+)\b/);
+    assert.ok(height && Number(height[1]) * 4 >= 44, "CLAUDE.md #6: still a 44px target");
   });
 
   test("the practice URL is never prefetched, because opening it creates a session", () => {

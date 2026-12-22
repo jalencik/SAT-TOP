@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 // that can be half-added, and nothing is destructive without a second click.
 
 const INPUT =
-  "min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 py-2 text-sm text-text placeholder:text-text-3";
+  "min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 py-2 text-sm text-text placeholder:text-text-3";
 
 export function Field({
   label,
@@ -180,7 +180,7 @@ export function EntryCard({
   const label = title || `${noun} ${index + 1}`;
 
   return (
-    <div className="rounded-[2px] border border-divider bg-canvas p-4">
+    <div className="rounded-card border border-divider bg-canvas p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 flex-1 truncate text-sm font-medium text-text">{label}</p>
         <div className="flex shrink-0 items-center gap-1">
@@ -189,7 +189,7 @@ export function EntryCard({
             onClick={() => onMove(-1)}
             disabled={index === 0}
             aria-label="Move up"
-            className="flex h-11 w-11 items-center justify-center rounded-[2px] text-text-3 hover:text-text disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-control text-text-3 hover:text-text disabled:opacity-30"
           >
             &uarr;
           </button>
@@ -198,14 +198,14 @@ export function EntryCard({
             onClick={() => onMove(1)}
             disabled={index === total - 1}
             aria-label="Move down"
-            className="flex h-11 w-11 items-center justify-center rounded-[2px] text-text-3 hover:text-text disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-control text-text-3 hover:text-text disabled:opacity-30"
           >
             &darr;
           </button>
           <button
             type="button"
             onClick={() => setArmed(true)}
-            className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+            className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
           >
             Remove
           </button>
@@ -217,7 +217,7 @@ export function EntryCard({
           taking a card off this screen is not the same as taking it off the
           site. At 375px the two answers sit side by side, half the card each. */}
       {armed && (
-        <div className="mt-3 rounded-[2px] border border-red/50 bg-red/10 p-3">
+        <div className="mt-3 rounded-card border border-red/50 bg-red/10 p-3">
           <p className="text-xs text-text">
             Remove {label}? They stay on the site until you press Save.
           </p>
@@ -228,14 +228,14 @@ export function EntryCard({
                 setArmed(false);
                 onRemove();
               }}
-              className="min-h-11 flex-1 rounded-[2px] border border-red px-4 text-xs text-red hover:brightness-125 sm:flex-none"
+              className="min-h-11 flex-1 rounded-control border border-red px-4 text-xs text-red hover:brightness-125 sm:flex-none"
             >
               Yes, remove
             </button>
             <button
               type="button"
               onClick={() => setArmed(false)}
-              className="min-h-11 flex-1 rounded-[2px] border border-divider px-4 text-xs text-text-2 hover:text-text sm:flex-none"
+              className="min-h-11 flex-1 rounded-control border border-divider px-4 text-xs text-text-2 hover:text-text sm:flex-none"
             >
               Keep
             </button>
@@ -289,7 +289,7 @@ export function SectionShell({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[2px] border border-divider bg-surface p-4 sm:p-5">
+    <section className="rounded-card border border-divider bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-heading text-lg text-text">{title}</h2>
@@ -319,7 +319,7 @@ export function SectionShell({
             type="button"
             onClick={onSave}
             disabled={pending || Boolean(saveBlocked)}
-            className="min-h-11 w-full rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-50 sm:w-auto"
+            className="min-h-11 w-full rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-50 sm:w-auto"
           >
             {pending ? "Saving…" : "Save"}
           </button>
@@ -332,7 +332,7 @@ export function SectionShell({
         <button
           type="button"
           onClick={onAdd}
-          className="mt-4 min-h-11 w-full rounded-[2px] border border-dashed border-input-border px-4 text-sm text-text-2 hover:border-blue hover:text-text"
+          className="mt-4 min-h-11 w-full rounded-control border border-dashed border-input-border px-4 text-sm text-text-2 hover:border-blue hover:text-text"
         >
           {addLabel}
         </button>

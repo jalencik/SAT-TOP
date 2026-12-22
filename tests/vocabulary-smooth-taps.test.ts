@@ -742,7 +742,11 @@ describe("every control here is a 44px target, in the palette", () => {
       const buttons = openingTags(src, "button");
       assert.ok(buttons.length > 0);
       for (const b of buttons) {
-        assert.match(b, /\bmin-h-11\b|\bh-11\b/, `a button under 44px: ${b.slice(0, 120)}`);
+        // Tailwind's 11 is 44px, and taller is fine: the three ratings are 52px
+        // on purpose, because they are pressed twenty times in a row. A height
+        // that only a wider screen gets (sm:min-h-11) is none on a phone.
+        const height = b.match(/[\s"`](?:min-h|h)-(\d+)(?=[\s"`])/);
+        assert.ok(height && Number(height[1]) >= 11, `a button under 44px: ${b.slice(0, 120)}`);
       }
     });
 

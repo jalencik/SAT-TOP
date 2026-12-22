@@ -299,6 +299,31 @@ export function buildReview(input: BuildReviewInput): BuiltReview {
   };
 }
 
+export type SkillToPractice = { section: "rw" | "math"; skill: string; missed: number; total: number };
+
+// WHERE THE NEXT POINTS ARE: the skills that cost the most questions. By how
+// many, not by percent: one question missed out of one is 0%, and it is still
+// only one question. An omitted question was missed too. Like the tally above,
+// it counts only what the score counted.
+export function skillsToPractice(modules: readonly ReviewModule[], limit = 3): SkillToPractice[] {
+  const bySkill = new Map<string, SkillToPractice>();
+  for (const m of modules) {
+    if (m.voided) continue;
+    for (const r of m.rows) {
+      if (r.withheld || !r.skill) continue;
+      const key = `${r.section}|${r.skill}`;
+      const s = bySkill.get(key) ?? { section: r.section, skill: r.skill, missed: 0, total: 0 };
+      s.total += 1;
+      if (r.verdict !== "correct") s.missed += 1;
+      bySkill.set(key, s);
+    }
+  }
+  return [...bySkill.values()]
+    .filter((s) => s.missed > 0)
+    .sort((a, b) => b.missed - a.missed || a.total - b.total || a.skill.localeCompare(b.skill))
+    .slice(0, limit);
+}
+
 export function rowsFor(rows: readonly ReviewRow[], filter: ReviewFilter): ReviewRow[] {
   if (filter === "all") return rows.slice();
   return rows.filter((r) => r.verdict === filter);

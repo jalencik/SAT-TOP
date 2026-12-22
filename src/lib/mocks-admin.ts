@@ -61,9 +61,9 @@ const REQUIRED_SLOTS: {
   variant: "base" | "easy" | "hard";
   label: string;
 }[] = [
-  { section: "rw", moduleNo: 1, variant: "base", label: "Reading and Writing part 1" },
-  { section: "rw", moduleNo: 2, variant: "easy", label: "Reading and Writing part 2 (easier)" },
-  { section: "rw", moduleNo: 2, variant: "hard", label: "Reading and Writing part 2 (harder)" },
+  { section: "rw", moduleNo: 1, variant: "base", label: "Reading & Writing part 1" },
+  { section: "rw", moduleNo: 2, variant: "easy", label: "Reading & Writing part 2 (easier)" },
+  { section: "rw", moduleNo: 2, variant: "hard", label: "Reading & Writing part 2 (harder)" },
   { section: "math", moduleNo: 1, variant: "base", label: "Math part 1" },
   { section: "math", moduleNo: 2, variant: "easy", label: "Math part 2 (easier)" },
   { section: "math", moduleNo: 2, variant: "hard", label: "Math part 2 (harder)" },
@@ -195,7 +195,7 @@ export type MockBuildHeadroom = {
   } | null;
 };
 
-const SECTION_WORD: Record<string, string> = { rw: "Reading and Writing", math: "Math" };
+const SECTION_WORD: Record<string, string> = { rw: "Reading & Writing", math: "Math" };
 const DIFFICULTY_WORD: Record<string, string> = { E: "easier", M: "medium", H: "harder" };
 
 /**

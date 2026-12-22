@@ -203,12 +203,6 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
         ])
       }
     >
-      <Field label="Small heading above the title">
-        <TextInput
-          value={section.eyebrow}
-          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
-        />
-      </Field>
       <Field label="Section title">
         <TextInput
           value={section.heading}
@@ -265,10 +259,10 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
                   <img
                     src={teacher.photoUrl}
                     alt=""
-                    className="h-14 w-11 shrink-0 rounded-[2px] border border-divider bg-canvas object-cover"
+                    className="h-14 w-11 shrink-0 rounded-card border border-divider bg-canvas object-cover"
                   />
                   {!isSafePhotoUrl(teacher.photoUrl) && (
-                    <p className="text-[11px] text-red">
+                    <p className="text-note text-red">
                       This picture cannot be shown on the site, and it is why Save is
                       switched off. Use Choose a picture below instead.
                     </p>
@@ -362,7 +356,7 @@ function TeacherPhotoUpload({
   }
 
   return (
-    <div className="rounded-[2px] border border-divider p-3">
+    <div className="rounded-card border border-divider p-3">
       {/* Named exactly what the rest of the screen calls it. The refusal beside
           a switched-off Save button tells him to "use the Choose a picture
           button under {name}", so that phrase has to be findable here - it is
@@ -470,12 +464,12 @@ function TeacherPhotoUpload({
           // without this, picking a photo with a long name widens the track
           // past the screen and the whole admin page scrolls sideways. At
           // 375px this control has 255px to live in, and at 320px only 200.
-          className="min-h-11 w-full min-w-0 text-sm text-text-2 file:mr-3 file:min-h-11 file:rounded-[2px] file:border file:border-divider file:bg-canvas file:px-3 file:text-sm file:text-text sm:w-auto"
+          className="min-h-11 w-full min-w-0 text-sm text-text-2 file:mr-3 file:min-h-11 file:rounded-control file:border file:border-divider file:bg-canvas file:px-3 file:text-sm file:text-text sm:w-auto"
         />
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 w-full rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60 sm:w-auto"
+          className="min-h-11 w-full rounded-control border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-60 sm:w-auto"
         >
           {pending ? "Uploading…" : "Upload photo"}
         </button>
@@ -550,12 +544,6 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
         ])
       }
     >
-      <Field label="Small heading above the title">
-        <TextInput
-          value={section.eyebrow}
-          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
-        />
-      </Field>
       <Field label="Section title">
         <TextInput
           value={section.heading}
@@ -603,7 +591,7 @@ function ResultsEditor({ initial }: { initial: ResultsSection }) {
       </div>
 
       {drifted && (
-        <p className="rounded-[2px] border border-orange/50 bg-orange/10 px-3 py-2 text-xs text-orange">
+        <p className="rounded-control border border-orange/50 bg-orange/10 px-3 py-2 text-xs text-orange">
           The {students.length} results listed below average {listedAverage}, but
           the headline average says {section.stats.averageScore}. The page
           prints the headline number — check which one is right.
@@ -748,12 +736,6 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
         ])
       }
     >
-      <Field label="Small heading above the title">
-        <TextInput
-          value={section.eyebrow}
-          onChange={(eyebrow) => setSection({ ...section, eyebrow })}
-        />
-      </Field>
       <Field label="Section title">
         <TextInput
           value={section.heading}
@@ -828,7 +810,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
             />
           </Field>
 
-          <div className="rounded-[2px] border border-divider p-3">
+          <div className="rounded-card border border-divider p-3">
             <p className="text-xs font-medium text-text-2">Prices</p>
             <div className="mt-3 grid gap-3">
               {course.prices.map((price, p) => (
@@ -868,7 +850,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
                           }),
                         )
                       }
-                      className="min-h-11 rounded-[2px] border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
+                      className="min-h-11 rounded-control border border-divider px-3 text-xs text-text-3 hover:border-red hover:text-red"
                     >
                       Remove
                     </button>
@@ -892,7 +874,7 @@ function CoursesEditor({ initial }: { initial: CoursesSection }) {
                   }),
                 )
               }
-              className="mt-3 min-h-11 w-full rounded-[2px] border border-dashed border-input-border text-xs text-text-2 hover:border-blue hover:text-text"
+              className="mt-3 min-h-11 w-full rounded-control border border-dashed border-input-border text-xs text-text-2 hover:border-blue hover:text-text"
             >
               Add a price
             </button>

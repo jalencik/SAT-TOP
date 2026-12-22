@@ -71,7 +71,7 @@ export function AuthToast({ variant }: { variant: "login" | "signup" | null }) {
   return (
     <div className="fixed inset-x-0 top-4 z-50 flex justify-center px-4" role="status" aria-live="polite">
       <div
-        className={`animate-rise flex max-w-sm items-center gap-3 rounded-[2px] bg-green py-3 pr-2 pl-4 shadow-lg transition-opacity duration-300 ${
+        className={`animate-rise flex max-w-sm items-center gap-3 rounded-card bg-green py-3 pr-2 pl-4 shadow-lg transition-opacity duration-300 ${
           state === "leaving" ? "opacity-0" : "opacity-100"
         }`}
       >

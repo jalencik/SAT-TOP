@@ -6,10 +6,12 @@ import vm from "node:vm";
 import ts from "typescript";
 import { pickLastFinished } from "../src/lib/mock-history";
 import { ROLE_LABELS } from "../src/lib/roles";
+import { parseStoredEstimate } from "../src/lib/score-estimate";
 import { fetchAllRows } from "../src/lib/supabase/fetch-all";
 import type { CommunityMessage } from "../src/lib/community";
 import type { MockListItem } from "../src/lib/mock-session";
 import type { PastPaperListRow } from "../src/lib/past-papers";
+import type { ScoreEstimate } from "../src/lib/score-estimate";
 import type { DifficultyFilter, WordWithRating } from "../src/lib/vocabulary";
 
 // FOUR LISTS THAT WAITED FOR THE DATABASE TWICE.
@@ -195,6 +197,7 @@ const listPastPaperSections = load<() => Promise<PastPaperListRow[]>>(
 );
 const listMocks = load<() => Promise<MockListItem[]>>("src/lib/mock-session.ts", "listMocks", {
   pickLastFinished,
+  parseStoredEstimate,
 });
 const listWords = load<(search?: string, difficulty?: DifficultyFilter[]) => Promise<WordWithRating[]>>(
   "src/lib/vocabulary.ts",
@@ -321,7 +324,23 @@ describe("Mock exams", () => {
     status: "published",
     created_at: `2026-11-0${i + 1}`,
   }));
-  const session = (id: string, user_id: string, mock_id: string, status: string) => ({ id, user_id, mock_id, status });
+  // The estimate an attempt was given when its results were first opened.
+  const banked = (totalMid: number): ScoreEstimate => ({
+    rw: { section: "rw", raw: 27, rawMax: 54, low: 480, high: 560, mid: totalMid - 600, ability: 0 },
+    math: { section: "math", raw: 22, rawMax: 44, low: 560, high: 640, mid: 600, ability: 0 },
+    totalLow: totalMid - 80,
+    totalHigh: totalMid + 80,
+    totalMid,
+    calibratedItems: 0,
+    totalItems: 98,
+  });
+  const session = (id: string, user_id: string, mock_id: string, status: string, score?: number) => ({
+    id,
+    user_id,
+    mock_id,
+    status,
+    score_estimate: score === undefined ? null : banked(score),
+  });
   // Its modules, submitted one an hour on the same day of December.
   const modules = (session_id: string, day: number, count: number, lastEndedBy = "student") =>
     numbered(count, (i) => ({
@@ -329,6 +348,7 @@ describe("Mock exams", () => {
       session_id,
       submitted_at: `2026-12-0${day}T1${i}:00:00Z`,
       ended_by: i === count - 1 ? lastEndedBy : "student",
+      raw_score: 12,
     }));
 
   const tables = {
@@ -336,11 +356,12 @@ describe("Mock exams", () => {
     mock_sessions: [
       // The older of the two has the LARGER id: with the finish times lost, the
       // tie-break would put the wrong exam behind "View last result".
-      session("mine-z-older", ME, "A", "submitted"),
-      session("mine-a-newer", ME, "A", "expired"),
+      session("mine-z-older", ME, "A", "submitted", 1190),
+      session("mine-a-newer", ME, "A", "expired", 1310),
       session("mine-now", ME, "A", "in_progress"),
-      session("mine-ejected", ME, "B", "submitted"),
-      session("theirs-latest", THEM, "A", "submitted"),
+      // Two modules, and a number all the same: it is not an exam's.
+      session("mine-ejected", ME, "B", "submitted", 700),
+      session("theirs-latest", THEM, "A", "submitted", 1600),
       session("theirs-now", THEM, "C", "in_progress"),
     ],
     mock_session_modules: [
@@ -369,6 +390,11 @@ describe("Mock exams", () => {
         sessionStatus: "in_progress",
         endedEarlyByFocus: false,
         lastResultSessionId: "mine-a-newer",
+        // The number and the day of THAT attempt, beside the way to it, and the
+        // module that waits in the open one.
+        lastScore: 1310,
+        lastFinishedAt: "2026-12-05T13:00:00Z",
+        currentModule: 2,
       },
       {
         id: "B",
@@ -377,6 +403,9 @@ describe("Mock exams", () => {
         sessionStatus: "submitted",
         endedEarlyByFocus: true,
         lastResultSessionId: "mine-ejected",
+        lastScore: null,
+        lastFinishedAt: "2026-12-03T11:00:00Z",
+        currentModule: null,
       },
       {
         id: "C",
@@ -385,6 +414,9 @@ describe("Mock exams", () => {
         sessionStatus: null,
         endedEarlyByFocus: false,
         lastResultSessionId: null,
+        lastScore: null,
+        lastFinishedAt: null,
+        currentModule: null,
       },
     ]);
   });

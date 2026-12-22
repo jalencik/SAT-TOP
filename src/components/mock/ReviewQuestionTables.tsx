@@ -59,7 +59,7 @@ export type ReviewTableModule = {
   rows: ReviewTableRow[];
 };
 
-const SECTION_LABEL = { rw: "Reading and Writing", math: "Math" } as const;
+const SECTION_LABEL = { rw: "Reading & Writing", math: "Math" } as const;
 
 const FILTERS: { value: ReviewFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -161,14 +161,14 @@ export function ReviewQuestionTables({
                     e.preventDefault();
                     choose(f.value);
                   }}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-[2px] border px-3.5 text-sm ${
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3.5 text-sm ${
                     active
                       ? "border-blue bg-blue/10 text-text"
                       : "border-divider text-text-2 hover:border-input-border hover:text-text"
                   }`}
                 >
                   {f.label}
-                  <span className="text-xs text-text-3">{counts[f.value]}</span>
+                  <span className="text-text-2">{counts[f.value]}</span>
                 </a>
               </li>
             );
@@ -177,7 +177,7 @@ export function ReviewQuestionTables({
       </nav>
 
       {shownCount === 0 && (
-        <p className="mt-6 rounded-[2px] border border-divider bg-surface px-4 py-6 text-center text-sm text-text-2">
+        <p className="mt-6 rounded-card bg-surface px-4 py-6 text-center text-base text-text-2">
           {filter === "incorrect"
             ? "No incorrect answers on this attempt."
             : filter === "omitted"
@@ -192,13 +192,13 @@ export function ReviewQuestionTables({
         return (
           <div key={m.seq} className="mt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h3 className="text-sm font-medium text-text">
-                {SECTION_LABEL[m.section]} · Module {m.moduleNo}
+              <h3 className="font-semibold text-text">
+                {SECTION_LABEL[m.section]}, Module {m.moduleNo}
               </h3>
-              <p className="text-xs text-text-3">
+              <p className="text-sm text-text-2">
                 {m.voided
-                  ? `0 / ${m.questionCount} — ended by focus mode`
-                  : `${m.rawScore} / ${m.questionCount} correct${m.endedBy === "timeout" ? " · time ran out" : ""}`}
+                  ? `0 of ${m.questionCount}, ended by focus mode`
+                  : `${m.rawScore} of ${m.questionCount} correct${m.endedBy === "timeout" ? ", time ran out" : ""}`}
               </p>
             </div>
             <QuestionTable rows={rows} sessionId={sessionId} filter={filter} />
@@ -254,7 +254,7 @@ function QuestionTable({
               <Link
                 href={filterHref(sessionId, filter, r.index)}
                 aria-label={`Review question ${r.numberInModule}`}
-                className="flex min-h-11 items-center justify-center rounded-[2px] border border-input-border px-2 text-sm text-text hover:border-blue"
+                className="flex min-h-11 items-center justify-center rounded-control px-2 text-sm font-medium text-blue hover:bg-surface"
               >
                 Review
               </Link>

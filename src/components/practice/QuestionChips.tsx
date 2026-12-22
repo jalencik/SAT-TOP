@@ -1,18 +1,15 @@
 import type { Section } from "@/lib/practice";
+import { ChevronRightIcon } from "@/components/app/icons";
 import { formatClock } from "@/components/practice/ExamTimer";
 
 export type Difficulty = "E" | "M" | "H";
 
-// New Infrastructure, Mistakes section: "Math blue English Yellow, its topic
-// hard easy". One place defines that language so the question screen, the
-// Mistakes list and the Saved list can never drift apart.
+// The two sections have the colours of their tiles on Home, on every screen.
+// One place defines them so the question, the Mistakes list and the Saved list
+// can never drift apart.
 const SECTION_STYLE: Record<Section, { label: string; className: string }> = {
-  // text-blue-on-wash, not text-blue: blue label on a blue/15 wash measures
-  // 4.38:1 on canvas and 3.88:1 on surface, both under the 4.5:1 AA minimum
-  // for 14px text. The wash and border stay brand blue; only the letters lift.
-  // English needs no equivalent - yellow on yellow/15 is already 8.09:1.
-  math: { label: "Math", className: "border-blue/50 bg-blue/15 text-blue-on-wash" },
-  rw: { label: "English", className: "border-yellow/50 bg-yellow/15 text-yellow" },
+  math: { label: "Math", className: "border-transparent bg-math text-on-tile" },
+  rw: { label: "Reading & Writing", className: "border-transparent bg-rw text-on-tile" },
 };
 
 const DIFFICULTY_STYLE: Record<Difficulty, { label: string; className: string }> = {
@@ -32,7 +29,7 @@ const DIFFICULTY_STYLE: Record<Difficulty, { label: string; className: string }>
 // at 14px + py-1.5 it lands at ~34px and reads as a peer of the stem. Anything
 // larger would tower over the text it labels.
 const BASE =
-  "inline-flex items-center rounded-[2px] border px-3 py-1.5 text-sm font-medium whitespace-nowrap";
+  "inline-flex items-center rounded-chip border px-3 py-1.5 text-sm font-medium whitespace-nowrap";
 
 export function SectionChip({ section }: { section: Section }) {
   const style = SECTION_STYLE[section];
@@ -72,7 +69,7 @@ export function QuestionChips({
   // Distributions and measures of center and spread" is not that. It is
   // reference text, so it is styled like the Question ID line right below it
   // (and like Domain/Skill in ExplanationPanel's own Question Info tab) -
-  // a quiet uppercase label plus plain text, not another sticker.
+  // a line of plain text, not another sticker.
   //
   // min-w-0 on the value is load-bearing, not decoration: FilterTree hit this
   // exact bug with skill names on a 375px row (see its "long skill name never
@@ -80,8 +77,6 @@ export function QuestionChips({
   // flex-shrink room instead of forcing it to stay one nowrap-width chip. The
   // same fix applies here - without it, a long skill name pushes outside the
   // card on a narrow phone instead of wrapping to a second line.
-  const topicLabel = [domain, skill].filter(Boolean).join(" › ");
-
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -89,33 +84,30 @@ export function QuestionChips({
         <DifficultyChip difficulty={difficulty} />
         {missedCount !== undefined && <MissedCountChip count={missedCount} />}
       </div>
-      {topicLabel && (
-        <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm leading-snug text-text-2">
-          <span className="shrink-0 text-xs font-medium tracking-wider text-text-3 uppercase">
-            Topic
-          </span>
-          <span className="min-w-0 break-words">{topicLabel}</span>
+      {(domain || skill) && (
+        <p className="min-w-0 text-sm leading-snug break-words text-text-2">
+          {domain}
+          {domain && skill && (
+            <>
+              <span className="sr-only">, </span>
+              <ChevronRightIcon className="mx-0.5 inline h-3 w-3" strokeWidth={2.5} />
+            </>
+          )}
+          {skill}
         </p>
       )}
     </div>
   );
 }
 
-// The per-question countdown for timed modes. It used to be an 11px grey line
-// tucked under the Question ID, which the owner could not see at all - and an
-// invisible clock is worse than no clock, because the mode is silently
-// changing how the run is scored while looking like it is doing nothing. It is
-// a real chip now, sitting on the metadata row beside Math/Hard where the eye
-// already goes for this question's credentials.
+// The time left for this one question, in a set that is timed. It stands in the
+// row over the question. It was an 11px grey line once, which the owner could
+// not see at all, and an invisible clock is worse than none: the mode changes
+// how the set is scored while looking like it does nothing.
 //
-// tabular-nums is load-bearing rather than typographic taste: in a
-// proportional font "1:09" and "1:08" are different widths, so an untabular
-// countdown twitches the row it sits in once every second.
-//
-// Colour carries urgency and nothing else - neutral for most of the question,
-// orange in the last quarter, red once it is gone. It deliberately does not
-// use the section blue, which sits inches away meaning "this is a Math
-// question" and would read as a second sort of fact.
+// Colour carries urgency and nothing else: orange in the last quarter, red once
+// the time is gone. tabular-nums keeps the row still - in a proportional font
+// "1:09" and "1:08" are different widths.
 export function TimingChip({
   remainingSeconds,
   allottedSeconds,
@@ -123,20 +115,14 @@ export function TimingChip({
 }: {
   remainingSeconds: number;
   allottedSeconds: number;
-  // e.g. "Hard mode". Named on the chip because the whole point of the modes
-  // is that the same question is worth different time in each of them, and the
-  // number means nothing without knowing which pace produced it.
+  // e.g. "Hard mode": the same question is worth a different time in each.
   modeLabel: string;
 }) {
   const outOfTime = remainingSeconds <= 0;
   // Last quarter of the allowance: late enough that it is not amber for most
   // of the question, early enough to still be able to act on it.
   const low = !outOfTime && remainingSeconds <= allottedSeconds * 0.25;
-  const tone = outOfTime
-    ? "border-red/50 bg-red/15 text-red"
-    : low
-      ? "border-orange/50 bg-orange/15 text-orange"
-      : "border-input-border bg-canvas text-text";
+  const tone = outOfTime ? "bg-red/15 text-red" : low ? "bg-orange/15 text-orange" : "bg-lift text-text";
 
   return (
     // role="timer" rather than aria-live on the number itself. A live region
@@ -144,14 +130,14 @@ export function TimingChip({
     // every second, which is unusable; role="timer" tells assistive tech to
     // poll this instead. The one moment worth pushing - running out - is
     // announced by the sr-only region below, which renders only then.
-    <div role="timer" className={`flex shrink-0 items-center gap-2.5 rounded-[2px] border px-3 py-2 ${tone}`}>
+    <div
+      role="timer"
+      title={`${modeLabel}: ${formatClock(allottedSeconds)} for this question`}
+      className={`mx-1 flex h-8 shrink-0 items-center gap-1.5 rounded-chip px-2 text-base font-medium tabular-nums ${tone}`}
+    >
       <ClockGlyph />
-      <span className="flex flex-col leading-tight">
-        <span className="font-heading text-xl tabular-nums">{formatClock(Math.max(0, remainingSeconds))}</span>
-        <span className="mt-0.5 text-[11px] whitespace-nowrap opacity-80">
-          {outOfTime ? "Time's up" : modeLabel} &middot; {formatClock(allottedSeconds)} for this one
-        </span>
-      </span>
+      {formatClock(Math.max(0, remainingSeconds))}
+      <span className="sr-only">left for this question</span>
       {outOfTime && (
         <span className="sr-only" aria-live="polite">
           Time is up for this question. You can still answer it.
@@ -171,7 +157,7 @@ function ClockGlyph() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="h-5 w-5 shrink-0"
+      className="h-4 w-4 shrink-0"
     >
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3 2" />

@@ -8,6 +8,8 @@ import type {
   PastPaperRegion,
   ReadingPassageType,
 } from "@/lib/past-papers";
+import { FilterChip, FilterSelect } from "@/components/app/FilterControls";
+import { ChevronRightIcon } from "@/components/app/icons";
 import { SubjectTabs } from "@/components/practice/SubjectTabLabel";
 
 // TYPE-ONLY IMPORT, DELIBERATELY. src/lib/past-papers.ts builds its Supabase
@@ -32,56 +34,7 @@ import { SubjectTabs } from "@/components/practice/SubjectTabLabel";
 // narrow the list are not a sort, and a label that names the wrong operation
 // is worse than none - each chooser already says what it holds ("All years").
 //
-// The control is the same native <select> that SortedQuestionList.tsx's
-// "Sort by:" bar uses on Saved and Mistakes, for the same reasons written
-// there: on a phone it opens the OS picker, it is keyboard operable for free,
-// and it announces itself correctly to a screen reader. It is copied rather
-// than imported because that file keeps its SortSelect private and is owned by
-// another change right now; if a third screen ever needs this bar, hoist all
-// three into one shared component instead of adding a fourth copy.
-function SortSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="flex min-w-0 flex-1 items-center gap-2">
-      <span className="sr-only">{label}</span>
-      <span className="relative flex min-w-0 flex-1 items-center">
-        {/* Pill-shaped, and a deliberate exception to CLAUDE.md's "radius 2px
-            on controls" - the owner asked for these specific filters to be
-            oval. The rule still holds everywhere else, including the exam
-            action bar, whose three pill buttons were squared off to match
-            their neighbours in the same row.
-
-            Scoped to the filter row on purpose: a rounded FILTER reads as a
-            chip you can flick through, which is what a sort control is. A
-            rounded ACTION button reads as a different design language, which
-            is why that row went the other way. */}
-        <select
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="min-h-11 w-full appearance-none rounded-full border border-divider bg-canvas py-2 pr-9 pl-4 text-sm text-text transition-colors hover:border-input-border focus-visible:border-blue"
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <span aria-hidden className="pointer-events-none absolute right-3 text-text-3">
-          &#9662;
-        </span>
-      </span>
-    </label>
-  );
-}
+// The controls are the ones every list on the site has: FilterControls.tsx.
 
 const MONTHS = [
   "",
@@ -212,42 +165,8 @@ const REGION_ORDER: Record<PastPaperRegion, number> = { USA: 0, INT: 1, other: 2
 //                   papers and nothing here converts one to the digital scale.
 function formatMyResult(correct: number, answered: number, total: number): string {
   if (answered === 0) return "Not started";
-  if (answered < total) return `${answered}/${total} answered`;
-  return `${correct}/${total} correct`;
-}
-
-// A filter chip. A BUTTON, not a checkbox, for two reasons that both matter on
-// a 375px phone: a checkbox and its label are two separate hit targets sharing
-// one 44px row, and a checkbox drags a browser's own 13px box into a design
-// that has no other one. aria-pressed says the same thing to a screen reader
-// that the filled background says to everybody else.
-//
-// shrink-0 and whitespace-nowrap because the chips now sit in ONE row that
-// scrolls sideways instead of wrapping onto three lines; a chip that could
-// shrink would squash "Social Science" onto two lines inside its own pill.
-function FilterChip({
-  label,
-  pressed,
-  onClick,
-}: {
-  label: string;
-  pressed: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={`flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm whitespace-nowrap transition-colors ${
-        pressed
-          ? "border-blue bg-blue/10 text-text"
-          : "border-divider bg-canvas text-text-2 hover:border-input-border hover:text-text"
-      }`}
-    >
-      {label}
-    </button>
-  );
+  if (answered < total) return `${answered} of ${total} answered`;
+  return `${correct} of ${total} correct`;
 }
 
 export function PastPapersList({
@@ -377,9 +296,7 @@ export function PastPapersList({
       <SubjectTabs tabs={SUBJECT_TABS} active={subject} onSelect={chooseSubject} />
 
       {inSubject.length === 0 ? (
-        <div className="mt-6 rounded-[2px] border border-divider bg-surface p-8 text-center">
-          <p className="text-sm text-text-2">{EMPTY_MESSAGE[subject]}</p>
-        </div>
+        <p className="mt-6 rounded-card bg-surface p-8 text-center text-text-2">{EMPTY_MESSAGE[subject]}</p>
       ) : (
         <div className="mt-4">
           {/* THE FILTERS, WITHOUT THE FURNITURE.
@@ -394,14 +311,13 @@ export function PastPapersList({
               names itself - "All years", "All months" - so neither needs a
               heading), Region beside them only when there is a region to
               choose, and the passage types as one strip that scrolls sideways
-              under them. Each <select> keeps a real accessible name through
-              SortSelect's visually hidden label. */}
+              under them. */}
           <div
             className={`grid gap-2 ${
               showRegion ? "grid-cols-2 sm:max-w-xl sm:grid-cols-3" : "grid-cols-2 sm:max-w-md"
             }`}
           >
-            <SortSelect
+            <FilterSelect
               label="Year"
               value={year}
               options={yearOptions}
@@ -414,7 +330,7 @@ export function PastPapersList({
                 setRegion("all");
               }}
             />
-            <SortSelect
+            <FilterSelect
               label="Month"
               value={month}
               options={monthOptions}
@@ -424,7 +340,7 @@ export function PastPapersList({
               }}
             />
             {showRegion && (
-              <SortSelect
+              <FilterSelect
                 label="Region"
                 value={region}
                 options={regionOptions}
@@ -439,25 +355,25 @@ export function PastPapersList({
                on a phone is a scrolling box nobody can work. It scrolls
                sideways at 375px instead of wrapping, so six 44px chips cost
                one row of height rather than three, and it runs to the screen
-               edge (-mx-4 px-4) so a half-visible last chip says "there is
+               edge (-mx-5 px-5) so a half-visible last chip says "there is
                more this way". The group's name is what the old heading said,
                kept for the ear. */
             <div
               role="group"
               aria-label="Passage type"
-              className="-mx-4 mt-2 overflow-x-auto px-4"
+              className="-mx-5 mt-2 overflow-x-auto px-5"
             >
               <div className="flex w-max gap-2 pb-1">
                 <FilterChip
                   label="All types"
-                  pressed={types.length === 0}
+                  active={types.length === 0}
                   onClick={() => setTypes([])}
                 />
                 {PASSAGE_TYPES.map(({ type, label }) => (
                   <FilterChip
                     key={type}
                     label={label}
-                    pressed={types.includes(type)}
+                    active={types.includes(type)}
                     onClick={() => toggleType(type)}
                   />
                 ))}
@@ -466,13 +382,13 @@ export function PastPapersList({
           )}
 
           {filtered && (
-            <p className="mt-2 text-xs text-text-3" aria-live="polite">
+            <p className="mt-2 text-sm text-text-2" aria-live="polite">
               Showing {visible.length} of {inSubject.length}
             </p>
           )}
 
           {visible.length === 0 ? (
-            <p className="mt-6 rounded-[2px] border border-divider bg-surface px-4 py-6 text-center text-sm text-text-2">
+            <p className="mt-6 rounded-card bg-surface px-4 py-6 text-center text-text-2">
               Nothing here with those filters.
             </p>
           ) : (
@@ -501,11 +417,10 @@ export function PastPapersList({
                 // name (the sr-only span below), because a screen reader's list
                 // of links is read without the tab beside it.
                 //
-                // The types are plain words here, not pills: a pill is the shape
-                // of a control on this screen (the filter chips above are pills
-                // you can press), and a pill you cannot press is a small lie. A
-                // passage nobody has classified shows no type rather than a
-                // guess.
+                // The types are plain words here, not boxes: a box is the shape
+                // of a control on this screen (the filters above), and a box you
+                // cannot press is a small lie. A passage nobody has classified
+                // shows no type rather than a guess.
                 const detail = [
                   row.paper.region === "USA" ? null : REGION_LABELS[row.paper.region],
                   unit,
@@ -516,32 +431,28 @@ export function PastPapersList({
                 // mistaken for disabled" - and a wall of identical blue bars
                 // made every card shout the same thing, so the one card a
                 // student had actually started looked like all the others. The
-                // whole card is the link (it always was), every other card says
-                // "Open" in quiet blue, and the card you left half-done is the
-                // one with a bar across it.
+                // whole card is the link (it always was), every other card has a
+                // quiet arrow, and the card you left half-done is the one with a
+                // bar across it.
                 const inProgress = row.myAnswered > 0 && row.myAnswered < row.questionCount;
                 return (
                   <li key={row.id}>
                     <Link
                       href={`/app/past-papers/${row.id}`}
-                      className="flex h-full min-h-11 flex-col gap-1 rounded-[2px] border border-divider bg-surface p-4 transition-colors hover:border-input-border focus-visible:outline-2 focus-visible:outline-blue"
+                      className="flex h-full min-h-11 flex-col gap-1 rounded-card bg-surface p-4 hover:bg-lift"
                     >
                       <span className="sr-only">{PAST_PAPER_SUBJECT_LABEL[row.subject]}: </span>
-                      <span className="flex items-baseline justify-between gap-3">
+                      <span className="flex items-center justify-between gap-3">
                         {/* The head the owner asked for: the sitting's date,
                             big - never the date twice. */}
-                        <span className="font-heading text-base text-text">
+                        <span className="font-heading text-base font-semibold text-text">
                           {MONTHS[row.paper.month]} {row.paper.year}
                         </span>
-                        {!inProgress && (
-                          <span className="shrink-0 text-sm font-medium text-blue">
-                            Open <span aria-hidden="true">→</span>
-                          </span>
-                        )}
+                        {!inProgress && <ChevronRightIcon className="h-4 w-4 shrink-0 text-blue" />}
                       </span>
 
                       {detail.length > 0 && (
-                        <span className="text-xs text-text-3">{detail.join(" · ")}</span>
+                        <span className="text-sm text-text-2">{detail.join(", ")}</span>
                       )}
 
                       {/* THE ONE META LINE. It was a four-row definition list -
@@ -558,14 +469,14 @@ export function PastPapersList({
                           {row.questionCount} question{row.questionCount === 1 ? "" : "s"}
                         </span>
                         <span
-                          className={`tabular-nums ${row.myAnswered > 0 ? "text-text" : "text-text-3"}`}
+                          className={row.myAnswered > 0 ? "text-text" : "text-text-2"}
                         >
                           {formatMyResult(row.myCorrect, row.myAnswered, row.questionCount)}
                         </span>
                       </span>
 
                       {inProgress && (
-                        <span className="mt-2 flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent">
+                        <span className="mt-2 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent">
                           Continue
                         </span>
                       )}

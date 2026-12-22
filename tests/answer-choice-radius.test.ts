@@ -2,299 +2,199 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { CHOICE_RADIUS, type AnswerChoiceSurface } from "../src/components/practice/AnswerChoice";
 
-// ROUNDED CORNERS, BUT NOT ON THE ONES THAT ARE PRETENDING TO BE PAPER.
+// THE CORNERS OF AN ANSWER CHOICE.
 //
-// The owner looked at the practice screen and said the answer boxes were too
-// "sharply rectangular" - he wanted them rounded so they look "more
-// professional". He then drew the line himself: "everywhere except the mock
-// exam and past papers man". Those two screens are imitations - one of
-// Bluebook, one of a printed paper - and square corners are part of the
-// imitation, so how round the box is belongs to the SCREEN it is drawn on and
-// not to the component. That is why AnswerChoice takes a `surface` prop rather
-// than a `rounded` boolean, and why the default is the square one.
+// The owner looked at the answers and said they were too "sharply
+// rectangular". He wanted them rounded, so they look "more professional". The
+// corner is one token, --radius-choice in globals.css: 14px, and 8px on the
+// page of a book. Practice, the mock exam, its review and Past Papers draw
+// their answers with the same component, so they all have it.
 //
-// WHY 8px, AND WHERE THE CEILING ACTUALLY IS.
+// HOW ROUND A CORNER MAY BE. A corner of radius r takes the box away outside a
+// quarter circle drawn r px in from each edge. Something that stands d px in
+// from both edges is still wholly on the box while sqrt(2) * (r - d) <= r, so
+// while r <= 3.414 * d. The Enlarge chip stands 8px in, which makes the limit
+// 27.3px. The numbers below are read from the markup on every run.
 //
-// Four things are absolutely positioned in the corners of this box and none of
-// them is allowed to move - AnswerChoice.tsx exists to enforce exactly that.
-// Measured off the markup in that file, each sits this far in from BOTH edges
-// of its corner:
-//
-//   the Check pill      right-2 bottom-2                        8px
-//   the Enlarge chip    a 28px chip centred in a 44px target    8px
-//   the outcome band    bottom-3 left-3                        12px
-//   the letter badge    px-3 plus the 1px border               13px
-//
-// A corner of radius r takes the fill away outside a quarter-circle drawn r px
-// in from each edge, so a square corner sitting d px in from both edges is
-// still wholly on the box while sqrt(2) * (r - d) <= r - that is, while
-// r <= 3.414 * d. The tightest d is 8, so the hard ceiling is 27.3px. The
-// tests below compute that rather than hard-coding it, because the first
-// draft of this file hard-coded 8px as the ceiling and was simply wrong: at
-// 12px every painted child is still whole.
-//
-// The ceiling is not the whole story, though, and this is the part worth
-// reading twice. The shortest row the list draws is min-h-14, 56px, and
-// rounded-full on a 56px row computes to a 28px corner - the ceiling, to
-// within a pixel. "As round as the corners allow" and "a capsule" are the
-// same number here. So a pill is out on EVERY row and not only tall ones:
-// 28px on the shortest, 49.65px on a reserved-chrome row (99.3px measured at
-// 375px, see AnswerChoiceList), both past 27.3px, and the Check pill and the
-// Enlarge chip start hanging off the outside of the box. 8px is picked well
-// under both limits: four times the 2px control radius so the change is
-// unmistakable, and small enough that a 56px row keeps 40px of straight edge.
-//
-// The option box at 375px, for anyone checking these numbers: the answer pane
-// is the 375px screen less px-6 (327px), less the 44px cross-out column and
-// the 8px gap beside it - 275px. At 320px the same subtraction leaves 220px.
-// A corner radius costs the text column nothing at either width - border-radius
-// is paint, not layout.
+// A pill is not possible either. The shortest row is 62px, so a pill would be
+// a 31px corner, past that limit, and the chip would hang off the box.
 
 const ROOT = path.resolve(__dirname, "..");
-const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").replace(/\r\n/g, "\n");
 
 // Source-text checks with the comments taken out, for the reason
-// tests/a11y.test.ts gives: this runner imposes the react-server condition, so
-// a module holding hooks cannot be imported and has to be read instead.
-// AnswerChoice itself holds no hooks, so its radius table is imported and
-// tested for real above; the source is only read for the wiring, which is not
-// a value any function returns.
+// tests/a11y.test.ts gives: this runner cannot import a module that holds hooks.
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 const SRC = stripComments(read("src/components/practice/AnswerChoice.tsx"));
+const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
 
-const SURFACES: AnswerChoiceSurface[] = ["practice", "exam", "paper"];
-
-// Reads "rounded-[8px]" back as the number 8, and refuses anything that is not
-// a plain pixel literal. That refusal is half the point: rounded-full, a
-// rem value or an interpolated class would all fail here rather than quietly
-// pass a test about geometry with a class whose geometry cannot be computed.
-function radiusPx(cls: string): number {
-  const match = /^rounded-\[(\d+)px\]$/.exec(cls);
-  if (!match) {
-    assert.fail(`${cls} must be a plain rounded-[Npx] literal, so its size can be reasoned about`);
+// The opening tag of the first <name> that contains `marker`. Cut at the ">"
+// that ends a line or follows a quote, never at the one in an arrow function.
+function tagWith(name: string, marker: string): string {
+  for (const found of SRC.matchAll(new RegExp(`<${name}\\b`, "g"))) {
+    const rest = SRC.slice(found.index);
+    const tag = rest.slice(0, rest.search(/[^=]>/) + 2);
+    if (tag.includes(marker)) return tag;
   }
-  return Number(match[1]);
+  assert.fail(`AnswerChoice.tsx has no <${name}> with ${marker}`);
 }
 
-// The two insets the ceiling is derived from, re-read from the markup on every
-// run. Without these the number 8 below is just a number somebody typed.
-describe("the corners the radius has to fit around are still where they were", () => {
-  test("the Check pill hangs 8px in from the bottom-right", () => {
-    assert.match(SRC, /className="absolute right-2 bottom-2"/);
-  });
+const box = tagWith("button", "data-choice={look}");
+const letter = tagWith("span", "data-choice-letter");
+const enlarge = tagWith("button", "data-figure-zoom-open");
 
-  test("the Enlarge chip is a 28px chip centred in a 44px target, so also 8px in", () => {
-    assert.match(SRC, /absolute top-0 right-0 flex h-11 w-11 items-center justify-center/);
-    assert.match(SRC, /flex h-7 w-7 items-center justify-center rounded-\[2px\] border border-divider/);
-  });
+// Tailwind's spacing scale: 1 is 4px. An arbitrary value in rem is read too.
+function px(classes: string, utility: string): number {
+  const found = classes.match(new RegExp(`(?:^|[\\s"\`])${utility}-(?:\\[([\\d.]+)rem\\]|([\\d.]+))(?=[\\s"\`])`));
+  assert.ok(found, `no ${utility}-* in: ${classes}`);
+  return found[1] ? Number(found[1]) * 16 : Number(found[2]) * 4;
+}
 
-  test("the Correct/Incorrect band and the percent sit 12px in", () => {
-    assert.match(SRC, /absolute right-24 bottom-3 left-3/);
-  });
+const BORDER = 1;
+const PAD_X = px(box, "px") + BORDER;
+const PAD_Y = px(box, "py") + BORDER;
+// One line of words is lower than the letter, so the letter sets the height.
+const SHORTEST_ROW = px(letter, "h") + 2 * PAD_Y;
+
+// Every place that says how round a choice is, by the selector it is said under.
+const declared = [...css.matchAll(/--radius-choice:\s*([^;]+);/g)].map((found) => {
+  const before = css.slice(0, found.index);
+  const open = before.lastIndexOf("{");
+  return {
+    where: before.slice(before.lastIndexOf("}", open) + 1, open).trim(),
+    value: found[1].trim(),
+  };
+});
+const RADII = declared.map(({ value }) => {
+  assert.match(value, /^\d+px$/, `--radius-choice is ${value}, and its size has to be a plain number of px`);
+  return parseInt(value, 10);
 });
 
-describe("the option box rounds on practice and stays square on the exam and the paper", () => {
-  test("practice is visibly rounder than the 2px control radius", () => {
-    assert.ok(
-      radiusPx(CHOICE_RADIUS.practice) > 2,
-      "practice must actually round, otherwise the owner's request is not delivered"
-    );
+describe("the corner of an answer choice is one token", () => {
+  test("it is set once for the site and once for the page of a book", () => {
+    assert.equal(declared.length, 2, `it is set under: ${declared.map((d) => d.where).join(" | ")}`);
+    assert.match(declared[0].where, /@theme$/);
+    assert.equal(declared[0].value, "14px");
+    assert.match(declared[1].where, /^\[data-paper="book"\],/);
+    assert.equal(declared[1].value, "8px");
   });
 
-  test("the mock exam and past papers keep the square box", () => {
-    // Not "some small radius" - the exact class the file used before this
-    // prop existed, so those two screens are provably byte-for-byte unchanged.
-    assert.equal(CHOICE_RADIUS.exam, "rounded-[2px]");
-    assert.equal(CHOICE_RADIUS.paper, "rounded-[2px]");
-  });
-
-  test("nothing here is a pill", () => {
-    for (const surface of SURFACES) {
-      assert.doesNotMatch(
-        CHOICE_RADIUS[surface],
-        /rounded-full/,
-        `${surface} must not be a pill - it throws the Check pill and the outcome flag out of the box`
-      );
-    }
-  });
-});
-
-describe("the radius stays inside what is already parked in the corners", () => {
-  // The largest corner a child pinned `inset` px in from both edges survives.
-  // Derived, not typed in: a corner of radius r removes everything outside a
-  // quarter-circle centred r in from each edge, and the child's own corner
-  // point is sqrt(2) * (r - inset) from that centre.
-  const maxRadiusFor = (inset: number) => inset / (1 - 1 / Math.SQRT2);
-
-  // The tightest two, both pinned 8px in - so 27.3px.
-  const CEILING = Math.min(maxRadiusFor(8), maxRadiusFor(12), maxRadiusFor(13));
-
-  test("no surface clips the Check pill or the Enlarge chip", () => {
-    for (const surface of SURFACES) {
-      const r = radiusPx(CHOICE_RADIUS[surface]);
-      assert.ok(
-        r <= CEILING,
-        `${surface} is ${r}px against a ${CEILING.toFixed(1)}px ceiling: the corner would cut ` +
-          "into the Check pill and the Enlarge chip, which are pinned 8px in and cannot move"
-      );
-    }
-  });
-
-  test("a pill is over that ceiling on every row this list can draw", () => {
-    // Not a hypothetical - this is the measurement that rejected rounded-full.
-    // Tailwind's rounded-full clamps to half the shorter side, so on a row it
-    // is half the row's height.
-    const SHORTEST_ROW = 56; // min-h-14, a neutral row with no reserved chrome
-    const RESERVED_ROW = 99.3; // measured at 375px in Past Papers
-    assert.match(SRC, /min-h-16 pb-14" : "min-h-14/, "the row heights above must still be real");
-    assert.ok(SHORTEST_ROW / 2 > CEILING, "even the shortest row's pill radius clears the ceiling");
-    assert.ok(RESERVED_ROW / 2 > CEILING);
-  });
-
-  test("and the box still reads as a rectangle on the shortest row", () => {
-    // A corner of r leaves h - 2r of straight edge on a row of height h. Ask
-    // for at least half the row to stay straight, or a 56px neutral row starts
-    // looking like a capsule long before it technically clips anything.
-    const r = radiusPx(CHOICE_RADIUS.practice);
-    assert.ok(
-      56 - 2 * r >= 28,
-      `${r}px leaves only ${56 - 2 * r}px of straight edge on a 56px row`
-    );
-  });
-});
-
-describe("an un-updated call site keeps exactly the box it had", () => {
-  test("the prop defaults to a square surface", () => {
-    // Three call sites reach this component and they belong to other files.
-    // Until each is told which screen it is, it must draw what it drew
-    // yesterday - so the default is the square one, not the new one.
-    assert.match(SRC, /surface = "exam"/);
-    assert.equal(CHOICE_RADIUS.exam, "rounded-[2px]");
-  });
-});
-
-describe("the wrapper and the button round together", () => {
-  // The wrapper is the element carrying bg-surface; the button is the element
-  // carrying the border. Round only one of them and the card colour keeps its
-  // square corners underneath, so four small tabs of surface poke out past the
-  // new curve. They have to read the SAME expression, not merely the same
-  // value, or a later edit can move one and not the other.
-  // Both are read as the opening tag rather than as a matched className value:
-  // the button's className nests a template literal inside itself
-  // (`${STATE_BOX[boxState]} text-text`), which no simple backtick-to-backtick
-  // match survives.
-  const wrapperTag = SRC.slice(SRC.indexOf("<div"), SRC.indexOf("data-choice-figure"));
-  const afterButton = SRC.slice(SRC.indexOf("<button"));
-  const buttonTag = afterButton.slice(0, afterButton.indexOf(">"));
-
-  test("the wrapper takes its radius from the shared expression", () => {
-    assert.ok(wrapperTag.includes("${radius}"), "the bg-surface wrapper must use ${radius}");
-    assert.doesNotMatch(
-      wrapperTag,
-      /rounded-/,
-      "the wrapper must not hard-code a radius beside the one the prop chose"
-    );
-  });
-
-  test("the option button takes its radius from the same expression", () => {
-    // Guards the slice above: if the tag ever stops being the option button
-    // this assertion fails rather than the radius check passing vacuously.
-    assert.match(buttonTag, /aria-pressed=\{selected\}/);
-    assert.ok(buttonTag.includes("${radius}"), "the bordered button must use ${radius}");
-    assert.doesNotMatch(buttonTag, /rounded-/);
-  });
-
-  test("that expression is the surface table and nothing else", () => {
-    assert.match(SRC, /const radius = CHOICE_RADIUS\[surface\]/);
-  });
-});
-
-describe("Tailwind can see every class this file can produce", () => {
-  // Tailwind reads source files as plain text and generates only the classes
-  // it can literally find in them. A class assembled at runtime compiles fine,
-  // type-checks fine, ships, and renders nothing at all.
-  test("each radius is written out as a complete string literal", () => {
-    for (const surface of SURFACES) {
-      assert.ok(
-        SRC.includes(`"${CHOICE_RADIUS[surface]}"`),
-        `${CHOICE_RADIUS[surface]} must appear in the source as a whole quoted string`
-      );
-    }
-  });
-
-  test("no radius class is built out of a template literal", () => {
+  test("the box takes that token and nothing else", () => {
+    assert.deepEqual(box.match(/\brounded(?:-[\w[\].]+)?/g), ["rounded-choice"]);
+    // A class put together while the page runs is one Tailwind never makes.
     assert.doesNotMatch(SRC, /rounded-[^\s"`]*\$\{/);
   });
-});
 
-describe("rounding the box did not round anything that has to stay a circle", () => {
-  test("the letter badge and the cross-out mark are still circles", () => {
-    // Both are circles on purpose - the owner's spec asks for "a small circle
-    // containing that choice's letter with a line struck through it" - and a
-    // change about the box's corners must not sweep them up.
-    assert.match(SRC, /h-7 w-7 shrink-0 items-center justify-center rounded-full border/);
-    assert.match(SRC, /h-6 w-6 items-center justify-center rounded-full border border-input-border/);
+  test("no state gives the box a corner of its own", () => {
+    const states = SRC.slice(SRC.indexOf("const BOX"), SRC.indexOf("const LETTER"));
+    assert.match(states, /picked:/);
+    assert.doesNotMatch(states, /rounded/);
+    // globals.css knows the states by data-choice, for the page of a book.
+    const rules = [...css.matchAll(/([^{}]*\[data-choice="[^{}]*)\{([^{}]*)\}/g)];
+    assert.ok(rules.length > 0);
+    for (const [, selector, body] of rules) {
+      assert.doesNotMatch(body, /border-radius/, `${selector.trim()} has a corner of its own`);
+    }
+  });
+
+  test("the color and the corner are on the same element", () => {
+    // With the color on the wrapper and the corner on the button, four small
+    // tabs of color would stick out past the curve.
+    const wrapper = tagWith("div", "data-choice-figure");
+    assert.doesNotMatch(wrapper, /\bbg-/);
+    assert.match(box, /\$\{BOX\[look\]\}/);
+    const states = SRC.slice(SRC.indexOf("const BOX"), SRC.indexOf("const LETTER"));
+    assert.equal((states.match(/\bbg-/g) ?? []).length, 4, "each of the four looks fills the box itself");
   });
 });
 
-// ---------------------------------------------------------------------------
-// A RADIUS NOTHING ASKS FOR IS NOT A ROUNDED BOX.
-//
-// The first cut of this change added the surface prop, the radius map and a
-// full suite of tests - and the owner would have seen absolutely nothing
-// different, because `surface` defaults to the square "exam" value and NOT ONE
-// call site in the whole of src passed it. Every test passed. The feature did
-// not exist.
-//
-// That is the failure mode worth pinning here: the prop is plumbing, and
-// plumbing is only worth anything if something is connected to it. These tests
-// assert the CONNECTION, screen by screen, because that is what the owner
-// actually asked for - "everywhere except the mock exam and past papers man".
+describe("nothing in a choice is cut by its corner", () => {
+  const maxRadiusFor = (inset: number) => inset / (1 - 1 / Math.SQRT2);
 
-const read2 = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+  // The chip is drawn in the middle of its 44px target, at the wrapper's corner.
+  assert.match(enlarge, /\babsolute top-0 right-0\b/);
+  assert.match(enlarge, /\bitems-center justify-center\b/);
+  const chip = tagWith("span", "rounded-chip");
+  const CHIP_INSET = (px(enlarge, "h") - px(chip, "h")) / 2;
 
-describe("the screens that should be round are round, and the two that should not are not", () => {
-  test("practice asks for the rounded box", () => {
-    const src = read2("src/components/practice/QuestionScreen.tsx");
-    assert.match(
-      src,
-      /choiceSurface="practice"/,
-      "the practice runner is the screen the owner wanted rounded - without this the change is invisible"
+  test("the Enlarge chip and the letter stand clear of it", () => {
+    assert.equal(px(enlarge, "w"), px(enlarge, "h"));
+    assert.equal(px(chip, "w"), px(chip, "h"));
+    const ceiling = maxRadiusFor(Math.min(CHIP_INSET, PAD_X, PAD_Y));
+    for (const radius of RADII) {
+      assert.ok(radius <= ceiling, `a ${radius}px corner is over the ${ceiling.toFixed(1)}px limit`);
+    }
+  });
+
+  test("a pill would be over that limit even on the shortest row", () => {
+    assert.ok(SHORTEST_ROW / 2 > maxRadiusFor(CHIP_INSET));
+  });
+
+  test("the shortest row still reads as a box and not as a pill", () => {
+    // A corner of r leaves h - 2r of straight edge on a row of height h. At
+    // least half of the row has to stay straight.
+    for (const radius of RADII) {
+      const straight = SHORTEST_ROW - 2 * radius;
+      assert.ok(straight >= SHORTEST_ROW / 2, `${radius}px leaves ${straight}px of a ${SHORTEST_ROW}px row straight`);
+    }
+  });
+
+  test("the shortest row is a full touch target", () => {
+    assert.ok(SHORTEST_ROW >= 44, `the shortest row is ${SHORTEST_ROW}px`);
+  });
+});
+
+describe("what is round in a choice is a circle", () => {
+  // The owner asked for "a small circle containing that choice's letter with a
+  // line struck through it".
+  const circle = (tag: string) => {
+    assert.match(tag, /\brounded-full\b/);
+    assert.equal(px(tag, "w"), px(tag, "h"), "an oval, not a circle");
+  };
+
+  test("the letter, and the tick or cross on it", () => {
+    circle(letter);
+    // Without this a long answer squeezes the circle into an oval.
+    assert.match(letter, /\bshrink-0\b/);
+    circle(tagWith("span", "border-current"));
+  });
+
+  test("the letter with a line through it, which crosses an answer out", () => {
+    const crossOut = SRC.slice(SRC.indexOf("onClick={onToggleEliminate}"));
+    const mark = crossOut.match(/<span className="([^"]*\brounded-full\b[^"]*)">\s*\{label\}\s*<span aria-hidden="true" className="([^"]*)"/);
+    assert.ok(mark, "the cross-out button no longer holds a circle with the letter and a line");
+    circle(`"${mark[1]}"`);
+    assert.match(mark[2], /\babsolute\b.*\bh-px\b/);
+  });
+});
+
+describe("every question screen draws the same choice", () => {
+  // Two screens with two corners is how one of them once stayed square while
+  // every test passed. There is one component, and nothing on it to set.
+  test("a screen has no say in how round a choice is", () => {
+    const props = SRC.slice(SRC.indexOf("export function AnswerChoice("));
+    const names = props.slice(props.indexOf("}: {"), props.indexOf("\n}) {")).match(/^ {2}(\w+)\??:/gm);
+    assert.deepEqual(
+      names?.map((name) => name.replace(/[\s?:]/g, "")).sort(),
+      ["eliminated", "html", "label", "locked", "onPick", "onToggleEliminate", "selected", "showEliminate", "state"],
+      "a new prop: check that it does not change the box from one screen to the next"
     );
   });
 
-  test("the mock exam does not", () => {
-    const src = read2("src/components/mock/ExamScreen.tsx");
-    assert.doesNotMatch(
-      src,
-      /choiceSurface="practice"/,
-      "the exam imitates Bluebook and keeps square corners"
-    );
-  });
-
-  test("past papers does not, and says so rather than relying on the default", () => {
-    const src = read2("src/components/practice/PaperSectionView.tsx");
-    assert.doesNotMatch(src, /surface="practice"/, "a printed paper keeps square corners");
-    assert.match(
-      src,
-      /surface="paper"/,
-      "stated explicitly so a future change to the default cannot quietly round the booklet"
-    );
-  });
-
-  test("the prop actually reaches the option, through both components in the way", () => {
-    // QuestionBody renders the list, the list renders each choice. A break in
-    // either link puts the radius back to square with every test still green -
-    // which is exactly what happened the first time.
-    const body = read2("src/components/practice/QuestionBody.tsx");
-    assert.match(body, /choiceSurface/, "QuestionBody must accept it");
-    assert.match(body, /surface=\{choiceSurface\}/, "QuestionBody must forward it to the list");
-    const list = read2("src/components/practice/AnswerChoiceList.tsx");
-    assert.match(list, /surface\?:\s*AnswerChoiceSurface/, "the list must accept it");
-    assert.match(list, /surface=\{surface\}/, "the list must forward it to each option");
+  test("practice, the mock exam, its review and Past Papers all reach it", () => {
+    for (const [file, draws] of [
+      ["src/components/practice/AnswerChoiceList.tsx", /<AnswerChoice\b/],
+      ["src/components/practice/QuestionBody.tsx", /<AnswerChoiceList\b/],
+      ["src/components/practice/PaperSectionView.tsx", /<AnswerChoiceList\b/],
+      ["src/components/practice/QuestionScreen.tsx", /<QuestionBody\b/],
+      ["src/components/mock/ExamScreen.tsx", /<QuestionBody\b/],
+      ["src/components/mock/MockReviewQuestion.tsx", /<QuestionBody\b/],
+      ["src/components/practice/PastPaperRunner.tsx", /<PaperSectionView\b/],
+    ] as const) {
+      assert.match(stripComments(read(file)), draws, `${file} draws its answers some other way`);
+    }
   });
 });

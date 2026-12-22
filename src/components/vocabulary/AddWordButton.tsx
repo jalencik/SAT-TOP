@@ -39,9 +39,9 @@ export function AddWordButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-11 items-center gap-2 self-start rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
+        className="flex min-h-11 items-center gap-2 self-start rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
       >
-        <VocabIcon className="h-4 w-4" />
+        <VocabIcon className="h-5 w-5" />
         Add a word
       </button>
       <AddVocabWordModal open={open} onClose={() => setOpen(false)} />

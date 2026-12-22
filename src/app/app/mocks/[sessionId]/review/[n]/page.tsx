@@ -3,6 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { getMockReviewQuestion } from "@/lib/mock-review";
 import { parseFilter, rowsFor, type ReviewFilter } from "@/lib/mock-review-grade";
 import { MockReviewQuestion } from "@/components/mock/MockReviewQuestion";
+import { OfficialExplanation } from "@/components/practice/OfficialExplanation";
+import { QuestionBar, BottomBar, BACK_BUTTON, MAIN_BUTTON } from "@/components/practice/QuestionBar";
+import { QuestionChips } from "@/components/practice/QuestionChips";
+import { RidgeLine } from "@/components/climb/RidgeLine";
+import { ArrowLeftIcon, ArrowRightIcon } from "@/components/app/icons";
 
 // ONE QUESTION OF A FINISHED MOCK, REVIEWED.
 //
@@ -11,8 +16,11 @@ import { MockReviewQuestion } from "@/components/mock/MockReviewQuestion";
 // which their guidance tells students to read "even for the choices you didn't
 // select". The explanation here IS theirs: rationale_html is the official
 // College Board rationale ("Choice B is the best answer because... Choice A is
-// incorrect because..."), shown whole, never replaced or rewritten
-// (CLAUDE.md: official rationales exist for every question; show them).
+// incorrect because..."), never replaced or rewritten (CLAUDE.md: official
+// rationales exist for every question; show them).
+//
+// It covers the whole screen and stands on the same two strips as the exam, so
+// going over a mock looks like sitting one.
 //
 // Previous / Next walk the SAME list the student came from. Opened from
 // "Incorrect", they go mistake to mistake; opened from "All", question to
@@ -26,7 +34,7 @@ import { MockReviewQuestion } from "@/components/mock/MockReviewQuestion";
 
 export const metadata = { title: "Review question · SAT TOP" };
 
-const SECTION_LABEL = { rw: "Reading and Writing", math: "Math" } as const;
+const SECTION_LABEL = { rw: "Reading & Writing", math: "Math" } as const;
 
 function listHref(sessionId: string, filter: ReviewFilter): string {
   const base = `/app/mocks/${sessionId}/review`;
@@ -76,93 +84,116 @@ export default async function MockReviewQuestionPage({
   const isSpr = row.questionType === "spr";
 
   return (
-    <div className="flex min-h-full flex-col">
-      <div className="border-b border-divider px-4 py-2">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1">
+    <div data-paper="page" className="fixed inset-0 z-50 flex flex-col bg-canvas">
+      <QuestionBar
+        start={
           <Link
             href={listHref(sessionId, filter)}
-            className="inline-flex min-h-11 items-center text-sm text-text-2 hover:text-text"
+            className="flex min-h-11 items-center gap-2 rounded-control px-2 text-base text-text-2 hover:bg-surface hover:text-text"
           >
-            ← All questions
+            <ArrowLeftIcon className="h-5 w-5 shrink-0" />
+            All questions
           </Link>
-          <p className="text-xs text-text-3">
+        }
+        clock={null}
+        end={
+          <p className="px-2 text-base text-text tabular-nums">
             {at + 1} of {list.length}
-            {filter !== "all" && ` ${filter}`}
+            {filter !== "all" && <span className="text-text-2"> {filter}</span>}
           </p>
-        </div>
-      </div>
+        }
+      >
+        <RidgeLine done={at} total={list.length} />
+      </QuestionBar>
 
-      <div className="mx-auto w-full max-w-5xl px-4 pt-4">
-        <p className="text-xs tracking-wide text-text-3 uppercase">
-          {SECTION_LABEL[row.section]} · Module {sat?.moduleNo ?? "?"} · Question {row.numberInModule}
-        </p>
-        <Verdict
+      <div className="question-page relative flex min-h-0 flex-1 flex-col">
+        <MockReviewQuestion
+          question={detail.question}
+          selectedLabel={detail.selectedLabel}
+          correctLabel={detail.correctLabel}
+          sprValue={isSpr ? (row.yourAnswer ?? "") : ""}
           verdict={row.verdict}
-          withheld={row.withheld}
-          yourAnswer={row.yourAnswer}
-          correctAnswer={row.correctAnswer}
-          voided={sat?.voided ?? false}
-        />
+          headerBar={
+            <div className="flex min-h-13 shrink-0 items-center gap-3 pt-2 pr-4 pl-5 sm:pl-6">
+              <span className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-chip bg-lift px-1.5 font-heading text-sm font-semibold text-text tabular-nums">
+                {row.numberInModule}
+              </span>
+              <h1 className="min-w-0 truncate text-base text-text-2">
+                {SECTION_LABEL[row.section]} · Module {sat?.moduleNo ?? "?"}
+                <span className="sr-only">, question {row.numberInModule}</span>
+              </h1>
+            </div>
+          }
+          beforeStem={
+            <Verdict
+              verdict={row.verdict}
+              withheld={row.withheld}
+              yourAnswer={row.yourAnswer}
+              correctAnswer={row.correctAnswer}
+              voided={sat?.voided ?? false}
+            />
+          }
+        >
+          {/* QuestionBody draws a grid-in as the box the student typed into, and
+              it has nowhere to say what the right number was. */}
+          {isSpr && !row.withheld && (
+            <p className="mt-4 text-base text-text-2">
+              Your answer: <span className="font-medium text-text">{row.yourAnswer ?? "none"}</span>
+              <span className="mx-2 text-text-3">·</span>
+              Correct answer: <span className="font-medium text-text">{row.correctAnswer}</span>
+            </p>
+          )}
+
+          {row.withheld ? (
+            <p className="mt-6 rounded-control bg-lift px-4 py-3 text-base text-pretty text-text">
+              This question is also on the mock you are sitting right now, so its answer and explanation are hidden
+              until that attempt ends.
+            </p>
+          ) : (
+            detail.rationaleHtml && (
+              <section
+                className="mt-8 flex flex-col gap-7 border-t border-divider pt-6"
+                aria-labelledby="explanation-heading"
+              >
+                <h2 id="explanation-heading" className="-mb-2 font-heading text-lg text-text">
+                  Explanation
+                </h2>
+                {/* Keyed, because which choice is open inside it has to start
+                    again on the next question. */}
+                <OfficialExplanation
+                  key={row.index}
+                  question={{
+                    rationaleHtml: detail.rationaleHtml,
+                    correctAnswer: detail.correctLabel ?? row.correctAnswer ?? "",
+                    choices: detail.question.choices,
+                    stemHtml: detail.question.stemHtml,
+                  }}
+                  selectedChoice={detail.selectedLabel}
+                />
+              </section>
+            )
+          )}
+
+          {row.difficulty && (
+            <div className="mt-8 border-t border-divider pt-5">
+              <QuestionChips
+                section={row.section}
+                domain={row.domain ?? undefined}
+                skill={row.skill ?? undefined}
+                difficulty={row.difficulty}
+              />
+              <p className="mt-2 text-sm text-text-3">Question ID {detail.question.id}. Source: College Board.</p>
+            </div>
+          )}
+        </MockReviewQuestion>
       </div>
 
-      <MockReviewQuestion
-        question={detail.question}
-        selectedLabel={detail.selectedLabel}
-        correctLabel={detail.correctLabel}
-        sprValue={isSpr ? (row.yourAnswer ?? "") : ""}
-        verdict={row.verdict}
-        domain={row.domain}
-        skill={row.skill}
-        difficulty={row.difficulty}
-      >
-        {/* QuestionBody draws a grid-in as the box the student typed into, and
-            has no way to show the key beside it - its revealAnswer lights a
-            multiple-choice row and nothing else. So the two answers are said
-            here in words. Both are printed as text: the student's came from
-            their browser. */}
-        {isSpr && !row.withheld && (
-          <p className="mt-4 text-sm text-text-2">
-            Your answer: <span className="font-medium text-text">{row.yourAnswer ?? "none"}</span>
-            <span className="mx-2 text-text-3">·</span>
-            Correct answer: <span className="font-medium text-text">{row.correctAnswer}</span>
-          </p>
-        )}
-
-        {row.withheld ? (
-          <p className="mt-6 rounded-[2px] border border-blue/40 bg-blue/10 px-4 py-3 text-sm text-pretty text-text">
-            This question is also on the mock you are sitting right now, so its answer and explanation are hidden
-            until that attempt ends.
-          </p>
-        ) : (
-          detail.rationaleHtml && (
-            <section className="mt-6 border-t border-divider pt-5" aria-labelledby="explanation-heading">
-              <h2 id="explanation-heading" className="font-heading text-base text-text">
-                Explanation
-              </h2>
-              {/* Official College Board HTML, repaired for MathML by
-                  renderableHtml on the server exactly as the exam's own
-                  question HTML is. Same prose styles as practice's
-                  explanation, so an equation reads the same in both. */}
-              <div
-                className="prose-question mt-2 text-base leading-relaxed text-text-2"
-                dangerouslySetInnerHTML={{ __html: detail.rationaleHtml }}
-              />
-            </section>
-          )
-        )}
-      </MockReviewQuestion>
-
-      <nav
-        aria-label="Question navigation"
-        className="sticky bottom-0 mt-auto border-t border-divider bg-canvas px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-      >
-        <div className="mx-auto grid w-full max-w-5xl grid-cols-2 gap-3">
+      <nav aria-label="Question navigation">
+        <BottomBar>
           {prev ? (
-            <Link
-              href={questionHref(sessionId, filter, prev.index)}
-              className="flex min-h-11 items-center justify-center rounded-[2px] border border-input-border px-3 text-sm font-medium text-text hover:border-text-3"
-            >
-              ← Previous
+            <Link href={questionHref(sessionId, filter, prev.index)} className={`${BACK_BUTTON} px-5 hover:bg-lift`}>
+              <ArrowLeftIcon className="h-5 w-5" />
+              Previous
             </Link>
           ) : (
             <span />
@@ -181,22 +212,16 @@ export default async function MockReviewQuestionPage({
               as well would double the server reads and the data per question
               viewed, for a tap that is much rarer. */}
           {next ? (
-            <Link
-              href={questionHref(sessionId, filter, next.index)}
-              prefetch
-              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-3 text-sm font-medium text-on-accent"
-            >
-              Next →
+            <Link href={questionHref(sessionId, filter, next.index)} prefetch className={`${MAIN_BUTTON} px-7`}>
+              Next
+              <ArrowRightIcon className="h-5 w-5" />
             </Link>
           ) : (
-            <Link
-              href={listHref(sessionId, filter)}
-              className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-3 text-sm font-medium text-on-accent"
-            >
-              Back to all questions
+            <Link href={listHref(sessionId, filter)} className={`${MAIN_BUTTON} px-6`}>
+              All questions
             </Link>
           )}
-        </div>
+        </BottomBar>
       </nav>
     </div>
   );
@@ -217,24 +242,20 @@ function Verdict({
 }) {
   if (withheld) return null;
   return (
-    <p className="mt-1 text-sm">
-      {verdict === "correct" && <span className="font-medium text-green">Correct</span>}
+    <p className="mb-4 text-base text-text-2">
+      {verdict === "correct" && <span className="font-semibold text-green">Correct</span>}
       {verdict === "incorrect" && (
         <>
-          <span className="font-medium text-red">Incorrect</span>
-          <span className="text-text-2">
-            {" "}
-            — you chose {yourAnswer}, the answer is {correctAnswer}
-          </span>
+          <span className="font-semibold text-red">Incorrect.</span> You chose {yourAnswer}, the answer is{" "}
+          {correctAnswer}.
         </>
       )}
       {verdict === "omitted" && (
         <>
-          <span className="font-medium text-text-2">Omitted</span>
-          <span className="text-text-2"> — the answer is {correctAnswer}</span>
+          <span className="font-semibold text-text">Left blank.</span> The answer is {correctAnswer}.
         </>
       )}
-      {voided && <span className="text-text-3"> · not counted: this module ended early</span>}
+      {voided && <span className="text-text-3"> Not counted: this module ended early.</span>}
     </p>
   );
 }

@@ -61,8 +61,10 @@ export type FloatingPanelProps = {
   // Rendered in the header between the title and the collapse/close controls:
   // the calculator's dock and expand controls live here.
   headerControls?: ReactNode;
-  // Pinned to the left edge at full height, which is how the calculator opens
-  // (spec item 4). Dragging the header releases it - see onUndock.
+  // Pinned beside the question, which is how the calculator opens: the left of
+  // the page at full height, or the lower part of it on a phone. The question
+  // gives up exactly that space (CALCULATOR_ROOM in DesmosCalculator.tsx).
+  // Dragging the header releases it - see onUndock.
   docked?: boolean;
   // Called when a drag begins on a docked panel, so the owner can clear
   // `docked` and let the panel float free (spec item 5).
@@ -239,10 +241,11 @@ export function FloatingPanel({
   // calc() written into a class name depends on Tailwind's operator-spacing
   // normalisation, and a panel silently growing past the bottom of the exam
   // surface is not a failure worth risking for the sake of a shorter line.
-  const style: CSSProperties =
-    docked || !position
-      ? { width, maxHeight: "calc(100% - 1rem)" }
-      : { width, maxHeight: "calc(100% - 1rem)", left: position.x, top: position.y };
+  const style: CSSProperties | undefined = docked
+    ? undefined
+    : { width, maxHeight: "calc(100% - 1rem)", ...(position && { left: position.x, top: position.y }) };
+  // A docked panel owns its place, so folding it up would only leave a hole.
+  const folded = collapsed && !docked;
 
   return (
     <div
@@ -256,8 +259,10 @@ export function FloatingPanel({
       // Not in the Tab order: the drag handle right below it already is.
       tabIndex={-1}
       style={style}
-      className={`absolute z-30 flex flex-col rounded-[2px] border border-divider bg-surface shadow-lg ${
-        docked ? "top-0 left-0 h-full" : position ? "" : initialPositionClass
+      className={`absolute z-30 flex flex-col border-divider bg-surface ${
+        docked
+          ? "inset-x-0 bottom-0 h-3/5 border-t lg:inset-y-0 lg:right-auto lg:h-auto lg:w-[25rem] lg:border-t-0 lg:border-r"
+          : `overflow-hidden rounded-card border shadow-xl ${position ? "" : initialPositionClass}`
       }`}
     >
       <div
@@ -290,20 +295,22 @@ export function FloatingPanel({
         </span>
         {headerControls}
         <div className="ml-auto flex shrink-0 items-center">
-          <button
-            type="button"
-            onClick={() => setCollapsed((v) => !v)}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? `Expand the ${title} panel` : `Collapse the ${title} panel`}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
-          >
-            {collapsed ? <ChevronDownIcon className="h-4 w-4" /> : <ChevronUpIcon className="h-4 w-4" />}
-          </button>
+          {!docked && (
+            <button
+              type="button"
+              onClick={() => setCollapsed((v) => !v)}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? `Expand the ${title} panel` : `Collapse the ${title} panel`}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
+            >
+              {collapsed ? <ChevronDownIcon className="h-4 w-4" /> : <ChevronUpIcon className="h-4 w-4" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
             aria-label={`Close the ${title} panel`}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
@@ -312,7 +319,7 @@ export function FloatingPanel({
 
       {/* Unmounting the body on collapse would tear down the Desmos instance
           and lose the student's graph. Hidden, not removed. */}
-      <div className={`min-h-0 flex-1 overflow-auto ${collapsed ? "hidden" : ""}`}>{children}</div>
+      <div className={`min-h-0 flex-1 overflow-auto ${folded ? "hidden" : ""}`}>{children}</div>
     </div>
   );
 }

@@ -11,7 +11,8 @@ import path from "node:path";
 // Contact support box or the Sort by select on Mistakes and Saved got a page
 // pushed sideways past the edge of a 375px screen and had to pinch it back.
 // NotesPanel and the AI explain box already went to text-base for the same
-// reason; these five were the rest.
+// reason; these five were the rest. (That select is FilterControls.tsx now, one
+// control for every list that can be narrowed.)
 //
 // The rule: every typable field and select in these files is 16px or more at
 // every width. No smaller size from sm up either - an iPad is iOS Safari too.
@@ -30,8 +31,12 @@ const FILES = [
   "src/components/support/MessageThread.tsx",
   "src/components/app/BugReportModal.tsx",
   "src/components/app/ContactSupportPanel.tsx",
-  "src/components/practice/SortedQuestionList.tsx",
+  "src/components/app/FilterControls.tsx",
 ];
+
+// The lists that take their selects from there: Saved and Mistakes, and Past
+// Papers.
+const LISTS = ["src/components/practice/SortedQuestionList.tsx", "src/components/practice/PastPapersList.tsx"];
 
 type Field = { tag: string; text: string; classes: string[] };
 
@@ -52,12 +57,13 @@ function fieldsIn(src: string): Field[] {
   return out;
 }
 
-// Tailwind's font-size tokens, in px. Colour classes like text-text-3 or
-// text-red are not sizes and are not in this table.
-const SIZES: Record<string, number> = { xs: 12, sm: 14, base: 16, lg: 18, xl: 20 };
+// The font-size tokens, in px: Tailwind's, and the two this site sets itself in
+// globals.css. Colour classes like text-text-3 or text-red are not sizes and are
+// not in this table.
+const SIZES: Record<string, number> = { xs: 13, note: 13, sm: 14, base: 16, lg: 18, xl: 20 };
 function sizeOf(cls: string): number | null {
   const bare = cls.slice(cls.lastIndexOf(":") + 1);
-  const token = /^text-(xs|sm|base|lg|xl)$/.exec(bare);
+  const token = /^text-(xs|note|sm|base|lg|xl)$/.exec(bare);
   if (token) return SIZES[token[1]];
   const px = /^text-\[(\d+(?:\.\d+)?)px\]$/.exec(bare);
   if (px) return Number(px[1]);
@@ -105,6 +111,17 @@ describe("no text field on these screens makes an iPhone zoom the page", () => {
         );
       });
     }
+  }
+});
+
+describe("a list is narrowed with that one select, and has none of its own", () => {
+  for (const file of LISTS) {
+    test(file.split("/").pop()!, () => {
+      const src = stripComments(read(file));
+      assert.match(src, /<FilterSelect\b/, "the list is no longer narrowed with the shared select");
+      // One drawn here would be back outside everything measured above.
+      assert.deepEqual(fieldsIn(src).map((field) => field.text), []);
+    });
   }
 });
 

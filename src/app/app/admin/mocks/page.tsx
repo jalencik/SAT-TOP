@@ -21,7 +21,7 @@ export default async function AdminMocksPage() {
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <BackLink href="/app/admin" label="Admin" />
-      <h1 className="mt-3 font-heading text-2xl text-text">Mocks</h1>
+      <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Mocks</h1>
       <p className="mt-1 text-text-2">
         {mocks.length === 0
           ? "No mocks yet."

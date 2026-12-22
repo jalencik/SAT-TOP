@@ -18,12 +18,6 @@ export function formatUzs(amount: number): string {
   return `${amount.toLocaleString("ru-RU")} so'm`;
 }
 
-/** How far above the benchmark our average sits, e.g. 36 for "+36%". */
-export function percentAboveBenchmark(average: number, benchmark: number): number {
-  if (benchmark <= 0) return 0;
-  return Math.round(((average - benchmark) / benchmark) * 100);
-}
-
 // WHICH PHOTO HOSTS next/image WILL ACTUALLY RENDER.
 //
 // Mirrors images.remotePatterns in next.config.ts. next/image THROWS when it

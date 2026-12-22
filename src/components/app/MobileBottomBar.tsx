@@ -88,9 +88,7 @@ const MORE_LINKS = [
   // here, which made every tap on this row two server round trips. Same
   // change, same reason, as the sidebar's row.
   { label: "Vocabulary", href: "/app/vocabulary/bank", icon: VocabIcon },
-  // Capitalised to match the sidebar. The route is /courses either way; two
-  // spellings of one name is one more thing for a student to wonder about.
-  { label: "Available Courses", href: "/courses", icon: CoursesIcon },
+  { label: "Courses", href: "/courses", icon: CoursesIcon },
   { label: "Messages", href: "/app/messages", icon: MessageIcon },
   // Community is NOT listed here any more - it is the fourth tab. Two rows
   // pointing at /app/community would read as two different places, which is
@@ -206,7 +204,10 @@ export function MobileBottomBar({
 
   return (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-divider bg-surface md:hidden">
+      <nav
+        data-bar="tabs"
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-bar bg-bar md:hidden"
+      >
         {ITEMS.map((item) => {
           // Two different questions. `active`: is the student somewhere in
           // this tab's section (colour, and what a screen reader hears).
@@ -226,8 +227,8 @@ export function MobileBottomBar({
               // is, but it is not literally the page on screen.
               aria-current={here ? "page" : active ? "true" : undefined}
               // relative: PendingBar is positioned against the tab.
-              className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] ${
-                active ? "text-blue" : "text-text-3"
+              className={`relative flex min-h-14 flex-1 basis-auto flex-col items-center justify-center gap-0.5 px-0.5 text-xs ${
+                active ? "font-semibold text-text" : "text-text-3"
               }`}
             >
               {/* Along the tab's top edge, directly under the bar's own
@@ -259,7 +260,7 @@ export function MobileBottomBar({
           onClick={() => setMoreOpen(true)}
           aria-expanded={moreOpen}
           aria-haspopup="dialog"
-          className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] text-text-3"
+          className="relative flex min-h-14 flex-1 basis-auto flex-col items-center justify-center gap-0.5 px-0.5 text-xs text-text-3"
         >
           <ListIcon />
           {/* Messages lives inside this sheet, so an unread reply has to be
@@ -303,9 +304,10 @@ export function MobileBottomBar({
         >
           <div
             ref={sheetRef}
+            data-bar="menu"
             onClick={(e) => e.stopPropagation()}
             {...dialogProps}
-            className="animate-rise max-h-[80vh] w-full overflow-y-auto overscroll-contain rounded-t-[2px] border-t border-divider bg-surface pb-6 outline-none"
+            className="animate-rise max-h-[80vh] w-full overflow-y-auto overscroll-contain rounded-t-[20px] bg-bar pb-6 outline-none"
           >
             <div className="flex items-center justify-between border-b border-divider px-5 py-4">
               <p id="more-sheet-title" className="font-heading text-lg text-text">More</p>
@@ -332,15 +334,15 @@ export function MobileBottomBar({
                       // bar, until the new page commits (see moreOpenOn).
                       onClick={current ? () => setMoreOpen(false) : undefined}
                       aria-current={current ? "page" : undefined}
-                      className={`relative flex min-h-12 items-center gap-3 rounded-[2px] px-3 text-sm ${
-                        current ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
+                      className={`relative flex min-h-12 items-center gap-3 rounded-control px-3 text-sm ${
+                        current ? "bg-lift font-semibold text-text" : "text-text-2 hover:bg-canvas hover:text-text"
                       }`}
                     >
                       <PendingBar isActive={current} className="inset-y-2 left-0 w-[2px]" />
                       <Icon className="text-text-3" />
                       {item.label}
                       {item.href === "/app/messages" && unreadMessages > 0 && (
-                        <span className="ml-auto min-w-5 rounded-full bg-blue px-1.5 text-center text-[11px] font-medium text-on-accent">
+                        <span className="ml-auto min-w-5 rounded-full bg-blue px-1.5 text-center text-xs font-medium text-on-blue">
                           {unreadMessages > 99 ? "99+" : unreadMessages}
                         </span>
                       )}
@@ -354,13 +356,13 @@ export function MobileBottomBar({
                   <Link
                     href="/app/admin"
                     onClick={pathname === "/app/admin" ? () => setMoreOpen(false) : undefined}
-                    className="relative flex min-h-12 items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 hover:bg-canvas hover:text-text"
+                    className="relative flex min-h-12 items-center gap-3 rounded-control px-3 text-sm text-text-2 hover:bg-canvas hover:text-text"
                   >
                     <PendingBar isActive={pathname === "/app/admin"} className="inset-y-2 left-0 w-[2px]" />
                     <ShieldIcon className="text-text-3" />
                     Admin
                     {openCommunityReports > 0 && (
-                      <span className="ml-auto min-w-5 rounded-full bg-blue px-1.5 text-center text-[11px] font-medium text-on-accent">
+                      <span className="ml-auto min-w-5 rounded-full bg-blue px-1.5 text-center text-xs font-medium text-on-blue">
                         {openCommunityReports > 99 ? "99+" : openCommunityReports}
                         <span className="sr-only"> reported messages waiting</span>
                       </span>
@@ -377,7 +379,7 @@ export function MobileBottomBar({
                       setMoreOpen(false);
                       onContactSupport();
                     }}
-                    className="flex min-h-12 w-full items-center gap-3 rounded-[2px] px-3 text-left text-sm text-text-2 hover:bg-canvas hover:text-text"
+                    className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left text-sm text-text-2 hover:bg-canvas hover:text-text"
                   >
                     <MessageIcon className="text-text-3" />
                     Contact support
@@ -392,7 +394,7 @@ export function MobileBottomBar({
                       setMoreOpen(false);
                       onBugReport();
                     }}
-                    className="flex min-h-12 w-full items-center gap-3 rounded-[2px] px-3 text-left text-sm text-text-2 hover:bg-canvas hover:text-text"
+                    className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left text-sm text-text-2 hover:bg-canvas hover:text-text"
                   >
                     <BugIcon className="text-text-3" />
                     Report a problem

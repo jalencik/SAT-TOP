@@ -1,7 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
 // Copy that can go WRONG, pinned.
 //
@@ -100,7 +101,7 @@ describe("the landing page does not call shipped features Coming soon", () => {
     const deliversIt =
       existsSync(path.join(reviewDir, "(table)", "page.tsx")) &&
       existsSync(path.join(reviewDir, "[n]", "page.tsx")) &&
-      /rationaleHtml/.test(read("src/app/app/mocks/[sessionId]/review/[n]/page.tsx"));
+      /<OfficialExplanation\b/.test(stripComments(read("src/app/app/mocks/[sessionId]/review/[n]/page.tsx")));
     if (deliversIt) assert.match(explanation, /live:\s*true/);
     else assert.match(explanation, /live:\s*false/);
   });
@@ -156,7 +157,7 @@ describe("one destination, one name", () => {
   // which the change that added this test did not own. Both are the SIDEBAR's
   // to fix: every other sidebar entry spells its destination out in full
   // ("Question Bank", "Past Papers", "Available Courses"), so "Vocab" is the
-  // outlier, and the vocabulary shell's own nav is labelled "Vocabulary
+  // outlier, and the vocabulary shell's own nav is labeled "Vocabulary
   // sections". Delete the entry once the sidebar says "Vocabulary".
   const PENDING_ON_SIDEBAR = new Set(["/app/vocabulary"]);
 
@@ -178,29 +179,100 @@ describe("one destination, one name", () => {
 });
 
 describe("one dialect", () => {
-  // The product is British-leaning by a wide margin (colour: 119 occurrences
-  // to color's 3; -ise verbs 20 to -ize's 11), so "practise"/"practising" are
-  // the house forms. "practice" as a NOUN is identical in both dialects and is
-  // not what this checks - only the verb spellings differ.
+  // THE SITE IS WRITTEN IN AMERICAN ENGLISH, the English of the exam itself:
+  // "practice" as a verb too, "color", "gray", "favorite", "-ize". A student
+  // who learns a spelling here meets it again in a Writing question.
   //
-  // Scoped to the files the change that added this test owned. The known
-  // remaining American verb forms elsewhere are listed in that change's
-  // report; widen this list as they are fixed rather than loosening it.
-  const OWNED = [
-    "src/components/landing/Mocks.tsx",
-    "src/components/landing/Features.tsx",
-    "src/components/mock/ExamResults.tsx",
-    "src/app/app/mocks/page.tsx",
-    "src/components/app/MobileBottomBar.tsx",
-    "src/components/practice/AiExplainPanel.tsx",
-    "src/components/app/AuthToast.tsx",
-  ];
+  // Only words a person can read on a page are checked: the text between tags,
+  // and quoted text that is a sentence or begins with a capital. Names in the
+  // code, comments, column names, attributes and what goes to the server's log are not
+  // copy.
+  const IZE =
+    "author|organ|recogn|real|memor|summar|optim|custom|personal|apolog|priorit|minim|maxim|emphas|final|normal|" +
+    "initial|capital|synchron|categor|general|special|util|standard|serial|visual|central|critic|familiar|penal|" +
+    "modern|popular|stabil|symbol|random|anonym|equal|local|character|digital|formal|legal|public|social|token";
+  const BRITISH = new RegExp(
+    "\\b(?:" +
+      [
+        "practis(?:e|es|ed|ing|er|ers)",
+        "(?:dis)?colour\\w*",
+        "grey(?:s|ed|ish)?",
+        "favour\\w*",
+        "(?:behaviour|honour|neighbour|labour|flavour|humour|rumour)\\w*",
+        "centre[ds]?|centring|metres?|litres?|theatres?",
+        "(?:travell|cancell|modell|labell|signall|fuell)(?:ed|ing|er|ers)",
+        "catalogues?|programmes?|licences?|defence|offence|cheques?",
+        "learnt|spelt|whilst|amongst|maths|fulfil|enrol|enrolments?|skilful(?:ly)?|judgements?|ageing",
+        "(?:anal|paral|catal)ys(?:e|es|ed|ing)",
+        `(?:${IZE})is(?:e|es|ed|er|ers|ing|ation|ations)`,
+      ].join("|") +
+      ")\\b",
+    "gi",
+  );
 
-  for (const file of OWNED) {
-    test(`${file} uses practise/practising, not practicing/practiced`, () => {
-      assert.doesNotMatch(read(file), /\bpracticing\b|\bpracticed\b/i);
-    });
+  type Found = { word: string; line: number };
+
+  function britishWordsIn(source: string, tsx: boolean): Found[] {
+    const file = ts.createSourceFile(
+      tsx ? "page.tsx" : "page.ts",
+      source,
+      ts.ScriptTarget.Latest,
+      true,
+      tsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    const found: Found[] = [];
+    const isCopy = (text: string) =>
+      // "id, note, colour" is a list of columns.
+      !/^\w+(?:,\s*\w+)+$/.test(text.trim()) && (/\S\s+\S/.test(text) || /^[A-Z]/.test(text.trim()));
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node) && /^console\./.test(node.expression.getText(file))) return;
+      const isText = ts.isJsxText(node);
+      const isQuoted =
+        ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node);
+      if (isText || (isQuoted && isCopy(node.text))) {
+        for (const [word] of node.text.matchAll(BRITISH)) {
+          const at = source.indexOf(word, isText ? node.pos : node.getStart(file));
+          found.push({ word, line: file.getLineAndCharacterOfPosition(at).line + 1 });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return found;
   }
+
+  test("the reader finds a British word in copy, and only in copy", () => {
+    // Guards the guard: a reader that found nothing would pass on any page.
+    const sample = [
+      "// Practise the colour.",
+      'const COLUMNS = "id, note, colour";',
+      'console.error("[notes] refused an unknown colour");',
+      'const label = "Practise";',
+      "const line = `${n} questions to practise now`;",
+      'export const Page = () => <p data-colour="grey" title="Your favourite set">',
+      "  Start practising",
+      "</p>;",
+    ].join("\n");
+    assert.deepEqual(britishWordsIn(sample, true), [
+      { word: "Practise", line: 4 },
+      { word: "practise", line: 5 },
+      { word: "favourite", line: 6 },
+      { word: "practising", line: 7 },
+    ]);
+  });
+
+  test("nothing on the site is spelled the British way", () => {
+    const files = (readdirSync(path.join(ROOT, "src"), { recursive: true }) as string[])
+      .map((f) => `src/${f.replaceAll("\\", "/")}`)
+      .filter((f) => /\.tsx?$/.test(f));
+    assert.ok(files.length > 200, `expected the whole of src, found ${files.length} files`);
+    const wrong = files.flatMap((f) => {
+      const source = read(f);
+      if (source.search(BRITISH) === -1) return [];
+      return britishWordsIn(source, f.endsWith("x")).map(({ word, line }) => `${f}:${line} ${word}`);
+    });
+    assert.deepEqual(wrong, []);
+  });
 });
 
 // A SHARED ROOM CANNOT BE RENDERED IN TWO TIMEZONES.
@@ -254,7 +326,7 @@ describe("shared rooms format time in one timezone", () => {
 // enters paper mode ON MOUNT - `fixed inset-0 z-50`, deliberately, because
 // hiding the app shell is what makes the screen feel like a printed test. It
 // hid the disclosure with it, and the paper's only heading beside it. A
-// student went straight from the catalogue into a full-screen paper with
+// student went straight from the catalog into a full-screen paper with
 // nothing on the screen saying which paper it was or that its format differs
 // from the exam they will sit.
 //
@@ -281,12 +353,17 @@ describe("a student sitting a past paper can see what they are sitting", () => {
     assert.ok(container > -1, "containerRef element not found");
     assert.ok(banner > container, "the disclosure is outside the fullscreen surface");
     assert.ok(runner.indexOf(DISCLOSURE, banner) > banner, "the disclosure is truncated");
+    // The runner hands it to the page of the paper, which has to draw it.
+    assert.ok(runner.lastIndexOf("intro={", banner) > runner.lastIndexOf("<PaperSectionView", banner));
+    assert.match(stripComments(read("src/components/practice/PaperSectionView.tsx")), /\{intro\}/);
   });
 
   test("the paper's heading is inside it too", () => {
     const container = runner.indexOf("ref={containerRef}");
-    const heading = runner.indexOf("{sectionLabel}");
-    assert.ok(heading > container, "the section heading is outside the fullscreen surface");
+    const heading = runner.search(/<h1\b[^>]*>(?:(?!<\/h1>)[\s\S])*\{paperTitle\}/);
+    assert.ok(heading > container, "the paper's name is outside the fullscreen surface");
+    // The printed name of the sitting ("January 2017 USA"), as the catalog has it.
+    assert.match(stripComments(sectionPage), /<PastPaperRunner\b[\s\S]*?paperTitle=\{section\.paper\.title\}/);
   });
 
   test("the section page does not render a second copy behind the runner", () => {
@@ -298,7 +375,7 @@ describe("a student sitting a past paper can see what they are sitting", () => {
     );
   });
 
-  test("the catalogue keeps its own copy, which nothing covers", () => {
+  test("the catalog keeps its own copy, which nothing covers", () => {
     // "on every past-paper screen" - the list screen has no paper mode, so its
     // banner is fine where it is, and it is what a student sees first.
     const listPage = read("src/app/app/past-papers/page.tsx");

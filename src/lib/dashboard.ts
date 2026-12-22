@@ -14,12 +14,14 @@ export type SectionProgress = {
 export type DashboardStats = {
   sections: SectionProgress[];
   totalAnswered: number;
-  // "Right, and never wrong" - NOT "the answer standing now is right". See the
-  // long note on the counting loop below; these two and mistakeCount are a
-  // partition of totalAnswered, and they match the Incorrect/Correct chips on
-  // the filter screen and the Mistakes page rather than contradicting them.
+  // The answer standing NOW is right. This and mistakeCount are not two halves
+  // of totalAnswered: a question that was missed and then corrected is in both.
+  // The filter screen's "correct" chip leaves those out and is smaller, which is
+  // why the two have different names on screen - COUNT_NAMES in
+  // practice-filters.ts.
   totalCorrect: number;
-  accuracyPercent: number | null; // null with no attempts yet
+  // totalCorrect as a share of totalAnswered; null with no attempts yet.
+  accuracyPercent: number | null;
   savedCount: number;
   // "Questions I have EVER got wrong", which is exactly what the Mistakes page
   // this number links to lists.

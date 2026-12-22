@@ -53,7 +53,7 @@ import ts from "typescript";
 // tests/fu-mock-screen-followups.test.ts does it.
 
 const ROOT = path.resolve(__dirname, "..");
-// core.autocrlf=true: normalise line endings before any multi-line pattern.
+// core.autocrlf=true: normalize line endings before any multi-line pattern.
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").split("\r\n").join("\n");
 const stripComments = (src: string) =>
   src
@@ -305,19 +305,24 @@ describe("a note card opened on a highlight that is still saving survives the sw
 });
 
 describe("the loading status is not held back by a busy region", () => {
-  test("no aria-busy sits around 'Loading question N'", () => {
-    // Some screen readers hold announcements from inside an aria-busy region
-    // until it stops being busy. This block is removed when the question
-    // arrives, never un-busied, so the status inside it was never read.
-    const failedAt = component.indexOf("{loadFailed && loadFailure.locked ? (");
-    assert.notEqual(failedAt, -1, "the loading branch has moved");
-    const branchStart = component.lastIndexOf(") : (", failedAt);
-    const loading = component.indexOf("Loading question", failedAt);
-    const branchEnd = component.indexOf("{actionBar}", loading);
-    assert.ok(branchStart !== -1 && loading !== -1 && branchEnd > loading);
-    const branch = component.slice(branchStart, branchEnd);
-    assert.doesNotMatch(branch, /aria-busy/, "the loading status sits inside a busy region");
-    assert.match(branch, /role="status"[^>]*>\s*Loading question \{numberOf\(index\)\}/, "the loading status is gone");
+  // Some screen readers hold announcements from inside an aria-busy region
+  // until it stops being busy. A loading block is removed when the question
+  // arrives, never un-busied, so a status inside it is never read.
+
+  test("nothing on the practice screen is busy around 'Loading question N'", () => {
+    assert.match(
+      component,
+      /<p role="status"[^>]*>\s*Loading question \{numberOf\(index\)\}/,
+      "the loading status is gone"
+    );
+    // Not the block it stands in, and not one of the boxes around that.
+    assert.doesNotMatch(component, /aria-busy/, "the loading status sits inside a busy region");
+  });
+
+  test("nor on the loading frame that stands in before a question screen opens", () => {
+    const frame = stripComments(read("src/components/practice/QuestionLoading.tsx"));
+    assert.match(frame, /<p role="status"[^>]*>\s*\{label\}/, "the loading frame says nothing");
+    assert.doesNotMatch(frame, /aria-busy/, "the loading status sits inside a busy region");
   });
 });
 
@@ -372,7 +377,7 @@ describe("a note typed on a highlight that has just been saved keeps its card", 
   test("the pairs are dropped with every new question, and nowhere else", () => {
     assert.match(fn(screen, "showBundle"), /setRenamedAnnotationIds\(NO_RENAMES\);/, "pairs from earlier questions pile up");
     // The reset and the record, no more. A reset anywhere else - in the swap,
-    // on a recolour - would rekey a card the student is typing in.
+    // on a recolor - would rekey a card the student is typing in.
     assert.equal((component.match(/setRenamedAnnotationIds\(/g) ?? []).length, 2);
   });
 });

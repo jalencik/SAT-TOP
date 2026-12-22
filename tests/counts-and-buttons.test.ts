@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
+import * as way from "../src/components/climb/way";
 import * as roles from "../src/lib/roles";
 
 // THREE WAITS THAT BOUGHT NOTHING.
@@ -107,8 +108,12 @@ function linkTo(screen: Piece[], href: string): Drawn {
   assert.equal(found.length, 1, `expected one link to ${href}, found ${found.length}`);
   return found[0];
 }
-// A link's lines, top to bottom.
-const lines = (link: Drawn): string[] => link.inside.map((piece) => text([piece]));
+// A link's lines, top to bottom. One box around all of them is not a line.
+const lines = ({ inside }: Drawn): string[] => {
+  const [only] = inside;
+  const boxed = inside.length === 1 && typeof only !== "string" && only.inside.some((p) => typeof p !== "string");
+  return boxed ? lines(only) : inside.map((piece) => text([piece]));
+};
 
 // ---------------------------------------------------------------------------
 
@@ -159,6 +164,11 @@ const FAILURES: [string, Reply][] = [
 
 describe("Question Bank counts the bank once an hour, not once a visit", () => {
   const page = appFile("src/app/app/question-bank/page.tsx");
+  // The real tiles: the line under a section's name is what this is about, and
+  // the brand's mountain in the title must not be able to pass for one.
+  const tile = appFile("src/components/climb/SectionTile.tsx");
+  const brand = appFile("src/components/climb/MountainTile.tsx");
+  const icons = { MountainIcon: nothing, BookIcon: nothing };
   const rows = (section: string, n: number): Row[] => Array.from({ length: n }, () => ({ section }));
   const bank = { questions: [...rows("math", 1697), ...rows("rw", 1590)] };
 
@@ -182,7 +192,8 @@ describe("Question Bank counts the bank once an hour, not once a visit", () => {
       ...db,
       react: { Suspense, cache },
       "next/cache": { unstable_cache },
-      "@/components/practice/SectionArt": { MathArt: nothing, ReadingArt: nothing },
+      "@/components/climb/MountainTile": brand({ "@/components/app/icons": icons }),
+      "@/components/climb/SectionTile": tile({ "@/components/app/icons": icons }),
       "@/components/app/TrademarkNotice": { TrademarkNotice: nothing },
     });
     const screen = await draw(jsx(Page, {}));
@@ -357,6 +368,19 @@ describe("Admin home counts its tiles instead of loading what is behind them", (
 
 describe("Continue practice answers the tap", () => {
   const summary = appFile("src/components/practice/SessionSummary.tsx");
+  // The header and the bars are the real ones, so a class or a link that comes
+  // from them is checked too. Only the two pictures of the mountain are faked.
+  const picture = { __esModule: true, default: { src: "/mountain.webp", width: 1, height: 1 } };
+  const PARTS = {
+    "@/components/climb/ResultHeader": appFile("src/components/climb/ResultHeader.tsx")({
+      "@/components/climb/Mountain": appFile("src/components/climb/Mountain.tsx")({
+        "./mountain-phone.webp": picture,
+        "./mountain-wide.webp": picture,
+        "./way": way,
+      }),
+    }),
+    "@/components/practice/QuestionBar": appFile("src/components/practice/QuestionBar.tsx")({}),
+  };
   const NEXT_SET = "/app/question-bank/math/practice?len=10&mode=without&s=2";
   const results = [true, true, false].map((correct, i) => ({
     questionId: `question-${i}`,
@@ -366,7 +390,7 @@ describe("Continue practice answers the tap", () => {
   }));
 
   async function endOfSet(tap: string | null, props: Props = {}): Promise<Piece[]> {
-    const { SessionSummary } = summary({});
+    const { SessionSummary } = summary(PARTS);
     tapped = tap;
     try {
       return await draw(
@@ -375,7 +399,6 @@ describe("Continue practice answers the tap", () => {
           totalQuestions: 3,
           returnHref: "/app/question-bank/math",
           onPracticeAgain: nothing,
-          sessionNumber: 1,
           continueHref: NEXT_SET,
           remainingUnseen: 18,
           checkpointSaved: true,

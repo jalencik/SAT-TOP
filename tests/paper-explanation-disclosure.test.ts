@@ -20,7 +20,7 @@ import {
 // basically closes all of the explanation you know it will be more comfortable
 // for the student to go to the next question solve it and analyze it".
 //
-// So the card has two controls it did not have:
+// So the card has two controls for it:
 //
 //   1. THE SAT TOP DOOR. The source paper's explanation still opens the moment
 //      a question is checked, exactly as it always has. SAT TOP's own block no
@@ -87,6 +87,12 @@ function functionBody(source: string, name: string): string {
     }
   }
   assert.fail(`could not find the end of ${name}`);
+}
+
+// CLAUDE.md rule 6: 44px is min-h-11, and anything taller will do.
+function isTall(button: string): boolean {
+  const height = /\bmin-h-(\d+)\b/.exec(button);
+  return height !== null && Number(height[1]) >= 11;
 }
 
 // The JSX element that draws a given expression, back to its own `<button`.
@@ -157,7 +163,7 @@ describe("SAT TOP's explanation waits to be asked for", () => {
     const button = enclosingButton(body, "{SAT_TOP_OPEN_LABEL}");
     assert.match(button, /type="button"/, "a div with an onClick is not keyboard-reachable");
     // CLAUDE.md rule 6. Every interactive element is at least 44x44 CSS pixels.
-    assert.match(button, /min-h-11/, "the trigger is under the 44px minimum");
+    assert.ok(isTall(button), "the trigger is under the 44px minimum");
     // aria-expanded is a promise that the same press closes what it opened,
     // and aria-controls names what moved. A student who never sees the box
     // gets the same disclosure a sighted student does.
@@ -245,11 +251,11 @@ describe("one control at the bottom closes the whole explanation", () => {
     );
   });
 
-  test("it is a real button at 44px, like every other control on this screen", () => {
+  test("it is a real button at 44px or more, like every other control on this screen", () => {
     const body = functionBody(renderCode(), "PaperExplanation");
     const button = enclosingButton(body, "EXPLANATION_CLOSE_LABEL");
     assert.match(button, /type="button"/);
-    assert.match(button, /min-h-11/, "the way out is under the 44px minimum");
+    assert.ok(isTall(button), "the way out is under the 44px minimum");
   });
 
   test("one press clears BOTH halves, never just SAT TOP's", () => {
@@ -289,10 +295,11 @@ describe("one control at the bottom closes the whole explanation", () => {
       /\{explanationOpen \? EXPLANATION_CLOSE_LABEL : EXPLANATION_REOPEN_LABEL\}/,
       "a closed explanation must offer a way back - the correct answer lives inside it"
     );
-    const closeGuard = body.indexOf("{explanationOpen ? (");
-    assert.ok(
-      body.indexOf("EXPLANATION_CLOSE_LABEL") > closeGuard,
-      "the way out must sit outside the guard it controls, or it disappears with the text"
+    // It comes after the panel's own closing tag.
+    assert.match(
+      body,
+      /\) : null\}\s*<\/div>[\s{}]*<button\s+ref=\{closeButtonRef\}/,
+      "the way out must sit outside the panel it controls, or it disappears with the text"
     );
   });
 });
@@ -315,11 +322,17 @@ describe("the source paper's explanation is untouched by any of it", () => {
 
   test("it is still drawn whether or not SAT TOP wrote anything", () => {
     const body = functionBody(renderCode(), "PaperExplanation");
-    const officialAt = body.indexOf("__html: question.rationaleHtml");
+    const drawn = body.slice(body.indexOf("return ("));
+    const officialAt = drawn.indexOf("__html: question.rationaleHtml");
     assert.ok(officialAt > -1, "the whole source rationale is no longer rendered on the unparsed branch");
-    const before = body.slice(0, officialAt);
+    // Drawn whenever the parser could not split it, and SAT TOP's half is not
+    // named anywhere in front of it.
+    assert.match(
+      drawn,
+      /\) : \(\s*<div\s+className="[^"]*"\s+dangerouslySetInnerHTML=\{\{ __html: question\.rationaleHtml \}\}/
+    );
     assert.doesNotMatch(
-      before.slice(before.lastIndexOf("{")),
+      drawn.slice(0, officialAt),
       /satTop/i,
       "a SAT TOP row can now take the source paper's words off the screen"
     );
@@ -328,9 +341,9 @@ describe("the source paper's explanation is untouched by any of it", () => {
   test("the new controls use design tokens, never a raw hex", () => {
     const body = functionBody(renderCode(), "PaperExplanation");
     assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b/, "CLAUDE.md: design tokens, never raw hex in components");
-    // Radius 2px on controls, per the same list.
+    // The corner is a token too, so every control changes together.
     for (const marker of ["{SAT_TOP_OPEN_LABEL}", "EXPLANATION_CLOSE_LABEL"]) {
-      assert.match(enclosingButton(body, marker), /rounded-\[2px\]/, `${marker} is not a 2px control`);
+      assert.match(enclosingButton(body, marker), /\brounded-control\b/, `${marker} has a corner of its own`);
     }
   });
 });

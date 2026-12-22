@@ -7,6 +7,7 @@ import {
   correctIn,
   parseFilter,
   rowsFor,
+  skillsToPractice,
   verdictFor,
   type BuildReviewInput,
 } from "@/lib/mock-review-grade";
@@ -240,6 +241,94 @@ describe("Knowledge and Skills", () => {
     const r = buildReview(fixture());
     assert.equal(r.rows.find((x) => x.questionId === "r6")?.difficulty, null);
     assert.equal(r.rows.find((x) => x.questionId === "r4")?.difficulty, "M");
+  });
+});
+
+describe("the skills to practice next", () => {
+  // Built the way the results are, from the fixture's own rows. It misses r3
+  // (Text Structure) and q2 (Nonlinear), and leaves out r5 and r6 (Transitions).
+  const skills = (overrides: Partial<BuildReviewInput> = {}, limit?: number) =>
+    skillsToPractice(buildReview(fixture(overrides)).modules, limit);
+  // The same exam, with every question's skill named here.
+  const withSkills = (named: Record<string, string | null>) =>
+    fixture().keys.map((k) => ({ ...k, skill: named[k.id] ?? null }));
+
+  test("the skill that cost the most questions comes first, and a skipped question was missed", () => {
+    assert.deepEqual(skills(), [
+      { section: "rw", skill: "Transitions", missed: 2, total: 2 },
+      { section: "math", skill: "Nonlinear", missed: 1, total: 1 },
+      { section: "rw", skill: "Text Structure", missed: 1, total: 1 },
+    ]);
+  });
+
+  test("it goes by how many were missed, not by the share", () => {
+    // Boundaries: 2 missed of 4. Inferences: 1 missed of 1, which is 100%.
+    const keys = withSkills({ r1: "Boundaries", r2: "Boundaries", r3: "Boundaries", r5: "Boundaries", r6: "Inferences" });
+    assert.deepEqual(
+      skills({ keys }).map((s) => [s.skill, s.missed, s.total]),
+      [
+        ["Boundaries", 2, 4],
+        ["Inferences", 1, 1],
+      ],
+    );
+  });
+
+  test("equal misses: the skill asked fewer times first, then the alphabet", () => {
+    // Zeta 1 of 1; Alpha 1 of 2 (r1 was right); Beta 1 of 2 (r2 was right).
+    const keys = withSkills({ r3: "Zeta", r1: "Beta", r5: "Beta", r2: "Alpha", r6: "Alpha" });
+    assert.deepEqual(
+      skills({ keys }).map((s) => [s.skill, s.missed, s.total]),
+      [
+        ["Zeta", 1, 1],
+        ["Alpha", 1, 2],
+        ["Beta", 1, 2],
+      ],
+    );
+  });
+
+  test("a module ended by focus mode is left out", () => {
+    const sessionModules = fixture().sessionModules.map((m) =>
+      m.mock_module_id === "rw2h" ? { ...m, raw_score: 0, ended_by: "violation" as const } : m,
+    );
+    assert.deepEqual(skills({ sessionModules }).map((s) => s.skill), ["Nonlinear", "Text Structure"]);
+  });
+
+  test("a question whose answer is withheld is left out of both numbers", () => {
+    // r5 is on an exam the student is sitting now: only r6 is left of the two.
+    const found = skills({ liveQuestionIds: new Set(["r5"]) }).find((s) => s.skill === "Transitions");
+    assert.deepEqual(found, { section: "rw", skill: "Transitions", missed: 1, total: 1 });
+    assert.ok(!skills({ liveQuestionIds: new Set(["r5", "r6"]) }).some((s) => s.skill === "Transitions"));
+  });
+
+  test("three at the most, unless the caller asks for fewer", () => {
+    // Four skills missed once each.
+    const keys = withSkills({ r3: "A", r5: "B", r6: "C", q2: "D" });
+    assert.deepEqual(skills({ keys }).map((s) => s.skill), ["A", "B", "C"]);
+    assert.deepEqual(skills({ keys }, 1).map((s) => s.skill), ["A"]);
+  });
+
+  test("one name in both sections is two skills, and a question with no skill is none", () => {
+    const keys = withSkills({ r3: "Inferences", q2: "Inferences" });
+    assert.deepEqual(
+      skills({ keys })
+        .map((s) => [s.section, s.missed])
+        .sort(),
+      [
+        ["math", 1],
+        ["rw", 1],
+      ],
+    );
+  });
+
+  test("an attempt with nothing missed gives an empty list", () => {
+    const answers = fixture().keys.map((k) => ({
+      question_id: k.id,
+      choice: k.correct_answer.split(" or ")[0],
+      marked_for_review: false,
+    }));
+    assert.equal(buildReview(fixture({ answers })).counts.incorrect, 0);
+    assert.deepEqual(skills({ answers }), []);
+    assert.deepEqual(skillsToPractice([]), []);
   });
 });
 

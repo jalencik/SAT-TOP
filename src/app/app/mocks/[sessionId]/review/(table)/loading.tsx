@@ -23,8 +23,8 @@
 // is starting"; a grey outline of the page they asked for says "your page is
 // coming", and when it arrives nothing jumps: every block here has the
 // position and size of the thing it stands for in page.tsx beside it (the back
-// link, the title, the three stat cards, the Questions heading and filter
-// row, and a module table).
+// link, the title, the strip of numbers, the skills, the Questions heading and
+// filter row, and a module table).
 //
 // No numbers, no letters, no fake rows of answers - CLAUDE.md forbids
 // hardcoding student statistics, and a placeholder "0 / 49" is one. Static,
@@ -39,40 +39,37 @@ const ROWS = 8;
 
 export default function MockReviewLoading() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10" aria-busy="true">
+    <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:py-10" aria-busy="true">
       <p role="status" className="sr-only">
         Loading score details
       </p>
 
       {/* "← Back to results": a 44px row, a short line of text in it. */}
       <div className="flex min-h-11 items-center" aria-hidden="true">
-        <span className="h-3 w-32 rounded-[2px] bg-surface" />
+        <span className="h-3 w-32 rounded-chip bg-surface" />
       </div>
 
       <div aria-hidden="true">
-        {/* The mock's title, small caps, then "Score details". */}
-        <span className="mt-2 block h-3 w-40 rounded-[2px] bg-surface" />
-        <span className="mt-2 block h-7 w-48 rounded-[2px] bg-surface sm:h-8" />
-        <span className="mt-2 block h-4 w-36 rounded-[2px] bg-surface" />
+        {/* "Score details", then the mock's name and its date. */}
+        <span className="mt-2 block h-7 w-48 rounded-chip bg-surface sm:h-8" />
+        <span className="mt-2 block h-4 w-56 rounded-chip bg-surface" />
 
-        {/* The three stat cards, laid out on the same grid. */}
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="col-span-2 h-[6.5rem] rounded-[2px] border border-divider bg-surface sm:col-span-1" />
-          <div className="h-[6.5rem] rounded-[2px] border border-divider bg-surface" />
-          <div className="h-[6.5rem] rounded-[2px] border border-divider bg-surface" />
-        </div>
+        {/* The strip with the three numbers, and the three skills. */}
+        <div className="mt-6 h-20 rounded-card bg-surface" />
+        <span className="mt-8 block h-6 w-52 rounded-chip bg-surface" />
+        <div className="mt-10 h-[12.75rem] rounded-card bg-surface" />
 
         {/* "Questions" and the All / Incorrect / Omitted row. */}
-        <span className="mt-8 block h-6 w-28 rounded-[2px] bg-surface" />
+        <span className="mt-8 block h-6 w-28 rounded-chip bg-surface" />
         <div className="mt-3 flex gap-2">
-          <span className="h-11 w-16 rounded-[2px] border border-divider" />
-          <span className="h-11 w-24 rounded-[2px] border border-divider" />
-          <span className="h-11 w-24 rounded-[2px] border border-divider" />
+          <span className="h-11 w-16 rounded-control border border-divider" />
+          <span className="h-11 w-24 rounded-control border border-divider" />
+          <span className="h-11 w-24 rounded-control border border-divider" />
         </div>
 
         {/* One module's table: its header line, then rows as tall as the real
             ones (a 44px Review button plus the cell's padding). */}
-        <span className="mt-6 block h-4 w-56 rounded-[2px] bg-surface" />
+        <span className="mt-6 block h-4 w-56 rounded-chip bg-surface" />
         <div className="mt-2 border border-divider">
           <div className="h-8 border-b border-divider bg-surface" />
           {Array.from({ length: ROWS }, (_, i) => (
@@ -80,10 +77,10 @@ export default function MockReviewLoading() {
               key={i}
               className="flex h-[3.25rem] items-center gap-3 border-b border-divider px-2 last:border-b-0 sm:px-3"
             >
-              <span className="h-3 w-6 rounded-[2px] bg-surface" />
-              <span className="h-3 flex-1 rounded-[2px] bg-surface" />
-              <span className="h-3 flex-1 rounded-[2px] bg-surface" />
-              <span className="h-11 w-[4.5rem] shrink-0 rounded-[2px] border border-divider sm:w-24" />
+              <span className="h-3 w-6 rounded-chip bg-surface" />
+              <span className="h-3 flex-1 rounded-chip bg-surface" />
+              <span className="h-3 flex-1 rounded-chip bg-surface" />
+              <span className="h-3 w-14 shrink-0 rounded-chip bg-surface" />
             </div>
           ))}
         </div>

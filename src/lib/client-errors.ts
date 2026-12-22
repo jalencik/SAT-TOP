@@ -11,8 +11,11 @@ import { runAdminAction, type AdminResult } from "@/lib/admin-result";
 // async functions, and every one of those is a public HTTP endpoint. See the
 // long comment at the top of src/instrumentation.ts.
 import {
+  ERRORS_ON_PAGE,
   MAX_PER_WINDOW_PER_USER,
   alreadyRecorded,
+  browserWasNotTold,
+  digestsWithoutWords,
   errorWindowStart,
   withinErrorBudget,
 } from "@/instrumentation";
@@ -70,13 +73,6 @@ const MAX_ANONYMOUS_MESSAGE = 500;
 // produces a handful of DISTINCT errors, not hundreds, so a cap on rows per
 // minute costs a genuine incident nothing.
 
-// React refuses to send a server-render error's real text to the browser in a
-// production build - every one arrives as this exact sentence. Recording it
-// verbatim would fill the Errors page with identical rows that say nothing.
-// src/instrumentation.ts captures the real message server-side and writes it
-// to server_message, matched on the digest both sides see.
-const REACT_PRODUCTION_PLACEHOLDER = "An error occurred in the Server Components render";
-
 // Route ids must not reach the table.
 //
 // The boundaries send window.location.pathname, so /app/mocks/<uuid> arrived
@@ -110,10 +106,10 @@ export async function reportClientError(input: {
     const raw = String(input.message ?? "").slice(0, MAX_MESSAGE);
     if (!path || !raw) return;
     // Say plainly that the browser was not told, rather than storing React's
-    // 252-character apology as though it were the failure. The real text
+    // apology, or its number, as though it were the failure. The real text
     // arrives separately in server_message via src/instrumentation.ts, and the
-    // Errors page shows that in preference to this.
-    const message = raw.startsWith(REACT_PRODUCTION_PLACEHOLDER)
+    // Errors page finds it by the digest both sides see.
+    const message = browserWasNotTold(raw)
       ? "Server render failed (real message captured server-side)"
       : raw;
 
@@ -196,7 +192,6 @@ export async function reportClientError(input: {
 /** Newest first, for the admin panel. Unresolved only unless asked otherwise. */
 export async function listClientErrors(options?: {
   includeResolved?: boolean;
-  limit?: number;
 }): Promise<ClientErrorRow[]> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
@@ -204,11 +199,11 @@ export async function listClientErrors(options?: {
     .from("client_errors")
     .select("id, user_id, path, message, server_message, digest, boundary, user_agent, resolved_at, created_at")
     .order("created_at", { ascending: false })
-    .limit(Math.min(Math.max(Number(options?.limit) || 100, 1), 200));
+    .limit(ERRORS_ON_PAGE);
   if (!options?.includeResolved) query = query.is("resolved_at", null);
   const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []).map((r) => ({
+  const rows: ClientErrorRow[] = (data ?? []).map((r) => ({
     id: r.id as string,
     userId: (r.user_id as string | null) ?? null,
     path: r.path as string,
@@ -220,6 +215,22 @@ export async function listClientErrors(options?: {
     createdAt: r.created_at as string,
     serverMessage: (r.server_message as string | null) ?? null,
   }));
+
+  // The server's real words can be on a record that is not in this list: already
+  // marked resolved, or older. Only then is there a second read, and if it fails
+  // the page says less instead of nothing.
+  const missing = digestsWithoutWords(rows);
+  if (missing.length === 0) return rows;
+  const { data: found, error: lookupError } = await supabase
+    .from("client_errors")
+    .select("digest, server_message")
+    .in("digest", missing)
+    .not("server_message", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(ERRORS_ON_PAGE);
+  if (lookupError) console.error("[client-errors] server message lookup failed:", lookupError.message);
+  const words = new Map((found ?? []).map((r) => [r.digest as string, r.server_message as string]));
+  return rows.map((r) => ({ ...r, serverMessage: r.serverMessage ?? words.get(r.digest ?? "") ?? null }));
 }
 
 /** How many unresolved errors there are, for the admin dashboard card. */
@@ -235,7 +246,11 @@ export async function countUnresolvedClientErrors(): Promise<number> {
 }
 
 /**
- * Mark one as dealt with, so the list stays a to-do rather than a history.
+ * Mark a cause as dealt with, so the list stays a to-do rather than a history.
+ *
+ * `ids` is every open record of one entry on the page, joined with commas: the
+ * button (ResolveErrorButton) carries one string, and one entry is one press. A
+ * record that came in after the page was opened is not among them and stays open.
  *
  * Returns its outcome rather than throwing it. This is the screen the owner
  * opens BECAUSE something is already broken, so it is the last place that can
@@ -243,16 +258,17 @@ export async function countUnresolvedClientErrors(): Promise<number> {
  * a throw out of a server action becomes in production. See
  * src/lib/admin-result.ts; the wrapper/Impl split is courses-admin.ts's shape.
  */
-export async function resolveClientError(id: string): Promise<AdminResult> {
-  return runAdminAction(() => resolveClientErrorImpl(id));
+export async function resolveClientError(ids: string): Promise<AdminResult> {
+  return runAdminAction(() => resolveClientErrorImpl(ids));
 }
 
-async function resolveClientErrorImpl(id: string): Promise<void> {
+async function resolveClientErrorImpl(ids: string): Promise<void> {
   await requireStaffAdmin();
   const supabase = createServerSupabaseClient();
+  // One statement, so an entry is resolved whole or not at all.
   const { error } = await supabase
     .from("client_errors")
     .update({ resolved_at: new Date().toISOString() })
-    .eq("id", id);
+    .in("id", ids.split(","));
   if (error) throw error;
 }

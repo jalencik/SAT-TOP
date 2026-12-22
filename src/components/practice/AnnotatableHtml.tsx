@@ -832,7 +832,7 @@ export function AnnotatableHtml({
           // A named group is the truth: six ordinary buttons, six tab stops.
           role="group"
           aria-label="Highlight this text"
-          className="animate-rise absolute z-30 flex items-center gap-1 rounded-[2px] border border-divider bg-surface p-1 shadow-lg"
+          className="animate-rise absolute z-30 flex items-center gap-1 rounded-card border border-divider bg-surface p-1 shadow-lg"
           style={{ top: popover.top, left: popover.left }}
         >
           {COLOURS.map((colour) => (
@@ -841,10 +841,10 @@ export function AnnotatableHtml({
               onClick={() => applyColour(colour)}
               aria-label={`Highlight in ${colour}`}
               aria-pressed={current?.colour === colour}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px]"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-control"
             >
               <span
-                className={`swatch-${colour} block h-6 w-6 rounded-[2px] border ${
+                className={`swatch-${colour} block h-6 w-6 rounded-chip border ${
                   current?.colour === colour ? "border-text" : "border-divider"
                 }`}
               />
@@ -864,7 +864,7 @@ export function AnnotatableHtml({
               aria-label="Underline style"
               aria-expanded={underlineMenu}
               aria-controls={underlineOptionsId}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text"
             >
               <UnderlineGlyph style={current?.underline === "none" ? "solid" : (current?.underline ?? "solid")} />
             </button>
@@ -890,7 +890,7 @@ export function AnnotatableHtml({
               hidden={!underlineMenu}
               role="group"
               aria-label="Underline style"
-              className="absolute top-full right-0 z-40 mt-1 w-40 rounded-[2px] border border-divider bg-surface py-1 shadow-lg"
+              className="absolute top-full right-0 z-40 mt-1 w-40 rounded-card border border-divider bg-surface py-1 shadow-lg"
             >
               {UNDERLINES.map((style) => (
                 <button
@@ -915,7 +915,7 @@ export function AnnotatableHtml({
           <button
             onClick={applyDelete}
             aria-label={current ? "Delete this highlight" : "Clear the selection"}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-2 hover:text-red"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:text-red"
           >
             <TrashGlyph />
           </button>
@@ -934,7 +934,7 @@ export function AnnotatableHtml({
           <button
             onClick={applyNote}
             aria-label={current ? "Write a note on this highlight" : "Highlight this and write a note"}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] bg-marker-yellow text-on-marker"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control bg-marker-yellow text-on-marker"
           >
             <NotePlusGlyph />
           </button>

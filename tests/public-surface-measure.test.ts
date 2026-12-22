@@ -122,8 +122,22 @@ describe("long measures are capped on the text, never on a bordered box", () => 
   });
 });
 
-describe("the mocks checklist opens where its four siblings open", () => {
-  test("mt-10, the same as Features, Courses, Teachers and ScoreExplorer", () => {
-    assert.match(stripComments(read("src/components/landing/Mocks.tsx")), /"mt-10 space-y-3"/);
+describe("the sections of the landing page share one measure", () => {
+  // Each of them used to carry its own padding, its own width and its own title
+  // size, and the checklist in Mocks opened 8px lower than its four siblings.
+  // The measure now lives in Section.tsx, so there is one place to change it.
+  for (const name of ["Features", "Results", "Mocks", "Teachers", "Courses"]) {
+    test(`${name} is built with Section and SectionTitle`, () => {
+      const src = stripComments(read(`src/components/landing/${name}.tsx`));
+      assert.match(src, new RegExp(`<Section id="${name.toLowerCase()}"`));
+      assert.equal((src.match(/<SectionTitle>/g) ?? []).length, 1);
+      assert.doesNotMatch(src, /<section\b|<h2\b/, "a second measure of its own");
+    });
+  }
+
+  test("nothing on the page is set in small capitals", () => {
+    for (const name of ["Hero", "Features", "Results", "ScoreExplorer", "Mocks", "Teachers", "Courses", "FinalCta", "Footer"]) {
+      assert.doesNotMatch(stripComments(read(`src/components/landing/${name}.tsx`)), /\buppercase\b/, name);
+    }
   });
 });

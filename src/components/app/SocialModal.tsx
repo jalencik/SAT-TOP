@@ -32,7 +32,7 @@ export function SocialModal({ open, onClose }: { open: boolean; onClose: () => v
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="animate-scale-in w-full max-w-sm rounded-[2px] border border-divider bg-surface p-6"
+        className="animate-scale-in w-full max-w-sm rounded-card border border-divider bg-surface p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="social-modal-title" className="font-heading text-lg text-text">
@@ -56,7 +56,7 @@ export function SocialModal({ open, onClose }: { open: boolean; onClose: () => v
                   href={s.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-14 items-center gap-3 rounded-[2px] border border-divider px-4 transition-colors hover:border-blue"
+                  className="flex min-h-14 items-center gap-3 rounded-control border border-divider px-4 transition-colors hover:border-blue"
                 >
                   <Icon className="shrink-0 text-text-2" />
                   <span>

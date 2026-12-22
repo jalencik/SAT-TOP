@@ -16,6 +16,8 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, changeFrequency: "weekly", priority: 1 },
+    // The page for parents, in Uzbek.
+    { url: `${SITE_URL}/uz`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITE_URL}/courses`, changeFrequency: "weekly", priority: 0.8 },
     // Dates change a few times a year and the countdowns on it change daily,
     // so it earns a higher priority than the legal pages and a shorter

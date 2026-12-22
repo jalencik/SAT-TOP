@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CoursesIcon } from "@/components/app/icons";
 
 // THE TAB THAT WAS A ROUND TRIP.
 //
@@ -123,8 +124,8 @@ export function CourseCatalog({
   return (
     <>
       {/* overflow-x-auto is insurance, not a layout: measured with the three
-          labels and their counts the strip is ~277px, inside the 343px a
-          375px phone leaves after the page's own px-4. A fourth subject would
+          labels and their counts the strip is ~277px, inside the 335px a
+          375px phone leaves after the page's own px-5. A fourth subject would
           scroll rather than clip. */}
       <div
         role="tablist"
@@ -169,22 +170,28 @@ export function CourseCatalog({
         })}
       </div>
 
-      {/* No tabIndex of its own: the panel's contents are links, so a keyboard
-          user reaches them directly and an empty panel is one short sentence
-          the tab itself already announced the count of. */}
+      {/* No tabIndex of its own: everything in the panel, empty or not, is
+          reached through a link in it. */}
       <div id="course-panel" role="tabpanel" aria-labelledby={`course-tab-${tab}`}>
         {shown.length > 0 ? (
           // Each card IS the <li> - CourseCard renders one, and page.tsx gives
           // it its key when it builds the element. Wrapping them in a second
           // <li> here would nest one list item inside another.
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          //
+          // The third column waits for a third course, so that two of them fill
+          // the row. Counted over all of them, not over the tab, or the cards
+          // would change size under the finger that switches it.
+          <ul className={`mt-6 grid gap-4 sm:grid-cols-2 ${items.length > 2 ? "lg:grid-cols-3" : ""}`}>
             {shown.map((item) => item.card)}
           </ul>
         ) : (
-          <div className="mt-6 rounded-[2px] border border-divider bg-surface p-8 text-center">
-            <p className="text-sm text-text-2">
-              No {tab === "all" ? "" : tab === "math" ? "Math " : "English "}courses yet. Check
-              back soon, or message us on{" "}
+          // Only ever the whole catalogue: a subject with nothing in it has no
+          // tab to stand on.
+          <div className="mt-8 flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-10 text-center">
+            <CoursesIcon width={28} height={28} className="text-text-2" />
+            <h2 className="font-heading text-lg font-semibold text-text">No courses yet</h2>
+            <p className="max-w-md text-text-2">
+              Check back soon, or message us on{" "}
               <a
                 href="https://t.me/SAT_Top"
                 target="_blank"

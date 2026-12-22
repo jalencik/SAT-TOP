@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { setTargetScore } from "@/lib/profile";
-import { TargetIcon } from "@/components/app/icons";
 
 // Split out of ExamCountdown into its own standalone card per the owner's
 // report - "I wanted target to stand as out another section in our
@@ -11,7 +10,7 @@ import { TargetIcon } from "@/components/app/icons";
 // the same read/save logic, just given its own box so it reads as its own
 // goal rather than a footnote under the countdown. Matches the visual
 // language of the other standalone dashboard cards (StreakCard,
-// ExamCountdown, the Accuracy tile): rounded-[2px] border, bg-surface,
+// ExamCountdown, the Accuracy tile): rounded-card border, bg-surface,
 // p-5, a big font-heading number for the "set" state.
 export function TargetScoreCard({ targetScore }: { targetScore: number | null }) {
   const [editing, setEditing] = useState(targetScore === null);
@@ -82,14 +81,10 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
   }
 
   return (
-    <div className="rounded-[2px] border border-divider bg-surface p-5">
-      <div className="flex items-center gap-2">
-        <TargetIcon className="text-blue" />
-        <p className="text-sm font-medium text-text-2">Target score</p>
-      </div>
-
+    <div className="flex h-full flex-col rounded-card bg-surface p-5">
       {editing ? (
-        <form onSubmit={handleSave} noValidate className="mt-4 flex flex-wrap items-center gap-2">
+        <form onSubmit={handleSave} noValidate className="flex flex-wrap items-center gap-2">
+          <p className="w-full pb-1 text-sm font-medium text-text-2">Target score</p>
           <label htmlFor="target-score" className="sr-only">
             Target score
           </label>
@@ -110,12 +105,12 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
             aria-invalid={error !== null}
             aria-describedby="target-score-help"
             placeholder="1500"
-            className="min-h-11 w-24 rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text"
+            className="min-h-11 w-28 rounded-control border border-input-border bg-canvas px-3 text-base text-text"
           />
           <button
             type="submit"
             disabled={saving}
-            className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+            className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
           >
             {saving ? "Saving…" : "Save"}
           </button>
@@ -127,7 +122,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
                 setError(null);
                 setEditing(false);
               }}
-              className="flex min-h-11 items-center rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:text-text"
+              className="flex min-h-11 items-center rounded-control px-3 text-sm text-text-2 transition-colors hover:text-text"
             >
               Cancel
             </button>
@@ -146,8 +141,11 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
         </form>
       ) : (
         <>
-          <div className="mt-4 flex items-end justify-between">
-            <p className="font-heading text-3xl text-text">{shownScore}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-text-2">Target score</p>
+              <p className="mt-1 font-heading text-2xl font-semibold tabular-nums text-text">{shownScore}</p>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -156,7 +154,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
                 setJustSaved(false);
                 setEditing(true);
               }}
-              className="flex min-h-11 items-center rounded-[2px] border border-divider px-3 text-sm text-text-2 transition-colors hover:text-text"
+              className="flex min-h-11 shrink-0 items-center rounded-control border border-input-border px-3.5 text-sm text-text-2 transition-colors hover:border-input-border hover:text-text"
             >
               Change
             </button>

@@ -2,14 +2,14 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync as readFileRaw } from "node:fs";
 import path from "node:path";
-import { parseRationale, needsWholeRationale, htmlToPlainText } from "@/lib/rationale-parse";
+import { parseRationale, needsWholeRationale, htmlToPlainText, startsMidSentence } from "@/lib/rationale-parse";
 
 // THE ONE FILE EVERY EXPLANATION IN THE PRODUCT PASSES THROUGH.
 //
 // src/lib/rationale-parse.ts cuts the official rationale of all 3,287 bank
-// questions and all the past-paper questions into the pieces two screens draw:
-// ExplanationPanel.tsx (practice) and PaperSectionView.tsx (past papers). Until
-// this file existed it had ZERO tests, which is why three separate defects had
+// questions and all the past-paper questions into the pieces two files draw:
+// OfficialExplanation.tsx (practice and the review of a mock exam) and
+// PaperSectionView.tsx (past papers). Until this file existed it had ZERO tests, which is why three separate defects had
 // been sitting in it - a marker spelling it could not see, a letter mismatch it
 // threw away, and a fallback that printed the whole rationale twice.
 //
@@ -50,6 +50,9 @@ const stripComments = (src: string): string =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 const ROOT = path.resolve(__dirname, "..");
+
+// What draws the explanation, with its comments gone.
+const official = (): string => stripComments(read("src/components/practice/OfficialExplanation.tsx"));
 
 const STEM = "<p>Which point is a solution to the given inequality in the xy-plane?</p>";
 
@@ -211,14 +214,38 @@ describe("a parse failure degrades to the whole rationale, never to nothing", ()
     assert.equal(needsWholeRationale(p), true);
   });
 
-  test("the practice panel really does render the whole rationale on that path", () => {
-    const src = stripComments(read("src/components/practice/ExplanationPanel.tsx"));
+  test("the explanation really does print the whole rationale on that path", () => {
+    const src = official();
     assert.match(
       src,
-      /needsWholeRationale/,
-      "the panel must ask the parser whether the official text still needs printing"
+      /const showWholeRationale = question\.rationaleHtml !== "" && needsWholeRationale\(parsed\);/,
+      "it must ask the parser whether the official text still needs printing"
     );
-    assert.match(src, /__html:\s*question\.rationaleHtml\s*\}/);
+    const at = src.indexOf("{showWholeRationale && (");
+    assert.ok(at > -1, "the whole text is not drawn on that answer alone");
+    const block = src.slice(at, src.indexOf("</section>", at));
+    assert.match(block, /__html:\s*question\.rationaleHtml\s*\}/);
+  });
+
+  test("a past paper prints it whole whenever the parser cannot split it", () => {
+    const src = stripComments(read("src/components/practice/PaperSectionView.tsx"));
+    const at = src.indexOf("{parsed.parsed ? (");
+    assert.ok(at > -1, "the two ways to draw it have moved");
+    assert.match(
+      src.slice(at),
+      /\) : \(\s*<div\s+className="[^"]*"\s+dangerouslySetInnerHTML=\{\{ __html: question\.rationaleHtml \}\}\s*\/>\s*\)\}/
+    );
+  });
+
+  test("practice and the mock review both draw the explanation in that one file", () => {
+    for (const file of [
+      "src/components/practice/ExplanationPanel.tsx",
+      "src/app/app/mocks/[sessionId]/review/[n]/page.tsx",
+    ]) {
+      const src = stripComments(read(file));
+      assert.equal((src.match(/<OfficialExplanation\b/g) ?? []).length, 1, file);
+      assert.doesNotMatch(src, /__html:[^}]*rationaleHtml|parseRationale\(/, `${file} draws the rationale by itself`);
+    }
   });
 });
 
@@ -344,13 +371,18 @@ describe("finding 10 - a rationale whose letters contradict the answer key", () 
   });
 
   test("the panel warns about the letters and still prints the official text", () => {
-    const src = stripComments(read("src/components/practice/ExplanationPanel.tsx"));
-    assert.match(src, /parsed\.letterMismatch/, "the panel ignores the mismatch the parser reports");
-    assert.match(
-      src,
-      /__html:\s*question\.rationaleHtml\s*\}/,
-      "the official rationale must still be shown - CLAUDE.md forbids hiding it"
-    );
+    const src = official();
+    const at = src.indexOf("{showWholeRationale && (");
+    const block = src.slice(at, src.indexOf("</section>", at));
+    const warning = block.indexOf("{parsed.letterMismatch && (");
+    assert.ok(at > -1 && warning > -1, "the mismatch the parser reports is ignored");
+    // It says which half to believe: the key.
+    const text = block.slice(warning, block.indexOf(")}", warning)).replace(/\s+/g, " ");
+    assert.match(text, /its letters do not match this question/);
+    assert.match(text, /The correct answer here is \{question\.correctAnswer\}/);
+    // Before the text it is about, and never instead of it.
+    const shown = block.search(/__html:\s*question\.rationaleHtml\s*\}/);
+    assert.ok(shown > warning, "the official rationale must still be shown - CLAUDE.md forbids hiding it");
   });
 });
 
@@ -381,11 +413,99 @@ describe("finding 11 - an &nbsp; inside a marker must not swallow a choice's rea
   });
 
   test('the panel\'s "no separate reason" line is only reachable when there really is none', () => {
-    const src = stripComments(read("src/components/practice/ExplanationPanel.tsx"));
-    // The copy itself stays; what this pins is that it is still gated on a null
-    // reason, so it can never again be printed over a reason that exists.
-    assert.match(src, /active\.reasonHtml \? \(/);
-    assert.match(src, /The official explanation does not give a separate reason for this choice/);
+    const src = official();
+    // On a wrong choice, and only in the branch where its reason is null, so it
+    // can never again be printed over a reason that exists.
+    assert.match(
+      src,
+      /\{!active\.isCorrect &&\s*\(active\.reasonHtml \? \(\s*<div[^>]*dangerouslySetInnerHTML=\{\{ __html: active\.reasonHtml \}\}\s*\/>\s*\) : \(\s*<p[^>]*>\s*The official explanation does not give a separate reason for this choice/
+    );
+    assert.equal((src.match(/does not give a separate reason/g) ?? []).length, 1);
+  });
+});
+
+describe("a step keeps the words the official explanation starts it with", () => {
+  // The words after "Choice C is correct" are the end of a sentence, so the
+  // "because" there is trimmed. Every sentence after that one is whole. They
+  // were trimmed too: "Since 2x = 6, x = 3." was shown as "2x = 6, x = 3." and
+  // "As used in this context, ..." as "used in this context, ...", on 540 of the
+  // bank's 2,429 multiple-choice questions with steps.
+  const plain = (html: string) => html.replace(/<[^>]+>/g, "");
+
+  test("only the sentence cut off by the marker loses its joining word", () => {
+    const p = parse(
+      "<p>Choice A is correct because the two sides are equal. Since the total is 6, each side is 3. " +
+        "As used here, side means length. And that is the value asked for.</p>" +
+        "<p>Choice B is incorrect and may result from a sign error.</p>"
+    );
+    assert.deepEqual(
+      p.steps.map((step) => plain(step.bodyHtml)),
+      [
+        "the two sides are equal.",
+        "Since the total is 6, each side is 3.",
+        "As used here, side means length.",
+        "And that is the value asked for.",
+      ]
+    );
+  });
+
+  test("a reason that starts mid-sentence is drawn with a capital, and a variable is not", () => {
+    for (const reason of ["may result from a sign error.", "<p>the text says so.</p>", "a comma joins them."]) {
+      assert.equal(startsMidSentence(reason), true, reason);
+    }
+    for (const reason of ["<em>x</em> is not 5.", "x was never doubled.", "<math><mi>x</mi></math> is 5.", "The text."]) {
+      assert.equal(startsMidSentence(reason), false, reason);
+    }
+    // Every slice on every screen is drawn through it, each with its own text.
+    const src = official();
+    assert.match(src, /export const capital = \(html: string\) => \(startsMidSentence\(html\) \? "first-letter:uppercase" : ""\);/);
+    const paper = stripComments(read("src/components/practice/PaperSectionView.tsx"));
+    for (const [file, slices] of [[src, 3], [paper, 2]] as const) {
+      const drawn = file.match(/__html: (?:step|active|choice)\.\w+Html|__html: shortWorkingHtml/g) ?? [];
+      const asked = file.match(/\$\{capital\(([\w.]+)\)\}`\}\s*dangerouslySetInnerHTML=\{\{ __html: \1 \}\}/g) ?? [];
+      assert.equal(drawn.length, slices);
+      assert.equal(asked.length, slices, "a reason is drawn without asking how it starts");
+    }
+  });
+
+  test("a full stop inside a name does not start a new step", () => {
+    // Real ones: half of "Arturo A. Schomburg" was shown as a step of its own.
+    const p = parse(
+      "<p>Choice A is the best answer because it completes the discussion of Arturo A. Schomburg&rsquo;s collection. " +
+        "The text says that Mr. Ely and F. Scott Fitzgerald saw it. A.D. Carson did not.</p>" +
+        "<p>Choice B is incorrect because it says the opposite.</p>"
+    );
+    assert.deepEqual(
+      p.steps.map((step) => plain(step.bodyHtml)),
+      [
+        "it completes the discussion of Arturo A. Schomburg&rsquo;s collection.",
+        "The text says that Mr. Ely and F. Scott Fitzgerald saw it.",
+        "A.D. Carson did not.",
+      ]
+    );
+  });
+
+  test("but a letter that names a square or a set does end its sentence", () => {
+    const p = parse(
+      "<p>Choice A is correct. The side of square A is twice the side of square B. Therefore, its area is 4 times " +
+        "the area of square B. Multiplying gives the total for data set A. It&rsquo;s 12.</p>" +
+        "<p>Choice B is incorrect and may result from a sign error.</p>"
+    );
+    assert.equal(p.steps.length, 4);
+    assert.match(p.steps[1].bodyHtml, /^Therefore, its area is 4 times the area of square B\.$/);
+  });
+
+  test("a typed-answer question has no marker, so nothing in it is trimmed", () => {
+    const p = parseRationale({
+      rationaleHtml: "<p>Since the total is 6, each side is 3. But the question asks for both. The answer is 6.</p>",
+      correctAnswer: "6",
+      choiceLabels: [],
+      stemHtml: STEM,
+    });
+    assert.deepEqual(
+      p.steps.map((step) => plain(step.bodyHtml)),
+      ["Since the total is 6, each side is 3.", "But the question asks for both.", "The answer is 6."]
+    );
   });
 });
 
@@ -431,19 +551,19 @@ describe("finding 19 - the whole rationale is never printed a second time", () =
     assert.equal(needsWholeRationale(p), true);
   });
 
-  test("the panel no longer keys that block on steps alone", () => {
-    const src = stripComments(read("src/components/practice/ExplanationPanel.tsx"));
-    assert.doesNotMatch(
+  test("that one sentence is drawn on its own, once", () => {
+    const src = official();
+    assert.match(
       src,
-      /parsed\.steps\.length > 0 \?/,
-      "the Official explanation block is back on the steps-only ternary that duplicated 449 rationales"
+      /const shortWorkingHtml =\s*parsed\.parsed && parsed\.steps\.length === 0\s*\? parsed\.choices\.find\(\(c\) => c\.isCorrect\)\?\.reasonHtml \?\? null\s*: null;/,
+      "the working of 449 questions is lost, or drawn beside its own steps"
     );
+    assert.equal((src.match(/__html: shortWorkingHtml/g) ?? []).length, 1);
   });
 
-  test("the panel renders the rationale in exactly one place", () => {
-    const src = stripComments(read("src/components/practice/ExplanationPanel.tsx"));
-    const hits = src.match(/__html:\s*question\.rationaleHtml\s*\}/g) ?? [];
-    assert.equal(hits.length, 1, "the whole rationale is rendered from more than one branch");
+  test("the whole rationale is drawn in exactly one place", () => {
+    const hits = official().match(/__html:\s*question\.rationaleHtml\s*\}/g) ?? [];
+    assert.equal(hits.length, 1, "the whole rationale is drawn from more than one branch");
   });
 });
 

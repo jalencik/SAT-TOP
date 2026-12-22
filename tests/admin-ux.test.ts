@@ -304,9 +304,9 @@ describe("the confirmation fits on a phone, including its cancel button", () => 
 // at 1000 rows and reports no error at all, so the 1001st report onwards
 // simply would not exist as far as the screen is concerned. Ordered
 // created_at DESC the rows dropped are the OLDEST, which is the direction that
-// hides an unresolved report rather than a new one - and the admin dashboard
-// counts these rows too, so the count would agree with the truncated list and
-// nothing on either screen would look wrong.
+// hides an unresolved report rather than a new one. The number on the admin
+// home is counted in Postgres, so it would still be right, and the list would be
+// short of it without saying why.
 //
 // The same select also fans out to profiles to put a name against each report,
 // and that read was unbounded in the same way.

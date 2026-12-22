@@ -36,14 +36,14 @@ export default function AdminLoading() {
         Loading admin
       </p>
       <div aria-hidden="true">
-        <span className="block h-8 w-40 rounded-[2px] bg-surface" />
-        <span className="mt-2 block h-4 w-72 max-w-full rounded-[2px] bg-surface" />
+        <span className="block h-8 w-40 rounded-chip bg-surface" />
+        <span className="mt-2 block h-4 w-72 max-w-full rounded-chip bg-surface" />
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {Array.from({ length: CARDS }, (_, i) => (
-            <div key={i} className="rounded-[2px] border border-divider bg-surface p-5">
-              <span className="block h-3 w-24 rounded-[2px] bg-divider" />
-              <span className="mt-3 block h-6 w-16 rounded-[2px] bg-divider" />
-              <span className="mt-2 block h-3 w-32 rounded-[2px] bg-divider" />
+            <div key={i} className="rounded-card border border-divider bg-surface p-5">
+              <span className="block h-3 w-24 rounded-chip bg-divider" />
+              <span className="mt-3 block h-6 w-16 rounded-chip bg-divider" />
+              <span className="mt-2 block h-3 w-32 rounded-chip bg-divider" />
             </div>
           ))}
         </div>

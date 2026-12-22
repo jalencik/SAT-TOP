@@ -703,7 +703,7 @@ export function CommunityChat({
                   <Fragment key={m.id}>
                     {startsDay && (
                       <li className="flex justify-center py-2">
-                        <span className="rounded-[2px] border border-divider bg-surface px-2 py-0.5 text-[11px] text-text-3">
+                        <span className="rounded-chip border border-divider bg-surface px-2 py-0.5 text-note text-text-3">
                           {formatDay(m.createdAt)}
                         </span>
                       </li>
@@ -739,7 +739,7 @@ export function CommunityChat({
                           // - dimming the bubble would take its "Sending…"
                           // (text-3) under AA contrast. Same width either way,
                           // so nothing moves when the real row replaces it.
-                          className={`rounded-[2px] border px-3 py-1.5 ${
+                          className={`rounded-card border px-3 py-1.5 ${
                             m.deleted
                               ? "border-divider bg-surface opacity-60"
                               : m.isMine
@@ -754,10 +754,10 @@ export function CommunityChat({
                               than a channel. break-words because the name comes
                               from a profile and can be one long token. */}
                           {startsGroup && (
-                            <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-tight break-words text-text-3">
+                            <p className="flex flex-wrap items-center gap-x-1.5 text-note leading-tight break-words text-text-3">
                               <span className="font-medium text-text-2">{m.isMine ? "You" : m.authorName}</span>
                               {m.authorRoleLabel && (
-                                <span className="rounded-[2px] border border-blue/40 px-1 text-[10px] text-blue">
+                                <span className="rounded-chip border border-blue/40 px-1 text-note text-blue">
                                   {m.authorRoleLabel}
                                 </span>
                               )}
@@ -778,7 +778,7 @@ export function CommunityChat({
                                 its own only when the text happens to fill the
                                 last one. The DAY is carried once by the
                                 separator above instead of on every row. */}
-                            <span className="ml-2 align-baseline text-[10px] text-text-3">
+                            <span className="ml-2 align-baseline text-note text-text-3">
                               {isOutgoing ? "Sending…" : formatClock(m.createdAt)}
                             </span>
                           </p>
@@ -812,14 +812,14 @@ export function CommunityChat({
                             <button
                               type="button"
                               onClick={() => handleExpand(m.id)}
-                              className="flex min-h-11 items-center justify-end text-[11px] text-text-3 hover:text-text-2"
+                              className="flex min-h-11 items-center justify-end text-note text-text-3 hover:text-text-2"
                             >
                               Read by {readCount}
                             </button>
                             {expandedId === m.id && (
                               <ul className="flex flex-col gap-0.5 pb-2 text-right">
                                 {(receiptDetail[m.id] ?? []).map((r) => (
-                                  <li key={r.userId} className="text-[11px] text-text-3">
+                                  <li key={r.userId} className="text-note text-text-3">
                                     {r.name} · {formatWhen(r.readAt)}
                                   </li>
                                 ))}
@@ -851,7 +851,7 @@ export function CommunityChat({
             type="button"
             onClick={() => scrollToNewest("smooth")}
             aria-label="Jump to the newest message"
-            className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-[2px] border border-divider bg-surface text-text-2 hover:text-text sm:right-4"
+            className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-control border border-divider bg-surface text-text-2 hover:text-text sm:right-4"
           >
             <span aria-hidden="true" className="text-lg leading-none">
               ↓
@@ -1064,7 +1064,7 @@ function Composer({
     // column fills <main> exactly.
     <div className="shrink-0 border-t border-divider px-3 py-2 sm:px-4">
       {isBlocked ? (
-        <p className="rounded-[2px] border border-divider bg-surface p-3 text-sm text-text-2">
+        <p className="rounded-card border border-divider bg-surface p-3 text-sm text-text-2">
           {status.reason ? `${COMMUNITY_BLOCKED_MESSAGE} Reason given: “${status.reason}”` : COMMUNITY_BLOCKED_MESSAGE}
         </p>
       ) : (
@@ -1102,12 +1102,12 @@ function Composer({
               // page when a field under 16px takes focus, iPad included.
               // py-2.5 gives back the 4px the taller line takes, so the empty
               // box is still 46px (tests/fu-ui-phone-fields.test.ts).
-              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[2px] border border-input-border bg-canvas px-3 py-2.5 text-base text-text placeholder:text-text-3"
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-control border border-input-border bg-canvas px-3 py-2.5 text-base text-text placeholder:text-text-3"
             />
             <button
               type="submit"
               disabled={sending || !body.trim()}
-              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
             >
               {sending ? "Sending…" : "Send"}
             </button>
@@ -1116,7 +1116,7 @@ function Composer({
               character limit is a line of chrome earning nothing on a phone;
               the number matters when it is nearly spent. */}
           {remaining <= 100 && (
-            <span className={`self-end text-[11px] ${remaining < 40 ? "text-orange" : "text-text-3"}`}>
+            <span className={`self-end text-note ${remaining < 40 ? "text-orange" : "text-text-3"}`}>
               {remaining} left
             </span>
           )}

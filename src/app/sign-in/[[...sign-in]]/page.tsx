@@ -1,8 +1,7 @@
 import { SignIn, ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { MountainIcon } from "@/components/app/icons";
+import { AuthFrame } from "@/components/landing/AuthFrame";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 
 export const metadata = {
@@ -41,21 +40,7 @@ export default async function SignInPage() {
 
   return (
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/" telemetry={{ disabled: true }}>
-      <div className="flex flex-1 flex-col items-center justify-center gap-7 px-6 py-14">
-        <div className="flex flex-col items-center gap-3">
-          <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="SAT TOP home">
-            <MountainIcon className="h-8 w-8 text-yellow" />
-            <span className="font-heading text-2xl tracking-wide text-text">SAT TOP</span>
-          </Link>
-          {/* One line that says where the student has landed and what happens
-              next. The screen used to open on a bare form with no orientation
-              at all beyond Clerk's own "Welcome back", which is wrong half the
-              time now that this page also creates accounts. */}
-          <p className="max-w-xs text-center text-sm text-text-2">
-            Sign in or create your account — the same box does both.
-          </p>
-        </div>
-
+      <AuthFrame line="Sign in or create your account. The same box does both.">
         {/* ONE FLOW, NOT TWO.
             withSignUp is Clerk's combined sign-in-or-up: the student enters an
             email, Clerk works out whether that account already exists, and
@@ -77,63 +62,7 @@ export default async function SignInPage() {
             lands back where they were going. ?auth=login fires the welcome
             toast on the dashboard - see AuthToast.tsx. */}
         <SignIn withSignUp signUpUrl="/sign-up" fallbackRedirectUrl="/app?auth=login" />
-
-        <div className="flex max-w-xs flex-col gap-2 text-center">
-          <p className="text-xs text-text-3">
-            Your practice history is tied to this account, so use the same one each time.
-          </p>
-          {/* THESE THREE LINKS WERE 34x16, 89x16 AND 78x16 CSS PIXELS.
-              Measured in this dev build at 1280 and at 375: 33.5x16, 88.5x16,
-              78.4x16. CLAUDE.md rule 6 puts the floor at 44x44, and this is
-              the first screen a new student touches, on a phone.
-
-              They are still inline links inside a sentence - nothing here is
-              a button, and the text sits exactly where it sat before. The
-              tap target is bigger than the ink:
-
-                py-3.5  14px above and below the 16px line box = 44px tall.
-                        Vertical padding on an INLINE box does not affect
-                        layout at all, so the sentence does not grow; only
-                        the hit area does.
-                px-1.5 -mx-1.5
-                        6px of hit area each side, cancelled by an equal
-                        negative margin, so "Terms" (33.5px of ink) is a
-                        45.5px target while the comma after it stays put.
-                leading-11
-                        44px line box. Without it the two lines of this
-                        sentence sit 16px apart and the 44px targets on line
-                        one would overlap the one on line two - the lower
-                        link would swallow taps meant for the upper. With it
-                        the boxes meet edge to edge and never overlap.
-
-              If this sentence is ever re-worded, keep the three utilities
-              together: they only work as a set. */}
-          <p className="text-xs leading-11 text-text-3">
-            By continuing, you agree to our{" "}
-            <Link
-              href="/terms"
-              className="inline -mx-1.5 px-1.5 py-3.5 text-text-2 underline hover:text-text"
-            >
-              Terms
-            </Link>
-            ,{" "}
-            <Link
-              href="/terms#acceptable-use"
-              className="inline -mx-1.5 px-1.5 py-3.5 text-text-2 underline hover:text-text"
-            >
-              Acceptable Use
-            </Link>
-            , and{" "}
-            <Link
-              href="/privacy"
-              className="inline -mx-1.5 px-1.5 py-3.5 text-text-2 underline hover:text-text"
-            >
-              Privacy Policy
-            </Link>
-            .
-          </p>
-        </div>
-      </div>
+      </AuthFrame>
     </ClerkProvider>
   );
 }

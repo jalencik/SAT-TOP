@@ -10,10 +10,10 @@ export default async function StudentThreadPage({ params }: { params: Promise<{ 
   if (!thread) notFound();
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 py-6 sm:py-8">
       <BackLink href="/app/messages" label="All messages" />
-      <h1 className="mt-3 font-heading text-2xl text-text">{thread.topic}</h1>
-      <p className="mt-1 mb-6 text-sm text-text-2">
+      <h1 className="mt-3 font-heading text-2xl font-semibold text-text">{thread.topic}</h1>
+      <p className="mt-1 mb-6 text-text-2">
         {thread.status === "open"
           ? "We'll reply here. You'll see the answer on this page."
           : "This conversation is closed. Send a message to reopen it."}

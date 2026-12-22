@@ -117,7 +117,7 @@ export function ReportMessageButton({
         // hear which one they are on.
         aria-label={`Report message from ${authorName}`}
         title="Report this message"
-        className="flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-[2px] text-text-3 transition-colors hover:bg-surface hover:text-text-2 focus-visible:bg-surface focus-visible:text-text-2"
+        className="flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-control text-text-3 transition-colors hover:bg-surface hover:text-text-2 focus-visible:bg-surface focus-visible:text-text-2"
       >
         <FlagIcon />
       </button>
@@ -131,7 +131,7 @@ export function ReportMessageButton({
             ref={panelRef}
             onClick={(e) => e.stopPropagation()}
             {...dialogProps}
-            className="animate-rise max-h-[85vh] w-full overflow-y-auto overscroll-contain rounded-t-[2px] border-t border-divider bg-surface p-4 outline-none sm:max-w-sm sm:rounded-[2px] sm:border"
+            className="animate-rise max-h-[85vh] w-full overflow-y-auto overscroll-contain rounded-t-card border-t border-divider bg-surface p-4 outline-none sm:max-w-sm sm:rounded-t-card sm:border"
           >
             {done ? (
               <>
@@ -151,7 +151,7 @@ export function ReportMessageButton({
                   type="button"
                   onClick={close}
                   data-dialog-autofocus
-                  className="mt-4 flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent"
+                  className="mt-4 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
                 >
                   Done
                 </button>
@@ -166,7 +166,7 @@ export function ReportMessageButton({
                     line-clamp rather than a slice: the text is student-typed
                     and can be one long unbroken token. */}
                 {body && (
-                  <p className="mt-2 line-clamp-3 rounded-[2px] border border-divider bg-canvas p-2 text-xs break-words text-text-3">
+                  <p className="mt-2 line-clamp-3 rounded-card border border-divider bg-canvas p-2 text-xs break-words text-text-3">
                     {authorName}: {body}
                   </p>
                 )}
@@ -189,7 +189,7 @@ export function ReportMessageButton({
                             setCategory(c.key);
                             setErrorMsg(null);
                           }}
-                          className={`flex min-h-11 w-full items-center rounded-[2px] border px-3 text-left text-sm transition-colors ${
+                          className={`flex min-h-11 w-full items-center rounded-control border px-3 text-left text-sm transition-colors ${
                             chosen
                               ? "border-blue bg-blue/10 text-text"
                               : "border-divider bg-canvas text-text-2 hover:border-input-border hover:text-text"
@@ -217,7 +217,7 @@ export function ReportMessageButton({
                     type="button"
                     onClick={close}
                     data-dialog-autofocus
-                    className="flex min-h-11 flex-1 items-center justify-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:border-input-border hover:text-text"
+                    className="flex min-h-11 flex-1 items-center justify-center rounded-control border border-divider px-4 text-sm text-text-2 hover:border-input-border hover:text-text"
                   >
                     Cancel
                   </button>
@@ -225,7 +225,7 @@ export function ReportMessageButton({
                     type="button"
                     onClick={() => void send()}
                     disabled={!category || sending}
-                    className="flex min-h-11 flex-1 items-center justify-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+                    className="flex min-h-11 flex-1 items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
                   >
                     {sending ? "Sending…" : "Send report"}
                   </button>

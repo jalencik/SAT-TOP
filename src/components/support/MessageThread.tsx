@@ -88,7 +88,7 @@ export function MessageThread({
           return (
             <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[85%] rounded-[2px] border px-4 py-3 ${
+                className={`max-w-[85%] rounded-card border px-4 py-3 ${
                   mine ? "border-blue/40 bg-blue/10" : "border-divider bg-surface"
                 }`}
               >
@@ -121,7 +121,7 @@ export function MessageThread({
           onChange={(e) => setBody(e.target.value)}
           rows={3}
           placeholder={viewerIsStaff ? "Write your reply…" : "Write a message…"}
-          className="w-full rounded-[2px] border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
+          className="w-full rounded-control border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
         />
         {errorMsg && (
           <p role="alert" className="text-sm text-red">
@@ -131,7 +131,7 @@ export function MessageThread({
         <button
           type="submit"
           disabled={sending || !body.trim()}
-          className="flex min-h-11 items-center justify-center self-end rounded-[2px] bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-60"
+          className="flex min-h-11 items-center justify-center self-end rounded-control bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-60"
         >
           {sending ? "Sending…" : "Send"}
         </button>

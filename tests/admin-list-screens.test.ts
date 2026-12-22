@@ -182,30 +182,31 @@ describe("errors: the most jargon-dense screen in the panel", () => {
     );
   });
 
-  test("the reference code says who to give it to", () => {
+  // Everything only a developer can use is in one block. What the page prints
+  // from real records, in it and above it, is in tests/error-groups.test.ts.
+  const block = src.slice(src.indexOf("<details"), src.indexOf("</details>"));
+
+  test("the raw exception text is labeled as the computer's own words, and says who to send it to", () => {
+    // Unavoidable text he cannot read. Unlabeled, it looks like something he
+    // is failing to understand; labeled, it is obviously not addressed to him.
+    const words = block.indexOf("cause.serverSaid.map");
+    assert.ok(words > 0, "the exception paragraph moved");
+    const label = prose(block.slice(0, words));
+    assert.match(label, /The computer's own words/);
+    assert.match(label, /You are not meant to understand this\. Copy all of it and send it to your developer\./);
+  });
+
+  test("the codes and the ~200 characters of device noise are in the same block", () => {
     assert.doesNotMatch(flat, /Reference:/);
-    assert.match(flat, /Give your developer this code if you ask about it:/);
+    assert.match(block, /Codes:/);
+    assert.match(block, /Devices:/);
+    assert.equal(src.split("userAgent").length, block.split("userAgent").length, "device noise outside the block");
   });
 
-  test("the raw exception text is labelled as the computer's own words", () => {
-    // Unavoidable text he cannot read. Unlabelled, it looks like something he
-    // is failing to understand; labelled, it is obviously not addressed to him.
-    const message = src.slice(src.indexOf("e.serverMessage ?? e.message"));
-    assert.ok(message.length > 0, "the exception paragraph moved");
-    const label = src.slice(0, src.indexOf("e.serverMessage ?? e.message"));
-    assert.match(prose(label), /The computer's own words\. You are not meant to understand this/);
-  });
-
-  test("the ~200 characters of device noise is behind a toggle", () => {
-    const agent = src.slice(src.indexOf("e.userAgent &&"), src.indexOf("!e.resolvedAt &&"));
-    assert.ok(agent.length > 0, "the device paragraph moved");
-    assert.match(agent, /<details/);
-    assert.match(agent, /<summary/);
-    assert.match(agent, /Device details/);
+  test("the block is behind a toggle that can be tapped", () => {
     // Closed by default, or it is not a toggle.
-    assert.doesNotMatch(agent, /\bopen\b\s*(?:>|=)/);
-    // And the toggle itself is tappable.
-    assert.match(agent, /min-h-11/);
+    assert.doesNotMatch(block, /\bopen\b\s*(?:>|=)/);
+    assert.match(block, /<summary className="[^"]*\bmin-h-11\b/);
   });
 });
 
@@ -227,7 +228,7 @@ describe("vocabulary: an honest placeholder that promises nothing", () => {
   });
 
   test("the two sentences that were already right are kept", () => {
-    assert.match(src, /Not built yet\./);
+    assert.match(src, /<h2[^>]*>Not built yet<\/h2>/);
     assert.match(src, /Every student keeps their own personal word list today/);
   });
 });

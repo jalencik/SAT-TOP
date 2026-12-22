@@ -3,40 +3,79 @@
 import { useSyncExternalStore } from "react";
 import { SunIcon, MoonIcon } from "@/components/app/icons";
 
+// HOW THE SITE LOOKS ON THIS PHONE. Two choices, both kept in the browser:
+//   theme   dark, light, or the same as the phone      <html data-theme>
+//   page    the sheet a question stands on, white like
+//           the real exam unless the student wants it
+//           dark. The same in both themes.             <html data-page>
+//
+// The attributes are the single source of truth. The script in
+// src/app/layout.tsx sets them before the first paint, out of the same two
+// stored values, and every switch on the site reads them from there. Nothing
+// here keeps a copy in React state, so two switches cannot disagree.
+
 export type Theme = "dark" | "light";
+export type ThemeChoice = Theme | "system";
+export type Page = "white" | "dark";
 
-const STORAGE_KEY = "sat-top-theme";
+const THEME_KEY = "sat-top-theme";
+const PAGE_KEY = "sat-top-page";
 
-export function applyTheme(theme: Theme) {
-  document.documentElement.setAttribute("data-theme", theme);
+function store(key: string, value: string) {
   try {
-    localStorage.setItem(STORAGE_KEY, theme);
+    localStorage.setItem(key, value);
   } catch {
-    // Private mode or blocked storage - the theme still applies for this visit.
+    // Private mode or blocked storage - it still applies for this visit.
   }
 }
 
-// The <html data-theme> attribute is the single source of truth: the inline
-// script in the root layout sets it before first paint, and every toggle on
-// the page reads the same value. Subscribing to it rather than mirroring it
-// into React state keeps them from disagreeing.
+export function applyTheme(choice: ThemeChoice) {
+  const root = document.documentElement;
+  const light = choice === "light" || (choice === "system" && matchMedia("(prefers-color-scheme: light)").matches);
+  root.setAttribute("data-theme", light ? "light" : "dark");
+  root.toggleAttribute("data-theme-system", choice === "system");
+  store(THEME_KEY, choice);
+}
+
+export function applyPage(page: Page) {
+  if (page === "dark") document.documentElement.setAttribute("data-page", "dark");
+  else document.documentElement.removeAttribute("data-page");
+  store(PAGE_KEY, page);
+}
+
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme", "data-theme-system", "data-page"],
+  });
   return () => observer.disconnect();
 }
 
-function getSnapshot(): Theme {
+function themeNow(): Theme {
   return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
 }
 
-function getServerSnapshot(): Theme {
-  return "dark";
+function themeChoiceNow(): ThemeChoice {
+  return document.documentElement.hasAttribute("data-theme-system") ? "system" : themeNow();
 }
 
-export function useTheme(): [Theme, (t: Theme) => void] {
-  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  return [theme, applyTheme];
+function pageNow(): Page {
+  return document.documentElement.getAttribute("data-page") === "dark" ? "dark" : "white";
+}
+
+// What is on screen: dark or light, whoever decided it.
+export function useTheme(): [Theme, (theme: ThemeChoice) => void] {
+  return [useSyncExternalStore(subscribe, themeNow, () => "dark"), applyTheme];
+}
+
+// What the student chose, for Settings.
+export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
+  return [useSyncExternalStore(subscribe, themeChoiceNow, () => "dark"), applyTheme];
+}
+
+export function usePage(): [Page, (page: Page) => void] {
+  return [useSyncExternalStore(subscribe, pageNow, () => "white"), applyPage];
 }
 
 // Sun means "you are in dark, tap for light"; moon is the reverse - the icon
@@ -51,7 +90,7 @@ export function ThemeToggle({ className = "", withLabel = false }: { className?:
       onClick={() => setTheme(next)}
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
-      className={`flex min-h-11 items-center gap-2 rounded-[2px] ${className}`}
+      className={`flex min-h-11 items-center gap-2 rounded-control ${className}`}
     >
       {theme === "dark" ? <SunIcon /> : <MoonIcon />}
       {withLabel && <span className="text-sm">{theme === "dark" ? "Light mode" : "Dark mode"}</span>}

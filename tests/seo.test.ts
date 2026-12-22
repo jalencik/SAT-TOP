@@ -41,6 +41,7 @@ describe("public pages canonicalise to themselves", () => {
   // be imported here: under the react-server condition React has no
   // createContext, and every public page pulls in a client component.
   const cases: [string, string][] = [
+    ["src/app/uz/page.tsx", "/uz"],
     ["src/app/courses/page.tsx", "/courses"],
     ["src/app/sat-imtihon-sanalari/page.tsx", "/sat-imtihon-sanalari"],
     ["src/app/sat-mavzulari/page.tsx", "/sat-mavzulari"],
@@ -77,7 +78,7 @@ describe("robots.txt", () => {
     const rules = Array.isArray(r.rules) ? r.rules : [r.rules];
     const disallow = rules.flatMap((x) => (Array.isArray(x.disallow) ? x.disallow : [x.disallow])).filter(Boolean);
     assert.ok(disallow.includes("/app"), "must disallow /app");
-    for (const d of disallow) assert.ok(!["/", "/courses", "/sat-mavzulari", "/sat-imtihon-sanalari"].includes(d as string), `must not disallow ${d}`);
+    for (const d of disallow) assert.ok(!["/", "/uz", "/courses", "/sat-mavzulari", "/sat-imtihon-sanalari"].includes(d as string), `must not disallow ${d}`);
   });
 });
 
@@ -102,13 +103,13 @@ describe("sitemap.xml", () => {
       assert.doesNotMatch(u, /^https:\/\/satop\.uz\/app(\/|$)/, `private URL in sitemap: ${u}`);
       assert.doesNotMatch(u, /sign-in|sign-up/, `auth URL in sitemap: ${u}`);
     }
-    for (const must of ["/", "/courses", "/sat-imtihon-sanalari", "/sat-mavzulari", "/privacy", "/terms", "/dmca"]) {
+    for (const must of ["/", "/uz", "/courses", "/sat-imtihon-sanalari", "/sat-mavzulari", "/privacy", "/terms", "/dmca"]) {
       assert.ok(urls.includes(`https://satop.uz${must}`), `missing ${must}`);
     }
     for (const t of TOPIC_CONTENT) {
       assert.ok(urls.includes(`https://satop.uz/sat-mavzulari/${t.slug}`), `missing topic ${t.slug}`);
     }
     assert.equal(new Set(urls).size, urls.length, "duplicate URL");
-    assert.equal(urls.length, 7 + TOPIC_CONTENT.length);
+    assert.equal(urls.length, 8 + TOPIC_CONTENT.length);
   });
 });

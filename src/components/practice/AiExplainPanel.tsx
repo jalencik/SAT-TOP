@@ -101,18 +101,19 @@ export function AiExplainPanel({ questionId }: { questionId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <section>
-        <p className="text-sm font-medium text-text">Still stuck?</p>
-        <p className="mt-1 text-xs text-text-3">
+        <h3 className="font-heading text-base font-semibold text-text">Still stuck?</h3>
+        <p className="mt-2 text-text-2">
           Rewrites the official explanation in simpler words. It never changes what the explanation
           says - if the two ever disagree, the official one is right.
         </p>
         {simpler.kind !== "answer" && (
           <button
+            type="button"
             onClick={handleSimplify}
             disabled={simpler.kind === "loading"}
-            className="mt-2 flex min-h-11 items-center rounded-[2px] border border-blue px-4 text-sm text-blue disabled:border-divider disabled:text-text-3"
+            className="mt-3 flex min-h-11 items-center rounded-control border border-input-border px-4 text-text hover:bg-lift disabled:opacity-50"
           >
             {simpler.kind === "loading" ? "Rewriting…" : "Explain more simply"}
           </button>
@@ -120,16 +121,16 @@ export function AiExplainPanel({ questionId }: { questionId: string }) {
         <Outcome phase={simpler} onRetry={handleSimplify} />
       </section>
 
-      <section className="border-t border-divider pt-4">
-        <label htmlFor="ask-ai" className="text-sm font-medium text-text">
-          Ask about this question
-        </label>
+      <section className="border-t border-divider pt-6">
+        <h3 className="font-heading text-base font-semibold text-text">
+          <label htmlFor="ask-ai">Ask about this question</label>
+        </h3>
         <form
           onSubmit={(event) => {
             event.preventDefault();
             void handleAsk();
           }}
-          className="mt-2 flex flex-col gap-2"
+          className="mt-3 flex flex-col gap-2"
         >
           {/* text-base (16px), not text-sm, at every width: iPhone Safari
               zooms the page when a field under 16px takes focus, and this
@@ -143,23 +144,23 @@ export function AiExplainPanel({ questionId }: { questionId: string }) {
             maxLength={MAX_QUESTION_CHARS}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Why is the answer not B?"
-            className="w-full rounded-[2px] border border-input-border bg-canvas p-2 text-base text-text placeholder:text-text-3"
+            className="w-full rounded-control border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-text-3">
+            <span className="text-sm text-text-2 tabular-nums">
               {draft.length}/{MAX_QUESTION_CHARS}
             </span>
             <button
               type="submit"
               disabled={ask.kind === "loading" || !draft.trim()}
-              className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-50"
+              className="flex min-h-11 items-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-50"
             >
               {ask.kind === "loading" ? "Asking…" : "Ask"}
             </button>
           </div>
         </form>
         <Outcome phase={ask} onRetry={() => void handleAsk()} />
-        <p className="mt-3 text-[11px] text-text-3">
+        <p className="mt-3 text-sm text-text-2">
           Answers come from the official explanation of this question only. {AI_PER_USER_PER_DAY} AI
           answers a day; explanations another student already asked for are always free.
         </p>
@@ -173,7 +174,7 @@ export function AiExplainPanel({ questionId }: { questionId: string }) {
 function Outcome({ phase, onRetry }: { phase: Phase; onRetry: () => void }) {
   if (phase.kind === "loading") {
     return (
-      <p className="mt-2 text-xs text-text-3" role="status" aria-live="polite">
+      <p className="mt-3 text-text-2" role="status" aria-live="polite">
         Reading the official explanation…
       </p>
     );
@@ -181,15 +182,15 @@ function Outcome({ phase, onRetry }: { phase: Phase; onRetry: () => void }) {
 
   if (phase.kind === "answer") {
     return (
-      <div className="mt-3" role="status" aria-live="polite">
+      <div className="mt-4" role="status" aria-live="polite">
         {/* Rendered as TEXT, never as HTML. The official rationale is trusted
             markup from College Board and goes through dangerouslySetInnerHTML;
             a model's output is not trusted markup and never will be.
             whitespace-pre-line keeps its paragraphs. */}
-        <p className="rounded-[2px] border border-divider bg-canvas p-3 text-sm leading-relaxed whitespace-pre-line text-text">
+        <p className="rounded-card bg-canvas p-4 leading-relaxed whitespace-pre-line text-text">
           {phase.text}
         </p>
-        <p className="mt-2 text-[11px] text-text-3">
+        <p className="mt-2 text-sm text-text-2">
           Written by AI from the official explanation. {phase.footnote}
         </p>
       </div>
@@ -198,17 +199,16 @@ function Outcome({ phase, onRetry }: { phase: Phase; onRetry: () => void }) {
 
   if (phase.kind === "blocked") {
     return (
-      <div className="mt-3" role="status" aria-live="polite">
-        <p className="rounded-[2px] border border-divider bg-canvas p-3 text-sm text-text-2">
-          {phase.message}
-        </p>
-        <p className="mt-2 text-[11px] text-text-3">
+      <div className="mt-4" role="status" aria-live="polite">
+        <p className="rounded-card bg-canvas p-4 text-text">{phase.message}</p>
+        <p className="mt-2 text-sm text-text-2">
           The Explanation tab is the full official one and is always available.
         </p>
         {phase.retryable && (
           <button
+            type="button"
             onClick={onRetry}
-            className="mt-2 flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
+            className="mt-3 flex min-h-11 items-center rounded-control border border-input-border px-4 text-text hover:bg-lift"
           >
             Try again
           </button>

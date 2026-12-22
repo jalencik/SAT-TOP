@@ -38,7 +38,7 @@ import ts from "typescript";
 
 const ROOT = path.resolve(__dirname, "..");
 // core.autocrlf=true: both files are CRLF on disk today and may be LF after
-// the next checkout. Normalised on read so a multi-line pattern means the same
+// the next checkout. Normalized on read so a multi-line pattern means the same
 // thing either way.
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").split("\r\n").join("\n");
 const stripComments = (src: string) =>
@@ -46,6 +46,8 @@ const stripComments = (src: string) =>
 
 const screenRaw = read("src/components/mock/ExamScreen.tsx");
 const screen = stripComments(screenRaw);
+// The strip over every question screen, and the tool button that stands on it.
+const barFile = stripComments(read("src/components/practice/QuestionBar.tsx"));
 const annotationsModule = stripComments(read("src/lib/mock-annotations.ts"));
 
 // The body of a function, found by its signature. The parameter list is
@@ -422,7 +424,7 @@ describe("ExamScreen: a highlight paints the moment it is made, and a failure sa
   });
 
   test("the stored row takes the pending one's place without losing an edit made meanwhile", () => {
-    // Swapped in place, keeping what is on screen (a recolour made while it
+    // Swapped in place, keeping what is on screen (a recolor made while it
     // was pending is sent separately, in order) and dropping any copy of the
     // same id an upsert handed back twice.
     assert.match(save, /\{ \.\.\.a, id: storedId \}/);
@@ -453,7 +455,7 @@ describe("ExamScreen: a highlight paints the moment it is made, and a failure sa
     }
   });
 
-  test("a failed recolour, note or delete is announced, not lost as an unhandled rejection", () => {
+  test("a failed recolor, note or delete is announced, not lost as an unhandled rejection", () => {
     for (const handler of [
       "function handleRestyleAnnotation(",
       "function handleSaveNote(",
@@ -540,7 +542,7 @@ describe("ExamScreen: the Math calculator is warm before it is tapped", () => {
     assert.match(definition[1], /"live"/);
   });
 
-  test("idle means idle: requestIdleCallback, a timer where there is none, and both cancelled", () => {
+  test("idle means idle: requestIdleCallback, a timer where there is none, and both canceled", () => {
     const idle = fnBody(screen, "function whenIdle(");
     assert.match(idle, /requestIdleCallback\(/);
     assert.match(idle, /cancelIdleCallback/);
@@ -556,11 +558,12 @@ describe("ExamScreen: the Math calculator is warm before it is tapped", () => {
   });
 
   test("a finger on the Calculator button starts the download before the click lands", () => {
-    const tool = fnBody(screen, "function ToolButton(");
+    const tool = fnBody(barFile, "function BarButton(");
     assert.match(tool, /onPointerEnter=\{onIntent\}/);
     assert.match(tool, /onPointerDown=\{onIntent\}/);
-    assert.match(tool, /min-h-11 min-w-11/);
-    const calculator = screen.slice(screen.lastIndexOf("<ToolButton", screen.indexOf('label="Calculator"')));
+    assert.match(tool, /\bmin-h-11\b/);
+    assert.match(tool, /\bmin-w-11\b/);
+    const calculator = screen.slice(screen.lastIndexOf("<BarButton", screen.indexOf('label="Calculator"')));
     assert.match(calculator.slice(0, calculator.indexOf("/>")), /onIntent=\{prefetchDesmosNow\}/);
     // Only the calculator: the reference sheet has nothing expensive to start,
     // and running 4 MB of Desmos because a finger brushed Reference would be
@@ -715,20 +718,40 @@ describe("ExamScreen: leaving the exam answers the tap", () => {
 // 6. THE TOOLS NEVER SLIDE OVER THE CLOCK
 
 describe("ExamScreen: the top bar's tools never slide over the countdown", () => {
-  // The two side groups both grow from a zero basis, so each gets half of
-  // what the clock leaves. At 360px the tools' half was ~15px narrower than
-  // the three 44px buttons, and with justify-end the overflow spilled LEFT,
-  // onto the last digit of the clock.
-  const bar = screen.slice(screen.indexOf("<Countdown"), screen.indexOf("{mathTools && ("));
-  const toolGroup = bar.slice(bar.lastIndexOf("<div className="));
+  // The two side regions of the strip both grow from a zero basis, so each gets
+  // half of what the clock leaves. At 360px the tools' half was ~15px narrower
+  // than the three 44px buttons, and with justify-end the overflow spilled
+  // LEFT, onto the last digit of the clock. The strip itself is shared, and
+  // tests/desmos-topbar-strip.test.ts holds the rest of its rules.
+  const strip = fnBody(barFile, "export function QuestionBar(");
+  const regionAround = (child: string) => {
+    const at = strip.indexOf(child);
+    assert.notEqual(at, -1, `the strip draws no ${child}`);
+    return strip.slice(strip.lastIndexOf("<div", at), at);
+  };
+  const filled = screen.slice(screen.indexOf("<QuestionBar"), screen.indexOf("</QuestionBar>"));
+  const start = filled.indexOf("start={");
+  const clock = filled.indexOf("clock={");
+  const end = filled.indexOf("end={");
+
+  test("the exam fills the shared strip: the label, the countdown, the tools", () => {
+    assert.ok(start !== -1 && clock > start && end > clock, "the strip is filled in some other way");
+    const countdown = filled.indexOf("<Countdown");
+    assert.ok(countdown > clock && countdown < end, "the countdown is not in the middle of the strip");
+    assert.ok(filled.indexOf("<BarButton") > end, "a tool stands outside the tools region");
+  });
 
   test("the tool group cannot shrink below its own buttons", () => {
-    assert.match(toolGroup, /min-w-fit/);
-    assert.doesNotMatch(toolGroup, /min-w-0/);
+    const tools = regionAround("{end}");
+    assert.match(tools, /\bmin-w-fit\b/);
+    assert.doesNotMatch(tools, /\bmin-w-0\b/);
+    assert.match(fnBody(barFile, "function BarButton("), /\bshrink-0\b/, "a tool can be squeezed");
   });
 
   test("the module label gives way instead, both of its lines truncating", () => {
-    const left = screen.slice(screen.indexOf("<MountainIcon"), screen.indexOf("<Countdown"));
+    assert.match(regionAround("{start}"), /\bmin-w-0\b/, "the left region cannot give way");
+    const left = filled.slice(start, clock);
+    assert.match(left, /^start=\{\s*<div className="[^"]*\bmin-w-0\b/, "the label's box cannot give way");
     const lines = left.match(/<p className="[^"]*"/g) ?? [];
     assert.equal(lines.length, 2);
     for (const line of lines) assert.match(line, /\btruncate\b/, `${line} can still spill under the clock`);

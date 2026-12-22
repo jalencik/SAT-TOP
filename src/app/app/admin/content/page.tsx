@@ -21,7 +21,7 @@ export default async function AdminContentPage() {
       <BackLink href="/app/admin" label="Admin" />
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl text-text">Landing page</h1>
+          <h1 className="font-heading text-2xl font-semibold text-text">Landing page</h1>
           <p className="mt-1 max-w-xl text-text-2">
             Everything a visitor reads before they sign up. Each block saves on
             its own and goes live straight away.
@@ -29,13 +29,13 @@ export default async function AdminContentPage() {
         </div>
         <Link
           href="/"
-          className="flex min-h-11 shrink-0 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:border-blue hover:text-text"
+          className="flex min-h-11 shrink-0 items-center rounded-control border border-divider px-4 text-sm text-text-2 hover:border-blue hover:text-text"
         >
           View the page
         </Link>
       </div>
 
-      <p className="mt-4 rounded-[2px] border border-divider bg-surface px-4 py-3 text-sm leading-6 text-text-2">
+      <p className="mt-4 rounded-card border border-divider bg-surface px-4 py-3 text-sm leading-6 text-text-2">
         Never publish a student&apos;s name, score or story without their
         permission, and never print a number you cannot point at a source for.
         Everything here is public the moment you press Save.

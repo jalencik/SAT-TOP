@@ -1,18 +1,12 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { Suspense, use, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addWordFromBank, searchDictionary, type BankResult } from "@/lib/vocabulary";
-import { isSpeechSupported, speak } from "@/lib/speech";
+import type { DailyWord } from "@/lib/daily-words";
 import { takeLibraryChangedElsewhere } from "@/lib/vocab-library-mark";
-
-function noopSubscribe() {
-  return () => {};
-}
-
-function useSpeechSupported(): boolean {
-  return useSyncExternalStore(noopSubscribe, isSpeechSupported, () => false);
-}
+import { CheckIcon, ChevronRightIcon } from "@/components/app/icons";
+import { SpeakButton } from "./SpeakButton";
 
 // NOT THE THROWN MESSAGE, FOR THE REASON WordCard.tsx WRITES OUT BESIDE ITS
 // OWN SAVE. addWordFromBank is a Server Action, and Next strips the message
@@ -31,7 +25,7 @@ function useSpeechSupported(): boolean {
 // without both fields, so there is nothing left worth showing.
 const SAVE_FAILED = "Could not save that word. Check your connection and try again.";
 
-export function BankSearch() {
+export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
   const [input, setInput] = useState("");
   const [result, setResult] = useState<BankResult | null>(null);
   const [savedDefinitions, setSavedDefinitions] = useState<Set<string>>(new Set());
@@ -64,7 +58,6 @@ export function BankSearch() {
   // while the rest only stand aside. All of them used to just dim, which on a
   // slow phone looks like the page has frozen, not like a save under way.
   const [savingDefinition, setSavingDefinition] = useState<string | null>(null);
-  const speechSupported = useSpeechSupported();
   const router = useRouter();
 
   // Both navigations enter the vocabulary section here, so this is where a
@@ -137,7 +130,7 @@ export function BankSearch() {
           <button
             type="submit"
             disabled={!input.trim() || isSearching}
-            className="min-h-11 flex-none rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
+            className="min-h-11 flex-none rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-40"
           >
             {isSearching ? "Searching…" : "Search"}
           </button>
@@ -145,10 +138,10 @@ export function BankSearch() {
       </form>
 
       <div aria-live="polite" className="mt-4">
-        {isSearching && <p className="text-sm text-text-2">Looking it up…</p>}
+        {isSearching && <p className="text-text-2">Looking up &ldquo;{lastQuery}&rdquo;…</p>}
 
         {!isSearching && result?.status === "error" && (
-          <div className="rounded-control border border-divider bg-surface p-4">
+          <div className="rounded-card bg-surface p-4">
             <p className="text-text">
               {reachedServer
                 ? "Could not look that word up just now. Nothing is wrong with your connection - wait a moment and try again."
@@ -170,7 +163,7 @@ export function BankSearch() {
                 <button
                   type="button"
                   onClick={() => runSearch(lastQuery)}
-                  className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text-2 hover:text-text"
+                  className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-text hover:bg-lift"
                 >
                   Try again
                 </button>
@@ -180,11 +173,11 @@ export function BankSearch() {
         )}
 
         {!isSearching && result?.status === "not-found" && (
-          <div className="rounded-control border border-divider bg-surface p-4">
-            <p className="text-text">No dictionary entry for &ldquo;{input.trim()}&rdquo;.</p>
+          <div className="rounded-card bg-surface p-4">
+            <p className="text-text">No dictionary entry for &ldquo;{lastQuery}&rdquo;.</p>
             {result.suggestions.length > 0 && (
               <div className="mt-3">
-                <p className="text-sm text-text-2">Did you mean:</p>
+                <p className="text-text-2">Did you mean:</p>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {result.suggestions.map((s) => (
                     <li key={s}>
@@ -194,7 +187,7 @@ export function BankSearch() {
                           setInput(s);
                           runSearch(s);
                         }}
-                        className="min-h-11 rounded-control border border-divider px-3 text-sm text-text hover:border-blue"
+                        className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
                       >
                         {s}
                       </button>
@@ -214,51 +207,36 @@ export function BankSearch() {
         )}
 
         {!isSearching && result?.status === "found" && (
-          <div className="rounded-control border border-divider bg-surface p-4">
-            <div className="flex items-center gap-2">
-              <p className="font-heading text-xl text-text">{result.entry.word}</p>
-              {result.entry.phonetic && (
-                <span className="text-sm text-text-3">{result.entry.phonetic}</span>
-              )}
-              {speechSupported && (
-                <button
-                  type="button"
-                  aria-label={`Pronounce ${result.entry.word}`}
-                  onClick={() => speak(result.entry.word)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control border border-divider text-text"
-                >
-                  🔊
-                </button>
-              )}
+          <div className="rounded-card bg-surface p-4 sm:p-5">
+            <div className="flex min-h-11 items-center gap-2">
+              <h2 className="min-w-0 font-heading text-xl font-semibold break-words text-text">{result.entry.word}</h2>
+              {result.entry.phonetic && <span className="text-text-2">{result.entry.phonetic}</span>}
+              <SpeakButton label={`Pronounce ${result.entry.word}`} text={result.entry.word} />
             </div>
-            {result.alreadySaved && (
-              <p className="mt-1 text-sm text-green">Already in My library</p>
-            )}
+            {result.alreadySaved && <Saved>Already in My library</Saved>}
 
-            <ul className="mt-3 flex flex-col gap-3">
+            <ul className="mt-3 flex flex-col gap-4">
               {result.entry.definitions.slice(0, 5).map((def, i) => {
                 const key = def.definition;
                 const isSaved = result.alreadySaved || savedDefinitions.has(key);
                 const isAddingThis = isSaving && savingDefinition === key;
                 return (
-                  <li key={i} className="border-t border-divider pt-3 first:border-t-0 first:pt-0">
-                    {def.partOfSpeech && (
-                      <p className="text-xs uppercase tracking-wide text-text-3">
-                        {def.partOfSpeech}
-                      </p>
-                    )}
-                    <p className="mt-1 text-text">{def.definition}</p>
-                    {def.example && (
-                      <p className="mt-1 text-sm italic text-text-3">&ldquo;{def.example}&rdquo;</p>
-                    )}
+                  <li key={i} className="border-t border-divider pt-4 first:border-t-0 first:pt-0">
+                    {def.partOfSpeech && <p className="text-text-3">{def.partOfSpeech}</p>}
+                    <p className="text-text">{def.definition}</p>
+                    {def.example && <p className="mt-1 text-text-2 italic">&ldquo;{def.example}&rdquo;</p>}
+                    {/* The first meaning is the usual one, so its button is the
+                        filled one. */}
                     <button
                       type="button"
                       disabled={isSaved || isSaving}
                       aria-busy={isAddingThis}
                       onClick={() => handleAdd(result.entry.word, def.definition, def.example)}
-                      className={`mt-2 min-h-11 rounded-control bg-blue-button px-3 text-sm font-medium text-on-accent ${
-                        isAddingThis ? "disabled:cursor-wait disabled:opacity-60" : "disabled:opacity-40"
-                      }`}
+                      className={`mt-3 min-h-11 rounded-control px-4 font-medium ${
+                        i === 0
+                          ? "bg-blue-button text-on-accent hover:brightness-110"
+                          : "border border-input-border text-text hover:bg-lift"
+                      } ${isAddingThis ? "disabled:cursor-wait disabled:opacity-60" : "disabled:opacity-40"}`}
                     >
                       {isAddingThis ? "Adding…" : isSaved ? "Added" : "Add to My library"}
                     </button>
@@ -269,9 +247,75 @@ export function BankSearch() {
           </div>
         )}
 
-        {message && <p className="mt-3 text-sm text-text-2">{message}</p>}
+        {message && <p className="mt-3 text-text-2">{message}</p>}
       </div>
+
+      <Suspense fallback={<TodaysFrame />}>
+        <TodaysWords
+          words={daily}
+          disabled={isSearching}
+          onPick={(word) => {
+            setInput(word);
+            runSearch(word);
+          }}
+        />
+      </Suspense>
     </section>
+  );
+}
+
+function Saved({ children }: { children: string }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-sm text-green">
+      <CheckIcon className="h-4 w-4" />
+      {children}
+    </span>
+  );
+}
+
+// THE FIRST TAB USED TO BE AN EMPTY SEARCH BOX, which asks a student to already
+// have a word. Five a day from the bank's own vocabulary questions give a reason
+// to open it. Each one runs the search above, so there is one place that shows a
+// meaning and one button that saves it.
+function TodaysWords({
+  words,
+  disabled,
+  onPick,
+}: {
+  words: Promise<DailyWord[]>;
+  disabled: boolean;
+  onPick: (word: string) => void;
+}) {
+  const list = use(words);
+  if (list.length === 0) return null;
+
+  return (
+    <TodaysFrame>
+      {list.map(({ word, saved }) => (
+        <li key={word} className="border-t border-divider first:border-t-0">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onPick(word)}
+            className="flex min-h-13 w-full items-center justify-between gap-3 px-4 text-left text-text hover:bg-lift"
+          >
+            <span className="min-w-0 truncate text-lg">{word}</span>
+            {saved ? <Saved>In My library</Saved> : <ChevronRightIcon className="h-5 w-5 shrink-0 text-text-3" />}
+          </button>
+        </li>
+      ))}
+    </TodaysFrame>
+  );
+}
+
+// While the words are on their way the box already has the height of five rows.
+function TodaysFrame({ children }: { children?: React.ReactNode }) {
+  return (
+    <div className="mt-8">
+      <h2 className="font-heading text-lg font-semibold text-text">Today&apos;s words</h2>
+      <p className="mt-1 text-text-2">Five words that SAT questions use. Tap one to see what it means.</p>
+      <ul className="mt-3 min-h-[16.5rem] overflow-hidden rounded-card bg-surface">{children}</ul>
+    </div>
   );
 }
 
@@ -303,12 +347,12 @@ function ManualFallback({
 
   if (!open) {
     return (
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {retryAction}
         <button
           type="button"
           onClick={onOpen}
-          className="flex min-h-11 items-center rounded-control border border-divider px-3 text-sm text-text-2 hover:text-text"
+          className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-text hover:bg-lift"
         >
           Add it yourself instead
         </button>
@@ -360,7 +404,7 @@ function ManualFallback({
         type="submit"
         disabled={pending || !word.trim() || !definition.trim()}
         aria-busy={pending}
-        className="min-h-11 rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-40"
+        className="mt-1 min-h-11 rounded-control bg-blue-button px-4 font-medium text-on-accent hover:brightness-110 disabled:opacity-40"
       >
         {pending ? "Adding…" : "Add to My library"}
       </button>
@@ -421,7 +465,7 @@ export function LibrarySearchForm({
       <button
         type="submit"
         disabled={isSearching}
-        className="min-h-11 self-start rounded-[2px] border border-divider px-4 text-sm text-text hover:border-blue disabled:cursor-wait disabled:opacity-60"
+        className="min-h-11 self-start rounded-control border border-input-border px-4 text-text hover:bg-lift disabled:cursor-wait disabled:opacity-60"
       >
         {isSearching ? "Searching…" : "Apply filters"}
       </button>
@@ -470,7 +514,7 @@ export function OwnDefinitionForm() {
       <ManualFallback key={formKey} defaultWord="" onAdd={handleAdd} open pending={isSaving} />
       {/* Always mounted, so the sentence that appears in it is read out. */}
       <div aria-live="polite">
-        {message && <p className="mt-3 text-sm text-text-2">{message}</p>}
+        {message && <p className="mt-3 text-text-2">{message}</p>}
       </div>
     </div>
   );

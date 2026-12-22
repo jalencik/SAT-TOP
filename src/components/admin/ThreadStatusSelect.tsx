@@ -32,7 +32,7 @@ export function ThreadStatusSelect({ id, status }: { id: string; status: "open" 
             }
           });
         }}
-        className="min-h-11 rounded-[2px] border border-input-border bg-canvas px-3 text-sm text-text disabled:opacity-50"
+        className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-sm text-text disabled:opacity-50"
       >
         <option value="open">Open</option>
         <option value="closed">Closed</option>

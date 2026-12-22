@@ -2,7 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import Link from "next/link";
-import { MountainMark } from "@/components/landing/MountainMark";
+import { OffPath, OTHER_WAY, WAY_ON } from "@/components/climb/OffPath";
 import { reportClientError } from "@/lib/client-errors";
 
 // The signed-in app had no error boundary at all. Anything a server component
@@ -59,43 +59,32 @@ export default function AppError({
   }, [error]);
 
   return (
-    <div className="flex min-h-[60vh] w-full flex-1 flex-col items-center justify-center gap-5 bg-canvas px-4 py-16 text-center">
-      <MountainMark className="h-16 w-16 text-divider" />
-      <div className="max-w-sm">
-        <h1 className="font-heading text-xl text-text">This page did not load</h1>
-        <p className="mt-2 text-sm text-text-2">
-          Something broke on our side, not yours. Your answers are safe - every
-          one of them is saved the moment you give it.
-        </p>
-      </div>
-      {/* Column-first so both controls are full width on a 375px phone, where
-          two 44px targets side by side leave neither enough room to read. */}
-      <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
-        <button
-          type="button"
-          // Refetches and re-renders the segment that threw. On a transient
-          // failure - which is most of them - the page simply comes back, with
-          // no reload and nothing lost from the rest of the app around it.
-          onClick={() => startRetry(() => retry())}
-          disabled={retrying}
-          aria-busy={retrying}
-          className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
-        >
-          {retrying ? "Trying again…" : "Try again"}
-        </button>
-        <Link
-          href="/app"
-          className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
-        >
-          Go to home
-        </Link>
-      </div>
-      {error.digest ? (
-        // Not a stack trace - an opaque id. It is the only thing that lets
-        // someone match this student's screen to a server log, so it is worth
-        // the one dim line when they report the problem.
-        <p className="text-xs text-text-3">Reference: {error.digest}</p>
-      ) : null}
-    </div>
+    <OffPath
+      title="This page did not load"
+      // Not a stack trace: an id. It is the only thing that lets someone match
+      // this student's screen to a server log.
+      note={error.digest && `Reference: ${error.digest}`}
+      actions={
+        <>
+          <button
+            type="button"
+            // Asks the server again and redraws the part that broke. Most
+            // failures pass, and then the page is simply back, with nothing lost
+            // from the rest of the app around it.
+            onClick={() => startRetry(() => retry())}
+            disabled={retrying}
+            aria-busy={retrying}
+            className={WAY_ON}
+          >
+            {retrying ? "Trying again…" : "Try again"}
+          </button>
+          <Link href="/app" className={OTHER_WAY}>
+            Go to Home
+          </Link>
+        </>
+      }
+    >
+      <p>Something broke on our side, not yours. Your answers are safe: each one is saved the moment you give it.</p>
+    </OffPath>
   );
 }

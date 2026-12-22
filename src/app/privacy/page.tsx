@@ -10,7 +10,7 @@ export const metadata = {
   // for it does not show the first paragraph of the homepage instead. Written
   // from the page's own section headings.
   description:
-    "What SAT TOP collects when you practise, why, who processes it, where it is stored, how long it is kept, and how to ask for it to be deleted.",
+    "What SAT TOP collects when you practice, why, who processes it, where it is stored, how long it is kept, and how to ask for it to be deleted.",
   alternates: { canonical: "/privacy" },
   // Without a block of its own this page inherited the root layout's openGraph
   // WHOLESALE - og:url included - so a link to /privacy pasted into Telegram
@@ -24,7 +24,7 @@ export const metadata = {
   openGraph: {
     title: "Privacy Policy · SAT TOP",
     description:
-      "What SAT TOP collects when you practise, why, who processes it, where it is stored, how long it is kept, and how to ask for it to be deleted.",
+      "What SAT TOP collects when you practice, why, who processes it, where it is stored, how long it is kept, and how to ask for it to be deleted.",
     url: `${SITE_URL}/privacy`,
     images: [
       {
@@ -96,7 +96,7 @@ export default function PrivacyPolicyPage() {
               </li>
               <li>
                 The highlights and notes you make on questions while
-                practising, in mock exams and on past papers.
+                practicing, in mock exams and on past papers.
               </li>
               <li>
                 If you ask a mentor to call you back, the name and phone

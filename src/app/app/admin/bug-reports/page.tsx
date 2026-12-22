@@ -44,7 +44,7 @@ export default async function AdminBugReportsPage({
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <BackLink href="/app/admin" label="Admin" />
-      <h1 className="mt-3 font-heading text-2xl text-text">Bug reports</h1>
+      <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Bug reports</h1>
       <p className="mt-1 text-text-2">
         {openCount} open of {reports.length} total.
       </p>
@@ -54,14 +54,14 @@ export default async function AdminBugReportsPage({
       <p className="mt-3">
         <a
           href={includeResolved ? "/app/admin/bug-reports" : "/app/admin/bug-reports?all=1"}
-          className="inline-flex min-h-11 items-center rounded-[2px] border border-divider bg-surface px-4 text-sm text-blue"
+          className="inline-flex min-h-11 items-center rounded-control border border-divider bg-surface px-4 text-sm text-blue"
         >
           {includeResolved ? "Show unresolved only" : "Show resolved too"}
         </a>
       </p>
 
       {visible.length === 0 ? (
-        <p className="mt-8 rounded-[2px] border border-divider bg-surface p-5 text-text-2">
+        <p className="mt-8 rounded-card border border-divider bg-surface p-5 text-text-2">
           {reports.length === 0
             ? "No bug reports yet."
             : "Nothing outstanding. Every report has been marked resolved."}
@@ -69,7 +69,7 @@ export default async function AdminBugReportsPage({
       ) : (
         <div className="mt-6 flex flex-col gap-3">
           {visible.map((r) => (
-            <div key={r.id} className="rounded-[2px] border border-divider bg-surface p-4">
+            <div key={r.id} className="rounded-card border border-divider bg-surface p-4">
               <div className="flex items-start justify-between gap-3">
                 <p className="flex-1 text-sm text-text">{r.description}</p>
                 <span className={`shrink-0 text-xs font-medium ${URGENCY_COLOR[r.urgency]}`}>
@@ -88,7 +88,7 @@ export default async function AdminBugReportsPage({
                   href={r.attachmentUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2 inline-flex min-h-11 items-center rounded-[2px] border border-divider bg-canvas px-4 text-sm text-blue"
+                  className="mt-2 inline-flex min-h-11 items-center rounded-control border border-divider bg-canvas px-4 text-sm text-blue"
                 >
                   See the student&apos;s screenshot
                 </a>

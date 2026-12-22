@@ -26,17 +26,17 @@ export default async function MaterialsPage() {
   ]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 sm:py-8">
       <BackLink href="/app" label="Home" />
-      <h1 className="mt-2 font-heading text-2xl text-text">Materials</h1>
+      <h1 className="mt-2 font-heading text-2xl font-semibold text-text">Materials</h1>
       <p className="mt-1 text-text-2">
         SAT TOP’s own books. Every question has a step-by-step solution in Uzbek.
       </p>
 
       {books.length === 0 ? (
-        <div className="mt-8 flex flex-col items-center gap-3 rounded-card border border-divider bg-surface px-6 py-10 text-center">
-          <MaterialsIcon className="text-text-3" />
-          <p className="text-text">No books here yet</p>
+        <div className="mt-8 flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-10 text-center">
+          <MaterialsIcon width={28} height={28} className="text-text-2" />
+          <h2 className="font-heading text-lg font-semibold text-text">No books here yet</h2>
         </div>
       ) : (
         <>
@@ -46,7 +46,7 @@ export default async function MaterialsPage() {
             if (shelf.length === 0) return null;
             return (
               <section key={subject} aria-labelledby={`materials-${subject}`} className="mt-8">
-                <h2 id={`materials-${subject}`} className="font-heading text-lg text-text">
+                <h2 id={`materials-${subject}`} className="font-heading text-lg font-semibold text-text">
                   {heading}
                 </h2>
                 <ul className="mt-3 grid gap-4 md:grid-cols-2">
@@ -66,7 +66,7 @@ export default async function MaterialsPage() {
 // Said once, above the books, rather than on every one of them.
 function CourseOnly() {
   return (
-    <div className="mt-6 flex flex-col gap-3 rounded-card border border-divider bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mt-6 flex flex-col gap-3 rounded-card bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="flex items-start gap-3 text-text">
         <LockIcon className="mt-0.5 h-5 w-5 shrink-0 text-text-3" />
         <span>

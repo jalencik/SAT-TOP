@@ -85,7 +85,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
                   key={t}
                   type="button"
                   onClick={() => setTopic(t)}
-                  className={`flex min-h-11 items-center rounded-[2px] border px-3 text-left text-sm transition-colors ${
+                  className={`flex min-h-11 items-center rounded-control border px-3 text-left text-sm transition-colors ${
                     topic === t
                       ? "border-blue bg-blue/10 text-text"
                       : "border-divider text-text-2 hover:text-text"
@@ -116,7 +116,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
               onChange={(e) => setBody(e.target.value)}
               rows={6}
               placeholder={topic === "Other" ? "Tell us what's going on…" : "Write your question here…"}
-              className="min-h-32 w-full flex-1 rounded-[2px] border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
+              className="min-h-32 w-full flex-1 rounded-control border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
             />
           </div>
 
@@ -129,7 +129,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
           <button
             type="submit"
             disabled={state === "sending" || !body.trim()}
-            className="flex min-h-11 items-center justify-center rounded-[2px] bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
+            className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
           >
             {state === "sending" ? "Sending…" : "Send message"}
           </button>

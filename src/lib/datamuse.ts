@@ -21,8 +21,23 @@ const TIMEOUT_MS = 2000;
 type DatamuseWord = { word?: string };
 
 export async function suggestSpelling(word: string, max = 5): Promise<string[]> {
+  const near = await spelledLike(word, max);
+  return (near ?? []).filter((w) => w.toLowerCase() !== word.trim().toLowerCase());
+}
+
+// The words to offer instead, for a word that nobody spells this way. Empty when
+// the word is known, and empty when Datamuse did not answer: not knowing is no
+// reason to doubt a student's spelling.
+export async function correctionsFor(word: string): Promise<string[]> {
+  const near = await spelledLike(word, 5);
+  if (!near || near.some((w) => w.toLowerCase() === word.trim().toLowerCase())) return [];
+  return near.slice(0, 3);
+}
+
+// Null when there was no answer.
+async function spelledLike(word: string, max: number): Promise<string[] | null> {
   const trimmed = word.trim();
-  if (!trimmed) return [];
+  if (!trimmed) return null;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -30,16 +45,14 @@ export async function suggestSpelling(word: string, max = 5): Promise<string[]> 
   try {
     const url = `${API_BASE}?sp=${encodeURIComponent(trimmed)}&max=${max}`;
     const res = await fetch(url, { signal: controller.signal, next: { revalidate: 3600 } });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
 
     const data = (await res.json()) as DatamuseWord[];
-    if (!Array.isArray(data)) return [];
+    if (!Array.isArray(data)) return null;
 
-    return data
-      .map((d) => d.word)
-      .filter((w): w is string => Boolean(w && w.toLowerCase() !== trimmed.toLowerCase()));
+    return data.map((d) => d.word).filter((w): w is string => Boolean(w));
   } catch {
-    return [];
+    return null;
   } finally {
     clearTimeout(timeout);
   }

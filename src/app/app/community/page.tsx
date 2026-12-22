@@ -54,20 +54,21 @@ export default async function CommunityPage() {
           and a squashed 30px header is the same bug as a header that scrolls
           away. Opaque bg-canvas because messages pass directly under it. */}
       {/* gap-3 rather than gap-2: BackLink carries -mx-2, so 8px of any gap is
-          swallowed cancelling its own tap-target padding. */}
-      <header className="flex shrink-0 items-center gap-3 border-b border-divider bg-canvas px-2 py-1.5 sm:px-4 sm:py-2">
+          swallowed cancelling its own tap-target padding. px-3 sm:px-4 is the
+          list's own side space, so the arrow stands over the messages. */}
+      <header className="flex shrink-0 items-center gap-3 border-b border-divider bg-canvas px-3 py-1.5 sm:px-4 sm:py-2">
         <BackLink href="/app" />
         {/* min-w-0 is what lets the two truncates below actually truncate:
             a flex item's default min-width is its content, so a long name or
             sentence would otherwise widen the header instead of clipping. */}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-heading text-base text-text sm:text-lg">Community</h1>
+          <h1 className="truncate font-heading text-lg font-semibold text-text">Community</h1>
           {/* Shortened from a full sentence to a channel subtitle. At 375px,
               minus the Back control, this line has ~290px - the old copy
               ("One shared room for every SAT TOP student and staff member.")
               needed roughly 370px and would have been cut mid-word on every
               phone in the audience. */}
-          <p className="truncate text-[11px] text-text-3">One shared room for students and staff.</p>
+          <p className="truncate text-sm text-text-2">One shared room for students and staff.</p>
         </div>
       </header>
 

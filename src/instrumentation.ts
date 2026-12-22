@@ -1,5 +1,5 @@
-// Captures the REAL text of a server-side failure - and owns the write budget
-// that BOTH error recorders share.
+// Captures the REAL text of a server-side failure, owns the write budget that
+// BOTH error recorders share, and sorts what they wrote for the Errors page.
 //
 // WHY THIS FILE EXISTS. The error boundaries report `error.message`, and in a
 // PRODUCTION build React refuses to hand a server-render error's real message
@@ -41,6 +41,7 @@
 // module scope would be a startup error rather than a swallowed one. A `import
 // type` is erased by the compiler and cannot do that.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ClientErrorRow } from "@/lib/client-errors";
 
 /** How far back every cap and every dedupe below looks. */
 export const ERROR_RATE_WINDOW_MS = 60_000;
@@ -173,6 +174,9 @@ export async function alreadyRecorded(
   return (count ?? 0) > 0;
 }
 
+/** What the server's own record says in `message`; the real words are beside it. */
+const SERVER_RECORD = "Server render failed - see server_message";
+
 /**
  * The body of onRequestError, with the Supabase client passed in rather than
  * built inside, so the rules below can be driven directly by a test.
@@ -237,7 +241,7 @@ export async function recordServerError(
   const { error: insertError } = await supabase.from("client_errors").insert({
     user_id: null,
     path: input.path,
-    message: "Server render failed - see server_message",
+    message: SERVER_RECORD,
     server_message: input.message,
     digest: input.digest,
     boundary: "root",
@@ -273,4 +277,188 @@ export async function onRequestError(
     // Terminal on purpose. Recording a failure must never become a failure.
     console.error("[instrumentation] could not record a server error:", e);
   }
+}
+
+// ------------------------------------------------- reading the records back
+
+// ONE ENTRY PER CAUSE, for /app/admin/errors. That page showed a card for every
+// record, and 51 of them were really a handful of causes: a fault gets a new
+// digest after every deploy, the server and the student's browser both write it
+// down, and the browser's record cannot say what went wrong.
+//
+// These are here because this is the plain module of the pair (see the top), so
+// tests/error-groups.test.ts can call them with records like the real ones. The
+// sentences the owner reads about each kind are in the page.
+
+/** What the page reads at once, and so the most one press of its button resolves. */
+export const ERRORS_ON_PAGE = 100;
+
+// What a browser says when it was not told. In production React sends this
+// sentence, or only its number (#441), in place of a server error's real words.
+const NOT_TOLD =
+  /^(?:An error occurred in the Server Components render|Minified React error #441\b|Server render failed\b)/;
+
+export function browserWasNotTold(message: string): boolean {
+  return NOT_TOLD.test(message);
+}
+
+export type ErrorKind =
+  | "locked"
+  | "old-page"
+  | "refused"
+  | "translator"
+  | "database"
+  | "offline"
+  | "other";
+
+// THE FAULTS THIS SITE HAS HAD, by the words the computer uses for them. The
+// first match wins, and the order matters: "Failed to fetch dynamically imported
+// module" is about an old page, a bare "Failed to fetch" about the connection.
+const KNOWN_FAULTS: [ErrorKind, RegExp][] = [
+  // LIVE_EXAM_LOCK in src/lib/exam-containment.ts.
+  ["locked", /part of a mock exam you have in progress/i],
+  // A tab from before the last deploy asks for files and actions that are gone.
+  [
+    "old-page",
+    /failed to find server action|server action .*was not found on the server|failed to load chunk|loading (?:css )?chunk|dynamically imported module|importing a module script failed/i,
+  ],
+  // Next compares the address a request came from with the site's own.
+  ["refused", /invalid server actions request/i],
+  // removeChild and insertBefore: a translated page has had its text swapped from
+  // under React. Safari has its own sentence for it.
+  ["translator", /not a child of this node|the object can ?not be found here/i],
+  // "TypeError: fetch failed" is how supabase-js reports not reaching it at all.
+  [
+    "database",
+    /gateway time-?out|bad gateway|service unavailable|upstream|statement timeout|acquiring connection|PGRST00\d|TypeError: fetch failed|HTTP 50[234]/i,
+  ],
+  // The last one is the server's side of it: nobody was there to finish sending to.
+  [
+    "offline",
+    /^(?:TypeError: )?(?:failed to fetch|load failed|networkerror when attempting)|network connection was lost|connection appears to be offline|destination stream closed early/i,
+  ],
+];
+
+export function errorKind(words: string): ErrorKind {
+  return KNOWN_FAULTS.find(([, said]) => said.test(words))?.[0] ?? "other";
+}
+
+/** A message without its ids and numbers, so that one fault reads the same twice. */
+export function sameWords(message: string): string {
+  // Here the number is the message: it is all that production React prints.
+  const numbered = /^Minified React error #\d+/.exec(message);
+  if (numbered) return numbered[0];
+  return message
+    .replace(/[\w-]+/g, (word) => (/\d/.test(word) ? "#" : word))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export type ErrorCause = {
+  /** The same fault has the same key. */
+  key: string;
+  kind: ErrorKind;
+  /** Every record of it, newest first. */
+  records: ClientErrorRow[];
+  /** How often it happened, which can be fewer than its records - see countFailures. */
+  times: number;
+  /** How many different signed-in people it happened to. */
+  people: number;
+  /** How many of those times only the server saw it, so nobody knows who was there. */
+  onServer: number;
+  /** How many of those times the visitor was not signed in. */
+  signedOut: number;
+  /** The server's real words, and the browser's: one example of each wording. */
+  serverSaid: string[];
+  phoneSaid: string[];
+};
+
+// Asks for the real words too: a signed-out visitor can send any message at all.
+function isServerRecord(r: ClientErrorRow): boolean {
+  return r.userId === null && r.message === SERVER_RECORD && r.serverMessage !== null;
+}
+
+// ONE FAILURE OFTEN LEAVES TWO RECORDS. The server writes its own while the page
+// is failing, and the student's browser sends another a moment later with the
+// same digest. The browser's knows who it was, so that is the one to count.
+function countFailures(records: ClientErrorRow[]): ClientErrorRow[] {
+  return records.filter(
+    (r) =>
+      !isServerRecord(r) ||
+      !records.some(
+        (other) =>
+          !isServerRecord(other) &&
+          other.digest === r.digest &&
+          Math.abs(Date.parse(other.createdAt) - Date.parse(r.createdAt)) <= ERROR_RATE_WINDOW_MS
+      )
+  );
+}
+
+function oneOfEachWording(messages: string[]): string[] {
+  const seen = new Map<string, string>();
+  for (const message of messages) {
+    if (!seen.has(sameWords(message))) seen.set(sameWords(message), message);
+  }
+  return [...seen.values()];
+}
+
+/**
+ * One entry per cause, the one seen last first.
+ *
+ * Records with the same digest always end up together, and any one of them that
+ * has the server's real words speaks for the others. A fault this file knows is
+ * one entry whatever its digests. Anything else goes by its words: the server's,
+ * or the browser's together with how much of the screen was lost.
+ */
+export function groupErrors(rows: ClientErrorRow[]): ErrorCause[] {
+  const newestFirst = [...rows].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+  const byDigest = new Map<string, string>();
+  for (const r of newestFirst) {
+    if (!r.digest) continue;
+    if (r.serverMessage) byDigest.set(r.digest, r.serverMessage);
+    else if (!browserWasNotTold(r.message) && !byDigest.has(r.digest)) byDigest.set(r.digest, r.message);
+  }
+
+  const groups = new Map<string, { kind: ErrorKind; records: ClientErrorRow[] }>();
+  for (const r of newestFirst) {
+    const words =
+      (r.digest && byDigest.get(r.digest)) || (browserWasNotTold(r.message) ? null : r.message);
+    const kind = words ? errorKind(words) : "other";
+    let key: string = kind;
+    if (kind === "other") {
+      if (r.digest) key = words ? `words ${sameWords(words)}` : `digest ${r.digest}`;
+      else key = `${r.boundary} ${words ? sameWords(words) : r.path}`;
+    }
+    const group = groups.get(key) ?? { kind, records: [] };
+    group.records.push(r);
+    groups.set(key, group);
+  }
+
+  // A Map keeps the order its keys first came in, which is newest first already.
+  return [...groups].map(([key, { kind, records }]) => {
+    const failures = countFailures(records);
+    return {
+      key,
+      kind,
+      records,
+      times: failures.length,
+      people: new Set(records.flatMap((r) => r.userId ?? [])).size,
+      onServer: failures.filter(isServerRecord).length,
+      signedOut: failures.filter((r) => r.userId === null && !isServerRecord(r)).length,
+      serverSaid: oneOfEachWording(records.flatMap((r) => r.serverMessage ?? [])),
+      phoneSaid: oneOfEachWording(records.filter((r) => !isServerRecord(r)).map((r) => r.message)),
+    };
+  });
+}
+
+/**
+ * The digests whose real words are on none of these records, for one more look
+ * in the table. Next's own digests only, a number with sometimes "@E394" after
+ * it: a browser's copy is whatever the caller sent, and these go into a query.
+ */
+export function digestsWithoutWords(rows: ClientErrorRow[]): string[] {
+  const told = new Set(rows.flatMap((r) => (r.serverMessage ? (r.digest ?? []) : [])));
+  const missing = rows.flatMap((r) => (r.digest && !told.has(r.digest) ? r.digest : []));
+  return [...new Set(missing)].filter((digest) => /^\d+(?:@E\d+)?$/.test(digest));
 }

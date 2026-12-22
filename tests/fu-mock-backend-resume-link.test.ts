@@ -106,12 +106,25 @@ describe("the mocks card uses it for Resume, and the action for everything else"
     assert.match(el, /ariaLabel=\{`\$\{actionLabel\} \$\{mock\.title\}`\}/, "a screen reader cannot tell which mock this Resume opens");
   });
 
-  test("it is still the card's full-width 44px filled button with 2px corners", () => {
-    const el = page().match(/<ResumeLink\b[\s\S]*?\/>/)?.[0] ?? "";
-    const cls = el.match(/className="([^"]*)"/)?.[1] ?? "";
-    for (const c of ["mt-auto", "flex", "min-h-11", "w-full", "items-center", "justify-center", "rounded-[2px]", "bg-blue-button", "text-on-accent"]) {
-      assert.ok(cls.split(/\s+/).includes(c), `the Resume button lost ${c}`);
+  test("it is still the card's one button: full width, filled, 44px, and the twin of Start exam", () => {
+    const look = (tag: string) => page().match(new RegExp(`<${tag}\\b[^>]*?className=\\{(\\w+)\\}`))?.[1];
+    const name = look("ResumeLink");
+    assert.ok(name, "the Resume button's classes are not where the card keeps them");
+    // One look for both, or a card changes its button the moment a mock is
+    // opened, and one of the two reads as switched off.
+    assert.equal(look("StartMockButton"), name, "Resume and Start exam no longer look the same");
+    const cls = (page().match(new RegExp(`const ${name} =\\s*"([^"]*)"`))?.[1] ?? "").split(/\s+/);
+    for (const c of ["flex", "w-full", "items-center", "justify-center", "bg-blue-button", "text-on-accent"]) {
+      assert.ok(cls.includes(c), `the Resume button lost ${c}`);
     }
+    const height = Number(cls.find((c) => /^min-h-\d+$/.test(c))?.slice("min-h-".length));
+    assert.ok(height >= 11, `the Resume button is under 44px tall: ${cls.join(" ")}`);
+    assert.ok(cls.some((c) => c === "rounded-control" || c === "rounded-choice"), "its corners are not the ones buttons have here");
+  });
+
+  test("and it stands at the bottom of the card, so a row of cards has its buttons on one line", () => {
+    const [, around] = page().match(/<div className="([^"]*)">\s*\{resume \?/) ?? [];
+    assert.ok(around?.split(/\s+/).includes("mt-auto"), "the button hangs right under the card's words again");
   });
 
   test("the page imports it from its own file", () => {

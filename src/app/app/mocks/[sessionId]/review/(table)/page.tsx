@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getMockReview } from "@/lib/mock-review";
-import type { ReviewModule } from "@/lib/mock-review-grade";
+import { skillsToPractice, type ReviewModule } from "@/lib/mock-review-grade";
 import { formatTashkentDate } from "@/lib/tashkent-time";
+import { BackLink } from "@/components/app/BackLink";
+import { PracticeNext } from "@/components/mock/PracticeNext";
 import { ReviewQuestionTables, type ReviewTableModule } from "@/components/mock/ReviewQuestionTables";
 
 // SCORE DETAILS - every question of a finished mock, and whether the student
@@ -20,7 +22,7 @@ import { ReviewQuestionTables, type ReviewTableModule } from "@/components/mock/
 //   - ONE TABLE PER MODULE rather than one flat table with a Section column.
 //     College Board's own answer-key PDFs group exactly this way (section, then
 //     Module 1 / Module 2), and it drops a column that would otherwise read
-//     "Reading and Writing" 54 times on a screen with no room for it.
+//     "Reading & Writing" 54 times on a screen with no room for it.
 //   - "Show: All / Incorrect / Omitted". College Board sorts columns instead.
 //     The owner asked for students to be able to "see and review their
 //     mistakes" explicitly, and a filter puts every mistake one tap away. The
@@ -40,7 +42,8 @@ import { ReviewQuestionTables, type ReviewTableModule } from "@/components/mock/
 
 export const metadata = { title: "Score details · SAT TOP" };
 
-const SECTION_LABEL = { rw: "Reading and Writing", math: "Math" } as const;
+const SECTION_LABEL = { rw: "Reading & Writing", math: "Math" } as const;
+const SECTION_BAR = { rw: "bg-rw", math: "bg-math" } as const;
 
 // THE ROWS THE BROWSER IS HANDED, built field by field and never by spreading
 // a row. These become client props, so every field here is shipped to the
@@ -92,19 +95,14 @@ export default async function MockReviewPage({ params }: { params: Promise<{ ses
   const rawTotal = review.modules.reduce((sum, m) => sum + m.questionCount, 0);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10">
-      <Link
-        href={`/app/mocks/${sessionId}`}
-        className="inline-flex min-h-11 items-center text-sm text-text-2 hover:text-text"
-      >
-        ← Back to results
-      </Link>
+    <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:py-10">
+      <BackLink href={`/app/mocks/${sessionId}`} label="Back to results" />
 
-      <p className="mt-2 text-xs tracking-wide text-text-3 uppercase">{review.mockTitle}</p>
-      <h1 className="mt-1 font-heading text-2xl text-text sm:text-3xl">Score details</h1>
-      {review.finishedAt && (
-        <p className="mt-1 text-sm text-text-2">Finished {formatTashkentDate(review.finishedAt, "en-GB")}</p>
-      )}
+      <h1 className="mt-2 font-heading text-2xl font-semibold text-text sm:text-3xl">Score details</h1>
+      <p className="mt-1 text-base text-text-2">
+        {review.mockTitle}
+        {review.finishedAt && `, finished ${formatTashkentDate(review.finishedAt)}`}
+      </p>
 
       {/* THE HONEST HEADLINE FOR AN ATTEMPT THAT STOPPED EARLY. The old results
           screen said "You finished" over an attempt ejected in Module 1, and the
@@ -118,7 +116,7 @@ export default async function MockReviewPage({ params }: { params: Promise<{ ses
           rule since then. "Every answer you gave was saved" is not claimed: an
           answer still queued offline at the third strike never arrives. */}
       {(review.endedEarly || review.voidedCount > 0) && (
-        <p className="mt-4 rounded-[2px] border border-divider bg-surface px-4 py-3 text-sm text-pretty text-text-2">
+        <p className="mt-4 rounded-control bg-surface px-4 py-3 text-base text-pretty text-text">
           {review.endedEarly
             ? review.voidedCount > 0
               ? "This attempt ended early under the focus-mode rule. The answers that reached us are below; the module it ended on is not counted in your score."
@@ -128,42 +126,25 @@ export default async function MockReviewPage({ params }: { params: Promise<{ ses
       )}
 
       {review.withheldCount > 0 && (
-        <p className="mt-4 rounded-[2px] border border-blue/40 bg-blue/10 px-4 py-3 text-sm text-pretty text-text">
+        <p className="mt-4 rounded-control bg-surface px-4 py-3 text-base text-pretty text-text">
           {review.withheldCount === 1 ? "One question here is" : `${review.withheldCount} questions here are`} also
           on the mock you are sitting right now, so {review.withheldCount === 1 ? "its answer is" : "their answers are"}{" "}
           hidden until that attempt ends.
         </p>
       )}
 
-      <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {review.estimate && (
-          <div className="col-span-2 rounded-[2px] border border-divider bg-surface p-4 sm:col-span-1">
-            <p className="text-xs tracking-wide text-text-3 uppercase">Estimated score</p>
-            <p className="mt-1 font-heading text-3xl text-text">{review.estimate.totalMid}</p>
-            <p className="text-xs text-text-3">400–1600</p>
-          </div>
-        )}
-        <div className="rounded-[2px] border border-divider bg-surface p-4">
-          <p className="text-xs tracking-wide text-text-3 uppercase">Correct</p>
-          <p className="mt-1 font-heading text-2xl text-text">
-            {rawCorrect}
-            <span className="text-base font-normal text-text-3"> / {rawTotal}</span>
-          </p>
-          <p className="text-xs text-text-3">{review.voidedCount > 0 ? "a focus-mode module counts as 0" : "questions sat"}</p>
-        </div>
-        <div className="rounded-[2px] border border-divider bg-surface p-4">
-          <p className="text-xs tracking-wide text-text-3 uppercase">To review</p>
-          <p className="mt-1 font-heading text-2xl text-text">{review.counts.incorrect + review.counts.omitted}</p>
-          <p className="text-xs text-text-3">
-            {review.counts.incorrect} incorrect · {review.counts.omitted} omitted
-          </p>
-        </div>
-      </section>
+      <dl className="mt-6 flex divide-x divide-divider rounded-card bg-surface py-4">
+        {review.estimate && <Fact value={String(review.estimate.totalMid)} label="estimated score" />}
+        <Fact value={`${rawCorrect} of ${rawTotal}`} label="correct" />
+        <Fact value={String(review.counts.incorrect + review.counts.omitted)} label="to review" />
+      </dl>
+
+      <PracticeNext skills={skillsToPractice(review.modules)} className="mt-8" />
 
       {review.domains.length > 0 && <KnowledgeAndSkills domains={review.domains} />}
 
       <section className="mt-8" aria-labelledby="questions-heading">
-        <h2 id="questions-heading" className="font-heading text-lg text-text">
+        <h2 id="questions-heading" className="font-heading text-lg font-semibold text-text">
           Questions
         </h2>
 
@@ -173,17 +154,28 @@ export default async function MockReviewPage({ params }: { params: Promise<{ ses
       <div className="mt-10 flex flex-col gap-3 sm:flex-row">
         <Link
           href="/app/performance"
-          className="flex min-h-11 items-center justify-center rounded-[2px] border border-input-border px-4 text-sm font-medium text-text hover:border-text-3"
+          className="flex min-h-12 items-center justify-center rounded-control border border-input-border px-5 text-base text-text hover:bg-surface"
         >
           All my mocks in Performance
         </Link>
         <Link
           href="/app/mocks"
-          className="flex min-h-11 items-center justify-center rounded-[2px] border border-input-border px-4 text-sm font-medium text-text hover:border-text-3"
+          className="flex min-h-12 items-center justify-center rounded-control border border-input-border px-5 text-base text-text hover:bg-surface"
         >
           Back to mocks
         </Link>
       </div>
+    </div>
+  );
+}
+
+function Fact({ value, label }: { value: string; label: string }) {
+  return (
+    // Upside down on purpose: a name comes before its number in the page, and
+    // under it on the screen.
+    <div className="flex min-w-0 flex-1 flex-col-reverse justify-end px-1 text-center sm:px-3">
+      <dt className="text-sm text-text-2">{label}</dt>
+      <dd className="font-heading text-lg font-semibold whitespace-nowrap text-text sm:text-2xl">{value}</dd>
     </div>
   );
 }
@@ -206,28 +198,31 @@ function KnowledgeAndSkills({
 
   return (
     <section className="mt-8" aria-labelledby="skills-heading">
-      <h2 id="skills-heading" className="font-heading text-lg text-text">
+      <h2 id="skills-heading" className="font-heading text-lg font-semibold text-text">
         Knowledge and skills
       </h2>
       <p className="mt-1 text-sm text-text-2">How you did in each content area the SAT measures, on this attempt.</p>
-      <div className="mt-4 grid gap-6 sm:grid-cols-2">
+      <div className="mt-4 grid gap-x-8 gap-y-6 sm:grid-cols-2">
         {groups.map((g) => (
           <div key={g.section}>
-            <h3 className="text-xs tracking-wide text-text-3 uppercase">{SECTION_LABEL[g.section]}</h3>
-            <ul className="mt-2 flex flex-col gap-3">
+            <h3 className="font-semibold text-text">{SECTION_LABEL[g.section]}</h3>
+            <ul className="mt-3 flex flex-col gap-3.5">
               {g.items.map((d) => {
                 const filled = d.total === 0 ? 0 : Math.round((d.correct / d.total) * 7);
                 return (
                   <li key={d.domain}>
-                    <div className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="font-medium text-text">{d.domain}</span>
-                      <span className="shrink-0 text-xs text-text-2">
+                    <div className="flex items-baseline justify-between gap-3 text-base">
+                      <span className="text-text">{d.domain}</span>
+                      <span className="shrink-0 text-sm text-text-2">
                         {d.correct} of {d.total}
                       </span>
                     </div>
                     <div className="mt-1.5 grid grid-cols-7 gap-0.5" aria-hidden="true">
                       {Array.from({ length: 7 }, (_, i) => (
-                        <span key={i} className={`h-2 ${i < filled ? "bg-blue" : "bg-divider"}`} />
+                        <span
+                          key={i}
+                          className={`h-2 first:rounded-l-full last:rounded-r-full ${i < filled ? SECTION_BAR[g.section] : "bg-divider"}`}
+                        />
                       ))}
                     </div>
                   </li>

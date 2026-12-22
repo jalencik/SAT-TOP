@@ -146,9 +146,9 @@ export function NotesPanel({
   return (
     <section
       aria-label="Your notes"
-      className="mb-5 rounded-[2px] border border-divider bg-surface p-3"
+      className="mb-6"
     >
-      <h2 className="mb-2 text-xs font-medium tracking-wide text-text-2 uppercase">Notes</h2>
+      <h2 className="mb-2 font-semibold text-text">Your notes</h2>
 
       <ul className="flex flex-col gap-2">
         {cards.map((annotation) => {
@@ -159,7 +159,7 @@ export function NotesPanel({
             // same <li> and the same textarea - focus and caret included.
             // The textarea's DOM id follows the CURRENT id, which is what the
             // focus effect above looks up.
-            <li key={key} className="rounded-[2px] border border-divider bg-canvas p-2">
+            <li key={key} className="rounded-control bg-surface p-3">
               {/* The quoted text is what makes a note findable later. Without
                   it a card reads "check the tense here" against nothing.
                   break-words because a highlight can land on a long unbroken
@@ -167,17 +167,20 @@ export function NotesPanel({
                   panel is a third of a 375px screen; the note itself is a
                   textarea below, which wraps on its own. */}
               <div className="mb-2 flex items-start justify-between gap-2">
-                <p
-                  className="min-w-0 flex-1 break-words border-l-2 pl-2 text-xs text-text-2 italic"
-                  style={{ borderColor: `var(--color-${annotation.colour})` }}
-                >
-                  {preview(annotation.quotedText)}
+                {/* A dot of the pen the words were marked with, so the note and
+                    its place in the passage can be matched at a glance. */}
+                <span
+                  aria-hidden="true"
+                  className={`swatch-${annotation.colour} mt-1 h-3 w-3 shrink-0 rounded-full`}
+                />
+                <p className="min-w-0 flex-1 break-words text-sm text-text-2">
+                  “{preview(annotation.quotedText)}”
                 </p>
                 <button
                   onClick={() => discard(key, annotation.id)}
                   aria-label="Delete this note"
                   title="Delete this note"
-                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] text-text-3 hover:text-red"
+                  className="-mt-2 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:text-red"
                 >
                   <svg
                     width="16"
@@ -210,7 +213,7 @@ export function NotesPanel({
                 maxLength={MAX_NOTE_CHARS}
                 rows={2}
                 placeholder="Why does this matter?"
-                className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas p-2 text-base text-text placeholder:text-text-3"
+                className="min-h-11 w-full rounded-control border border-input-border bg-canvas p-2 text-base text-text placeholder:text-text-3"
               />
             </li>
           );

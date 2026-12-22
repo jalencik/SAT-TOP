@@ -151,12 +151,12 @@ export default function DmcaPage() {
               </li>
               <li>
                 A statement that you have a good-faith belief that the use is
-                not authorised by the copyright owner, its agent, or the law.
+                not authorized by the copyright owner, its agent, or the law.
               </li>
               <li>
                 A statement that the information in the notice is accurate, and
                 &mdash; under penalty of perjury &mdash; that you are the
-                copyright owner or are authorised to act on their behalf.
+                copyright owner or are authorized to act on their behalf.
               </li>
               <li>
                 Your physical or electronic signature. A typed full name at the

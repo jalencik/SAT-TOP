@@ -1,7 +1,19 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { CheckIcon } from "@/components/app/icons";
+import { CloseIcon } from "@/components/practice/exam-icons";
 import { gradeQuizAttempt, type CourseQuizQuestionPublic, type QuizGradeResult } from "@/lib/course-quiz";
+
+// The four looks an answer choice has on a question (AnswerChoice.tsx). The
+// first ground differs: these stand on a card, and in the light theme a card is
+// the same white as a choice, so it takes the color of the page instead.
+const CHOICE = {
+  neutral: "border-transparent bg-canvas text-text enabled:hover:border-picked-edge",
+  picked: "border-picked-edge bg-picked text-on-picked",
+  correct: "border-green bg-green/15 text-text",
+  incorrect: "border-red bg-red/15 text-text",
+} as const;
 
 // Student-facing quiz runner for a course. MVP scope (AGENT_BRIEF): state
 // lives only in this component - no attempt history is saved, so refreshing
@@ -51,73 +63,66 @@ export function CourseQuiz({
   }
 
   return (
-    <div className="rounded-[2px] border border-divider bg-surface p-4">
-      <h2 className="text-sm font-medium text-text-2">{title}</h2>
+    <div className="rounded-card bg-surface p-4 sm:p-5">
+      <h2 className="font-heading text-lg font-semibold text-text">{title}</h2>
 
       {result && (
         // The score appears after grading with nothing to announce it, so a
         // screen-reader user pressed Submit and heard silence.
-        <div
-          role="status"
-          aria-live="polite"
-          className="animate-rise mt-3 rounded-[2px] border border-blue bg-blue/10 px-3 py-2"
-        >
-          <p className="font-heading text-lg text-text">
+        <div role="status" aria-live="polite" className="animate-rise mt-1">
+          <p className="font-heading text-2xl font-semibold text-text">
             {result.score} / {result.total} correct
           </p>
         </div>
       )}
 
-      <ol className="mt-4 flex flex-col gap-5">
+      <ol className="mt-4 flex flex-col gap-6">
         {questions.map((question, qi) => {
           const questionResult = resultByQuestion.get(question.id);
           return (
             <li key={question.id}>
-              <p className="text-sm text-text">
+              <p className="text-text">
                 {qi + 1}. {question.prompt}
               </p>
-              <div className="mt-2 flex flex-col gap-2">
+              <div className="mt-3 flex flex-col gap-2">
                 {question.choices.map((choice, ci) => {
                   const isSelected = answers[question.id] === ci;
                   const isCorrectChoice = !!questionResult && ci === questionResult.correctChoiceIndex;
                   const isWrongSelected = !!questionResult && !isCorrectChoice && isSelected;
-                  let style = "border-divider text-text-2";
-                  if (questionResult) {
-                    if (isCorrectChoice) {
-                      style = "border-green text-green";
-                    } else if (isWrongSelected) {
-                      style = "border-red text-red";
-                    }
-                  } else if (isSelected) {
-                    style = "border-blue text-text";
-                  }
+                  const look = isCorrectChoice
+                    ? "correct"
+                    : isWrongSelected
+                      ? "incorrect"
+                      : isSelected && !questionResult
+                        ? "picked"
+                        : "neutral";
                   return (
                     <button
                       key={ci}
                       type="button"
-                    // Selection was expressed only as a border colour, which a
-                    // screen reader cannot perceive at all - so a student using one
-                    // had no way to know which choice they had picked. Matches
-                    // AnswerChoice.tsx, which already does this.
-                    aria-pressed={isSelected}
+                      // Selection was expressed only as a color, which a
+                      // screen reader cannot perceive at all - so a student using one
+                      // had no way to know which choice they had picked. Matches
+                      // AnswerChoice.tsx, which already does this.
+                      aria-pressed={isSelected}
                       disabled={!!result || pending}
                       onClick={() => setAnswers((prev) => ({ ...prev, [question.id]: ci }))}
-                      className={`flex min-h-11 items-center justify-between gap-2 rounded-[2px] border px-3 text-left text-sm ${style}`}
+                      className={`flex min-h-12 items-center justify-between gap-3 rounded-choice border px-4 py-2.5 text-left transition-colors ${CHOICE[look]}`}
                     >
                       <span className="min-w-0 flex-1 break-words">{choice}</span>
-                      {/* Colour is never the only signal here either - see the
-                          same rule and its glyphs in AnswerChoice.tsx (practice
-                          engine). This screen had the color-only version of
-                          that exact bug: right/wrong was told by border/text
-                          colour alone, invisible to a colourblind student. */}
+                      {/* Color is never the only signal here either - see the
+                          same rule in AnswerChoice.tsx (practice engine). This
+                          screen had the color-only version of that exact bug:
+                          right/wrong was told by border/text color alone,
+                          invisible to a color-blind student. */}
                       {isCorrectChoice && (
-                        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-green">
-                          <TickGlyph /> Correct
+                        <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-green">
+                          <CheckIcon width={16} height={16} strokeWidth={2.5} /> Correct
                         </span>
                       )}
                       {isWrongSelected && (
-                        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-red">
-                          <CrossGlyph /> Incorrect
+                        <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-red">
+                          <CloseIcon width={16} height={16} strokeWidth={2.5} aria-hidden="true" /> Incorrect
                         </span>
                       )}
                     </button>
@@ -135,12 +140,12 @@ export function CourseQuiz({
         </p>
       )}
 
-      <div className="mt-4">
+      <div className="mt-5">
         {result ? (
           <button
             type="button"
             onClick={handleRetake}
-            className="min-h-11 rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
+            className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
           >
             Retake quiz
           </button>
@@ -149,50 +154,12 @@ export function CourseQuiz({
             type="button"
             disabled={!allAnswered || pending}
             onClick={handleSubmit}
-            className="min-h-11 rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent disabled:opacity-40"
+            className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-40"
           >
             {pending ? "Submitting…" : "Submit quiz"}
           </button>
         )}
       </div>
     </div>
-  );
-}
-
-// Duplicated from AnswerChoice.tsx rather than imported - that module isn't a
-// shared icon file, it's the practice engine's own component and its glyphs
-// aren't exported. Same two paths, same aria-hidden (the adjacent word is
-// what a screen reader announces).
-function TickGlyph() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-    >
-      <path d="m4 12.5 5.5 5.5L20 6" />
-    </svg>
-  );
-}
-
-function CrossGlyph() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-    >
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
   );
 }

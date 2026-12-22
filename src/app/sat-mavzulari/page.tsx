@@ -106,7 +106,7 @@ export default async function SatTopicsIndexPage() {
           </p>
 
           {groups.length === 0 ? (
-            <p className="mt-8 rounded-[2px] border border-divider bg-surface p-5 text-text-2">
+            <p className="mt-8 rounded-card border border-divider bg-surface p-5 text-text-2">
               Mavzular ro&apos;yxatini hozir yuklab bo&apos;lmadi. Birozdan keyin qayta urinib ko&apos;ring.
             </p>
           ) : (
@@ -137,7 +137,7 @@ export default async function SatTopicsIndexPage() {
                           <li key={topic.slug}>
                             <Link
                               href={`/sat-mavzulari/${topic.slug}`}
-                              className="flex min-h-11 items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface px-4 py-2.5 hover:border-input-border"
+                              className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-divider bg-surface px-4 py-2.5 hover:border-input-border"
                             >
                               <span className="min-w-0">
                                 <span className="block text-text">{topic.title}</span>
@@ -159,7 +159,7 @@ export default async function SatTopicsIndexPage() {
             })
           )}
 
-          <section className="mt-12 rounded-[2px] border border-divider bg-surface p-5">
+          <section className="mt-12 rounded-card border border-divider bg-surface p-5">
             <h2 className="font-heading text-xl text-text">Bu savollar bilan qanday ishlaysiz</h2>
             {/* Same cap, and on the paragraph rather than on the card: the
                 card keeps its border and its p-5. 83 and 90 characters a line
@@ -172,13 +172,13 @@ export default async function SatTopicsIndexPage() {
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/sign-in"
-                className="flex min-h-11 items-center rounded-[2px] bg-blue-button px-5 text-sm font-medium text-on-accent"
+                className="flex min-h-11 items-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent"
               >
                 Bepul mashq qilishni boshlash
               </Link>
               <Link
                 href="/sat-imtihon-sanalari"
-                className="flex min-h-11 items-center rounded-[2px] border border-divider px-5 text-sm text-text-2 hover:text-text"
+                className="flex min-h-11 items-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
               >
                 Imtihon sanalari
               </Link>

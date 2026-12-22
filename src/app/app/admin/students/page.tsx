@@ -40,7 +40,7 @@ export default async function AdminCourseStudentsPage({
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <BackLink href="/app/admin" label="Admin" />
-      <h1 className="mt-3 font-heading text-2xl text-text">Course students</h1>
+      <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Course students</h1>
       <p className="mt-1 max-w-prose text-text-2">
         The students here can open the SAT TOP books. Add the email each one signs in with.
       </p>

@@ -78,7 +78,7 @@ export default async function AdminOverviewPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Admin</h1>
+      <h1 className="font-heading text-2xl font-semibold text-text">Admin</h1>
       <p className="mt-1 text-text-2">
         See who has signed up, reply to students, and check what is broken.
       </p>
@@ -86,7 +86,7 @@ export default async function AdminOverviewPage() {
       {admin && (
         <Link
           href="/app/admin/content"
-          className="mt-6 flex items-center justify-between gap-4 rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
+          className="mt-6 flex items-center justify-between gap-4 rounded-card border border-divider bg-surface p-5 transition-colors hover:border-blue"
         >
           <span>
             <span className="block text-sm text-text-2">Landing page</span>
@@ -222,7 +222,7 @@ export default async function AdminOverviewPage() {
             owner he had one more tool than he has. Kept visible rather than
             deleted so the gap is a known gap, not a forgotten one. */}
         <div
-          className="animate-rise block rounded-[2px] border border-divider bg-surface p-5 opacity-60"
+          className="animate-rise block rounded-card border border-divider bg-surface p-5 opacity-60"
           style={{ animationDelay: "400ms" }}
         >
           <p className="text-sm text-text-3">Vocabulary</p>
@@ -307,7 +307,7 @@ function Card({
   return (
     <Link
       href={href}
-      className={`animate-rise block rounded-[2px] border bg-surface p-5 transition-colors hover:border-blue ${
+      className={`animate-rise block rounded-card border bg-surface p-5 transition-colors hover:border-blue ${
         highlight ? "border-orange/50" : "border-divider"
       }`}
       style={{ animationDelay: `${index * 40}ms` }}

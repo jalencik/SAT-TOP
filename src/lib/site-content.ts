@@ -23,6 +23,9 @@ export type Teacher = {
   highlight: string;
 };
 
+// "eyebrow", here and in the two sections below, was the line of small capitals
+// over the title. Nothing shows it any more and Admin has no field for it. It is
+// still read and written back, so saving a section does not change its row.
 export type TeachersSection = {
   eyebrow: string;
   heading: string;
@@ -894,8 +897,8 @@ export function normalizeSection<K extends SectionKey>(
 // Formatting shared by the public page and the admin screens
 // ---------------------------------------------------------------------------
 
-// formatUzs and percentAboveBenchmark moved to site-content-format.ts: they
-// are pure, and the admin editor is a client component, so importing them from
-// this module dragged the service-role Supabase client into the browser
-// bundle. Re-exported here so existing server-side importers keep working.
-export { formatUzs, percentAboveBenchmark } from "@/lib/site-content-format";
+// formatUzs moved to site-content-format.ts: it is pure, and the admin editor is
+// a client component, so importing it from this module dragged the service-role
+// Supabase client into the browser bundle. Re-exported here so existing
+// server-side importers keep working.
+export { formatUzs } from "@/lib/site-content-format";

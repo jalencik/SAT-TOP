@@ -54,13 +54,13 @@ function buildGroups(opts: {
         { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
         { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
         { label: "Materials", href: "/app/materials", icon: MaterialsIcon },
-        { label: "Available Courses", href: "/courses", icon: CoursesIcon },
-        // Straight at the word bank, not at /app/vocabulary. That page does
+                // Straight at the word bank, not at /app/vocabulary. That page does
         // nothing but redirect() here, so every tap on this row used to be
         // two server round trips - the redirect, then the page - before
         // anything changed on screen. isCurrent() below keeps the row lit on
         // all four vocabulary tabs, not only on the bank.
         { label: "Vocabulary", href: "/app/vocabulary/bank", icon: VocabIcon },
+        { label: "Courses", href: "/courses", icon: CoursesIcon },
       ],
     },
     {
@@ -79,12 +79,12 @@ function buildGroups(opts: {
       ],
     },
     {
-      title: "Settings",
+      title: "Help and community",
       items: [
-        { label: "Messages", href: "/app/messages", icon: MessageIcon, badge: opts.unreadMessages || undefined },
         // The one section every signed-in role - student or staff - shares
         // the same room in, unlike Messages' 1:1 threads.
         { label: "Community", href: "/app/community", icon: CommunityIcon },
+        { label: "Messages", href: "/app/messages", icon: MessageIcon, badge: opts.unreadMessages || undefined },
         // A ROW, NOT A FOOTER ICON. Settings used to live only in the footer
         // beside the avatar, wrapped in `{!collapsed && ...}` - so collapsing
         // the rail removed the ONLY link to /app/settings anywhere at >=768px
@@ -182,7 +182,9 @@ export function Sidebar({
     // the two never render together (md:flex here, md:hidden there).
     <nav
       aria-label="Main"
-      className={`hidden h-full shrink-0 flex-col border-r border-divider bg-surface transition-[width] duration-200 md:flex ${
+      // The deep blue of the menu, in the light theme as well (globals.css).
+      data-bar="menu"
+      className={`hidden h-full shrink-0 flex-col bg-bar transition-[width] duration-200 md:flex ${
         collapsed ? "w-20" : "w-72"
       }`}
     >
@@ -192,8 +194,8 @@ export function Sidebar({
         aria-label="SAT TOP home"
         title="SAT TOP"
       >
-        <MountainIcon className="h-8 w-8 shrink-0 text-yellow" />
-        {!collapsed && <span className="font-heading text-lg tracking-wide text-text">SAT TOP</span>}
+        <MountainIcon className="h-7 w-7 shrink-0 text-text" strokeWidth={2.25} />
+        {!collapsed && <span className="font-heading text-base font-semibold text-text">SAT TOP</span>}
       </Link>
 
       {/* [contain:layout] IS WHAT STOPS THE PAGE SCROLLING INTO EMPTY BLACK.
@@ -235,11 +237,10 @@ export function Sidebar({
           absolute, so containing it costs nothing. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 [contain:layout]">
         {groups.map((group) => (
-          <div key={group.title} className="mb-6">
-            {!collapsed && (
-              <p className="px-3 pb-2 text-xs font-medium tracking-wide text-text-3 uppercase">{group.title}</p>
-            )}
-            <ul className="flex flex-col gap-1">
+          // A hairline between the groups instead of a heading over each: the
+          // name is there for a screen reader, which cannot see the line.
+          <div key={group.title} className="border-divider/60 [&:not(:first-child)]:mt-3 [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-3">
+            <ul aria-label={group.title} className="flex flex-col gap-0.5">
               {group.items.map((item) => (
                 <li key={item.label}>
                   <SidebarLink
@@ -254,14 +255,14 @@ export function Sidebar({
           </div>
         ))}
 
-        <div className="mb-4">
-          <ul>
+        <div>
+          <ul className="flex flex-col gap-0.5 pt-0.5">
             <li>
               <button
                 type="button"
                 onClick={() => setSocialOpen(true)}
                 title="Follow us"
-                className={`flex min-h-11 w-full items-center gap-3 rounded-[2px] px-3 text-sm text-text-2 transition-colors hover:bg-canvas hover:text-text ${
+                className={`flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-[0.9375rem] text-text-2 transition-colors hover:bg-canvas hover:text-text ${
                   collapsed ? "justify-center" : ""
                 }`}
               >
@@ -321,15 +322,15 @@ export function Sidebar({
           Collapsed is unchanged and still stacks: 80px of rail is 56px of
           content, and two 44px targets side by side is 92px, which has never
           fitted and does not now. */}
-      <div className="shrink-0 border-t border-divider px-3 py-2">
+      <div className="shrink-0 border-t border-divider/60 px-3 py-2">
         <div className={collapsed ? "flex flex-col items-center gap-1" : "flex items-center gap-1"}>
         <Link
           href="/app/profile"
           title={`${profileName} · ${roleLabel}`}
           aria-current={pathname === "/app/profile" ? "page" : undefined}
-          className={`flex min-h-12 min-w-0 items-center gap-2 rounded-[2px] px-1 transition-colors ${
+          className={`flex min-h-12 min-w-0 items-center gap-2 rounded-control px-1 transition-colors ${
             collapsed ? "w-full justify-center" : "flex-1"
-          } ${pathname === "/app/profile" ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"}`}
+          } ${pathname === "/app/profile" ? "bg-lift text-text" : "text-text-2 hover:bg-canvas hover:text-text"}`}
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-button text-sm font-medium text-on-accent">
             {profileName.charAt(0).toUpperCase() || "?"}
@@ -359,7 +360,7 @@ export function Sidebar({
             href="/app/settings"
             aria-label="Settings"
             title="Settings"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 transition-colors hover:bg-canvas hover:text-text"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-3 transition-colors hover:bg-canvas hover:text-text"
           >
             <SettingsIcon />
           </Link>
@@ -368,7 +369,7 @@ export function Sidebar({
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-text-3 transition-colors hover:bg-canvas hover:text-text"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-3 transition-colors hover:bg-canvas hover:text-text"
           >
             <ChevronsLeftIcon className={collapsed ? "rotate-180" : ""} />
           </button>
@@ -412,7 +413,7 @@ function SidebarLink({
   const content = (
     <>
       <span className="relative">
-        <Icon className={active ? "text-blue" : "text-text-3"} />
+        <Icon className={active ? "text-text" : "text-text-3"} />
         {collapsed && !!item.badge && (
           <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red" aria-hidden="true" />
         )}
@@ -424,7 +425,7 @@ function SidebarLink({
           collapsed rail was nine unlabelled icons. */}
       <span className={collapsed ? "sr-only" : "flex-1"}>{item.label}</span>
       {!collapsed && item.comingSoon && (
-        <span className="rounded-[2px] border border-divider px-1.5 py-0.5 text-[10px] text-text-3">Soon</span>
+        <span className="rounded-chip border border-divider px-1.5 py-0.5 text-note text-text-3">Soon</span>
       )}
       {!!item.badge && (
         // Collapsing the sidebar used to DROP the unread count: expanded, the
@@ -441,7 +442,7 @@ function SidebarLink({
           {!collapsed && (
             <span
               aria-hidden="true"
-              className="flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] font-medium text-canvas"
+              className="flex min-h-5 min-w-5 items-center justify-center rounded-full bg-red px-1 text-note font-medium text-canvas"
             >
               {item.badge > 9 ? "9+" : item.badge}
             </span>
@@ -465,8 +466,8 @@ function SidebarLink({
     </>
   );
   // relative: PendingBar below is positioned against the row.
-  const className = `relative flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm transition-colors ${collapsed ? "justify-center px-0" : ""} ${
-    active ? "bg-canvas text-text" : "text-text-2 hover:bg-canvas hover:text-text"
+  const className = `relative flex min-h-11 items-center gap-3 rounded-control px-3 text-[0.9375rem] transition-colors ${collapsed ? "justify-center px-0" : ""} ${
+    active ? "bg-lift font-semibold text-text" : "text-text-2 hover:bg-canvas hover:text-text"
   }`;
 
   if (item.comingSoon) {
@@ -532,6 +533,6 @@ function PendingBar({ isActive }: { isActive: boolean }) {
   const { pending } = useLinkStatus();
   if (!pending || isActive) return null;
   return (
-    <span aria-hidden="true" className="pointer-events-none absolute inset-y-2 left-0 w-[2px] bg-blue" />
+    <span aria-hidden="true" className="pointer-events-none absolute inset-y-3 left-0 w-[3px] rounded-full bg-blue" />
   );
 }

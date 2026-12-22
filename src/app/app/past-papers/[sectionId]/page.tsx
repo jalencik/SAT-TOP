@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import {
-  formatSectionLabel,
   getSectionAttempts,
   getSectionQuestions,
   getSectionNeighbours,
@@ -119,7 +118,7 @@ export default async function PastPaperSectionPage({
       <PastPaperRunner
         sectionKind={section.section}
         subject={section.subject}
-        sectionLabel={formatSectionLabel(section)}
+        paperTitle={section.paper.title}
         questions={questions}
         // SAT TOP's own explanations, keyed by question id. Empty for every
         // question that has none, which is all of them until the backfill has

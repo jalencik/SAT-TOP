@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 // "Word bank", not "Vocab bank". Both navigations call this section
 // "Vocabulary" in full - the sidebar spells every destination out ("Question
-// Bank", "Past Papers", "Available Courses") and the phone's More sheet
+// Bank", "Past Papers", "Performance") and the phone's More sheet
 // matches it - so the section abbreviating ITSELF to "Vocab" the moment a
 // student walked into it made one place look like two. Repeating "Vocabulary"
 // inside the vocabulary section would only be longer, and this strip is
@@ -101,8 +101,8 @@ export default function VocabularyLayout({ children }: { children: ReactNode }) 
 // the tests pinning aria-current and the 44px target keep passing untouched.
 //
 // STATIC, NOT ANIMATED, for the reason SubjectTabLabel gives: globals.css
-// nulls .animate-ring, .animate-rise, .animate-pop and .animate-spin BY NAME
-// under prefers-reduced-motion, so a pulsing bar here would be an infinite
+// nulls .animate-rise, .animate-pop and .animate-spin BY NAME under
+// prefers-reduced-motion, so a pulsing bar here would be an infinite
 // animation none of those rules cover.
 //
 // FULL-STRENGTH bg-blue, not blue/50: a half-opacity blue composited on this

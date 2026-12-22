@@ -1,8 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { lockAppChrome } from "@/components/app/AppShellClient";
 import { QuestionBody, type RenderableQuestion } from "@/components/practice/QuestionBody";
-import { QuestionChips, SectionChip, type Difficulty } from "@/components/practice/QuestionChips";
 
 // ONE FINISHED MOCK QUESTION, DRAWN THE WAY IT WAS SAT.
 //
@@ -28,9 +28,8 @@ export function MockReviewQuestion({
   correctLabel,
   sprValue,
   verdict,
-  domain,
-  skill,
-  difficulty,
+  headerBar,
+  beforeStem,
   children,
 }: {
   question: RenderableQuestion;
@@ -38,14 +37,16 @@ export function MockReviewQuestion({
   correctLabel: string | null;
   sprValue: string;
   verdict: "correct" | "incorrect" | "omitted" | null;
-  domain: string | null;
-  skill: string | null;
-  difficulty: Difficulty | null;
+  headerBar: ReactNode;
+  beforeStem: ReactNode;
   children?: ReactNode;
 }) {
-  // A wrong pick is drawn red beside the green correct one - the "Incorrect"
-  // band AnswerChoiceList already reserves when it reveals. An omitted
-  // question has no pick to mark, only the correct row.
+  // This page covers the whole screen, so the menu under it must not be in the
+  // way of a keyboard or a screen reader.
+  useEffect(() => lockAppChrome(), []);
+
+  // A wrong pick is drawn red beside the green correct one. An omitted question
+  // has no pick to mark, only the correct row.
   const wrong =
     verdict === "incorrect" && selectedLabel && selectedLabel !== correctLabel ? new Set([selectedLabel]) : NONE;
 
@@ -62,18 +63,9 @@ export function MockReviewQuestion({
       onSprChange={noop}
       onToggleEliminate={noop}
       eliminateVisible={false}
-      beforeStem={
-        difficulty ? (
-          <QuestionChips
-            section={question.section}
-            domain={domain ?? undefined}
-            skill={skill ?? undefined}
-            difficulty={difficulty}
-          />
-        ) : (
-          <SectionChip section={question.section} />
-        )
-      }
+      headerBar={headerBar}
+      beforeStem={beforeStem}
+      splitResizable
     >
       {children}
     </QuestionBody>

@@ -27,9 +27,9 @@ import path from "node:path";
 //                       background, measured rgb(248,248,248). That white
 //                       paper IS the white slab in the screenshot; it is baked
 //                       into the picture, it is not our plate.
-//     0 of the 110      carry a genuinely coloured region (>0.5% of pixels
+//     0 of the 110      carry a genuinely colored region (>0.5% of pixels
 //                       saturated above 0.35). Not one scatterplot, not one
-//                       shaded region, not one coloured trend line.
+//                       shaded region, not one colored trend line.
 //   266 inline <svg> figures, none with a background rect of its own - those
 //                       are the ones the white plate exists for - and between
 //                       them exactly TWO non-grey inks in the whole bank:
@@ -40,16 +40,18 @@ import path from "node:path";
 //   rgb(255,146,146), still red. Lighter, which is the point - they are being
 //   drawn on black now.
 //
+// WHERE A FIGURE IS TURNED OVER NOW. On what is dark: the navy app, and a
+// question page the student made dark (More, Dark page). The white question
+// page and the page of a book leave a figure as it was printed.
+//
 // So the treatment does not need a "which figures may be inverted" rule,
-// because the class it would damage - a figure whose colour carries meaning -
+// because the class it would damage - a figure whose color carries meaning -
 // does not exist in this bank. That is a fact about the data, not a promise
 // about the filter, so it is written down here where the next person will find
 // it if the bank ever changes.
 //
-// WHAT ACTUALLY CHANGED. The dark-figures filter already existed and already
-// shipped - it was a switch in Settings that defaulted to OFF. This pass flips
-// the default: `light` becomes the thing a student opts INTO, and the shipped
-// state is the one the owner asked for. Nothing about the filter itself moved.
+// Dark figures are the default since 2026-09-10. `light` is the thing a student
+// opts INTO, with a switch in Settings.
 //
 // THE SECOND HALF: the question-to-question transition. Read the transition
 // block below for why it is an attribute tick and not a React key.
@@ -61,7 +63,7 @@ import path from "node:path";
 const ROOT = path.resolve(__dirname, "..");
 
 // NORMALISED, BECAUSE THE SELECTORS BELOW SPAN LINES.
-// core.autocrlf=true, so what is on disk depends on when git last materialised
+// core.autocrlf=true, so what is on disk depends on when git last materialized
 // the file. A multi-line selector written with \n cannot be found in a file
 // stored with \r\n - that exact trap turned tests/question-image-perf.test.ts
 // red this week with globals.css byte-identical in git's eyes.
@@ -116,61 +118,144 @@ function specificity(selector: string): [number, number, number] {
 const atLeast = (a: [number, number, number], b: [number, number, number]) =>
   a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
 
-// The opt-OUT selector. The whole flip lives in this one string: the ink is
-// armed for a root that has NOT been told to draw figures light, rather than
-// for one that has been told to draw them dark.
+// Who gets a figure turned over. The default is carried by the second selector:
+// the ink is armed for a root that has NOT been told to draw figures light,
+// rather than for one that has been told to draw them dark.
 const DEFAULT_ON_SELECTOR = ':root:not([data-theme="light"]):not([data-figure-theme="light"])';
+const ASKED_FOR_SELECTOR = ':root[data-figure-theme="dark"]';
+const DARK_PAGE_SELECTOR = ':root[data-page="dark"]:not([data-figure-theme="light"]) [data-paper="page"]';
 
-describe("a figure is dark on arrival, and white paper is what you switch to", () => {
+// The selector list of the one rule that turns figures over.
+const inkRule = (() => {
+  const at = css.search(/--figure-ink:\s*invert/);
+  assert.notEqual(at, -1, "nothing in globals.css turns a figure over");
+  const open = css.lastIndexOf("{", at);
+  return {
+    selectors: css
+      .slice(css.lastIndexOf("}", open) + 1, open)
+      .split(",\n")
+      .map((selector) => selector.trim()),
+    body: css.slice(open + 1, css.indexOf("}", at)),
+  };
+})();
+
+// The two pages that are white whatever the app is. The same rule names both.
+const WHITE_PAGE_SELECTOR = ':root:not([data-page="dark"]) [data-paper="page"]';
+const PAPER_SELECTOR = `[data-paper="book"],\n${WHITE_PAGE_SELECTOR}`;
+
+// WHAT A COLOR BECOMES. The filter and the blend, as the browser does them:
+// invert(1), then the hue-rotate matrix of the CSS filter spec at 180 degrees,
+// then screen onto the ground the figure stands on.
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const HALF_TURN = [
+  [-0.574, 1.43, 0.144],
+  [0.426, 0.43, 0.144],
+  [0.426, 1.43, -0.856],
+];
+const turnedOver = (hex: string) => {
+  const inverted = channels(hex).map((v) => 255 - v);
+  return HALF_TURN.map((row) =>
+    Math.min(255, Math.max(0, row.reduce((sum, k, i) => sum + k * inverted[i], 0)))
+  );
+};
+const onGround = (hex: string, ground: string) =>
+  turnedOver(hex).map((v, i) => Math.round(255 - ((255 - v) * (255 - channels(ground)[i])) / 255));
+
+const tokenIn = (block: string, name: string) => {
+  const found = block.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`));
+  assert.ok(found, `no --color-${name} here`);
+  return found[1];
+};
+// The navy set: what a dark page and the app itself are drawn in.
+const navy = (name: string) => tokenIn(css.slice(css.indexOf("@theme {")), name);
+
+describe("on anything dark a figure is dark on arrival, and a white card is what you switch to", () => {
   test("the ink is armed with no attribute on the page at all", () => {
     // A student who has never opened Settings has no data-figure-theme
     // anywhere - not on <html>, not in localStorage - so the default has to be
     // carried by the ABSENCE of the attribute. Keyed on :not([...="light"])
     // and not on :not([data-figure-theme]) so that a student who explicitly
     // chose dark, and therefore HAS the attribute, keeps it too.
-    const ink = declarations(DEFAULT_ON_SELECTOR);
-    assert.match(ink, /--figure-ink:\s*invert\(1\) hue-rotate\(180deg\)/);
+    assert.ok(inkRule.selectors.includes(DEFAULT_ON_SELECTOR), "figures are back to opt-in");
+    assert.match(inkRule.body, /--figure-ink:\s*invert\(1\) hue-rotate\(180deg\)/);
   });
 
   test("the switch still switches, in both directions", () => {
-    // Never ship a preference that silently does nothing. `light` turns the
-    // ink off by failing the :not() above; `dark` turns it on even for a
-    // student using the LIGHT site theme, which the default deliberately does
-    // not cover.
-    assert.match(css, /:root\[data-figure-theme="dark"\]/);
+    // `dark` turns the ink on even for a student whose app is light, which the
+    // default does not cover. `light` turns it off everywhere else, by failing
+    // the :not() in the other two selectors.
+    assert.ok(inkRule.selectors.includes(ASKED_FOR_SELECTOR));
+    for (const selector of inkRule.selectors) {
+      assert.match(
+        selector,
+        /\[data-figure-theme="dark"\]|:not\(\[data-figure-theme="light"\]\)/,
+        `"${selector}" turns figures over for a student who asked for white cards`
+      );
+    }
+  });
+
+  test("the default does not follow a student into the light theme", () => {
+    // The light app is a pale page, and a College Board figure is already
+    // black on white - there is nothing to fix, and inverting it would BE the
+    // bug. So every way in names something dark, or the student's own choice.
+    for (const selector of inkRule.selectors) {
+      assert.match(
+        selector,
+        /:not\(\[data-theme="light"\]\)|\[data-page="dark"\]|\[data-figure-theme="dark"\]/,
+        `"${selector}" would invert figures in the light theme too`
+      );
+    }
+  });
+
+  test("a figure on a white page stays as it was printed", () => {
+    // Even for a student with dark figures on. Turned over on white, black
+    // lines are white lines. The ink is set again on the page itself, so it
+    // beats what the page inherits from <html>.
+    const paper = declarations(PAPER_SELECTOR);
+    assert.match(paper, /--figure-ink:\s*none/);
+    assert.match(paper, /--figure-blend:\s*normal/);
+  });
+
+  test("a question page the student made dark turns them over again", () => {
+    // The light app included: the page is navy there as well.
+    assert.ok(inkRule.selectors.includes(DARK_PAGE_SELECTOR));
+    // The page's own set names a plate and a frame too, and must not win.
     assert.ok(
-      css.includes(DEFAULT_ON_SELECTOR),
-      "the default-on selector is gone, so figures are back to opt-in"
+      specificity(DARK_PAGE_SELECTOR)[1] > specificity(':root[data-page="dark"] [data-paper="page"]')[1]
     );
   });
 
-  test("the default does not follow a student onto the light canvas", () => {
-    // :not([data-theme="light"]) is load-bearing. On the light theme the page
-    // is #f2f4f8 and a College Board figure is already black on white - there
-    // is nothing to fix, and inverting it would BE the bug.
-    assert.ok(
-      DEFAULT_ON_SELECTOR.includes(':not([data-theme="light"])'),
-      "the default-on rule would invert figures on the light canvas too"
-    );
-  });
-
-  test("the plate and frame under the filter are still the pre-inverted pair", () => {
+  test("the plate is gone and the frame is the site's own, once they are turned over", () => {
     // They are painted on the same element the filter runs on, so what is
-    // declared here is what gets inverted: #ebebeb arrives as #141414 (one
-    // notch off --color-surface) and #a3a3a3 as #5c5c5c. Declaring the values
-    // the student should END UP seeing would show them the opposite.
-    const ink = declarations(DEFAULT_ON_SELECTOR);
-    assert.match(ink, /--color-figure-plate:\s*#ebebeb/);
-    assert.match(ink, /--color-figure-frame:\s*#a3a3a3/);
+    // declared is what gets turned over. White comes out black, and black
+    // blended with `screen` is the ground itself: no card at all. The frame
+    // has to come out as the frame of the navy set.
+    assert.match(inkRule.body, /--figure-blend:\s*screen/);
+    const plate = tokenIn(inkRule.body, "figure-plate");
+    const frame = tokenIn(inkRule.body, "figure-frame");
+    for (const ground of ["canvas", "surface"]) {
+      assert.deepEqual(onGround(plate, navy(ground)), channels(navy(ground)), `the plate shows on ${ground}`);
+    }
+    const wanted = channels(navy("figure-frame"));
+    onGround(frame, navy("canvas")).forEach((v, i) =>
+      assert.ok(
+        Math.abs(v - wanted[i]) <= 2,
+        `${frame} comes out as rgb(${onGround(frame, navy("canvas"))}), not as ${navy("figure-frame")}`
+      )
+    );
+    // The lines of the figure, which are black, come out white.
+    assert.deepEqual(onGround("#000000", navy("canvas")), [255, 255, 255]);
   });
 
   test("nothing but the ink variable reaches a figure", () => {
     // The card rule is the single place --figure-ink is consumed for a
     // question figure. If a second filter ever appeared on the same element
     // the inversion would double back on itself and the white slab would
-    // return, in a rule nobody was looking at.
+    // return, in a rule nobody was looking at. The blend goes with it: without
+    // `screen` the turned-over plate is a black card on the navy page.
     const card = declarations(".prose-question svg,\n.prose-question img");
     assert.match(card, /filter:\s*var\(--figure-ink, none\)/);
+    assert.match(card, /mix-blend-mode:\s*var\(--figure-blend, normal\)/);
     assert.equal(
       (css.match(/filter:\s*var\(--figure-ink/g) ?? []).length,
       3,
@@ -179,9 +264,9 @@ describe("a figure is dark on arrival, and white paper is what you switch to", (
   });
 
   test("a picture that has not landed still paints nothing bright", () => {
-    // The pending rule is INSIDE the filter, so any colour written there
-    // arrives on screen inverted - a dark value would land as a bright one,
-    // i.e. as the same white slab this whole pass is about. transparent is
+    // The pending rule is INSIDE the filter, so any color written there
+    // arrives on a dark page inverted - a dark value would land as a bright
+    // one, i.e. as a white slab. transparent is
     // the only value that is right on both sides of the filter.
     const pending = declarations(
       ".question-figures img:not([data-img-loaded]),\n.choice-figures img:not([data-img-loaded])"
@@ -190,7 +275,7 @@ describe("a figure is dark on arrival, and white paper is what you switch to", (
     assert.doesNotMatch(
       pending,
       /#[0-9a-fA-F]{3,8}|rgb|hsl|var\(--color/,
-      "a colour here is inverted before the student sees it"
+      "a color here is inverted before the student sees it"
     );
   });
 });
@@ -206,8 +291,36 @@ describe("an inline formula is a glyph, not a figure, and does not follow the sw
     assert.match(carveOut, /--figure-ink:\s*none/);
   });
 
-  test("the site theme still decides how a formula is drawn", () => {
-    assert.match(css, /:root\[data-theme="dark"\] \.prose-question img\.math-img/);
+  test("a formula follows the ground it stands on: light on navy, black on white", () => {
+    // The picture is black on nothing. Turned over on a white page it would be
+    // white on white, and the "4" would be gone from the middle of a sentence.
+    // Two rules meet on the same picture there, and the page's has to win.
+    const rules = [...css.matchAll(/([^{}]*img\.math-img[^{}]*)\{\s*filter:\s*([^;]+);\s*\}/g)].map((found) => ({
+      selectors: found[1].split(",\n").map((selector) => selector.trim()),
+      filter: found[2],
+      at: found.index,
+    }));
+    const [onNavy, onPaper, onPicked] = rules;
+    assert.equal(rules.length, 3);
+
+    assert.equal(onNavy.filter, "invert(1)");
+    const IMG = ".prose-question img.math-img";
+    assert.ok(onNavy.selectors.includes(`:root:not([data-theme="light"]) ${IMG}`));
+    assert.ok(onNavy.selectors.includes(`:root[data-page="dark"] [data-paper="page"] ${IMG}`));
+
+    assert.equal(onPaper.filter, "none");
+    assert.ok(onPaper.at > onNavy.at);
+    const inApp = specificity(`:root:not([data-theme="light"]) ${IMG}`);
+    for (const page of [WHITE_PAGE_SELECTOR, ':root [data-paper="book"]']) {
+      assert.ok(onPaper.selectors.includes(`${page} ${IMG}`), `nothing keeps a formula black on ${page}`);
+      assert.ok(atLeast(specificity(`${page} ${IMG}`), inApp), `the navy app's rule wins on ${page}`);
+    }
+
+    // A picked answer is solid blue with white words, on the white page too.
+    assert.equal(onPicked.filter, "invert(1)");
+    const picked = `${WHITE_PAGE_SELECTOR} [data-choice="picked"] ${IMG}`;
+    assert.ok(onPicked.selectors.includes(picked));
+    assert.ok(atLeast(specificity(picked), specificity(`${WHITE_PAGE_SELECTOR} ${IMG}`)));
   });
 });
 
@@ -216,9 +329,9 @@ describe("an answer choice's picture is treated exactly like a stem's", () => {
     // .choice-figures alone reaches NOTHING: the only rule that carries
     // `filter: var(--figure-ink)` is `.prose-question svg, .prose-question
     // img`. Drop prose-question off this span and every answer-choice graph in
-    // the bank - 48 of them, four on each of 12 math questions - goes back to
-    // being a white slab inside a dark option box, with the stem's figure
-    // directly above it correctly dark.
+    // the bank - 48 of them, four on each of 12 math questions - loses its card
+    // on the white page, and on a dark one is black lines on navy, with the
+    // stem's figure directly above it correctly light.
     assert.match(answerChoice, /className="prose-question choice-figures /);
   });
 
@@ -265,9 +378,10 @@ describe("the question-to-question transition", () => {
   const TICK_B = '.animate-question-in[data-question-tick="1"]';
 
   test("both panes animate, and they are the panes whose content changes", () => {
-    // The passage on the left and the stem/choices on the right. headerBar and
-    // actionBar sit OUTSIDE the animated box on purpose - Previous, Next and
-    // the timer must not blink every time a question changes.
+    // The passage on the left and the stem/choices on the right. The row over
+    // the question sits OUTSIDE the animated box on purpose, and the strips are
+    // not in this file at all - Mark, Back, Next and the time must not blink
+    // every time a question changes.
     assert.equal(
       (questionBody.match(/animate-question-in/g) ?? []).length,
       2,
@@ -402,7 +516,7 @@ describe("nothing stored means DARK, in every place that resolves the value", ()
     // different directions, which shows up as "Settings says dark and my
     // questions are white" and is invisible in any one file on its own.
     assert.ok(
-      css.includes(DEFAULT_ON_SELECTOR),
+      inkRule.selectors.includes(DEFAULT_ON_SELECTOR),
       "the stylesheet's no-attribute default is no longer the inverting one"
     );
     assert.match(prePaintScript, /f==='light'\|\|f==='dark'/);

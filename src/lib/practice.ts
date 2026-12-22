@@ -117,25 +117,9 @@ export async function getFilterTree(userId: string, section: Section): Promise<D
 
 // "X of Y solved" percent, 4-tier per the build spec: 0-32 red, 33-64
 // orange, 65-85 yellow, 86-100 green.
-// LITERAL CLASS NAMES, NOT INTERPOLATED ONES. Tailwind generates CSS by
-// scanning the source for class strings it can see; `text-${tier}` is
-// invisible to that scan, so the colour would simply never exist. Both
-// functions below spell every class out for that reason.
-export function percentColor(percent: number): string {
-  const tier = percentTier(percent);
-  if (tier === "red") return "text-red";
-  if (tier === "orange") return "text-orange";
-  if (tier === "yellow") return "text-yellow";
-  return "text-green";
-}
-
-// THE ONE PLACE THE BANDS ARE DECIDED.
-//
-// The Performance page drew the same number in two colours on one card: the
-// domain bar had its own inline three-tier scale (green from 65, yellow from
-// 33) while the headline used the four-tier build-spec scale above. 70% was a
-// GREEN bar under a YELLOW percentage, on the same row, and neither was
-// labelled - so the colour meant nothing a student could rely on.
+// The one place the bands are decided: the Performance page once had a second,
+// three-tier scale of its own beside this one, and 70% was green in one spot and
+// yellow in another.
 export function percentTier(percent: number): "red" | "orange" | "yellow" | "green" {
   if (percent <= 32) return "red";
   if (percent <= 64) return "orange";
@@ -143,11 +127,15 @@ export function percentTier(percent: number): "red" | "orange" | "yellow" | "gre
   return "green";
 }
 
-/** The same bands as percentColor, as a background rather than text. */
+// The bar in its band's color. Bars have colors of their own: the ones for words
+// are dark on a pale page, and there orange and yellow were the same brown.
+//
+// Every class is written out. Tailwind makes only the classes it can read in the
+// source, so `bg-${tier}` would be no color at all.
 export function percentBar(percent: number): string {
   const tier = percentTier(percent);
-  if (tier === "red") return "bg-red";
-  if (tier === "orange") return "bg-orange";
-  if (tier === "yellow") return "bg-yellow";
-  return "bg-green";
+  if (tier === "red") return "bg-step-red";
+  if (tier === "orange") return "bg-step-orange";
+  if (tier === "yellow") return "bg-sun";
+  return "bg-step-green";
 }

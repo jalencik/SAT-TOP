@@ -1,4 +1,5 @@
-// Per-question time allotments for the question bank's timing modes.
+// Per-question time allotments for the question bank's timing modes, and at the
+// end the rule for when a clock may be hidden.
 //
 // Deliberately has ZERO imports, exactly like practice-filters.ts, so the
 // server (the practice route, which persists the chosen mode) and the client
@@ -24,7 +25,7 @@ export const TIMING_MODES: {
   label: string;
   blurb: string;
 }[] = [
-  { value: "without", label: "Without mode", blurb: "No timer" },
+  { value: "without", label: "Untimed", blurb: "No clock" },
   { value: "easy", label: "Easy mode", blurb: "Room to think" },
   { value: "normal", label: "Normal mode", blurb: "Real SAT pace" },
   { value: "hard", label: "Hard mode", blurb: "Faster than the SAT" },
@@ -97,4 +98,18 @@ export function allotmentSeconds(
 
   const raw = base * difficultyFactor * modeFactor;
   return Math.max(20, Math.round(raw / 5) * 5);
+}
+
+// THE LAST FIVE MINUTES. In the real exam software a student may hide the
+// clock. It comes back by itself when five minutes are left, and from then on
+// it cannot be hidden. This is the one place that says when.
+//
+// Only the mock exam has a clock that both runs out and can be hidden. The time
+// for one question of a timed set is under five minutes from the start (see
+// allotmentSeconds), so it is simply always drawn. Practice's other clock counts
+// up, and a past paper has none.
+const LAST_MINUTES_SECONDS = 5 * 60;
+
+export function clockMayBeHidden(secondsLeft: number): boolean {
+  return secondsLeft > LAST_MINUTES_SECONDS;
 }

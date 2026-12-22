@@ -2,7 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import Link from "next/link";
-import { MountainMark } from "@/components/landing/MountainMark";
+import { OffPath, OTHER_WAY, WAY_ON } from "@/components/climb/OffPath";
 import { reportClientError } from "@/lib/client-errors";
 
 // The outermost catchable boundary. Two things reach it that src/app/app/
@@ -51,41 +51,29 @@ export default function RootError({
     });
   }, [error]);
 
-  // min-h-dvh, not min-h-screen. min-h-screen is 100vh - the viewport as it
-  // would be with a phone's URL bar hidden - so inside a body whose minimum is
-  // 100dvh this page is taller than the visible area and picks up a scroll it
-  // does not need. On the two screens a student reaches when something has
-  // ALREADY gone wrong, an unnecessary scroll into bare canvas is the worst
-  // possible extra confusion. src/app/app/error.tsx already avoided this; these
-  // two disagreed with it.
   return (
-    <div className="flex min-h-dvh w-full flex-col items-center justify-center gap-5 bg-canvas px-4 py-16 text-center">
-      <MountainMark className="h-16 w-16 text-divider" />
-      <div className="max-w-sm">
-        <h1 className="font-heading text-xl text-text">Something went wrong</h1>
-        <p className="mt-2 text-sm text-text-2">
-          This page could not load. It is a problem on our side - trying again
-          usually fixes it.
-        </p>
-      </div>
-      <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
-        <button
-          type="button"
-          onClick={() => startRetry(() => retry())}
-          disabled={retrying}
-          aria-busy={retrying}
-          className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
-        >
-          {retrying ? "Trying again…" : "Try again"}
-        </button>
-        <Link
-          href="/"
-          className="flex min-h-11 items-center justify-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
-        >
-          Go to the home page
-        </Link>
-      </div>
-      {error.digest ? <p className="text-xs text-text-3">Reference: {error.digest}</p> : null}
-    </div>
+    <OffPath
+      full
+      title="This page did not load"
+      note={error.digest && `Reference: ${error.digest}`}
+      actions={
+        <>
+          <button
+            type="button"
+            onClick={() => startRetry(() => retry())}
+            disabled={retrying}
+            aria-busy={retrying}
+            className={WAY_ON}
+          >
+            {retrying ? "Trying again…" : "Try again"}
+          </button>
+          <Link href="/" className={OTHER_WAY}>
+            Go to the home page
+          </Link>
+        </>
+      }
+    >
+      <p>Something broke on our side, not yours. Trying again usually fixes it.</p>
+    </OffPath>
   );
 }

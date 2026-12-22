@@ -85,7 +85,7 @@ function course(overrides: Partial<Course>): Course {
 describe("a course cohort never advertises a sitting it cannot serve", () => {
   test("on 2026-09-06 the 60- and 90-day cohorts target sittings that are still far enough away", () => {
     // Sept 6 + 60 days = Nov 5, so October 3 is too soon and November 7 is the
-    // first sitting a 60-day programme starting today can actually cover.
+    // first sitting a 60-day program starting today can actually cover.
     assert.equal(resolveCourseSitting(60, "2026-09-06", SITTINGS)?.label, "November 7, 2026");
     // Sept 6 + 90 days = Dec 5 exactly - the boundary counts as servable.
     assert.equal(resolveCourseSitting(90, "2026-09-06", SITTINGS)?.label, "December 5, 2026");
@@ -101,7 +101,7 @@ describe("a course cohort never advertises a sitting it cannot serve", () => {
         assert.ok(hit.examDate > today, `${today}: targeted a past sitting ${hit.examDate}`);
         assert.ok(
           hit.examDate >= dayKey(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000),
-          `${today}: ${days}-day programme targeted ${hit.examDate}, which is sooner than the programme is long`,
+          `${today}: ${days}-day program targeted ${hit.examDate}, which is sooner than the program is long`,
         );
       }
     }
@@ -116,7 +116,7 @@ describe("a course cohort never advertises a sitting it cannot serve", () => {
   });
 });
 
-describe("the programme length is read from the course, not guessed", () => {
+describe("the program length is read from the course, not guessed", () => {
   test("an explicit programDays wins", () => {
     assert.equal(courseProgramDays(course({ programDays: 45, subtitle: "60-Day Program" })), 45);
   });
@@ -159,7 +159,7 @@ describe("the courses section cannot serve a stale exam month", () => {
     assert.match(intensive.summary, /November 7, 2026/);
   });
 
-  test("a course with no programme length keeps the summary an admin wrote", () => {
+  test("a course with no program length keeps the summary an admin wrote", () => {
     const out = applyCourseSittings(section(), "2026-09-06", SITTINGS);
     const pre = out.items.find((c) => c.id === "pre-sat-math")!;
     assert.equal(pre.summary, "The perfect starting point for students who want to master SAT Math.");
@@ -332,7 +332,7 @@ describe("timestamps are printed in the timezone the students live in", () => {
   test("its Today/Yesterday boundary is a calendar boundary, not a raw 24h span", () => {
     // The old rule was Math.floor((Date.now() - date.getTime()) / 86_400_000),
     // which measures elapsed hours: a checkpoint finished at 23:00 last night
-    // is 12 hours old at 11:00 today and was therefore labelled "Today".
+    // is 12 hours old at 11:00 today and was therefore labeled "Today".
     const src = stripComments(read("src/app/app/performance/page.tsx"));
     assert.doesNotMatch(src, /Date\.now\(\)\s*-\s*[\w.]+\.getTime\(\)/);
   });
@@ -398,25 +398,23 @@ describe("the feature grid describes the code, not the ambition", () => {
     return m[1];
   };
 
-  test("the calculator card names the surfaces that actually have a calculator", () => {
-    // It claimed "embedded in every math question". DesmosCalculator is
-    // mounted in QuestionScreen (practice) and ExamScreen (mocks) and nowhere
-    // else - Past Papers, the most math-heavy surface in the product, has no
-    // calculator at all. Measured with a repo-wide grep for the component.
-    const mounts = ["src/components/practice/QuestionScreen.tsx", "src/components/mock/ExamScreen.tsx"];
-    for (const f of mounts) {
-      assert.match(read(f), /<DesmosCalculator/, `${f} was expected to mount the calculator`);
+  test("the calculator card names only surfaces that actually have a calculator", () => {
+    // It once claimed "embedded in every math question" while Past Papers, the
+    // most math-heavy surface in the product, had no calculator at all. All
+    // three places where a student solves math have one today, and the card may
+    // name any of them for as long as that place mounts it.
+    const surfaces = [
+      { name: "practice", says: /practice/i, file: "src/components/practice/QuestionScreen.tsx" },
+      { name: "mock exams", says: /\bmocks?\b/i, file: "src/components/mock/ExamScreen.tsx" },
+      { name: "past papers", says: /past paper/i, file: "src/components/practice/PastPaperRunner.tsx" },
+    ].map((s) => ({ ...s, has: /<DesmosCalculator\b/.test(stripComments(read(s.file))) }));
+    const card = body("calculator");
+    const named = surfaces.filter((s) => s.says.test(card));
+    const everything = /every math question/i.test(card);
+    assert.ok(named.length > 0 || everything, "the card no longer says where the calculator is");
+    for (const s of everything ? surfaces : named) {
+      assert.ok(s.has, `the card promises a calculator in ${s.name}, and ${s.file} does not mount one`);
     }
-    assert.doesNotMatch(
-      read("src/components/practice/PastPaperRunner.tsx"),
-      /<DesmosCalculator/,
-      "Past Papers now mounts the calculator - the card may say 'every math question' again"
-    );
-    assert.doesNotMatch(
-      body("calculator"),
-      /every math question/,
-      "the card must not claim every math question while Past Papers has no calculator"
-    );
   });
 
   test("the vocabulary card claims what Activate actually grades", () => {
@@ -685,7 +683,8 @@ const CAPABILITIES: { name: string; says: RegExp; proof: () => string | null }[]
     says: /official (written )?explanation|written explanation|explanation for every/i,
     proof: () =>
       has("src/lib/rationale-parse.ts", /export function parseRationale/) &&
-      has("src/components/practice/ExplanationPanel.tsx", /parseRationale\(/) &&
+      has("src/components/practice/OfficialExplanation.tsx", /parseRationale\(/) &&
+      has("src/components/practice/ExplanationPanel.tsx", /<OfficialExplanation/) &&
       has("src/components/practice/QuestionScreen.tsx", /<ExplanationPanel/)
         ? null
         : "nothing parses or renders the official rationale on a practice question any more",
@@ -759,7 +758,7 @@ const CAPABILITIES: { name: string; says: RegExp; proof: () => string | null }[]
     name: "watching a course without paying for it",
     says: /\bfree\b|costs? nothing/i,
     // Not a claim about today's rows - price is still a column and the
-    // catalogue card still prints it. It is a claim about the code: the
+    // catalog card still prints it. It is a claim about the code: the
     // course page mounts the player with nothing in front of it, and there
     // is no price, no payment and no enrolment anywhere on that route, so
     // opening a course and watching it cannot cost a student anything.

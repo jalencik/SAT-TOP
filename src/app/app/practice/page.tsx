@@ -68,10 +68,8 @@ export default async function SourcePracticePage({
   // 10, 25 or 50, and its comment names the regression that taught it - but
   // Mistakes and Saved had no cap at all.
   //
-  // The cost is not the ids themselves (36 bytes each). It is that
-  // ExamProgressDashes renders one span per question in a single flex row, so
-  // a student with 200 mistakes gets 400 elements and 398px of gaps inside a
-  // 375px phone; and the question navigator renders the same count again.
+  // The cost is not the ids themselves (36 bytes each). It is a set nobody can
+  // finish, and a question list with a tile for each of them.
   //
   // AND IT HAS TO ROTATE, or the cap makes the rest of the backlog
   // unreachable from this button.

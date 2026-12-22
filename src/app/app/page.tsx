@@ -2,61 +2,18 @@ import Link from "next/link";
 import { syncCurrentProfile, listExamDates } from "@/lib/profile";
 import { getDashboardStats } from "@/lib/dashboard";
 import { getActiveSession } from "@/lib/practice-session";
-import { percentColor } from "@/lib/practice";
+import { COUNT_NAMES } from "@/lib/practice-filters";
+import { daysUntil } from "@/lib/exam-date";
 import { ExamCountdown } from "@/components/app/ExamCountdown";
-import { StreakCard } from "@/components/app/StreakCard";
+import { StreakPeaks, streakTitle, streakWarning } from "@/components/app/StreakCard";
 import { TargetScoreCard } from "@/components/app/TargetScoreCard";
-import type { ReactNode } from "react";
-import { SavedIcon, MistakesIcon, TargetIcon } from "@/components/app/icons";
+import { ChevronRightIcon, MountainIcon } from "@/components/app/icons";
 import { DashboardNotice } from "@/components/app/AuthToast";
+import { Mountain } from "@/components/climb/Mountain";
+import { SECTION_LABEL, SectionTile } from "@/components/climb/SectionTile";
+import { heightOf } from "@/components/climb/way";
 
-function StatLink({
-  href,
-  label,
-  value,
-  valueClass,
-  hint,
-  icon,
-}: {
-  href: string;
-  label: string;
-  value: string;
-  valueClass: string;
-  hint: string;
-  icon: ReactNode;
-}) {
-  // `block` is load-bearing. <Link> renders an <a>, which is inline by
-  // default, and an inline box does not lay out as a card: the background and
-  // border split into one fragment PER LINE of text, and the padding spills
-  // sideways instead of surrounding the content. The result is dark bars
-  // sitting on top of the hint, clipping "Bookmarked to revisit" down to
-  // "kmarked to revisit". Accuracy used to be a plain <div> tile, block by
-  // default, which is why that one never showed the fault while the two
-  // link-based tiles beside it did.
-  //
-  // The value is a formatted string, not a number, because Accuracy shows
-  // "78%" or an em dash where Saved and Mistakes show a count - and the
-  // colour that goes with it is the caller's call for the same reason
-  // (percentColor's scale for accuracy, a flat accent for the counts).
-  return (
-    <Link
-      href={href}
-      className="group block rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
-    >
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-text-2">{label}</p>
-        {icon}
-      </div>
-      <p className={`mt-2 font-heading text-3xl ${valueClass}`}>{value}</p>
-      <p className="mt-1 flex items-center justify-between text-xs text-text-3">
-        {hint}
-        <span className="opacity-0 transition-opacity group-hover:opacity-100">→</span>
-      </p>
-    </Link>
-  );
-}
-
-const SECTION_LABEL = { math: "Math", rw: "Reading & Writing" } as const;
+const count = (n: number) => n.toLocaleString("en-US");
 
 function greeting(hourInTashkent: number): string {
   if (hourInTashkent < 5) return "Still up";
@@ -65,18 +22,50 @@ function greeting(hourInTashkent: number): string {
   return "Good evening";
 }
 
+// The one thing to do next, and the only yellow button on the screen.
+function NextStep({ href, title, note }: { href: string; title: string; note: string }) {
+  return (
+    <Link
+      href={href}
+      className="flex min-h-[3.875rem] items-center justify-between gap-3 rounded-card bg-sun px-[1.125rem] py-2.5 text-on-sun hover:brightness-105"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="font-semibold">{title}</span>
+        <span className="text-sm">{note}</span>
+      </span>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </svg>
+    </Link>
+  );
+}
+
+// A row with an arrow on a phone, a big number over its name on a computer.
+function Fact({ href, value, label }: { href: string; value: string; label: string }) {
+  return (
+    <Link
+      href={href}
+      className="group flex min-h-13 items-center gap-1.5 border-t border-divider/70 @min-[46rem]:min-h-11 @min-[46rem]:flex-col @min-[46rem]:items-start @min-[46rem]:gap-0.5 @min-[46rem]:border-0"
+    >
+      <span className="font-semibold text-text @min-[46rem]:font-heading @min-[46rem]:text-[1.625rem] @min-[46rem]:leading-8">
+        {value}
+      </span>
+      <span className="font-semibold text-text group-hover:underline group-hover:underline-offset-4 @min-[46rem]:text-sm @min-[46rem]:font-normal @min-[46rem]:text-text-2">
+        {label}
+      </span>
+      <ChevronRightIcon className="ml-auto text-text-2 @min-[46rem]:hidden" />
+    </Link>
+  );
+}
+
 export default async function AppHomePage({
   searchParams,
 }: {
   searchParams: Promise<{ auth?: string }>;
 }) {
-  // ONE WAVE, NOT TWO. The open-run lookup used to wait for getDashboardStats
-  // to say which section to ask about, so every visit to the busiest page in
-  // the app paid two database round trips back to back. It now asks about
-  // BOTH sections alongside the stats and keeps only the one the stats point
-  // at. The price is one extra small indexed read (practice_sessions by user,
-  // section and status, limit 1); the saving is a whole round trip on Uzbek
-  // mobile-data latency, which is the larger number by far.
+  // ONE WAVE, NOT TWO: every read of this page starts at once. The open run is
+  // asked for in BOTH sections, because which one is wanted is only known once
+  // the stats are back; one small indexed read is cheaper than a second trip.
   const [profile, stats, examDates, { auth: authParam }, rwRun, mathRun] = await Promise.all([
     syncCurrentProfile(),
     getDashboardStats(),
@@ -85,269 +74,149 @@ export default async function AppHomePage({
     getActiveSession("rw"),
     getActiveSession("math"),
   ]);
-  // The section this student last answered in, which is also the section the
-  // big CTA below offers. Only the open run for THAT section is offered here,
-  // exactly as before; a run left open in the other section is still offered
-  // by that section's own screen, which asks the same question there.
+
+  // The section this student last answered in is the one offered here; a run
+  // left open in the other one is offered by that section's own screen. With no
+  // history it is Reading & Writing, the order the exam itself is sat in.
   const resumeSection = stats.resumeSection ?? "rw";
   const activeRun = resumeSection === "math" ? mathRun : rwRun;
+  const freshHref = `/app/question-bank/${resumeSection}/practice?len=25`;
+  // An open run is RESUMED, by its own id. A fresh draw ends it: starting a set
+  // retires whatever was open in that section, so that link says what it costs.
+  const next = activeRun
+    ? { href: activeRun.href, title: `Resume question ${activeRun.position} of ${activeRun.total}`, note: SECTION_LABEL[resumeSection] }
+    : stats.resumeSection
+      ? { href: freshHref, title: `Continue ${SECTION_LABEL[resumeSection]}`, note: "25 questions you have not answered" }
+      : { href: freshHref, title: "Start practicing", note: `${SECTION_LABEL[resumeSection]} first, as on test day` };
+
   const firstName = profile.name?.split(" ")[0];
   const hour = Number(
     new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Tashkent" }).format(new Date())
   );
   const authVariant = authParam === "login" || authParam === "signup" ? authParam : null;
 
+  const done = stats.sections.reduce((sum, s) => sum + s.solved, 0);
+  const total = stats.sections.reduce((sum, s) => sum + s.total, 0);
+  const daysLeft = profile.examDate ? daysUntil(profile.examDate) : null;
+  const examLine =
+    daysLeft === null || daysLeft < 0
+      ? null
+      : daysLeft === 0
+        ? "Your SAT is today"
+        : `${daysLeft} day${daysLeft === 1 ? "" : "s"} to your SAT`;
+  const warning = streakWarning(stats.streakDays, stats.practicedToday);
+
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      {/* Never both at once: a student who just signed in gets exactly one
-          "welcome" moment, not a toast immediately followed by a follow-us
-          modal fighting for the same attention - the social prompt still
-          gets its turn on a later visit, same as it would for any other two
-          consecutive days (Changes.pdf item 14's "not both back to back",
-          extended to this new toast too). DashboardNotice (not an inline
-          ternary here) is what keeps that choice stable once AuthToast's own
-          effect strips ?auth=... from the URL and this page re-renders with
-          authVariant back to null - see the comment on DashboardNotice
-          itself in AuthToast.tsx for why the ternary used to live here and
-          why that unmounted the toast almost immediately instead of after
-          its intended 4.5s. */}
+    <div className="@container w-full flex-1">
+      {/* One welcome at a time: the toast after signing in, or the social
+          prompt, never both. See DashboardNotice for why it decides there. */}
       <DashboardNotice authVariant={authVariant} />
-      <h1 className="font-heading text-2xl text-text">
-        {greeting(hour)}
-        {firstName ? `, ${firstName}` : ""}
-      </h1>
-      <p className="mt-1 text-text-2">
-        {stats.totalAnswered === 0
-          ? "Pick a section below and answer your first question."
-          : `${stats.totalAnswered.toLocaleString("en-US")} question${stats.totalAnswered === 1 ? "" : "s"} answered so far. Keep going.`}
-      </p>
 
-      {/* One tap from opening the app to a question. Before this, a returning
-          student walked three screens - dashboard, section, filter tree - and
-          two of those were decisions they may not be equipped to make. The
-          section is the one they last answered in, so the app remembers where
-          they were rather than asking again.
-
-          Falls back to Reading & Writing for a student with no history: that is
-          the order the Digital SAT itself is sat in, which makes it a real
-          default rather than an arbitrary pick between the two.
-
-          The practice route now skips questions the student has already
-          answered on its own, and falls back to seen ones only when the filter
-          is exhausted, so this link no longer has to work that out. It carries
-          the default session length explicitly to keep the URL self-describing
-          when a student bookmarks or shares it.
-
-          AND IT IS NOT ALWAYS THE RIGHT LINK. This button said "Continue Math"
-          while pointing at a FRESH draw, and a fresh draw is the one thing that
-          destroys the run it claimed to continue: createPracticeSession retires
-          whatever was still active in that section before inserting the new row
-          (practice_sessions_one_active_idx allows exactly one). A student 18
-          questions into 25 who opened the dashboard for a second and pressed the
-          only obvious button lost the other seven, the clock and the cross-outs
-          - 17 rows on the live table were sitting in exactly that state when
-          this was written. So when there IS an open run, the button resumes it
-          by its own sid and says which question it lands on; drawing a new set
-          is still available, one tap away, and now says out loud what it costs.
-          getActiveSession is the one read that knows; see its comment for why
-          Start itself deliberately still means "begin a new run". */}
-      {(() => {
-        const freshHref = `/app/question-bank/${resumeSection}/practice?len=25`;
-        if (activeRun) {
-          return (
-            <div className="mt-6 flex flex-col gap-2">
-              <Link
-                href={activeRun.href}
-                className="flex min-h-11 items-center justify-between gap-3 rounded-[2px] bg-blue-button px-5 py-3.5 text-on-accent hover:brightness-110"
-              >
-                <span className="flex flex-col">
-                  {/* Both numbers come straight off the row - current_index + 1
-                      and the length of question_ids - so this is the question
-                      the run genuinely reopens on, not an estimate. */}
-                  <span className="font-medium">
-                    Resume question {activeRun.position} of {activeRun.total}
-                  </span>
-                  <span className="text-xs opacity-80">
-                    {SECTION_LABEL[resumeSection]} · pick up where you stopped
-                  </span>
-                </span>
-                <span aria-hidden="true" className="shrink-0 text-lg">
-                  →
-                </span>
-              </Link>
-              <Link
-                href={freshHref}
-                className="flex min-h-11 items-center justify-between gap-3 rounded-[2px] border border-divider bg-surface px-5 py-3 hover:border-blue"
-              >
-                <span className="flex flex-col">
-                  <span className="text-sm text-text">Start a new set instead</span>
-                  <span className="text-xs text-text-3">Ends the set above</span>
-                </span>
-                <span aria-hidden="true" className="shrink-0 text-text-3">
-                  →
-                </span>
-              </Link>
-            </div>
-          );
-        }
-        return (
-          <Link
-            href={freshHref}
-            className="mt-6 flex min-h-11 items-center justify-between gap-3 rounded-[2px] bg-blue-button px-5 py-3.5 text-on-accent hover:brightness-110"
-          >
-            <span className="flex flex-col">
-              <span className="font-medium">
-                {stats.resumeSection ? `Continue ${SECTION_LABEL[resumeSection]}` : "Start practising"}
-              </span>
-              <span className="text-xs opacity-80">
-                {stats.resumeSection
-                  ? "Next 25 questions you have not answered"
-                  : `${SECTION_LABEL[resumeSection]} first, the way the exam is sat`}
-              </span>
+      <header className="relative isolate overflow-hidden bg-sky text-sky-ink">
+        <Mountain
+          climb={{
+            height: heightOf(done, total),
+            label: `${count(done)} done`,
+            flag: profile.targetScore ? `Target ${profile.targetScore}` : undefined,
+          }}
+        />
+        <p className="sr-only">
+          {count(done)} of {count(total)} questions done.
+        </p>
+        {/* Below 56rem the words stand over the mountain, and 19rem of sky and
+            rock are kept free under them; from there on they stand beside it. */}
+        <div className="mx-auto w-full max-w-6xl px-5 pt-3 pb-[19rem] @min-[46rem]:px-8 @min-[56rem]:min-h-[400px] @min-[56rem]:pt-10 @min-[56rem]:pb-0 @min-[106.25rem]:min-h-[23.53cqw]">
+          <div className="flex items-center justify-between md:hidden">
+            <span className="flex items-center gap-2.5 font-heading text-base font-semibold">
+              <MountainIcon className="h-7 w-7" strokeWidth={2.25} />
+              SAT TOP
             </span>
-            <span aria-hidden="true" className="shrink-0 text-lg">
-              →
-            </span>
-          </Link>
-        );
-      })()}
-
-      {/* NO STAGGER. These cards, the two section cards and the three stat
-          tiles below used to wait their turn - 60ms, 120ms, up to 260ms each -
-          on top of .animate-rise's own fade, so the last tile on Home was
-          still appearing well over half a second after the page had arrived.
-          Every number on this screen is already here when it renders; making
-          a student watch it being dealt out one card at a time is the "not
-          smooth enough" the owner described. They all rise together now, and
-          quickly (see .animate-rise in globals.css). */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <div className="animate-rise">
-          <StreakCard
-            streakDays={stats.streakDays}
-            practicedToday={stats.practicedToday}
-            last7Days={stats.last7Days}
-            answeredLast7Days={stats.answeredLast7Days}
-          />
-        </div>
-        <div className="animate-rise">
-          <ExamCountdown examDate={profile.examDate} options={examDates} />
-        </div>
-        {/* Its own section, not nested inside ExamCountdown - the owner asked
-            for target score to stand apart rather than live as a row under
-            the exam-date card. */}
-        <div className="animate-rise">
-          <TargetScoreCard targetScore={profile.targetScore} />
-        </div>
-      </div>
-
-      {stats.mistakeCount > 0 && (
-        <Link
-          href="/app/mistakes"
-          className="mt-4 flex items-center gap-3 rounded-[2px] border border-orange/40 bg-orange/10 px-4 py-3 transition-colors hover:border-orange"
-        >
-          <TargetIcon className="shrink-0 text-orange" />
-          <span className="flex-1 text-sm text-text">
-            You have {stats.mistakeCount} question{stats.mistakeCount === 1 ? "" : "s"} to review.
-          </span>
-          <span className="shrink-0 text-sm text-text-2">Review →</span>
-        </Link>
-      )}
-
-      <h2 className="mt-8 font-heading text-lg text-text">Practice</h2>
-      <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        {stats.sections.map((s) => {
-          const percent = s.total === 0 ? 0 : Math.round((s.solved / s.total) * 100);
-          return (
             <Link
-              key={s.section}
-              href={`/app/question-bank/${s.section}`}
-              className="group animate-rise flex flex-col gap-2 rounded-[2px] border border-divider bg-surface p-5 transition-colors hover:border-blue"
+              href="/app/profile"
+              aria-label="Your profile"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-ink text-sm font-semibold text-white"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-text">{SECTION_LABEL[s.section]}</span>
-                {/* Deliberately NOT percentColor: that scale is for accuracy,
-                    where red means "getting these wrong". This number is
-                    coverage of a 3,000-question bank, so a student who has
-                    answered 90 questions perfectly would be shown a red 3%
-                    for doing everything right. */}
-                {s.solvedPercent !== null && (
-                  <span className="text-sm font-medium text-text-2">{s.solvedPercent}%</span>
-                )}
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
-                <div className="h-full bg-blue transition-[width] duration-500 ease-out" style={{ width: `${percent}%` }} />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-text-3">
-                  {s.solved.toLocaleString("en-US")} of {s.total.toLocaleString("en-US")} questions done
-                </span>
-                <span className="text-xs text-text-3 group-hover:text-blue">Start →</span>
-              </div>
+              {(profile.name || profile.email || "S").charAt(0).toUpperCase()}
             </Link>
-          );
-        })}
-      </div>
+          </div>
+          <h1 className="mt-2 font-heading text-[1.375rem] leading-tight font-semibold text-balance @min-[56rem]:mt-0 @min-[56rem]:text-[2rem]">
+            {greeting(hour)}
+            {firstName ? `, ${firstName}` : ""}
+          </h1>
+          <p className="mt-1 text-sky-ink-2 @min-[56rem]:mt-2 @min-[56rem]:text-lg">
+            {done === 0 ? "Answer your first question and start climbing." : "Every question moves you up."}
+          </p>
+          <div className="mt-7 hidden max-w-[22rem] flex-col items-start gap-1 @min-[56rem]:flex">
+            <div className="w-full">
+              <NextStep {...next} />
+            </div>
+            {activeRun && (
+              <Link href={freshHref} className="flex min-h-11 items-center px-1 text-sm font-medium underline underline-offset-4">
+                Start a new set instead (ends this one)
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        {/* A link now, not a bare <div>. It sat in a row of three tiles styled
-            identically to Saved and Mistakes, so students tapped it and got
-            nothing - not even a cursor change to warn them it was dead.
-            Performance is the honest destination: it breaks accuracy down by
-            domain, which is the question a student actually has when they look
-            at one figure.
-
-            THE DATA QUESTION THAT COMMENT LEFT OPEN IS NOW SETTLED, and the
-            answer is that the two numbers are genuinely different measurements
-            and both are worth having. This tile counts EVERY answer, including
-            practice from Saved and Mistakes. Performance totals the
-            checkpoints written when a Question Bank session is finished, and
-            Saved/Mistakes practice never writes one.
-
-            Neither number moved. What was wrong was that both were called
-            "accuracy" and one linked to the other, so a student who tapped 78%
-            could land on a different figure - or, if they had only ever
-            practised from Saved or Mistakes, on an empty screen. Performance
-            now names its own scope ("Accuracy in sessions", "By domain, across
-            your sessions") and its empty state says in words why it can be
-            empty while this tile is not. */}
-        <div className="animate-rise">
-          <StatLink
-            href="/app/performance"
-            label="Accuracy"
-            value={stats.accuracyPercent === null ? "—" : `${stats.accuracyPercent}%`}
-            valueClass={stats.accuracyPercent === null ? "text-text-3" : percentColor(stats.accuracyPercent)}
-            hint={`${stats.totalCorrect.toLocaleString("en-US")} of ${stats.totalAnswered.toLocaleString("en-US")} correct`}
-            icon={<TargetIcon className="h-4 w-4 text-text-3" />}
-          />
+      <div className="mx-auto w-full max-w-6xl px-5 pt-5 pb-10 @min-[46rem]:px-8">
+        <div className="@min-[56rem]:hidden">
+          <NextStep {...next} />
+          {activeRun && (
+            <Link href={freshHref} className="flex min-h-11 items-center justify-center text-sm text-text-2 underline underline-offset-4 hover:text-text">
+              Start a new set instead (ends this one)
+            </Link>
+          )}
         </div>
 
-        {/* The count is yellow; the icon is NOT. It used to be yellow too,
-            so this one tile spent both of the screen's yellows - and the
-            Accuracy tile above it is yellow for anyone in the 65-85% band,
-            which made three (CLAUDE.md: yellow at most twice per screen).
-            The icon is a label, so it takes the same quiet ink as the
-            Accuracy tile's target. tests/ui-polish-phone-details.test.ts
-            counts the worst case. */}
-        <div className="animate-rise">
-          <StatLink
-            href="/app/saved"
-            label="Saved"
-            value={stats.savedCount.toLocaleString("en-US")}
-            valueClass={stats.savedCount === 0 ? "text-text-3" : "text-yellow"}
-            hint="Bookmarked to revisit"
-            icon={<SavedIcon className="h-4 w-4 text-text-3" />}
-          />
+        <div className={`grid grid-cols-2 gap-3 @min-[46rem]:gap-4 ${activeRun ? "mt-1 @min-[56rem]:mt-0" : "mt-3 @min-[56rem]:mt-0"}`}>
+          {stats.sections.map((s) => (
+            <SectionTile key={s.section} section={s.section} note={`${count(s.solved)} of ${count(s.total)} done`} />
+          ))}
         </div>
-        <div className="animate-rise">
-          <StatLink
+
+        <section
+          aria-label="Your progress"
+          className="mt-6 flex flex-col @min-[46rem]:mt-7 @min-[46rem]:flex-row @min-[46rem]:flex-wrap @min-[46rem]:justify-between @min-[46rem]:gap-x-10 @min-[46rem]:gap-y-5"
+        >
+          <div className="flex items-center justify-between gap-4 pb-4 @min-[46rem]:flex-col-reverse @min-[46rem]:items-start @min-[46rem]:justify-end @min-[46rem]:gap-2 @min-[46rem]:pb-0">
+            <div className="min-w-0">
+              <p className="font-semibold text-text @min-[46rem]:font-normal">{streakTitle(stats.streakDays)}</p>
+              {warning && <p className="text-sm text-text-2">{warning}</p>}
+              {examLine && <p className="text-sm text-text-2 @min-[46rem]:hidden">{examLine}</p>}
+            </div>
+            <StreakPeaks last7Days={stats.last7Days} />
+          </div>
+          {daysLeft !== null && daysLeft >= 0 && (
+            <a href="#goal" className="hidden min-h-11 flex-col gap-0.5 @min-[46rem]:flex">
+              <span className="font-heading text-[1.625rem] leading-8 font-semibold text-text">{daysLeft}</span>
+              <span className="text-sm text-text-2">{daysLeft === 1 ? "day" : "days"} to your SAT</span>
+            </a>
+          )}
+          <Fact
             href="/app/mistakes"
-            label="Mistakes"
-            value={stats.mistakeCount.toLocaleString("en-US")}
-            valueClass={stats.mistakeCount === 0 ? "text-text-3" : "text-red"}
-            hint={stats.mistakeCount === 0 ? "Nothing outstanding" : "Waiting to be cleared"}
-            icon={<MistakesIcon className="h-4 w-4 text-red" />}
+            value={count(stats.mistakeCount)}
+            label={`${stats.mistakeCount === 1 ? "mistake" : "mistakes"} to review`}
           />
-        </div>
+          <Fact href="/app/saved" value={count(stats.savedCount)} label={stats.savedCount === 1 ? "saved question" : "saved questions"} />
+          {/* Every answer counts here, practice from Saved and Mistakes too, and
+              a corrected mistake counts as right. The filter's "Always right"
+              leaves those out, and Performance, where this leads, counts finished
+              sessions: three counts, so three names. */}
+          {stats.accuracyPercent !== null && (
+            <Fact href="/app/performance" value={`${stats.accuracyPercent}%`} label={COUNT_NAMES.rightNow} />
+          )}
+        </section>
+
+        <section id="goal" aria-labelledby="goal-title" className="mt-6 border-t border-divider/70 pt-6 @min-[46rem]:mt-8">
+          <h2 id="goal-title" className="font-heading text-lg font-semibold text-text">
+            Your goal
+          </h2>
+          <div className="mt-3 grid gap-3 @min-[46rem]:grid-cols-2 @min-[46rem]:gap-4">
+            <TargetScoreCard targetScore={profile.targetScore} />
+            <ExamCountdown examDate={profile.examDate} options={examDates} />
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -3,69 +3,52 @@ import Link from "next/link";
 import { syncCurrentProfile, listExamDates } from "@/lib/profile";
 import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { TargetScoreCard } from "@/components/app/TargetScoreCard";
-import { ThemeToggle } from "@/components/app/ThemeToggle";
-import { FigureThemeToggle } from "@/components/app/FigureThemeToggle";
+import { AppearanceSettings } from "@/components/app/AppearanceSettings";
 
 export default async function SettingsPage() {
   const [profile, examDates] = await Promise.all([syncCurrentProfile(), listExamDates()]);
 
   return (
-    <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
-      <h1 className="font-heading text-2xl text-text">Settings</h1>
-      <p className="mt-1 text-text-2">Appearance, your test date, and your account.</p>
+    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
+      <h1 className="font-heading text-2xl font-semibold text-text">Settings</h1>
 
-      <section className="mt-6">
-        <h2 className="mb-2 text-sm font-medium text-text-2">Appearance</h2>
-        <div className="flex items-center justify-between rounded-[2px] border border-divider bg-surface p-5">
-          <div>
-            <p className="text-sm text-text">Theme</p>
-            {/* Re-worded once "Dark figures" moved in underneath. This line
-                used to say light mode made exam figures easier to read, which
-                now points a student at the wrong switch - figures have their
-                own, and these two must never be mistaken for each other. */}
-            <p className="mt-0.5 text-xs text-text-3">
-              Changes the whole app. Graphs have their own setting below.
-            </p>
-          </div>
-          <ThemeToggle withLabel className="border border-divider px-3 text-text-2 hover:text-text" />
-        </div>
-
-        {/* Deliberately inside Appearance and directly under Theme, not off in
-            a section of its own: a student looking for "how do I stop the
-            white boxes glaring at night" looks where the light/dark switch is.
-            Its own card, with its own preview, is what keeps it from reading
-            as a sub-option of the theme above. */}
+      <section aria-labelledby="look-title" className="mt-6">
+        <h2 id="look-title" className="font-heading text-lg font-semibold text-text">
+          Appearance
+        </h2>
         <div className="mt-3">
-          <FigureThemeToggle figureTheme={profile.figureTheme} />
+          <AppearanceSettings figureTheme={profile.figureTheme} />
         </div>
       </section>
 
-      <section className="mt-6">
-        <h2 className="mb-2 text-sm font-medium text-text-2">Your test date</h2>
-        <ExamCountdown examDate={profile.examDate} options={examDates} />
+      <section aria-labelledby="goal-title" className="mt-8">
+        <h2 id="goal-title" className="font-heading text-lg font-semibold text-text">
+          Your goal
+        </h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <TargetScoreCard targetScore={profile.targetScore} />
+          <ExamCountdown examDate={profile.examDate} options={examDates} />
+        </div>
       </section>
 
-      {/* Its own section here too, matching the dashboard's split - target
-          score is no longer nested inside the exam-date card. */}
-      <section className="mt-6">
-        <h2 className="mb-2 text-sm font-medium text-text-2">Target score</h2>
-        <TargetScoreCard targetScore={profile.targetScore} />
-      </section>
-
-      <section className="mt-6">
-        <h2 className="mb-2 text-sm font-medium text-text-2">Account</h2>
-        <div className="rounded-[2px] border border-divider bg-surface p-5">
-          <p className="text-sm text-text">{profile.name ?? "SAT TOP student"}</p>
-          <p className="mt-0.5 text-sm text-text-2">{profile.email}</p>
-          <div className="mt-4 flex flex-wrap gap-2">
+      <section aria-labelledby="account-title" className="mt-8">
+        <h2 id="account-title" className="font-heading text-lg font-semibold text-text">
+          Account
+        </h2>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-card bg-surface p-5">
+          <div className="min-w-0">
+            <p className="font-medium text-text">{profile.name || "SAT TOP student"}</p>
+            <p className="text-sm break-all text-text-2">{profile.email}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Link
               href="/app/profile"
-              className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text"
+              className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift"
             >
               View profile
             </Link>
             <SignOutButton>
-              <button className="flex min-h-11 items-center rounded-[2px] border border-divider px-4 text-sm text-text-2 hover:text-text">
+              <button className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift">
                 Sign out
               </button>
             </SignOutButton>

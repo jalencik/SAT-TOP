@@ -142,7 +142,7 @@ describe("Show: All / Incorrect / Omitted answers the tap on the phone", () => {
     assert.match(chip, /aria-current=\{[^}]*"page"/);
     assert.match(chip, /preventDefault\(\)/);
     assert.match(chip, /min-h-11/, "a chip lost its 44px target");
-    assert.match(chip, /rounded-\[2px\]/);
+    assert.match(chip, /\brounded-control\b/, "a chip has the corner of everything else a student presses");
   });
 
   test("a modified click is left to the browser", () => {
@@ -248,9 +248,13 @@ describe("Resume goes straight to the attempt it names", () => {
     assert.ok(branch, "Resume goes through the server action again: one POST and a server-side redirect before the exam even starts loading");
     const link = branch[1];
     assert.match(link, /href=\{resume\}/);
-    assert.match(link, /min-h-11/, "the Resume link lost its 44px target");
-    assert.match(link, /rounded-\[2px\]/);
     assert.match(link, /ariaLabel=\{/, "a screen reader cannot tell which mock this Resume opens");
+    // Every button of the card shares one set of classes, kept under a name.
+    const look = link.match(/className=\{(\w+)\}/)?.[1];
+    const classes = src.match(new RegExp(`const ${look} =\\s*"([^"]*)"`))?.[1] ?? "";
+    const height = classes.match(/(?:^|\s)min-h-(\d+)(?:\s|$)/);
+    assert.ok(height && Number(height[1]) >= 11, `the Resume link lost its 44px target: "${classes}"`);
+    assert.match(classes, /(?:^|\s)rounded-(?:control|choice)(?:\s|$)/, "its corners are not the ones buttons have here");
     const comp = stripComments(read("src/components/mock/ResumeLink.tsx"));
     assert.match(comp, /<Link\b[^>]*href=\{href\}[^>]*aria-label=\{ariaLabel\}/, "ResumeLink must render a real link carrying the mock's name");
   });

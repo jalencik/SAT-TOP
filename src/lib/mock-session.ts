@@ -145,6 +145,14 @@ export type MockListItem = {
   // there a result to read", and a retake must not bury the score of the exam
   // it is a retake OF - see pickLastFinished.
   lastResultSessionId: string | null;
+  // What that finished attempt scored, on the 400-1600 scale: the number its own
+  // results screen shows. Null when that screen has none to show - an attempt
+  // that ended before its fourth module, or one whose result nobody has opened.
+  lastScore: number | null;
+  lastFinishedAt: string | null;
+  // 1 to 4, in an attempt that is still open: the module being sat, or the one
+  // that waits for Start.
+  currentModule: number | null;
 };
 
 // The four modules a student sits, in order. A mock defines six (Module 2
@@ -1193,8 +1201,13 @@ export async function listMocks(): Promise<MockListItem[]> {
       id: string;
       mock_id: string;
       status: "in_progress" | "submitted" | "expired";
+      score_estimate: unknown;
     }>((from, to) =>
-      supabase.from("mock_sessions").select("id, mock_id, status").eq("user_id", userId).range(from, to)
+      supabase
+        .from("mock_sessions")
+        .select("id, mock_id, status, score_estimate")
+        .eq("user_id", userId)
+        .range(from, to)
     ),
     // !inner IS THE USER FILTER - do not drop it. mock_session_modules has no
     // user_id, so a row is this student's only through the session it belongs
@@ -1207,10 +1220,11 @@ export async function listMocks(): Promise<MockListItem[]> {
       session_id: string;
       submitted_at: string | null;
       ended_by: string | null;
+      raw_score: number | null;
     }>((from, to) =>
       supabase
         .from("mock_session_modules")
-        .select("session_id, submitted_at, ended_by, mock_sessions!inner(user_id)")
+        .select("session_id, submitted_at, ended_by, raw_score, mock_sessions!inner(user_id)")
         .eq("mock_sessions.user_id", userId)
         .order("id")
         .range(from, to)
@@ -1246,8 +1260,10 @@ export async function listMocks(): Promise<MockListItem[]> {
   const violatedSessionIds = new Set<string>();
   const submittedCountBySession = new Map<string, number>();
   const finishedAtBySession = new Map<string, string>();
+  const hasRightAnswer = new Set<string>();
   for (const row of moduleRows) {
     if (row.ended_by === "violation") violatedSessionIds.add(row.session_id);
+    if (row.raw_score) hasRightAnswer.add(row.session_id);
     if (!row.submitted_at) continue;
     submittedCountBySession.set(row.session_id, (submittedCountBySession.get(row.session_id) ?? 0) + 1);
     const current = finishedAtBySession.get(row.session_id);
@@ -1273,6 +1289,16 @@ export async function listMocks(): Promise<MockListItem[]> {
       }))
     );
     const session = inProgress ?? lastFinished;
+    // Four modules sat and not left blank, or there is no score: the rules
+    // Performance has for the same number (mock-attempts.ts), so the two pages
+    // cannot disagree.
+    const wholeExam =
+      lastFinished !== null &&
+      submittedCountBySession.get(lastFinished.id) === MODULE_ORDER.length &&
+      (hasRightAnswer.has(lastFinished.id) || violatedSessionIds.has(lastFinished.id));
+    const estimate = wholeExam
+      ? parseStoredEstimate(attempts.find((a) => a.id === lastFinished.id)?.score_estimate)
+      : null;
     return {
       id: m.id,
       title: m.title,
@@ -1291,6 +1317,11 @@ export async function listMocks(): Promise<MockListItem[]> {
         violatedSessionIds.has(session.id) &&
         (submittedCountBySession.get(session.id) ?? 0) < MODULE_ORDER.length,
       lastResultSessionId: lastFinished?.id ?? null,
+      lastScore: estimate?.totalMid ?? null,
+      lastFinishedAt: lastFinished?.finishedAt ?? null,
+      currentModule: inProgress
+        ? Math.min(MODULE_ORDER.length, (submittedCountBySession.get(inProgress.id) ?? 0) + 1)
+        : null,
     };
   });
 }

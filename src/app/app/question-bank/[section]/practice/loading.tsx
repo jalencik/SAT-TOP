@@ -1,4 +1,4 @@
-import { LoadingMountain } from "@/components/app/LoadingMountain";
+import { QuestionLoading } from "@/components/practice/QuestionLoading";
 
 // A Suspense boundary that mounts WITH this segment. /app/loading.tsx alone
 // was not enough: by the time a student navigates here from another /app
@@ -9,5 +9,5 @@ import { LoadingMountain } from "@/components/app/LoadingMountain";
 // reported. A boundary that mounts fresh with the segment does show its
 // fallback, immediately.
 export default function QuestionBankPracticeLoading() {
-  return <LoadingMountain label="Loading questions" />;
+  return <QuestionLoading label="Loading questions" />;
 }

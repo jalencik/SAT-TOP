@@ -35,7 +35,7 @@ export default async function AdminCommunityPage() {
     <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
       <BackLink href="/app/admin" label="Admin" />
 
-      <h1 className="mt-3 font-heading text-2xl text-text">Community</h1>
+      <h1 className="mt-3 font-heading text-2xl font-semibold text-text">Community</h1>
       <p className="mt-1 text-text-2">Reported messages, and students paused from posting.</p>
 
       <section aria-labelledby="reported-heading" className="mt-8">
@@ -52,7 +52,7 @@ export default async function AdminCommunityPage() {
         </div>
 
         {reported.length === 0 ? (
-          <p className="mt-6 rounded-[2px] border border-divider bg-surface p-4 text-center text-text-2">
+          <p className="mt-6 rounded-card border border-divider bg-surface p-4 text-center text-text-2">
             Nothing has been reported.
           </p>
         ) : (
@@ -77,7 +77,7 @@ export default async function AdminCommunityPage() {
         </p>
 
         {blocked.length === 0 ? (
-          <p className="mt-6 rounded-[2px] border border-divider bg-surface p-4 text-center text-text-2">
+          <p className="mt-6 rounded-card border border-divider bg-surface p-4 text-center text-text-2">
             Nobody is currently blocked.
           </p>
         ) : (
@@ -85,7 +85,7 @@ export default async function AdminCommunityPage() {
             {blocked.map((b) => (
               <li
                 key={b.userId}
-                className="flex flex-col gap-3 rounded-[2px] border border-divider bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-card border border-divider bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <p className="text-sm font-medium text-text">{b.name}</p>
@@ -111,10 +111,10 @@ function ReportCard({ report }: { report: ReportedMessage }) {
   const isOpen = report.status === "open";
 
   return (
-    <li className={`rounded-[2px] border bg-surface p-4 ${isOpen ? "border-orange/50" : "border-divider"}`}>
+    <li className={`rounded-card border bg-surface p-4 ${isOpen ? "border-orange/50" : "border-divider"}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span
-          className={`rounded-[2px] border px-1.5 py-0.5 text-[11px] ${
+          className={`rounded-chip border px-1.5 py-0.5 text-note ${
             isOpen
               ? "border-orange/50 text-orange"
               : report.status === "action_taken"
@@ -136,7 +136,7 @@ function ReportCard({ report }: { report: ReportedMessage }) {
       <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-text-3">
         <span className="font-medium text-text-2">{report.authorName}</span>
         {report.authorRoleLabel && (
-          <span className="rounded-[2px] border border-blue/40 px-1 text-[10px] text-blue">
+          <span className="rounded-chip border border-blue/40 px-1 text-note text-blue">
             {report.authorRoleLabel}
           </span>
         )}
@@ -149,7 +149,7 @@ function ReportCard({ report }: { report: ReportedMessage }) {
           Once the message is deleted the body is gone from the database
           entirely (deleteMessage nulls it), so this card stops showing the
           words - deleting means the words are gone, on this screen too. */}
-      <p className="mt-2 rounded-[2px] border border-divider bg-canvas p-3 text-sm break-words whitespace-pre-wrap text-text">
+      <p className="mt-2 rounded-card border border-divider bg-canvas p-3 text-sm break-words whitespace-pre-wrap text-text">
         {report.deleted ? <span className="text-text-3 italic">Message deleted</span> : report.body}
       </p>
 
@@ -157,7 +157,7 @@ function ReportCard({ report }: { report: ReportedMessage }) {
         {report.categories.map((c) => (
           <li
             key={c.category}
-            className="rounded-[2px] border border-divider px-1.5 py-0.5 text-[11px] text-text-2"
+            className="rounded-chip border border-divider px-1.5 py-0.5 text-note text-text-2"
           >
             {c.label}
             {c.count > 1 && <span className="text-text-3"> ×{c.count}</span>}

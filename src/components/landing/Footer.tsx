@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MountainMark } from "@/components/landing/MountainMark";
+import { MountainIcon } from "@/components/app/icons";
 import { TELEGRAM_ADMIN_USERNAME, INSTAGRAM_URL } from "@/lib/landing-data";
 
 // The founder was explicit that every link here has to do its job rather than
@@ -16,15 +16,16 @@ const COLUMNS: {
       { label: "Features", href: "/#features" },
       { label: "Mocks", href: "/#mocks" },
       { label: "Pricing", href: "/#courses" },
-      // The only two real ROUTES in this column - everything above is an
-      // on-page anchor. Both were reachable only by typing the URL, which is
+      // The only real ROUTES in this column - everything above is an on-page
+      // anchor. The last two were reachable only by typing the URL, which is
       // the exact problem the sitemap comment describes about /courses, and a
       // sitemap entry is not an inbound link. Labelled in Uzbek deliberately:
       // anchor text is a ranking signal, and "SAT mavzulari" is the query
       // these pages are trying to win, not "SAT topics".
-      // lang: these two labels are Uzbek inside an English document. Every
+      // lang: these labels are Uzbek inside an English document. Every
       // other label in this footer is English, so the flag rides on the item
       // rather than on the column - the renderer passes it through.
+      { label: "Ota-onalar uchun", href: "/uz", lang: "uz" },
       { label: "SAT mavzulari", href: "/sat-mavzulari", lang: "uz" },
       { label: "Imtihon sanalari", href: "/sat-imtihon-sanalari", lang: "uz" },
     ],
@@ -59,29 +60,14 @@ const SOCIALS = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-divider bg-surface px-4 pt-12 pb-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            {/* min-h-11: the 8x8 mark left this link 32px tall, under the
-                44x44 minimum. */}
+    <footer data-bar="footer" className="bg-bar">
+      <div className="mx-auto max-w-6xl px-5 pt-12 pb-8 sm:px-8">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4 lg:gap-10">
+          <div className="max-sm:col-span-2">
+            {/* No yellow here: the big button right above has it. */}
             <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="SAT TOP home">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-divider">
-                <MountainMark className="h-4 w-4 text-text" />
-              </span>
-              {/* NO YELLOW ON THIS LOCKUP, ON PURPOSE. CLAUDE.md allows
-                  yellow at most twice per screen. Measured at the bottom of
-                  the homepage (1280x900 and 375x812), three yellow things
-                  were on screen at once: the sticky nav's "TOP", the final
-                  call-to-action button, and this "TOP" - and this one is the
-                  least useful of the three, because the nav lockup 500px
-                  above it is already saying the same word in the same colour.
-                  Dropping it brings the footer screen to two. The nav and the
-                  hero keep theirs; which of the HERO's three should go is the
-                  owner's call, not ours. */}
-              <span className="font-heading text-sm font-semibold text-text">
-                SAT TOP
-              </span>
+              <MountainIcon className="h-7 w-7" strokeWidth={2.25} />
+              <span className="font-heading text-base font-semibold text-text">SAT TOP</span>
             </Link>
             {/* NO SCORE IN THIS SENTENCE, ON PURPOSE. It used to read "built
                 by 1500+ scorers", which the teachers section on the same page
@@ -103,7 +89,7 @@ export function Footer() {
                 word for word, so both places say the same thing.
                 tests/landing-teachers.test.ts fails if a score is ever typed
                 back in here. */}
-            <p className="mt-4 max-w-56 text-sm leading-6 text-text-2">
+            <p className="mt-4 max-w-64 text-base leading-relaxed text-text-2">
               The Digital SAT prep platform, taught by mentors who sat this
               exam themselves.
             </p>
@@ -111,10 +97,8 @@ export function Footer() {
 
           {COLUMNS.map((column) => (
             <nav key={column.title} aria-label={column.title}>
-              <h2 className="font-heading text-xs font-semibold tracking-[0.14em] text-text-3 uppercase">
-                {column.title}
-              </h2>
-              <ul className="mt-2">
+              <h2 className="text-base font-semibold text-text">{column.title}</h2>
+              <ul className="mt-1">
                 {column.links.map((link) => (
                   <li key={link.label}>
                     {link.external ? (
@@ -122,7 +106,7 @@ export function Footer() {
                         href={link.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex min-h-11 items-center text-sm text-text-2 transition-colors hover:text-text"
+                        className="flex min-h-11 items-center text-base text-text-2 hover:text-text"
                       >
                         {link.label}
                       </a>
@@ -130,7 +114,7 @@ export function Footer() {
                       <Link
                         href={link.href}
                         lang={link.lang}
-                        className="flex min-h-11 items-center text-sm text-text-2 transition-colors hover:text-text"
+                        className="flex min-h-11 items-center text-base text-text-2 hover:text-text"
                       >
                         {link.label}
                       </Link>
@@ -161,7 +145,7 @@ export function Footer() {
                 href={social.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-11 items-center text-sm text-text-2 transition-colors hover:text-text"
+                className="flex min-h-11 items-center text-base text-text-2 hover:text-text"
               >
                 {social.label}
               </a>

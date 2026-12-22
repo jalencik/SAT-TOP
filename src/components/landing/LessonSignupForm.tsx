@@ -156,7 +156,7 @@ export function LessonSignupForm({
       // The label is the language you would GET, not the one you are in -
       // a student who cannot read the page has to be able to read the way out.
       aria-label={`${other.languageGroupLabel}: ${other.languageName}`}
-      className="flex min-h-11 items-center justify-center rounded-[2px] border border-input-border px-4 text-sm font-medium text-text transition-colors hover:border-text-3"
+      className="flex min-h-11 items-center justify-center rounded-control border border-input-border px-4 text-sm font-medium text-text transition-colors hover:border-text-3"
     >
       {other.languageName}
     </button>
@@ -170,7 +170,7 @@ export function LessonSignupForm({
       <div className="flex justify-end">{languageButton}</div>
 
       {status === "done" ? (
-        <section className="mt-6 rounded-[2px] border border-divider bg-surface p-5 sm:p-6">
+        <section className="mt-6 rounded-card border border-divider bg-surface p-5 sm:p-6">
           <h1 className="font-heading text-2xl leading-tight text-text sm:text-3xl">
             {copy.successTitle.map((segment, index) => (
               <span key={index} className={segment.tone ? TONE_CLASS[segment.tone] : undefined}>
@@ -227,7 +227,7 @@ export function LessonSignupForm({
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="mt-6 flex flex-col gap-5 rounded-[2px] border border-divider bg-surface p-4 sm:p-6"
+            className="mt-6 flex flex-col gap-5 rounded-card border border-divider bg-surface p-4 sm:p-6"
           >
             <div className="flex flex-col gap-1.5">
               <label htmlFor="lesson-name" className="text-sm font-medium text-text">
@@ -244,7 +244,7 @@ export function LessonSignupForm({
                 aria-invalid={fieldError === "name"}
                 aria-describedby={fieldError === "name" ? "lesson-name-error" : undefined}
                 placeholder={copy.namePlaceholder}
-                className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-base text-text placeholder:text-text-3 focus:border-blue focus:outline-none"
+                className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-text placeholder:text-text-3 focus:border-blue focus:outline-none"
               />
               {fieldError === "name" && (
                 <p id="lesson-name-error" className="text-xs leading-5 text-red">
@@ -260,7 +260,7 @@ export function LessonSignupForm({
               {/* The country code is printed, not typed. Every number this form
                   will take is Uzbek, and a prefix a student can delete is a
                   prefix that arrives half-deleted. */}
-              <div className="flex min-h-11 items-stretch rounded-[2px] border border-input-border bg-canvas focus-within:border-blue">
+              <div className="flex min-h-11 items-stretch rounded-control border border-input-border bg-canvas focus-within:border-blue">
                 <span className="flex select-none items-center border-r border-divider px-3 font-heading text-sm text-text-2">
                   {PHONE_PREFIX}
                 </span>
@@ -276,7 +276,7 @@ export function LessonSignupForm({
                   aria-invalid={fieldError === "phone"}
                   aria-describedby="lesson-phone-hint"
                   placeholder={copy.phonePlaceholder}
-                  className="min-h-11 w-full min-w-0 rounded-[2px] bg-transparent px-3 font-heading text-base text-text placeholder:font-sans placeholder:text-text-3 focus:outline-none"
+                  className="min-h-11 w-full min-w-0 rounded-control bg-transparent px-3 font-heading text-base text-text placeholder:font-sans placeholder:text-text-3 focus:outline-none"
                 />
               </div>
               <p id="lesson-phone-hint" className="text-xs leading-5 text-text-3">
@@ -308,7 +308,7 @@ export function LessonSignupForm({
                 onChange={(event) => setTelegram(event.target.value)}
                 placeholder={copy.telegramPlaceholder}
                 aria-describedby="lesson-telegram-hint"
-                className="min-h-11 w-full rounded-[2px] border border-input-border bg-canvas px-3 text-base text-text placeholder:text-text-3 focus:border-blue focus:outline-none"
+                className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-base text-text placeholder:text-text-3 focus:border-blue focus:outline-none"
               />
               <p id="lesson-telegram-hint" className="text-xs leading-5 text-text-3">
                 {copy.telegramHint}
@@ -363,7 +363,7 @@ export function LessonSignupForm({
                         ? undefined
                         : "lesson-level-hint"
                   }
-                  className="min-h-11 w-full appearance-none rounded-[2px] border border-input-border bg-canvas py-2 pr-10 pl-3 text-base text-text focus:border-blue focus:outline-none"
+                  className="min-h-11 w-full appearance-none rounded-control border border-input-border bg-canvas py-2 pr-10 pl-3 text-base text-text focus:border-blue focus:outline-none"
                 >
                   {/* Disabled rather than merely empty, so the placeholder is
                       what an unanswered question looks like and never something
@@ -410,7 +410,7 @@ export function LessonSignupForm({
             {status === "error" && (
               <div
                 role="alert"
-                className="rounded-[2px] border border-red/40 bg-red/10 p-3 text-sm leading-6"
+                className="rounded-card border border-red/40 bg-red/10 p-3 text-sm leading-6"
               >
                 <p className="font-medium text-text">{copy.failureTitle}</p>
                 <p className="mt-1 text-pretty text-text-2">
@@ -430,7 +430,7 @@ export function LessonSignupForm({
             <button
               type="submit"
               disabled={status === "sending"}
-              className="flex min-h-11 w-full items-center justify-center rounded-[2px] bg-blue-button px-4 text-center font-medium text-on-accent transition-opacity disabled:opacity-70"
+              className="flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-4 text-center font-medium text-on-accent transition-opacity disabled:opacity-70"
             >
               {status === "sending" ? copy.submitting : copy.submit}
             </button>

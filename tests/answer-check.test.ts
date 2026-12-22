@@ -499,7 +499,7 @@ describe("the section score card is not an early answer key", () => {
   const runner = readFileSync(
     path.join(ROOT, "src/components/practice/PastPaperRunner.tsx"),
     "utf8",
-  );
+  ).replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
 
   test("the score and its tick/cross tiles wait for every question to be checked", () => {
     // answeredCount counts a PICK on purpose - it is the progress number. But
@@ -507,11 +507,19 @@ describe("the section score card is not an early answer key", () => {
     // student who marked a whole passage without checking it exactly which
     // answers are wrong while every question is still open.
     assert.match(runner, /const allChecked = questions\.every\(\(q\) => states\[q\.id\]\?\.checked\)/);
+    // The score is in two places: with the ticks and crosses under the last
+    // question, and as one line on the strip.
     assert.match(
       runner,
-      /isLastGroup && allAnswered && allChecked &&/,
+      /afterQuestions=\{\s*isLastGroup \? \(\s*<>\s*\{allAnswered && allChecked && \(\s*<section\s+id="paper-result"/,
       "the score card must require allChecked",
     );
+    assert.match(
+      runner,
+      /isLastGroup && allAnswered && allChecked && \(\s*<p[^>]*>\s*<span[^>]*>\s*\{rawScore\}/,
+      "the line on the strip must require allChecked",
+    );
+    assert.equal((runner.match(/\{rawScore\}/g) ?? []).length, 2, "the score is drawn in a third place");
     assert.match(
       runner,
       /isLastGroup && allAnswered && !allChecked &&/,
@@ -662,15 +670,14 @@ describe("a paper's other subject is reachable from its last section", () => {
     // landing there had no route back to the Reading passages at all; and
     // "Passage 1 of 1" is both wrong wording and no information.
     //
-    // The nav is now the ONE bar at the foot of the paper and is always drawn
-    // - it also carries the printed paper's STOP - so there is no gate left
-    // that could hide the other-subject link. The counter is still gated.
-    const at = runner.indexOf('aria-label="Sections in this paper"');
-    assert.ok(at > -1, "the bottom bar is gone");
-    const open = runner.lastIndexOf("<nav", at);
-    assert.doesNotMatch(runner.slice(Math.max(0, open - 80), open), /&& \(\s*$/, "the bar is behind a condition again");
-    const bar = runner.slice(at, runner.indexOf("</nav>", at));
-    assert.match(bar, /sectionTotal > 1 && \(\s*<span className="tabular-nums">\s*\{sectionPosition\} of \{sectionTotal\}/);
+    // The nav is the bar at the foot of the paper. It stands straight after the
+    // page, with no condition in front of it that could hide the link.
+    const drawn = runner.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    assert.match(drawn, /<\/div>\s*<nav aria-label="Sections in this paper"/, "the bar is gone, or behind a condition");
+    // The counter is in the title, and only when there is something to count.
+    const title = drawn.slice(drawn.indexOf("<h1"), drawn.indexOf("</h1>"));
+    assert.match(title, /\{sectionTotal > 1 && `, \$\{unitWord\} \$\{sectionPosition\} of \$\{sectionTotal\}`\}/);
+    assert.equal(drawn.split("${sectionPosition} of").length - 1, 1, "the counter is drawn a second time, ungated");
   });
 });
 
@@ -680,9 +687,9 @@ describe("a paper's other subject is reachable from its last section", () => {
 // initialiser still wrote `isCorrect: a?.isCorrect ?? null` from the server -
 // and isCorrect is the REVEAL flag, not a private record:
 //
-//   PastPaperRunner:1074   solved: states[q.id]?.isCorrect === true
-//   PaperSectionView:173   locked={q.solved || q.gaveUp}
-//   PaperSectionView:177   revealAnswer={q.solved || q.gaveUp ? q.correctAnswer : null}
+//   PastPaperRunner    solved: states[q.id]?.isCorrect === true
+//   PaperSectionView   locked={q.solved || q.gaveUp}
+//   PaperSectionView   revealAnswer={q.solved || q.gaveUp ? q.correctAnswer : null}
 //
 // So a student who marked a whole passage without checking it - the workflow
 // the printed paper uses, and the exact one that fix was written for - came
@@ -719,5 +726,8 @@ describe("resume does not reveal through isCorrect either", () => {
   test("the reveal chain is still the one being guarded", () => {
     // If solved ever stops deriving from isCorrect, the guard above moves.
     assert.match(runner, /solved: states\[q\.id\]\?\.isCorrect === true/);
+    const view = readFileSync(path.join(ROOT, "src/components/practice/PaperSectionView.tsx"), "utf8");
+    assert.match(view, /locked=\{q\.solved \|\| q\.gaveUp\}/);
+    assert.match(view, /revealAnswer=\{q\.solved \|\| q\.gaveUp \? q\.correctAnswer : null\}/);
   });
 });

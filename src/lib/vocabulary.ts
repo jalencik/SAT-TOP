@@ -5,7 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { lookupWord, type DictionaryEntry } from "@/lib/dictionary";
-import { suggestSpelling } from "@/lib/datamuse";
+import { correctionsFor, suggestSpelling } from "@/lib/datamuse";
 import { groqChat } from "@/lib/groq";
 import { consumeAiBudget, logAiRefusal } from "@/lib/ai-budget";
 import { isSameWord, likePatternForWord } from "@/lib/vocabulary-identity";
@@ -313,8 +313,12 @@ export async function quickAddWord(word: string, skipLookup = false): Promise<Qu
 
   // A dictionary outage ("error") is not evidence the word is misspelled -
   // fall back to the old blind-insert rather than telling a student their
-  // real word is wrong because an API timed out.
+  // real word is wrong because an API timed out. The spelling list is asked
+  // first, because it is another service and usually does answer: without it a
+  // slip like "extraaction" went into the library for good.
   if (lookup.status === "error") {
+    const suggestions = await correctionsFor(trimmed);
+    if (suggestions.length > 0) return { status: "invalid", word: trimmed, suggestions };
     const outcome = await insertWord(userId, { word: trimmed, definition: "" });
     return outcome === "added"
       ? { status: "added", word: trimmed, defined: false }
