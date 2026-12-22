@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatPrice, getCourses, type Course } from "@/lib/courses";
+import { SITE_URL } from "@/lib/site-url";
 import { CourseCover } from "@/components/app/CourseCover";
 import { CourseCatalog, type CourseTab } from "@/components/app/CourseCatalog";
 
@@ -80,7 +81,7 @@ export const metadata = {
     title: "SAT Courses with Uzbek Mentors · SAT TOP",
     description:
       "Video lessons recorded by SAT TOP's own mentors, free to watch on the site, with chapter markers where a lesson has them, so you can jump to the part you need.",
-    url: "https://sattop.uz/courses",
+    url: `${SITE_URL}/courses`,
     images: [
       {
         url: "/hero-summit.webp",

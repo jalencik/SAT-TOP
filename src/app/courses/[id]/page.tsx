@@ -10,6 +10,7 @@ import {
   type Course,
 } from "@/lib/courses";
 import { getQuizForCourse, getQuizQuestions } from "@/lib/course-quiz";
+import { SITE_URL } from "@/lib/site-url";
 import { CourseCover } from "@/components/app/CourseCover";
 import { CourseQuiz } from "@/components/app/CourseQuiz";
 import { BackLink } from "@/components/app/BackLink";
@@ -61,7 +62,7 @@ export async function generateMetadata({
     openGraph: {
       title: `${course.title} · SAT TOP`,
       description,
-      url: `https://sattop.uz/courses/${course.id}`,
+      url: `${SITE_URL}/courses/${course.id}`,
       // Next does not deep-merge openGraph: this block replaces the root
       // layout's wholesale, images included, so the site image has to be
       // named again here. Same asset as src/app/layout.tsx.

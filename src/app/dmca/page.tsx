@@ -28,6 +28,7 @@
 
 import Link from "next/link";
 import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
+import { SITE_URL } from "@/lib/site-url";
 
 // Set by the owner on 2026-09-06, replacing the copyright@sattop.uz
 // placeholder that had never been created. This is a real Gmail account he
@@ -61,7 +62,7 @@ export const metadata = {
     title: "Copyright and Takedowns · SAT TOP",
     description:
       "How to send SAT TOP a copyright notice, what it has to contain, what happens after it arrives, and how to object if something of yours was removed by mistake.",
-    url: "https://sattop.uz/dmca",
+    url: `${SITE_URL}/dmca`,
     images: [
       {
         url: "/hero-summit.webp",

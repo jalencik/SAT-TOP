@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSiteContent } from "@/lib/site-content";
+import { SITE_URL } from "@/lib/site-url";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Hero } from "@/components/landing/Hero";
 import { Reveal } from "@/components/landing/Reveal";
@@ -40,7 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       siteName: "SAT TOP",
-      url: "https://sattop.uz",
+      url: SITE_URL,
       locale: "en_US",
       description,
       images: [{ url: "/hero-summit.webp", width: 1448, height: 1086 }],
@@ -65,12 +66,13 @@ const JSON_LD = {
   "@graph": [
     {
       "@type": "EducationalOrganization",
-      "@id": "https://sattop.uz/#organization",
+      "@id": `${SITE_URL}/#organization`,
       name: "SAT TOP",
-      // Not a fabrication - "SATTOP" is how the domain is spelled and how
-      // students actually type the brand query. Same entity, real spelling.
+      // Not a fabrication - "SATTOP" is how students actually type the brand
+      // query, and how the domain was spelled before satop.uz. Same entity,
+      // real spelling.
       alternateName: ["SATTOP", "SAT TOP Uzbekistan"],
-      url: "https://sattop.uz/",
+      url: `${SITE_URL}/`,
       description:
         "Digital SAT preparation platform for students in Uzbekistan, offering practice questions with official written explanations, full-length mock tests, and video courses.",
       sameAs: ["https://instagram.com/sat.top.uz", "https://t.me/SAT_Top_admin"],
@@ -79,10 +81,10 @@ const JSON_LD = {
     },
     {
       "@type": "WebSite",
-      "@id": "https://sattop.uz/#website",
-      url: "https://sattop.uz/",
+      "@id": `${SITE_URL}/#website`,
+      url: `${SITE_URL}/`,
       name: "SAT TOP",
-      publisher: { "@id": "https://sattop.uz/#organization" },
+      publisher: { "@id": `${SITE_URL}/#organization` },
       inLanguage: "en",
     },
   ],

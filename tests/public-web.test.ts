@@ -130,7 +130,7 @@ describe("SEO-05: each legal page owns its share preview", () => {
       const og = src.match(/openGraph:\s*\{[\s\S]*?\n\s{2}\},/);
       assert.ok(og, `/${route} must declare its own openGraph block`);
       assert.ok(
-        og[0].includes(`url: "https://sattop.uz/${route}"`),
+        og[0].includes(`url: \`\${SITE_URL}/${route}\``),
         `/${route} og:url must point at itself`
       );
       assert.match(og[0], /title:/, `/${route} og:title must be its own`);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
+import { SITE_URL } from "@/lib/site-url";
 
 export const metadata = {
   // Just "Terms": the root layout's template appends " · SAT TOP", so
@@ -20,7 +21,7 @@ export const metadata = {
     title: "Terms · SAT TOP",
     description:
       "The terms for using SAT TOP: your account, why practice results are not guaranteed scores, lessons and courses, question content, and College Board's relationship to this site.",
-    url: "https://sattop.uz/terms",
+    url: `${SITE_URL}/terms`,
     images: [
       {
         url: "/hero-summit.webp",

@@ -57,7 +57,7 @@
 # Scope, so nobody assumes this fixes more than it does: this only reaches
 # same-origin files under /public (hero-summit.webp, the teacher portraits
 # today). Clerk avatars and Supabase-hosted question images are fetched
-# cross-origin - there is no path on sattop.uz to attach a header to for
+# cross-origin - there is no path on satop.uz to attach a header to for
 # them, so they are NOT covered here and need a different approach if their
 # caching ever needs fixing.
 #
@@ -81,8 +81,13 @@
 # <title>SAT TOP — Reach your Summit</title>, no canonical tag, and no
 # X-Robots-Tag at all. Netlify does not noindex it for you.
 #
+# That subdomain is the Netlify PROJECT'S NAME, sat-top-tvsv. These rules went
+# on naming an older project, sat-top, whose address answers 404 - so on
+# 2026-12-22 https://sat-top-tvsv.netlify.app/ was an open duplicate again. If
+# the project is ever renamed, both rules below have to follow.
+#
 # This has to be a REDIRECT rather than a noindex header: the alias and
-# sattop.uz are the same production deploy, so any rule keyed on deploy
+# satop.uz are the same production deploy, so any rule keyed on deploy
 # context would hit the real domain too and ask Google to delist the site.
 # Branch and preview deploys are the opposite case - they must stay reachable
 # for previewing, so they get X-Robots-Tag: noindex from next.config.ts.
@@ -90,33 +95,56 @@
 # force = true is required. Without it Netlify serves the existing page and
 # never evaluates the rule, because a file already exists at that path.
 #
-# Consequence the owner should know: sat-top.netlify.app stops being usable
-# for testing production - every path bounces to sattop.uz. That is the point,
-# but it is a real change. Clerk is configured for clerk.sattop.uz, so no
+# Consequence the owner should know: sat-top-tvsv.netlify.app stops being
+# usable for testing production - every path bounces to satop.uz. That is the
+# point, but it is a real change. Clerk is configured for clerk.satop.uz, so no
 # OAuth callback depends on this host.
 [[redirects]]
-  from = "https://sat-top.netlify.app/*"
-  to = "https://sattop.uz/:splat"
+  from = "https://sat-top-tvsv.netlify.app/*"
+  to = "https://satop.uz/:splat"
   status = 301
   force = true
 
 # The production branch's own branch subdomain is the same problem again.
-# Netlify publishes every branch at <branch>--sat-top.netlify.app, and because
-# `main` IS the production branch, main--sat-top.netlify.app serves the
-# production deploy itself - built with CONTEXT=production - so the noindex
-# header next.config.ts stamps on branch deploys (keyed on CONTEXT not being
-# "production") never applies to it. Measured 2026-09-06 by a GET header dump:
-# https://main--sat-top.netlify.app/ returned 200 with no X-Robots-Tag and no
-# redirect, while sat-top.netlify.app already 301'd. Same fix, same reasons as
-# the block above: a forced 301 to the brand domain.
+# Netlify publishes every branch at <branch>--sat-top-tvsv.netlify.app, and
+# because `main` IS the production branch, main--sat-top-tvsv.netlify.app
+# serves the production deploy itself - built with CONTEXT=production - so the
+# noindex header next.config.ts stamps on branch deploys (keyed on CONTEXT not
+# being "production") never applies to it. Measured 2026-09-06 by a GET header
+# dump, under the project's old name: https://main--sat-top.netlify.app/
+# returned 200 with no X-Robots-Tag and no redirect, while sat-top.netlify.app
+# already 301'd. Same fix, same reasons as the block above: a forced 301 to the
+# brand domain.
 #
-# development--sat-top.netlify.app is deliberately NOT listed. It builds as a
-# branch deploy, so it already carries X-Robots-Tag: noindex, nofollow
-# (measured the same day), and it must stay reachable because it is where the
-# owner previews work before it reaches main.
+# development--sat-top-tvsv.netlify.app is deliberately NOT listed. It builds
+# as a branch deploy, so it already carries X-Robots-Tag: noindex, nofollow
+# (measured the same day, under the old name), and it must stay reachable
+# because it is where the owner previews work before it reaches main.
 [[redirects]]
-  from = "https://main--sat-top.netlify.app/*"
-  to = "https://sattop.uz/:splat"
+  from = "https://main--sat-top-tvsv.netlify.app/*"
+  to = "https://satop.uz/:splat"
+  status = 301
+  force = true
+
+# THE OLD ADDRESS, SPELLED WITH TWO T'S. The site lived at sattop.uz before
+# satop.uz. On 2026-12-22 every link shared back then was a 404: the domain
+# still points at Netlify, but no project there answers for it.
+#
+# THESE TWO RULES DO NOTHING until the owner adds sattop.uz and www.sattop.uz
+# to this project as domain aliases. From then on every old link opens the same
+# page here, and the 301 tells Google that the move is for good.
+#
+# Never "correct" a `from` below to satop.uz: the whole site would redirect to
+# itself for ever.
+[[redirects]]
+  from = "https://sattop.uz/*"
+  to = "https://satop.uz/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.sattop.uz/*"
+  to = "https://satop.uz/:splat"
   status = 301
   force = true
 

@@ -1,13 +1,13 @@
 import type { MetadataRoute } from "next";
 import { getCourses } from "@/lib/courses";
 import { allTopicSlugs } from "@/lib/sat-topics";
+import { SITE_URL } from "@/lib/site-url";
 
 // https://sattop.uz/sitemap.xml returned 404 before this file existed
 // (measured 2026-09-03), and /courses has ZERO inbound internal links from the
 // homepage - the footer's "Pricing" points at the on-page anchor /#courses,
 // not the route. So the course pages were reachable only by someone typing the
 // URL. This is what makes them discoverable.
-const BASE_URL = "https://sattop.uz";
 
 // The catalogue changes rarely. Hourly keeps a newly published course
 // discoverable quickly without hitting Supabase on every crawler request.
@@ -15,16 +15,16 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
-    { url: `${BASE_URL}/`, changeFrequency: "weekly", priority: 1 },
-    { url: `${BASE_URL}/courses`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${SITE_URL}/courses`, changeFrequency: "weekly", priority: 0.8 },
     // Dates change a few times a year and the countdowns on it change daily,
     // so it earns a higher priority than the legal pages and a shorter
     // changeFrequency than the catalogue.
-    { url: `${BASE_URL}/sat-imtihon-sanalari`, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${BASE_URL}/sat-mavzulari`, changeFrequency: "monthly", priority: 0.9 },
-    { url: `${BASE_URL}/privacy`, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${BASE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${BASE_URL}/dmca`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/sat-imtihon-sanalari`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${SITE_URL}/sat-mavzulari`, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${SITE_URL}/privacy`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/dmca`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
   // publishedOnly mirrors what /courses itself renders, so a DRAFT course can
@@ -37,7 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const courses = await getCourses(undefined, { publishedOnly: true });
     courseEntries = courses.map((course) => ({
-      url: `${BASE_URL}/courses/${course.id}`,
+      url: `${SITE_URL}/courses/${course.id}`,
       changeFrequency: "monthly" as const,
       priority: 0.6,
     }));
@@ -53,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // list at build time, so they exist whether or not Supabase answers, and a
   // sitemap that shrinks during an outage would ask Google to drop them.
   const topicEntries: MetadataRoute.Sitemap = allTopicSlugs().map((slug) => ({
-    url: `${BASE_URL}/sat-mavzulari/${slug}`,
+    url: `${SITE_URL}/sat-mavzulari/${slug}`,
     changeFrequency: "monthly" as const,
     priority: 0.7,
   }));

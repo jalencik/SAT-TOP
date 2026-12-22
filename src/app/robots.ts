@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site-url";
 
 // https://sattop.uz/robots.txt returned 404 before this file existed
 // (measured 2026-09-03), so Google had no crawl guidance and no pointer to a
@@ -26,9 +27,9 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: "https://sattop.uz/sitemap.xml",
+    sitemap: `${SITE_URL}/sitemap.xml`,
     // Ignored by Google, honoured by Yandex - which has real share in
     // Uzbekistan, so it is worth the one line.
-    host: "https://sattop.uz",
+    host: SITE_URL,
   };
 }

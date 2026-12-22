@@ -20,6 +20,7 @@ export type DictionaryLookupResult =
   | { status: "not-found" }
   | { status: "error" };
 
+import { SITE_URL } from "@/lib/site-url";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const API_BASE = "https://api.dictionaryapi.dev/api/v2/entries/en";
@@ -89,7 +90,7 @@ const WIKTIONARY_TIMEOUT_MS = 6_000;
 
 // Wikimedia asks every client to identify itself. A generic agent is the one
 // thing that gets an IP throttled.
-const WIKTIONARY_UA = "SATTOP/1.0 (https://sattop.uz; student vocabulary lookup)";
+const WIKTIONARY_UA = `SATTOP/1.0 (${SITE_URL}; student vocabulary lookup)`;
 
 // A phone is not the place for forty senses of "set".
 const MAX_DEFINITIONS = 12;

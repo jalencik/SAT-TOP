@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Footer } from "@/components/landing/Footer";
 import { getSatTopics, groupByDomain } from "@/lib/sat-topics";
+import { SITE_URL } from "@/lib/site-url";
 
 // The index of every SAT skill SAT TOP has questions for.
 //
@@ -34,7 +35,7 @@ export const metadata = {
     title: "SAT mavzulari va ko'nikmalari · SAT TOP",
     description:
       "Digital SAT'ning barcha mavzulari, o'zbek tilida tushuntirilgan. Har bir mavzu bo'yicha nechta savol borligi bilan.",
-    url: "https://sattop.uz/sat-mavzulari",
+    url: `${SITE_URL}/sat-mavzulari`,
     // Next does not deep-merge openGraph: this block replaces the root
     // layout's wholesale, images included. Without this line the page had
     // og:title and og:url and no og:image (production, 2026-09-05). Same

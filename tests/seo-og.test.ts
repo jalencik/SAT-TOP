@@ -70,7 +70,7 @@ describe("course detail page metadata", () => {
     assert.match(src, /canonical:\s*`\/courses\/\$\{course\.id\}`/);
   });
   test("og:url is the course's own absolute URL, not the homepage", () => {
-    assert.match(src, /url:\s*`https:\/\/sattop\.uz\/courses\/\$\{course\.id\}`/);
+    assert.match(src, /url:\s*`\$\{SITE_URL\}\/courses\/\$\{course\.id\}`/);
   });
   test("titles the page with the course title", () => {
     assert.match(src, /title:\s*course\.title/);

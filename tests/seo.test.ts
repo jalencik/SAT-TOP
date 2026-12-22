@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { SITE_URL } from "@/lib/site-url";
 
 // Regression tests for the search surface. Two of these guard real bugs that
 // shipped to production:
@@ -23,8 +24,9 @@ const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
 const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 describe("root layout", () => {
-  test("declares metadataBase so share images resolve to sattop.uz, not localhost", () => {
-    assert.match(read("src/app/layout.tsx"), /metadataBase:\s*new URL\("https:\/\/sattop\.uz"\)/);
+  test("declares metadataBase so share images resolve to satop.uz, not localhost", () => {
+    assert.match(stripComments(read("src/app/layout.tsx")), /metadataBase:\s*new URL\(SITE_URL\)/);
+    assert.equal(SITE_URL, "https://satop.uz");
   });
 
   test("declares NO sitewide canonical (the inherited-canonical P0)", () => {
@@ -70,7 +72,8 @@ describe("robots.txt", () => {
   test("disallows the private app and nothing public, and points at the sitemap", async () => {
     const { default: robots } = await import("@/app/robots");
     const r = robots();
-    assert.equal(r.sitemap, "https://sattop.uz/sitemap.xml");
+    assert.equal(r.sitemap, "https://satop.uz/sitemap.xml");
+    assert.equal(r.host, "https://satop.uz");
     const rules = Array.isArray(r.rules) ? r.rules : [r.rules];
     const disallow = rules.flatMap((x) => (Array.isArray(x.disallow) ? x.disallow : [x.disallow])).filter(Boolean);
     assert.ok(disallow.includes("/app"), "must disallow /app");
@@ -94,16 +97,16 @@ describe("sitemap.xml", () => {
     const urls = entries.map((e) => e.url);
 
     for (const u of urls) {
-      assert.match(u, /^https:\/\/sattop\.uz\//, u);
+      assert.match(u, /^https:\/\/satop\.uz\//, u);
       assert.doesNotMatch(u, /localhost|netlify\.app/, u);
-      assert.doesNotMatch(u, /^https:\/\/sattop\.uz\/app(\/|$)/, `private URL in sitemap: ${u}`);
+      assert.doesNotMatch(u, /^https:\/\/satop\.uz\/app(\/|$)/, `private URL in sitemap: ${u}`);
       assert.doesNotMatch(u, /sign-in|sign-up/, `auth URL in sitemap: ${u}`);
     }
     for (const must of ["/", "/courses", "/sat-imtihon-sanalari", "/sat-mavzulari", "/privacy", "/terms", "/dmca"]) {
-      assert.ok(urls.includes(`https://sattop.uz${must}`), `missing ${must}`);
+      assert.ok(urls.includes(`https://satop.uz${must}`), `missing ${must}`);
     }
     for (const t of TOPIC_CONTENT) {
-      assert.ok(urls.includes(`https://sattop.uz/sat-mavzulari/${t.slug}`), `missing topic ${t.slug}`);
+      assert.ok(urls.includes(`https://satop.uz/sat-mavzulari/${t.slug}`), `missing topic ${t.slug}`);
     }
     assert.equal(new Set(urls).size, urls.length, "duplicate URL");
     assert.equal(urls.length, 7 + TOPIC_CONTENT.length);

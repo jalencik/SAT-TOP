@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/require-role";
 import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import { sendEmail } from "@/lib/email";
+import { SITE_URL } from "@/lib/site-url";
 
 // Every staff role shares one inbox - the topics students pick from
 // (available courses, lesson quality, website feedback, free consultation)
@@ -234,7 +235,7 @@ function notifyStaff(topic: string, what: string): void {
       "The message itself is not in this email on purpose - read and reply to",
       "it in the admin panel:",
       "",
-      "  https://sattop.uz/app/admin/messages",
+      `  ${SITE_URL}/app/admin/messages`,
     ].join("\n"),
   }).catch(() => {
     // sendEmail already logs. A notification failing must never surface to

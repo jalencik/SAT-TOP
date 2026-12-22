@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Unbounded, Onest } from "next/font/google";
+import { SITE_URL } from "@/lib/site-url";
 import "./globals.css";
 
 const unbounded = Unbounded({
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
   // this the most expensive missing line on the site.
   //
   // Must be an absolute origin with no trailing path.
-  metadataBase: new URL("https://sattop.uz"),
+  metadataBase: new URL(SITE_URL),
 
   // WHICH COMMIT IS ACTUALLY LIVE.
   //
@@ -74,10 +75,10 @@ export const metadata: Metadata = {
     "Digital SAT practice for students in Uzbekistan — real exam questions with the official written explanation, full-length mock tests, and video courses.",
 
   applicationName: "SAT TOP",
-  // "SATTOP" is how the domain is spelled and how a student actually types
-  // the brand query. Listing it is not keyword stuffing - it is the same
-  // entity under the spelling people use.
-  keywords: ["SAT TOP", "SATTOP", "Digital SAT", "SAT Uzbekistan", "SAT tayyorgarlik"],
+  // "SATOP" is how the domain is spelled (satop.uz) and "SATTOP" is how a
+  // student actually types the brand query. Listing them is not keyword
+  // stuffing - it is the same entity under the spellings people use.
+  keywords: ["SAT TOP", "SATOP", "SATTOP", "Digital SAT", "SAT Uzbekistan", "SAT tayyorgarlik"],
   authors: [{ name: "SAT TOP" }],
   creator: "SAT TOP",
   publisher: "SAT TOP",
@@ -106,7 +107,7 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "SAT TOP",
     locale: "en_US",
-    url: "https://sattop.uz",
+    url: SITE_URL,
     title: "SAT TOP — Digital SAT Practice, Mock Tests & Courses",
     description:
       "Digital SAT practice for students in Uzbekistan — real exam questions with the official written explanation, full-length mock tests, and video courses.",
@@ -183,9 +184,10 @@ export const metadata: Metadata = {
     apple: "/apple-icon.png",
   },
 
-  // Google Search Console ownership verification for the sattop.uz URL-prefix
-  // property, so the sitemap can be submitted and the 30 public pages get
-  // crawled. Do not remove - Google re-checks this tag to keep verification.
+  // Google Search Console ownership verification, issued for the old sattop.uz
+  // URL-prefix property. satop.uz is a property of its own there, and has to be
+  // added and verified before its sitemap can be submitted. Do not remove -
+  // Google re-checks this tag to keep verification.
   verification: {
     google: "XkDpG8G1HCFzNBVQBPFANj2MAd9LY5wvbOozYP7N3wc",
   },
@@ -276,7 +278,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
             The host is derived from the publishable key rather than hardcoded,
             because it differs per environment - the key base64-decodes to
-            "<host>$", so production resolves clerk.sattop.uz and a preview
+            "<host>$", so production resolves clerk.satop.uz and a preview
             build resolves its own accounts.dev host. A hardcoded value would
             preconnect to the wrong host on every branch deploy and cost a
             handshake instead of saving one.

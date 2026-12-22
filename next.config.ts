@@ -15,7 +15,7 @@ const buildWorkers = Number(process.env.SAT_BUILD_WORKERS) || 1;
 // CONTENT SECURITY POLICY, in two headers on purpose.
 //
 // Every origin below was traced to the line that loads it, not guessed:
-//   clerk.sattop.uz            @clerk/shared loadClerkJsScript builds
+//   clerk.satop.uz             @clerk/shared loadClerkJsScript builds
 //                              https://<fapi-host>/npm/@clerk/clerk-js@6/... AND
 //                              .../@clerk/ui@1/... - both come from the FAPI
 //                              host itself, not a CDN. The accounts.dev host is
@@ -73,7 +73,7 @@ const buildWorkers = Number(process.env.SAT_BUILD_WORKERS) || 1;
 // PRODUCTION ONLY. headers() applies to `next dev` too, and Turbopack's HMR
 // needs 'unsafe-eval' and a ws: connection - shipping this in dev breaks the
 // dev server.
-// Branch and preview deploys must not compete with sattop.uz in search.
+// Branch and preview deploys must not compete with satop.uz in search.
 //
 // Measured 2026-09-03: development--sat-top.netlify.app,
 // main--sat-top.netlify.app and deploy-preview-1--sat-top.netlify.app each
@@ -83,10 +83,10 @@ const buildWorkers = Number(process.env.SAT_BUILD_WORKERS) || 1;
 // on the exact query the business cares about.
 //
 // They have to stay REACHABLE - they are how the owner previews work - so the
-// fix is noindex, not a redirect. The production alias sat-top.netlify.app is
-// a different problem and is 301'd in netlify.toml instead, because it serves
-// the same deploy as sattop.uz and no header keyed on deploy context could
-// tell the two apart.
+// fix is noindex, not a redirect. The production alias
+// sat-top-tvsv.netlify.app is a different problem and is 301'd in netlify.toml
+// instead, because it serves the same deploy as satop.uz and no header keyed
+// on deploy context could tell the two apart.
 //
 // The Boolean() guard is load-bearing. CONTEXT is undefined outside Netlify,
 // so a plain `!== "production"` check would stamp noindex onto every local
@@ -100,7 +100,11 @@ function noindexHeaders() {
   return [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
 }
 
-const CLERK_HOSTS = "https://clerk.sattop.uz https://set-swine-14.clerk.accounts.dev https://*.protect.clerk.com";
+// The first host is clerk. on the site's own domain, so it moves when SITE_URL
+// (src/lib/site-url.ts) does. It was left behind once: sign-in had moved to
+// clerk.satop.uz and this still named clerk.sattop.uz. Nothing broke only
+// because the policy it feeds is report-only.
+const CLERK_HOSTS = "https://clerk.satop.uz https://set-swine-14.clerk.accounts.dev https://*.protect.clerk.com";
 const SUPABASE_HOST = "https://oppisobicgggxeyhmfym.supabase.co";
 
 const CSP_ENFORCED = [

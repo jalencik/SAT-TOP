@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
+import { SITE_URL } from "@/lib/site-url";
 
 export const metadata = {
   // Just "Privacy Policy": the root layout's template appends " · SAT TOP",
@@ -24,7 +25,7 @@ export const metadata = {
     title: "Privacy Policy · SAT TOP",
     description:
       "What SAT TOP collects when you practise, why, who processes it, where it is stored, how long it is kept, and how to ask for it to be deleted.",
-    url: "https://sattop.uz/privacy",
+    url: `${SITE_URL}/privacy`,
     images: [
       {
         url: "/hero-summit.webp",

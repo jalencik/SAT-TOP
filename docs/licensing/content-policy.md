@@ -68,7 +68,7 @@ public pages. The questions themselves are not.
 - Any feature that would make question content reachable without signing in.
 - Any new third-party content source (definitions, passages, images).
 - Any change to the `question-images` bucket's visibility, in either direction.
-- Any use of the corpus outside sattop.uz.
+- Any use of the corpus outside satop.uz.
 
 ---
 

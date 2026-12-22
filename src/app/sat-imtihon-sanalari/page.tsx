@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listExamDates } from "@/lib/profile";
 import { getQuestionCount } from "@/lib/site-content";
+import { SITE_URL } from "@/lib/site-url";
 import {
   daysUntilDeadline,
   daysUntilExam,
@@ -53,7 +54,7 @@ export const metadata = {
     title: "SAT imtihon sanalari 2026-2027 · SAT TOP",
     description:
       "SAT imtihon sanalari va ro'yxatdan o'tish muddatlari, Toshkent vaqtida.",
-    url: "https://sattop.uz/sat-imtihon-sanalari",
+    url: `${SITE_URL}/sat-imtihon-sanalari`,
     // Next does not deep-merge openGraph: this block replaces the root
     // layout's wholesale, images included. Without this line the page had
     // og:title and og:url and no og:image (production, 2026-09-05). Same

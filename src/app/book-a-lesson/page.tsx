@@ -4,6 +4,7 @@ import { Footer } from "@/components/landing/Footer";
 import { LessonSignupForm } from "@/components/landing/LessonSignupForm";
 import { MENTOR_PARAM } from "@/lib/lesson-signup-content";
 import { getSiteContent } from "@/lib/site-content";
+import { SITE_URL } from "@/lib/site-url";
 
 // /book-a-lesson - the one page on this site whose job is to collect a phone
 // number.
@@ -38,7 +39,7 @@ export const metadata: Metadata = {
     title: "Book a lesson with a SAT TOP mentor",
     description:
       "Leave your name, your number and your English level, and a mentor calls you back the same day.",
-    url: "https://sattop.uz/book-a-lesson",
+    url: `${SITE_URL}/book-a-lesson`,
     images: [
       {
         url: "/hero-summit.webp",

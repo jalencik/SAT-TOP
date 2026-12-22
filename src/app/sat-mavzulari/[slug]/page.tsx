@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Footer } from "@/components/landing/Footer";
 import { allTopicSlugs, getSatTopic, getSatTopics } from "@/lib/sat-topics";
+import { SITE_URL } from "@/lib/site-url";
 
 // One page per SAT skill. See ../page.tsx for what these pages are and, more
 // importantly, what they deliberately do not contain.
@@ -65,7 +66,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     openGraph: {
       title: `${topic.title} · SAT TOP`,
       description: topic.what,
-      url: `https://sattop.uz/sat-mavzulari/${topic.slug}`,
+      url: `${SITE_URL}/sat-mavzulari/${topic.slug}`,
       // Next does not deep-merge openGraph: this block replaces the root
       // layout's wholesale, images included. Without this line all 29 topic
       // pages shipped no og:image (production, 2026-09-05). Same asset as

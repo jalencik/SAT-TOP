@@ -70,17 +70,21 @@ asserted from source text instead; `tests/seo.test.ts` is the pattern.
 
 ## How deploys work
 
-- Production is `sattop.uz`, deployed by Netlify from `main`.
+- Production is `satop.uz`, deployed by Netlify from `main`. The code takes
+  that address from one place, `src/lib/site-url.ts`.
 - All work happens on `development`. `main` is fast-forwarded from it when a
   release is ready.
 - Every branch gets a Netlify branch deploy at
-  `<branch>--sat-top.netlify.app`. The owner previews on
-  `development--sat-top.netlify.app`. Those deploys carry
+  `<branch>--sat-top-tvsv.netlify.app`. The owner previews on
+  `development--sat-top-tvsv.netlify.app`. Those deploys carry
   `X-Robots-Tag: noindex, nofollow` (set in `next.config.ts`) so they cannot
-  compete with `sattop.uz` in search.
-- `sat-top.netlify.app` and `main--sat-top.netlify.app` serve the production
-  deploy itself and cannot be noindexed without noindexing the real site, so
-  `netlify.toml` 301s both to `sattop.uz`.
+  compete with `satop.uz` in search.
+- `sat-top-tvsv.netlify.app` and `main--sat-top-tvsv.netlify.app` serve the
+  production deploy itself and cannot be noindexed without noindexing the real
+  site, so `netlify.toml` 301s both to `satop.uz`.
+- `sattop.uz` is the old address. `netlify.toml` 301s it to `satop.uz` too, but
+  only once it is added to the Netlify project as a domain alias; until then it
+  answers 404.
 - Environment variables for production live in Netlify's settings, never in a
   file.
 
