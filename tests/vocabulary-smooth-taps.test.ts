@@ -286,6 +286,33 @@ describe("Activate: a rating moves to the next card at once", () => {
     }
   });
 
+  test("a word is rated only once its meaning is on screen", () => {
+    // A rating says how well the student knew the word. With the buttons there
+    // from the start it was pressed before the answer, and decided when the
+    // word comes back.
+    const inside = (needle: string, condition: string) => {
+      const at = activate.indexOf(needle);
+      assert.notEqual(at, -1, `${needle} is gone`);
+      const block = returnBlockAround(activate, at);
+      const around = enclosingExpressions(block.text, at - block.start);
+      return around.some((e) => e.startsWith(`{${condition} && (`));
+    };
+    for (const rating of ["hard", "medium", "easy"]) {
+      assert.ok(inside(`onClick={() => handleRate("${rating}")}`, "answeredId === card.id"), `"${rating}" can be pressed before the answer`);
+    }
+    assert.ok(inside("{card.definition}", 'checkState.status === "done"'), "the meaning is there before the student has tried");
+
+    // Checking an answer and asking for it are the two ways to the meaning, and
+    // both open the buttons; another card closes them again.
+    for (const way of ["function handleCheck", "function handleShow"]) {
+      const body = fnBody(activate, way);
+      assert.ok(body.lastIndexOf('status: "done"') < body.lastIndexOf("onAnswered()"), `${way} never opens the ratings`);
+    }
+    for (const way of ["function goNext", "function goPrev"]) {
+      assert.match(fnBody(activate, way), /setAnsweredId\(null\)/, `${way} leaves the ratings open on a card not yet answered`);
+    }
+  });
+
   test("a rating that did not save is said out loud, names the word, and can be sent again", () => {
     assert.match(activate, /did not save/, "a failed rating is silent");
     assert.match(activate, /<p\s+role="alert"/, "the failure is not announced");

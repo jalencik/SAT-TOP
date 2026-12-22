@@ -35,12 +35,24 @@ The owner cannot read code or debug. Optimise every decision for
 
 ## Design tokens - use these, never raw hex in components
 
-canvas #0A0C10 / surface #141820 / divider #242A35 / input-border #5C6880
-text #F2F4F7 / text-2 #98A2B3 / text-3 #8792A6
-blue #3D7BFF / blue-button #2450C7 / yellow #FFC53D / green #3DD68C / red #FF6B6B
+The design is "The climb" (chosen by the owner in December 2026): a student is
+on the way up a mountain, and the flag on the summit is their target score.
+Its picture, path and lines are in src/components/climb.
 
-Fonts: Unbounded (numbers and headings), Onest (everything else).
-Radius: 2px on controls, 0 on tables and the exam surface.
+Every colour is a token in src/app/globals.css, with one value for the dark
+theme and one for the light one. The dark ones:
+
+canvas #10235A / surface #182E6D / lift #203B84 / divider #2F4891 / input-border #6F86C4
+text #F4F7FF / text-2 #BCCAEE / text-3 #9FB1DD
+blue #79A8FF / blue-button #2F63E6 / yellow #FFC53D / green #4ADE98 / red #FF8C8C
+
+The same in both themes: bar #0B1A45 (the menu) / sun #FFC53D (the one main
+button and the flag) / sky #B9D0FF / math #79A8FF / rw #FF9176
+
+Fonts: Unbounded (numbers and headings), Onest (everything else). Both are files
+in src/app/fonts.
+Radius: 6px on chips, 12px on controls, 14px on cards and answers, 0 on tables.
+Cards have no border. The books in Materials keep the look of the printed pages.
 No gradients. No glassmorphism. Yellow appears at most twice per screen.
 
 ## Validation loop - run before you say a task is done

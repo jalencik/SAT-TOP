@@ -299,6 +299,27 @@ describe("getMyMockHistory", () => {
     assert.match(cards[2], /54 of 98correct.*Ended early/);
   });
 
+  test("an exam opened and left empty is not one of the student's results", async () => {
+    // It ends with 400, because the test gives that for nothing, and drew the
+    // worst day of the year into the line of scores.
+    const empty = { ...ROW, session_id: "left-empty", rw_correct: 0, math_correct: 0 };
+    const [real, blank, voided, oneRight] = await historyOf(
+      ROW,
+      empty,
+      // Zeros with a reason: focus mode took the module.
+      { ...empty, session_id: "voided", modules_voided: 1 },
+      { ...empty, session_id: "one-right", math_correct: 1 }
+    );
+    assert.deepEqual([real, blank, voided, oneRight].map((a) => a.blank), [false, true, false, false]);
+
+    const links = async (history: MockAttempt[]) =>
+      tags(await performance(history), "a").map((link) => String(link.props.href));
+    const shown = await links([real, blank]);
+    assert.ok(shown.some((href) => href.includes("attempt-1")), "the real exam has no link");
+    assert.ok(!shown.some((href) => href.includes("left-empty")), "the empty one is in the list");
+    assert.deepEqual(await links([blank]), await links([]), "with nothing but an empty one, the page is the one of a new student");
+  });
+
   test("tells an old early-ended attempt apart from a finished exam with a zeroed module", () => {
     const outcome = fnBody(lib, "export function mockAttemptOutcome");
     assert.match(outcome, /modulesVoided > 0 && modulesSat < 4\) return "focus"/);

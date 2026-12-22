@@ -421,6 +421,26 @@ describe("Mock exams", () => {
     ]);
   });
 
+  test("an exam left empty shows no last score, zeros that focus mode gave do", async () => {
+    // Everything wrong is 400 points, and "Your last score: 400" is what a
+    // student read who had opened a mock to look at it.
+    const zeros = (session_id: string, day: number, lastEndedBy?: string) =>
+      modules(session_id, day, 4, lastEndedBy).map((row) => ({ ...row, raw_score: 0 }));
+    const cards = await listMocks(
+      database({
+        mocks,
+        mock_sessions: [session("empty", ME, "A", "submitted", 400), session("voided", ME, "B", "submitted", 400)],
+        mock_session_modules: [...zeros("empty", 2), ...zeros("voided", 3, "violation")],
+      })
+    )();
+    assert.deepEqual(cards.map((c) => [c.lastResultSessionId, c.lastScore]), [
+      // Its results can still be opened: the questions are worth reading.
+      ["empty", null],
+      ["voided", 400],
+      [null, null],
+    ]);
+  });
+
   test("another student's exams never leave the database", async () => {
     // Not visible on the cards: a stray module row belongs to no attempt of
     // mine and is ignored. So this looks at what was read, not at what is drawn.
