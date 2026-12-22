@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { DEFAULT_CONTENT } from "../src/lib/site-content";
 import { uzDate, uzDay, uzNumber, uzPriceNote, uzRole, uzScoreLabel } from "../src/lib/uz-words";
@@ -82,6 +82,36 @@ describe("the page", () => {
 
   test("a change in Admin shows here at once, as on the English page", () => {
     assert.match(read("src/lib/site-content-admin.ts"), /revalidatePath\("\/"\);\s*revalidatePath\("\/uz"\);/);
+  });
+
+  test("every page in Uzbek has the menu in Uzbek, and only the two with a sky have it see-through", () => {
+    const nav = read("src/components/landing/LandingNav.tsx");
+    const pages = nav.match(/const UZBEK_PAGES = \[([^\]]*)\]/);
+    assert.ok(pages, "the list of Uzbek pages is gone");
+    // Every public page whose words are Uzbek, found in the project and not typed here.
+    const app = path.join(process.cwd(), "src/app");
+    const uzbek = readdirSync(app, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(path.join(app, entry.name, "page.tsx")))
+      .filter((entry) => /<main lang="uz"/.test(readFileSync(path.join(app, entry.name, "page.tsx"), "utf8")))
+      .map((entry) => `/${entry.name}`);
+    assert.deepEqual([...pages[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort(), uzbek.sort());
+    // Its own pages under it too: /sat-mavzulari/transitions.
+    assert.match(nav, /pathname\.startsWith\(`\$\{page\}\/`\)/);
+    assert.match(nav, /const onHero = pathname === "\/" \|\| pathname === "\/uz";/);
+  });
+
+  test("the bar says the same things in both languages, the words read aloud included", () => {
+    const nav = read("src/components/landing/LandingNav.tsx");
+    const words = (name: string) => {
+      const from = nav.indexOf(`const ${name}`);
+      const body = nav.slice(from, nav.indexOf("\n};", from));
+      return new Map([...body.matchAll(/^ {2}(\w+): "([^"]*)"/gm)].map((m) => [m[1], m[2]]));
+    };
+    const english = words("ENGLISH");
+    const uzbek = words("UZBEK");
+    assert.deepEqual([...uzbek.keys()], [...english.keys()]);
+    assert.ok(english.size >= 6);
+    for (const [key, text] of uzbek) assert.notEqual(text, english.get(key), `"${key}" is still in English`);
   });
 
   test("is reachable from the menu and from the footer", () => {

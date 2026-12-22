@@ -23,7 +23,7 @@ const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").replace(/\r
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-const OG_ASSET = "/hero-summit.webp";
+const OG_ASSET = "images: [SHARE_PICTURE]";
 
 describe("UI-02: the header nav has to work off the homepage too", () => {
   const src = stripComments(read("src/components/landing/LandingNav.tsx"));

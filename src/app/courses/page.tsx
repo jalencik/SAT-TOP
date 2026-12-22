@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatPrice, getCourses, type Course } from "@/lib/courses";
-import { SITE_URL } from "@/lib/site-url";
+import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
 import { CourseCover } from "@/components/app/CourseCover";
 import { CourseCatalog, type CourseTab } from "@/components/app/CourseCatalog";
 
@@ -82,14 +82,7 @@ export const metadata = {
     description:
       "Video lessons recorded by SAT TOP's own mentors, free to watch on the site, with chapter markers where a lesson has them, so you can jump to the part you need.",
     url: `${SITE_URL}/courses`,
-    images: [
-      {
-        url: "/hero-summit.webp",
-        width: 1448,
-        height: 1086,
-        alt: "SAT TOP — Digital SAT practice platform",
-      },
-    ],
+    images: [SHARE_PICTURE],
   },
 };
 

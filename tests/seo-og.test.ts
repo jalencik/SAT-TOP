@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { SHARE_PICTURE } from "@/lib/site-url";
 
 // Open Graph regressions, measured on production 2026-09-05: 32 of the 37
 // sitemap URLs shipped no og:image at all. The cause is a Next behaviour that
@@ -27,14 +28,26 @@ const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").replace(/\r
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-const OG_ASSET = "/hero-summit.webp";
+const OG_ASSET = "images: [SHARE_PICTURE]";
 
 describe("root layout", () => {
   test("defines the one og:image asset every page block must repeat", () => {
     const src = stripComments(read("src/app/layout.tsx"));
     const og = src.match(/openGraph:\s*\{[\s\S]*?images:\s*\[[\s\S]*?\]/);
     assert.ok(og, "root openGraph must declare images");
-    assert.ok(og[0].includes(`url: "${OG_ASSET}"`), `root og:image must be ${OG_ASSET}`);
+    assert.ok(og[0].includes(OG_ASSET), "root og:image must be SHARE_PICTURE");
+    assert.match(src, /twitter:\s*\{[\s\S]*?images: \[SHARE_PICTURE\]/, "the X card shows another picture");
+  });
+
+  test("the picture is there, and is what its size says", () => {
+    // Telegram lays the card out from these two numbers before it has the file.
+    const file = readFileSync(path.join(process.cwd(), "public", SHARE_PICTURE.url));
+    assert.equal(file.readUInt16BE(0), 0xffd8, "not a JPEG, the one kind every messenger can show");
+    // A JPEG is a row of blocks; the one that starts with FFC0 or FFC2 has the size.
+    let at = 2;
+    while (![0xffc0, 0xffc2].includes(file.readUInt16BE(at))) at += 2 + file.readUInt16BE(at + 2);
+    assert.deepEqual([file.readUInt16BE(at + 7), file.readUInt16BE(at + 5)], [SHARE_PICTURE.width, SHARE_PICTURE.height]);
+    assert.ok(file.length < 300_000, `${file.length} bytes is too heavy for a preview`);
   });
 });
 
@@ -55,7 +68,7 @@ describe("every page-level openGraph block carries images", () => {
       assert.ok(blocks.length > 0, `${file} must declare a page-level openGraph block`);
       for (const block of blocks) {
         assert.match(block, /images:\s*\[/, `${file}: openGraph block has no images entry\n${block}`);
-        assert.ok(block.includes(OG_ASSET), `${file}: og:image must reference ${OG_ASSET}, the root asset`);
+        assert.ok(block.includes(OG_ASSET), `${file}: og:image must be SHARE_PICTURE, the root asset`);
       }
     });
   }
@@ -91,9 +104,17 @@ describe("topic page titles and descriptions", () => {
   test("caps the description at 160 characters", () => {
     assert.match(src, /DESCRIPTION_MAX = 160/);
   });
-  test("the two English labels inside the lang=\"uz\" block declare lang=\"en\"", () => {
-    assert.match(src, /<span lang="en" className="text-text-3">\{topic\.domain\}<\/span>/);
-    assert.match(src, /<span lang="en">\s*\{topic\.section === "math" \? "Math" : "Reading and Writing"\}/);
+  test("College Board's English names on the Uzbek page declare lang=\"en\"", () => {
+    assert.match(src, /<main lang="uz"/);
+    // Each name stands in an element of its own that says it is English.
+    for (const name of ["topic.skill", "SECTION_LABEL[topic.section]", "topic.domain"]) {
+      const uses = [...src.matchAll(new RegExp(`\\{${name.replace(/[.[\]]/g, "\\$&")}\\}`, "g"))];
+      assert.ok(uses.length > 0, `${name} is not on the page`);
+      for (const use of uses) {
+        const opening = src.slice(0, use.index).match(/<(?:p|span|h[1-6])\b[^>]*>(?=[^<]*$)/);
+        assert.match(opening?.[0] ?? "", /lang="en"/, `${name} is read out as Uzbek`);
+      }
+    }
   });
 });
 

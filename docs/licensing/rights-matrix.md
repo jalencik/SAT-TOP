@@ -227,9 +227,10 @@ be re-decided against its actual wording rather than its gist.
 **Item 1 is the only one that gates anything.** Everything else in this product
 ships without it — which is the whole point of the containment design.
 
-Fonts are clear: Unbounded and Onest are both loaded through `next/font/google`,
-which self-hosts them at build time, so there is no runtime request to Google
-and no third-party font-serving term in play.
+Fonts are clear: Unbounded and Onest are files of this project (`src/app/fonts`),
+both under the SIL Open Font License, whose text lies beside them. There is no
+request to Google, at build time or later, and no third-party font-serving term
+in play.
 
 ---
 

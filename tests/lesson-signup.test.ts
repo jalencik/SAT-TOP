@@ -6,6 +6,7 @@ import { ENGLISH_LEVELS } from "@/lib/lesson-signups";
 import {
   COPY,
   DEFAULT_LOCALE,
+  LESSON_SIGNUP_IN_UZBEK,
   LESSON_SIGNUP_PATH,
   LEVEL_COPY,
   LEVEL_ORDER,
@@ -518,9 +519,29 @@ describe("switching language does not wipe what has been typed", () => {
   test("the locale is its own piece of state, beside the answers", () => {
     assert.match(
       src,
-      /useState<Locale>\(DEFAULT_LOCALE\)/,
+      /useState<Locale>\(startIn\)/,
       "the locale is not React state",
     );
+  });
+
+  test("it starts in English, and in Uzbek only from the Uzbek page for parents", () => {
+    // A parent who read /uz and pressed "Darsga yozilish" used to land on a form
+    // in English. The language is looked up in the list of the two, so nothing
+    // else in the link does anything.
+    assert.match(page(), /LOCALES\.find\(\(locale\) => locale === params\[LANGUAGE_PARAM\]\) \?\? DEFAULT_LOCALE/);
+    assert.equal(LESSON_SIGNUP_IN_UZBEK, "/book-a-lesson?lang=uz");
+    const uz = read("src/app/uz/page.tsx");
+    assert.equal((uz.match(/href=\{LESSON_SIGNUP_IN_UZBEK\}/g) ?? []).length, 2);
+    assert.doesNotMatch(uz, /bookALessonHref|LESSON_SIGNUP_PATH/, "a button on /uz opens the form in English");
+  });
+
+  test("the menu switches with the form, and has no second switch that leaves the page", () => {
+    assert.match(src, /<LandingNav language=\{locale\} \/>/);
+    assert.doesNotMatch(page(), /LandingNav/, "the page draws a second menu of its own");
+    const nav = stripComments(read("src/components/landing/LandingNav.tsx"));
+    // Its link to the other language, on a computer and in the phone's menu.
+    assert.equal((nav.match(/\{!language && \(\s*<Link\s+href=\{words\.other\.href\}/g) ?? []).length, 2);
+    assert.equal((nav.match(/href=\{words\.other\.href\}/g) ?? []).length, 2);
   });
 
   test("nothing on this page is keyed on the locale", () => {
@@ -562,6 +583,35 @@ describe("switching language does not wipe what has been typed", () => {
   });
 });
 
+describe("a press on the button always shows something", () => {
+  const src = form();
+
+  test("an answer that is missing gets the words and the focus", () => {
+    // On a phone the button is at the end of the form and the empty field can
+    // be off the screen above it: without the focus the press did nothing the
+    // student could see.
+    const handler = /async function handleSubmit[\s\S]*?\n  \}/.exec(src);
+    assert.ok(handler, "the submit handler has gone");
+    assert.match(
+      handler[0],
+      /flushSync\(\(\) => setAskedFor\(missing\)\);\s*document\.getElementById\(`lesson-\$\{missing\}`\)\?\.focus\(\)/,
+    );
+    // Every answer it can ask for is a field with that id, and has its red words.
+    const names = [...src.matchAll(/\? "(\w+)"/g)].map((m) => m[1]);
+    for (const field of ["name", "phone", "level"]) {
+      assert.ok(names.includes(field), `the form no longer asks for "${field}"`);
+      assert.match(src, new RegExp(`id="lesson-${field}"`));
+      assert.match(src, new RegExp(`id="lesson-${field}-error"`));
+      assert.match(src, new RegExp(`aria-invalid=\\{wrong === "${field}"\\}`));
+    }
+  });
+
+  test("the message that the form was sent takes the focus", () => {
+    assert.match(src, /if \(status === "done"\) sent\.current\?\.focus\(\)/);
+    assert.match(src, /ref=\{sent\}\s+tabIndex=\{-1\}/);
+  });
+});
+
 describe("the form is honest about what is required", () => {
   const src = form();
 
@@ -598,13 +648,15 @@ describe("the form is honest about what is required", () => {
 
   test("every control clears 44px", () => {
     // CLAUDE.md rule 6, on a page whose whole job is being filled in on a
-    // phone. Counted rather than spot-checked: the three inputs, the six
-    // level rows, the two language buttons and the submit button.
-    const hits = src.match(/min-h-11/g) ?? [];
-    assert.ok(
-      hits.length >= 6,
-      `only ${hits.length} controls declare a 44px height`,
-    );
+    // phone. Every control is looked at, not a few of them: the four fields
+    // share one set of names, and each button carries a height of its own.
+    assert.match(src, /const FIELD =\s*"min-h-11 w-full /);
+    const fields = [...src.matchAll(/<(?:input|select)\b[\s\S]*?className=(\S+)/g)];
+    assert.equal(fields.length, 4);
+    for (const [, names] of fields) assert.match(names, /^\{`?\$?\{?FIELD/);
+    const buttons = [...src.matchAll(/<button\b[\s\S]*?className="([^"]*)"/g)];
+    assert.equal(buttons.length, 2);
+    for (const [, names] of buttons) assert.match(names, /\bmin-h-1[1-4]\b/);
   });
 
   test("the press is answered before the network is", () => {

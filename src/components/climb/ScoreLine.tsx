@@ -88,7 +88,7 @@ export function ScoreLine({ points, target }: { points: ScorePoint[]; target: nu
                   cards further down say the same. */}
               <span className="absolute h-9 w-9 -translate-x-1/2 -translate-y-1/2" />
               <span
-                className={`pointer-events-none absolute z-10 hidden rounded-control border border-divider bg-lift px-3 py-2 text-sm whitespace-nowrap text-text shadow-[0_4px_16px_rgb(0_0_0/0.25)] group-hover:block ${
+                className={`pointer-events-none absolute z-10 hidden rounded-control border border-divider bg-lift px-3 py-2 text-sm whitespace-nowrap text-text shadow-lg group-hover:block ${
                   above ? "bottom-5" : "top-5"
                 } ${left(i) > 60 ? "right-0" : left(i) < 40 ? "left-0" : "-translate-x-1/2"}`}
               >

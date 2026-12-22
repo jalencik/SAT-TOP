@@ -1,17 +1,24 @@
 import type { Metadata } from "next";
-import { Unbounded, Onest } from "next/font/google";
-import { SITE_URL } from "@/lib/site-url";
+import localFont from "next/font/local";
+import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
 import "./globals.css";
 
-const unbounded = Unbounded({
-  variable: "--font-unbounded",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+// The two fonts are files of the project, so a build needs nothing from the
+// internet. Only the Latin letters are here; fonts.css has all the others, and
+// globals.css puts the two halves together under one name.
+//
+// 500 is the lightest Unbounded there is on this site, on purpose: a heading
+// that names no weight asks for 400 and gets 500.
+const unbounded = localFont({
+  src: "./fonts/unbounded-latin.woff2",
+  variable: "--font-unbounded-latin",
+  weight: "500 700",
 });
 
-const onest = Onest({
-  variable: "--font-onest",
-  subsets: ["latin"],
+const onest = localFont({
+  src: "./fonts/onest-latin.woff2",
+  variable: "--font-onest-latin",
+  weight: "100 900",
 });
 
 // Site-wide fallback only. The landing page generates its own description
@@ -111,14 +118,7 @@ export const metadata: Metadata = {
     title: "SAT TOP — Digital SAT Practice, Mock Tests & Courses",
     description:
       "Digital SAT practice for students in Uzbekistan — real exam questions with the official written explanation, full-length mock tests, and video courses.",
-    images: [
-      {
-        url: "/hero-summit.webp",
-        width: 1448,
-        height: 1086,
-        alt: "SAT TOP — Digital SAT practice platform",
-      },
-    ],
+    images: [SHARE_PICTURE],
   },
 
   twitter: {
@@ -126,7 +126,7 @@ export const metadata: Metadata = {
     title: "SAT TOP — Digital SAT Practice, Mock Tests & Courses",
     description:
       "Digital SAT practice for students in Uzbekistan — real exam questions with the official written explanation, full-length mock tests, and video courses.",
-    images: ["/hero-summit.webp"],
+    images: [SHARE_PICTURE],
   },
 
   robots: {

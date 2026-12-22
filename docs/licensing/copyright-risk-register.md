@@ -221,7 +221,7 @@ because nothing reads them.
 |---|---|
 | Desmos calculator | Terms not verified for a small education operator; their terms page is client-rendered and returned no text. **Email them.** |
 | Vocabulary definitions (23) | Dictionary-backed; low volume, worth confirming |
-| Unbounded, Onest fonts | **Clear.** `next/font/google` self-hosts at build time — no runtime request, no third-party serving term |
+| Unbounded, Onest fonts | **Clear.** SIL Open Font License; the files and the license text are in `src/app/fonts` — no request to Google, no third-party serving term |
 | Groq (AI explanations) | Generated at request time; never replaces an official rationale |
 
 ---

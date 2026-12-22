@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LandingNav } from "@/components/landing/LandingNav";
+import { BackLink } from "@/components/app/BackLink";
+import { SECTION_LABEL } from "@/components/climb/SectionTile";
 import { Footer } from "@/components/landing/Footer";
+import { LandingNav } from "@/components/landing/LandingNav";
+import { BESIDE_START, StartLink } from "@/components/landing/StartLink";
+import { SummitEnd } from "@/components/landing/SummitEnd";
+import { TopicRows } from "@/components/landing/TopicRows";
 import { allTopicSlugs, getSatTopic, getSatTopics } from "@/lib/sat-topics";
-import { SITE_URL } from "@/lib/site-url";
+import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
 
 // One page per SAT skill. See ../page.tsx for what these pages are and, more
 // importantly, what they deliberately do not contain.
@@ -71,17 +76,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       // layout's wholesale, images included. Without this line all 29 topic
       // pages shipped no og:image (production, 2026-09-05). Same asset as
       // src/app/layout.tsx.
-      images: [
-        {
-          url: "/hero-summit.webp",
-          width: 1448,
-          height: 1086,
-          alt: "SAT TOP — Digital SAT practice platform",
-        },
-      ],
+      images: [SHARE_PICTURE],
     },
   };
 }
+
+const TITLE = "font-heading text-lg font-semibold text-text sm:text-xl";
 
 export default async function SatTopicPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -90,6 +90,12 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
 
   const all = await getSatTopics();
   const siblings = (all ?? []).filter((t) => t.domain === topic.domain && t.slug !== topic.slug);
+  // The colors of the levels in the app, in the shades made for a bar.
+  const levels = [
+    { name: "Oson", count: topic.easy, color: "bg-step-green" },
+    { name: "O'rta", count: topic.medium, color: "bg-step-orange" },
+    { name: "Qiyin", count: topic.hard, color: "bg-step-red" },
+  ];
 
   // The share of the topic that is hard, as a plain integer. Read out of the
   // bank, never typed in - see the note in sat-topics.ts about why.
@@ -98,153 +104,125 @@ export default async function SatTopicPage({ params }: { params: Promise<{ slug:
   return (
     <div className="flex flex-1 flex-col">
       <LandingNav />
-      <main className="flex-1 px-4 py-10 sm:px-6">
-        <div lang="uz" className="mx-auto w-full max-w-2xl">
-          <nav aria-label="Breadcrumb" className="text-sm">
-            <Link href="/sat-mavzulari" className="text-text-3 hover:text-text-2">
-              SAT mavzulari
-            </Link>
-            <span className="text-text-3"> / </span>
-            {/* The domain is not a link because there is no per-domain page.
-                Saying so with plain text beats a link that goes nowhere.
-                lang="en" because it is College Board's English label sitting
-                inside the lang="uz" wrapper - a screen reader would otherwise
-                read it with Uzbek pronunciation rules. */}
-            <span lang="en" className="text-text-3">{topic.domain}</span>
-          </nav>
+      <main lang="uz" className="flex-1">
+        <div className="mx-auto w-full max-w-6xl px-5 pt-4 pb-12 sm:px-8 sm:pt-8 sm:pb-20">
+          <BackLink href="/sat-mavzulari" label="SAT mavzulari" />
 
-          <h1 className="mt-3 font-heading text-3xl text-text sm:text-4xl">{topic.title}</h1>
-          {/* The College Board label, in English, directly under the Uzbek
-              heading: it is what a student sees on their score report and what
-              they would type into Google, so it has to be on the page as text
-              rather than only in the URL. */}
-          <p className="mt-2 text-text-2">
-            <span lang="en">{topic.skill}</span>
-            <span className="text-text-3">
-              {" "}
-              &middot;{" "}
-              {/* Section names stay in English everywhere on the site (see the
-                  exam-dates page for why), so they are marked as English. */}
-              <span lang="en">
-                {topic.section === "math" ? "Math" : "Reading and Writing"}
-              </span>
-            </span>
+          <h1 className="mt-2 max-w-4xl font-heading text-[1.75rem] leading-tight font-semibold text-balance text-text sm:text-4xl">
+            {topic.title}
+          </h1>
+          {/* College Board's own names, in English and marked as English: the
+              skill is what a student sees on the score report and what they
+              would type into Google, so it stands on the page as text. */}
+          <p lang="en" className="mt-3 max-w-[34em] text-text sm:text-lg">
+            {topic.skill}
+          </p>
+          <p lang="en" className="mt-1 text-text-2">
+            {SECTION_LABEL[topic.section]} &middot; {topic.domain}
           </p>
 
-          <section className="mt-8">
-            <h2 className="font-heading text-xl text-text">Bu mavzu nimani tekshiradi</h2>
-            {/* max-w-[34em] on every block of prose on this page - see the
-                long note in ../page.tsx for why the cap is in em and why it
-                is on the paragraph and never on the max-w-2xl column or on
-                anything carrying a border. Measured at 1280 before: 88
-                characters a line here, 84-87 in the steps below, 95 in the
-                bank note and 119 in the trademark line at the foot of the
-                page. All of them land at 71-76 after. */}
-            <p className="mt-2 max-w-[34em] text-text-2">{topic.what}</p>
-          </section>
+          {/* On a phone one under another, in the order they are written here. On
+              a computer the numbers stand beside the words. */}
+          <div className="mt-8 grid gap-x-16 gap-y-10 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
+            <div className="flex flex-col gap-8">
+              <section>
+                <h2 className={TITLE}>Bu mavzu nimani tekshiradi</h2>
+                {/* max-w-[34em] on every run of words here: see the note in ../page.tsx. */}
+                <p className="mt-2 max-w-[34em] leading-relaxed text-pretty text-text-2 sm:text-lg">{topic.what}</p>
+              </section>
 
-          <section className="mt-8">
-            <h2 className="font-heading text-xl text-text">Qanday yondashish kerak</h2>
-            <ul className="mt-3 flex flex-col gap-3">
-              {topic.how.map((step, i) => (
-                <li key={i} className="flex gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue/40 bg-blue/10 font-heading text-sm text-blue-on-wash"
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 max-w-[34em] text-text-2">{step}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="mt-8">
-            <h2 className="font-heading text-xl text-text">SAT TOP bankida</h2>
-            <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-divider bg-divider sm:grid-cols-4">
-              <Figure label="Jami savol" value={topic.total} />
-              <Figure label="Oson" value={topic.easy} />
-              <Figure label="O'rta" value={topic.medium} />
-              <Figure label="Qiyin" value={topic.hard} />
-            </dl>
-            <p className="mt-3 max-w-[34em] text-sm text-text-3">
-              Har bir savolning rasmiy yozma izohi bor.
-              {hardShare >= 40 && (
-                <>
-                  {" "}
-                  Bu mavzuning {hardShare}% savoli qiyin darajada &mdash; o&apos;rtachadan yuqori,
-                  shuning uchun unga vaqt ajratishga arziydi.
-                </>
-              )}
-            </p>
-          </section>
-
-          <section className="mt-8 rounded-card border border-divider bg-surface p-5">
-            <h2 className="font-heading text-xl text-text">
-              Shu mavzudan mashq qiling
-            </h2>
-            <p className="mt-2 max-w-[34em] text-text-2">
-              Ro&apos;yxatdan o&apos;tib, savollarni aynan shu ko&apos;nikma bo&apos;yicha
-              filtrlaysiz va har bir xatodan keyin nima uchun noto&apos;g&apos;ri ekanini
-              o&apos;qiysiz.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Link
-                href="/sign-in"
-                className="flex min-h-11 items-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent"
-              >
-                Bepul boshlash
-              </Link>
-              <Link
-                href="/courses"
-                className="flex min-h-11 items-center rounded-control border border-divider px-5 text-sm text-text-2 hover:text-text"
-              >
-                Kurslarni ko&apos;rish
-              </Link>
-            </div>
-          </section>
-
-          {siblings.length > 0 && (
-            <section className="mt-10">
-              <h2 className="font-heading text-xl text-text">
-                <span lang="en">{topic.domain}</span> bo&apos;yicha boshqa mavzular
-              </h2>
-              <ul className="mt-3 flex flex-col gap-2">
-                {siblings.map((sib) => (
-                  <li key={sib.slug}>
-                    <Link
-                      href={`/sat-mavzulari/${sib.slug}`}
-                      className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-divider bg-surface px-4 py-2.5 hover:border-input-border"
-                    >
-                      <span className="min-w-0 text-text">{sib.title}</span>
-                      <span className="shrink-0 font-heading text-sm text-text-2">
-                        {sib.total}
+              <section>
+                <h2 className={TITLE}>Qanday yondashish kerak</h2>
+                <ol className="mt-3 flex flex-col gap-4">
+                  {topic.how.map((step, i) => (
+                    <li key={i} className="flex gap-3 leading-relaxed sm:text-lg">
+                      <span aria-hidden="true" className="w-6 shrink-0 font-heading font-semibold text-text">
+                        {i + 1}
                       </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+                      <span className="max-w-[34em] min-w-0 text-pretty text-text-2">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </div>
+
+            <section className="rounded-card bg-surface p-5 sm:p-6 lg:row-span-2 lg:self-start">
+              <h2 className={TITLE}>SAT TOP bankida</h2>
+              <dl>
+                <div className="mt-2 flex flex-row-reverse items-baseline justify-end gap-2.5">
+                  <dt className="text-text-2">jami savol</dt>
+                  <dd className="font-heading text-4xl font-semibold text-text">{topic.total}</dd>
+                </div>
+                <div aria-hidden="true" className="mt-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+                  {levels
+                    .filter((level) => level.count > 0)
+                    .map((level) => (
+                      <span key={level.name} className={level.color} style={{ flexGrow: level.count }} />
+                    ))}
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-3">
+                  {levels.map((level) => (
+                    <div key={level.name}>
+                      <dt className="flex items-center gap-1.5 text-sm text-text-2">
+                        <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${level.color}`} />
+                        {level.name}
+                      </dt>
+                      <dd className="font-heading text-lg font-semibold text-text">{level.count}</dd>
+                    </div>
+                  ))}
+                </div>
+              </dl>
+              <p className="mt-4 text-sm leading-relaxed text-pretty text-text-2">
+                Har bir savolning rasmiy yozma izohi bor.
+                {hardShare >= 40 && (
+                  <>
+                    {" "}
+                    Bu mavzuning {hardShare}% savoli qiyin darajada &mdash; o&apos;rtachadan yuqori, shuning uchun unga
+                    vaqt ajratishga arziydi.
+                  </>
+                )}
+              </p>
             </section>
-          )}
+
+            {siblings.length > 0 && (
+              <section>
+                <h2 className={TITLE}>
+                  <span lang="en">{topic.domain}</span> bo&apos;yicha boshqa mavzular
+                </h2>
+                <div className="mt-3 overflow-hidden rounded-card bg-surface">
+                  <TopicRows topics={siblings} />
+                </div>
+              </section>
+            )}
+          </div>
 
           <p className="mt-10 max-w-[34em] text-xs text-text-3">
-            Mavzu nomlari College Board&apos;ning rasmiy tasnifi bo&apos;yicha berilgan. SAT is a
-            trademark registered by the College Board, which is not affiliated with, and does not
-            endorse, this website.
+            Mavzu nomlari College Board&apos;ning rasmiy tasnifi bo&apos;yicha berilgan.{" "}
+            <span lang="en">
+              SAT is a trademark registered by the College Board, which is not affiliated with, and does not endorse,
+              this website.
+            </span>
           </p>
         </div>
+
+        <SummitEnd
+          title="Shu mavzudan mashq qiling"
+          climber="Imtihon kuni"
+          flag="Maqsaddagi ball"
+          actions={
+            <>
+              <StartLink>Bepul boshlash</StartLink>
+              <Link href="/courses" className={BESIDE_START}>
+                Kurslarni ko&apos;rish
+              </Link>
+            </>
+          }
+        >
+          Ro&apos;yxatdan o&apos;tib, savollarni aynan shu ko&apos;nikma bo&apos;yicha filtrlaysiz va har bir xatodan
+          keyin nima uchun noto&apos;g&apos;ri ekanini o&apos;qiysiz.
+        </SummitEnd>
       </main>
       <Footer />
-    </div>
-  );
-}
-
-function Figure({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="bg-surface p-4">
-      <dt className="text-xs text-text-3">{label}</dt>
-      <dd className="mt-1 font-heading text-2xl text-text">{value}</dd>
     </div>
   );
 }

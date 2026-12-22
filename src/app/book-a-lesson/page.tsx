@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { LandingNav } from "@/components/landing/LandingNav";
 import { Footer } from "@/components/landing/Footer";
 import { LessonSignupForm } from "@/components/landing/LessonSignupForm";
-import { MENTOR_PARAM } from "@/lib/lesson-signup-content";
+import { DEFAULT_LOCALE, LANGUAGE_PARAM, LOCALES, MENTOR_PARAM } from "@/lib/lesson-signup-content";
 import { getSiteContent } from "@/lib/site-content";
-import { SITE_URL } from "@/lib/site-url";
+import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
 
 // /book-a-lesson - the one page on this site whose job is to collect a phone
 // number.
@@ -40,21 +39,14 @@ export const metadata: Metadata = {
     description:
       "Leave your name, your number and your English level, and a mentor calls you back the same day.",
     url: `${SITE_URL}/book-a-lesson`,
-    images: [
-      {
-        url: "/hero-summit.webp",
-        width: 1448,
-        height: 1086,
-        alt: "SAT TOP — Digital SAT practice platform",
-      },
-    ],
+    images: [SHARE_PICTURE],
   },
 };
 
 export default async function BookALessonPage({
   searchParams,
 }: {
-  searchParams: Promise<{ [MENTOR_PARAM]?: string | string[] }>;
+  searchParams: Promise<{ [MENTOR_PARAM]?: string | string[]; [LANGUAGE_PARAM]?: string | string[] }>;
 }) {
   const params = await searchParams;
   const raw = params[MENTOR_PARAM];
@@ -75,12 +67,13 @@ export default async function BookALessonPage({
   const { teachers } = await getSiteContent();
   const mentor = teachers.items.find((teacher) => teacher.id === slug) ?? null;
 
+  // The Uzbek page for parents leads here with ?lang=uz. Anything else, and
+  // anything typed in by hand, is the default.
+  const startIn = LOCALES.find((locale) => locale === params[LANGUAGE_PARAM]) ?? DEFAULT_LOCALE;
+
   return (
     <div className="flex flex-1 flex-col">
-      <LandingNav />
-      <main className="flex-1">
-        <LessonSignupForm mentorSlug={mentor?.id ?? ""} mentorName={mentor?.name ?? ""} />
-      </main>
+      <LessonSignupForm mentorSlug={mentor?.id ?? ""} mentorName={mentor?.name ?? ""} startIn={startIn} />
       <Footer />
     </div>
   );

@@ -241,15 +241,18 @@ describe("error frames", () => {
     });
   }
 
-  test("global-error.tsx is a client component that owns html and body and offers reset", () => {
+  test("global-error.tsx is a client component that owns html and body, in the site's colors", () => {
     assert.ok(existsSync(path.join(ROOT, "src/app/global-error.tsx")));
     const src = read("src/app/global-error.tsx");
     assert.ok(src.trimStart().startsWith('"use client"'));
     const code = stripComments(src);
     assert.match(code, /<html lang="en"/);
     assert.match(code, /<body/);
-    assert.match(code, /onClick=\{reset\}/);
-    assert.match(code, /min-height:\s*44px/);
+    // Its button is checked with the other two, in tests/shell-frame.test.ts.
+    const shape = /\.ge-btn \{([^}]*)\}/.exec(code)?.[1] ?? "";
+    assert.ok(Number(/min-height:\s*(\d+)px/.exec(shape)?.[1]) >= 44, "no 44px target");
+    assert.match(shape, /box-sizing: border-box/, "the link comes out higher than the button beside it");
+    assert.equal((code.match(/className="ge-btn /g) ?? []).length, 2);
     assert.match(code, /href="\/"/);
     // It can't use the color names: globals.css is not loaded when the root
     // layout has failed. So the values are written out, and each of them has to

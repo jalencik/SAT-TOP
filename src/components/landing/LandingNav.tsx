@@ -29,9 +29,15 @@ const ENGLISH = {
   signIn: "Log in",
   start: "Start free",
   other: { href: "/uz", label: "O'zbekcha", lang: "uz" },
+  // Not on the screen, only read aloud.
+  skip: "Skip to content",
+  home: "SAT TOP home",
+  openMenu: "Open menu",
+  closeMenu: "Close menu",
 };
 
-// The page for parents, /uz. Its bar leads to its own sections, in its language.
+// The pages in Uzbek have the bar in Uzbek too. It leads to the sections of /uz,
+// the page for parents, where the same things are told in their language.
 const UZBEK: typeof ENGLISH = {
   links: [
     { href: "/uz#sat", label: "SAT nima" },
@@ -42,9 +48,18 @@ const UZBEK: typeof ENGLISH = {
   signIn: "Kirish",
   start: "Boshlash",
   other: { href: "/", label: "English", lang: "en" },
+  skip: "Asosiy qismga o'tish",
+  home: "SAT TOP bosh sahifasi",
+  openMenu: "Menyuni ochish",
+  closeMenu: "Menyuni yopish",
 };
 
-export function LandingNav() {
+const UZBEK_PAGES = ["/uz", "/sat-mavzulari", "/sat-imtihon-sanalari"];
+
+// `language` is only for a page that changes its language itself, with a button of
+// its own (/book-a-lesson): the bar then speaks the language the page is in now,
+// and leaves out its link to the other one, which would lead away from the page.
+export function LandingNav({ language }: { language?: "en" | "uz" }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -61,8 +76,10 @@ export function LandingNav() {
   // the answer at five call sites, and a public page added next month gets it
   // wrong by omission - which is exactly how this shipped. The component knows
   // its own route; that is one place to look when it breaks.
-  const uzbek = pathname === "/uz";
-  const onHero = pathname === "/" || uzbek;
+  const uzbek = language
+    ? language === "uz"
+    : UZBEK_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`));
+  const onHero = pathname === "/" || pathname === "/uz";
   const words = uzbek ? UZBEK : ENGLISH;
 
   // Over the hero the bar starts transparent and turns solid past the fold.
@@ -172,7 +189,7 @@ export function LandingNav() {
         onClick={skipToContent}
         className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:flex focus-visible:min-h-11 focus-visible:items-center focus-visible:rounded-control focus-visible:bg-blue-button focus-visible:px-4 focus-visible:text-sm focus-visible:font-medium focus-visible:text-on-accent"
       >
-        Skip to content
+        {words.skip}
       </button>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-5 sm:gap-3 sm:px-8">
         {/* THE ONE SHRINKABLE THING IN THIS ROW, which is what stops the bar
@@ -190,7 +207,7 @@ export function LandingNav() {
         <Link
           href="/"
           className="flex min-h-11 min-w-0 items-center gap-2 max-[374px]:-ml-2 max-[374px]:px-2"
-          aria-label="SAT TOP home"
+          aria-label={words.home}
         >
           <MountainIcon className="h-7 w-7 shrink-0" strokeWidth={2.25} />
           {/* 375px IS MEASURED, not picked. In a 375px row, less 20px on both
@@ -225,13 +242,15 @@ export function LandingNav() {
             up: these are the controls with a 44px floor, so shrinking them is
             never the right answer - the brand text is. */}
         <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
-          <Link
-            href={words.other.href}
-            lang={words.other.lang}
-            className={`hidden min-h-11 items-center rounded-control px-3 transition-colors lg:flex ${quiet}`}
-          >
-            {words.other.label}
-          </Link>
+          {!language && (
+            <Link
+              href={words.other.href}
+              lang={words.other.lang}
+              className={`hidden min-h-11 items-center rounded-control px-3 transition-colors lg:flex ${quiet}`}
+            >
+              {words.other.label}
+            </Link>
+          )}
           <ThemeToggle className={`min-w-11 justify-center px-2 ${quiet}`} />
 
           <Link
@@ -263,7 +282,7 @@ export function LandingNav() {
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-controls="landing-menu"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-label={menuOpen ? words.closeMenu : words.openMenu}
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-control md:hidden ${quiet}`}
           >
             <svg
@@ -318,14 +337,16 @@ export function LandingNav() {
         >
           {words.signIn}
         </Link>
-        <Link
-          href={words.other.href}
-          lang={words.other.lang}
-          onClick={() => setMenuOpen(false)}
-          className="flex min-h-12 items-center text-base text-text-2 hover:text-text"
-        >
-          {words.other.label}
-        </Link>
+        {!language && (
+          <Link
+            href={words.other.href}
+            lang={words.other.lang}
+            onClick={() => setMenuOpen(false)}
+            className="flex min-h-12 items-center text-base text-text-2 hover:text-text"
+          >
+            {words.other.label}
+          </Link>
+        )}
       </nav>
     </header>
   );

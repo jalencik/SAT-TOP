@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getSiteContent } from "@/lib/site-content";
-import { SITE_URL } from "@/lib/site-url";
+import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Hero } from "@/components/landing/Hero";
 import { Reveal } from "@/components/landing/Reveal";
@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
       url: SITE_URL,
       locale: "en_US",
       description,
-      images: [{ url: "/hero-summit.webp", width: 1448, height: 1086 }],
+      images: [SHARE_PICTURE],
     },
   };
 }

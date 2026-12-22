@@ -7,8 +7,10 @@ import { PHONE, WIDE, split, type View } from "./way";
 // It stands on the bottom edge of whatever box it is put in and is 400px high, so
 // a box that grows - a long name that needs a second line - grows into the sky.
 // Only a box wider than the picture itself (1700px) gets a higher one, in the
-// picture's own shape: at 400px the summit and its flag would be cut off there. Its last row of pixels is the page's own navy: the forest at its foot
-// simply becomes the page. Put it first in a box with `relative isolate
+// picture's own shape: at 400px the summit and its flag would be cut off there.
+//
+// Its last row of pixels is the page's own navy: the forest at its foot simply
+// becomes the page. Put it first in a box with `relative isolate
 // overflow-hidden bg-sky`, and what goes on it after it.
 //
 // Two pictures, 42 KB and 60 KB, and a phone loads only its own. The overlay is
@@ -23,7 +25,16 @@ export type Climb = {
   flag?: string;
 };
 
-export function Mountain({ climb, className = "" }: { climb?: Climb; className?: string }) {
+export function Mountain({
+  climb,
+  className = "",
+  lazy = false,
+}: {
+  climb?: Climb;
+  className?: string;
+  /** For a mountain far down a page: a phone fetches it when the student gets near. */
+  lazy?: boolean;
+}) {
   return (
     <div aria-hidden="true" className={`absolute inset-x-0 bottom-0 -z-10 h-[400px] select-none @min-[106.25rem]:h-[23.53cqw] ${className}`}>
       <picture>
@@ -33,7 +44,8 @@ export function Mountain({ climb, className = "" }: { climb?: Climb; className?:
           width={phonePicture.width}
           height={phonePicture.height}
           alt=""
-          fetchPriority="high"
+          loading={lazy ? "lazy" : undefined}
+          fetchPriority={lazy ? undefined : "high"}
           draggable={false}
           className="mountain-sky h-full w-full object-cover object-bottom min-[481px]:object-right-bottom"
         />

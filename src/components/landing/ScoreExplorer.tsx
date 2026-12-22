@@ -66,7 +66,7 @@ export function ScoreExplorer({ students }: { students: StudentResult[] }) {
           <h3 className="text-lg font-semibold text-text">{selected.name}</h3>
           <p className="mt-1 font-heading text-5xl leading-tight font-semibold text-text">{selected.total}</p>
           {gain !== null && (
-            <p className="mt-1 text-base text-text-2">
+            <p className="mt-1 text-base text-balance text-text-2">
               <span className="font-semibold text-green">+{gain} points</span>
               {selected.prepMonths > 0 && ` in ${selected.prepMonths} month${selected.prepMonths === 1 ? "" : "s"}`}, up
               from {selected.fromScore}

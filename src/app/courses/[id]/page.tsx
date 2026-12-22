@@ -11,7 +11,7 @@ import {
   type Course,
 } from "@/lib/courses";
 import { getQuizForCourse, getQuizQuestions } from "@/lib/course-quiz";
-import { SITE_URL } from "@/lib/site-url";
+import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
 import { CourseQuiz } from "@/components/app/CourseQuiz";
 import { BackLink } from "@/components/app/BackLink";
 import { ArrowRightIcon } from "@/components/app/icons";
@@ -67,14 +67,7 @@ export async function generateMetadata({
       // Next does not deep-merge openGraph: this block replaces the root
       // layout's wholesale, images included, so the site image has to be
       // named again here. Same asset as src/app/layout.tsx.
-      images: [
-        {
-          url: "/hero-summit.webp",
-          width: 1448,
-          height: 1086,
-          alt: "SAT TOP — Digital SAT practice platform",
-        },
-      ],
+      images: [SHARE_PICTURE],
     },
   };
 }

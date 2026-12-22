@@ -563,7 +563,7 @@ describe("R5-01 / R6-08 / R6-09: the public nav fits, is named, and can be left"
     // wordmark is the one thing that gives way, and below its breakpoint it
     // is not drawn at all. Without a shrinkable item the overflow went to the
     // hamburger - the only navigation a phone gets.
-    const logoStart = src.indexOf('aria-label="SAT TOP home"');
+    const logoStart = src.indexOf("aria-label={words.home}");
     const logo = src.slice(Math.max(0, logoStart - 300), logoStart + 600);
     assert.doesNotMatch(logo, /min-h-11 shrink-0 items-center gap-2\.5/);
     assert.match(logo, /min-w-0/);
@@ -604,7 +604,7 @@ describe("R5-01 / R6-08 / R6-09: the public nav fits, is named, and can be left"
     assert.match(logoLink(), /max-\[374px\]:px-2/);
     assert.match(logoLink(), /min-h-11/);
     function logoLink() {
-      const end = src.indexOf('aria-label="SAT TOP home"');
+      const end = src.indexOf("aria-label={words.home}");
       return src.slice(src.lastIndexOf("<Link", end), end);
     }
   });
@@ -612,7 +612,8 @@ describe("R5-01 / R6-08 / R6-09: the public nav fits, is named, and can be left"
   test("every public page gets a skip control that MOVES FOCUS to the content", () => {
     // Rendered in the bar all 32 public pages share, styled sr-only until
     // focused like the signed-in shell's.
-    assert.match(src, /onClick=\{skipToContent\}[\s\S]{0,600}?Skip to content/);
+    assert.match(src, /onClick=\{skipToContent\}[\s\S]{0,600}?\{words\.skip\}/);
+    assert.match(src, /skip: "Skip to content"/);
     assert.match(src, /sr-only focus-visible:not-sr-only/);
     // The half that makes a skip control work rather than merely scroll: the
     // landmark has to be a focus target before focus is put on it.

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
-import { reportClientError } from "@/lib/client-errors";
+import { useEffect, useTransition } from "react";
 import Link from "next/link";
+import { reportClientError } from "@/lib/client-errors";
 
 // The boundary ABOVE the root layout. src/app/error.tsx catches everything
 // thrown below src/app/layout.tsx; this file is what renders when the root
@@ -27,11 +27,15 @@ import Link from "next/link";
 // root layout may break that too. The sky is the same in both themes.
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  // retry, NOT reset, for the reason src/app/app/error.tsx gives: reset() draws
+  // the same failed answer of the server once more.
+  retry: () => void;
 }) {
+  const [retrying, startRetry] = useTransition();
+
   useEffect(() => {
     console.error("Root layout error:", error);
     // The most serious of the three boundaries - this one replaces the whole
@@ -72,10 +76,11 @@ export default function GlobalError({
           .ge-wrap p { margin: 12px 0 0; font-size: 17px; line-height: 1.6; color: #2B4180; } /* sky-ink-2 */
           .ge-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; }
           @media (min-width: 480px) { .ge-actions { flex-direction: row; justify-content: center; } }
-          /* 44px is the least any button in the app may be. */
+          /* 44px is the least any button may be, and 48px is what the others
+             have. border-box, or the link comes out higher than the button. */
           .ge-btn {
+            box-sizing: border-box; min-height: 48px; padding: 2px 24px;
             display: flex; align-items: center; justify-content: center;
-            min-height: 44px; padding: 2px 24px;
             border-radius: 12px; font-size: 16px; font-family: inherit;
             text-decoration: none; cursor: pointer;
           }
@@ -89,8 +94,14 @@ export default function GlobalError({
             <p>Something broke on our side, not yours. Trying again usually fixes it.</p>
           </div>
           <div className="ge-actions">
-            <button type="button" onClick={reset} className="ge-btn ge-primary">
-              Try again
+            <button
+              type="button"
+              onClick={() => startRetry(() => retry())}
+              disabled={retrying}
+              aria-busy={retrying}
+              className="ge-btn ge-primary"
+            >
+              {retrying ? "Trying again…" : "Try again"}
             </button>
             {/* next/link rather than a bare anchor. This boundary still sits
                 inside the app router (it replaces the root layout, not the

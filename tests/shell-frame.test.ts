@@ -603,9 +603,12 @@ describe("the /app ClerkProvider keeps the session and Clerk's UI", () => {
 // 5. "Try again"
 
 describe("'Try again' on the error screens actually tries again", () => {
-  for (const [file, boundary] of [
-    ["src/app/app/error.tsx", "app"],
-    ["src/app/error.tsx", "root"],
+  // The first two wear a look they share, 48px high: tests/practice-page.test.ts.
+  // The last one has no Tailwind and brings its own, which that file checks too.
+  for (const [file, boundary, look] of [
+    ["src/app/app/error.tsx", "app", "className={WAY_ON}"],
+    ["src/app/error.tsx", "root", "className={WAY_ON}"],
+    ["src/app/global-error.tsx", "global", 'className="ge-btn ge-primary"'],
   ] as const) {
     const code = stripComments(read(file));
     const button = code.match(/<button[\s\S]*?<\/button>/)?.[0] ?? "";
@@ -632,8 +635,7 @@ describe("'Try again' on the error screens actually tries again", () => {
       const disabled = button.match(/disabled=\{(\w+)\}/)?.[1];
       assert.ok(disabled, "the button is not disabled while it retries");
       assert.match(button, new RegExp(`aria-busy=\\{${disabled}\\}`), "aria-busy does not follow the same flag");
-      // The look they share, which is 48px high: tests/practice-page.test.ts.
-      assert.match(button, /className=\{WAY_ON\}/, "the button lost its 44px touch target");
+      assert.ok(button.includes(look), "the button lost its 44px touch target");
     });
 
     test(`${file}: the failure is still reported to the owner`, () => {

@@ -1,6 +1,6 @@
 import { Mountain } from "@/components/climb/Mountain";
 import { HeroAtmosphere } from "@/components/landing/HeroAtmosphere";
-import { StartLink } from "@/components/landing/StartLink";
+import { BESIDE_START, StartLink } from "@/components/landing/StartLink";
 import { getQuestionCount, getTopMentorScore, type ResultsStats } from "@/lib/site-content";
 
 // THE FIRST SCREEN: the same mountain a student sees on Home, with the visitor
@@ -49,7 +49,7 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
               <StartLink>Start practicing free</StartLink>
               <a
                 href="#results"
-                className="flex min-h-11 items-center justify-center px-2 font-medium underline underline-offset-4 hover:text-sky-ink-2"
+                className={BESIDE_START}
               >
                 See our results
               </a>

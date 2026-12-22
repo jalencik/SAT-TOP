@@ -3,6 +3,7 @@
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "./math-font.css";
+@import "./fonts.css";
 
 /* THE CLIMB - the site's look, chosen by the owner in December 2026. The colours
    are in CLAUDE.md under "Design tokens" as well. Never use raw hex in
@@ -106,6 +107,13 @@
   --color-book-cream: #fbe8cc;
   --color-book-note: #fbf0e6;
   --color-book-brown: #7a4a22;
+}
+
+/* The rest of the letters first: a font is only asked for the letters it says it
+   has, and after the Latin half comes Arial, which would take them all. */
+:root {
+  --font-unbounded: "Unbounded Extra", var(--font-unbounded-latin);
+  --font-onest: "Onest Extra", var(--font-onest-latin);
 }
 
 @theme inline {
@@ -259,9 +267,17 @@ html {
   outline: 2px solid var(--color-blue);
   outline-offset: 2px;
 }
+/* A place that only receives the focus, so that it is read out, is nothing to press. */
+.outline-none[tabindex="-1"]:focus-visible {
+  outline: none;
+}
 /* On the pale sky of the mountain that blue is hard to see in the dark theme. */
 :is(.bg-sky, .text-sky-ink) :focus-visible {
   outline-color: var(--color-sky-ink);
+}
+/* A card on that sky is the page again: navy on it is not seen in the dark theme. */
+.bg-sky :is(.bg-surface, .cl-cardBox) :focus-visible {
+  outline-color: var(--color-blue);
 }
 
 /* A PRESSED CONTROL ANSWERS THE PRESS, IN THE SAME FRAME.
@@ -335,14 +351,9 @@ html {
   }
 }
 
-/* Motion is used only to draw the eye to a result the student just earned
-   (session score ring, summary cards). Anyone who has asked their OS for
-   less motion gets the end state immediately instead. */
-@keyframes ring-draw {
-  from {
-    stroke-dashoffset: var(--ring-circumference);
-  }
-}
+/* Motion is used only to draw the eye to a result the student just earned (the
+   score, the cards under it). Anyone who has asked their OS for less motion
+   gets the end state immediately instead. */
 @keyframes rise {
   from {
     opacity: 0;
@@ -361,9 +372,6 @@ html {
     opacity: 1;
     transform: scale(1);
   }
-}
-.animate-ring {
-  animation: ring-draw 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 /* 0.18s, down from 0.45s. Home wears this on every card, and Home is the
    screen a student lands on most - after sign-in, after every session, after
@@ -390,7 +398,6 @@ html {
   animation: pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .animate-ring,
   .animate-rise,
   .animate-pop,
   /* Tailwind's own `spin 1s linear infinite`. It is the only INFINITE
@@ -470,7 +477,7 @@ html {
    ContactSupportPanel, the mobile "More" sheet) were an instant `if (!open)
    return null` with no transition at all - a plain flash to the black backdrop
    and the panel already fully drawn. These three keyframes give every one of
-   them the same easing language as ring-draw/rise/pop above, split by shape:
+   them the same easing language as rise/pop above, split by shape:
 
      fade-in         the dimming backdrop behind any overlay. Deliberately
                      shorter than the panel it sits behind so the scrim reads
@@ -488,7 +495,7 @@ html {
                      the edge it is anchored to" is the same idea either way).
 
    Exit is intentionally not animated, matching every other overlay in this
-   file (ring-draw/rise/pop/mountain-fill are all entrance-only): doing it
+   file (rise/pop/mountain-fill are all entrance-only): doing it
    properly needs the panel to stay mounted during its own close, which is a
    state change per dialog, not a className, and useDialog's focus-trap /
    Escape handling was not written with that in mind. */

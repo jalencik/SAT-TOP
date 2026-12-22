@@ -7,13 +7,14 @@ import { Footer } from "@/components/landing/Footer";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { ScoreRidge } from "@/components/landing/ScoreRidge";
 import { Section, SectionTitle } from "@/components/landing/Section";
-import { StartLink } from "@/components/landing/StartLink";
+import { BESIDE_START, StartLink } from "@/components/landing/StartLink";
+import { SummitEnd } from "@/components/landing/SummitEnd";
 import { deadlineHasPassed } from "@/lib/exam-countdown";
 import { buildTelegramLink, courseEnrollMessage } from "@/lib/landing-data";
-import { bookALessonHref } from "@/lib/lesson-signup-content";
+import { LESSON_SIGNUP_IN_UZBEK } from "@/lib/lesson-signup-content";
 import { listExamDates } from "@/lib/profile";
 import { formatUzs, getQuestionCount, getSiteContent } from "@/lib/site-content";
-import { SITE_URL } from "@/lib/site-url";
+import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
 import { uzDate, uzDay, uzNumber, uzPriceNote, uzRole, uzScoreLabel } from "@/lib/uz-words";
 
 // THE PAGE FOR PARENTS, IN UZBEK.
@@ -44,7 +45,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: `${SITE_URL}/uz`,
     locale: "uz_UZ",
-    images: [{ url: "/hero-summit.webp", width: 1448, height: 1086, alt: "SAT TOP" }],
+    images: [SHARE_PICTURE],
   },
 };
 
@@ -125,10 +126,10 @@ export default async function ParentsPage() {
                 Jonli darslarni esa bu imtihonni o&apos;zi topshirgan o&apos;qituvchilar o&apos;tadi.
               </p>
               <div className="mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4 lg:mt-8">
-                <StartLink href={bookALessonHref()}>Darsga yozilish</StartLink>
+                <StartLink href={LESSON_SIGNUP_IN_UZBEK}>Darsga yozilish</StartLink>
                 <a
                   href="#narxlar"
-                  className="flex min-h-11 items-center justify-center px-2 font-medium underline underline-offset-4 hover:text-sky-ink-2"
+                  className={BESIDE_START}
                 >
                   Narxlarni ko&apos;rish
                 </a>
@@ -286,32 +287,27 @@ export default async function ParentsPage() {
           </dl>
         </Section>
 
-        <section className="relative isolate overflow-hidden bg-sky text-sky-ink">
-          <Mountain climb={{ height: 1, label: "Imtihon kuni", flag: "Maqsaddagi ball" }} className="lg:h-[max(520px,30vw)]" />
-          <div aria-hidden="true" className="mountain-foot absolute inset-x-0 bottom-0 -z-10 h-14 [--foot:var(--color-bar)]" />
-          <div className="mx-auto w-full max-w-6xl px-5 pt-12 pb-[20.5rem] sm:px-8 lg:min-h-[35rem] lg:pt-24 lg:pb-16">
-            <div className="max-w-[34rem]">
-              <h2 className="font-heading text-[1.75rem] leading-tight font-semibold text-balance sm:text-[2.75rem]">
-                Savolingiz bormi? Yozing.
-              </h2>
-              <p className="mt-4 max-w-[28rem] text-[1.0625rem] leading-relaxed text-pretty text-sky-ink-2 lg:text-lg">
-                Ism va telefon raqamingizni qoldiring, o&apos;qituvchi sizga qo&apos;ng&apos;iroq qiladi. Yozish
-                qulay bo&apos;lsa, Telegramda javob beramiz.
-              </p>
-              <div className="mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4 lg:mt-8">
-                <StartLink href={bookALessonHref()}>Darsga yozilish</StartLink>
-                <a
-                  href={buildTelegramLink("Salom! Farzandim uchun SAT darslari haqida so'ramoqchi edim.")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex min-h-11 items-center justify-center px-2 font-medium underline underline-offset-4 hover:text-sky-ink-2"
-                >
-                  Telegramda yozish
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
+        <SummitEnd
+          title="Savolingiz bormi? Yozing."
+          climber="Imtihon kuni"
+          flag="Maqsaddagi ball"
+          actions={
+            <>
+              <StartLink href={LESSON_SIGNUP_IN_UZBEK}>Darsga yozilish</StartLink>
+              <a
+                href={buildTelegramLink("Salom! Farzandim uchun SAT darslari haqida so'ramoqchi edim.")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={BESIDE_START}
+              >
+                Telegramda yozish
+              </a>
+            </>
+          }
+        >
+          Ism va telefon raqamingizni qoldiring, o&apos;qituvchi sizga qo&apos;ng&apos;iroq qiladi. Yozish qulay
+          bo&apos;lsa, Telegramda javob beramiz.
+        </SummitEnd>
       </main>
       <Footer />
     </div>

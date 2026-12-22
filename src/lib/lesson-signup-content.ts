@@ -68,6 +68,7 @@ export function fill(template: string, values: Record<string, string>): string {
 
 export const LESSON_SIGNUP_PATH = "/book-a-lesson";
 export const MENTOR_PARAM = "mentor";
+export const LANGUAGE_PARAM = "lang";
 
 /**
  * Where a mentor's "Book a lesson" button goes.
@@ -82,6 +83,9 @@ export function bookALessonHref(mentorSlug?: string): string {
   if (!mentorSlug) return LESSON_SIGNUP_PATH;
   return `${LESSON_SIGNUP_PATH}?${MENTOR_PARAM}=${encodeURIComponent(mentorSlug)}`;
 }
+
+/** The same page, opened in Uzbek: for the buttons on the Uzbek page for parents. */
+export const LESSON_SIGNUP_IN_UZBEK = `${LESSON_SIGNUP_PATH}?${LANGUAGE_PARAM}=uz`;
 
 // The message the Telegram escape hatch opens with when the student did not
 // come from a particular mentor's card. When they did, the page uses
@@ -241,6 +245,10 @@ export type LessonSignupCopy = {
   languageName: string;
   languageGroupLabel: string;
 
+  /** On the mountain behind the form: beside the climber, and beside the flag. */
+  climber: string;
+  flag: string;
+
   /** One sentence, with the two brand-coloured words named by this language. */
   headline: readonly HeadlineSegment[];
 
@@ -322,6 +330,8 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
   en: {
     languageName: "English",
     languageGroupLabel: "Language",
+    climber: "You, today",
+    flag: "Your target score",
 
     headline: [
       { text: "Special Offer For " },
@@ -370,6 +380,8 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
   uz: {
     languageName: "O'zbekcha",
     languageGroupLabel: "Til",
+    climber: "Siz, bugun",
+    flag: "Maqsaddagi ball",
 
     headline: [
       { text: "Bugungi", tone: "yellow" },

@@ -92,18 +92,26 @@ describe("long measures are capped on the text, never on a bordered box", () => 
     assert.match(src, /max-w-\[34em\][^"`]*text-xs/);
   });
 
-  test("the topic pages cap every block of prose", () => {
-    // Before: 88, 84, 87, 85, 95 and 119 characters a line. After: 71-76.
-    const slug = stripComments(read("src/app/sat-mavzulari/[slug]/page.tsx"));
-    assert.ok(
-      (slug.match(/max-w-\[34em\]/g) ?? []).length >= 5,
-      "a paragraph on the topic page lost its cap",
-    );
-    const index = stripComments(read("src/app/sat-mavzulari/page.tsx"));
-    assert.ok(
-      (index.match(/max-w-\[34em\]/g) ?? []).length >= 2,
-      "a paragraph on the topic index lost its cap",
-    );
+  test("the Uzbek guides cap every run of words that has the page to itself", () => {
+    // They stand in the wide column of the public pages (1088px on a computer),
+    // where one uncapped line would hold 140 characters. Words inside a narrow
+    // card, and the ones beside the mountain, are held by their box.
+    const uncapped = (file: string) =>
+      [...stripComments(read(file)).matchAll(/<(p|span)\b[^>]*className="([^"]*\bleading-relaxed\b[^"]*)"/g)]
+        .map((m) => m[2])
+        .filter((names) => !/max-w-\[34em\]/.test(names));
+    assert.deepEqual(uncapped("src/app/sat-mavzulari/page.tsx"), []);
+    assert.deepEqual(uncapped("src/app/sat-imtihon-sanalari/page.tsx"), []);
+    // The one line without a cap is in the 21rem card with the numbers.
+    assert.deepEqual(uncapped("src/app/sat-mavzulari/[slug]/page.tsx"), [
+      "mt-4 text-sm leading-relaxed text-pretty text-text-2",
+    ]);
+    // A numbered step carries the cap on its words, beside the number.
+    assert.match(read("src/app/sat-mavzulari/[slug]/page.tsx"), /max-w-\[34em\][^"]*">\{step\}/);
+  });
+
+  test("on a computer the topics stand in two columns, so no row is as wide as the page", () => {
+    assert.match(stripComments(read("src/app/sat-mavzulari/page.tsx")), /lg:columns-2/);
   });
 
   test("the caps are on paragraphs, not on the columns or the cards", () => {
@@ -114,11 +122,6 @@ describe("long measures are capped on the text, never on a bordered box", () => 
       assert.doesNotMatch(src, /max-w-\[34em\][^"]*border/);
       assert.doesNotMatch(src, /border[^"]*max-w-\[34em\]/);
     }
-    assert.match(
-      stripComments(read("src/app/sat-mavzulari/page.tsx")),
-      /max-w-2xl/,
-      "the 672px column stays: the topic rows and the section rules need it",
-    );
   });
 
   test("the courses footnote breaks after Telegram, keeping the brand whole", () => {
