@@ -18,6 +18,7 @@ import {
   SettingsIcon,
   ProfileIcon,
   PastPapersIcon,
+  MaterialsIcon,
   BugIcon,
   ShieldIcon,
   ListIcon,
@@ -82,6 +83,7 @@ const MORE_LINKS = [
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
   { label: "Performance", href: "/app/performance", icon: PerformanceIcon },
   { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
+  { label: "Materials", href: "/app/materials", icon: MaterialsIcon },
   // The word bank itself, not /app/vocabulary: that page only redirect()s
   // here, which made every tap on this row two server round trips. Same
   // change, same reason, as the sidebar's row.
@@ -122,8 +124,6 @@ function isTabCurrent(href: string, pathname: string): boolean {
 // tests/mobile-bottom-bar.test.ts compares the two and runs this one.
 function isCurrent(href: string, pathname: string): boolean {
   if (href === "/app") return pathname === "/app";
-  // The books are opened from Courses, so inside one the Courses row is lit.
-  if (href === "/courses" && pathname.startsWith("/app/books/")) return true;
   const section = href.startsWith("/app/vocabulary/") ? "/app/vocabulary" : href;
   return pathname === section || pathname.startsWith(section + "/");
 }

@@ -31,7 +31,7 @@ export default async function BookPage({ params }: { params: Promise<{ book: str
 
   return (
     <BookSheet running="Mundarija">
-      <BackLink href="/courses" label="Courses" />
+      <BackLink href="/app/materials" label="Materials" />
       <div className="mt-2 flex items-start gap-4 sm:gap-6">
         <BookCover
           id={book.id}
@@ -76,7 +76,7 @@ async function OpenBook({ bookId, userId }: { bookId: string; userId: string }) 
       )}
       {current && (
         <Link
-          href={`/app/books/${bookId}/${current.slug}/practice?from=${current.next}`}
+          href={`/app/materials/${bookId}/${current.slug}/practice?from=${current.next}`}
           className="mt-6 flex min-h-16 flex-col items-center justify-center rounded-control bg-book-ink px-5 py-2.5 text-center text-white hover:brightness-125"
         >
           <span className="text-lg font-semibold">{done > 0 ? "Davom etish" : "Boshlash"}</span>
@@ -91,7 +91,7 @@ async function OpenBook({ bookId, userId }: { bookId: string; userId: string }) 
         {chapters.map((chapter) => (
           <li key={chapter.id}>
             <Link
-              href={`/app/books/${bookId}/${chapter.slug}`}
+              href={`/app/materials/${bookId}/${chapter.slug}`}
               className="flex min-h-16 items-baseline gap-4 py-3 hover:bg-book/10"
             >
               <ChapterNumber position={chapter.position} />

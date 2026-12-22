@@ -146,6 +146,16 @@ export function PastPapersIcon(props: IconProps) {
   );
 }
 
+// Two books standing and one leaning on them: the shelf, not the reading.
+export function MaterialsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 4.5h3.5v15H4zM9.5 4.5H13v15H9.5z" />
+      <path d="m15.2 6.1 3-.8 3.4 13.4-3 .8z" />
+    </Icon>
+  );
+}
+
 export function CoursesIcon(props: IconProps) {
   return (
     <Icon {...props}>

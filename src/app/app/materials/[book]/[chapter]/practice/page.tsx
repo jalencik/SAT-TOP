@@ -27,7 +27,7 @@ export default async function BookPracticePage({
     enterBooks(profile.email, profile.role),
   ]);
   if (!book) notFound();
-  if (!open) redirect(`/app/books/${book.id}`);
+  if (!open) redirect(`/app/materials/${book.id}`);
 
   const chapter = (await getChapters(book.id, profile.id)).find((c) => c.slug === slug);
   if (!chapter || chapter.questions.length === 0) notFound();
@@ -42,7 +42,7 @@ export default async function BookPracticePage({
     readOpeningQuestion(ids[0]),
   ]);
 
-  const base = `/app/books/${book.id}/${chapter.slug}`;
+  const base = `/app/materials/${book.id}/${chapter.slug}`;
   const after = chapter.questions.slice(start + SITTING, start + 2 * SITTING);
   return (
     // The question bank's screen on the book's paper: data-paper turns every

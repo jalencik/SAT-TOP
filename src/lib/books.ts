@@ -7,10 +7,10 @@ import { isStaffRole, type Role } from "@/lib/roles";
 // THE BOOKS, AS FAR AS ANYBODY MAY SEE THEM, AND WHO MAY GO FURTHER.
 //
 // The owner's rule: everybody sees that a book exists; it opens only for
-// students on the course. So the public Courses page reads its cards from this
-// file, and this file therefore holds nothing a stranger may not have - no
-// question, no solution. Those are in book-questions.ts, which only the
-// signed-in pages import. tests/books.test.ts holds the two apart.
+// students on the course. So the Materials page reads its cards from this file,
+// and this file therefore holds nothing a student without the course may not
+// have - no question, no solution. Those are in book-questions.ts, which only
+// the pages behind the door import. tests/books.test.ts holds the two apart.
 
 export type BookSubject = "math" | "english";
 
@@ -30,8 +30,8 @@ type BookRow = Omit<Book, "chapters" | "questions"> & {
 
 // THE TABLES ARRIVE SEPARATELY FROM THE CODE. Migrations here are run by hand,
 // so a deploy can be live before its tables are. Until they exist there are
-// simply no books: Courses goes on showing its videos, and the admin screen
-// says what is missing. Every other error is still an error.
+// simply no books: Materials says so, and the admin screen says what is
+// missing. Every other error is still an error.
 export function isMissingTable(error: { code?: string } | null): boolean {
   return error?.code === "PGRST205" || error?.code === "42P01";
 }

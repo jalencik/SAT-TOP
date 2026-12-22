@@ -10,8 +10,8 @@ import { problemsIn, type BookFile } from "../scripts/book-file";
 // The owner's rule: everybody sees that the books exist, and only students on
 // the course can go in. The books carry Uzbek solutions that name the answer to
 // 938 questions, so the rule has to hold in three places at once: the list the
-// emails are matched against, every page behind the cover, and the public
-// Courses page, which must not be able to reach a solution at all.
+// emails are matched against, every page behind the cover, and the Materials
+// page in front of it, which must not be able to reach a solution at all.
 
 const ROOT = path.resolve(__dirname, "..");
 const SRC = path.join(ROOT, "src");
@@ -181,15 +181,15 @@ function reachableFrom(files: string[]): Set<string> {
 describe("the solutions stay behind the door", () => {
   const files = walk(SRC);
   const pages = files.filter((f) => /[\\/](page|layout)\.tsx$/.test(f));
-  const inBooks = (f: string) => rel(f).startsWith("src/app/app/books/");
+  const inBooks = (f: string) => rel(f).startsWith("src/app/app/materials/[book]/");
   const SOLUTIONS = "src/lib/book-questions.ts";
 
-  test("no page outside the books can reach them, the public Courses page above all", () => {
+  test("no page outside the books can reach them, the Materials page above all", () => {
     const outside = pages.filter((f) => !inBooks(f));
-    assert.ok(outside.map(rel).includes("src/app/courses/page.tsx"), "the Courses page moved");
+    assert.ok(outside.map(rel).includes("src/app/app/materials/page.tsx"), "the Materials page moved");
     const reached = [...reachableFrom(outside)].map(rel);
     assert.ok(reached.includes("src/lib/books.ts"), "the walk no longer follows imports");
-    assert.ok(!reached.includes(SOLUTIONS), "a page outside /app/books can read a book's solutions");
+    assert.ok(!reached.includes(SOLUTIONS), "a page outside /app/materials/[book] can read a book's solutions");
   });
 
   test("every book page asks at the door before it reads anything inside", () => {

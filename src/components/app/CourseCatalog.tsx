@@ -62,16 +62,8 @@ const TABS: { tab: CourseTab; label: string }[] = [
   { tab: "english", label: "English" },
 ];
 
-// The two kinds of thing on this page, in the order a student meets them. A
-// book lies on its side - cover, then words - so it needs the wider cell.
-const SHELVES: { kind: CatalogItem["kind"]; heading: string; grid: string }[] = [
-  { kind: "book", heading: "Books", grid: "md:grid-cols-2" },
-  { kind: "video", heading: "Video lessons", grid: "sm:grid-cols-2 lg:grid-cols-3" },
-];
-
 export type CatalogItem = {
   id: string;
-  kind: "book" | "video";
   subject: "math" | "english";
   card: ReactNode;
 };
@@ -182,24 +174,12 @@ export function CourseCatalog({
           the tab itself already announced the count of. */}
       <div id="course-panel" role="tabpanel" aria-labelledby={`course-tab-${tab}`}>
         {shown.length > 0 ? (
-          SHELVES.map(({ kind, heading, grid }) => {
-            const shelf = shown.filter((item) => item.kind === kind);
-            if (shelf.length === 0) return null;
-            return (
-              <section key={kind} aria-labelledby={`courses-${kind}`} className="mt-6">
-                <h2 id={`courses-${kind}`} className="font-heading text-lg text-text">
-                  {heading}
-                </h2>
-                {/* Each card IS the <li> - BookCard and CourseCard render one,
-                    and page.tsx gives it its key when it builds the element.
-                    Wrapping them in a second <li> here would nest one list
-                    item inside another. */}
-                <ul className={`mt-3 grid gap-4 ${grid}`}>
-                  {shelf.map((item) => item.card)}
-                </ul>
-              </section>
-            );
-          })
+          // Each card IS the <li> - CourseCard renders one, and page.tsx gives
+          // it its key when it builds the element. Wrapping them in a second
+          // <li> here would nest one list item inside another.
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((item) => item.card)}
+          </ul>
         ) : (
           <div className="mt-6 rounded-[2px] border border-divider bg-surface p-8 text-center">
             <p className="text-sm text-text-2">

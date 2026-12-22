@@ -8,6 +8,7 @@ import {
   BookIcon,
   TimerIcon,
   PastPapersIcon,
+  MaterialsIcon,
   CoursesIcon,
   VocabIcon,
   SavedIcon,
@@ -52,6 +53,7 @@ function buildGroups(opts: {
         { label: "Question Bank", href: "/app/question-bank", icon: BookIcon },
         { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
         { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },
+        { label: "Materials", href: "/app/materials", icon: MaterialsIcon },
         { label: "Available Courses", href: "/courses", icon: CoursesIcon },
         // Straight at the word bank, not at /app/vocabulary. That page does
         // nothing but redirect() here, so every tap on this row used to be
@@ -123,8 +125,6 @@ function buildGroups(opts: {
 // page route that exists, and against the phone bar's rule.
 function isCurrent(href: string, pathname: string): boolean {
   if (href === "/app") return pathname === "/app";
-  // The books are opened from Courses, so inside one the Courses row is lit.
-  if (href === "/courses" && pathname.startsWith("/app/books/")) return true;
   const section = href.startsWith("/app/vocabulary/") ? "/app/vocabulary" : href;
   return pathname === section || pathname.startsWith(section + "/");
 }

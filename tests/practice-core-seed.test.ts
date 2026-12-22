@@ -41,7 +41,7 @@ const stripComments = (src: string) =>
 
 const bankPage = stripComments(read("src/app/app/question-bank/[section]/practice/page.tsx"));
 const listPage = stripComments(read("src/app/app/practice/page.tsx"));
-const bookPage = stripComments(read("src/app/app/books/[book]/[chapter]/practice/page.tsx"));
+const bookPage = stripComments(read("src/app/app/materials/[book]/[chapter]/practice/page.tsx"));
 const openingLib = stripComments(read("src/lib/opening-question.ts"));
 const screenFile = stripComments(read("src/components/practice/QuestionScreen.tsx"));
 const component = screenFile.slice(screenFile.indexOf("export function QuestionScreen"));
@@ -319,7 +319,7 @@ describe("the mock exam is never seeded this way", () => {
   test("only the practice pages render QuestionScreen", () => {
     const renderers = sources.filter((f) => /<QuestionScreen\b/.test(stripComments(read(f)))).sort();
     assert.deepEqual(renderers, [
-      "src/app/app/books/[book]/[chapter]/practice/page.tsx",
+      "src/app/app/materials/[book]/[chapter]/practice/page.tsx",
       "src/app/app/practice/page.tsx",
       "src/app/app/question-bank/[section]/practice/page.tsx",
     ]);

@@ -245,7 +245,7 @@ export type PracticeSessionMeta = {
   timingMode: TimingMode;
 };
 
-// A sitting out of one of SAT TOP's own books (src/app/app/books). Like Saved
+// A sitting out of one of SAT TOP's own books (src/app/app/materials). Like Saved
 // and Mistakes it is a fixed list of bank questions with no session row behind
 // it; this is what only a book has.
 export type BookRun = {

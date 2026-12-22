@@ -38,11 +38,11 @@ export default async function BookChapterPage({
     enterBooks(profile.email, profile.role),
   ]);
   if (!book) notFound();
-  if (!open) redirect(`/app/books/${book.id}`);
+  if (!open) redirect(`/app/materials/${book.id}`);
 
   const chapter = (await getChapters(book.id, profile.id)).find((c) => c.slug === slug);
   if (!chapter) notFound();
-  const base = `/app/books/${book.id}/${chapter.slug}`;
+  const base = `/app/materials/${book.id}/${chapter.slug}`;
   const total = chapter.questions.length;
   const progress =
     chapter.done === 0
@@ -51,7 +51,7 @@ export default async function BookChapterPage({
 
   return (
     <BookSheet running={chapter.title}>
-      <BackLink href={`/app/books/${book.id}`} label={book.title} />
+      <BackLink href={`/app/materials/${book.id}`} label={book.title} />
       <div className="mt-3">
         {chapter.label && <BookLabel>{chapter.label}</BookLabel>}
         <h1 className="font-heading font-bold text-text">

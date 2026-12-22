@@ -7,7 +7,7 @@ import { liveMockIds, questionsOnMocks } from "@/lib/exam-containment";
 // WHAT IS INSIDE A BOOK: its chapters, which bank question stands at which
 // number, how far this student has got, and the Uzbek solutions.
 //
-// Only the signed-in pages under /app/books may import this file, and each of
+// Only the signed-in pages under /app/materials/[book] may import this file, and each of
 // them asks enterBooks (src/lib/books.ts) before it reads a solution. Nothing
 // here is a server action, so nothing here can be called from a browser.
 

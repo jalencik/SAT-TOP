@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 // on the left and the running title on the right, over the book's own paper.
 //
 // The owner asked for the books to keep their style on the site, so every page
-// under /app/books stands on one of these. The colours are the printed ones and
+// under /app/materials/[book] stands on one of these. The colours are the printed ones and
 // come from data-paper="book" in globals.css, which holds in both site themes.
 export function BookSheet({ running, children }: { running: string; children: ReactNode }) {
   return (

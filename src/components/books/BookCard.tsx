@@ -3,19 +3,18 @@ import { LockIcon } from "@/components/app/icons";
 import { BookCover } from "@/components/books/BookCover";
 import type { Book } from "@/lib/books";
 
-// One book on the Courses page. The same card for everybody - the owner wants
-// a visitor to see what the course gives - with a lock on it until the book is
-// open for the person looking.
+// One book on the Materials page. The same card for everybody - the owner wants
+// every student to see what the course gives - with a lock on it until the book
+// is open for the person looking.
 export function BookCard({ book, open }: { book: Book; open: boolean }) {
-  const href = `/app/books/${book.id}`;
+  const href = `/app/materials/${book.id}`;
   return (
     <li className="animate-rise flex flex-col rounded-card border border-divider bg-surface p-4 transition-colors hover:border-input-border">
       <div className="flex gap-4">
         <BookCover id={book.id} title={book.title} sizes="112px" className="w-28 shrink-0 self-start" />
         <div className="min-w-0">
-          {/* Warmed only for somebody who can go in. For everybody else the
-              address is the sign-in page or a locked cover, and neither is
-              worth their data. */}
+          {/* Warmed only for somebody who can go in: a locked cover is not
+              worth anybody's data. */}
           <Link
             href={href}
             prefetch={open}
