@@ -42,6 +42,11 @@ const migrationText = readdirSync(migrationsDir)
   .join("\n")
   .replace(/^\s*--.*$/gm, "");
 
+// Written twice so far, and the database runs the last one.
+const cardsFunction = migrationText
+  .match(/create or replace function public\.attempt_question_cards[\s\S]*?\$\$;/gi)
+  ?.at(-1);
+
 // ---------------------------------------------------------------- B1
 
 describe("B1 - a question list never ships the question bank", () => {
@@ -62,35 +67,31 @@ describe("B1 - a question list never ships the question bank", () => {
     assert.match(selects[0], /rationale_html/);
   });
 
-  test("the list asks the database for the preview instead", () => {
-    assert.match(practiceSession, /\.rpc\(\s*"attempt_question_previews"/);
-    assert.match(practiceSession, /stem_preview/);
+  test("the list asks the database for the card text instead", () => {
+    assert.match(practiceSession, /\.rpc\(\s*"attempt_question_cards"/);
+    assert.match(practiceSession, /questionCardHtml\(q\.card_html\)/);
   });
 
   test("and it is still scoped to the signed-in student", () => {
-    assert.match(practiceSession, /"attempt_question_previews",\s*\{[\s\S]{0,120}p_user_id:\s*userId/);
+    assert.match(practiceSession, /"attempt_question_cards",\s*\{[\s\S]{0,120}p_user_id:\s*userId/);
   });
 
-  test("the preview is cut in SQL, and the UI still gets its 140 characters", () => {
-    assert.match(migrationText, /create or replace function public\.attempt_question_previews/i);
-    assert.match(migrationText, /left\(/i);
-    // 400 characters of TAG-STRIPPED text, not 400 characters of raw HTML.
-    // Verified on all 3,287 rows: a raw-HTML prefix truncates mid-<svg> or
-    // mid-<math>, so the dangling markup survives the tag regex and lands in
-    // the student's preview - 550 of 3,287 rows came out wrong at 600 chars,
-    // and 185 were still wrong at 2,000. Stripping first is byte-identical on
-    // all 3,287.
-    assert.match(migrationText, /<math\.\*\?<\/math>/);
-    assert.match(practiceSession, /maxLen = 140/);
+  test("the figure is dropped in SQL before the text is cut, and formulas are not", () => {
+    // The figure is what made this read heavy: a question text averages 4,858
+    // bytes in Math and 108,015 at worst, nearly all of it drawing. Without the
+    // figure it is 534 on average. Cutting BEFORE dropping the figure would send
+    // half a drawing: 550 of 3,287 rows came out wrong when that was tried.
+    assert.ok(cardsFunction, "expected the attempt_question_cards body");
+    assert.match(cardsFunction, /left\(\s*regexp_replace\([\s\S]*<figure\.\*\?<\/figure>[\s\S]*<svg\.\*\?<\/svg>/i);
+    assert.doesNotMatch(cardsFunction, /<math/i, "a card without its formulas reads 'If , what is the value of ?'");
+    // "The equation above" is kept apart from the question line on 227 of them.
+    assert.match(cardsFunction, /else concat_ws\(' ', q\.stimulus_html, q\.stem_html\)/);
   });
 
   test("the RPC cannot hand back a question this student never attempted", () => {
-    const fn = migrationText.match(
-      /create or replace function public\.attempt_question_previews[\s\S]*?\$\$;/i
-    );
-    assert.ok(fn, "expected the attempt_question_previews body");
-    assert.match(fn[0], /question_attempts/i);
-    assert.match(fn[0], /user_id\s*=\s*p_user_id/i);
+    assert.ok(cardsFunction, "expected the attempt_question_cards body");
+    assert.match(cardsFunction, /question_attempts/i);
+    assert.match(cardsFunction, /user_id\s*=\s*p_user_id/i);
   });
 });
 

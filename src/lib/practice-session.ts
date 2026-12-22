@@ -7,6 +7,7 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { renderableHtml } from "@/lib/mathml";
+import { questionCardHtml } from "@/lib/question-card-text";
 import type { Section } from "@/lib/practice";
 import {
   assertNotInLiveExam,
@@ -1042,51 +1043,10 @@ export type QuestionListItem = {
   domain: string;
   skill: string;
   difficulty: "E" | "M" | "H";
-  preview: string;
+  // Ready to draw: words and whole formulas, from src/lib/question-card-text.ts.
+  cardHtml: string;
   wrongCount: number;
 };
-
-const HTML_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-};
-
-function decodeHtmlEntities(text: string): string {
-  return text.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (match, code: string) => {
-    if (code[0] === "#") {
-      const codePoint = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      return Number.isNaN(codePoint) ? match : String.fromCodePoint(codePoint);
-    }
-    return HTML_ENTITIES[code.toLowerCase()] ?? match;
-  });
-}
-
-// THE HALF OF THE PREVIEW THAT STAYS IN TYPESCRIPT.
-//
-// The other half - dropping whole <math> blocks, dropping the remaining tags,
-// collapsing whitespace, and cutting to 400 characters - now happens in
-// Postgres, in attempt_question_previews (migration 20260910190000), so the
-// bank stops travelling over the wire to be thrown away here. Flattening
-// MathML into plain text produces garbage either way: a fraction like 3 over 2
-// loses its bar and reads as "3 2", so whole <math> blocks are dropped, leaving
-// the readable prose - a preview is for recognising the question, not for
-// doing it.
-//
-// Splitting it there and not somewhere else is deliberate: entity decoding and
-// the two length rules are the parts a student actually SEES, so they stay in
-// one readable place, while the part that only exists to shed bytes is the
-// part that moved. Verified byte-for-byte against the old whole-HTML version
-// on all 3,287 rows of the live bank before switching.
-function previewFromStrippedText(text: string, maxLen = 140): string {
-  const t = decodeHtmlEntities(text).trim();
-  // Some questions are nothing but an equation; say so rather than show "".
-  if (t.length < 12) return "Equation-only question — open to view it.";
-  return t.length > maxLen ? `${t.slice(0, maxLen).trimEnd()}…` : t;
-}
 
 // Saved and Mistakes are one function on purpose - two lists that must never
 // drift in shape, ordering or paging - so the only thing that varies is which
@@ -1148,7 +1108,7 @@ async function fetchAttemptRows(userId: string, kind: AttemptListKind): Promise<
 }
 
 // THE WIDE SIBLING: everything the Saved and Mistakes screens draw in a row -
-// the preview, the domain, the skill, the difficulty chip. It pays for a
+// the question's first words, the domain, the skill, the difficulty chip. It pays for a
 // second read of the bank because it renders what that read returns.
 async function getAttemptQuestionList(
   userId: string,
@@ -1180,18 +1140,18 @@ async function getAttemptQuestionList(
   // The RPC is scoped to this student as well as to these ids (CLAUDE.md
   // non-negotiable #3): it joins question_attempts, so a question this student
   // has never attempted cannot come back through it.
-  const { data: previewRows, error: qErr } = await supabase.rpc("attempt_question_previews", {
+  const { data: cardRows, error: qErr } = await supabase.rpc("attempt_question_cards", {
     p_user_id: userId,
     p_question_ids: ids,
   });
   if (qErr) throw qErr;
-  const questions = (previewRows ?? []) as {
+  const questions = (cardRows ?? []) as {
     id: string;
     section: Section;
     domain: string;
     skill: string;
     difficulty: "E" | "M" | "H";
-    stem_preview: string;
+    card_html: string;
   }[];
 
   const byId = new Map(questions.map((q) => [q.id, q]));
@@ -1204,7 +1164,7 @@ async function getAttemptQuestionList(
       domain: q.domain,
       skill: q.skill,
       difficulty: q.difficulty,
-      preview: previewFromStrippedText(q.stem_preview),
+      cardHtml: questionCardHtml(q.card_html),
       wrongCount: wrongById.get(q.id) ?? 0,
     }));
 }

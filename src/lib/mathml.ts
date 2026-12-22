@@ -1,3 +1,6 @@
+import { writeOutFormulas } from "./spoken-math";
+import { writeOutTables } from "./spoken-tables";
+
 // Repairs MathML that browsers stopped rendering.
 //
 // THE PROBLEM
@@ -194,15 +197,151 @@ export function stripEmbeddedStyles<T extends string | null | undefined>(html: T
   return html.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "") as T;
 }
 
+// ---------------------------------------------------- formulas that need help
+
+// How wide a formula comes out, in ems, near enough to know whether it fits a
+// phone. Only long formulas are ever measured, so it can afford to look inside
+// fractions and powers.
+const WIDE_SIGNS = /^(=|<|>|≤|≥|≈|≠|\+|-|−|±|×|÷)$/;
+const LINE = 17;
+
+function plain(markup: string): string {
+  return markup
+    .replace(/<[^>]*>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&(?:nbsp|#160);/g, " ")
+    .replace(/&(?:minus|#8722);/g, "−")
+    .replace(/&(?:le|#8804);/g, "≤")
+    .replace(/&(?:ge|#8805);/g, "≥")
+    .replace(/&#?\w+;/g, "x")
+    .trim();
+}
+
+function widthOf(element: string): number {
+  const [, tag = "", inner = ""] = /^<(\w+)[^>]*>([\s\S]*)<\/\w+>$/.exec(element.trim()) ?? [];
+  const children = splitTopLevel(inner);
+  if (!children?.length) {
+    const text = plain(inner);
+    return WIDE_SIGNS.test(text) ? 1.05 : /^[()[\]{}|,]$/.test(text) ? 0.35 : text.length * 0.56;
+  }
+  const widths = children.map(widthOf);
+  if (tag === "mfrac" || tag === "mtable") return Math.max(...widths);
+  if (tag === "msup" || tag === "msub") return widths[0] + 0.75 * (widths[1] ?? 0);
+  return widths.reduce((sum, w) => sum + w, 0);
+}
+
+const isSign = (element: string) => /^<mo\b/.test(element) && WIDE_SIGNS.test(plain(element));
+
+// Cuts the parts of a long formula where a book would break the line: in front
+// of an equals, plus or minus sign, and only then between two factors. Never
+// inside a bracket, and never between a minus and its number.
+function breakIntoLines(parts: string[]): string[][] {
+  const lines: string[][] = [[]];
+  // One bracket around everything does not count.
+  let depth = plain(parts[0]) === "(" && plain(parts[parts.length - 1]) === ")" ? -1 : 0;
+  parts.forEach((part, n) => {
+    const line = lines[lines.length - 1];
+    const afterSign = n === 0 || isSign(parts[n - 1]);
+    if (depth === 0 && line.length && isSign(part) && !afterSign) lines.push([part]);
+    else line.push(part);
+    const text = /^<mo\b/.test(part) ? plain(part) : "";
+    if (text === "(") depth += 1;
+    if (text === ")") depth -= 1;
+  });
+  return lines.flatMap((line) => {
+    if (line.reduce((sum, part) => sum + widthOf(part), 0) <= LINE) return [line];
+    const shorter: string[][] = [[]];
+    line.forEach((part, n) => {
+      const group = /^<(mrow|mfrac)\b/.test(part) && widthOf(part) > 4;
+      if (group && n > 0 && !/^<mo\b/.test(line[n - 1])) shorter.push([part]);
+      else shorter[shorter.length - 1].push(part);
+    });
+    return shorter;
+  });
+}
+
+function fitLine(whole: string, inner: string): string {
+  if (plain(inner).length < 24) return whole;
+  let parts = splitTopLevel(inner.trim());
+  while (parts?.length === 1 && /^<(mrow|mstyle)[ >]/.test(parts[0]) && !parts[0].includes("class=")) {
+    const next = splitTopLevel(parts[0].replace(/^<\w+[^>]*>|<\/\w+>$/g, "").trim());
+    if (!next || next.length === 0) break;
+    parts = next;
+  }
+  if (!parts || parts.reduce((sum, part) => sum + widthOf(part), 0) <= LINE) return whole;
+
+  const lines = breakIntoLines(parts);
+  return lines
+    .map((line, n) => {
+      // At the start of a line a plus would be read as the sign of the number
+      // behind it and lose its spaces, so it says what it is.
+      const body = line.join("").replace(/^<mo(?![^>]*form=)/, n > 0 ? '<mo form="infix"' : "<mo");
+      const math = lines.length === 1 ? whole : `<math>${body}</math>`;
+      const width = line.reduce((sum, part) => sum + widthOf(part), 0);
+      return width > LINE ? `<span class="math-wide">${math}</span>` : math;
+    })
+    .join("");
+}
+
+// A minus straight after one of these is the sign of a number: x = −5, (−5, 2).
+const BEFORE_A_SIGN = "=|<|>|≤|≥|≈|≠|\\(|\\[|\\{|,|\\+|-|−|±|×|·|÷|&lt;|&gt;|&#(?:60|62|177|8722|8804|8805);|&(?:le|ge|minus|plusmn);";
+const SIGN = new RegExp(
+  `(<mo[^>]*>(?:${BEFORE_A_SIGN})</mo>\\s*)<mo>(-|−|\\+|±|&#(?:177|8722);|&(?:minus|plusmn);)</mo>`,
+  "g"
+);
+
+// A formula and the comma behind it, or the bracket in front of it.
+const WITH_ITS_COMMA = /([(“]?)(<math\b(?:(?!<\/math>)[\s\S])*<\/math>)([.,;:?!)”]*)/g;
+
+// Signs that belong to the number beside them. A browser gives any <mo> it does
+// not know the gaps of a plus sign, so "$641" stood as "$ 641", "20%" as
+// "20 %", a decimal point as "4 . 5", and the space before a unit three times
+// as wide as a space.
+const NO_GAP = /<mo>((?:[$%°'.\u00a0 ]|\.\d+|&(?:nbsp|deg|#160|#36|#176|#x0*24);)+)<\/mo>/g;
+
+// Six things College Board's own markup asks for and browsers do not do, and
+// two things a phone needs:
+//   <menclose notation="top">        the line over a segment was not drawn
+//   <mi mathvariant="script">l</mi>  a script l came out as a bare stroke, l
+//   <mi>cos</mi>                     a name of several letters stays upright
+//   <mo>=</mo><mo>-</mo>             a minus sign stood away from its number
+//   <mo>△</mo>                       a triangle stood away from its letters
+//   a formula wider than a phone     goes on in the next line
+//   a comma or full stop             never starts a line on its own
+export function repairFormulas<T extends string | null | undefined>(html: T): T {
+  if (!html || !html.includes("<math")) return html;
+  return html.replace(/<math\b([^>]*)>([\s\S]*?)<\/math>/g, (_, attributes: string, inner: string) => {
+    const fixed = inner
+      .replace(/<menclose\s+notation="top"\s*>/g, '<mrow class="math-bar">')
+      .replace(/<\/menclose>/g, "</mrow>")
+      .replace(/<mi mathvariant="script">l<\/mi>/g, "<mi>ℓ</mi>")
+      .replace(/<mi>([A-Za-z]{2,})<\/mi>/g, '<mi mathvariant="normal">$1</mi>')
+      .replace(SIGN, '$1<mo form="prefix">$2</mo>')
+      .replace(/<mo>(△|&#9651;)<\/mo>/g, '<mo lspace="0" rspace="0.1em">$1</mo>')
+      .replace(NO_GAP, '<mo lspace="0" rspace="0">$1</mo>');
+    const whole = `<math${attributes}>${fixed}</math>`;
+    return /display="block"/.test(attributes) ? whole : fitLine(whole, fixed);
+  }).replace(WITH_ITS_COMMA, (all, before, _formula, after) =>
+    before || after ? `<span class="math-line">${all}</span>` : all
+  ) as T;
+}
+
 // The one seam every question surface uses to turn stored HTML into HTML that
 // is safe and correct to render: practice, mocks and past papers all call this
 // on every stem, stimulus, choice and rationale.
+//
+// 437 questions store their formulas as pictures. writeOutFormulas
+// (src/lib/spoken-math.ts) writes those out, and writeOutTables does the same
+// for 13 tables, so every formula and table on the site is real text: sharp at
+// any size, right in both themes, and no download. What is still a picture
+// after this is a graph or a drawing.
 //
 // expandMfenced stays separate and pure because scripts/verify-mathml.ts
 // asserts it rewrites nothing when there is no <mfenced> - a property worth
 // keeping, and one that style-stripping would break for 137 questions.
 export function renderableHtml<T extends string | null | undefined>(html: T): T {
-  return stripEmbeddedStyles(expandMfenced(html));
+  return stripEmbeddedStyles(repairFormulas(writeOutFormulas(writeOutTables(expandMfenced(html)))));
 }
 
 

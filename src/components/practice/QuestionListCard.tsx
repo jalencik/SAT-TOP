@@ -23,7 +23,9 @@ export function QuestionListCard({
         difficulty={item.difficulty}
         missedCount={showMissedCount ? item.wrongCount : undefined}
       />
-      <p className="text-sm text-text">{item.preview}</p>
+      {/* Words and formulas written by src/lib/question-card-text.ts from the
+          question itself, the same trusted text the question screen draws. */}
+      <p className="text-sm leading-relaxed text-text" dangerouslySetInnerHTML={{ __html: item.cardHtml }} />
     </Link>
   );
 }

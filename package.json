@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "verify-bank": "tsx scripts/verify-bank.ts",
     "load-books": "tsx scripts/load-books.ts",
+    "make-math-font": "tsx scripts/make-math-font.ts",
     "verify-past-papers": "tsx scripts/verify-past-papers.ts",
     "generate-mock": "tsx scripts/generate-mock.ts",
     "verify-mocks": "tsx scripts/verify-mocks.ts",

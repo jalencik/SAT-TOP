@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./math-font.css";
 
 /* Design tokens - see CLAUDE.md "Design tokens". Never use raw hex in
    components; use the Tailwind utilities these generate instead
@@ -1486,8 +1487,58 @@ html {
   stroke: #c1121f;
 }
 
-.prose-question math {
+/* Formulas. "SAT TOP Math" (src/app/math-font.css) holds only the signs that
+   have to stretch - roots, tall brackets, the line over a segment - so the
+   letters and digits come from Onest, like the sentence around them. It is
+   what makes a formula look the same on every phone.
+
+   math-style: normal prints a fraction inside a sentence at full size, the way
+   the exam does. A single letter is slanted by us, because the browser's own
+   way swaps it for a special letter most Android phones do not have. */
+math {
+  font-family: "SAT TOP Math", var(--font-onest), sans-serif;
   font-size: 1em;
+  math-style: normal;
+  margin-block: 0.12em;
+}
+math mi {
+  font-style: italic;
+  text-transform: none;
+}
+math mi[mathvariant="normal"] {
+  font-style: normal;
+}
+math mtable {
+  math-style: normal;
+}
+/* sin x, with a little air between the name and its letter. */
+math mi[mathvariant="normal"] + mi {
+  padding-left: 0.16em;
+}
+/* A formula and the comma behind it stay on one line. */
+.math-line {
+  white-space: nowrap;
+}
+/* A slanted letter leans over the space behind it. */
+math > mi:last-child {
+  padding-right: 0.08em;
+}
+/* The line over a segment, and the bow over an arc. */
+.math-bar,
+.math-arc {
+  border-top: 0.064em solid;
+  padding-top: 0.1em;
+}
+.math-arc {
+  border-radius: 50% / 0.26em 0.26em 0 0;
+  padding-top: 0.14em;
+}
+/* The few formulas wider than a phone even in lines slide sideways. */
+.math-wide {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  vertical-align: middle;
 }
 
 /* Phase 10: the draggable passage/question divider.

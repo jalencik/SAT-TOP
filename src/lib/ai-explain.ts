@@ -5,6 +5,8 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { groqChat } from "@/lib/groq";
 import { consumeAiBudget, logAiRefusal } from "@/lib/ai-budget";
 import { assertNotInLiveExam } from "@/lib/exam-containment";
+import { writeOutFormulas } from "@/lib/spoken-math";
+import { writeOutTables } from "@/lib/spoken-tables";
 
 // The two AI features on the exam surface: "explain this more simply" and
 // "ask a follow-up about this question".
@@ -126,9 +128,9 @@ function newFenceNonce(): string {
 // student legitimately types into a 300-character question box needs them.
 //
 // Deliberately a twin of the same two helpers in src/lib/vocabulary.ts rather
-// than a shared import, for the reason decodeHtmlEntities below is also a
-// copy: both files are "use server", and a "use server" module may only export
-// async functions, so neither can export a synchronous helper to the other.
+// than a shared import: both files are "use server", and a "use server" module
+// may only export async functions, so neither can export a synchronous helper
+// to the other.
 function fenceUntrusted(value: string, fenceNonce: string): string {
   const stripped = value.replace(/<{2,}|>{2,}/g, " ");
   return `<<<UNTRUSTED_INPUT_${fenceNonce}>>>\n${stripped}\n<<<END_UNTRUSTED_INPUT_${fenceNonce}>>>`;
@@ -145,9 +147,6 @@ const HTML_ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
-// Deliberately a private copy of practice-session.ts's decoder rather than an
-// import: that file is "use server", and a "use server" module may only export
-// async functions, so its helpers cannot be shared out of it.
 function decodeHtmlEntities(text: string): string {
   return text.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (match, code: string) => {
     if (code[0] === "#") {
@@ -177,9 +176,13 @@ const MATH_SLOT_SUFFIX = "@@";
 // MathML is verbose but unambiguous, and a language model reads it correctly.
 // Paying those tokens on the questions that contain math is a far better trade
 // than silently corrupting the input.
+//
+// Formulas and tables stored as pictures are written out first. Without that
+// the tag-stripping below threw them away, and on 437 questions the model
+// explained a problem whose numbers it had never seen.
 function htmlToModelText(html: string, maxChars: number): string {
   const mathBlocks: string[] = [];
-  const withPlaceholders = html.replace(/<math[\s\S]*?<\/math>/gi, (block) => {
+  const withPlaceholders = writeOutFormulas(writeOutTables(html)).replace(/<math[\s\S]*?<\/math>/gi, (block) => {
     mathBlocks.push(block.replace(/\s+/g, " "));
     return ` ${MATH_SLOT_PREFIX}${mathBlocks.length - 1}${MATH_SLOT_SUFFIX} `;
   });
