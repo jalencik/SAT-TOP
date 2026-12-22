@@ -146,7 +146,20 @@ export default async function SourcePracticePage({
   // fresh updated_at that moves them to the front - so the next sitting's tail
   // is a different 50. Four sittings covers 183.
   const leastRecentFirst = [...ids].reverse();
-  const sitting = leastRecentFirst.slice(start, start + SESSION_SIZE);
+
+  // A CARD OPENS ITS OWN QUESTION, whatever order this page counts in.
+  //
+  // "?q=" is the question on the card the student tapped in Saved or Mistakes.
+  // It opens first, and Next walks on down the list they tapped it in, newest
+  // first. "?start=" cannot do this job: it counts from the end turned round
+  // just above, which is right for "Practice them all" and opened the wrong
+  // question from every card. A question that has since left the list (saved,
+  // then un-saved) still opens, with the list after it.
+  const tapped = first(sp.q);
+  const at = tapped ? ids.indexOf(tapped) : -1;
+  const sitting = tapped
+    ? (at >= 0 ? ids.slice(at) : [tapped, ...ids]).slice(0, SESSION_SIZE)
+    : leastRecentFirst.slice(start, start + SESSION_SIZE);
 
   // THE FIRST QUESTION ARRIVES WITH THE PAGE, the same as on the question
   // bank's practice route - see the longer note there. Without it the HTML

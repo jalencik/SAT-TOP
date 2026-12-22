@@ -86,7 +86,7 @@ export function Footer() {
             {/* NO SCORE IN THIS SENTENCE, ON PURPOSE. It used to read "built
                 by 1500+ scorers", which the teachers section on the same page
                 disproves: of the four mentors published there, one is SAT
-                1560, one 1530, one 1470, and one is SAT EBRW 710+ - a section
+                1550, one 1530, one 1470, and one is SAT EBRW 710+ - a section
                 score, not a total. Two of the four are not 1500+ totals, so a
                 visitor could disprove the footer by scrolling. The identical
                 sentence was deleted from the hero in an earlier pass; this

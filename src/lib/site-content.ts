@@ -125,7 +125,9 @@ export type SectionKey = keyof SiteContent;
 export const SECTION_KEYS: SectionKey[] = ["teachers", "results", "courses"];
 
 // ---------------------------------------------------------------------------
-// Defaults - keep in sync with the migration seed.
+// Defaults - keep in sync with what Admin > Landing page shows live. The
+// migration seed still says SAT 1560 for Ulug'bek; his score is 1550, and a
+// migration that has run is never edited.
 // ---------------------------------------------------------------------------
 
 export const DEFAULT_CONTENT: SiteContent = {
@@ -137,10 +139,10 @@ export const DEFAULT_CONTENT: SiteContent = {
         id: "ulugbek-nishonov",
         name: "Ulug'bek Nishonov",
         role: "SAT expert",
-        scoreLabel: "SAT 1560",
+        scoreLabel: "SAT 1550",
         photoUrl: "/teachers/ulugbek-nishonov-portrait.webp",
         blurb:
-          "SAT 1560 with a perfect 800 in Math, and an International Math Olympiadist. A year and a half of teaching, and more than 1,000 students so far.",
+          "SAT 1550 with a perfect 800 in Math, and an International Math Olympiadist. A year and a half of teaching, and more than 1,000 students so far.",
         highlight: "Students reaching 770+ in Math and 1400+ overall.",
       },
       {

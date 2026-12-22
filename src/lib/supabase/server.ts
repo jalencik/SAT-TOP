@@ -3,6 +3,7 @@
 // silent leak of that key into the browser bundle.
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { patientFetch } from "@/lib/supabase/patient-fetch";
 
 // The one service-role client, built once per server process.
 //
@@ -52,6 +53,8 @@ export function createServerSupabaseClient(): SupabaseClient {
   // because an env var is missing - the error belongs at the call that
   // actually needs the database.
   client = createClient(url, serviceRoleKey, {
+    // A read the gateway gave up on is asked once more. Never a write.
+    global: { fetch: patientFetch },
     auth: {
       // No cookie jar and no localStorage on a server, so there was never a
       // session to persist.

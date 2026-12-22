@@ -203,8 +203,8 @@ describe("the mentor score the homepage claims is the one the teachers list prov
 
   test("the highest published total wins", () => {
     // The live teachers row on 2026-09-06.
-    const live = ["SAT 1560", "SAT 1470", "SAT EBRW 710+", "SAT 1530"].map(teacher);
-    assert.equal(topMentorScore(live), 1560);
+    const live = ["SAT 1550", "SAT 1470", "SAT EBRW 710+", "SAT 1530"].map(teacher);
+    assert.equal(topMentorScore(live), 1550);
   });
 
   test("a section score is never mistaken for a total", () => {

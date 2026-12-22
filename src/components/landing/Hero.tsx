@@ -11,7 +11,7 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
   // Same rule for the mentor score, and it needed it more. Both lines below
   // used to claim "mentors who scored 1500+", which the Teachers section on
   // this very page disproved: of the four teachers published there, one is
-  // 1560, one 1530, one 1470 and one is EBRW 710+ - a section score, not a
+  // 1550, one 1530, one 1470 and one is EBRW 710+ - a section score, not a
   // total. A visitor could disprove the headline claim by scrolling. The
   // number now comes from that same list and says only what it proves: the
   // highest total any of them has published. Null - no published totals, or

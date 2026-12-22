@@ -10,7 +10,7 @@ import Module from "node:module";
 // Both faults pinned here are the same fault in different clothes: the page
 // said something about the mentors that the mentor list itself did not
 // support. In the footer it was a number - "built by 1500+ scorers", while
-// the list two sections above publishes SAT 1560, SAT 1530, SAT 1470 and SAT
+// the list two sections above publishes SAT 1550, SAT 1530, SAT 1470 and SAT
 // EBRW 710+, so two of the four are not 1500+ totals and one is not a total
 // at all. A visitor could disprove the footer by scrolling. In the grid it
 // was a shape: three tidy cards and a fourth stranded alone. Measured on

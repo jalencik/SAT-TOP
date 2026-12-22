@@ -239,7 +239,7 @@ function TeachersEditor({ initial }: { initial: TeachersSection }) {
                 onChange={(role) => setItems(replaceAt(items, i, { role }))}
               />
             </Field>
-            <Field label="Score" hint="Exactly as it should read, e.g. SAT 1560">
+            <Field label="Score" hint="Exactly as it should read, e.g. SAT 1550">
               <TextInput
                 value={teacher.scoreLabel}
                 onChange={(scoreLabel) =>

@@ -48,8 +48,8 @@ export default async function SavedPage() {
       ) : (
         // Grouping AND the Sort by bar both live in SortedQuestionList now, so
         // Saved and Mistakes cannot drift apart - the owner asked for the same
-        // control on both. Note the practice link keeps its index from the
-        // UNFILTERED list; see that component for why that matters.
+        // control on both. Each card links to its own question by id;
+        // see that component for why it is not a position in the list.
         <div className="mt-6">
           <SortedQuestionList items={items} hrefBase="/app/practice?source=saved" />
         </div>

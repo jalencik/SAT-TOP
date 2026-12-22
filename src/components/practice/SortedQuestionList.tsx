@@ -89,7 +89,7 @@ function SortSelect({
   );
 }
 
-type Entry = { item: QuestionListItem; index: number };
+type Entry = { item: QuestionListItem };
 type DomainGroup = { domain: string; entries: Entry[] };
 
 // Grouped by domain, largest group first - "12 of these are Algebra" is
@@ -114,8 +114,8 @@ export function SortedQuestionList({
   reviewWording = false,
 }: {
   items: QuestionListItem[];
-  // Practice link stem, e.g. "/app/practice?source=saved". "&start=" is
-  // appended using the item's index in the UNFILTERED list.
+  // Practice link stem, e.g. "/app/practice?source=saved". Each card adds
+  // "&q=" and its own question's id.
   hrefBase: string;
   // Mistakes wants the bar in a rounded container (a full pill from sm up, a
   // 24px curve on a phone - see the bar below); Saved keeps the 2px radius
@@ -130,11 +130,12 @@ export function SortedQuestionList({
   const [type, setType] = useState<TypeKey>("all");
   const [skill, setSkill] = useState<string>("all");
 
-  // Index is captured BEFORE any filtering and never recomputed. It is the
-  // item's position in the list /app/practice re-fetches server-side, so
-  // "start=" would open a different question entirely if it were a position
-  // within the filtered view.
-  const entries = useMemo<Entry[]>(() => items.map((item, index) => ({ item, index })), [items]);
+  // A card names its QUESTION, never its position. It used to link by position
+  // ("start=3"), counted from the top of this list, while /app/practice counts
+  // "start=" from the other end - so every card opened somebody else's
+  // question. tests/question-cards-open-themselves.test.ts runs the two
+  // together.
+  const entries = useMemo<Entry[]>(() => items.map((item) => ({ item })), [items]);
 
   const typeOptions = useMemo(() => {
     const present = new Set(entries.map((e) => typeOf(e.item)));
@@ -219,11 +220,11 @@ export function SortedQuestionList({
                 </span>
               </div>
               <ul className="flex flex-col gap-3">
-                {group.entries.map(({ item, index }) => (
+                {group.entries.map(({ item }) => (
                   <li key={item.id}>
                     <QuestionListCard
                       item={item}
-                      href={`${hrefBase}&start=${index}`}
+                      href={`${hrefBase}&q=${encodeURIComponent(item.id)}`}
                       showMissedCount={showMissedCount}
                     />
                   </li>
