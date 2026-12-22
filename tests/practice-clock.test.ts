@@ -367,86 +367,86 @@ describe("the exam clock in the last five minutes", () => {
   }
 
   test("before them it is hidden and shown as the student likes", () => {
-    const module = sit(35 * MINUTE);
-    assert.equal(module.seen.shown, "hide");
-    module.press();
-    assert.equal(module.seen.shown, "show");
-    module.wait(10 * MINUTE);
-    assert.equal(module.seen.shown, "show");
-    module.press();
-    assert.equal(module.seen.shown, "hide");
-    assert.equal(module.seen.time, "25:00");
-    assert.deepEqual(module.seen.said, []);
+    const sitting = sit(35 * MINUTE);
+    assert.equal(sitting.seen.shown, "hide");
+    sitting.press();
+    assert.equal(sitting.seen.shown, "show");
+    sitting.wait(10 * MINUTE);
+    assert.equal(sitting.seen.shown, "show");
+    sitting.press();
+    assert.equal(sitting.seen.shown, "hide");
+    assert.equal(sitting.seen.time, "25:00");
+    assert.deepEqual(sitting.seen.said, []);
   });
 
   test("a hidden clock comes back by itself at 5:00, and there is nothing to hide it with", () => {
-    const module = sit(35 * MINUTE);
-    module.press();
-    module.wait(30 * MINUTE - 250);
-    assert.equal(module.seen.shown, "show", "it came back early");
-    module.wait(250);
-    assert.equal(module.seen.shown, "last");
-    assert.equal(module.seen.time, "5:00");
-    assert.equal(module.canPress(), false);
+    const sitting = sit(35 * MINUTE);
+    sitting.press();
+    sitting.wait(30 * MINUTE - 250);
+    assert.equal(sitting.seen.shown, "show", "it came back early");
+    sitting.wait(250);
+    assert.equal(sitting.seen.shown, "last");
+    assert.equal(sitting.seen.time, "5:00");
+    assert.equal(sitting.canPress(), false);
   });
 
   test("a clock that was never hidden loses its Hide at the same moment", () => {
-    const module = sit(6 * MINUTE);
-    module.wait(MINUTE - 250);
-    assert.equal(module.seen.shown, "hide");
-    module.wait(250);
-    assert.equal(module.seen.shown, "last");
-    assert.equal(module.canPress(), false);
+    const sitting = sit(6 * MINUTE);
+    sitting.wait(MINUTE - 250);
+    assert.equal(sitting.seen.shown, "hide");
+    sitting.wait(250);
+    assert.equal(sitting.seen.shown, "last");
+    assert.equal(sitting.canPress(), false);
   });
 
   test("a screen reader is told once, in a region that was there before the words", () => {
-    const module = sit(6 * MINUTE);
-    assert.equal(module.seen.region, true, "a region that arrives with its words is mostly not read out");
-    module.wait(6 * MINUTE);
-    assert.equal(module.seen.said.length, 1);
-    assert.match(module.seen.said[0], /last five minutes/i);
+    const sitting = sit(6 * MINUTE);
+    assert.equal(sitting.seen.region, true, "a region that arrives with its words is mostly not read out");
+    sitting.wait(6 * MINUTE);
+    assert.equal(sitting.seen.said.length, 1);
+    assert.match(sitting.seen.said[0], /last five minutes/i);
   });
 
   test("the server handing back a second does not hide it again or say it twice", () => {
     // The check runs once a minute from the start of the module, so it lands on
     // the five-minute mark, and its answer is as old as the phone is slow.
-    const module = sit(35 * MINUTE);
-    module.press();
-    module.wait(30 * MINUTE + 500);
-    module.serverSays(5 * MINUTE + 900);
-    assert.equal(module.seen.time, "5:01");
-    assert.equal(module.seen.shown, "last");
-    module.wait(2000);
-    assert.equal(module.seen.shown, "last");
-    assert.equal(module.seen.said.length, 1);
+    const sitting = sit(35 * MINUTE);
+    sitting.press();
+    sitting.wait(30 * MINUTE + 500);
+    sitting.serverSays(5 * MINUTE + 900);
+    assert.equal(sitting.seen.time, "5:01");
+    assert.equal(sitting.seen.shown, "last");
+    sitting.wait(2000);
+    assert.equal(sitting.seen.shown, "last");
+    assert.equal(sitting.seen.said.length, 1);
   });
 
   test("a server check long before them does not start them early", () => {
     // The new time minus the old elapsed count is up to a minute too low, for
     // the one draw in which React puts the count back to nothing.
-    const module = sit(7 * MINUTE);
-    module.press();
-    module.wait(MINUTE);
-    module.serverSays(6 * MINUTE - 400);
-    assert.equal(module.seen.shown, "show");
-    module.wait(250);
-    assert.equal(module.seen.shown, "show");
-    assert.deepEqual(module.seen.said, []);
+    const sitting = sit(7 * MINUTE);
+    sitting.press();
+    sitting.wait(MINUTE);
+    sitting.serverSays(6 * MINUTE - 400);
+    assert.equal(sitting.seen.shown, "show");
+    sitting.wait(250);
+    assert.equal(sitting.seen.shown, "show");
+    assert.deepEqual(sitting.seen.said, []);
   });
 
   test("a page opened inside them shows the clock from the first moment", () => {
-    const module = sit(3 * MINUTE);
-    assert.equal(module.seen.shown, "last");
-    assert.equal(module.seen.time, "3:00");
+    const sitting = sit(3 * MINUTE);
+    assert.equal(sitting.seen.shown, "last");
+    assert.equal(sitting.seen.time, "3:00");
   });
 
   test("the module is still handed in at zero, once, whatever the student hid", () => {
-    const module = sit(6 * MINUTE);
-    module.press();
-    module.wait(6 * MINUTE - 250);
-    assert.equal(module.seen.ended, 0);
-    module.wait(5000);
-    assert.equal(module.seen.ended, 1);
-    assert.equal(module.seen.time, "0:00");
+    const sitting = sit(6 * MINUTE);
+    sitting.press();
+    sitting.wait(6 * MINUTE - 250);
+    assert.equal(sitting.seen.ended, 0);
+    sitting.wait(5000);
+    assert.equal(sitting.seen.ended, 1);
+    assert.equal(sitting.seen.time, "0:00");
   });
 });

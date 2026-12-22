@@ -165,7 +165,7 @@ describe("SEO-04 / A11Y-09: Uzbek text declares itself under a lang=en document"
     // language, and nothing here can change that.
     const whole = stripComments(read("src/app/not-found.tsx"));
     const src = whole.slice(whole.indexOf("export default function NotFound"));
-    const uzbek = ["Sahifa topilmadi", "Bosh sahifa", "SAT mavzulari", "Kirish"];
+    const uzbek = ["Sahifa topilmadi", "Bosh sahifa", "SAT mavzulari", "Mashq qilish", "Havola eskirgan"];
     for (const phrase of uzbek) {
       const at = src.indexOf(phrase);
       assert.ok(at > -1, `${phrase} must still be on the 404 page`);

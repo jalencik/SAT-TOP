@@ -99,6 +99,9 @@ export default async function ParentsPage() {
     listExamDates().catch(() => []),
   ]);
   const { stats } = results;
+  // A server component, drawn once for the whole five minutes above, so the
+  // clock can't jump between two draws. /sat-imtihon-sanalari does the same.
+  // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
   // The next exam a student can still register for.
   const next = dates.find((d) => d.registrationDeadline && !deadlineHasPassed(d.registrationDeadline, now));

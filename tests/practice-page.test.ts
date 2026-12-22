@@ -141,7 +141,7 @@ describe("filter screen (FilterTree)", () => {
     for (let node: ts.Node | undefined = inner; node; node = node.parent) {
       if (!isBox(node)) continue;
       const beside = ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent) ? node.parent.children.filter(isBox) : [];
-      const previous = beside[beside.indexOf(node as ts.JsxChild) - 1];
+      const previous = beside[beside.indexOf(node) - 1];
       boxes.push({ classes: classesOf(node), before: previous ? classesOf(previous) : null });
     }
     return boxes;
@@ -206,20 +206,40 @@ describe("question navigator grid at 320px", () => {
 });
 
 describe("error frames", () => {
-  test("not-found.tsx exists, is a server component, has one h1 and three 44px links", () => {
-    assert.ok(existsSync(path.join(ROOT, "src/app/not-found.tsx")));
-    const src = stripComments(read("src/app/not-found.tsx"));
-    assert.doesNotMatch(src, /"use client"/);
-    assert.equal((src.match(/<h1[\s>]/g) ?? []).length, 1);
-    for (const href of ['href="/"', 'href="/sat-mavzulari"', 'href="/sign-in"']) {
-      const link = src.slice(src.indexOf(href), src.indexOf(">", src.indexOf(href)));
-      assert.ok(link.length > 0, `${href} must be present`);
-      assert.ok(link.includes("min-h-11"), `${href} must be a 44px target`);
+  // The heading and the two looks of a button are in one place for all four
+  // pages: OffPath. So the 44px is checked there, and here that every way on
+  // wears one of the two.
+  const offPath = stripComments(read("src/components/climb/OffPath.tsx"));
+
+  test("OffPath draws the one h1, and both looks of a button reach 44px", () => {
+    assert.doesNotMatch(offPath, /"use client"/);
+    assert.equal((offPath.match(/<h1[\s>]/g) ?? []).length, 1);
+    for (const look of ["WAY_ON", "OTHER_WAY"]) {
+      const classes = new RegExp(`export const ${look} =\\s*"([^"]*)"`).exec(offPath)?.[1] ?? "";
+      const step = /(?:^| )min-h-(\d+)(?: |$)/.exec(classes)?.[1];
+      assert.ok(step && Number(step) * 4 >= 44, `${look} is no 44px target: "${classes}"`);
     }
-    // Tokens, not raw hex: this file renders inside the root layout, so
-    // globals.css is loaded and there is no excuse.
-    assert.doesNotMatch(src, /#[0-9a-fA-F]{3,6}\b/);
   });
+
+  for (const [file, ways] of [
+    ["src/app/not-found.tsx", ["/", "/app", "/sat-mavzulari"]],
+    ["src/app/app/not-found.tsx", ["/app", "/app/question-bank"]],
+  ] as const) {
+    test(`${file} is a server component with a way on that fits whoever is looking`, () => {
+      const src = stripComments(read(file));
+      assert.doesNotMatch(src, /"use client"/);
+      assert.match(src, /<OffPath\b/);
+      assert.doesNotMatch(src, /<h1\b/, "a second h1 beside the one OffPath draws");
+      const links = [...src.matchAll(/<Link href="([^"]+)"([^>]*)>/g)];
+      assert.deepEqual(links.map(([, href]) => href), ways);
+      for (const [, href, rest] of links) assert.match(rest, /className=\{(?:WAY_ON|OTHER_WAY)\}/, href);
+      // It can't know who is looking, and "Sign in" is a strange thing to offer
+      // a student in the middle of practice. /app asks whoever has to.
+      assert.doesNotMatch(src, /\/sign-in/);
+      // Tokens, not raw hex: globals.css is loaded here.
+      assert.doesNotMatch(src, /#[0-9a-fA-F]{3,6}\b/);
+    });
+  }
 
   test("global-error.tsx is a client component that owns html and body and offers reset", () => {
     assert.ok(existsSync(path.join(ROOT, "src/app/global-error.tsx")));
@@ -231,10 +251,17 @@ describe("error frames", () => {
     assert.match(code, /onClick=\{reset\}/);
     assert.match(code, /min-height:\s*44px/);
     assert.match(code, /href="\/"/);
-    // It cannot use Tailwind classes - globals.css is not loaded when the
-    // root layout has failed - so the palette is inlined from CLAUDE.md.
-    assert.match(code, /#0A0C10/i);
-    assert.match(code, /#2450C7/i);
+    // It can't use the color names: globals.css is not loaded when the root
+    // layout has failed. So the values are written out, and each of them has to
+    // be the value of the name it stands for.
+    const css = read("src/app/globals.css");
+    const value = (name: string) =>
+      new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6});`).exec(css)?.[1].toUpperCase() ?? `no --color-${name}`;
+    const names = ["sky", "sky-ink", "sky-ink-2", "sun", "on-sun"];
+    const used = new Set((code.match(/#[0-9a-fA-F]{6}\b/g) ?? []).map((hex) => hex.toUpperCase()));
+    for (const name of names) assert.ok(used.has(value(name)), `${name} is ${value(name)} everywhere else`);
+    const known = new Set([...names.map(value), "#FFFFFF"]);
+    assert.deepEqual([...used].filter((hex) => !known.has(hex)), [], "a color no other screen has");
   });
 });
 

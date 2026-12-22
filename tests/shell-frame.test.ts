@@ -632,7 +632,8 @@ describe("'Try again' on the error screens actually tries again", () => {
       const disabled = button.match(/disabled=\{(\w+)\}/)?.[1];
       assert.ok(disabled, "the button is not disabled while it retries");
       assert.match(button, new RegExp(`aria-busy=\\{${disabled}\\}`), "aria-busy does not follow the same flag");
-      assert.match(button, /min-h-11/, "the button lost its 44px touch target");
+      // The look they share, which is 48px high: tests/practice-page.test.ts.
+      assert.match(button, /className=\{WAY_ON\}/, "the button lost its 44px touch target");
     });
 
     test(`${file}: the failure is still reported to the owner`, () => {

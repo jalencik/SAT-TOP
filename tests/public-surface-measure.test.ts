@@ -30,7 +30,14 @@ describe("the sign-in legal links are 44px tap targets", () => {
   // new student touches. After: 45.5x44, 100.5x44, 90.4x44, with
   // document.elementFromPoint at every edge of every box resolving to the
   // right link and no box overlapping its neighbour.
-  const src = stripComments(read("src/app/sign-in/[[...sign-in]]/page.tsx"));
+  // They stand in AuthFrame now, which sign-in and sign-up both use.
+  const src = stripComments(read("src/components/landing/AuthFrame.tsx"));
+
+  test("both forms stand in that frame", () => {
+    for (const page of ["sign-in/[[...sign-in]]", "sign-up/[[...sign-up]]"]) {
+      assert.match(stripComments(read(`src/app/${page}/page.tsx`)), /<AuthFrame\b/, page);
+    }
+  });
 
   test("each of the three links carries the full set of utilities", () => {
     const hits = src.match(/inline -mx-1\.5 px-1\.5 py-3\.5/g) ?? [];
@@ -54,7 +61,7 @@ describe("the sign-in legal links are 44px tap targets", () => {
     // Without leading-11 the two lines sit 16px apart and the 44px targets on
     // line one overlap the one on line two, which then swallows taps meant
     // for the links above it.
-    assert.match(src, /className="text-xs leading-11 text-text-3"/);
+    assert.match(src, /<p className="[^"]*\btext-sm leading-11\b[^"]*">\s*By continuing/);
   });
 });
 

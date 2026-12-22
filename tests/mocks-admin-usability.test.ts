@@ -139,9 +139,9 @@ describe("the publish refusal tells him what is wrong in English", () => {
   test("it names the six parts the way he would", () => {
     const actions = stripComments(read(ACTIONS));
     for (const label of [
-      "Reading and Writing part 1",
-      "Reading and Writing part 2 (easier)",
-      "Reading and Writing part 2 (harder)",
+      "Reading & Writing part 1",
+      "Reading & Writing part 2 (easier)",
+      "Reading & Writing part 2 (harder)",
       "Math part 1",
       "Math part 2 (easier)",
       "Math part 2 (harder)",
