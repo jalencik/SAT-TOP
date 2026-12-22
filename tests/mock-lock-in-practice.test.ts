@@ -37,8 +37,8 @@ const stripComments = (src: string) =>
 const practice = stripComments(read("src/lib/practice-session.ts"));
 const screen = stripComments(read("src/components/practice/QuestionScreen.tsx"));
 const pages = {
-  "question bank": stripComments(read("src/app/app/question-bank/[section]/practice/page.tsx")),
-  "Saved/Mistakes": stripComments(read("src/app/app/practice/page.tsx")),
+  // One helper for every practice page. "export" comes off so it can be run here.
+  "shared helper": stripComments(read("src/lib/opening-question.ts")).replace("export async", "async"),
 };
 
 // The index just past the bracket that closes the one opened at `open`.

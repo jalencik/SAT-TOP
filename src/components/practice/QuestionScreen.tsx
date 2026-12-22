@@ -245,6 +245,20 @@ export type PracticeSessionMeta = {
   timingMode: TimingMode;
 };
 
+// A sitting out of one of SAT TOP's own books (src/app/app/books). Like Saved
+// and Mistakes it is a fixed list of bank questions with no session row behind
+// it; this is what only a book has.
+export type BookRun = {
+  // What the header says instead of "Practice — Reading & Writing".
+  label: string;
+  // The number the book prints on this sitting's first question. A teacher
+  // says "number 27" in class, so 27 is what the screen has to say as well.
+  firstNumber: number;
+  // The book's Uzbek solutions, by question id.
+  solutions: Record<string, string[]>;
+  next: { href: string; note: string } | null;
+};
+
 // The per-question countdown, subscribed rather than passed down.
 //
 // The remaining time is derived here, inside the only component that displays
@@ -287,6 +301,7 @@ export function QuestionScreen({
   // Saved and Mistakes need those to stay different things.
   backHref,
   session,
+  book,
 }: {
   questionIds: string[];
   initialIndex?: number;
@@ -304,7 +319,13 @@ export function QuestionScreen({
   returnHref?: string;
   backHref?: string;
   session?: PracticeSessionMeta;
+  book?: BookRun;
 }) {
+  // What a question is CALLED starts here: 1, or the book's own number. How far
+  // through the sitting it is stays 1 of 25 in a book too - "36 of 60" read as
+  // if the chapter had sixty questions.
+  const firstNumber = book?.firstNumber ?? 1;
+
   // THE FIRST RENDER IS THE QUESTION, NOT "LOADING…".
   //
   // Every field below that describes the question on screen starts from this
@@ -2214,7 +2235,8 @@ export function QuestionScreen({
         returnHref={returnHref}
         onPracticeAgain={handleRestart}
         sessionNumber={session?.number}
-        continueHref={session?.continueHref ?? null}
+        continueHref={session?.continueHref ?? book?.next?.href ?? null}
+        continueNote={book?.next?.note}
         reusingAnswered={session?.reusingAnswered ?? false}
         remainingUnseen={session?.remainingUnseen ?? 0}
         poolIsUnseen={session?.poolIsUnseen ?? true}
@@ -2288,9 +2310,11 @@ export function QuestionScreen({
   // Writing") without claiming to be a module a practice session is not in.
   // ExamScreen can pass the literal exam wording through the same prop.
   const sectionSuffix = sectionName ? ` — ${sectionName}` : "";
-  const moduleLabel = session
-    ? `Practice, session ${session.number}${sectionSuffix}`
-    : `Practice${sectionSuffix}`;
+  const moduleLabel = book
+    ? book.label
+    : session
+      ? `Practice, session ${session.number}${sectionSuffix}`
+      : `Practice${sectionSuffix}`;
   // The calculator and the reference sheet belong to the Math modules, exactly
   // as they do in Bluebook. On a 375px Reading & Writing screen the passage
   // and the question need every pixel the strip is not already using.
@@ -2372,7 +2396,8 @@ export function QuestionScreen({
           accessible name for the focus move above, so a student who presses
           Next hears "Question 4 of 25" instead of silence. */}
       <h1 className="sr-only">
-        Question {index + 1} of {questionIds.length}
+        Question {firstNumber + index}
+        {book ? `, ${index + 1} of ${questionIds.length} in this set` : ` of ${questionIds.length}`}
       </h1>
       <ExamTopBar
         backHref={backHref ?? returnHref}
@@ -2472,7 +2497,7 @@ export function QuestionScreen({
               communityStats={communityStats}
               headerBar={
                 <QuestionHeaderBar
-                  questionNumber={index + 1}
+                  questionNumber={firstNumber + index}
                   marked={bookmarked}
                   onToggleMark={() => void toggleBookmark()}
                   eliminateVisible={eliminateVisible}
@@ -2620,7 +2645,7 @@ export function QuestionScreen({
                   ) : (
                     <>
                       <span className="min-w-0 flex-1">
-                        Question {saveFailure.number}: that answer did not save.
+                        Question {firstNumber + saveFailure.number - 1}: that answer did not save.
                       </span>
                       {/* A one-tap way to act on it. Without this the banner is
                           a nag: it stays on every question for the rest of the
@@ -2633,7 +2658,7 @@ export function QuestionScreen({
                         onClick={() => goTo(saveFailure.number - 1)}
                         className="min-h-11 shrink-0 rounded-[2px] border border-red px-3 text-xs text-red"
                       >
-                        Go to question {saveFailure.number}
+                        Go to question {firstNumber + saveFailure.number - 1}
                       </button>
                     </>
                   )}
@@ -2742,6 +2767,12 @@ export function QuestionScreen({
             <ExplanationPanel
               key={question.id}
               question={question}
+              solution={
+                book?.solutions[question.id] && {
+                  number: firstNumber + index,
+                  steps: book.solutions[question.id],
+                }
+              }
               selectedChoice={pendingChoice}
               expanded={explanationExpanded}
               onClose={() => setExplanationExpanded(false)}
@@ -2849,7 +2880,7 @@ export function QuestionScreen({
               // "Loading question N" status in it could go unspoken.
               <div className="mx-auto w-full max-w-2xl px-6 py-6">
                 <p role="status" className="sr-only">
-                  Loading question {index + 1}
+                  Loading question {firstNumber + index}
                 </p>
                 <div aria-hidden="true">
                   <div className="flex flex-col gap-2">
@@ -2890,6 +2921,7 @@ export function QuestionScreen({
       {navOpen && (
         <QuestionNavigator
           total={questionIds.length}
+          firstNumber={firstNumber}
           currentIndex={index}
           markedIndexes={markedIndexes}
           answeredIndexes={answeredIndexes}

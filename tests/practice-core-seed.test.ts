@@ -41,6 +41,8 @@ const stripComments = (src: string) =>
 
 const bankPage = stripComments(read("src/app/app/question-bank/[section]/practice/page.tsx"));
 const listPage = stripComments(read("src/app/app/practice/page.tsx"));
+const bookPage = stripComments(read("src/app/app/books/[book]/[chapter]/practice/page.tsx"));
+const openingLib = stripComments(read("src/lib/opening-question.ts"));
 const screenFile = stripComments(read("src/components/practice/QuestionScreen.tsx"));
 const component = screenFile.slice(screenFile.indexOf("export function QuestionScreen"));
 const moduleScope = screenFile.slice(0, screenFile.indexOf("export function QuestionScreen"));
@@ -106,12 +108,12 @@ const SEEDED = [
   "loadedAnnotations",
 ];
 
-// Both pages read the opening question through one local helper of the same
-// name. A page file may export nothing but the page, so it cannot be shared
-// from either one; these tests hold the two copies to the same rules.
+// Every practice page reads the opening question through the one helper in
+// src/lib/opening-question.ts.
 const PAGES = [
   ["question bank", bankPage],
   ["Saved/Mistakes", listPage],
+  ["books", bookPage],
 ] as const;
 
 describe("the practice pages read the opening question with the page", () => {
@@ -127,13 +129,13 @@ describe("the practice pages read the opening question with the page", () => {
     );
   });
 
-  test("each page reads it once, through its helper, and nowhere else", () => {
+  test("each page reads it once, through the shared helper, and nowhere else", () => {
+    const helper = fn(openingLib, "readOpeningQuestion");
+    assert.equal((helper.match(/getQuestionBundle\(questionId\)/g) ?? []).length, 1, "one opening read, no more");
     for (const [name, page] of PAGES) {
-      const reads = page.match(/getQuestionBundle\(/g) ?? [];
-      assert.equal(reads.length, 1, `${name}: one opening read, no more`);
-      assert.match(fn(page, "readOpeningQuestion"), /getQuestionBundle\(questionId\)/, `${name}: read outside the helper`);
-      // The definition and one call.
-      assert.equal((page.match(/readOpeningQuestion\(/g) ?? []).length, 2, `${name}: the helper is called more than once`);
+      assert.doesNotMatch(page, /getQuestionBundle\(/, `${name}: reads a question outside the helper`);
+      assert.match(page, /import \{ readOpeningQuestion \} from "@\/lib\/opening-question";/, `${name}: has its own copy`);
+      assert.equal((page.match(/readOpeningQuestion\(/g) ?? []).length, 1, `${name}: the helper is called more than once`);
     }
   });
 
@@ -144,16 +146,14 @@ describe("the practice pages read the opening question with the page", () => {
     // without the log, any other failure - a schema change, a permission
     // error - looked only like the client fetching the question itself, with
     // nothing in the Netlify function log to say the server read had failed.
-    for (const [name, page] of PAGES) {
-      const helper = fn(page, "readOpeningQuestion");
-      const caught = helper.slice(helper.indexOf("getQuestionBundle(questionId).catch("));
-      const handler = caught.slice(0, caught.indexOf("});") + 3);
-      assert.match(handler, /^getQuestionBundle\(questionId\)\.catch\(\(error: unknown\) => \{/, `${name}: a failed read is not caught`);
-      // The reason itself goes to the log, after the message naming the read.
-      assert.match(handler, /console\.error\(\s*`[^`]*`,\s*error\s*\)/, `${name}: a failed read leaves nothing in the log`);
-      assert.match(handler, /return null;/, `${name}: a failed read must fall back, not throw`);
-      assert.doesNotMatch(helper, /\bthrow\b/, `${name}: the helper can still take the page down`);
-    }
+    const helper = fn(openingLib, "readOpeningQuestion");
+    const caught = helper.slice(helper.indexOf("getQuestionBundle(questionId).catch("));
+    const handler = caught.slice(0, caught.indexOf("});") + 3);
+    assert.match(handler, /^getQuestionBundle\(questionId\)\.catch\(\(error: unknown\) => \{/, "a failed read is not caught");
+    // The reason itself goes to the log, after the message naming the read.
+    assert.match(handler, /console\.error\(\s*`[^`]*`,\s*error\s*\)/, "a failed read leaves nothing in the log");
+    assert.match(handler, /return null;/, "a failed read must fall back, not throw");
+    assert.doesNotMatch(helper, /\bthrow\b/, "the helper can still take the page down");
   });
 
   test("a read that hangs gives up quickly, so the screen's own load takes over", () => {
@@ -164,22 +164,20 @@ describe("the practice pages read the opening question with the page", () => {
     const client = screenFile.match(/const QUESTION_LOAD_TIMEOUT_MS = ([\d_]+);/);
     assert.ok(client, "QuestionScreen's own load timeout has moved");
     const clientMs = Number(client[1].replace(/_/g, ""));
-    for (const [name, page] of PAGES) {
-      const wait = page.match(/const OPENING_QUESTION_WAIT_MS = ([\d_]+);/);
-      assert.ok(wait, `${name}: no named wait for the opening question`);
-      const ms = Number(wait[1].replace(/_/g, ""));
-      assert.ok(ms >= 1000 && ms <= 5000, `${name}: ${ms}ms is not a short wait`);
-      assert.ok(ms < clientMs, `${name}: the page waits longer than the screen would`);
-      const helper = fn(page, "readOpeningQuestion");
-      assert.match(helper, /Promise\.race\(\[/, `${name}: the read is not raced against the wait`);
-      const timer = helper.slice(helper.indexOf("setTimeout("));
-      const fired = timer.slice(0, timer.indexOf("OPENING_QUESTION_WAIT_MS)"));
-      assert.match(fired, /resolve\(null\)/, `${name}: running out of time does not fall back to the screen`);
-      assert.match(fired, /console\.error\(/, `${name}: a hung read leaves nothing in the log`);
-      // Cleared once the race is decided, so a read that answered in time
-      // never also logs that it ran out of time.
-      assert.match(helper, /finally \{\s*if \(timer\) clearTimeout\(timer\);\s*\}/, `${name}: the timer outlives the read`);
-    }
+    const wait = openingLib.match(/const OPENING_QUESTION_WAIT_MS = ([\d_]+);/);
+    assert.ok(wait, "no named wait for the opening question");
+    const ms = Number(wait[1].replace(/_/g, ""));
+    assert.ok(ms >= 1000 && ms <= 5000, `${ms}ms is not a short wait`);
+    assert.ok(ms < clientMs, "the page waits longer than the screen would");
+    const helper = fn(openingLib, "readOpeningQuestion");
+    assert.match(helper, /Promise\.race\(\[/, "the read is not raced against the wait");
+    const timer = helper.slice(helper.indexOf("setTimeout("));
+    const fired = timer.slice(0, timer.indexOf("OPENING_QUESTION_WAIT_MS)"));
+    assert.match(fired, /resolve\(null\)/, "running out of time does not fall back to the screen");
+    assert.match(fired, /console\.error\(/, "a hung read leaves nothing in the log");
+    // Cleared once the race is decided, so a read that answered in time
+    // never also logs that it ran out of time.
+    assert.match(helper, /finally \{\s*if \(timer\) clearTimeout\(timer\);\s*\}/, "the timer outlives the read");
   });
 
   test("creating a run never pays for a question its redirect throws away", () => {
@@ -196,9 +194,10 @@ describe("the practice pages read the opening question with the page", () => {
     assert.ok(empty !== -1 && read > empty, "an empty list must not read a question");
   });
 
-  test("both pages hand it to the screen", () => {
-    assert.match(bankPage, /<QuestionScreen[\s\S]*initialBundle=\{initialBundle\}/);
-    assert.match(listPage, /<QuestionScreen[\s\S]*initialBundle=\{initialBundle\}/);
+  test("every page hands it to the screen", () => {
+    for (const [name, page] of PAGES) {
+      assert.match(page, /<QuestionScreen[\s\S]*initialBundle=\{initialBundle\}/, name);
+    }
     // The sitting's index stays re-based to the slice (tests/a11y.test.ts).
     assert.match(listPage, /initialIndex=\{0\}/);
   });
@@ -317,9 +316,10 @@ describe("the mock exam is never seeded this way", () => {
   }
   const sources = walk("src").filter((f) => /\.(ts|tsx)$/.test(f));
 
-  test("only the two practice pages render QuestionScreen", () => {
+  test("only the practice pages render QuestionScreen", () => {
     const renderers = sources.filter((f) => /<QuestionScreen\b/.test(stripComments(read(f)))).sort();
     assert.deepEqual(renderers, [
+      "src/app/app/books/[book]/[chapter]/practice/page.tsx",
       "src/app/app/practice/page.tsx",
       "src/app/app/question-bank/[section]/practice/page.tsx",
     ]);

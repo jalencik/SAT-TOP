@@ -345,7 +345,8 @@ describe("an answer survives tapping Next", () => {
       "gating the render on the current question hides every navigation-time failure"
     );
     assert.match(screen, /\{saveFailure && \(/);
-    assert.match(screen, /Question \{saveFailure\.number\}: that answer did not save\./);
+    // By the number the student sees: 1 to 25, or the one a book prints.
+    assert.match(screen, /Question \{firstNumber \+ saveFailure\.number - 1\}: that answer did not save\./);
   });
 
   test("and the student can act on it in one tap", () => {
@@ -354,7 +355,7 @@ describe("an answer survives tapping Next", () => {
     // again - so without a way back to that question, it is a nag the student
     // can only clear by hunting for it by hand.
     assert.match(screen, /onClick=\{\(\) => goTo\(saveFailure\.number - 1\)\}/);
-    assert.match(screen, /Go to question \{saveFailure\.number\}/);
+    assert.match(screen, /Go to question \{firstNumber \+ saveFailure\.number - 1\}/);
   });
 
   test("Past Papers flushes its grid-ins too", () => {

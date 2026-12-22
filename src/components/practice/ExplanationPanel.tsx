@@ -5,12 +5,15 @@ import { needsWholeRationale, parseRationale } from "@/lib/rationale-parse";
 import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
 import { DifficultyChip } from "@/components/practice/QuestionChips";
 import { useDialog } from "@/components/app/useDialog";
+import { BookSolution } from "@/components/books/BookSolution";
 import type { QuestionData } from "@/lib/practice-session";
 
 // The explanation surface, docked to the right of the question on desktop and
 // opening as a full sheet on a phone.
 //
-// EVERYTHING ON THE "EXPLANATION" TAB IS THE OFFICIAL RATIONALE. Not a summary
+// EVERYTHING ON THE "EXPLANATION" TAB IS THE OFFICIAL RATIONALE - except the
+// book's own Uzbek solution, which stands above it under its own heading when
+// the question was opened from one of SAT TOP's books. Not a summary
 // of it, not a rewrite of it - literal slices of the same rationale_html the
 // question has always carried, cut up by src/lib/rationale-parse.ts and given
 // headings. No network call, no API key, no rate limit can touch it, which is
@@ -63,12 +66,17 @@ function useIsDocked(): boolean {
 
 export function ExplanationPanel({
   question,
+  solution,
   selectedChoice,
   expanded,
   onClose,
   onReport,
 }: {
   question: QuestionData;
+  // The book's Uzbek steps and the number it prints on the question, when this
+  // was opened from a book by somebody the book is open for. Decided on the
+  // server, in the book pages.
+  solution?: { number: number; steps: string[] };
   selectedChoice: string | null;
   // false = docked on desktop and out of the way on a phone; true = the student
   // asked for it, so it takes over the screen on a phone too. Chosen with CSS
@@ -204,6 +212,15 @@ export function ExplanationPanel({
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
         {tab === "explanation" && (
           <div role="tabpanel" aria-labelledby="tab-explanation">
+            {/* First, because it is short and in the student's own language.
+                The official explanation follows in full, as it always does. */}
+            {solution && (
+              <BookSolution
+                number={solution.number}
+                answer={question.correctAnswer}
+                steps={solution.steps}
+              />
+            )}
             {/* Option A / B / C / D. Absent on student-response questions,
                 which have no choices to be right or wrong about. */}
             {parsed.parsed && question.choices && question.choices.length > 0 && (

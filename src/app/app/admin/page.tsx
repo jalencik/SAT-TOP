@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAccountsSummary } from "@/lib/admin";
 import { countUnreadThreadsForStaff } from "@/lib/support";
+import { countCourseStudents } from "@/lib/course-students";
 import { getCourses } from "@/lib/courses";
 import { getCommunityAdminSummary } from "@/lib/community";
 import { countUnresolvedClientErrors } from "@/lib/client-errors";
@@ -56,6 +57,7 @@ export default async function AdminOverviewPage() {
     community,
     clientErrors,
     lessonSignups,
+    courseStudents,
   ] = await Promise.all([
     getAccountsSummary(),
     countRows("bug_reports"),
@@ -69,6 +71,7 @@ export default async function AdminOverviewPage() {
     getCommunityAdminSummary(),
     countUnresolvedClientErrors(),
     countLessonSignups(),
+    countCourseStudents(),
   ]);
   const activeStudents = accounts.active;
   const publishedCourses = courses.filter((c) => c.status === "published").length;
@@ -189,6 +192,19 @@ export default async function AdminOverviewPage() {
         />
         <Card
           index={8}
+          href="/app/admin/students"
+          title="Course students"
+          value={courseStudents ?? "—"}
+          note={
+            courseStudents === null
+              ? "the books are not switched on yet"
+              : courseStudents === 0
+                ? "nobody can open the books yet"
+                : "can open the SAT TOP books"
+          }
+        />
+        <Card
+          index={9}
           href="/app/admin/errors"
           title="Errors"
           value={clientErrors}
@@ -199,15 +215,15 @@ export default async function AdminOverviewPage() {
               : `page${clientErrors === 1 ? "" : "s"} that failed for a student`
           }
         />
-        {/* NOT A LINK, and deliberately dimmer than the eight above it. The
+        {/* NOT A LINK, and deliberately dimmer than the ones above it. The
             page behind it says "Not built yet." in its own words - there is no
             admin-facing vocab bank data model at all yet - so a tile of the
-            same size, weight and colour as eight working ones was telling the
-            owner he had nine tools when he has eight. Kept visible rather than
+            same size, weight and colour as the working ones was telling the
+            owner he had one more tool than he has. Kept visible rather than
             deleted so the gap is a known gap, not a forgotten one. */}
         <div
           className="animate-rise block rounded-[2px] border border-divider bg-surface p-5 opacity-60"
-          style={{ animationDelay: "360ms" }}
+          style={{ animationDelay: "400ms" }}
         >
           <p className="text-sm text-text-3">Vocabulary</p>
           <p className="font-heading text-2xl text-text-3">—</p>

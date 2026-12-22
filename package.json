@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "verify-bank": "tsx scripts/verify-bank.ts",
+    "load-books": "tsx scripts/load-books.ts",
     "verify-past-papers": "tsx scripts/verify-past-papers.ts",
     "generate-mock": "tsx scripts/generate-mock.ts",
     "verify-mocks": "tsx scripts/verify-mocks.ts",

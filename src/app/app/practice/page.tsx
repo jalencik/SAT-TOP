@@ -1,10 +1,6 @@
 import { notFound } from "next/navigation";
-import {
-  getSavedQuestionIds,
-  getMistakeQuestionIds,
-  getQuestionBundle,
-  type QuestionBundle,
-} from "@/lib/practice-session";
+import { getSavedQuestionIds, getMistakeQuestionIds } from "@/lib/practice-session";
+import { readOpeningQuestion } from "@/lib/opening-question";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 
 // Question ids are 36-char UUIDs, so a student with 100 saved questions would
@@ -39,48 +35,6 @@ type SourceName = keyof typeof SOURCES;
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-// How long this page waits for the sitting's first question before it stops
-// waiting and lets the screen ask for it itself. The same wait, for the same
-// reasons, as src/app/app/question-bank/[section]/practice/page.tsx - see the
-// longer note there. A page file may export nothing but the page, so the two
-// cannot share one copy; tests/practice-core-seed.test.ts holds both to the
-// same rules.
-const OPENING_QUESTION_WAIT_MS = 4_000;
-
-// The first question, or null when there is none to show yet - a failed read,
-// a hung one, or a question locked by the student's live mock. Never throws,
-// so the screen falls back to asking for it itself, with its own cards for a
-// locked question and for one that did not load. A failed or hung read is
-// logged: the student sees nothing go wrong, so the Netlify function log is
-// the one place a broken server read shows up. A lock is not a fault, so it is
-// not. The question id only; nothing about the student.
-async function readOpeningQuestion(questionId: string): Promise<QuestionBundle | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const gaveUp = new Promise<null>((resolve) => {
-    timer = setTimeout(() => {
-      console.error(
-        `[practice] opening question ${questionId} took over ${OPENING_QUESTION_WAIT_MS}ms on the server; the page renders without it and the screen asks for it`
-      );
-      resolve(null);
-    }, OPENING_QUESTION_WAIT_MS);
-  });
-  const read = getQuestionBundle(questionId).catch((error: unknown) => {
-    console.error(
-      `[practice] opening question ${questionId} was not read on the server; the screen asks for it:`,
-      error
-    );
-    return null;
-  });
-  try {
-    const reply = await Promise.race([read, gaveUp]);
-    return reply && "locked" in reply ? null : reply;
-  } finally {
-    // Cleared once the race is decided, so a read that answered in time never
-    // also logs that it ran out of time.
-    if (timer) clearTimeout(timer);
-  }
 }
 
 export default async function SourcePracticePage({
@@ -159,7 +113,7 @@ export default async function SourcePracticePage({
   // After the ids rather than beside them, because the ids are what say which
   // question opens the sitting. That is still one server-side read instead of
   // a round trip from the phone. Null when it cannot be had in time - see
-  // readOpeningQuestion above - which leaves the screen to ask for it itself
+  // src/lib/opening-question.ts - which leaves the screen to ask for it itself
   // and show its own Try again / Skip card, never a dead page.
   const initialBundle = await readOpeningQuestion(sitting[0]);
 

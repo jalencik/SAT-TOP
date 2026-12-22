@@ -317,7 +317,7 @@ describe("the loading status is not held back by a busy region", () => {
     assert.ok(branchStart !== -1 && loading !== -1 && branchEnd > loading);
     const branch = component.slice(branchStart, branchEnd);
     assert.doesNotMatch(branch, /aria-busy/, "the loading status sits inside a busy region");
-    assert.match(branch, /role="status"[^>]*>\s*Loading question \{index \+ 1\}/, "the loading status is gone");
+    assert.match(branch, /role="status"[^>]*>\s*Loading question \{firstNumber \+ index\}/, "the loading status is gone");
   });
 });
 
@@ -451,18 +451,18 @@ type Logged = Record<"info" | "error" | "warn" | "log" | "debug", unknown[][]>;
 type OpeningRead = (questionId: string) => Promise<unknown>;
 
 describe("an opening question that could not be read leaves its reason in the log", () => {
-  // Both practice pages read the opening question on the server. When that
+  // Every practice page reads the opening question on the server. When that
   // fails nothing on screen shows it - the screen asks for the question again
   // itself - so the log is the only place it can be seen. A question locked by
   // the student's live mock is not a failure, and used to be the one case
   // these tests had to tell apart; it now comes back as an answer, and
   // tests/mock-lock-in-practice.test.ts covers it.
   const pages = [
-    ["question bank", stripComments(read("src/app/app/question-bank/[section]/practice/page.tsx"))],
-    ["Saved/Mistakes", stripComments(read("src/app/app/practice/page.tsx"))],
+    // One helper for all of them. "export" comes off so it can be run here.
+    ["shared helper", stripComments(read("src/lib/opening-question.ts")).replace("export async", "async")],
   ] as const;
 
-  // The page's own readOpeningQuestion, with everything it reads that sits
+  // The helper's own readOpeningQuestion, with everything it reads that sits
   // between it and its wait, run against a stand-in read and a recording
   // console.
   function openingRead(page: string, getQuestionBundle: OpeningRead, waitMs?: number) {

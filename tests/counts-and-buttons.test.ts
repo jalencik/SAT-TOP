@@ -251,7 +251,10 @@ describe("Admin home counts its tiles instead of loading what is behind them", (
   // Still what the screens behind the tiles call. Not this one.
   const loads = (list: string) => () => assert.fail(`the admin home calls ${list}() to print how many there are`);
 
-  async function open(db: Database, { role = "owner", unread = 0 } = {}): Promise<Piece[]> {
+  async function open(
+    db: Database,
+    { role = "owner", unread = 0, courseStudents = 0 as number | null } = {}
+  ): Promise<Piece[]> {
     const { default: Page } = page({
       ...db,
       "next/navigation": {
@@ -273,6 +276,10 @@ describe("Admin home counts its tiles instead of loading what is behind them", (
       },
       "@/lib/client-errors": { countUnresolvedClientErrors: async () => 0 },
       "@/lib/lesson-signups-action": { countLessonSignups: async () => 0 },
+      "@/lib/course-students": {
+        countCourseStudents: async () => courseStudents,
+        listCourseStudents: loads("listCourseStudents"),
+      },
     });
     return draw(jsx(Page, {}));
   }
@@ -285,6 +292,16 @@ describe("Admin home counts its tiles instead of loading what is behind them", (
     assert.deepEqual(tile(screen, "messages"), ["Messages", "2", "waiting for your reply, out of 7"]);
     assert.deepEqual(tile(screen, "bug-reports"), ["Bug reports", "3", "still to fix, out of 5 reported"]);
     assert.deepEqual(tile(screen, "mocks"), ["Mocks", "4", "3 of them published"]);
+  });
+
+  test("Course students says how many can open the books, and when nobody can yet", async () => {
+    const says = async (courseStudents: number | null) =>
+      tile(await open(database(tables), { courseStudents }), "students");
+    assert.deepEqual(await says(12), ["Course students", "12", "can open the SAT TOP books"]);
+    assert.deepEqual(await says(0), ["Course students", "0", "nobody can open the books yet"]);
+    // Before the books' tables exist there is no number to print, and a 0 would
+    // send staff off to add people to a list that is not there.
+    assert.deepEqual(await says(null), ["Course students", "—", "the books are not switched on yet"]);
   });
 
   test("an empty table is still a true zero", async () => {

@@ -219,13 +219,14 @@ describe("the panel says what it is for, in words he uses", () => {
       "past-papers",
       "mocks",
       "courses",
+      "students",
       "errors",
     ]);
   });
 
   test("the Vocabulary tile stops pretending to be one of the working ones", () => {
     // Its own page says "Not built yet." A tile that is the same size, weight
-    // and colour as eight working ones, and links somewhere, is a lie.
+    // and colour as the working ones, and links somewhere, is a lie.
     assert.doesNotMatch(HOME, /href="\/app\/admin\/vocabulary"/);
     assert.match(HOME, /Not built yet/);
   });

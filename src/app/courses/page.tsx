@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
+import { canOpenBooks, listBooks } from "@/lib/books";
 import { formatPrice, getCourses, type Course } from "@/lib/courses";
+import { syncCurrentProfile } from "@/lib/profile";
 import { SITE_URL } from "@/lib/site-url";
+import { BookCard } from "@/components/books/BookCard";
 import { CourseCover } from "@/components/app/CourseCover";
 import { CourseCatalog, type CourseTab } from "@/components/app/CourseCatalog";
 
@@ -98,21 +102,25 @@ export default async function CoursesPage({
 }: {
   searchParams: Promise<{ subject?: string }>;
 }) {
-  const { subject: rawSubject } = await searchParams;
+  // One read of each, for every tab. It always was one read - the page fetched
+  // the whole catalogue and filtered it in memory - so the round trip each tab
+  // used to cost was buying a second copy of two rows the browser already
+  // had. Measured 2026-09-10: 719-1287 ms per tap, for 548 bytes.
+  // publishedOnly: a draft course (see src/lib/courses.ts CourseStatus) is
+  // only visible from the admin panel, not this public listing. listBooks
+  // leaves draft books out for the same reason.
+  const [{ subject: rawSubject }, allCourses, books, booksOpen] = await Promise.all([
+    searchParams,
+    getCourses(undefined, { publishedOnly: true }),
+    listBooks(),
+    booksAreOpen(),
+  ]);
   // Read once, to SEED the tab strip - not to choose what is fetched. A
   // shared or bookmarked /courses?subject=english still opens on English;
   // from then on the tab is client state and costs nothing. See
   // CourseCatalog.tsx for why a search-param tab can never be prefetched.
   const initialTab: CourseTab =
     rawSubject === "math" || rawSubject === "english" ? rawSubject : "all";
-
-  // One read, for every tab. It always was one read - the page fetched the
-  // whole catalogue and filtered it in memory - so the round trip each tab
-  // used to cost was buying a second copy of two rows the browser already
-  // had. Measured 2026-09-10: 719-1287 ms per tap, for 548 bytes.
-  // publishedOnly: a draft course (see src/lib/courses.ts CourseStatus) is
-  // only visible from the admin panel, not this public listing.
-  const allCourses = await getCourses(undefined, { publishedOnly: true });
 
   return (
     // A <div>, not a <main>: signed in, this page renders inside
@@ -122,7 +130,9 @@ export default async function CoursesPage({
     <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
       <h1 className="font-heading text-2xl text-text">Courses</h1>
       <p className="mt-1 text-sm text-text-2">
-        Recorded lessons from real SAT TOP teachers. Watch right here on the site.
+        {books.length > 0
+          ? "Our own books for students on a SAT TOP course, and recorded lessons anyone can watch here."
+          : "Recorded lessons from real SAT TOP teachers. Watch right here on the site."}
       </p>
 
       {/* Every card is rendered HERE, on the server, once - the phone is sent
@@ -131,14 +141,33 @@ export default async function CoursesPage({
           is a re-render of a list already in memory and not a request. */}
       <CourseCatalog
         initialTab={initialTab}
-        items={allCourses.map((course) => ({
-          id: course.id,
-          subject: course.subject,
-          card: <CourseCard key={course.id} course={course} />,
-        }))}
+        items={[
+          ...books.map((book) => ({
+            id: `book-${book.id}`,
+            kind: "book" as const,
+            subject: book.subject,
+            card: <BookCard key={book.id} book={book} open={booksOpen} />,
+          })),
+          ...allCourses.map((course) => ({
+            id: course.id,
+            kind: "video" as const,
+            subject: course.subject,
+            card: <CourseCard key={course.id} course={course} />,
+          })),
+        ]}
       />
     </div>
   );
+}
+
+// Whether the books are open for whoever is looking. A visitor who has not
+// signed in gets the same closed cover as a student who is not on the course:
+// signing in is the next step for both.
+async function booksAreOpen(): Promise<boolean> {
+  const { userId } = await auth();
+  if (!userId) return false;
+  const profile = await syncCurrentProfile();
+  return canOpenBooks(profile.email, profile.role);
 }
 
 function CourseCard({ course }: { course: Course }) {

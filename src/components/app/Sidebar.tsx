@@ -123,6 +123,8 @@ function buildGroups(opts: {
 // page route that exists, and against the phone bar's rule.
 function isCurrent(href: string, pathname: string): boolean {
   if (href === "/app") return pathname === "/app";
+  // The books are opened from Courses, so inside one the Courses row is lit.
+  if (href === "/courses" && pathname.startsWith("/app/books/")) return true;
   const section = href.startsWith("/app/vocabulary/") ? "/app/vocabulary" : href;
   return pathname === section || pathname.startsWith(section + "/");
 }

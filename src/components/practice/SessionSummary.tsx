@@ -46,6 +46,7 @@ export function SessionSummary({
   onPracticeAgain,
   sessionNumber,
   continueHref = null,
+  continueNote,
   reusingAnswered = false,
   remainingUnseen = 0,
   poolIsUnseen = true,
@@ -59,6 +60,9 @@ export function SessionSummary({
   // no "next session" to continue into - those fall back to replaying the set.
   sessionNumber?: number;
   continueHref?: string | null;
+  // What the next set is, when the caller knows it by name ("Questions 26 to
+  // 50"). A book does; a filtered draw does not, and counts instead.
+  continueNote?: string;
   reusingAnswered?: boolean;
   // Size of the unseen pool when this session was drawn, so Continue can say
   // how much is genuinely left rather than just "next set".
@@ -222,15 +226,16 @@ export function SessionSummary({
             >
               <ContinueLabel />
               <span className="text-xs opacity-80">
-                {reusingAnswered
-                  ? "Going again over questions you have seen"
-                  : unseenLeft === 0
-                    ? poolIsUnseen
-                      ? "That was the last unseen question in this filter"
-                      : "That was the last question in this filter"
-                    : poolIsUnseen
-                      ? `${unseenLeft.toLocaleString("en-US")} you have not seen left`
-                      : `${unseenLeft.toLocaleString("en-US")} more match this filter`}
+                {continueNote ??
+                  (reusingAnswered
+                    ? "Going again over questions you have seen"
+                    : unseenLeft === 0
+                      ? poolIsUnseen
+                        ? "That was the last unseen question in this filter"
+                        : "That was the last question in this filter"
+                      : poolIsUnseen
+                        ? `${unseenLeft.toLocaleString("en-US")} you have not seen left`
+                        : `${unseenLeft.toLocaleString("en-US")} more match this filter`)}
               </span>
             </Link>
           ) : (

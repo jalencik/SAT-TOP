@@ -122,6 +122,8 @@ function isTabCurrent(href: string, pathname: string): boolean {
 // tests/mobile-bottom-bar.test.ts compares the two and runs this one.
 function isCurrent(href: string, pathname: string): boolean {
   if (href === "/app") return pathname === "/app";
+  // The books are opened from Courses, so inside one the Courses row is lit.
+  if (href === "/courses" && pathname.startsWith("/app/books/")) return true;
   const section = href.startsWith("/app/vocabulary/") ? "/app/vocabulary" : href;
   return pathname === section || pathname.startsWith(section + "/");
 }

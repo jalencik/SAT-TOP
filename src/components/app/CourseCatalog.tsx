@@ -62,8 +62,16 @@ const TABS: { tab: CourseTab; label: string }[] = [
   { tab: "english", label: "English" },
 ];
 
+// The two kinds of thing on this page, in the order a student meets them. A
+// book lies on its side - cover, then words - so it needs the wider cell.
+const SHELVES: { kind: CatalogItem["kind"]; heading: string; grid: string }[] = [
+  { kind: "book", heading: "Books", grid: "md:grid-cols-2" },
+  { kind: "video", heading: "Video lessons", grid: "sm:grid-cols-2 lg:grid-cols-3" },
+];
+
 export type CatalogItem = {
   id: string;
+  kind: "book" | "video";
   subject: "math" | "english";
   card: ReactNode;
 };
@@ -75,7 +83,15 @@ export function CourseCatalog({
   items: CatalogItem[];
   initialTab: CourseTab;
 }) {
-  const [tab, setTab] = useState<CourseTab>(initialTab);
+  // A subject with nothing in it gets no tab. "English 0" was a door onto an
+  // empty room, and it was the third thing on the page.
+  const tabs = TABS.filter(
+    ({ tab: value }) => value === "all" || items.some((item) => item.subject === value)
+  );
+  // An old link to an empty subject opens on everything there is.
+  const [tab, setTab] = useState<CourseTab>(
+    tabs.some(({ tab: value }) => value === initialTab) ? initialTab : "all"
+  );
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const shown = tab === "all" ? items : items.filter((item) => item.subject === tab);
@@ -100,7 +116,7 @@ export function CourseCatalog({
   // nothing to load and no reason to make a keyboard user press Enter for a
   // result a mouse user gets on contact.
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const last = TABS.length - 1;
+    const last = tabs.length - 1;
     let next: number | null = null;
     if (event.key === "ArrowRight") next = index === last ? 0 : index + 1;
     else if (event.key === "ArrowLeft") next = index === 0 ? last : index - 1;
@@ -108,7 +124,7 @@ export function CourseCatalog({
     else if (event.key === "End") next = last;
     if (next === null) return;
     event.preventDefault();
-    select(TABS[next].tab);
+    select(tabs[next].tab);
     tabRefs.current[next]?.focus();
   }
 
@@ -123,7 +139,7 @@ export function CourseCatalog({
         aria-label="Course subjects"
         className="mt-6 flex gap-2 overflow-x-auto border-b border-divider"
       >
-        {TABS.map(({ tab: value, label }, index) => {
+        {tabs.map(({ tab: value, label }, index) => {
           const isActive = value === tab;
           const count =
             value === "all" ? items.length : items.filter((item) => item.subject === value).length;
@@ -166,12 +182,24 @@ export function CourseCatalog({
           the tab itself already announced the count of. */}
       <div id="course-panel" role="tabpanel" aria-labelledby={`course-tab-${tab}`}>
         {shown.length > 0 ? (
-          // Each card IS the <li> - CourseCard renders one, and page.tsx gives
-          // it its key when it builds the element. Wrapping them in a second
-          // <li> here would nest one list item inside another.
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((item) => item.card)}
-          </ul>
+          SHELVES.map(({ kind, heading, grid }) => {
+            const shelf = shown.filter((item) => item.kind === kind);
+            if (shelf.length === 0) return null;
+            return (
+              <section key={kind} aria-labelledby={`courses-${kind}`} className="mt-6">
+                <h2 id={`courses-${kind}`} className="font-heading text-lg text-text">
+                  {heading}
+                </h2>
+                {/* Each card IS the <li> - BookCard and CourseCard render one,
+                    and page.tsx gives it its key when it builds the element.
+                    Wrapping them in a second <li> here would nest one list
+                    item inside another. */}
+                <ul className={`mt-3 grid gap-4 ${grid}`}>
+                  {shelf.map((item) => item.card)}
+                </ul>
+              </section>
+            );
+          })
         ) : (
           <div className="mt-6 rounded-[2px] border border-divider bg-surface p-8 text-center">
             <p className="text-sm text-text-2">

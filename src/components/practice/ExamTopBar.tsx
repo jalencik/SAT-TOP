@@ -152,7 +152,10 @@ export function ExamTopBar({
 
   return (
     <>
-      <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-divider px-2 sm:gap-2 sm:px-4">
+      <div
+        data-bar="top"
+        className="flex min-h-14 shrink-0 items-center gap-1 border-b border-divider px-2 sm:gap-2 sm:px-4"
+      >
         {/* The region that gives way when a phone is too narrow for equal
             halves (see the header). It holds Back (44px), a 6px gap and the
             20px mountain: 70px. At 320 with focus mode's battery showing it

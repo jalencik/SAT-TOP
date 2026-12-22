@@ -108,6 +108,11 @@ export default function PrivacyPolicyPage() {
                 it is never shown to other students.
               </li>
               <li>
+                If you study on a SAT TOP course, your email address on our
+                list of course students. Our staff add it so that the course
+                books open for you, and we keep the date you first opened one.
+              </li>
+              <li>
                 Bug reports and support messages you send us, including any
                 screenshot you choose to attach.
               </li>
