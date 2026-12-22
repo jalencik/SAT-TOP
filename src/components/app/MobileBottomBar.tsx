@@ -228,7 +228,7 @@ export function MobileBottomBar({
               // is, but it is not literally the page on screen.
               aria-current={here ? "page" : active ? "true" : undefined}
               // relative: PendingBar is positioned against the tab.
-              className={`relative flex min-h-14 flex-1 basis-auto flex-col items-center justify-center gap-0.5 px-0.5 text-xs ${
+              className={`relative flex min-h-14 min-w-11 flex-1 basis-auto flex-col items-center justify-center gap-0.5 px-0.5 text-xs ${
                 active ? "font-semibold text-text" : "text-text-3"
               }`}
             >
@@ -261,7 +261,7 @@ export function MobileBottomBar({
           onClick={() => setMoreOpen(true)}
           aria-expanded={moreOpen}
           aria-haspopup="dialog"
-          className="relative flex min-h-14 flex-1 basis-auto flex-col items-center justify-center gap-0.5 px-0.5 text-xs text-text-3"
+          className="relative flex min-h-14 min-w-11 flex-1 basis-auto flex-col items-center justify-center gap-0.5 px-0.5 text-xs text-text-3"
         >
           <ListIcon />
           {/* Messages lives inside this sheet, so an unread reply has to be
@@ -311,7 +311,7 @@ export function MobileBottomBar({
             className="animate-rise max-h-[80vh] w-full overflow-y-auto overscroll-contain rounded-t-[20px] bg-bar pb-6 outline-none"
           >
             <div className="flex items-center justify-between border-b border-divider px-5 py-4">
-              <p id="more-sheet-title" className="font-heading text-lg text-text">More</p>
+              <p id="more-sheet-title" className="font-heading text-lg font-semibold text-text">More</p>
               <button
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close"

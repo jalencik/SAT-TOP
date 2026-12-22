@@ -1794,10 +1794,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <p className="font-heading text-3xl text-red" aria-hidden="true">
+          <p className="font-heading text-3xl font-semibold text-red" aria-hidden="true">
             !!!
           </p>
-          <h1 className="font-heading text-2xl text-text">Module ended - focus mode</h1>
+          <h1 className="font-heading text-2xl font-semibold text-text">Module ended - focus mode</h1>
           <p className="mt-1 max-w-sm text-base text-text-2">
             We detected three separate interruptions - leaving the exam window, switching tabs, or
             exiting fullscreen - so {moduleName} was ended the moment the third one happened. It scores
@@ -1855,7 +1855,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             className="h-10 w-10 animate-spin rounded-full border-2 border-divider border-t-text"
           />
           <div className="flex flex-col gap-1.5" role="status" aria-live="polite">
-            <h1 className="font-heading text-xl text-text">Submitting your answers</h1>
+            <h1 className="font-heading text-xl font-semibold text-text">Submitting your answers</h1>
             <p className="max-w-xs text-base text-text-2">
               This can take a moment on a slow connection. Do not close this window.
             </p>
@@ -1948,7 +1948,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <h1 className="font-heading text-2xl text-text">This mock is being updated</h1>
+          <h1 className="font-heading text-2xl font-semibold text-text">This mock is being updated</h1>
           <p className="mt-1 max-w-sm text-base text-text-2">
             {state.mockTitle} was taken down for changes while you were between modules, so the
             next module can&apos;t start yet.
@@ -2515,7 +2515,7 @@ function LeaveExamDialog({
       <p className="sr-only" role="status">
         {leaving ? pendingLabel : ""}
       </p>
-      <p id="leave-exam-heading" className="font-heading text-xl text-text">
+      <p id="leave-exam-heading" className="font-heading text-xl font-semibold text-text">
         {later ? "Continue later?" : "Close the mock?"}
       </p>
       <p id="leave-exam-detail" className="max-w-sm text-base text-text-2">
@@ -2585,10 +2585,10 @@ function StrikeWarningOverlay({
       data-theme="dark"
       className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-bar px-6 text-center text-text"
     >
-      <p className="font-heading text-3xl text-red" aria-hidden="true">
+      <p className="font-heading text-3xl font-semibold text-red" aria-hidden="true">
         !!!
       </p>
-      <p id="strike-warning-heading" className="font-heading text-xl text-text">
+      <p id="strike-warning-heading" className="font-heading text-xl font-semibold text-text">
         Please stay focused until your time ends.
       </p>
       <p id="strike-warning-detail" className="max-w-sm text-base text-text-2">
@@ -2818,7 +2818,7 @@ function CheckYourWork({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto max-w-[45rem] px-5 py-7">
-        <p className="font-heading text-xl text-text">Check your work</p>
+        <p className="font-heading text-xl font-semibold text-text">Check your work</p>
         <p className="mt-1 text-base text-text-2">
           {answeredCount} of {questions.length} answered
           {unanswered > 0 && ` · ${unanswered} left blank`}

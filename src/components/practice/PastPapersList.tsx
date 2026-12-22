@@ -298,7 +298,7 @@ export function PastPapersList({
       {inSubject.length === 0 ? (
         <p className="mt-6 rounded-card bg-surface p-8 text-center text-text-2">{EMPTY_MESSAGE[subject]}</p>
       ) : (
-        <div className="mt-4">
+        <div className="@container mt-4">
           {/* THE FILTERS, WITHOUT THE FURNITURE.
               This was two bordered, filled boxes stacked one on the other, the
               first headed "Sort by:" - a label that was wrong, because these
@@ -394,10 +394,11 @@ export function PastPapersList({
           ) : (
             /* A box per sitting rather than a thin text row - "I meant that it
                should be inside professional square boxes". One column on a
-               375px phone, two from sm, three from lg, four from xl so a
-               desktop is filled rather than showing three cards in the middle
-               of a wide screen. */
-            <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+               phone, and up to four as the page gets wider. Counted on the
+               page and not on the window, because the menu beside it takes a
+               part of the window: four on a 1280px screen left a card so
+               narrow that "43 of 58 correct" broke in two. */
+            <ul className="mt-3 grid grid-cols-1 gap-3 @min-[34rem]:grid-cols-2 @min-[52rem]:grid-cols-3 @min-[68rem]:grid-cols-4">
               {visible.map((row) => {
                 // One 'rw' section is one PASSAGE, not a whole test - a sitting
                 // contributes four or five cards that would otherwise be

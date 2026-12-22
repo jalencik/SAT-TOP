@@ -121,7 +121,7 @@ export function QuestionNavigator({
         className="flex max-h-[80%] w-full max-w-lg flex-col rounded-t-card border border-divider bg-surface sm:rounded-card"
       >
         <div className="flex shrink-0 items-center justify-between pt-3 pr-2 pl-4">
-          <h2 id="question-navigator-title" className="font-heading text-lg text-text">
+          <h2 id="question-navigator-title" className="font-heading text-lg font-semibold text-text">
             Go to question
           </h2>
           <button

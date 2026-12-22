@@ -16,6 +16,7 @@ import {
   type ReadReceipt,
 } from "@/lib/community";
 import { COMMUNITY_BLOCKED_MESSAGE, COMMUNITY_MAX_MESSAGE_LENGTH } from "@/lib/community-constants";
+import { ArrowRightIcon } from "@/components/app/icons";
 import { ReportMessageButton } from "@/components/community/ReportMessageButton";
 
 // When each reader saw a message, on the "Read by N" list. The shared Tashkent
@@ -703,7 +704,7 @@ export function CommunityChat({
                   <Fragment key={m.id}>
                     {startsDay && (
                       <li className="flex justify-center py-2">
-                        <span className="rounded-chip border border-divider bg-surface px-2 py-0.5 text-note text-text-3">
+                        <span className="rounded-chip bg-surface px-2 py-0.5 text-note text-text-2">
                           {formatDay(m.createdAt)}
                         </span>
                       </li>
@@ -741,10 +742,10 @@ export function CommunityChat({
                           // so nothing moves when the real row replaces it.
                           className={`rounded-card border px-3 py-1.5 ${
                             m.deleted
-                              ? "border-divider bg-surface opacity-60"
+                              ? "border-transparent bg-surface opacity-60"
                               : m.isMine
-                                ? `border-blue/40 bg-blue/10${isOutgoing ? " border-dashed" : ""}`
-                                : "border-divider bg-surface"
+                                ? `bg-lift ${isOutgoing ? "border-dashed border-input-border" : "border-transparent"}`
+                                : "border-transparent bg-surface"
                           }`}
                         >
                           {/* The author line is drawn once per block, not once
@@ -768,7 +769,7 @@ export function CommunityChat({
                               push the bubble past a 375px column and give the
                               whole room a horizontal scroll. */}
                           <p
-                            className={`text-sm break-words whitespace-pre-wrap text-text ${
+                            className={`break-words whitespace-pre-wrap text-text ${
                               startsGroup ? "mt-0.5" : ""
                             }`}
                           >
@@ -778,7 +779,7 @@ export function CommunityChat({
                                 its own only when the text happens to fill the
                                 last one. The DAY is carried once by the
                                 separator above instead of on every row. */}
-                            <span className="ml-2 align-baseline text-note text-text-3">
+                            <span className="ml-2 align-baseline text-note whitespace-nowrap text-text-3">
                               {isOutgoing ? "Sending…" : formatClock(m.createdAt)}
                             </span>
                           </p>
@@ -789,7 +790,7 @@ export function CommunityChat({
                                 type="button"
                                 onClick={() => handleDelete(m.id)}
                                 disabled={deleteActionId === m.id}
-                                className="flex min-h-11 items-center text-xs text-red hover:underline disabled:opacity-50"
+                                className="flex min-h-11 min-w-11 items-center text-sm text-red hover:underline disabled:opacity-50"
                               >
                                 {deleteActionId === m.id ? "Deleting…" : "Delete"}
                               </button>
@@ -798,7 +799,7 @@ export function CommunityChat({
                                   type="button"
                                   onClick={() => handleBlock(m.authorId, m.authorName)}
                                   disabled={blockActionId === m.authorId}
-                                  className="flex min-h-11 items-center text-xs text-text-2 hover:text-text disabled:opacity-50"
+                                  className="flex min-h-11 items-center text-sm text-text-2 hover:text-text disabled:opacity-50"
                                 >
                                   Block {m.authorName}
                                 </button>
@@ -851,11 +852,9 @@ export function CommunityChat({
             type="button"
             onClick={() => scrollToNewest("smooth")}
             aria-label="Jump to the newest message"
-            className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-control border border-divider bg-surface text-text-2 hover:text-text sm:right-4"
+            className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-control border border-input-border bg-surface text-text hover:bg-lift sm:right-4"
           >
-            <span aria-hidden="true" className="text-lg leading-none">
-              ↓
-            </span>
+            <ArrowRightIcon className="h-5 w-5 rotate-90" />
             {arrivedFromOthers > 0 && (
               <span aria-hidden="true" className="absolute top-1 right-1 h-2 w-2 rounded-full bg-blue" />
             )}
@@ -1064,7 +1063,7 @@ function Composer({
     // column fills <main> exactly.
     <div className="shrink-0 border-t border-divider px-3 py-2 sm:px-4">
       {isBlocked ? (
-        <p className="rounded-card border border-divider bg-surface p-3 text-sm text-text-2">
+        <p className="rounded-control bg-surface px-4 py-3 text-sm text-text-2">
           {status.reason ? `${COMMUNITY_BLOCKED_MESSAGE} Reason given: “${status.reason}”` : COMMUNITY_BLOCKED_MESSAGE}
         </p>
       ) : (

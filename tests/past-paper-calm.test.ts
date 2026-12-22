@@ -262,10 +262,20 @@ describe("the catalogue is calmer and fills a desktop", () => {
   const list = stripComments(read(LIST));
   const filters = stripComments(read("src/components/app/FilterControls.tsx"));
 
-  test("the page is wide enough for a four-column grid", () => {
+  test("the page is wide enough for a four-column grid, and no card is too narrow for its words", () => {
     assert.match(page, /max-w-6xl/);
     assert.doesNotMatch(page, /max-w-3xl/);
-    assert.match(list, /xl:grid-cols-4/);
+    const grid = list.match(/<ul className="([^"]*\bgrid-cols-1\b[^"]*)"/)?.[1] ?? "";
+    const steps = [...grid.matchAll(/@min-\[(\d+)rem\]:grid-cols-(\d)/g)].map(([, from, columns]) => [Number(from) * 16, Number(columns)]);
+    assert.deepEqual(steps.map(([, columns]) => columns), [2, 3, 4]);
+    // max-w-6xl less its sides is what the list can have at most.
+    assert.ok(steps[2][0] <= 1152 - 40, "the fourth column never comes");
+    for (const [from, columns] of steps) {
+      const card = (from - 12 * (columns - 1)) / columns;
+      assert.ok(card >= 250, `${columns} columns at ${from}px leave a card ${Math.floor(card)}px`);
+    }
+    // The steps count from the nearest @container. Without one there is only one column.
+    assert.match(list, /<div className="@container mt-4">/);
   });
 
   test("the disclosure is plain words, not a filled box louder than the papers", () => {

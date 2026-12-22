@@ -51,6 +51,29 @@ describe("root layout", () => {
   });
 });
 
+describe("the title in the browser tab", () => {
+  test("no page writes the site's name after its own title, because the layout does", () => {
+    const files = readdirSync(path.join(ROOT, "src/app"), { recursive: true })
+      .map(String)
+      .filter((file) => /(?:page|not-found)\.tsx$/.test(file));
+    assert.ok(files.length > 40, `only ${files.length} pages were found`);
+    const twice = files.filter((file) => {
+      // The card of a shared link has a title of its own, and the layout adds
+      // nothing to that one. So the name belongs there, and only there.
+      const own = stripComments(read(path.join("src/app", file))).replace(/(?:openGraph|twitter):\s*\{[\s\S]*?\n\s*\},?\n/g, "");
+      return /title:\s*["'`][^"'`\n]*· SAT TOP["'`]/.test(own);
+    });
+    assert.deepEqual(twice, [], "the tab says SAT TOP twice");
+  });
+
+  test("an address inside the app that does not exist keeps the menu", () => {
+    // Without this page Next answers with the public 404, which has no menu.
+    const page = stripComments(read("src/app/app/[...missing]/page.tsx"));
+    assert.match(page, /export default function \w+\(\) \{\n {2}notFound\(\);\n\}/);
+    assert.match(page, /import \{ notFound \} from "next\/navigation"/);
+  });
+});
+
 describe("every page-level openGraph block carries images", () => {
   const pages = [
     "src/app/courses/page.tsx",

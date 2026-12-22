@@ -104,7 +104,7 @@ export default async function VocabularyMyWordsPage({
             {DIFFICULTY_OPTIONS.map((opt) => (
               <label
                 key={opt.value}
-                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-divider px-3 text-sm text-text-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${opt.className}`}
+                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-input-border px-3 text-sm text-text hover:bg-lift has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${opt.className}`}
               >
                 <input
                   type="checkbox"

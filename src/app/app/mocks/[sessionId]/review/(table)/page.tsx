@@ -40,7 +40,7 @@ import { ReviewQuestionTables, type ReviewTableModule } from "@/components/mock/
 // travels only when its own page is opened. tests/mock-review.test.ts and
 // tests/mock-review-taps.test.ts pin it.
 
-export const metadata = { title: "Score details · SAT TOP" };
+export const metadata = { title: "Score details" };
 
 const SECTION_LABEL = { rw: "Reading & Writing", math: "Math" } as const;
 const SECTION_BAR = { rw: "bg-rw", math: "bg-math" } as const;

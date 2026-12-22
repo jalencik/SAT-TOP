@@ -45,7 +45,7 @@ export function ResolveErrorButton({ id }: { id: string }) {
             }
           });
         }}
-        className="flex min-h-11 items-center rounded-control border border-divider px-4 text-sm text-text-2 hover:text-text disabled:opacity-50"
+        className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift disabled:opacity-50"
       >
         {pending ? "Saving…" : "Mark resolved"}
       </button>

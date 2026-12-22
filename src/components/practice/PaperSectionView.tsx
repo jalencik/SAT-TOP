@@ -1559,7 +1559,7 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                 as "an elite of Sat teachers from the whole world". Heading it
                 honestly is what makes the SAT TOP block below readable as a
                 different voice rather than more of the same one. */}
-            <p className="font-heading text-base text-text">{SOURCE_PAPER_HEADING}</p>
+            <p className="font-heading text-base font-semibold text-text">{SOURCE_PAPER_HEADING}</p>
 
             {parsed.parsed ? (
               <>
@@ -1801,7 +1801,7 @@ function SatTopExplanationBlock({ explanation }: { explanation: SatTopExplanatio
           heading inside the guard. No heading, no box, no gap, no shift. */}
       {explanation.lessonHtml ? (
         <div className="mt-5 border-t border-divider pt-4">
-          <p className="font-heading text-base text-text">{SAT_TOP_LESSON_HEADING}</p>
+          <p className="font-heading text-base font-semibold text-text">{SAT_TOP_LESSON_HEADING}</p>
           <div
             className="prose-question mt-2 text-base leading-relaxed text-text"
             dangerouslySetInnerHTML={{ __html: explanation.lessonHtml }}

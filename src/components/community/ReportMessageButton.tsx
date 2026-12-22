@@ -131,7 +131,7 @@ export function ReportMessageButton({
             ref={panelRef}
             onClick={(e) => e.stopPropagation()}
             {...dialogProps}
-            className="animate-rise max-h-[85vh] w-full overflow-y-auto overscroll-contain rounded-t-card border-t border-divider bg-surface p-4 outline-none sm:max-w-sm sm:rounded-t-card sm:border"
+            className="animate-rise max-h-[85vh] w-full overflow-y-auto overscroll-contain rounded-t-card bg-surface p-5 outline-none sm:max-w-sm sm:rounded-card"
           >
             {done ? (
               <>
@@ -141,24 +141,24 @@ export function ReportMessageButton({
                     first report - all of that is somebody else's business, and
                     a room of 300 teenagers should not be able to use the report
                     button as a way of finding things out about each other. */}
-                <h2 id={`report-title-${messageId}`} className="font-heading text-base text-text">
+                <h2 id={`report-title-${messageId}`} className="font-heading text-lg font-semibold text-text">
                   Thanks for telling us
                 </h2>
-                <p className="mt-2 text-sm text-text-2">
+                <p className="mt-2 text-text-2">
                   A staff member will look at this message. You don&apos;t need to do anything else.
                 </p>
                 <button
                   type="button"
                   onClick={close}
                   data-dialog-autofocus
-                  className="mt-4 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent"
+                  className="mt-4 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
                 >
                   Done
                 </button>
               </>
             ) : (
               <>
-                <h2 id={`report-title-${messageId}`} className="font-heading text-base text-text">
+                <h2 id={`report-title-${messageId}`} className="font-heading text-lg font-semibold text-text">
                   Report this message
                 </h2>
                 {/* Which message, in the student's own view of it, so a stray
@@ -166,11 +166,11 @@ export function ReportMessageButton({
                     line-clamp rather than a slice: the text is student-typed
                     and can be one long unbroken token. */}
                 {body && (
-                  <p className="mt-2 line-clamp-3 rounded-card border border-divider bg-canvas p-2 text-xs break-words text-text-3">
+                  <p className="mt-2 line-clamp-3 rounded-control bg-canvas px-3 py-2 text-sm break-words text-text-2">
                     {authorName}: {body}
                   </p>
                 )}
-                <p className="mt-3 text-sm text-text-2">What is wrong with it?</p>
+                <p className="mt-4 text-text">What is wrong with it?</p>
 
                 {/* aria-pressed rather than a radio group: a toggle button is
                     announced correctly by every screen reader without this
@@ -189,10 +189,10 @@ export function ReportMessageButton({
                             setCategory(c.key);
                             setErrorMsg(null);
                           }}
-                          className={`flex min-h-11 w-full items-center rounded-control border px-3 text-left text-sm transition-colors ${
+                          className={`flex min-h-11 w-full items-center rounded-control border px-3 text-left ${
                             chosen
                               ? "border-blue bg-blue/10 text-text"
-                              : "border-divider bg-canvas text-text-2 hover:border-input-border hover:text-text"
+                              : "border-input-border text-text hover:bg-lift"
                           }`}
                         >
                           {c.label}
@@ -217,7 +217,7 @@ export function ReportMessageButton({
                     type="button"
                     onClick={close}
                     data-dialog-autofocus
-                    className="flex min-h-11 flex-1 items-center justify-center rounded-control border border-divider px-4 text-sm text-text-2 hover:border-input-border hover:text-text"
+                    className="flex min-h-11 flex-1 items-center justify-center rounded-control border border-input-border px-4 text-text hover:bg-lift"
                   >
                     Cancel
                   </button>
@@ -225,7 +225,7 @@ export function ReportMessageButton({
                     type="button"
                     onClick={() => void send()}
                     disabled={!category || sending}
-                    className="flex min-h-11 flex-1 items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+                    className="flex min-h-11 flex-1 items-center justify-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
                   >
                     {sending ? "Sending…" : "Send report"}
                   </button>

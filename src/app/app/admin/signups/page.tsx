@@ -102,7 +102,7 @@ export default async function AdminLessonSignupsPage({
                 : null;
               return (
                 <div key={s.id} className="rounded-card bg-surface p-4">
-                  <p className="font-heading text-lg break-words text-text">{s.fullName}</p>
+                  <p className="font-heading text-lg font-semibold break-words text-text">{s.fullName}</p>
                   <p className="mt-1 text-sm text-text-2">
                     {ENGLISH_LEVEL_LABELS[s.englishLevel]} English
                   </p>

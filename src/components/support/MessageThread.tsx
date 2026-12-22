@@ -88,11 +88,9 @@ export function MessageThread({
           return (
             <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[85%] rounded-card border px-4 py-3 ${
-                  mine ? "border-blue/40 bg-blue/10" : "border-divider bg-surface"
-                }`}
+                className={`max-w-[85%] rounded-card px-4 py-3 ${mine ? "bg-lift" : "bg-surface"}`}
               >
-                <p className="text-xs text-text-3">
+                <p className="text-sm text-text-2">
                   {label} · {formatWhen(m.createdAt)}
                   {showSeen && " · Seen"}
                 </p>
@@ -101,7 +99,7 @@ export function MessageThread({
                     unbroken token - a pasted link, a run of "!!!!" - push
                     the bubble past the 85% cap and the whole thread wider
                     than a 375px screen. */}
-                <p className="mt-1 text-sm whitespace-pre-wrap break-words text-text">{m.body}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-text">{m.body}</p>
               </div>
             </li>
           );
@@ -131,7 +129,7 @@ export function MessageThread({
         <button
           type="submit"
           disabled={sending || !body.trim()}
-          className="flex min-h-11 items-center justify-center self-end rounded-control bg-blue-button px-6 text-sm font-medium text-on-accent disabled:opacity-60"
+          className="flex min-h-11 items-center justify-center self-end rounded-control bg-blue-button px-6 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
         >
           {sending ? "Sending…" : "Send"}
         </button>

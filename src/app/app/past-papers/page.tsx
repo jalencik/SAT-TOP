@@ -40,7 +40,7 @@ export default async function PastPapersPage({
     // max-w-6xl, not max-w-3xl. The catalogue is a grid of cards, and at 3xl a
     // desktop showed two narrow columns of them in the middle of a wide, empty
     // screen - the owner's "it's not covering up the whole thing". At 6xl the
-    // grid runs to four columns (PastPapersList adds xl:grid-cols-4) and a
+    // grid runs to four columns (see PastPapersList) and a
     // phone is unchanged, because a phone was never wider than 3xl anyway.
     <div className="mx-auto w-full max-w-6xl flex-1 px-5 py-6 sm:py-8">
       <h1 className="font-heading text-2xl font-semibold text-text">Past Papers</h1>

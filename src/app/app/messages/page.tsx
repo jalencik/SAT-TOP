@@ -42,10 +42,10 @@ export default async function MessagesPage() {
                 </div>
                 <span
                   className={`shrink-0 rounded-chip border px-2 py-0.5 text-xs ${
-                    t.status === "open" ? "border-green/50 text-green" : "border-divider text-text-3"
+                    t.status === "open" ? "border-green/50 text-green" : "border-input-border text-text-2"
                   }`}
                 >
-                  {t.status}
+                  {t.status === "open" ? "Open" : "Closed"}
                 </span>
               </Link>
             </li>

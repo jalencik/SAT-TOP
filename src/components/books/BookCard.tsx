@@ -9,7 +9,7 @@ import type { Book } from "@/lib/books";
 export function BookCard({ book, open, done }: { book: Book; open: boolean; done: number }) {
   const href = `/app/materials/${book.id}`;
   return (
-    <li className="animate-rise flex flex-col rounded-card border border-divider bg-surface p-4 transition-colors hover:border-input-border">
+    <li className="animate-rise flex flex-col rounded-card bg-surface p-4 sm:p-5">
       <div className="flex gap-4">
         <BookCover id={book.id} title={book.title} sizes="112px" className="w-28 shrink-0 self-start" />
         <div className="min-w-0">
@@ -18,12 +18,12 @@ export function BookCard({ book, open, done }: { book: Book; open: boolean; done
           <Link
             href={href}
             prefetch={open}
-            className="flex min-h-11 items-center text-base font-medium text-text"
+            className="flex min-h-11 items-center text-lg font-semibold text-text"
           >
             <span className="text-balance">{book.title}</span>
           </Link>
           {book.summary && <p className="mt-1 text-sm text-text-2">{book.summary}</p>}
-          <p className="mt-2 text-sm text-text-3 tabular-nums">
+          <p className="mt-2 text-sm text-balance text-text-2 tabular-nums">
             {book.questions.toLocaleString("en-US")} questions, {book.chapters} chapters
           </p>
         </div>
@@ -45,10 +45,10 @@ export function BookCard({ book, open, done }: { book: Book; open: boolean; done
           href={href}
           prefetch={open}
           aria-label={open ? `Open ${book.title}` : `See what is inside ${book.title}`}
-          className={`flex min-h-11 shrink-0 items-center rounded-control px-4 text-sm font-medium ${
+          className={`flex min-h-11 shrink-0 items-center rounded-control px-5 font-medium ${
             open
-              ? "bg-blue-button text-on-accent transition-[filter] hover:brightness-110"
-              : "border border-input-border text-text transition-colors hover:border-blue"
+              ? "bg-blue-button text-on-accent hover:brightness-110"
+              : "border border-input-border text-text hover:bg-lift"
           }`}
         >
           {open ? "Open" : "See inside"}

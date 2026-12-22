@@ -71,7 +71,7 @@ export function OfficialExplanation({
           Numbered, because the order is the whole point of steps. */}
       {parsed.steps.length > 0 && (
         <section>
-          <h3 className="font-heading text-base text-text">How to solve it</h3>
+          <h3 className="font-heading text-base font-semibold text-text">How to solve it</h3>
           <ol className="mt-4 flex flex-col gap-5">
             {parsed.steps.map((step) => (
               <li key={step.number} className="flex gap-3">
@@ -97,7 +97,7 @@ export function OfficialExplanation({
       {/* A method of one sentence is a paragraph, not a list of steps. */}
       {shortWorkingHtml && (
         <section>
-          <h3 className="font-heading text-base text-text">Why {question.correctAnswer} is right</h3>
+          <h3 className="font-heading text-base font-semibold text-text">Why {question.correctAnswer} is right</h3>
           <div
             className={`prose-question mt-2 text-base leading-relaxed text-text-2 ${capital(shortWorkingHtml)}`}
             dangerouslySetInnerHTML={{ __html: shortWorkingHtml }}
@@ -125,7 +125,7 @@ export function OfficialExplanation({
               </p>
             </div>
           )}
-          <h3 className="font-heading text-base text-text">Official explanation</h3>
+          <h3 className="font-heading text-base font-semibold text-text">Official explanation</h3>
           <div
             className="prose-question mt-2 text-base leading-relaxed text-text-2"
             dangerouslySetInnerHTML={{ __html: question.rationaleHtml }}
@@ -136,7 +136,7 @@ export function OfficialExplanation({
       {/* AFTER IT, THE FOUR CHOICES. It opens on the student's own. */}
       {parsed.parsed && active && question.choices && question.choices.length > 0 && (
         <section className="border-t border-divider pt-6">
-          <h3 className="font-heading text-base text-text">The choices</h3>
+          <h3 className="font-heading text-base font-semibold text-text">The choices</h3>
           <div
             // A GROUP OF TOGGLES, NOT TABS. These declared role="tablist"
             // with no panel to control and no arrow keys, so a screen

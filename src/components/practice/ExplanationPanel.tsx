@@ -135,7 +135,7 @@ export function ExplanationPanel({
       } min-h-0 shrink-0 flex-col border-divider bg-surface`}
     >
       <div className="flex min-h-14 shrink-0 items-center gap-1 pt-1 pr-2 pl-5">
-        <h2 id="explanation-panel-title" className="mr-auto font-heading text-lg text-text">
+        <h2 id="explanation-panel-title" className="mr-auto font-heading text-lg font-semibold text-text">
           Explanation
         </h2>
         <button

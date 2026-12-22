@@ -2093,7 +2093,7 @@ export function PastPaperRunner({
                       aria-label="Section result"
                       className="animate-pop scroll-mt-4 rounded-card bg-surface p-5"
                     >
-                      <p className="font-heading text-2xl text-text">
+                      <p className="font-heading text-2xl font-semibold text-text">
                         {rawScore}{" "}
                         <span className="font-sans text-base text-text-2">of {questions.length} correct</span>
                       </p>

@@ -197,7 +197,7 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className={CARD_TITLE}>Past Papers, by subject</h2>
         <span className="text-text-2">
-          <span className="font-heading text-lg text-text">{percent}%</span> correct
+          <span className="font-heading text-lg font-semibold text-text">{percent}%</span> correct
         </span>
       </div>
       <div className="mt-4 flex flex-col gap-4">

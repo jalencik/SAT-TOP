@@ -32,7 +32,7 @@ import { ArrowLeftIcon, ArrowRightIcon } from "@/components/app/icons";
 // database waits instead of the nine getMockReview costs - because this page
 // runs once per tap. See the note on it in src/lib/mock-review.ts.
 
-export const metadata = { title: "Review question · SAT TOP" };
+export const metadata = { title: "Review question" };
 
 const SECTION_LABEL = { rw: "Reading & Writing", math: "Math" } as const;
 
@@ -155,7 +155,7 @@ export default async function MockReviewQuestionPage({
                 className="mt-8 flex flex-col gap-7 border-t border-divider pt-6"
                 aria-labelledby="explanation-heading"
               >
-                <h2 id="explanation-heading" className="-mb-2 font-heading text-lg text-text">
+                <h2 id="explanation-heading" className="-mb-2 font-heading text-lg font-semibold text-text">
                   Explanation
                 </h2>
                 {/* Keyed, because which choice is open inside it has to start

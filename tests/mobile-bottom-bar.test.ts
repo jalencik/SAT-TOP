@@ -233,13 +233,14 @@ describe("no destination appears twice", () => {
 
 describe("every target is still big enough for a thumb", () => {
   // CLAUDE.md non-negotiable #6: 44x44 CSS px minimum.
-  test("each of the five tabs is 56px tall", () => {
+  test("each of the five tabs is 56px tall and never under 44px wide", () => {
     // min-h-14 = 3.5rem = 56px, on the four links and on the More button.
     const tall = [...src.matchAll(/min-h-14/g)];
     assert.equal(tall.length, 2, "the tab height class is set in two places: the link, and More");
-    // Width is the other half: flex-1 across five tabs is 75px at 375px and
-    // 64px at 320px, the narrowest phone this product supports. Both clear 44.
-    assert.match(src, /flex min-h-14 flex-1/);
+    // Width is the other half. A tab is as wide as its word plus its share of
+    // what is left, and at 320px, the narrowest phone this product supports,
+    // that left "More" with 42px. So the width is said out loud, on both.
+    assert.equal([...src.matchAll(/flex min-h-14 min-w-11 flex-1/g)].length, 2, "a short word makes a tab too narrow");
   });
 
   test("the sheet's rows and its close button clear 44 too", () => {

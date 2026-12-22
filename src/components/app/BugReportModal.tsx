@@ -162,7 +162,7 @@ export function BugReportModal({
         className="w-full max-w-md rounded-card bg-surface p-6"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="bug-report-title" className="font-heading text-lg text-text">
+          <h2 id="bug-report-title" className="font-heading text-lg font-semibold text-text">
             Report a problem
           </h2>
           <button

@@ -19,7 +19,7 @@ const CONTENT: Record<
   { heading: string; href: string; cta: string; bullets: string[]; icon: ComponentType<SVGProps<SVGSVGElement>> }
 > = {
   instagram: {
-    heading: "Join Our Instagram",
+    heading: "Join our Instagram",
     // The founder's account on purpose - see SocialModal.tsx's note.
     href: "https://www.instagram.com/ulugbek_nishonovv/",
     cta: "Follow on Instagram",
@@ -31,7 +31,7 @@ const CONTENT: Record<
     icon: InstagramIcon,
   },
   telegram: {
-    heading: "Join Our Telegram",
+    heading: "Join our Telegram",
     href: "https://t.me/SAT_Top",
     cta: "Join on Telegram",
     bullets: [
@@ -69,10 +69,10 @@ export function SocialNudgeModal({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-divider text-text">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-lift text-text">
               <Icon className="h-5 w-5" />
             </span>
-            <h2 id="social-nudge-title" className="font-heading text-lg text-text">
+            <h2 id="social-nudge-title" className="font-heading text-lg font-semibold text-text">
               {content.heading}
             </h2>
           </div>

@@ -61,7 +61,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
         className="animate-slide-in-right flex h-full w-full max-w-md flex-col border-l border-divider bg-surface"
       >
         <div className="flex items-center justify-between border-b border-divider px-5 py-4">
-          <h2 id="contact-support-title" className="font-heading text-lg text-text">
+          <h2 id="contact-support-title" className="font-heading text-lg font-semibold text-text">
             Contact support
           </h2>
           <button

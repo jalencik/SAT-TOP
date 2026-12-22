@@ -36,7 +36,7 @@ export function SocialModal({ open, onClose }: { open: boolean; onClose: () => v
         className="animate-scale-in w-full max-w-sm rounded-card bg-surface p-6"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="social-modal-title" className="font-heading text-lg text-text">
+          <h2 id="social-modal-title" className="font-heading text-lg font-semibold text-text">
             Follow SAT TOP
           </h2>
           <button
