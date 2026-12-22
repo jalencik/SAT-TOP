@@ -34,7 +34,8 @@ import ts from "typescript";
 //   * a grid-in whose save failed after Check, Next and Previous gives back
 //     the stored answer the cached copy had claimed, so leaving re-sends it
 //   * a failed pick clears only itself, not a newer pick made after it
-//   * a question locked by a live mock is not logged as a server failure
+//   * every read of the opening question that really fails is logged, and one
+//     locked by a live mock is not (tests/mock-lock-in-practice.test.ts)
 //
 // And from the review after that one:
 //
@@ -308,7 +309,7 @@ describe("the loading status is not held back by a busy region", () => {
     // Some screen readers hold announcements from inside an aria-busy region
     // until it stops being busy. This block is removed when the question
     // arrives, never un-busied, so the status inside it was never read.
-    const failedAt = component.indexOf("{loadFailed ? (");
+    const failedAt = component.indexOf("{loadFailed && loadFailure.locked ? (");
     assert.notEqual(failedAt, -1, "the loading branch has moved");
     const branchStart = component.lastIndexOf(") : (", failedAt);
     const loading = component.indexOf("Loading question", failedAt);
@@ -449,27 +450,17 @@ describe("a failed pick clears only itself", () => {
 type Logged = Record<"info" | "error" | "warn" | "log" | "debug", unknown[][]>;
 type OpeningRead = (questionId: string) => Promise<unknown>;
 
-describe("a question locked by a live mock is not logged as a failure", () => {
-  // Both practice pages read the opening question on the server and log every
-  // read that comes back empty, because nothing on screen shows it. One of
-  // those is expected: a question on the student's live mock is refused by
-  // assertNotInLiveExam, and every render whose opening question sat on the
-  // live mock logged it as an error - burying a real failure in the Netlify
-  // log among them.
-  const containment = stripComments(read("src/lib/exam-containment.ts"));
-  const practiceLib = stripComments(read("src/lib/practice-session.ts"));
+describe("an opening question that could not be read leaves its reason in the log", () => {
+  // Both practice pages read the opening question on the server. When that
+  // fails nothing on screen shows it - the screen asks for the question again
+  // itself - so the log is the only place it can be seen. A question locked by
+  // the student's live mock is not a failure, and used to be the one case
+  // these tests had to tell apart; it now comes back as an answer, and
+  // tests/mock-lock-in-practice.test.ts covers it.
   const pages = [
     ["question bank", stripComments(read("src/app/app/question-bank/[section]/practice/page.tsx"))],
     ["Saved/Mistakes", stripComments(read("src/app/app/practice/page.tsx"))],
   ] as const;
-
-  // The refusal the guard throws, word for word - read from the guard, never
-  // copied here, so the pages are tested against the error that reaches them.
-  function lockMessage(): string {
-    const thrown = fn(containment, "assertNoneInLiveExam").match(/throw new Error\("([^"]+)"\)/);
-    assert.ok(thrown, "assertNoneInLiveExam no longer throws one fixed message");
-    return thrown[1];
-  }
 
   // The page's own readOpeningQuestion, with everything it reads that sits
   // between it and its wait, run against a stand-in read and a recording
@@ -493,32 +484,11 @@ describe("a question locked by a live mock is not logged as a failure", () => {
 
   const others = (logged: Logged) => logged.warn.length + logged.log.length + logged.debug.length;
 
-  test("the lock reaches the pages as the guard threw it", () => {
-    assert.match(fn(containment, "assertNotInLiveExam"), /return assertNoneInLiveExam\(supabase, userId, \[questionId\]\)/);
-    const opened = fn(practiceLib, "getQuestionWithAttempt");
-    assert.match(opened, /await Promise\.all\(\[\s*assertNotInLiveExam\(supabase, userId, id\),/);
-    assert.doesNotMatch(opened, /\bcatch\b/, "the refusal is rewrapped before it reaches the page");
-    const bundle = fn(practiceLib, "getQuestionBundle");
-    assert.match(bundle, /getQuestionWithAttempt\(id\),/);
-    assert.doesNotMatch(bundle, /getQuestionWithAttempt\(id\)\.catch/);
-  });
-
   for (const [name, page] of pages) {
-    test(`${name}: run: a question on the live mock is logged as expected, not as an error`, async () => {
-      const lock = new Error(lockMessage());
-      const { readOpening, logged } = openingRead(page, () => Promise.reject(lock));
-      assert.equal(await readOpening("q-locked"), null, "a locked question must fall back to the screen");
-      assert.equal(logged.error.length, 0, "the live-mock lock is logged as a server failure");
-      assert.equal(logged.info.length, 1, "the live-mock lock leaves nothing in the log");
-      assert.match(String(logged.info[0][0]), /q-locked/, "the log line does not say which question");
-      assert.equal(others(logged), 0);
-    });
-
-    test(`${name}: run: any other refusal is still an error, with its reason`, async () => {
+    test(`${name}: run: a read that fails is an error, with its reason`, async () => {
       const reasons: unknown[] = [
         new Error("permission denied for table questions"),
         { code: "57014", message: "canceling statement due to statement timeout" },
-        new Error(`${lockMessage()} (and something else)`),
       ];
       for (const reason of reasons) {
         const { readOpening, logged } = openingRead(page, () => Promise.reject(reason));
@@ -526,8 +496,7 @@ describe("a question locked by a live mock is not logged as a failure", () => {
         assert.equal(logged.error.length, 1, `${JSON.stringify(reason)} is not logged as an error`);
         assert.match(String(logged.error[0][0]), /q-broken/);
         assert.equal(logged.error[0][1], reason, "the reason itself is not in the log");
-        assert.equal(logged.info.length, 0, `${JSON.stringify(reason)} is passed off as the live-mock lock`);
-        assert.equal(others(logged), 0);
+        assert.equal(logged.info.length + others(logged), 0);
       }
     });
 

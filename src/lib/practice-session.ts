@@ -8,7 +8,13 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import { renderableHtml } from "@/lib/mathml";
 import type { Section } from "@/lib/practice";
-import { assertNotInLiveExam, liveExamQuestionIds } from "@/lib/exam-containment";
+import {
+  assertNotInLiveExam,
+  isLiveExamLock,
+  liveExamQuestionIds,
+  liveMockIds,
+  questionsOnMocks,
+} from "@/lib/exam-containment";
 
 export type Choice = { label: string; html: string };
 export type QuestionData = {
@@ -172,6 +178,16 @@ export type ResolvedPool = { ids: string[]; poolSize: number; reusingAnswered: b
 // question_filter_draw returns the sample and the pool size together from a
 // single scan, so the two can never disagree - which matters, because the
 // Start button promises the count and the session has to deliver it.
+//
+// WITHOUT THE QUESTIONS ON A MOCK THE STUDENT IS SITTING. Those cannot be
+// opened in practice until the mock is over (exam-containment.ts), so drawn
+// into a set they were cards that would not open: in a set of 25, usually one.
+// The draw does not know about them, so it is asked for a few spares and the
+// locked ones are dropped here. Which mocks are live is asked beside the draw,
+// not before it, so Start waits no longer; a student sitting no mock, which is
+// nearly everybody, stops there.
+const MOCK_SPARES = 15;
+
 async function drawPool(
   section: Section,
   filters: FilterParams,
@@ -180,22 +196,29 @@ async function drawPool(
 ): Promise<{ ids: string[]; poolSize: number }> {
   const supabase = createServerSupabaseClient();
   const userId = await getCurrentUserId();
-  const { data, error } = await supabase.rpc("question_filter_draw", {
-    p_user_id: userId,
-    p_section: section,
-    p_skills: filters.skills?.length ? filters.skills : null,
-    p_difficulty: filters.difficulty?.length ? filters.difficulty : null,
-    p_status: filters.status?.length ? filters.status : null,
-    p_exclude_answered: excludeAnswered,
-    p_size: size,
-  });
+  const [{ data, error }, liveMocks] = await Promise.all([
+    supabase.rpc("question_filter_draw", {
+      p_user_id: userId,
+      p_section: section,
+      p_skills: filters.skills?.length ? filters.skills : null,
+      p_difficulty: filters.difficulty?.length ? filters.difficulty : null,
+      p_status: filters.status?.length ? filters.status : null,
+      p_exclude_answered: excludeAnswered,
+      p_size: size + MOCK_SPARES,
+    }),
+    liveMockIds(supabase, userId),
+  ]);
   if (error) throw error;
   const rows = (data ?? []) as { question_id: string; pool_size: number }[];
+  const drawn = rows.map((r) => r.question_id);
+  const locked = await questionsOnMocks(supabase, liveMocks, drawn);
+  const ids = drawn.filter((id) => !locked.has(id)).slice(0, size);
   return {
-    ids: rows.map((r) => r.question_id),
-    // Zero rows means nothing matched, so the pool is genuinely empty rather
-    // than unknown.
-    poolSize: rows.length > 0 ? Number(rows[0].pool_size) : 0,
+    ids,
+    // No ids means nothing matched, or nothing the student may open now. Both
+    // are an empty pool, so the caller falls back or says so - never a set
+    // with no questions in it.
+    poolSize: ids.length > 0 ? Number(rows[0].pool_size) : 0,
   };
 }
 
@@ -394,7 +417,12 @@ export async function createPracticeSession(
 
 // Reads a run back to resume it. Returns null for anything that is not a
 // live, owned, in-progress run - an invalid, finished, or someone-else's id -
-// and never throws, so a bad id cannot dead-end the page.
+// so a bad id cannot dead-end the page.
+//
+// A READ THAT FAILED IS NOT A BAD ID, and it throws. It used to return null
+// too, and the route answers null by sending the student away with "that set
+// is finished": one database timeout, and a run they were in the middle of
+// looked over. The page's own Try again is the honest answer.
 //
 // Null no longer means "start fresh". The practice route used to fall through
 // to creating a new run, which meant reloading a FINISHED session's URL
@@ -410,13 +438,11 @@ export async function getResumableSession(sessionId: string, section: Section): 
   // The pool snapshot columns arrive with migration 20260901120000, which is
   // applied by hand and therefore does NOT land at the same instant as this
   // code. Asking for a column the database does not have yet fails the whole
-  // select, and this function turns any failure into null - which the practice
-  // route reads as "not resumable" and answers by drawing a BRAND NEW session.
-  // A student mid-run would silently lose their place and get a different 25
-  // questions. Too severe a failure for a deploy-ordering accident, so the read
-  // degrades instead: ask for the snapshot, and if Postgres says that column
-  // does not exist (42703), ask again without it and carry on with nulls.
-  // Once the migration is applied the retry never fires again.
+  // select, and a student mid-run could not get back into it. Too severe a
+  // failure for a deploy-ordering accident, so the read degrades instead: ask
+  // for the snapshot, and if Postgres says that column does not exist (42703),
+  // ask again without it and carry on with nulls. Once the migration is
+  // applied the retry never fires again.
   const BASE_COLUMNS = "id, question_ids, current_index, eliminated, started_at, paused_ms, filters, session_length";
   const SNAPSHOT_COLUMNS = `${BASE_COLUMNS}, pool_size, reusing_answered, timing_mode`;
 
@@ -434,8 +460,10 @@ export async function getResumableSession(sessionId: string, section: Section): 
   if (result.error?.code === "42703") {
     result = await readRow(BASE_COLUMNS);
   }
+  // 22P02 is a malformed id - a mistyped or cut-off address. No run has it.
+  if (result.error && result.error.code !== "22P02") throw result.error;
   const data = result.data as Record<string, unknown> | null;
-  if (result.error || !data) return null;
+  if (!data) return null;
 
   const questionIds = (data.question_ids as string[]) ?? [];
   const currentIndex = data.current_index as number;
@@ -848,14 +876,27 @@ export async function getQuestionWithAttempt(
 // service having a bad moment must not stop a student answering, so a failure
 // yields an empty list and the question renders regardless. That preserves
 // exactly what the old separate .catch() on the client guaranteed.
-export async function getQuestionBundle(
-  id: string
-): Promise<{ question: QuestionData; attempt: AttemptState; annotations: Annotation[] }> {
-  const [core, annotations] = await Promise.all([
-    getQuestionWithAttempt(id),
-    getAnnotations(id).catch(() => [] as Annotation[]),
-  ]);
-  return { ...core, annotations };
+export type QuestionBundle = {
+  question: QuestionData;
+  attempt: AttemptState;
+  annotations: Annotation[];
+};
+
+// A QUESTION ON THE MOCK THE STUDENT IS SITTING COMES BACK AS { locked: true },
+// and nothing else about it. That is an answer, not a failure: thrown, Next
+// hid the reason from the screen and wrote it to the Errors page as a fault
+// (see isLiveExamLock). Anything else that goes wrong is still thrown.
+export async function getQuestionBundle(id: string): Promise<QuestionBundle | { locked: true }> {
+  try {
+    const [core, annotations] = await Promise.all([
+      getQuestionWithAttempt(id),
+      getAnnotations(id).catch(() => [] as Annotation[]),
+    ]);
+    return { ...core, annotations };
+  } catch (error) {
+    if (isLiveExamLock(error)) return { locked: true };
+    throw error;
+  }
 }
 
 // Writes the instant an answer is picked - never held in memory until submit

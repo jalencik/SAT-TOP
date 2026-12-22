@@ -14,6 +14,7 @@ import {
   type QuestionData,
   type AttemptState,
   type CommunityChoiceStat,
+  type QuestionBundle,
 } from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
 import { isAnswerCorrect } from "@/lib/answer-check";
@@ -93,9 +94,11 @@ function isPendingAnnotationId(id: string): boolean {
   return id.startsWith(PENDING_PREFIX);
 }
 
-// Everything one question needs to be shown: the question, this student's
-// attempt and their highlights, in one server action.
-type QuestionBundle = Awaited<ReturnType<typeof getQuestionBundle>>;
+// A question held back because it is on the mock exam the student is sitting.
+// loadBundle turns the server's { locked: true } into this, so everything that
+// waits for a question goes on treating "no question came" one way, and only
+// the card on screen says which reason it was.
+class HeldForMock extends Error {}
 
 // Opening questions this browser tab has already started a screen from.
 //
@@ -355,9 +358,13 @@ export function QuestionScreen({
   // produces: "Server Action was not found on the server") went unhandled,
   // no state ever changed, and the student sat on "Loading…" until they
   // thought to reload the whole page.
-  const [loadFailure, setLoadFailure] = useState<{ questionId: string; attempt: number } | null>(
-    null
-  );
+  // `locked` is a question the server holds back while its mock exam is being
+  // sat. Not a failure at all, so it gets a card of its own.
+  const [loadFailure, setLoadFailure] = useState<{
+    questionId: string;
+    attempt: number;
+    locked: boolean;
+  } | null>(null);
   // Bumped by the Try again button, and by nothing else. It is a dependency of
   // the loading effect below, so incrementing it re-runs the fetch for the
   // SAME question. Deliberately manual: an automatic retry loop against a
@@ -769,6 +776,8 @@ export function QuestionScreen({
     const running = bundleRequests.current.get(id);
     if (running) return running;
     const request = getQuestionBundle(id).then((bundle) => {
+      // Not kept: the lock ends when the mock does, so the next visit asks.
+      if ("locked" in bundle) throw new HeldForMock();
       // Never over a copy already held. That copy can only have come from a
       // later request (Try again abandons a hung one, which may still land),
       // and it may since have been patched with an answer given on screen -
@@ -936,7 +945,7 @@ export function QuestionScreen({
     // promise - is what turns a hung request into something the student can
     // see and act on. It is cleared by every other exit from this effect.
     const timeout = setTimeout(() => {
-      if (!cancelled) setLoadFailure({ questionId: currentId, attempt: loadAttempt });
+      if (!cancelled) setLoadFailure({ questionId: currentId, attempt: loadAttempt, locked: false });
     }, QUESTION_LOAD_TIMEOUT_MS);
 
     // goTo has normally asked for this already, ahead of the position write;
@@ -951,10 +960,14 @@ export function QuestionScreen({
         if (cancelled) return;
         showBundle(bundle);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         clearTimeout(timeout);
         if (cancelled) return;
-        setLoadFailure({ questionId: currentId, attempt: loadAttempt });
+        setLoadFailure({
+          questionId: currentId,
+          attempt: loadAttempt,
+          locked: error instanceof HeldForMock,
+        });
       });
     return () => {
       cancelled = true;
@@ -2742,7 +2755,35 @@ export function QuestionScreen({
         // the bar the student just pressed is still under their thumb.
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {loadFailed ? (
+            {loadFailed && loadFailure.locked ? (
+              // ON THE MOCK EXAM THEY ARE SITTING. Practice sends the answer
+              // with the question, so it stays closed until the mock is over -
+              // see src/lib/exam-containment.ts. No Try again: it would be
+              // refused the same way every time.
+              <div
+                className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center"
+                role="status"
+              >
+                <div className="max-w-sm">
+                  <p className="text-text">This question is on your mock exam</p>
+                  <p className="mt-2 text-sm text-text-2">
+                    You have a mock exam open with this question in it, so practice
+                    keeps it closed for now. It opens again when you finish the mock,
+                    or a day after you last worked on it. Every answer you have
+                    already given is saved.
+                  </p>
+                </div>
+                {index < questionIds.length - 1 && (
+                  <button
+                    type="button"
+                    onClick={() => goTo(index + 1)}
+                    className="flex min-h-11 w-full max-w-sm items-center justify-center rounded-control bg-blue-button px-5 text-sm font-medium text-on-accent hover:brightness-110 sm:w-auto"
+                  >
+                    Skip to the next question
+                  </button>
+                )}
+              </div>
+            ) : loadFailed ? (
               <div
                 className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center"
                 role="alert"
@@ -2750,9 +2791,7 @@ export function QuestionScreen({
                 <div className="max-w-sm">
                   <p className="text-text">This question did not load</p>
                   <p className="mt-2 text-sm text-text-2">
-                    This is usually the connection. It can also happen if the question
-                    belongs to a mock exam you have in progress - that one is held
-                    back until the mock is finished. Every answer you have already
+                    This is usually the connection. Every answer you have already
                     given is saved; none of them are lost.
                   </p>
                 </div>
@@ -2767,17 +2806,9 @@ export function QuestionScreen({
                     Try again
                   </button>
                   {/* NEVER A DEAD END. Try again re-calls the same action, so
-                      anything that fails DETERMINISTICALLY leaves the student stuck
-                      on this screen with no way forward - and one such cause is
-                      ordinary: a question held back because it belongs to a mock
-                      they have in progress. That guard is right, but it throws, and
-                      Next strips a thrown server-action message in production, so
-                      the client cannot tell it apart from a dropped request. A mock
-                      stays live for up to 24 hours after it is abandoned, and
-                      exam-containment's own note measures 441 of 3,287 questions
-                      locked that way - so this is roughly one question in eight for
-                      a student who started a mock and walked away.
-                      Moving on costs nothing and works whatever the cause. */}
+                      anything that fails the same way every time would leave the
+                      student stuck on this screen with no way forward. Moving on
+                      costs nothing and works whatever the cause. */}
                   {index < questionIds.length - 1 && (
                     <button
                       type="button"

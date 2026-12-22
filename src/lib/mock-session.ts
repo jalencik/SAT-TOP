@@ -1174,10 +1174,13 @@ async function assembleExamState(
 }
 
 // Published mocks plus, for each, this student's session if they have one.
+//
+// ONE TRIP TO THE DATABASE. The modules used to be a second one, asked for by
+// session id once the sessions were back.
 export async function listMocks(): Promise<MockListItem[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  const [mocks, sessions] = await Promise.all([
+  const [mocks, sessions, moduleRows] = await Promise.all([
     fetchAllRows<{ id: string; title: string; created_at: string }>((from, to) =>
       supabase
         .from("mocks")
@@ -1193,6 +1196,25 @@ export async function listMocks(): Promise<MockListItem[]> {
     }>((from, to) =>
       supabase.from("mock_sessions").select("id, mock_id, status").eq("user_id", userId).range(from, to)
     ),
+    // !inner IS THE USER FILTER - do not drop it. mock_session_modules has no
+    // user_id, so a row is this student's only through the session it belongs
+    // to. On a plain embed the filter would empty the embedded session and
+    // still return every student's modules (CLAUDE.md non-negotiable #3).
+    //
+    // .order("id") is the unique tiebreak a paged read needs. This one used to
+    // have none, and a page can then skip or repeat rows.
+    fetchAllRows<{
+      session_id: string;
+      submitted_at: string | null;
+      ended_by: string | null;
+    }>((from, to) =>
+      supabase
+        .from("mock_session_modules")
+        .select("session_id, submitted_at, ended_by, mock_sessions!inner(user_id)")
+        .eq("mock_sessions.user_id", userId)
+        .order("id")
+        .range(from, to)
+    ),
   ]);
 
   // Grouped only. WHICH attempt the card shows is decided further down, once
@@ -1200,7 +1222,7 @@ export async function listMocks(): Promise<MockListItem[]> {
   //
   // It used to be decided here, in the same loop: an unfinished attempt won,
   // and otherwise the FIRST finished row the loop walked past was kept. The
-  // read above has no ORDER BY, so "first" was whatever order Postgres felt
+  // sessions read has no ORDER BY, so "first" was whatever order Postgres felt
   // like returning that time. A student with two finished attempts at one
   // mock - one clean, one ended by focus mode - could see "Completed" on one
   // load and "Ended - focus mode" on the next, for the same mock, with nothing
@@ -1221,32 +1243,15 @@ export async function listMocks(): Promise<MockListItem[]> {
   // finished attempts had it null because nothing writes it when a session
   // closes. max(submitted_at) over the modules is the real thing, it is
   // populated, and it is what pickLastFinished orders by.
-  //
-  // Scoped implicitly: every id here came from the user-filtered sessions read
-  // above, so this never reaches another student's rows.
-  const allSessionIds = sessions.map((s) => s.id);
   const violatedSessionIds = new Set<string>();
   const submittedCountBySession = new Map<string, number>();
   const finishedAtBySession = new Map<string, string>();
-  if (allSessionIds.length > 0) {
-    const moduleRows = await fetchAllRows<{
-      session_id: string;
-      submitted_at: string | null;
-      ended_by: string | null;
-    }>((from, to) =>
-      supabase
-        .from("mock_session_modules")
-        .select("session_id, submitted_at, ended_by")
-        .in("session_id", allSessionIds)
-        .range(from, to)
-    );
-    for (const row of moduleRows) {
-      if (row.ended_by === "violation") violatedSessionIds.add(row.session_id);
-      if (!row.submitted_at) continue;
-      submittedCountBySession.set(row.session_id, (submittedCountBySession.get(row.session_id) ?? 0) + 1);
-      const current = finishedAtBySession.get(row.session_id);
-      if (!current || row.submitted_at > current) finishedAtBySession.set(row.session_id, row.submitted_at);
-    }
+  for (const row of moduleRows) {
+    if (row.ended_by === "violation") violatedSessionIds.add(row.session_id);
+    if (!row.submitted_at) continue;
+    submittedCountBySession.set(row.session_id, (submittedCountBySession.get(row.session_id) ?? 0) + 1);
+    const current = finishedAtBySession.get(row.session_id);
+    if (!current || row.submitted_at > current) finishedAtBySession.set(row.session_id, row.submitted_at);
   }
 
   return mocks.map((m) => {

@@ -592,19 +592,20 @@ describe("in Past Papers, only Check reveals the answer", () => {
   });
 });
 
-describe("switching subject in Past Papers costs two round trips, not four", () => {
+describe("opening Past Papers costs one round trip, not four", () => {
   const lib = stripComments(read("src/lib/past-papers.ts"));
 
-  test("the three reads that only need the sections run together", () => {
+  test("its reads run together, the sections among them", () => {
     // The owner: "when I am actually moving in between Math and English, it is
     // kinda lagging... no matter how many times I am clicking it is being
     // unclickable". Switching subject was a full server navigation into
     // listPastPaperSections, which waited for sections, THEN papers, THEN a
-    // question count, THEN two more reads. Everything after the first depends
-    // only on the sections and none of them writes anything.
+    // question count, THEN two more reads. None of them writes anything, and
+    // since 2026-12-22 none waits for the sections either:
+    // tests/fewer-round-trips.test.ts runs the function and counts its trips.
     //
-    // THE TWO READS NAMED HERE CHANGED, AND THE SUITE'S TITLE IS NOW HALF
-    // RIGHT. Parallelising was the first fix and it was not enough - "it is
+    // THE TWO READS NAMED HERE CHANGED, AND SO DID THE SUITE'S TITLE.
+    // Parallelising was the first fix and it was not enough - "it is
     // still lagging... specifically in between switching between math reading
     // and writing" - so the subject switch no longer reaches the server at all
     // (tests/past-papers-list.test.ts pins that). These reads still run once
@@ -615,6 +616,7 @@ describe("switching subject in Past Papers costs two round trips, not four", () 
     const parallel = fn.indexOf("await Promise.all([");
     assert.notEqual(parallel, -1, "the independent reads must be issued together");
     const block = fn.slice(parallel, parallel + 900);
+    assert.match(block, /readSectionRows/);
     assert.match(block, /from\("past_papers"\)/);
     assert.match(block, /readMyPastPaperResults/);
     assert.match(block, /readSectionTakerCounts/);
@@ -863,14 +865,10 @@ describe("a question that will never load is not a dead end", () => {
   const screen = read("src/components/practice/QuestionScreen.tsx");
 
   test("the failure screen offers a way forward, not only a retry", () => {
-    // "Try again" re-calls the same server action, so anything failing
-    // DETERMINISTICALLY strands the student. One such cause is ordinary:
-    // assertNotInLiveExam throws for a question belonging to a mock they have
-    // in progress, and Next strips a thrown server-action message in
-    // production, so the client cannot tell that apart from a dropped
-    // request. A mock stays live up to 24h after being abandoned
-    // (ABANDONED_AFTER_MS), and exam-containment measured 441 of 3,287
-    // questions locked that way - about one in eight.
+    // "Try again" re-calls the same server action, so anything that fails the
+    // same way every time strands the student. (The one ordinary cause of
+    // that, a question on a mock they are sitting, has a card of its own now:
+    // tests/mock-lock-in-practice.test.ts.)
     const block = screen.slice(screen.indexOf("This question did not load"));
     const frame = block.slice(0, 2600);
     assert.match(frame, /Skip to the next question/);
@@ -879,12 +877,8 @@ describe("a question that will never load is not a dead end", () => {
     assert.match(frame, /index < questionIds\.length - 1 &&/);
   });
 
-  test("the message no longer blames the connection alone", () => {
+  test("it says the answers already given are safe", () => {
     const block = screen.slice(screen.indexOf("This question did not load"));
-    assert.match(
-      block.slice(0, 700),
-      /mock exam you have in progress/,
-      "the second cause is common enough that naming it saves a support message",
-    );
+    assert.match(block.slice(0, 400), /answer you have already\s+given is saved/);
   });
 });

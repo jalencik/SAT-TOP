@@ -1,6 +1,8 @@
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isExamLive, type ModuleTiming } from "@/lib/mock-liveness";
 
+type Supabase = ReturnType<typeof createServerSupabaseClient>;
+
 // WHY THIS IS ITS OWN FILE, and deliberately NOT a "use server" module.
 //
 // This guard is what stops practice mode handing a student the answer key to a
@@ -67,7 +69,7 @@ import { isExamLive, type ModuleTiming } from "@/lib/mock-liveness";
 // this rule would drift, and the drift would be silent - one door quietly
 // stops matching the others while every test still passes.
 export async function assertNotInLiveExam(
-  supabase: ReturnType<typeof createServerSupabaseClient>,
+  supabase: Supabase,
   userId: string,
   questionId: string
 ): Promise<void> {
@@ -92,7 +94,7 @@ export async function assertNotInLiveExam(
 // questions and each single call costs three round trips, so a loop would be
 // 150 queries on a screen a student is waiting for.
 export async function assertNoneInLiveExam(
-  supabase: ReturnType<typeof createServerSupabaseClient>,
+  supabase: Supabase,
   userId: string,
   questionIds: string[]
 ): Promise<void> {
@@ -100,8 +102,21 @@ export async function assertNoneInLiveExam(
   if (blocked.size > 0) {
     // One message however many collided: naming WHICH id would itself tell a
     // student which of the questions they asked about is on their live exam.
-    throw new Error("This question is part of a mock exam you have in progress.");
+    throw new Error(LIVE_EXAM_LOCK);
   }
+}
+
+const LIVE_EXAM_LOCK = "This question is part of a mock exam you have in progress.";
+
+// Is this the refusal above, and not something that went wrong?
+//
+// getQuestionBundle asks. Next hides a thrown message from the browser in
+// production, so a refusal that travelled as an error reached the practice
+// screen looking exactly like a dropped connection - and reached the Errors
+// page looking like a fault. 25 of the 44 errors open there on 2026-12-22 were
+// this refusal, doing its job.
+export function isLiveExamLock(error: unknown): boolean {
+  return error instanceof Error && error.message === LIVE_EXAM_LOCK;
 }
 
 // WHICH of these questions may not be talked about - the same rule, reported
@@ -125,68 +140,64 @@ export async function assertNoneInLiveExam(
 // keeps the other twenty-four questions, and the one question on their exam
 // tells them nothing.
 export async function liveExamQuestionIds(
-  supabase: ReturnType<typeof createServerSupabaseClient>,
+  supabase: Supabase,
   userId: string,
   questionIds: string[]
 ): Promise<Set<string>> {
-  const none = new Set<string>();
-  if (questionIds.length === 0) return none;
-  const { data: sessions, error } = await supabase
-    .from("mock_sessions")
-    .select("id, mock_id")
-    .eq("user_id", userId)
-    .eq("status", "in_progress");
-  if (error) throw error;
-  // Fast path: no exam underway, which is the normal case.
-  if (!sessions || sessions.length === 0) return none;
+  if (questionIds.length === 0) return new Set();
+  return questionsOnMocks(supabase, await liveMockIds(supabase, userId), questionIds);
+}
 
-  const { data: moduleRows, error: liveErr } = await supabase
+// THE TWO HALVES OF IT, for the one caller that has no ids yet: Start draws a
+// practice set and asks which mocks are live in the same breath, and only then
+// knows which questions to ask about. See drawPool in practice-session.ts.
+//
+// ONE TRIP EACH, and usually only the first. This runs every time a question
+// opens and every time one is answered. It used to read the sessions, then
+// their modules, then the mock's modules, then its questions - four trips, one
+// after another, to a database an ocean away.
+
+// The mocks this student is sitting right now. Nobody, nearly always.
+export async function liveMockIds(supabase: Supabase, userId: string): Promise<string[]> {
+  // !inner IS THE USER FILTER - do not drop it. mock_session_modules has no
+  // user_id, so a row is this student's only through the session it belongs
+  // to. On a plain embed the two filters would empty the embedded session and
+  // still return every student's modules (CLAUDE.md non-negotiable #3).
+  const { data, error } = await supabase
     .from("mock_session_modules")
-    .select("session_id, started_at, submitted_at, expires_at")
-    .in(
-      "session_id",
-      sessions.map((s) => s.id as string)
-    );
-  if (liveErr) throw liveErr;
+    .select("session_id, started_at, submitted_at, expires_at, mock_sessions!inner(mock_id, user_id, status)")
+    .eq("mock_sessions.user_id", userId)
+    .eq("mock_sessions.status", "in_progress");
+  if (error) throw error;
 
-  const now = Date.now();
-  const rowsBySession = new Map<string, ModuleTiming[]>();
-  for (const row of moduleRows ?? []) {
-    const key = row.session_id as string;
-    const timing: ModuleTiming = {
-      started_at: row.started_at as string | null,
-      submitted_at: row.submitted_at as string | null,
-      expires_at: row.expires_at as string | null,
-    };
-    const bucket = rowsBySession.get(key);
-    if (bucket) bucket.push(timing);
-    else rowsBySession.set(key, [timing]);
+  // A session with no modules at all is not here, and isExamLive would have
+  // said no to it anyway: nothing in it was ever started.
+  const sessions = new Map<string, { mockId: string; modules: ModuleTiming[] }>();
+  for (const row of (data ?? []) as unknown as Array<
+    ModuleTiming & { session_id: string; mock_sessions: { mock_id: string } }
+  >) {
+    const session = sessions.get(row.session_id) ?? { mockId: row.mock_sessions.mock_id, modules: [] };
+    session.modules.push(row);
+    sessions.set(row.session_id, session);
   }
+  const now = Date.now();
+  return [...sessions.values()].filter((s) => isExamLive(s.modules, now)).map((s) => s.mockId);
+}
 
-  const liveMockIds = sessions
-    .filter((s) => isExamLive(rowsBySession.get(s.id as string) ?? [], now))
-    .map((s) => s.mock_id as string);
-
-  if (liveMockIds.length === 0) return none;
-
-  const mockIds = liveMockIds;
-  const { data: modules, error: moduleError } = await supabase
-    .from("mock_modules")
-    .select("id")
-    .in("mock_id", mockIds);
-  if (moduleError) throw moduleError;
-  if (!modules || modules.length === 0) return none;
-
-  // No .limit(1) any more: the caller needs every collision, not proof that one
-  // exists. Bounded by the ids it was given, which is one practice sitting.
-  const { data: match, error: matchError } = await supabase
+// Which of these questions are on those mocks. Every one of them, not proof
+// that there is one: the caller withholds exactly these. Bounded by the ids it
+// was given, which is one practice sitting.
+export async function questionsOnMocks(
+  supabase: Supabase,
+  mockIds: string[],
+  questionIds: string[]
+): Promise<Set<string>> {
+  if (mockIds.length === 0 || questionIds.length === 0) return new Set();
+  const { data, error } = await supabase
     .from("mock_questions")
-    .select("question_id")
+    .select("question_id, mock_modules!inner(mock_id)")
     .in("question_id", questionIds)
-    .in(
-      "mock_module_id",
-      modules.map((m) => m.id as string)
-    );
-  if (matchError) throw matchError;
-  return new Set((match ?? []).map((row) => row.question_id as string));
+    .in("mock_modules.mock_id", mockIds);
+  if (error) throw error;
+  return new Set((data ?? []).map((row) => row.question_id as string));
 }

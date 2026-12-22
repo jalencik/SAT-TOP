@@ -1,5 +1,10 @@
 import { notFound } from "next/navigation";
-import { getSavedQuestionIds, getMistakeQuestionIds, getQuestionBundle } from "@/lib/practice-session";
+import {
+  getSavedQuestionIds,
+  getMistakeQuestionIds,
+  getQuestionBundle,
+  type QuestionBundle,
+} from "@/lib/practice-session";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 
 // Question ids are 36-char UUIDs, so a student with 100 saved questions would
@@ -44,23 +49,13 @@ function first(value: string | string[] | undefined): string | undefined {
 // same rules.
 const OPENING_QUESTION_WAIT_MS = 4_000;
 
-// The refusal assertNotInLiveExam (src/lib/exam-containment.ts) gives a
-// question on the student's live mock, word for word. Expected while a mock is
-// live, so it is logged as information rather than as an error - the same
-// rule, and the same reasons, as the question bank's practice page.
-// tests/fu-practice-late-writes.test.ts reads the message from the guard
-// itself, so the two cannot drift apart unnoticed.
-const LIVE_EXAM_LOCK_MESSAGE = "This question is part of a mock exam you have in progress.";
-
-type QuestionBundle = Awaited<ReturnType<typeof getQuestionBundle>>;
-
-// The first question, or null when it could not be read in time - a question
-// locked by the student's live mock, a failed read, a hung one. Never throws,
-// so the screen falls back to asking for it itself with its own Try again /
-// Skip card, and every miss is logged: the student sees nothing go wrong, so
-// the Netlify function log is the one place a broken server read shows up.
-// A failed or hung read is an error; the live-mock lock is information.
-// The question id only; nothing about the student.
+// The first question, or null when there is none to show yet - a failed read,
+// a hung one, or a question locked by the student's live mock. Never throws,
+// so the screen falls back to asking for it itself, with its own cards for a
+// locked question and for one that did not load. A failed or hung read is
+// logged: the student sees nothing go wrong, so the Netlify function log is
+// the one place a broken server read shows up. A lock is not a fault, so it is
+// not. The question id only; nothing about the student.
 async function readOpeningQuestion(questionId: string): Promise<QuestionBundle | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const gaveUp = new Promise<null>((resolve) => {
@@ -72,20 +67,15 @@ async function readOpeningQuestion(questionId: string): Promise<QuestionBundle |
     }, OPENING_QUESTION_WAIT_MS);
   });
   const read = getQuestionBundle(questionId).catch((error: unknown) => {
-    if (error instanceof Error && error.message === LIVE_EXAM_LOCK_MESSAGE) {
-      console.info(
-        `[practice] opening question ${questionId} is locked by a live mock (expected, not a fault); the page renders without it`
-      );
-    } else {
-      console.error(
-        `[practice] opening question ${questionId} was not read on the server; the screen asks for it:`,
-        error
-      );
-    }
+    console.error(
+      `[practice] opening question ${questionId} was not read on the server; the screen asks for it:`,
+      error
+    );
     return null;
   });
   try {
-    return await Promise.race([read, gaveUp]);
+    const reply = await Promise.race([read, gaveUp]);
+    return reply && "locked" in reply ? null : reply;
   } finally {
     // Cleared once the race is decided, so a read that answered in time never
     // also logs that it ran out of time.

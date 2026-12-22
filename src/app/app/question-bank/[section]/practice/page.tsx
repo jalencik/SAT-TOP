@@ -7,6 +7,7 @@ import {
   getSessionAnsweredResults,
   getQuestionBundle,
   type ActiveSession,
+  type QuestionBundle,
 } from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
@@ -83,36 +84,21 @@ function parseSession(raw: string | undefined): { size: number; endless: boolean
 // reason.
 const OPENING_QUESTION_WAIT_MS = 4_000;
 
-// THE ONE REFUSAL THAT IS NOT A FAULT. assertNotInLiveExam
-// (src/lib/exam-containment.ts) refuses a question on the student's live mock
-// with exactly this message, and getQuestionBundle passes it on untouched. It
-// is expected for as long as a mock is live, so it is logged as information:
-// left as an error, every render whose OPENING question sat on the live mock
-// wrote one (readOpeningQuestion checks that one id), and a
-// real failed read was lost among them. Matched on the whole message, which
-// that file owns; tests/fu-practice-late-writes.test.ts reads the message from
-// the guard itself, so a change there turns that test red instead of quietly
-// logging every lock as an error again.
-const LIVE_EXAM_LOCK_MESSAGE = "This question is part of a mock exam you have in progress.";
-
-type QuestionBundle = Awaited<ReturnType<typeof getQuestionBundle>>;
-
-// The run's opening question, or null when it could not be read in time.
+// The run's opening question, or null when there is none to show yet.
 //
-// NEVER THROWS. getQuestionBundle refuses a question that sits on the
-// student's live mock (assertNotInLiveExam), and a refusal here must not put
-// "This page did not load" over the whole run: with no seed the screen asks
-// for the question itself, and a locked question gets its own Try again /
-// Skip card. This is the same server action the screen calls, so it sends
-// this student nothing the client read would not - the same user-scoped
-// reads, the same guard.
+// NEVER THROWS. A failed read here must not put "This page did not load" over
+// the whole run: with no seed the screen asks for the question itself, with
+// its own Try again and Skip. A question on the student's live mock comes back
+// as { locked: true } rather than as an error, and is left to the screen the
+// same way - it has a card that says so. This is the same server action the
+// screen calls, so it sends this student nothing the client read would not -
+// the same user-scoped reads, the same guard.
 //
-// EVERY MISS IS LOGGED. The student sees nothing go wrong - the screen simply
-// fetches the question itself - so the Netlify function log is the one place
-// a broken server read (a schema change, a permission error) shows up at all.
-// A failed read and a hung one are errors; the live-mock lock is information
-// (see LIVE_EXAM_LOCK_MESSAGE), so an error line means a read failed or hung.
-// The question id only; nothing about the student.
+// EVERY FAILURE IS LOGGED. The student sees nothing go wrong - the screen
+// simply fetches the question itself - so the Netlify function log is the one
+// place a broken server read (a schema change, a permission error) shows up at
+// all. A lock is not a failure and is not logged, so an error line means a
+// read failed or hung. The question id only; nothing about the student.
 async function readOpeningQuestion(questionId: string): Promise<QuestionBundle | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const gaveUp = new Promise<null>((resolve) => {
@@ -124,20 +110,15 @@ async function readOpeningQuestion(questionId: string): Promise<QuestionBundle |
     }, OPENING_QUESTION_WAIT_MS);
   });
   const read = getQuestionBundle(questionId).catch((error: unknown) => {
-    if (error instanceof Error && error.message === LIVE_EXAM_LOCK_MESSAGE) {
-      console.info(
-        `[practice] opening question ${questionId} is locked by a live mock (expected, not a fault); the page renders without it`
-      );
-    } else {
-      console.error(
-        `[practice] opening question ${questionId} was not read on the server; the screen asks for it:`,
-        error
-      );
-    }
+    console.error(
+      `[practice] opening question ${questionId} was not read on the server; the screen asks for it:`,
+      error
+    );
     return null;
   });
   try {
-    return await Promise.race([read, gaveUp]);
+    const reply = await Promise.race([read, gaveUp]);
+    return reply && "locked" in reply ? null : reply;
   } finally {
     // Cleared once the race is decided, so a read that answered in time never
     // also logs that it ran out of time.
