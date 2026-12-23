@@ -92,6 +92,27 @@ export function unreadableAnswerForms(correctAnswer: string): string[] {
   );
 }
 
+// A DECIMAL COMMA BECOMES A POINT WHILE THE STUDENT TYPES.
+//
+// Schools here write 3,5. The grader reads a comma as a thousands separator
+// and drops it, so "3,5" was graded as 35: a right answer marked wrong, and
+// "2,5" accepted for 25. The grading of stored answers stays as it is; the
+// box itself turns every comma into a point as it is typed or pasted, so the
+// student sees "3.5" before anything is saved, and the line below the box says
+// why (DECIMAL_POINT_NOTE). One character for one, so the caret stays put.
+//
+// Not for a question that wants several numbers with a comma between them
+// (answerIsList): there the comma is the answer's own punctuation.
+export const DECIMAL_POINT_NOTE = "Use a point for decimals, like 3.5. Don't put a comma or a space in big numbers.";
+
+export function withDecimalPoint(typed: string): string {
+  return typed.replace(/,/g, ".");
+}
+
+export function answerIsList(correctAnswer: string): boolean {
+  return splitList(correctAnswer) !== null;
+}
+
 /**
  * What to say under the answer box when a number is not what is asked for.
  * Null for a number, which is every question outside the books. It says how to

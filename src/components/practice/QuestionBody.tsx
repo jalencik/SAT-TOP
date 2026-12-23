@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
 import { useDialog } from "@/components/app/useDialog";
+import { DECIMAL_POINT_NOTE, withDecimalPoint } from "@/lib/answer-check";
 
 // The one place a question is drawn on screen. Practice and the mock exam both
 // render through this - they differ in the chrome around it (practice has
@@ -118,6 +119,7 @@ export function QuestionBody({
   defaultSplitPercent = DEFAULT_SPLIT,
   notesPanel,
   sprHint,
+  sprTakesList = false,
   children,
 }: {
   question: RenderableQuestion;
@@ -155,6 +157,9 @@ export function QuestionBody({
   // a formula, a list or a word. Everywhere else it is a number and this is
   // left out.
   sprHint?: string | null;
+  // The answer is several numbers with a comma between: commas are kept.
+  // Otherwise a typed comma becomes a decimal point (withDecimalPoint).
+  sprTakesList?: boolean;
   // Wave 1. The notes panel, drawn at the TOP of the right-hand pane - which
   // on a desktop split is to the right of the passage, and on a phone, where
   // the panes stack, is directly under it. Practice passes it; the exam has no
@@ -185,6 +190,9 @@ export function QuestionBody({
   const initialSplit = Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, defaultSplitPercent));
 
   const [splitPercent, setSplitPercent] = useState(initialSplit);
+  // A comma was turned into a point in the answer box: from then on, the line
+  // under it says why.
+  const [commaChanged, setCommaChanged] = useState(false);
   const [splitOwnerId, setSplitOwnerId] = useState(question.id);
   const splitRef = useRef<HTMLDivElement>(null);
 
@@ -781,14 +789,32 @@ export function QuestionBody({
               autoComplete="off"
               value={sprValue}
               disabled={locked}
-              onChange={(e) => onSprChange(e.target.value)}
+              onChange={(e) => {
+                const box = e.currentTarget;
+                let value = box.value;
+                if (!sprTakesList && value.includes(",")) {
+                  // One character for one, so the caret goes back where it was.
+                  const start = box.selectionStart;
+                  const end = box.selectionEnd;
+                  value = withDecimalPoint(value);
+                  box.value = value;
+                  if (start !== null && end !== null) box.setSelectionRange(start, end);
+                  setCommaChanged(true);
+                }
+                onSprChange(value);
+              }}
               onBlur={() => onSprBlur?.()}
-              aria-describedby={sprHint ? "spr-hint" : undefined}
+              aria-describedby={[sprHint ? "spr-hint" : "", commaChanged ? "spr-comma-note" : ""].join(" ").trim() || undefined}
               className="h-14 w-full max-w-xs rounded-choice border border-input-border bg-canvas px-4 text-lg text-text"
             />
             {sprHint && (
               <p id="spr-hint" className="max-w-md text-sm text-text-2">
                 {sprHint}
+              </p>
+            )}
+            {commaChanged && (
+              <p id="spr-comma-note" className="max-w-md text-sm text-text-2">
+                {DECIMAL_POINT_NOTE}
               </p>
             )}
           </div>

@@ -24,7 +24,15 @@ import path from "node:path";
 // does anywhere else.
 const readFileSync = (file: string, encoding: "utf8"): string =>
   readFileRaw(file, encoding).split("\r\n").join("\n");
-import { answersToShow, howToType, isAnswerCorrect, unreadableAnswerForms } from "@/lib/answer-check";
+import {
+  answerIsList,
+  answersToShow,
+  DECIMAL_POINT_NOTE,
+  howToType,
+  isAnswerCorrect,
+  unreadableAnswerForms,
+  withDecimalPoint,
+} from "@/lib/answer-check";
 
 const ROOT = path.resolve(__dirname, "..");
 
@@ -729,5 +737,46 @@ describe("resume does not reveal through isCorrect either", () => {
     const view = readFileSync(path.join(ROOT, "src/components/practice/PaperSectionView.tsx"), "utf8");
     assert.match(view, /locked=\{q\.solved \|\| q\.gaveUp\}/);
     assert.match(view, /revealAnswer=\{q\.solved \|\| q\.gaveUp \? q\.correctAnswer : null\}/);
+  });
+});
+
+// P2 + D4 + E10: a decimal typed with a comma was graded as a whole number.
+// The box now turns the comma into a point as it is typed; grading of stored
+// answers is unchanged.
+describe("a decimal comma becomes a point while it is typed", () => {
+  test("every comma becomes a point, one character for one", () => {
+    assert.equal(withDecimalPoint("3,5"), "3.5");
+    assert.equal(withDecimalPoint(",5"), ".5");
+    assert.equal(withDecimalPoint("-0,25"), "-0.25");
+    assert.equal(withDecimalPoint("12"), "12");
+    assert.equal(withDecimalPoint("3,5").length, "3,5".length, "the caret would move");
+  });
+
+  test("what the student then sees is graded as the decimal they meant", () => {
+    assert.equal(isAnswerCorrect("spr", withDecimalPoint("3,5"), "3.5"), true);
+    assert.equal(isAnswerCorrect("spr", withDecimalPoint("3,5"), "7/2"), true);
+    assert.equal(isAnswerCorrect("spr", withDecimalPoint("2,5"), "25"), false);
+  });
+
+  test("a question that wants several numbers keeps its commas", () => {
+    assert.equal(answerIsList("3, 3, 6"), true);
+    assert.equal(answerIsList("7, 8, or 13"), false);
+    assert.equal(answerIsList("3.5"), false);
+  });
+
+  test("the grading of stored answers did not change", () => {
+    assert.equal(isAnswerCorrect("spr", "3,540", "3540"), true);
+  });
+
+  test("every answer box uses the same rule and says why", () => {
+    const body = readFileSync(path.join(__dirname, "..", "src/components/practice/QuestionBody.tsx"), "utf8");
+    const paper = readFileSync(path.join(__dirname, "..", "src/components/practice/PaperSectionView.tsx"), "utf8");
+    for (const src of [body, paper]) {
+      assert.match(src, /withDecimalPoint\(value\)/);
+      assert.match(src, /setSelectionRange\(start, end\)/);
+      assert.match(src, /DECIMAL_POINT_NOTE/);
+    }
+    assert.match(body, /!sprTakesList && value\.includes\(","\)/);
+    assert.match(DECIMAL_POINT_NOTE, /point/);
   });
 });

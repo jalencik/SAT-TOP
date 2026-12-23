@@ -2472,6 +2472,7 @@ export function QuestionScreen({
                 }
                 splitResizable
                 sprHint={question.own?.hint}
+                sprTakesList={question.own?.takesList === true}
                 // Highlights and notes are kept by bank question, so a question
                 // that stands only in a book is drawn without them.
                 renderHtml={question.own ? undefined : ({ html, block, className }) => (

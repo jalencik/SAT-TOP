@@ -26,6 +26,7 @@ import {
   SOURCE_PAPER_HEADING,
   type SatTopExplanation,
 } from "@/lib/paper-explanations";
+import { DECIMAL_POINT_NOTE, withDecimalPoint } from "@/lib/answer-check";
 
 // THE PAPER SAT READING SURFACE.
 //
@@ -1364,20 +1365,43 @@ function PaperGridIn({
   onSprBlur: (questionId: string) => void;
 }) {
   const [draft, setDraft] = useState(() => sprValueFor(q.id));
+  // A comma typed for a decimal becomes a point, as in the question bank and
+  // the exam (withDecimalPoint); from then on the line below says why. A past
+  // paper never asks for a list of numbers.
+  const [commaChanged, setCommaChanged] = useState(false);
+  const noteId = `paper-comma-note-${q.id}`;
   return (
-    <input
-      inputMode="text"
-      value={draft}
-      disabled={q.checked}
-      onChange={(event) => {
-        setDraft(event.target.value);
-        onSprChange(q.id, event.target.value);
-      }}
-      onBlur={() => onSprBlur(q.id)}
-      aria-label={`Your answer to question ${q.position}`}
-      placeholder="Type your answer"
-      className="min-h-13 w-full max-w-60 rounded-control border border-input-border bg-canvas px-4 text-lg text-text placeholder:text-text-3 disabled:opacity-60"
-    />
+    <>
+      <input
+        inputMode="text"
+        value={draft}
+        disabled={q.checked}
+        onChange={(event) => {
+          const box = event.currentTarget;
+          let value = box.value;
+          if (value.includes(",")) {
+            const start = box.selectionStart;
+            const end = box.selectionEnd;
+            value = withDecimalPoint(value);
+            box.value = value;
+            if (start !== null && end !== null) box.setSelectionRange(start, end);
+            setCommaChanged(true);
+          }
+          setDraft(value);
+          onSprChange(q.id, value);
+        }}
+        onBlur={() => onSprBlur(q.id)}
+        aria-label={`Your answer to question ${q.position}`}
+        aria-describedby={commaChanged ? noteId : undefined}
+        placeholder="Type your answer"
+        className="min-h-13 w-full max-w-60 rounded-control border border-input-border bg-canvas px-4 text-lg text-text placeholder:text-text-3 disabled:opacity-60"
+      />
+      {commaChanged && (
+        <p id={noteId} className="max-w-md text-sm text-text-2">
+          {DECIMAL_POINT_NOTE}
+        </p>
+      )}
+    </>
   );
 }
 

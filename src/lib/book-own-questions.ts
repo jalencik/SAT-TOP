@@ -1,5 +1,5 @@
 import "server-only";
-import { howToType, isAnswerCorrect } from "@/lib/answer-check";
+import { answerIsList, howToType, isAnswerCorrect } from "@/lib/answer-check";
 import { isBookOwnId } from "@/lib/book-own-id";
 import { bookBlocks, bookPicture, bookSolution, type BookPicture } from "@/lib/book-text";
 import { canOpenBooks } from "@/lib/books";
@@ -109,6 +109,8 @@ export async function getOwnQuestion(id: string): Promise<{ question: QuestionDa
       own: {
         place: `${chapter.book.title}, ${chapter.title}, question ${number}`,
         hint: own.question_type === "spr" ? howToType(own.answer) : null,
+        // A list keeps its commas in the answer box (withDecimalPoint).
+        takesList: own.question_type === "spr" && answerIsList(own.answer),
         solution: bookSolution(number, own.answer, steps),
       },
     },

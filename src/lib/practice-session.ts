@@ -49,6 +49,8 @@ export type QuestionData = {
     place: string;
     // How to type an answer that is not a plain number.
     hint: string | null;
+    // Several numbers with a comma between them: the box keeps commas.
+    takesList?: boolean;
     solution: DrawnSolution;
   };
 };
