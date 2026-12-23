@@ -21,6 +21,7 @@ import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
 import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
+import { keepMarksDrawnMeanwhile } from "@/lib/annotation-replace";
 import { failedPaperSave } from "@/lib/past-paper-save";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
 import type {
@@ -786,7 +787,16 @@ export function PastPaperRunner({
         // a reply for a passage the student has already left cannot paint over
         // the one they are on now.
         if (cancelled) return;
-        setLoadedAnnotations({ key: anchorId, byQuestion });
+        // Joined with what the student has marked while it was on its way.
+        const storedHere = new Set(resolvedIdsRef.current.values());
+        const drawnHere = (id: string) => isPendingAnnotationId(id) || storedHere.has(id);
+        setLoadedAnnotations((prev) => ({
+          key: anchorId,
+          byQuestion:
+            prev.key === anchorId
+              ? keepMarksDrawnMeanwhile(byQuestion, prev.byQuestion, drawnHere)
+              : byQuestion,
+        }));
       })
       .catch(() => {
         // Highlights are an aid, not the question. Failing to load them leaves
@@ -870,14 +880,15 @@ export function PastPaperRunner({
       colour: request.colour,
       underline: request.underline,
     };
+    // While this passage's own marks are still on their way, what is held here
+    // can be the last passage's. The new mark starts this passage's list, and
+    // the reply joins it (keepMarksDrawnMeanwhile).
     setLoadedAnnotations((prev) => {
-      if (prev.key !== groupKey && prev.key !== "") return prev;
-      const kept = (prev.byQuestion[savedFor] ?? []).filter(
-        (a) => !request.replaceIds.includes(a.id)
-      );
+      const onScreen = prev.key === groupKey ? prev.byQuestion : {};
+      const kept = (onScreen[savedFor] ?? []).filter((a) => !request.replaceIds.includes(a.id));
       return {
         key: groupKey,
-        byQuestion: { ...prev.byQuestion, [savedFor]: [...kept, optimistic] },
+        byQuestion: { ...onScreen, [savedFor]: [...kept, optimistic] },
       };
     });
 
@@ -948,12 +959,6 @@ export function PastPaperRunner({
     // See resolvedIdsRef and renamedIds for who reads which.
     resolvedIdsRef.current.set(pendingId, stored.id);
     setRenamedIds((prev) => new Map(prev).set(pendingId, stored.id));
-    // Re-tagged with the question id on every write, so a highlight made before
-    // the initial read landed is still kept rather than dropped for belonging
-    // to the placeholder "" question. The filter is the local half of the
-    // merge: the rows this highlight swallowed have just been deleted on the
-    // server and must not be drawn under it in the meantime.
-    //
     // The first clause is the slow-connection guard: if a DIFFERENT question's
     // rows have already loaded by the time this resolves, applying the write
     // would stamp loadedAnnotations back to the question that just saved and
@@ -965,13 +970,17 @@ export function PastPaperRunner({
       const rows = prev.byQuestion[savedFor] ?? [];
       // Swapped in place, so the mark does not blink and its position in the
       // list does not change. If the pending row has gone the student removed
-      // it, and it must not be resurrected.
+      // it, and it must not be resurrected. The filter is for words that were
+      // marked on an earlier visit too: the save hands that same row back, and
+      // it may have arrived with the passage's saved marks meanwhile.
       if (!rows.some((a) => a.id === pendingId)) return prev;
       return {
         key: groupKey,
         byQuestion: {
           ...prev.byQuestion,
-          [savedFor]: rows.map((a) => (a.id === pendingId ? stored : a)),
+          [savedFor]: rows
+            .filter((a) => a.id !== stored.id)
+            .map((a) => (a.id === pendingId ? stored : a)),
         },
       };
     });
