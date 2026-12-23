@@ -59,8 +59,13 @@ let insertOffsetMs = 0;
 function matchesFilters(row: LedgerRow, url: URL): boolean {
   for (const [column, expression] of url.searchParams) {
     if (column === "select") continue;
-    const value = String((row as unknown as Record<string, unknown>)[column] ?? "");
-    if (expression.startsWith("eq.")) {
+    const stored = (row as unknown as Record<string, unknown>)[column];
+    const value = String(stored ?? "");
+    if (expression === "is.null") {
+      if (stored !== null) return false;
+    } else if (expression === "not.is.null") {
+      if (stored === null) return false;
+    } else if (expression.startsWith("eq.")) {
       if (value !== expression.slice(3)) return false;
     } else if (expression.startsWith("gte.")) {
       if (value < expression.slice(4)) return false;
@@ -139,7 +144,15 @@ function reset(): void {
 // use rather than at import time, so installing the fake first is what puts it
 // in front of every query this module makes.
 import { consumeAiBudget } from "@/lib/ai-budget";
-import { AI_GLOBAL_PER_MINUTE } from "@/lib/ai-explain-limits";
+import {
+  ACTIVATE_ROUND_WORDS,
+  AI_GLOBAL_PER_DAY,
+  AI_GLOBAL_PER_MINUTE,
+  AI_PER_USER_PER_DAY,
+  AI_WORD_CHECKS_PER_DAY,
+  AI_WORD_CHECKS_PER_MINUTE,
+  passesInAMoment,
+} from "@/lib/ai-explain-limits";
 
 describe("the platform burst guard survives the outage it exists for", () => {
   test("a call that reached Groq and failed still counts toward the minute", async () => {
@@ -253,5 +266,76 @@ describe("the platform burst guard survives the outage it exists for", () => {
     });
     assert.equal(second.allowed, true, "the second attempt is still inside every ceiling");
     assert.equal(ledger.length, 1, "a double release must not delete a row it did not write");
+  });
+});
+
+// S5: Activate deals 20 words and shared 12 checks a day, 2 a minute, with the
+// questions' explanations, so nobody could finish a round with its scores.
+describe("word checks have an allowance of their own", () => {
+  // Rows from earlier today, so that only the day's count can refuse.
+  function earlierToday(userId: string, questionId: string | null, howMany: number): void {
+    for (let i = 0; i < howMany; i += 1) {
+      ledger.push({
+        id: `row-${nextRowId++}`,
+        user_id: userId,
+        question_id: questionId,
+        requested_at: new Date(FROZEN_NOW - (10 + i) * 60_000).toISOString(),
+      });
+    }
+  }
+  const checkWord = (userId: string) => consumeAiBudget({ userId, feature: "activate", questionId: null });
+  const explain = (userId: string) => consumeAiBudget({ userId, feature: "explain", questionId: "q-1" });
+
+  test("a whole round fits into one day, and the next word does not", async () => {
+    reset();
+    assert.ok(AI_WORD_CHECKS_PER_DAY >= ACTIVATE_ROUND_WORDS);
+    earlierToday("student-a", null, ACTIVATE_ROUND_WORDS - 1);
+    const last = await checkWord("student-a");
+    assert.equal(last.allowed, true, "the last word of a round got no score");
+    assert.equal(last.remainingToday, AI_WORD_CHECKS_PER_DAY - ACTIVATE_ROUND_WORDS);
+
+    const oneMore = await checkWord("student-a");
+    assert.equal(oneMore.allowed, false);
+    if (!oneMore.allowed) assert.equal(oneMore.reason, "user_day");
+  });
+
+  test("words do not use up the questions' answers, and the other way round", async () => {
+    reset();
+    earlierToday("student-a", null, AI_WORD_CHECKS_PER_DAY);
+    const question = await explain("student-a");
+    assert.equal(question.allowed, true, "a round of words switched Explain off for the day");
+    assert.equal(question.remainingToday, AI_PER_USER_PER_DAY - 1);
+
+    reset();
+    earlierToday("student-b", "q-1", AI_PER_USER_PER_DAY);
+    assert.equal((await checkWord("student-b")).allowed, true, "explanations used up the words");
+    const refused = await explain("student-b");
+    assert.equal(refused.allowed, false, "the questions' own limit is gone");
+  });
+
+  test("the minute is counted apart too", async () => {
+    reset();
+    for (let i = 0; i < AI_WORD_CHECKS_PER_MINUTE; i += 1) {
+      assert.equal((await checkWord("student-a")).allowed, true, `word ${i + 1} of the minute was refused`);
+    }
+    const tooFast = await checkWord("student-a");
+    assert.equal(tooFast.allowed, false);
+    if (!tooFast.allowed) assert.equal(tooFast.reason, "user_minute");
+    assert.equal((await explain("student-a")).allowed, true);
+  });
+
+  test("the total for the whole site still counts both, and still wins", async () => {
+    reset();
+    for (let i = 0; i < AI_GLOBAL_PER_DAY; i += 1) earlierToday(`student-${i}`, i % 2 ? null : "q-1", 1);
+    const word = await checkWord("student-late");
+    assert.equal(word.allowed, false, "word checks went past the site's total");
+    if (!word.allowed) assert.equal(word.reason, "global_day");
+  });
+
+  test("only a wait that is over soon asks the student to try again", () => {
+    for (const soon of ["user_minute", "global_minute", "rate_limited", "network", "upstream", "empty", "unparseable"]) {
+      assert.equal(passesInAMoment(soon), true, soon);
+    }
+    for (const today of ["user_day", "global_day", "not_configured"]) assert.equal(passesInAMoment(today), false, today);
   });
 });

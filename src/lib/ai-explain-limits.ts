@@ -11,9 +11,9 @@
 // returns HTTP 429, it does not produce an invoice. These caps sit well
 // underneath that wall so the platform stops itself long before Groq has to.
 //
-// Every AI call in the app - "Explain step by step" and "Ask AI" alike - is
-// counted against the same three numbers. One student's spending and the whole
-// platform's spending are the same budget viewed at two scales.
+// Every AI call in the app - Explain, Ask and Activate's word checks - counts
+// towards the platform's two numbers at the foot of this file. A student has
+// two allowances under them: one for questions, one for words.
 
 // Per student, per minute.
 //
@@ -67,6 +67,32 @@ export const AI_PER_USER_PER_MINUTE = 2;
 // for everybody before lunch. At 12 of 1,500 the worst one account can do is
 // 0.8%, which is the property that actually matters.
 export const AI_PER_USER_PER_DAY = 12;
+
+// WORDS HAVE AN ALLOWANCE OF THEIR OWN (the owner's decision, 23 December 2026).
+//
+// The two numbers above were worked out for explanations. An explanation is
+// kept and shared, so an honest student rarely pays for one. A word check never
+// is: every card is a new call. Out of the shared 12, a round of 20 words could
+// not be finished with its scores, and one round switched Explain off until
+// tomorrow.
+//
+// A day holds exactly one full round, and the round is dealt from the same
+// number, so the two cannot drift apart.
+export const ACTIVATE_ROUND_WORDS = 20;
+export const AI_WORD_CHECKS_PER_DAY = ACTIVATE_ROUND_WORDS;
+
+// Sized like AI_PER_USER_PER_MINUTE, against the account's 6,000 tokens a
+// minute. A word check sends at most about 2,900 characters (~730 tokens) and
+// may take 700 back (MAX_OUTPUT_TOKENS in groq.ts), so 1,430 at worst: four
+// fit, five do not. A student who types the meaning seldom meets it, and one
+// who does loses nothing: the card stays closed until the check goes through.
+export const AI_WORD_CHECKS_PER_MINUTE = 4;
+
+// Will the same check work again in a moment? If so the student should wait
+// with the meaning still hidden. If not, waiting is no help today.
+export function passesInAMoment(reason: string): boolean {
+  return reason !== "user_day" && reason !== "global_day" && reason !== "not_configured";
+}
 
 // Every student, together, per day. THIS is the number that protects the owner.
 //

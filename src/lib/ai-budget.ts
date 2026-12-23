@@ -6,6 +6,8 @@ import {
   AI_GLOBAL_PER_MINUTE,
   AI_PER_USER_PER_DAY,
   AI_PER_USER_PER_MINUTE,
+  AI_WORD_CHECKS_PER_DAY,
+  AI_WORD_CHECKS_PER_MINUTE,
 } from "@/lib/ai-explain-limits";
 
 // The one gate every AI call in this app goes through. If a feature wants to
@@ -47,7 +49,7 @@ import {
 // ever sent hand the allowance back.
 //
 // The price of this, plainly: a student whose call failed at Groq has still
-// used one of their twelve for the day. That is deliberate. ai_explain_requests
+// used one of their allowance for the day. That is deliberate. ai_explain_requests
 // has no column that could tell a failed row from a good one, and given the
 // choice between over-charging a student on a day the provider is down and
 // taking the brakes off on that same day, this takes the first. Their
@@ -156,6 +158,10 @@ export async function logAiRefusal(args: {
 
 async function countSince(args: {
   userId: string | null;
+  // Which of the student's two allowances. A row without a question is a word
+  // check and nothing else is (migration 20260808140000), so the ledger tells
+  // them apart without a column of its own.
+  only?: "words" | "questions";
   since: string;
   through: string;
 }): Promise<number> {
@@ -179,12 +185,15 @@ async function countSince(args: {
     // below and tapping again works.
     .lte("requested_at", args.through);
   if (args.userId !== null) query = query.eq("user_id", args.userId);
+  if (args.only === "words") query = query.is("question_id", null);
+  if (args.only === "questions") query = query.not("question_id", "is", null);
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
 }
 
-// Takes one unit of allowance against all three ceilings at once.
+// Takes one unit of allowance against all the ceilings at once: the student's
+// own for this kind of call, and the platform's, which counts every kind.
 //
 // The row is written FIRST and handed back on refusal, never the reverse.
 // Counting first and inserting afterwards is a read-then-write: two taps in the
@@ -205,6 +214,10 @@ export async function consumeAiBudget(args: {
   const now = Date.now();
   const minuteStart = startOfMinuteIso(now);
   const dayStart = startOfTashkentDayIso(now);
+  const words = args.feature === "activate";
+  const perDay = words ? AI_WORD_CHECKS_PER_DAY : AI_PER_USER_PER_DAY;
+  const perMinute = words ? AI_WORD_CHECKS_PER_MINUTE : AI_PER_USER_PER_MINUTE;
+  const only = words ? "words" : "questions";
 
   let slotId: string;
   let requestedAt: string;
@@ -250,8 +263,8 @@ export async function consumeAiBudget(args: {
     [globalDay, globalMinute, userDay, userMinute] = await Promise.all([
       countSince({ userId: null, since: dayStart, through: requestedAt }),
       countSince({ userId: null, since: minuteStart, through: requestedAt }),
-      countSince({ userId: args.userId, since: dayStart, through: requestedAt }),
-      countSince({ userId: args.userId, since: minuteStart, through: requestedAt }),
+      countSince({ userId: args.userId, only, since: dayStart, through: requestedAt }),
+      countSince({ userId: args.userId, only, since: minuteStart, through: requestedAt }),
     ]);
   } catch (error) {
     console.error("[ai-budget] could not read the counts - refusing the call:", error);
@@ -261,7 +274,7 @@ export async function consumeAiBudget(args: {
   }
 
   const usedToday = userDay;
-  const remainingToday = Math.max(0, AI_PER_USER_PER_DAY - usedToday);
+  const remainingToday = Math.max(0, perDay - usedToday);
 
   // Checked worst-cost first. The global ceiling is the one protecting the
   // owner's wallet, so it is the one reported when several are breached at once.
@@ -273,16 +286,16 @@ export async function consumeAiBudget(args: {
         // personally asked too often would be a lie.
         globalMinute > AI_GLOBAL_PER_MINUTE
         ? "global_minute"
-        : userDay > AI_PER_USER_PER_DAY
+        : userDay > perDay
           ? "user_day"
-          : userMinute > AI_PER_USER_PER_MINUTE
+          : userMinute > perMinute
             ? "user_minute"
             : null;
 
   if (reason) {
     console.warn(
-      `[ai-budget] REFUSED (${reason}) - user ${userDay}/${AI_PER_USER_PER_DAY} today, ` +
-        `${userMinute}/${AI_PER_USER_PER_MINUTE} this minute, ` +
+      `[ai-budget] REFUSED (${reason}) - user ${userDay}/${perDay} ${only} today, ` +
+        `${userMinute}/${perMinute} this minute, ` +
         `platform ${globalDay}/${AI_GLOBAL_PER_DAY} today, ${globalMinute}/${AI_GLOBAL_PER_MINUTE} this minute`
     );
     await deleteSlot();
@@ -291,7 +304,7 @@ export async function consumeAiBudget(args: {
       allowed: false,
       reason,
       usedToday: Math.max(0, usedToday - 1),
-      remainingToday: Math.max(0, AI_PER_USER_PER_DAY - (usedToday - 1)),
+      remainingToday: Math.max(0, perDay - (usedToday - 1)),
     };
   }
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AI_WORD_CHECKS_PER_DAY } from "@/lib/ai-explain-limits";
 import { getPracticeQueue } from "@/lib/vocabulary";
 import { ActivateSession } from "@/components/vocabulary/ActivateSession";
 
@@ -12,8 +13,8 @@ export default async function VocabularyActivatePage() {
     <div className="mx-auto w-full max-w-2xl flex-1 px-5 py-6 sm:py-8">
       <h1 className="font-heading text-2xl font-semibold text-text">Activate</h1>
       <p className="mt-1 text-text-2">
-        Write the definition from memory. You&apos;ll get an honest percentage
-        match, then rate how well you knew it.
+        Write the definition from memory and get an honest percentage match, for
+        up to {AI_WORD_CHECKS_PER_DAY} words a day. Then rate how well you knew it.
       </p>
 
       {cards.length === 0 ? (

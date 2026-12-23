@@ -338,30 +338,36 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
 
 function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: () => void }) {
   const [writingInput, setWritingInput] = useState("");
-  // "done" without a result is a student who asked to see the meaning.
+  // "done" without a result is a student who asked to see the meaning. "wait"
+  // is a check that will go through in a moment: the meaning stays closed until
+  // then, because a score given after reading it says nothing about memory.
   const [checkState, setCheckState] = useState<
-    { status: "idle" } | { status: "checking" } | { status: "done"; result: MatchResult | null }
+    | { status: "idle" }
+    | { status: "checking" }
+    | { status: "wait"; message: string }
+    | { status: "done"; result: MatchResult | null }
   >({ status: "idle" });
   const result = checkState.status === "done" ? checkState.result : null;
-  // A check that did not go through can be tried again.
-  const canCheck = checkState.status !== "done" || result?.status === "unavailable";
+  const canCheck = checkState.status !== "done";
+
+  // The student may have pressed "Show the answer" while the check was out.
+  // What is open stays open.
+  function waitAMoment(message: string) {
+    setCheckState((prev) => (prev.status === "done" ? prev : { status: "wait", message }));
+  }
 
   async function handleCheck() {
     setCheckState({ status: "checking" });
     try {
       const result = await checkDefinitionMatch(card.id, writingInput);
+      if (result.status === "unavailable" && result.again) {
+        waitAMoment(result.message);
+        return;
+      }
       setCheckState({ status: "done", result });
     } catch {
-      // A dropped connection while the check was in flight - the real
-      // definition/example are already on the client (getPracticeQueue), so
-      // this still reveals them below. Only the percentage is missing.
-      setCheckState({
-        status: "done",
-        result: {
-          status: "unavailable",
-          message: "Couldn't check that. Check your connection and try again.",
-        },
-      });
+      waitAMoment("Couldn't check that. Check your connection and try again.");
+      return;
     }
     onAnswered();
   }
@@ -398,20 +404,19 @@ function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: ()
           >
             {checkState.status === "checking" ? "Checking…" : "Check"}
           </button>
-          {checkState.status !== "done" && (
-            <button
-              type="button"
-              onClick={handleShow}
-              className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
-            >
-              Show the answer
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleShow}
+            className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
+          >
+            Show the answer
+          </button>
         </div>
       )}
 
       {/* On the page from the start, so that what appears in it is read out. */}
       <div aria-live="polite">
+        {checkState.status === "wait" && <p className="mt-3 text-text-2">{checkState.message}</p>}
         {checkState.status === "done" && (
           <div className="mt-4 border-t border-divider pt-4">
             {result?.status === "ok" && (
