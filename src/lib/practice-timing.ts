@@ -113,3 +113,45 @@ const LAST_MINUTES_SECONDS = 5 * 60;
 export function clockMayBeHidden(secondsLeft: number): boolean {
   return secondsLeft > LAST_MINUTES_SECONDS;
 }
+
+// THE EXAM CLOCK COUNTS FROM WHEN THE SERVER'S TIME WAS READ, NOT FROM A MOUNT.
+//
+// The countdown shows "time left at the last server read, minus what has passed
+// since". It measured "since" from its own mount. The Submitting screen covers
+// the whole exam, so the countdown is unmounted while a hand-in runs; when the
+// hand-in failed, a new countdown mounted and counted again from the same old
+// server read, as if no time had passed. An offline student saw minutes come
+// back that the server had already spent, and answered into them.
+//
+// So the first moment an anchor is seen on this page is remembered, by a key
+// that names that one server read, and every countdown for the same read
+// measures from that moment. A new read is a new key and starts fresh.
+export function createAnchorMemory(now: () => number) {
+  const firstSeen = new Map<string, number>();
+  return {
+    // When this read was first seen here. Remembers it on the first call.
+    firstSeenAt(key: string): number {
+      let at = firstSeen.get(key);
+      if (at === undefined) {
+        at = now();
+        firstSeen.set(key, at);
+      }
+      return at;
+    },
+    elapsedSince(key: string): number {
+      return now() - this.firstSeenAt(key);
+    },
+  };
+}
+
+// A FAILED HAND-IN AT 0:00 IS TRIED AGAIN BY ITSELF. It used to be tried again
+// only when a wrongly restarted countdown ran out a second time. The pause
+// grows with each failure and stops growing at half a minute, so a module is
+// still handed in soon after the connection returns, while thousands of phones
+// on a slow server do not ask again in the same second.
+const HAND_IN_RETRY_BASE_MS = 2000;
+const HAND_IN_RETRY_CAP_MS = 30_000;
+
+export function handInRetryDelayMs(failures: number): number {
+  return Math.min(HAND_IN_RETRY_CAP_MS, HAND_IN_RETRY_BASE_MS * 2 ** Math.max(0, failures - 1));
+}

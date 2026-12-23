@@ -16,7 +16,7 @@ import {
 } from "@/lib/mock-session";
 import { useExamAutosave } from "@/lib/exam-autosave";
 import { mayHandIn, sendWaitingAnswers, unsentAnswersLine } from "@/lib/exam-queue";
-import { clockMayBeHidden } from "@/lib/practice-timing";
+import { clockMayBeHidden, createAnchorMemory, handInRetryDelayMs } from "@/lib/practice-timing";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { CalculatorIcon, ReferenceIcon } from "@/components/practice/exam-icons";
 import {
@@ -328,6 +328,11 @@ const LEAVE_FLUSH_CAP_MS = 4000;
 // of it. Between tries it pauses, so a dead link is not hammered.
 const SUBMIT_SEND_WAIT_MS = 6000;
 const SEND_RETRY_PAUSE_MS = 1500;
+
+// Which server read each countdown measures from, for the life of the page:
+// see createAnchorMemory. Outside React on purpose, because it has to outlive
+// the countdown, which the Submitting screen unmounts.
+const examClockAnchors = createAnchorMemory(() => performance.now());
 
 function leaveDestination(kind: "later" | "close"): string {
   return kind === "later" ? "/app/mocks" : "/app";
@@ -692,10 +697,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // `timeUp` is true only when the clock reached zero. Then the module is
   // handed in as it stands; with time left it is handed in only once no answer
   // is waiting on this phone (mayHandIn).
-  const finishModule = useCallback(async (timeUp: boolean) => {
+  const finishModule = useCallback(async (timeUp: boolean): Promise<"done" | "held" | "failed" | "skipped"> => {
     // A third strike must never race a submit that was already in flight when
     // it landed into actually finalizing (scoring, saving) this module.
-    if (busy || terminated) return;
+    if (busy || terminated) return "skipped";
     setBusy(true);
     setSubmitting(true);
     setSubmitProblem(null);
@@ -712,7 +717,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         // Back to the check page, module still open, nothing lost: the answers
         // stay queued here and the retry timer keeps sending them.
         setSubmitProblem({ kind: "held", unsent });
-        return;
+        return "held";
       }
       // The seq names the module THIS tab is showing. If the server has since
       // moved the attempt on (a second device submitted, or a timeout landed),
@@ -720,6 +725,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       setState(await submitCurrentModule(state.sessionId, liveModuleSeq));
       setView("question");
       setNavOpen(false);
+      return "done";
     } catch {
       // A dropped connection on submit used to leave the button looking
       // pressable with nothing telling the student it had not gone through -
@@ -727,12 +733,56 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       // submit, see nothing happen, and give up. Say so and let them press
       // Submit again, not fail silently.
       setSubmitProblem({ kind: "failed", unsent });
+      return "failed";
     } finally {
       setBusy(false);
       setSubmitting(false);
     }
   }, [busy, terminated, flush, state.sessionId, liveModuleSeq]);
-  const handInAtZero = useCallback(() => void finishModule(true), [finishModule]);
+  // THE HAND-IN AT 0:00 KEEPS TRYING BY ITSELF. When it fails (a dropped
+  // connection at the worst moment), it is tried again after a pause that grows
+  // (handInRetryDelayMs), and the question screen says so meanwhile instead of
+  // looking as if the module were still running. A countdown that mounts again
+  // at zero while a retry is waiting does not start a second one.
+  // finishModule changes with every render; the retry loop below outlives
+  // renders, so it calls the newest one.
+  const finishModuleRef = useRef(finishModule);
+  useEffect(() => {
+    finishModuleRef.current = finishModule;
+  }, [finishModule]);
+  const handInLoopRef = useRef(false);
+  // Ends a pause between tries early: called when the module changes (handed
+  // in by a press, by another device, or closed by the server) and on unmount.
+  const stopHandInRetryRef = useRef<(() => void) | null>(null);
+  const [handInFailing, setHandInFailing] = useState(false);
+  const handInAtZero = useCallback(() => {
+    if (handInLoopRef.current) return;
+    handInLoopRef.current = true;
+    void (async () => {
+      try {
+        for (let failures = 1; ; failures++) {
+          const outcome = await finishModuleRef.current(true);
+          if (outcome !== "failed") {
+            if (outcome === "done") setHandInFailing(false);
+            return;
+          }
+          setHandInFailing(true);
+          const stopped = await new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(false), handInRetryDelayMs(failures));
+            stopHandInRetryRef.current = () => {
+              clearTimeout(timer);
+              resolve(true);
+            };
+          });
+          stopHandInRetryRef.current = null;
+          if (stopped) return;
+        }
+      } finally {
+        handInLoopRef.current = false;
+      }
+    })();
+  }, []);
+  useEffect(() => () => stopHandInRetryRef.current?.(), []);
 
   // Walking out of a live module, on purpose, from the overflow menu.
   //
@@ -813,6 +863,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   useEffect(() => {
     if (seededSeqRef.current === moduleSeq) return;
     seededSeqRef.current = moduleSeq;
+    // A hand-in that was still being retried belonged to the module just
+    // closed, however it was closed.
+    stopHandInRetryRef.current?.();
+    setHandInFailing(false);
     setAnswers(toAnswerMap(state.answers));
     setEliminated(new Map());
     setIndex(0);
@@ -2194,6 +2248,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           // the countdown re-anchors after a refresh, a resync or a new module.
           <Countdown
             key={state.expiresAtMs ?? "none"}
+            anchorKey={`${state.sessionId}:${state.module?.seq ?? ""}:${state.expiresAtMs}:${state.serverNowMs}`}
             remainingAtLoadMs={remainingAtLoadMs}
             visible={timerVisible}
             onHide={() => setTimerVisible(false)}
@@ -2276,6 +2331,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       <div className="relative z-20 h-0 shrink-0">
         <div className="absolute inset-x-0 top-0 flex flex-col">
           <SaveIndicator
+            handInFailing={handInFailing}
             pendingCount={status.pendingCount}
             online={status.online}
             lastError={status.lastError}
@@ -2682,12 +2738,17 @@ function StrikeWarningOverlay({
 // can stop; Bluebook itself offers the same trade (hide the number, not the
 // countdown), and takes even that back for the last five minutes.
 function Countdown({
+  anchorKey,
   remainingAtLoadMs,
   visible,
   onHide,
   onShow,
   onExpire,
 }: {
+  // Names the server read remainingAtLoadMs comes from. Time is measured from
+  // the first moment this page saw that read (examClockAnchors), so mounting
+  // the countdown again does not give back time that has passed.
+  anchorKey: string;
   remainingAtLoadMs: number | null;
   // Whether the student wants the clock DRAWN. Never whether to RUN it: the
   // expiry watch below runs either way, which is the whole point of this prop
@@ -2698,7 +2759,7 @@ function Countdown({
   onShow: () => void;
   onExpire: () => void;
 }) {
-  const [elapsedMs, setElapsedMs] = useState(0);
+  const [elapsedMs, setElapsedMs] = useState(() => examClockAnchors.elapsedSince(anchorKey));
   // THE ANCHOR THIS ELAPSED COUNT BELONGS TO.
   //
   // What is displayed is `remainingAtLoadMs - elapsedMs`. The first half is a
@@ -2737,7 +2798,7 @@ function Countdown({
 
   useEffect(() => {
     if (remainingAtLoadMs === null) return;
-    const startedAt = performance.now();
+    const startedAt = examClockAnchors.firstSeenAt(anchorKey);
     // Four ticks a second so the displayed second never visibly stutters. A
     // background tab throttles this, but each tick recomputes from true elapsed
     // time rather than incrementing, so it snaps straight to the right value
@@ -2752,7 +2813,7 @@ function Countdown({
       }
     }, 250);
     return () => clearInterval(timer);
-  }, [remainingAtLoadMs]);
+  }, [remainingAtLoadMs, anchorKey]);
 
   if (remainingAtLoadMs === null) return null;
   const time = formatClock(Math.max(0, remainingAtLoadMs - elapsedMs));
@@ -2808,10 +2869,14 @@ const SAVE_GRACE_MS = 1500;
 // it back up. So it renders plain blocks, and never takes itself out of that
 // column: a bar that was absolute on its own would sit on top of the notice.
 function SaveIndicator({
+  handInFailing,
   pendingCount,
   online,
   lastError,
 }: {
+  // Time is up and the hand-in has not reached the server yet; it is being
+  // tried again by itself. Said here so it shows on the question screen too.
+  handInFailing: boolean;
   pendingCount: number;
   online: boolean;
   lastError: "network" | "module_closed" | null;
@@ -2836,6 +2901,13 @@ function SaveIndicator({
     };
   }, [pending]);
 
+  if (handInFailing) {
+    return (
+      <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-red" role="alert">
+        Time is up. This module has not reached us yet, and we keep trying. Stay on this page.
+      </div>
+    );
+  }
   if (lastError === "module_closed") {
     return (
       <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-red" role="status">

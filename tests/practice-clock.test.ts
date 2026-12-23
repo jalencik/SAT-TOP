@@ -5,7 +5,7 @@ import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
 import { createPracticeClock } from "../src/components/practice/practice-clock";
-import { clockMayBeHidden } from "../src/lib/practice-timing";
+import { clockMayBeHidden, createAnchorMemory, handInRetryDelayMs } from "../src/lib/practice-timing";
 
 // THE BUG THIS REPLACES. QuestionScreen held both clocks as its own state and
 // ran two setState calls a second:
@@ -290,7 +290,7 @@ describe("the exam clock in the last five minutes", () => {
     };
     const exported: { Countdown?: (props: Props) => unknown } = {};
     const load = vm.runInThisContext(
-      `(function (exports, require, useState, useRef, useEffect, clockMayBeHidden, ClockButton, ShowClockButton, LastMinutesClock, performance, setInterval, clearInterval) {\n${js}\n})`
+      `(function (exports, require, useState, useRef, useEffect, clockMayBeHidden, ClockButton, ShowClockButton, LastMinutesClock, performance, setInterval, clearInterval, examClockAnchors) {\n${js}\n})`
     ) as (...args: unknown[]) => void;
     load(
       exported,
@@ -309,7 +309,8 @@ describe("the exam clock in the last five minutes", () => {
       },
       (tick: () => void) => {
         ticks = ticks.filter((t) => t !== tick);
-      }
+      },
+      createAnchorMemory(() => now)
     );
 
     const flat = (node: unknown): Node[] => {
@@ -321,6 +322,7 @@ describe("the exam clock in the last five minutes", () => {
     const seen = { shown: "", time: "", said: [] as string[], ended: 0, region: false };
     let clock: Node | undefined;
     const props: Props = {
+      anchorKey: "read-1",
       remainingAtLoadMs: remainingMs,
       visible: true,
       onHide: () => redraw({ visible: false }),
@@ -362,7 +364,8 @@ describe("the exam clock in the last five minutes", () => {
           if (changed) draw();
         }
       },
-      serverSays: (ms: number) => redraw({ remainingAtLoadMs: ms }),
+      // A new server read comes with its own key, as on the exam screen.
+      serverSays: (ms: number) => redraw({ remainingAtLoadMs: ms, anchorKey: `read-at-${now}` }),
     };
   }
 
@@ -448,5 +451,37 @@ describe("the exam clock in the last five minutes", () => {
     sitting.wait(5000);
     assert.equal(sitting.seen.ended, 1);
     assert.equal(sitting.seen.time, "0:00");
+  });
+});
+
+// E2: after a hand-in that failed, the exam clock jumped back up to the time
+// left at the last server read.
+describe("the exam clock counts from the server read, not from a mount", () => {
+  test("a countdown mounted again for the same read keeps the time that has passed", () => {
+    let t = 1000;
+    const memory = createAnchorMemory(() => t);
+    assert.equal(memory.elapsedSince("read-1"), 0, "the first countdown starts at the read");
+    t += 5 * 60_000; // five minutes of an offline module, then a failed hand-in
+    assert.equal(memory.elapsedSince("read-1"), 5 * 60_000, "the new countdown gave the five minutes back");
+  });
+
+  test("a new server read starts from its own moment", () => {
+    let t = 0;
+    const memory = createAnchorMemory(() => t);
+    memory.firstSeenAt("read-1");
+    t = 60_000;
+    assert.equal(memory.elapsedSince("read-2"), 0);
+  });
+
+  test("a failed hand-in at 0:00 is tried again after a pause that grows and stops growing", () => {
+    const delays = [1, 2, 3, 4, 5, 6, 10].map(handInRetryDelayMs);
+    assert.deepEqual(delays, [2000, 4000, 8000, 16000, 30000, 30000, 30000]);
+  });
+
+  test("the exam screen gives each countdown the key of its server read", () => {
+    const screen = readFileSync(path.join(__dirname, "..", "src/components/mock/ExamScreen.tsx"), "utf8");
+    assert.match(screen, /examClockAnchors\.firstSeenAt\(anchorKey\)/);
+    assert.match(screen, /anchorKey=\{/);
+    assert.match(screen, /handInRetryDelayMs\(/);
   });
 });
