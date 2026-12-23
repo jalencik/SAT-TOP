@@ -1385,6 +1385,29 @@ html {
   background: transparent;
 }
 
+/* A LABEL MAY RUN INTO THE EMPTY PAPER AROUND ITS DRAWING.
+   A browser cuts a drawing off at the edge of its own canvas, and College
+   Board drew these for a font we do not have. The one a device uses instead is
+   wider, so the longest label ends past that edge, and one of them was printed
+   without its first letter. Measured on 23 December 2026 over all 337 drawings:
+   letters reach over the edge in 10 of them with this computer's fonts, in 29
+   with a font as wide as Android's, and always to the left or the right. The
+   card's 14px of padding is empty paper, so the letters go there instead of
+   being cut.
+   Only <svg>: a photo has nothing outside its edge. Kept below the enlarged
+   view's own rules, which the tests find by their first mention in this file. */
+.prose-question svg,
+.figure-zoom-plate svg {
+  overflow: visible;
+}
+/* The enlarged copy grows and the 12px around it do not: on a laptop that same
+   label reached 13px past the card. So the paper grows with the drawing, 3% on
+   each side (the label needs 2.5%), once the 12px are no longer enough. On a
+   phone they are, until the student makes the drawing bigger still. */
+.figure-zoom-plate svg {
+  padding: 0 max(0px, 3% - 12px);
+}
+
 /* THE SETTINGS PREVIEW.
    "The student decides, having seen both" only works if both are in front of
    them. Sending a 15-year-old to hunt for a question with a graph on it,
