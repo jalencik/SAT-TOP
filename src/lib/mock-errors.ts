@@ -185,3 +185,38 @@ export function normaliseExamAnswer(question: AnswerShape | null, raw: unknown):
   // of the review screen.
   return { ok: false };
 }
+
+// ---------------------------------------------------------------------------
+// 3. An answer that waited on one device does not overwrite a newer one
+// ---------------------------------------------------------------------------
+
+// A phone loses its signal right after the student picks A. They carry on on
+// the laptop and pick B. When the phone is back online it sends A, and the
+// save used to store whatever arrived last: A, over the newer B, and the
+// module was scored with A while the laptop still showed B.
+//
+// So a waiting answer says how long ago it was picked (measured on the device
+// that picked it, so the two devices' clocks never have to agree), and the
+// server works out when that was by its own clock. Only an answer that has
+// waited long enough to be a replay is checked against the saved one; an
+// answer sent at once, which is nearly every answer, is saved as before, with
+// no extra read. No database change: the saved answer's answered_at is
+// already the time it arrived.
+export const REPLAYED_AFTER_MS = 15_000;
+// Longer than any module; a larger number is not a real age.
+const OLDEST_PICK_MS = 3 * 60 * 60 * 1000;
+
+// When a replayed answer was picked, by the server's clock, or null when the
+// answer is not a replay (or the age is not a real one).
+export function replayedPickTime(pickedAgoMs: unknown, serverNowMs: number): number | null {
+  if (typeof pickedAgoMs !== "number" || !Number.isFinite(pickedAgoMs)) return null;
+  if (pickedAgoMs < REPLAYED_AFTER_MS || pickedAgoMs > OLDEST_PICK_MS) return null;
+  return serverNowMs - pickedAgoMs;
+}
+
+// Whether the answer already saved was given after the replayed pick.
+export function newerAnswerSaved(pickedAtMs: number, savedAnsweredAt: string | null | undefined): boolean {
+  if (!savedAnsweredAt) return false;
+  const savedAt = Date.parse(savedAnsweredAt);
+  return Number.isFinite(savedAt) && savedAt > pickedAtMs;
+}

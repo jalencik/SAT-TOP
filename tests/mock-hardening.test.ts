@@ -9,6 +9,9 @@ import {
   MockSessionNotFoundError,
   MOCK_SESSION_NOT_FOUND,
   type AnswerShape,
+  newerAnswerSaved,
+  replayedPickTime,
+  REPLAYED_AFTER_MS,
 } from "../src/lib/mock-errors";
 import { isAnswerCorrect } from "../src/lib/answer-check";
 
@@ -352,5 +355,41 @@ describe("mock-session.ts is still a valid use-server module", () => {
 
   test("the plain module it leans on is not use-server", () => {
     assert.doesNotMatch(read("src/lib/mock-errors.ts"), /^\s*["']use server["']/);
+  });
+});
+
+// E12: with two devices, an older answer waiting on the phone overwrote a
+// newer one given on the laptop.
+describe("an answer that waited on one device does not overwrite a newer one", () => {
+  const now = Date.parse("2026-12-23T10:00:00Z");
+
+  test("an answer sent at once is not a replay, and is saved as before", () => {
+    assert.equal(replayedPickTime(300, now), null);
+    assert.equal(replayedPickTime(undefined, now), null);
+    assert.equal(replayedPickTime("60000", now), null);
+  });
+
+  test("a replay is dated by the server's clock from how long ago it was picked", () => {
+    assert.equal(replayedPickTime(REPLAYED_AFTER_MS + 5000, now), now - REPLAYED_AFTER_MS - 5000);
+    assert.equal(replayedPickTime(Number.POSITIVE_INFINITY, now), null);
+    assert.equal(replayedPickTime(24 * 60 * 60 * 1000, now), null, "not a real age for one module");
+  });
+
+  test("the laptop's newer answer stands; an older saved answer is replaced", () => {
+    const pickedOnPhone = now - 10 * 60_000;
+    assert.equal(newerAnswerSaved(pickedOnPhone, new Date(now - 5 * 60_000).toISOString()), true);
+    assert.equal(newerAnswerSaved(pickedOnPhone, new Date(now - 20 * 60_000).toISOString()), false);
+    assert.equal(newerAnswerSaved(pickedOnPhone, null), false);
+  });
+
+  test("the server checks only replays, in the wave it already makes", () => {
+    const src = readFileSync(path.join(__dirname, "..", "src/lib/mock-session.ts"), "utf8");
+    assert.match(src, /replayedPickTime\(/);
+    assert.match(src, /newerAnswerSaved\(/);
+  });
+
+  test("a waiting answer carries when it was picked", () => {
+    const src = readFileSync(path.join(__dirname, "..", "src/lib/exam-autosave.ts"), "utf8");
+    assert.match(src, /pickedAt/);
   });
 });

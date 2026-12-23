@@ -17,6 +17,8 @@ import {
   isUuidShaped,
   normaliseExamAnswer,
   type AnswerShape,
+  newerAnswerSaved,
+  replayedPickTime,
 } from "@/lib/mock-errors";
 import {
   estimateScore,
@@ -1643,7 +1645,7 @@ async function writeToOpenModule(
   sessionId: string,
   questionId: string,
   patch: Record<string, unknown>,
-  answer?: { raw: unknown }
+  answer?: { raw: unknown; pickedAgoMs?: unknown }
 ): Promise<SaveResult> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -1686,11 +1688,28 @@ async function writeToOpenModule(
   // answer is sent on every grid-in keystroke; a sequential hop here would be
   // felt on every one of them, on the connections this exam is actually sat
   // on. Marking for review skips the question read entirely.
-  const [questionIds, shape, struckOut] = await Promise.all([
+  //
+  // An answer that waited in a queue (replayedPickTime) also reads the answer
+  // already saved, in this same wave, so it never overwrites a newer one given
+  // on another device. An answer sent at once reads nothing more.
+  const pickedAtMs = answer ? replayedPickTime(answer.pickedAgoMs, Date.now()) : null;
+  const [questionIds, shape, struckOut, saved] = await Promise.all([
     moduleQuestionIds(supabase, session.current_module_id),
     answer ? readAnswerShape(supabase, questionId) : Promise.resolve<AnswerShape | null>(null),
     // Already checked when reconcile ran in full above.
     overdue ? Promise.resolve(false) : liveModuleIsStruckOut(supabase, session),
+    pickedAtMs === null
+      ? Promise.resolve<{ answered_at: string | null } | null>(null)
+      : supabase
+          .from("mock_answers")
+          .select("answered_at")
+          .eq("session_id", sessionId)
+          .eq("question_id", questionId)
+          .maybeSingle()
+          .then(({ data, error }) => {
+            if (error) throw error;
+            return data as { answered_at: string | null } | null;
+          }),
   ]);
   // THE STRIKE LIMIT, ENFORCED BEFORE THE WRITE - what reconcile would have
   // done had it run in full at the top: close the module as a violation now,
@@ -1728,6 +1747,13 @@ async function writeToOpenModule(
     // The canonical form: the bank's own label, the trimmed grid-in, or null
     // for a cleared answer.
     row.choice = verdict.choice;
+    if (pickedAtMs !== null) {
+      // Older than the answer saved since: it stays, and this one is dropped
+      // from the queue like any refusal. Otherwise it is dated by when it was
+      // picked, so a still older replay cannot pass it either.
+      if (newerAnswerSaved(pickedAtMs, saved?.answered_at)) return { saved: false };
+      row.answered_at = new Date(pickedAtMs).toISOString();
+    }
   }
 
   // Upsert sets only the columns in the payload, so saving an answer does not
@@ -1745,16 +1771,20 @@ async function writeToOpenModule(
 // `choice` is typed as a string, but this is a public endpoint and the type
 // is a promise only honest callers keep. writeToOpenModule checks the value
 // itself and stores the checked version, never this one.
+//
+// `pickedAgoMs` is how long ago the answer was picked, sent by a queue that
+// had to wait (see replayedPickTime); untrusted like everything here.
 export async function saveExamAnswer(
   sessionId: string,
   questionId: string,
-  choice: string
+  choice: string,
+  pickedAgoMs?: number
 ): Promise<SaveResult> {
   return writeToOpenModule(
     sessionId,
     questionId,
     { answered_at: new Date().toISOString() },
-    { raw: choice }
+    { raw: choice, pickedAgoMs }
   );
 }
 

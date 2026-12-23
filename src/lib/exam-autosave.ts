@@ -148,7 +148,14 @@ export function useExamAutosave(sessionId: string, onRestore?: (writes: PendingW
         try {
           result =
             write.kind === "answer"
-              ? await saveExamAnswer(sessionId, write.questionId, write.choice)
+              ? await saveExamAnswer(
+                  sessionId,
+                  write.questionId,
+                  write.choice,
+                  // How long it has waited, so the server can keep a newer
+                  // answer given on another device (replayedPickTime).
+                  write.pickedAt === undefined ? undefined : Math.max(0, Date.now() - write.pickedAt)
+                )
               : await setExamMarked(sessionId, write.questionId, write.marked);
         } catch {
           // Could not reach the server. Keep the write and stop - retrying the
@@ -228,6 +235,7 @@ export function useExamAutosave(sessionId: string, onRestore?: (writes: PendingW
 
   const enqueue = useCallback(
     (write: PendingWrite) => {
+      if (write.kind === "answer" && write.pickedAt === undefined) write = { ...write, pickedAt: Date.now() };
       queueRef.current.set(queueKey(write), write);
       persist();
       setStatus((s) => ({ ...s, pendingCount: queueRef.current.size }));

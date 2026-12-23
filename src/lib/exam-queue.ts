@@ -98,7 +98,9 @@ export function unsentAnswersLine(unsent: number): string {
 // server sent (it is removed from the queue once the server has it), so it
 // wins.
 export type QueuedWrite =
-  | { kind: "answer"; questionId: string; choice: string }
+  // pickedAt: this device's clock when the answer was given. Only its
+  // difference from this device's clock at sending is ever used.
+  | { kind: "answer"; questionId: string; choice: string; pickedAt?: number }
   | { kind: "mark"; questionId: string; marked: boolean };
 
 export type ShownAnswer = { choice: string | null; marked: boolean };
