@@ -11,6 +11,7 @@ import {
   COMMUNITY_BLOCKED_MESSAGE,
   COMMUNITY_MAX_MESSAGE_LENGTH,
   COMMUNITY_RATE_LIMIT_SECONDS,
+  pollCursor,
 } from "@/lib/community-constants";
 // Constants, not components - see the header of that file for why the five
 // categories live beside the UI rather than in community-constants.ts, and
@@ -112,14 +113,15 @@ export async function listMessages(): Promise<CommunityMessage[]> {
 export async function listMessagesSince(afterIso: string): Promise<CommunityMessage[]> {
   const userId = await getCurrentUserId();
   // The cursor comes from the browser: it must be a real timestamp, not a
-  // filter expression. Anything else is refused rather than passed on.
-  if (!Number.isFinite(Date.parse(afterIso))) throw new Error("Bad cursor.");
+  // filter expression. Anything else is refused rather than passed on, and a
+  // good one goes on untouched (pollCursor says why).
+  const cursor = pollCursor(afterIso);
   const supabase = createServerSupabaseClient();
 
   const { data, error } = await supabase
     .from("community_messages")
     .select("id, author_id, body, created_at, deleted_at")
-    .gt("created_at", new Date(afterIso).toISOString())
+    .gt("created_at", cursor)
     .order("created_at", { ascending: true })
     .limit(MESSAGE_PAGE_SIZE);
   if (error) throw error;

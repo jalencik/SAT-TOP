@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { pollCursor } from "@/lib/community-constants";
 
 // THE COMMUNITY ROOM'S LIVE-UPDATE PATH.
 //
@@ -42,6 +43,7 @@ const stripComments = (src: string) =>
 
 const chat = stripComments(read("src/components/community/CommunityChat.tsx"));
 const community = stripComments(read("src/lib/community.ts"));
+const fnSince = () => community.match(/export async function listMessagesSince[\s\S]*?\n\}/)?.[0] ?? "";
 const browserClient = stripComments(read("src/lib/supabase/browser.ts"));
 
 describe("no student chat reaches the browser through an anon key", () => {
@@ -122,7 +124,25 @@ describe("the room is still live without it", () => {
     assert.match(fn[0], /getCurrentUserId\(\)/, "CLAUDE.md: every read of user data filters by the signed-in user");
     assert.match(fn[0], /createServerSupabaseClient\(\)/);
     // The cursor is browser-supplied and is concatenated into a filter.
-    assert.match(fn[0], /Number\.isFinite\(Date\.parse\(afterIso\)\)/, "the cursor must be validated as a timestamp");
+    assert.match(fn[0], /pollCursor\(afterIso\)/, "the cursor must be validated as a timestamp");
+  });
+
+  // THE MESSAGE THAT WAS "NEW" ONCE A MINUTE (2026-12-23).
+  // The database keeps microseconds, a JavaScript Date only milliseconds. The
+  // cursor went through new Date(...).toISOString(), so .123456 became .123,
+  // the newest message on screen was always later than its own cursor, and
+  // every poll brought it back: the dot and "1 new message" came again after
+  // each full refresh. The cursor goes to the query exactly as it was given.
+  test("the newest message's own time is not later than the cursor made from it", () => {
+    assert.equal(pollCursor("2026-12-23T09:00:00.123456+00:00"), "2026-12-23T09:00:00.123456+00:00");
+    assert.equal(pollCursor("1970-01-01T00:00:00.000Z"), "1970-01-01T00:00:00.000Z");
+    assert.doesNotMatch(fnSince(), /toISOString\(\)/);
+  });
+
+  test("anything but a plain timestamp is still refused", () => {
+    for (const bad of ["", "yesterday", "2026-12-23T09:00:00Z,id.gt.0", "2026-12-23)", "Dec 23 2026"]) {
+      assert.throws(() => pollCursor(bad), /Bad cursor/, bad);
+    }
   });
 });
 

@@ -334,6 +334,30 @@ describe("support: a staff reply does not reopen a thread staff just closed", ()
   });
 });
 
+// A REPLY THAT DID NOT REOPEN THE CONVERSATION WAS STILL "SENT" (2026-12-23).
+// The message was stored, then the conversation row was updated with the
+// result thrown away. When that second write failed, the student saw their
+// message under "This conversation is closed", and staff never saw it as new.
+// Now the update is checked and tried once more; if it still fails, the
+// message is taken back and the student is told it did not go, so pressing
+// Send again neither loses it nor posts it twice.
+describe("support: a reply always reopens the conversation, or it is not reported as sent", () => {
+  const reply = functionBody(support, "replyToThread");
+
+  test("the conversation update keeps its result and is tried a second time", () => {
+    assert.match(reply, /const patch = \(\) => supabase\.from\("support_threads"\)\.update\(threadPatch\)\.eq\("id", threadId\)/);
+    assert.match(reply, /let \{ error: patchErr \} = await patch\(\);\s*if \(patchErr\) \(\{ error: patchErr \} = await patch\(\)\);/);
+    assert.doesNotMatch(reply, /\n\s*await supabase\.from\("support_threads"\)\.update\(/, "no update whose result is dropped");
+  });
+
+  test("when it still fails, the stored message is taken back and the reply is not called sent", () => {
+    const failed = reply.slice(reply.indexOf("if (patchErr) {"));
+    assert.ok(reply.indexOf("if (patchErr) {") > 0);
+    assert.match(failed, /from\("support_messages"\)\.delete\(\)\.eq\("id", sent\.id\)\.eq\("author_id", userId\)/);
+    assert.ok(failed.indexOf("ok: false") < failed.indexOf("ok: true"), "the failure returns before the success");
+  });
+});
+
 describe("support: the admin inbox is bounded and cannot silently lose threads", () => {
   const list = functionBody(support, "listAllThreads");
 
@@ -364,6 +388,37 @@ describe("support: the unread badge can actually clear", () => {
     // Own-thread only (CLAUDE.md non-negotiable #3).
     assert.match(body, /thread\.user_id !== userId/);
     assert.match(body, /eq\("from_admin", true\)/);
+  });
+});
+
+// A FAILED READ IS AN ERROR, NEVER AN EMPTY CONVERSATION (2026-12-23).
+// getThreadMessages read the viewer's role and the thread without looking at
+// either error. A failed role read made a staff member a "student", a failed
+// thread read looked like "no such thread", and both returned an empty list:
+// staff saw a conversation with no messages, and the page then marked it read,
+// so a student's message could go unanswered. Thrown, the page shows the error
+// screen with "Try again" instead, before anything is marked read.
+describe("support: a failed read of a conversation is an error, not an empty list", () => {
+  for (const name of ["getThreadMessages", "markThreadReadByUser"]) {
+    test(`${name} throws when the thread cannot be read`, () => {
+      const body = functionBody(support, name);
+      const read = body.match(/const \{ data: thread, error: (\w+) \} = await supabase\s*\.from\("support_threads"\)/);
+      assert.ok(read, "the thread read must keep its error");
+      assert.match(body, new RegExp(`if \\(${read[1]}\\) throw ${read[1]}`));
+    });
+  }
+
+  test("getThreadMessages throws when the viewer's role cannot be read", () => {
+    const body = functionBody(support, "getThreadMessages");
+    const read = body.match(/const \{ data: profile, error: (\w+) \} = await supabase\.from\("profiles"\)\.select\("role"\)/);
+    assert.ok(read, "the role read must keep its error, or staff become a student for one page");
+    assert.match(body, new RegExp(`if \\(${read[1]}\\) throw ${read[1]}`));
+  });
+
+  test("the staff page marks a thread read only after its messages were read", () => {
+    const page = read("src/app/app/admin/messages/[id]/page.tsx");
+    assert.ok(page.indexOf("getThreadMessages(id)") < page.indexOf("markThreadReadByStaff(id)"));
+    assert.match(read("src/app/app/error.tsx"), /Try again/);
   });
 });
 

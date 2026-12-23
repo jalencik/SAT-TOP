@@ -21,3 +21,15 @@ export const COMMUNITY_RATE_LIMIT_SECONDS = 3;
 // other part of the platform, this is scoped to Community only.
 export const COMMUNITY_BLOCKED_MESSAGE =
   "A staff member has paused your ability to post in Community. You can still read here and use the rest of SAT TOP normally. If you think this is a mistake, reach out through Messages.";
+
+// The live-update cursor, as the query gets it. It comes from the browser, so
+// it must be a plain timestamp and never a filter expression. It is passed on
+// exactly as given: the database keeps microseconds, and a round trip through
+// a JavaScript Date cut them to milliseconds, which made the newest message on
+// screen later than its own cursor and "new" again at every poll.
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
+
+export function pollCursor(afterIso: string): string {
+  if (!TIMESTAMP.test(afterIso) || !Number.isFinite(Date.parse(afterIso))) throw new Error("Bad cursor.");
+  return afterIso;
+}

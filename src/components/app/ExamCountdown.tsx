@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { setExamDate, type ExamDateOption } from "@/lib/profile";
-import { daysUntil } from "@/lib/exam-date";
+import { daysUntil, startingChoice } from "@/lib/exam-date";
 
 const longDate = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -12,7 +12,7 @@ const longDate = (day: string) =>
 // nothing they can act on.
 export function ExamCountdown({ examDate, options }: { examDate: string | null; options: ExamDateOption[] }) {
   const [editing, setEditing] = useState(false);
-  const [choice, setChoice] = useState(examDate ?? options[0]?.examDate ?? "");
+  const [choice, setChoice] = useState(() => startingChoice(examDate, options));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -100,7 +100,11 @@ export function ExamCountdown({ examDate, options }: { examDate: string | null; 
         </div>
         <button
           type="button"
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            // Start from a date the list really holds, every time it opens.
+            setChoice(startingChoice(examDate, options));
+            setEditing(true);
+          }}
           className="flex min-h-11 shrink-0 items-center rounded-control border border-input-border px-3.5 text-sm text-text-2 hover:bg-lift hover:text-text"
         >
           Change

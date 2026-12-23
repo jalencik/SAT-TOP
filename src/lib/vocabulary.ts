@@ -491,8 +491,8 @@ export async function updateWord(formData: FormData): Promise<UpdateWordResult> 
   return { status: "saved" };
 }
 
-// "unrated" covers a word that hasn't been through Flashcards or Activate
-// yet - vocabulary_progress.rating is null until a student rates it there,
+// "unrated" covers a word that hasn't been graded in Activate yet (the only
+// place that grades) - vocabulary_progress.rating is null until a student rates it there,
 // so this is a fourth real state, not a gap to hide.
 export type DifficultyFilter = Rating | "unrated";
 
@@ -504,8 +504,8 @@ export async function listWords(
 ): Promise<WordWithRating[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
-  // The student's own hard/medium/easy rating (set from Flashcards or
-  // Activate) is the only real per-word difficulty signal this app has -
+  // The student's own hard/medium/easy rating (set in Activate,
+  // the only place that grades) is the only real per-word difficulty signal this app has -
   // there is no editorial difficulty column on vocabulary_words.
   //
   // Read BESIDE the words, not after them. It used to wait for their ids, a
