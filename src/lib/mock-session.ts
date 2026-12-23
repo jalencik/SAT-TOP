@@ -9,6 +9,7 @@ import { renderableHtml } from "@/lib/mathml";
 import { pickLastFinished } from "@/lib/mock-history";
 import { readOwnAnswerShape, readOwnMockKeys, readOwnMockQuestions } from "@/lib/mock-questions";
 import { isBookOwnId } from "@/lib/book-own-id";
+import { missingFirstModuleRow } from "@/lib/mock-liveness";
 // A plain module, because this file may export nothing but async functions -
 // see the header of mock-errors.ts.
 import {
@@ -276,6 +277,19 @@ async function moduleQuestionIds(supabase: Supa, moduleId: string): Promise<stri
   return rows.map((r) => r.question_id);
 }
 
+// Puts back the first module's row of an attempt that has none (see
+// missingFirstModuleRow). Ignore-duplicates, the same write Start makes, so a
+// row that appeared in the meantime is left alone. Says whether it wrote.
+async function addMissingFirstModule(supabase: Supa, session: SessionRow, moduleRowCount: number): Promise<boolean> {
+  const row = missingFirstModuleRow(session, moduleRowCount);
+  if (!row) return false;
+  const { error } = await supabase
+    .from("mock_session_modules")
+    .upsert(row, { onConflict: "session_id,seq", ignoreDuplicates: true });
+  if (error) throw error;
+  return true;
+}
+
 // At most four rows - one per module the student sits.
 async function readSessionModules(supabase: Supa, sessionId: string): Promise<SessionModuleRow[]> {
   const { data, error } = await supabase
@@ -501,8 +515,18 @@ async function finalizeCurrentModule(
       .select("seq, ended_by, raw_score")
       .eq("session_id", session.id)
       .eq("mock_module_id", moduleId)
-      .single();
+      .maybeSingle();
     if (existingErr) throw existingErr;
+    if (!existing) {
+      // No row for this module at all: an attempt whose Start lost its second
+      // write. Put the row back and close the module properly. Only ever with
+      // no rows at all, so this runs once and cannot loop.
+      const rows = await readSessionModules(supabase, session.id);
+      if (await addMissingFirstModule(supabase, fresh, rows.length)) {
+        return finalizeCurrentModule(supabase, fresh, endedBy);
+      }
+      throw new Error("The module being closed has no row in this attempt.");
+    }
     seq = (existing as ClosedRow).seq;
     rowEndedBy = (existing as ClosedRow).ended_by;
     // The persisted score for a normal close (see above). For a voided module
@@ -1058,7 +1082,7 @@ async function buildExamState(supabase: Supa, userId: string, session: SessionRo
   // question - no earlier than the student is entitled to them.
   const startedModuleId = liveModuleId && session.expires_at ? liveModuleId : null;
 
-  const [{ data: mock, error: mockErr }, sessionModules, liveQuestionIds] = await Promise.all([
+  const [{ data: mock, error: mockErr }, readModules, liveQuestionIds] = await Promise.all([
     // status rides along in a read this function was already making, so the
     // withdrawal check below costs no extra round trip.
     supabase.from("mocks").select("title, status").eq("id", session.mock_id).single(),
@@ -1066,6 +1090,12 @@ async function buildExamState(supabase: Supa, userId: string, session: SessionRo
     liveModuleId ? moduleQuestionIds(supabase, liveModuleId) : Promise.resolve<string[]>([]),
   ]);
   if (mockErr) throw mockErr;
+  // An attempt in progress with no module rows lost the second write of Start.
+  // Repaired here, on the read every page load and Resume makes; for every
+  // other attempt this is a check on rows already in hand and costs nothing.
+  const sessionModules = (await addMissingFirstModule(supabase, session, readModules.length))
+    ? await readSessionModules(supabase, session.id)
+    : readModules;
 
   const [defs, liveQuestions, liveAnswers] = await Promise.all([
     readModuleDefs(

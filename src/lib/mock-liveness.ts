@@ -72,3 +72,45 @@ export function isExamLive(modules: readonly ModuleTiming[], now: number): boole
   );
   return now - lastTouched < ABANDONED_AFTER_MS;
 }
+
+// AN ATTEMPT WITH NO ROW FOR ITS FIRST MODULE GETS THAT ROW BACK.
+//
+// Start exam is two writes with no transaction between them: the attempt, then
+// its first module's row. When the second one failed, the attempt existed with
+// no module row at all. Submit could never close it (it looks the module up by
+// that row), and once its time ran out every read of it failed, so the mock
+// said Resume for ever and could not be taken again.
+//
+// An attempt in progress always has a row for the module it is on, so NO rows
+// at all can only mean this: the first module's row is missing. That is the
+// one case repaired, with the same row Start writes, plus the clock if it is
+// already running (the containment check reads the clock off the module row).
+// Any other gap is not guessed at.
+export type FirstModuleSession = {
+  id: string;
+  status: string;
+  current_module_id: string | null;
+  started_at: string | null;
+  expires_at: string | null;
+};
+
+export type FirstModuleRow = {
+  session_id: string;
+  mock_module_id: string;
+  seq: 1;
+  started_at?: string;
+  expires_at?: string;
+};
+
+export function missingFirstModuleRow(
+  session: FirstModuleSession,
+  moduleRowCount: number
+): FirstModuleRow | null {
+  if (session.status !== "in_progress" || !session.current_module_id || moduleRowCount > 0) return null;
+  const row: FirstModuleRow = { session_id: session.id, mock_module_id: session.current_module_id, seq: 1 };
+  if (session.started_at && session.expires_at) {
+    row.started_at = session.started_at;
+    row.expires_at = session.expires_at;
+  }
+  return row;
+}

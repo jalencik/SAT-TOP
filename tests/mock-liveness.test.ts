@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { isExamLive, ABANDONED_AFTER_MS, type ModuleTiming } from "../src/lib/mock-liveness";
+import { isExamLive, ABANDONED_AFTER_MS, missingFirstModuleRow, type ModuleTiming } from "../src/lib/mock-liveness";
 
 const ROOT_DIR = path.resolve(__dirname, "..");
 
@@ -336,5 +336,47 @@ describe("an ejected attempt can still show the modules that were scored", () =>
       /endedBy === "violation"/,
       "nothing on the results screen records that the attempt ended on integrity",
     );
+  });
+});
+
+// E11: when the second write behind Start failed, the attempt had no module
+// row, could never be handed in, and blocked its mock for good.
+describe("an attempt with no row for its first module gets it back", () => {
+  const session = {
+    id: "s1",
+    status: "in_progress",
+    current_module_id: "m1",
+    started_at: null as string | null,
+    expires_at: null as string | null,
+  };
+
+  test("no rows at all: the first module's row is put back", () => {
+    assert.deepEqual(missingFirstModuleRow(session, 0), { session_id: "s1", mock_module_id: "m1", seq: 1 });
+  });
+
+  test("a running clock is put on the row too, as Start would have", () => {
+    const running = { ...session, started_at: "2026-12-23T09:00:00Z", expires_at: "2026-12-23T09:32:00Z" };
+    assert.deepEqual(missingFirstModuleRow(running, 0), {
+      session_id: "s1",
+      mock_module_id: "m1",
+      seq: 1,
+      started_at: "2026-12-23T09:00:00Z",
+      expires_at: "2026-12-23T09:32:00Z",
+    });
+  });
+
+  test("an attempt that has its rows, or is over, is left alone", () => {
+    assert.equal(missingFirstModuleRow(session, 1), null);
+    assert.equal(missingFirstModuleRow({ ...session, status: "submitted" }, 0), null);
+    assert.equal(missingFirstModuleRow({ ...session, current_module_id: null }, 0), null);
+  });
+
+  test("the server repairs it on load and when it closes the module", () => {
+    const src = readFileSync(path.join(__dirname, "..", "src/lib/mock-session.ts"), "utf8");
+    const build = src.slice(src.indexOf("async function buildExamState("));
+    assert.match(build.slice(0, 6000), /addMissingFirstModule\(supabase, session, readModules\.length\)/);
+    const finalize = src.slice(src.indexOf("async function finalizeCurrentModule("));
+    assert.match(finalize.slice(0, 8000), /addMissingFirstModule\(supabase, fresh, rows\.length\)/);
+    assert.match(src, /onConflict: "session_id,seq", ignoreDuplicates: true/);
   });
 });
