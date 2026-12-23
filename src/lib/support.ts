@@ -334,13 +334,20 @@ export async function getThreadMessages(threadId: string): Promise<SupportMessag
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+  // Both reads keep their error. Dropped, a failed role read made staff a
+  // student and a failed thread read looked like "no such thread": either
+  // way the page showed an empty conversation, and the staff page then marked
+  // it read, so a student's message could go unanswered. Thrown, the page
+  // shows the error screen with "Try again", and nothing is marked read.
+  const { data: profile, error: pErr } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (pErr) throw pErr;
   const isStaff = STAFF_ROLES.includes(profile?.role as Role);
-  const { data: thread } = await supabase
+  const { data: thread, error: tErr } = await supabase
     .from("support_threads")
     .select("user_id")
     .eq("id", threadId)
     .maybeSingle();
+  if (tErr) throw tErr;
   if (!thread) return [];
   if (!isStaff && thread.user_id !== userId) return [];
 
@@ -410,11 +417,12 @@ export async function markThreadReadByUser(threadId: string): Promise<void> {
   // Own-thread only (CLAUDE.md non-negotiable #3). Staff reading a student's
   // thread must not mark it read on the student's behalf - "Seen" in the admin
   // view means the STUDENT saw it.
-  const { data: thread } = await supabase
+  const { data: thread, error: tErr } = await supabase
     .from("support_threads")
     .select("user_id")
     .eq("id", threadId)
     .maybeSingle();
+  if (tErr) throw tErr;
   if (!thread || thread.user_id !== userId) return;
 
   const { error } = await supabase

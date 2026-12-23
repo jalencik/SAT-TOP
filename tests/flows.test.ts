@@ -366,6 +366,37 @@ describe("support: the unread badge can actually clear", () => {
   });
 });
 
+// A FAILED READ IS AN ERROR, NEVER AN EMPTY CONVERSATION (2026-12-23).
+// getThreadMessages read the viewer's role and the thread without looking at
+// either error. A failed role read made a staff member a "student", a failed
+// thread read looked like "no such thread", and both returned an empty list:
+// staff saw a conversation with no messages, and the page then marked it read,
+// so a student's message could go unanswered. Thrown, the page shows the error
+// screen with "Try again" instead, before anything is marked read.
+describe("support: a failed read of a conversation is an error, not an empty list", () => {
+  for (const name of ["getThreadMessages", "markThreadReadByUser"]) {
+    test(`${name} throws when the thread cannot be read`, () => {
+      const body = functionBody(support, name);
+      const read = body.match(/const \{ data: thread, error: (\w+) \} = await supabase\s*\.from\("support_threads"\)/);
+      assert.ok(read, "the thread read must keep its error");
+      assert.match(body, new RegExp(`if \\(${read[1]}\\) throw ${read[1]}`));
+    });
+  }
+
+  test("getThreadMessages throws when the viewer's role cannot be read", () => {
+    const body = functionBody(support, "getThreadMessages");
+    const read = body.match(/const \{ data: profile, error: (\w+) \} = await supabase\.from\("profiles"\)\.select\("role"\)/);
+    assert.ok(read, "the role read must keep its error, or staff become a student for one page");
+    assert.match(body, new RegExp(`if \\(${read[1]}\\) throw ${read[1]}`));
+  });
+
+  test("the staff page marks a thread read only after its messages were read", () => {
+    const page = read("src/app/app/admin/messages/[id]/page.tsx");
+    assert.ok(page.indexOf("getThreadMessages(id)") < page.indexOf("markThreadReadByStaff(id)"));
+    assert.match(read("src/app/app/error.tsx"), /Try again/);
+  });
+});
+
 describe("the Activate empty state has a way out", () => {
   const SESSION = "the cards that are due";
   async function activate(due: unknown[]): Promise<Piece[]> {
