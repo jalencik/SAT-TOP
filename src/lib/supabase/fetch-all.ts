@@ -19,3 +19,14 @@ export async function fetchAllRows<T>(
   }
   return rows;
 }
+
+// THE SAME CAP APPLIES TO A DATABASE FUNCTION THAT RETURNS ROWS. Sending it a
+// long list of ids in one call came back with at most 1,000 rows and no error,
+// so Mistakes and Saved quietly dropped questions past 1,000. A function that
+// returns at most one row per id is asked in slices of PAGE_SIZE ids, so no
+// answer can reach the cap.
+export function idSlices<T>(ids: readonly T[], size: number = PAGE_SIZE): T[][] {
+  const slices: T[][] = [];
+  for (let at = 0; at < ids.length; at += size) slices.push(ids.slice(at, at + size));
+  return slices;
+}

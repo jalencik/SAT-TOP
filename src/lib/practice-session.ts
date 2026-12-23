@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { DEFAULT_TIMING_MODE, isTimingMode, type TimingMode } from "@/lib/practice-timing";
 import { getAnnotations, type Annotation } from "@/lib/annotations";
 import { getCurrentUserId } from "@/lib/current-user";
-import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { fetchAllRows, idSlices } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import {
   answerOwnQuestion,
@@ -1202,12 +1202,22 @@ async function bankCards(userId: string, attempts: AttemptRow[]): Promise<Questi
   // The RPC is scoped to this student as well as to these ids (CLAUDE.md
   // non-negotiable #3): it joins question_attempts, so a question this student
   // has never attempted cannot come back through it.
-  const { data: cardRows, error: qErr } = await supabase.rpc("attempt_question_cards", {
-    p_user_id: userId,
-    p_question_ids: ids,
-  });
-  if (qErr) throw qErr;
-  const questions = (cardRows ?? []) as {
+  //
+  // IN SLICES OF AT MOST 1,000 IDS. A function's rows are capped at 1,000
+  // too, without an error, so one call for a student with more than 1,000
+  // mistakes dropped the rest from the list and its count (idSlices). One row
+  // per id, so a slice can never be cut; the slices go out together.
+  const answers = await Promise.all(
+    idSlices(ids).map((slice) =>
+      supabase.rpc("attempt_question_cards", {
+        p_user_id: userId,
+        p_question_ids: slice,
+      })
+    )
+  );
+  for (const { error: qErr } of answers) if (qErr) throw qErr;
+  const cardRows = answers.flatMap(({ data }) => data ?? []);
+  const questions = cardRows as {
     id: string;
     section: Section;
     domain: string;

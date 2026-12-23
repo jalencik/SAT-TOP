@@ -7,7 +7,7 @@ import ts from "typescript";
 import { pickLastFinished } from "../src/lib/mock-history";
 import { ROLE_LABELS } from "../src/lib/roles";
 import { parseStoredEstimate } from "../src/lib/score-estimate";
-import { fetchAllRows } from "../src/lib/supabase/fetch-all";
+import { fetchAllRows, idSlices } from "../src/lib/supabase/fetch-all";
 import type { CommunityMessage } from "../src/lib/community";
 import type { MockListItem } from "../src/lib/mock-session";
 import type { PastPaperListRow } from "../src/lib/past-papers";
@@ -775,5 +775,22 @@ describe("the Community room", () => {
     const silent = database(tables, functions);
     await hydrateMessages(silent)(silent, [message("theirs-1", THEM, "Hi")], ME);
     assert.deepEqual(silent.trips, [["profiles"]], "a count was asked for with no message of mine to count");
+  });
+});
+
+// P12 + D8: Mistakes and Saved left out every question past 1,000, because a
+// database function's rows are capped at 1,000 without an error.
+describe("the card read is asked in slices no answer can overflow", () => {
+  test("ids are cut into slices of at most 1,000, nothing lost and nothing twice", () => {
+    const ids = Array.from({ length: 2345 }, (_, i) => `q${i}`);
+    const slices = idSlices(ids);
+    assert.deepEqual(slices.map((s) => s.length), [1000, 1000, 345]);
+    assert.deepEqual(slices.flat(), ids);
+    assert.deepEqual(idSlices([]), []);
+  });
+
+  test("the Mistakes and Saved card read goes through it", () => {
+    const src = readFileSync(path.join(__dirname, "..", "src/lib/practice-session.ts"), "utf8");
+    assert.match(src, /idSlices\(ids\)\.map\(\(slice\) =>\s*supabase\.rpc\("attempt_question_cards"/);
   });
 });
