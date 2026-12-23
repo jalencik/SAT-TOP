@@ -335,3 +335,78 @@ describe("switching Math / Reading / Writing costs no round trip", () => {
     assert.match(list, /s\.subject === subject/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// (e) BACK BRINGS THE SAME LIST BACK
+// ---------------------------------------------------------------------------
+// A student chose Reading and 2018, opened a passage and pressed Back: the list
+// said Math and "All years" under an address that still said reading. Back can
+// restore an older render of the page, so what the server handed down at that
+// time is not what the student chose. The address is.
+
+describe("Back returns to the list the student chose", () => {
+  const source = read(LIST);
+  const list = stripComments(source);
+
+  // Lifted out and run, as above. Both keep their types in the signature.
+  function lift(name: string): (...args: unknown[]) => unknown {
+    const start = source.indexOf(`function ${name}(`);
+    assert.notEqual(start, -1, `${name} is gone or renamed`);
+    const names = source
+      .slice(source.indexOf("(", start) + 1, source.indexOf(")", start))
+      .split(",")
+      .map((p) => p.split(":")[0].trim())
+      .filter(Boolean);
+    return new Function(...names, functionBody(source, `function ${name}(`)) as (
+      ...args: unknown[]
+    ) => unknown;
+  }
+  const KNOWN = ["literature", "history", "social_science", "science", "paired"];
+  const readView = (query: string) => lift("readView")(query, KNOWN);
+  const viewHref = (view: unknown) => lift("viewHref")(view) as string;
+
+  test("every choice survives the trip through the address", () => {
+    const chosen = {
+      subject: "reading",
+      year: "2018",
+      month: "10",
+      region: "USA",
+      types: ["science", "paired"],
+    };
+    const href = viewHref(chosen);
+    assert.ok(href.startsWith("/app/past-papers?"), href);
+    assert.deepEqual(readView(href.split("?")[1]), chosen);
+  });
+
+  test("a list nobody narrowed keeps its short address", () => {
+    const open = { subject: "writing", year: "all", month: "all", region: "all", types: [] };
+    assert.equal(viewHref(open), "/app/past-papers?subject=writing");
+    assert.deepEqual(readView("subject=writing"), open);
+  });
+
+  test("old and broken addresses still open a list", () => {
+    const subject = (query: string) => (readView(query) as { subject: string }).subject;
+    assert.equal(subject(""), "math");
+    assert.equal(subject("subject=rw"), "reading", "links from before Writing had a tab");
+    assert.equal(subject("subject=nonsense"), "math");
+    assert.deepEqual((readView("subject=reading&type=nonsense") as { types: string[] }).types, []);
+  });
+
+  test("the list opens on the address, not on what the server once rendered", () => {
+    assert.match(list, /readView\(fromUrl, KNOWN_TYPES\)/);
+    assert.match(list, /useSearchParams\(\)/);
+    assert.doesNotMatch(list, /useState[^;]*initialSubject/, "a restored page shows the old subject again");
+  });
+
+  test("a year the subject does not have never empties the list", () => {
+    // The address can be typed or old. A chooser falls back to "all" when its
+    // value is not among its own options.
+    const offered = lift("offered") as (v: string, o: { value: string }[]) => string;
+    const options = [{ value: "all" }, { value: "2018" }];
+    assert.equal(offered("2018", options), "2018");
+    assert.equal(offered("1999", options), "all");
+    for (const name of ["year", "month", "region"]) {
+      assert.match(list, new RegExp(`const ${name} = offered\\(view\\.${name}, ${name}Options\\)`));
+    }
+  });
+});

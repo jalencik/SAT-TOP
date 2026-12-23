@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { PAST_PAPER_SUBJECT_LABEL, type PastPaperSubject } from "@/lib/past-paper-subject";
 import type {
   PastPaperListRow,
@@ -77,6 +78,8 @@ const PASSAGE_TYPES: { type: ReadingPassageType; label: string }[] = [
   { type: "science", label: "Science" },
   { type: "paired", label: "Paired passages" },
 ];
+
+const KNOWN_TYPES = PASSAGE_TYPES.map(({ type }) => type);
 
 const PASSAGE_TYPE_LABEL: Record<ReadingPassageType, string> = {
   literature: "Literature",
@@ -169,9 +172,55 @@ function formatMyResult(correct: number, answered: number, total: number): strin
   return `${correct} of ${total} correct`;
 }
 
+// WHAT IS CHOSEN LIVES IN THE ADDRESS, ALL OF IT.
+//
+// The three helpers below are lifted out and run by
+// tests/past-papers-list.test.ts, so each keeps its types in the signature and
+// uses nothing from module scope.
+type View = {
+  subject: PastPaperSubject;
+  year: string;
+  month: string;
+  region: string;
+  types: ReadingPassageType[];
+};
+
+// ?subject=rw is from before Writing had a tab of its own; it meant Reading.
+function readView(query: string, known: readonly ReadingPassageType[]): View {
+  const params = new URLSearchParams(query);
+  const subject = params.get("subject");
+  const types = params.getAll("type");
+  return {
+    subject:
+      subject === "reading" || subject === "rw"
+        ? "reading"
+        : subject === "writing"
+          ? "writing"
+          : "math",
+    year: params.get("year") ?? "all",
+    month: params.get("month") ?? "all",
+    region: params.get("region") ?? "all",
+    types: known.filter((type) => types.includes(type)),
+  };
+}
+
+function viewHref(view: View): string {
+  const params = new URLSearchParams({ subject: view.subject });
+  if (view.year !== "all") params.set("year", view.year);
+  if (view.month !== "all") params.set("month", view.month);
+  if (view.region !== "all") params.set("region", view.region);
+  for (const type of view.types) params.append("type", type);
+  return `/app/past-papers?${params}`;
+}
+
+// An address can be old or typed by hand. A year this subject does not have
+// would empty the list under a chooser that shows something else.
+function offered(value: string, options: readonly { value: string }[]): string {
+  return options.some((option) => option.value === value) ? value : "all";
+}
+
 export function PastPapersList({
   sections,
-  initialSubject,
 }: {
   sections: PastPaperListRow[];
   initialSubject: PastPaperSubject;
@@ -182,13 +231,25 @@ export function PastPapersList({
   // page. Switching subject therefore costs zero requests: no server render, no
   // Supabase read, no blanked list while something loads, and the year / month
   // / region choosers keep working the instant the new rows appear.
-  const [subject, setSubject] = useState<PastPaperSubject>(initialSubject);
-  const [year, setYear] = useState("all");
-  const [month, setMonth] = useState("all");
-  const [region, setRegion] = useState("all");
-  const [types, setTypes] = useState<ReadingPassageType[]>([]);
+  //
+  // THE CHOICE IS READ FROM THE ADDRESS, NOT FROM initialSubject. Back restores
+  // an older render of this page, with the subject the server knew THEN: a
+  // student who chose Reading, opened a passage and pressed Back got Math under
+  // an address that still said reading, and lost the year as well.
+  //
+  // `lastUrl` lets the address win when it changes under a mounted page. Why it
+  // is compared with the last render and not with the choice: see
+  // ReviewQuestionTables.tsx, which has the same few lines.
+  const fromUrl = useSearchParams().toString();
+  const [view, setView] = useState<View>(() => readView(fromUrl, KNOWN_TYPES));
+  const [lastUrl, setLastUrl] = useState(fromUrl);
+  if (fromUrl !== lastUrl) {
+    setLastUrl(fromUrl);
+    setView(readView(fromUrl, KNOWN_TYPES));
+  }
+  const { subject, types } = view;
 
-  // THE URL STILL SAYS WHICH TAB IS OPEN, WITHOUT ASKING FOR THE PAGE AGAIN.
+  // THE URL STILL SAYS WHAT IS CHOSEN, WITHOUT ASKING FOR THE PAGE AGAIN.
   //
   // history.replaceState, not router.push: push is the round trip that was just
   // removed. Next reads its own router state back out of the History API, so
@@ -199,16 +260,22 @@ export function PastPapersList({
   // would otherwise stack five history entries, and the student pressing Back
   // to leave the catalogue would walk backwards through their own tab taps
   // instead. A tab is a view of one page, not five pages.
+  function choose(next: View) {
+    setView(next);
+    // Guarded as CourseCatalog guards its own: a failure here must never stop
+    // the list from changing.
+    try {
+      window.history.replaceState(null, "", viewHref(next));
+    } catch {
+      // Ignored on purpose.
+    }
+  }
+
   function chooseSubject(next: PastPaperSubject) {
-    setSubject(next);
     // A year that exists in Reading need not exist in Math, and a filter left
     // set across the switch shows an empty list with no visible cause - the
     // same reason choosing a year resets the month below.
-    setYear("all");
-    setMonth("all");
-    setRegion("all");
-    setTypes([]);
-    window.history.replaceState(null, "", `/app/past-papers?subject=${next}`);
+    choose({ subject: next, year: "all", month: "all", region: "all", types: [] });
   }
 
   const inSubject = useMemo(
@@ -228,6 +295,7 @@ export function PastPapersList({
       ...years.map((y) => ({ value: String(y), label: String(y) })),
     ];
   }, [inSubject]);
+  const year = offered(view.year, yearOptions);
 
   const inYear = useMemo(
     () => inSubject.filter((s) => year === "all" || String(s.paper.year) === year),
@@ -241,6 +309,7 @@ export function PastPapersList({
       ...months.map((m) => ({ value: String(m), label: MONTHS[m] })),
     ];
   }, [inYear]);
+  const month = offered(view.month, monthOptions);
 
   const inMonth = useMemo(
     () => inYear.filter((s) => month === "all" || String(s.paper.month) === month),
@@ -256,6 +325,7 @@ export function PastPapersList({
       ...regions.map((r) => ({ value: r, label: REGION_FILTER_LABELS[r] })),
     ];
   }, [inMonth]);
+  const region = offered(view.region, regionOptions);
 
   const inRegion = useMemo(
     () => inMonth.filter((s) => region === "all" || s.paper.region === region),
@@ -278,9 +348,10 @@ export function PastPapersList({
   const showTypeFilter = subject === "reading";
 
   function toggleType(type: ReadingPassageType) {
-    setTypes((current) =>
-      current.includes(type) ? current.filter((t) => t !== type) : [...current, type]
-    );
+    choose({
+      ...view,
+      types: types.includes(type) ? types.filter((t) => t !== type) : [...types, type],
+    });
   }
 
   // REGION IS ASKED ONLY WHEN THERE IS SOMETHING TO CHOOSE BETWEEN. Every
@@ -321,30 +392,23 @@ export function PastPapersList({
               label="Year"
               value={year}
               options={yearOptions}
-              onChange={(v) => {
-                setYear(v);
-                // The month and region almost certainly do not exist inside
-                // the new year, and leaving them set shows an empty list with
-                // no visible cause.
-                setMonth("all");
-                setRegion("all");
-              }}
+              // The month and region almost certainly do not exist inside
+              // the new year, and leaving them set shows an empty list with
+              // no visible cause.
+              onChange={(v) => choose({ ...view, year: v, month: "all", region: "all" })}
             />
             <FilterSelect
               label="Month"
               value={month}
               options={monthOptions}
-              onChange={(v) => {
-                setMonth(v);
-                setRegion("all");
-              }}
+              onChange={(v) => choose({ ...view, month: v, region: "all" })}
             />
             {showRegion && (
               <FilterSelect
                 label="Region"
                 value={region}
                 options={regionOptions}
-                onChange={setRegion}
+                onChange={(v) => choose({ ...view, region: v })}
               />
             )}
           </div>
@@ -367,7 +431,7 @@ export function PastPapersList({
                 <FilterChip
                   label="All types"
                   active={types.length === 0}
-                  onClick={() => setTypes([])}
+                  onClick={() => choose({ ...view, types: [] })}
                 />
                 {PASSAGE_TYPES.map(({ type, label }) => (
                   <FilterChip
