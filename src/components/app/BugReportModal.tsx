@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { createBugReportAttachmentUpload, submitBugReport } from "@/lib/bug-reports";
 import { useDialog } from "@/components/app/useDialog";
 import { CloseIcon } from "@/components/practice/exam-icons";
@@ -77,22 +77,41 @@ export function BugReportModal({
     if (dropped) setFile(dropped);
   }
 
-  async function handleSubmit(formData: FormData) {
-    setState("submitting");
+  // The messages below say "send the report without it", and nothing on the
+  // screen could take the picture off: the student had to close the window,
+  // and everything they had written went with it.
+  function removeFile() {
+    setFile(null);
+    setState("idle");
+    setErrorMsg("");
+    const input = fileInputRef.current;
+    if (!input) return;
+    // Emptied as well, because the browser says nothing when the picture that
+    // is chosen is the one it already holds. And the focus goes there, because
+    // the button that had it is gone.
+    input.value = "";
+    input.focus();
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    // onSubmit and not <form action={fn}>: React empties such a form when the
+    // action ends, also after a failure, so the student had to write the whole
+    // report again. In the mock exam that costs them exam time.
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
     formData.set("urgency", urgency);
+    setState("submitting");
     // WHY THIS try/catch IS NOT OPTIONAL, and why it matters more now.
     //
     // submitBugReport returns its refusals as values, but the call itself can
-    // still reject, and so can the two new network steps below. This is a
-    // React 19 <form action>, so an uncaught throw here goes to the nearest
-    // error boundary - and this modal is mounted INSIDE the mock exam surface
-    // (ExamScreen renders it deliberately, so the dialog is painted while the
-    // exam is fullscreen).
-    //
-    // So one Supabase blip while a student reported a problem would replace a
-    // running 2h14m mock exam with an error page. The one control whose entire
-    // job is "something is broken, tell someone" was the control most able to
-    // destroy an attempt.
+    // still reject, and so can the two new network steps below. Uncaught, the
+    // button would say "Sending…" for ever. While this was a <form action> it
+    // was worse: the throw went to the nearest error boundary, and this modal
+    // is mounted INSIDE the mock exam surface (ExamScreen renders it
+    // deliberately, so the dialog is painted while the exam is fullscreen), so
+    // one Supabase blip could replace a running 2h14m mock exam with an error
+    // page. The one control whose entire job is "something is broken, tell
+    // someone" was the control most able to destroy an attempt.
     //
     // The screenshot upload is a whole extra round trip to a different host,
     // on a mobile connection, so it is the most likely thing in here to fail -
@@ -154,12 +173,15 @@ export function BugReportModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" onClick={resetAndClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={resetAndClose}>
       <div
         ref={dialogRef}
         {...dialogProps}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-card bg-surface p-6"
+        // It scrolls when the screen is lower than it is. With a screenshot
+        // and an error sentence in it, Submit would be under the edge of a
+        // small phone.
+        className="max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-card bg-surface p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="bug-report-title" className="font-heading text-lg font-semibold text-text">
@@ -185,7 +207,7 @@ export function BugReportModal({
             </button>
           </div>
         ) : (
-          <form action={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <label htmlFor="bug-report-description" className="text-sm text-text-2">
                 What went wrong?
@@ -236,7 +258,7 @@ export function BugReportModal({
                 htmlFor="bug-report-file"
                 onDrop={handleDrop}
                 onDragOver={(e) => e.preventDefault()}
-                className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-card border border-dashed border-input-border p-4 text-center text-sm text-text-2 focus-within:border-blue"
+                className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-card border border-dashed border-input-border p-4 text-center text-sm wrap-anywhere text-text-2 focus-within:border-blue"
               >
                 {file ? file.name : "Drag a screenshot here, or click to choose a file"}
                 <input
@@ -252,6 +274,18 @@ export function BugReportModal({
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
               </label>
+              {file && (
+                // Under the dropzone and not inside it: a press on anything in
+                // a <label> opens the file picker as well.
+                <button
+                  type="button"
+                  onClick={removeFile}
+                  disabled={state === "submitting"}
+                  className="flex min-h-11 items-center justify-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift disabled:opacity-60"
+                >
+                  Remove screenshot
+                </button>
+              )}
               </>
             ) : (
               <p className="text-xs text-pretty text-text-3">

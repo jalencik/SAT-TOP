@@ -40,7 +40,13 @@ export function WordCard({ word }: { word: VocabularyWord }) {
     return (
       <li className="rounded-card border border-blue bg-surface p-4">
         <form
-          action={(formData) =>
+          // onSubmit and not <form action={fn}>: React empties such a form
+          // when the action ends, also after a failed save. The student's
+          // meaning was gone, and a second Save stored the old one in its
+          // place and closed the editor as if all was well.
+          onSubmit={(e) => {
+            e.preventDefault();
+            const formData = new FormData(e.currentTarget);
             startTransition(async () => {
               setError(null);
               try {
@@ -61,8 +67,8 @@ export function WordCard({ word }: { word: VocabularyWord }) {
                 // e.message here is framework noise, never a sentence.
                 setError("Could not save this word. Check your connection and try again.");
               }
-            })
-          }
+            });
+          }}
           className="flex flex-col gap-2"
         >
           <input type="hidden" name="id" value={word.id} />
