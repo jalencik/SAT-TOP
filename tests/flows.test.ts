@@ -333,6 +333,30 @@ describe("support: a staff reply does not reopen a thread staff just closed", ()
   });
 });
 
+// A REPLY THAT DID NOT REOPEN THE CONVERSATION WAS STILL "SENT" (2026-12-23).
+// The message was stored, then the conversation row was updated with the
+// result thrown away. When that second write failed, the student saw their
+// message under "This conversation is closed", and staff never saw it as new.
+// Now the update is checked and tried once more; if it still fails, the
+// message is taken back and the student is told it did not go, so pressing
+// Send again neither loses it nor posts it twice.
+describe("support: a reply always reopens the conversation, or it is not reported as sent", () => {
+  const reply = functionBody(support, "replyToThread");
+
+  test("the conversation update keeps its result and is tried a second time", () => {
+    assert.match(reply, /const patch = \(\) => supabase\.from\("support_threads"\)\.update\(threadPatch\)\.eq\("id", threadId\)/);
+    assert.match(reply, /let \{ error: patchErr \} = await patch\(\);\s*if \(patchErr\) \(\{ error: patchErr \} = await patch\(\)\);/);
+    assert.doesNotMatch(reply, /\n\s*await supabase\.from\("support_threads"\)\.update\(/, "no update whose result is dropped");
+  });
+
+  test("when it still fails, the stored message is taken back and the reply is not called sent", () => {
+    const failed = reply.slice(reply.indexOf("if (patchErr) {"));
+    assert.ok(reply.indexOf("if (patchErr) {") > 0);
+    assert.match(failed, /from\("support_messages"\)\.delete\(\)\.eq\("id", sent\.id\)\.eq\("author_id", userId\)/);
+    assert.ok(failed.indexOf("ok: false") < failed.indexOf("ok: true"), "the failure returns before the success");
+  });
+});
+
 describe("support: the admin inbox is bounded and cannot silently lose threads", () => {
   const list = functionBody(support, "listAllThreads");
 

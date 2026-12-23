@@ -275,13 +275,17 @@ export async function replyToThread(threadId: string, body: string): Promise<Sup
   // from_admin predates the mentor roles and is now shorthand for "posted by
   // staff, not the student" - renaming the column would touch every reader
   // of support_messages for no behavioural change.
-  const { error } = await supabase.from("support_messages").insert({
-    thread_id: threadId,
-    author_id: userId,
-    from_admin: isStaff,
-    body: trimmed,
-    read_by_user: !isStaff,
-  });
+  const { data: sent, error } = await supabase
+    .from("support_messages")
+    .insert({
+      thread_id: threadId,
+      author_id: userId,
+      from_admin: isStaff,
+      body: trimmed,
+      read_by_user: !isStaff,
+    })
+    .select("id")
+    .single();
   if (error) throw error;
 
   // THE STUDENT REOPENS A CLOSED THREAD. STAFF DO NOT.
@@ -302,7 +306,22 @@ export async function replyToThread(threadId: string, body: string): Promise<Sup
     last_message_at: new Date().toISOString(),
   };
   if (!isStaff) threadPatch.status = "open";
-  await supabase.from("support_threads").update(threadPatch).eq("id", threadId);
+
+  // THE SECOND WRITE IS CHECKED. supabase-js does not throw, and this result
+  // was thrown away: when it failed, the message was stored but the
+  // conversation stayed closed and old, so staff never saw it as new while the
+  // student was told it was sent. It is tried once more (an update is not
+  // retried by patient-fetch). If it still fails, the message is taken back
+  // and the reply is reported as not sent, so a second press neither loses it
+  // nor posts it twice.
+  const patch = () => supabase.from("support_threads").update(threadPatch).eq("id", threadId);
+  let { error: patchErr } = await patch();
+  if (patchErr) ({ error: patchErr } = await patch());
+  if (patchErr) {
+    const { error: undoErr } = await supabase.from("support_messages").delete().eq("id", sent.id).eq("author_id", userId);
+    if (undoErr) throw patchErr;
+    return { ok: false, message: "Could not send. Check your connection and try again." };
+  }
 
   revalidatePath("/app/messages");
   revalidatePath("/app/admin/messages");
