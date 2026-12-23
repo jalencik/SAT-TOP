@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   INTERRUPTION_GRACE_MS,
+  RETURN_SETTLE_MS,
+  createFocusWatch,
   createStrikeTracker,
   type StrikeTracker,
 } from "@/lib/strike-policy";
@@ -265,5 +267,106 @@ describe("the phone's own screen timeout must not cost a strike", () => {
     // Removing the cause is the fix. Widening the forgiveness would have made
     // the three-strike rule weaker for everyone in order to fix an accident.
     assert.equal(INTERRUPTION_GRACE_MS, 5000);
+  });
+});
+
+// E3 + E5 + E6: one absence, at most one strike, full screen included. The
+// events are driven in the orders phones really send them.
+describe("one absence costs at most one strike, whatever order the events come in", () => {
+  const LONG = INTERRUPTION_GRACE_MS + 15_000;
+  const strikes = (outcomes: { strike: boolean }[]) => outcomes.filter((o) => o.strike).length;
+
+  test("Android app switch, full screen dropped late: a long absence is ONE strike", () => {
+    const w = createFocusWatch();
+    w.leave(0); // hidden
+    w.leave(5); // blur
+    const out = [w.due(INTERRUPTION_GRACE_MS)]; // the grace timer, if it ran
+    out.push(w.back(LONG)); // visible
+    out.push(w.back(LONG + 10)); // focus
+    w.fullscreenLost(LONG + 200, true); // the late event, after the return
+    out.push(w.due(LONG + 200 + INTERRUPTION_GRACE_MS + 1));
+    assert.equal(strikes(out), 1);
+    assert.equal(w.count, 1);
+    assert.equal(w.isAway, false, "the late event opened an absence nobody can end");
+    assert.equal(w.needsFullscreen, true, "the student must be offered the way back");
+    w.fullscreenBack(LONG + 9000);
+    assert.equal(w.needsFullscreen, false);
+  });
+
+  test("Android two-second glance, full screen dropped late: no strike", () => {
+    const w = createFocusWatch();
+    w.leave(0);
+    const out = [w.back(2000)];
+    w.fullscreenLost(2150, true);
+    out.push(w.due(2150 + INTERRUPTION_GRACE_MS + 1));
+    out.push(w.due(60_000));
+    assert.equal(strikes(out), 0);
+  });
+
+  test("full screen dropped first, then the page hidden: one absence, ended by the return", () => {
+    const w = createFocusWatch();
+    w.fullscreenLost(0, true);
+    w.leave(20);
+    const out = [w.back(LONG)];
+    assert.equal(strikes(out), 1);
+    assert.equal(w.isAway, false);
+    assert.equal(w.needsFullscreen, true);
+  });
+
+  test("frozen timers: nothing ran while away, the return still charges once", () => {
+    const w = createFocusWatch();
+    w.leave(0);
+    const out = [w.back(LONG), w.due(LONG + 1)];
+    w.fullscreenLost(LONG + 100, true);
+    out.push(w.due(LONG + 100 + INTERRUPTION_GRACE_MS * 2));
+    assert.equal(strikes(out), 1);
+  });
+
+  test("Esc with the page on screen: back into full screen within the grace costs nothing", () => {
+    const w = createFocusWatch();
+    w.fullscreenLost(0, true);
+    assert.equal(w.needsFullscreen, true, "the way back is offered at once");
+    assert.equal(w.isAway, true);
+    const out = [w.due(1000), w.fullscreenBack(3000), w.due(3000 + INTERRUPTION_GRACE_MS)];
+    assert.equal(strikes(out), 0);
+    assert.equal(w.isAway, false);
+  });
+
+  test("Esc and staying out of full screen: one strike, and a later return adds none", () => {
+    const w = createFocusWatch();
+    w.fullscreenLost(0, true);
+    const out = [w.due(INTERRUPTION_GRACE_MS)];
+    out.push(w.back(INTERRUPTION_GRACE_MS + 100)); // a stray focus event does not end it
+    assert.equal(w.isAway, true);
+    out.push(w.fullscreenBack(30_000));
+    assert.equal(strikes(out), 1);
+  });
+
+  test("a blur and focus during a full-screen absence do not end it", () => {
+    const w = createFocusWatch();
+    w.fullscreenLost(0, true);
+    w.back(100);
+    assert.equal(w.isAway, true);
+  });
+
+  test("a separate later Esc, well after a return, is its own absence", () => {
+    const w = createFocusWatch();
+    w.leave(0);
+    w.back(1000);
+    w.fullscreenLost(1000 + RETURN_SETTLE_MS + 1, true);
+    assert.equal(w.isAway, true);
+  });
+});
+
+describe("the exam screen uses the focus watch", () => {
+  const screen = readFileSync(path.join(__dirname, "..", "src/components/mock/ExamScreen.tsx"), "utf8");
+  test("full screen coming back ends a full-screen absence", () => {
+    assert.match(screen, /focusWatchRef\.current\.fullscreenBack\(/);
+  });
+  test("a way back into full screen is offered on the question screen", () => {
+    assert.match(screen, /<FullscreenReturnOverlay/);
+  });
+  test("a strike's warning is shown when its reply lands on a page the student is looking at", () => {
+    assert.match(screen, /document\.visibilityState === "visible"[\s\S]{0,200}setStrikeWarningVisible\(true\)/);
   });
 });

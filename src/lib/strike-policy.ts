@@ -135,3 +135,115 @@ export function createStrikeTracker(): StrikeTracker {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// ONE ABSENCE, AT MOST ONE STRIKE - FULL SCREEN INCLUDED.
+//
+// The tracker above decides how LONG an absence was. This decides what an
+// absence IS, from the events the browser actually sends, because on phones
+// they do not come in a tidy order:
+//
+//   * Switching apps on Android drops full screen AND hides the page. By the
+//     web standard the full-screen event is sent with the next drawn frame,
+//     and a hidden page draws none, so it can arrive just AFTER the student is
+//     back. The exam read that late event as a new departure that nothing
+//     ever ended: one absence cost two strikes, and a two-second glance cost
+//     one.
+//   * Dropping out of full screen while the page stays on screen (Esc, a Back
+//     gesture) sends no return event at all. Going back into full screen was
+//     not a return either, so the promised few seconds could not be used, and
+//     there was no button to go back with.
+//
+// The rules, all of them the owner's except the last, which is how they are
+// kept:
+//
+//   1. Three strikes end the module, leaving full screen counts, and a return
+//      within INTERRUPTION_GRACE_MS costs nothing. Unchanged.
+//   2. One absence is everything from the first sign of leaving to the return.
+//      A full-screen loss while already away is part of it.
+//   3. A full-screen loss that arrives within RETURN_SETTLE_MS after a return
+//      belongs to the absence that just ended. It costs nothing more, but the
+//      exam asks for full screen again (needsFullscreen).
+//   4. A full-screen loss on its own, with the page on screen, is an absence
+//      that only going back into full screen ends. needsFullscreen is true at
+//      once, so the screen can offer the way back straight away.
+//   5. A device without the Fullscreen API never sends these events, so none
+//      of this can appear or charge there.
+//
+// Pure, like the tracker: every call takes `now`, nothing holds a timer.
+export const RETURN_SETTLE_MS = 2000;
+
+export type FocusWatch = {
+  /** The page was hidden, or the window lost focus. */
+  leave(nowMs: number): void;
+  /** The page is visible again, or the window has focus again. */
+  back(nowMs: number): StrikeOutcome;
+  /** Full screen was dropped. `pageVisible` is whether the page is still shown. */
+  fullscreenLost(nowMs: number, pageVisible: boolean): void;
+  /** Full screen is back. */
+  fullscreenBack(nowMs: number): StrikeOutcome;
+  /** The grace timer fired, or any other moment worth checking. */
+  due(nowMs: number): StrikeOutcome;
+  /** An absence is open. */
+  readonly isAway: boolean;
+  /** Full screen was lost and has not come back: offer the way back. */
+  readonly needsFullscreen: boolean;
+  readonly count: number;
+};
+
+export function createFocusWatch(): FocusWatch {
+  const tracker = createStrikeTracker();
+  // What opened the current absence. Only "page" ends on a page return; an
+  // absence opened by a full-screen loss ends only when full screen is back,
+  // so a stray focus event cannot quietly close it.
+  let awayBy: "page" | "fullscreen" | null = null;
+  let lastReturnAt = -Infinity;
+  let fullscreenLost = false;
+
+  function close(nowMs: number): StrikeOutcome {
+    awayBy = null;
+    lastReturnAt = nowMs;
+    return tracker.return(nowMs);
+  }
+
+  return {
+    leave(nowMs) {
+      if (awayBy === null) tracker.depart(nowMs);
+      // The page going away during a full-screen absence makes it a page
+      // absence: the return that follows ends it.
+      awayBy = "page";
+    },
+    back(nowMs) {
+      if (awayBy !== "page") return { strike: false, count: tracker.count, terminate: false };
+      return close(nowMs);
+    },
+    fullscreenLost(nowMs, pageVisible) {
+      fullscreenLost = true;
+      if (awayBy !== null) return;
+      if (!pageVisible) {
+        this.leave(nowMs);
+        return;
+      }
+      if (nowMs - lastReturnAt < RETURN_SETTLE_MS) return;
+      tracker.depart(nowMs);
+      awayBy = "fullscreen";
+    },
+    fullscreenBack(nowMs) {
+      fullscreenLost = false;
+      if (awayBy !== "fullscreen") return { strike: false, count: tracker.count, terminate: false };
+      return close(nowMs);
+    },
+    due(nowMs) {
+      return tracker.commitIfOverdue(nowMs);
+    },
+    get isAway() {
+      return awayBy !== null;
+    },
+    get needsFullscreen() {
+      return fullscreenLost;
+    },
+    get count() {
+      return tracker.count;
+    },
+  };
+}

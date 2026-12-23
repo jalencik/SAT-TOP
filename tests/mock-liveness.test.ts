@@ -323,7 +323,7 @@ describe("an ejected attempt can still show the modules that were scored", () =>
     assert.match(src, /setVoidNoticeSeq\(null\)/);
     // A new module is a new strike budget on the server; the screen agrees.
     const reset = src.slice(src.indexOf("A NEW MODULE IS A NEW STRIKE BUDGET"));
-    assert.match(reset.slice(0, 1500), /strikeTrackerRef\.current = createStrikeTracker\(\);/);
+    assert.match(reset.slice(0, 1500), /focusWatchRef\.current = createFocusWatch\(\);/);
     assert.match(reset.slice(0, 1500), /setStrikeCount\(state\.strikeCount\);/);
   });
 

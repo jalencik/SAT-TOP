@@ -48,7 +48,7 @@ import { NotesPanel } from "@/components/practice/NotesPanel";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { useDialog } from "@/components/app/useDialog";
 import { lockAppChrome } from "@/components/app/AppShellClient";
-import { INTERRUPTION_GRACE_MS, STRIKE_LIMIT, createStrikeTracker } from "@/lib/strike-policy";
+import { INTERRUPTION_GRACE_MS, STRIKE_LIMIT, createFocusWatch } from "@/lib/strike-policy";
 import { ExamResults, TierChip } from "@/components/mock/ExamResults";
 import { gridInTextAllowed } from "@/lib/mock-errors";
 import {
@@ -501,7 +501,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // fires blur AND visibilitychange AND often fullscreenchange, and repeated
   // depart() calls while already away are ignored without restarting the
   // grace clock.
-  const strikeTrackerRef = useRef(createStrikeTracker());
+  //
+  // Since 2026-12-23 the tracker sits inside createFocusWatch, which also
+  // decides what one absence IS when full screen is dropped late or on its own
+  // (one absence, at most one strike - see its header).
+  const focusWatchRef = useRef(createFocusWatch());
+  // Full screen was dropped and has not come back: the way back is offered at
+  // once, over the exam (FullscreenReturnOverlay).
+  const [fullscreenPrompt, setFullscreenPrompt] = useState(false);
   // When the detector became live. Everything within START_GRACE_MS of it is
   // the module's own startup transition, not a student leaving.
   const guardArmedAtRef = useRef(0);
@@ -973,7 +980,8 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // strike ended the attempt; now the exam carries on after one, and a
     // tracker left holding the old departure would never arm on the next
     // module's first real one.
-    strikeTrackerRef.current = createStrikeTracker();
+    focusWatchRef.current = createFocusWatch();
+    setFullscreenPrompt(false);
     if (strikeTimerRef.current !== null) {
       clearTimeout(strikeTimerRef.current);
       strikeTimerRef.current = null;
@@ -1121,9 +1129,15 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // fullscreen element mid-transition exits fullscreen right when the module
   // starts. document.documentElement never unmounts, so it survives every
   // phase change this screen makes.
-  const requestMockFullscreen = useCallback(() => {
+  // `onRefused` hears a request the browser turned down, for the one caller
+  // that has to know: the way back after full screen was lost.
+  const requestMockFullscreen = useCallback((onRefused?: () => void) => {
     const el = document.documentElement;
-    if (!el.requestFullscreen || document.fullscreenElement || fsPendingRef.current) return;
+    if (!el.requestFullscreen) {
+      onRefused?.();
+      return;
+    }
+    if (document.fullscreenElement || fsPendingRef.current) return;
     fsPendingRef.current = true;
     // Entering fullscreen makes the browser emit its own fullscreenchange, and
     // briefly reports the document as hidden mid-transition - a tester captured
@@ -1140,6 +1154,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       })
       .catch(() => {
       fsPendingRef.current = false;
+      onRefused?.();
       // Rejected - no live user gesture, a browser policy, or a browser like
       // iOS Safari with no Fullscreen API at all. Focus mode still does its
       // job without it: this screen already covers the whole viewport with
@@ -1202,12 +1217,19 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           if (!result) return;
           setStrikeCount(result.count);
           if (result.count < STRIKE_LIMIT) {
-            // Owed, not shown. A strike can be charged while the student is
-            // still in another app (the grace timer fires there), and a
+            // SHOWN WHEN THE REPLY LANDS, if the student is looking. The flag
+            // used to be set here and read only at the next return, but the
+            // return that charged the strike had already read it - before this
+            // reply could arrive - so the warning came one absence late, after
+            // some harmless glance. Owed only while the page is hidden: a
             // warning painted on a screen nobody is looking at is a warning
-            // nobody reads - the same reasoning useFocusMode's bannerVisible
-            // has always used. acknowledgeReturn pays this on the way back.
-            pendingWarningRef.current = true;
+            // nobody reads, and acknowledgeReturn pays it on the way back.
+            if (document.visibilityState === "visible") {
+              pendingWarningRef.current = false;
+              setStrikeWarningVisible(true);
+            } else {
+              pendingWarningRef.current = true;
+            }
             return;
           }
           setTerminatedSeq(liveModuleSeq);
@@ -1265,8 +1287,52 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // idempotent per departure, so calling it from both is safe and neither can
   // double-charge.
   const commitDeparture = useCallback(() => {
-    applyStrikeOutcome(strikeTrackerRef.current.commitIfOverdue(Date.now()));
+    applyStrikeOutcome(focusWatchRef.current.due(Date.now()));
   }, [applyStrikeOutcome]);
+
+  // After every event: the grace timer runs exactly while an absence is open,
+  // and the way back into full screen is offered while it is lost and the page
+  // is on screen.
+  const settleFocusEvent = useCallback(() => {
+    const watch = focusWatchRef.current;
+    setFullscreenPrompt(watch.needsFullscreen && document.visibilityState === "visible");
+    if (!watch.isAway) {
+      if (strikeTimerRef.current !== null) {
+        clearTimeout(strikeTimerRef.current);
+        strikeTimerRef.current = null;
+      }
+      return;
+    }
+    // Only the FIRST event of an absence arms the timer. Re-arming on the
+    // blur that follows a visibilitychange would push the deadline out on
+    // every event and a real departure could avoid being counted by firing
+    // events.
+    if (strikeTimerRef.current !== null) return;
+    strikeTimerRef.current = setTimeout(() => {
+      strikeTimerRef.current = null;
+      commitDeparture();
+      // If that was the third strike the screen has already swapped. If not,
+      // the warning is shown when the charge's reply lands, or on the return.
+    }, INTERRUPTION_GRACE_MS);
+  }, [commitDeparture]);
+
+  // The one button on FullscreenReturnOverlay. If the browser refuses to go
+  // back into full screen, the student cannot do what is asked, so they are
+  // not held to it: the absence ends as if full screen had come back.
+  const returnToFullscreen = useCallback(() => {
+    requestMockFullscreen(() => {
+      applyStrikeOutcome(focusWatchRef.current.fullscreenBack(Date.now()));
+      setFullscreenPrompt(false);
+    });
+  }, [requestMockFullscreen, applyStrikeOutcome]);
+
+  // Pays a warning owed from while the student was away.
+  const payOwedWarning = useCallback(() => {
+    if (pendingWarningRef.current) {
+      pendingWarningRef.current = false;
+      setStrikeWarningVisible(true);
+    }
+  }, []);
 
   const registerDeparture = useCallback(() => {
     // A deliberate exit through the menu is not an interruption - see
@@ -1280,23 +1346,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // two seconds of Start, before a single question was drawn.
     if (now - guardArmedAtRef.current < START_GRACE_MS) return;
 
-    const tracker = strikeTrackerRef.current;
-    const wasAway = tracker.isAway;
-    tracker.depart(now);
-    // Only the FIRST event of a departure arms the timer. Re-arming on the
-    // blur that follows a visibilitychange would push the deadline out on
-    // every event and a real departure could avoid being counted by firing
-    // events. The tracker ignores the repeat calls too; this stops the timer
-    // from being restarted by them.
-    if (wasAway || strikeTimerRef.current !== null) return;
-    strikeTimerRef.current = setTimeout(() => {
-      strikeTimerRef.current = null;
-      commitDeparture();
-      // If that was the third strike the screen has already swapped. If not,
-      // the student is still away and the warning waits for their return -
-      // acknowledgeReturn shows it.
-    }, INTERRUPTION_GRACE_MS);
-  }, [commitDeparture]);
+    focusWatchRef.current.leave(now);
+    settleFocusEvent();
+  }, [settleFocusEvent]);
 
   // Reveals the warning overlay on the way back - a warning shown while the
   // student is away from the tab is a warning nobody reads, same reasoning as
@@ -1304,28 +1356,26 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // render below already swapped to the academic-integrity screen by the time
   // this could possibly fire again.
   const acknowledgeReturn = useCallback(() => {
-    const tracker = strikeTrackerRef.current;
-    if (!tracker.isAway) return;
-    if (strikeTimerRef.current !== null) {
-      clearTimeout(strikeTimerRef.current);
-      strikeTimerRef.current = null;
+    const watch = focusWatchRef.current;
+    if (!watch.isAway) {
+      settleFocusEvent();
+      return;
     }
-    // The tracker decides, from how long they were actually gone - not from
+    // The watch decides, from how long they were actually gone - not from
     // whether the timer happened to fire. A phone that froze our timer while
     // the student was on a call still charges the strike here, and a student
     // back inside the grace window is charged nothing even if the timer was
-    // late. Either way this closes the departure.
-    applyStrikeOutcome(tracker.return(Date.now()));
-    // Pay whatever warning is owed - whether this return charged the strike or
-    // the grace timer already did while they were away. A brief interruption
-    // owes nothing and passes in silence, which is the whole point of the
-    // owner's decision: a student who declined a call should not come back to
-    // a red screen telling them they are one step from losing the module.
-    if (pendingWarningRef.current) {
-      pendingWarningRef.current = false;
-      setStrikeWarningVisible(true);
-    }
-  }, [applyStrikeOutcome]);
+    // late. An absence opened by leaving full screen is not ended by this:
+    // only full screen coming back ends it (createFocusWatch).
+    applyStrikeOutcome(watch.back(Date.now()));
+    settleFocusEvent();
+    // Pay whatever warning is owed from while they were away. A brief
+    // interruption owes nothing and passes in silence, which is the whole
+    // point of the owner's decision: a student who declined a call should not
+    // come back to a red screen telling them they are one step from losing
+    // the module.
+    payOwedWarning();
+  }, [applyStrikeOutcome, settleFocusEvent, payOwedWarning]);
 
   const dismissStrikeWarning = useCallback(() => {
     setStrikeWarningVisible(false);
@@ -1358,32 +1408,23 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       else acknowledgeReturn();
     }
     function onFullscreenChange() {
-      if (document.fullscreenElement) return;
-      registerDeparture();
-      // Esc-exiting fullscreen leaves the tab visible and the window focused,
-      // so no blur/focus/visibilitychange pair is coming - the student never
-      // left the page. Two consequences, and they pull in opposite directions
-      // now that a departure has to be SUSTAINED to count:
-      //
-      //   * nothing will call acknowledgeReturn, so the grace timer armed by
-      //     registerDeparture is the only thing that can ever charge this. It
-      //     runs in a foreground tab, so it is reliable here.
-      //   * the warning would then be owed with no return to pay it. This is
-      //     the one case where the student IS looking at the screen the whole
-      //     time, so the timer settles it directly.
-      //
-      // Which means Esc still costs a strike, but only if fullscreen stays
-      // dropped for the grace window - a student who Escs and immediately
-      // clicks back into fullscreen is not charged, exactly like the phone
-      // interruptions this rule was rewritten for.
-      window.setTimeout(() => {
-        if (document.fullscreenElement) return;
-        commitDeparture();
-        if (pendingWarningRef.current) {
-          pendingWarningRef.current = false;
-          setStrikeWarningVisible(true);
-        }
-      }, INTERRUPTION_GRACE_MS + 50);
+      const now = Date.now();
+      const watch = focusWatchRef.current;
+      if (document.fullscreenElement) {
+        // Back in full screen: this ends an absence that leaving full screen
+        // opened, within the grace at no cost. Before 2026-12-23 nothing did,
+        // so an Esc always cost a strike five seconds later.
+        applyStrikeOutcome(watch.fullscreenBack(now));
+        settleFocusEvent();
+        payOwedWarning();
+        return;
+      }
+      // Our own exit (Leave) and the module's own start are not departures.
+      if (leavingRef.current || now - guardArmedAtRef.current < START_GRACE_MS) return;
+      // On Android this event can arrive just after the return from another
+      // app; the watch counts it as part of that absence, not a new one.
+      watch.fullscreenLost(now, document.visibilityState === "visible");
+      settleFocusEvent();
     }
 
     window.addEventListener("blur", onBlur);
@@ -1402,7 +1443,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         strikeTimerRef.current = null;
       }
     };
-  }, [state.phase, terminated, registerDeparture, acknowledgeReturn, commitDeparture]);
+  }, [state.phase, terminated, registerDeparture, acknowledgeReturn, applyStrikeOutcome, settleFocusEvent, payOwedWarning]);
 
   // Covers the case a page load lands directly on a live module - refreshing
   // mid-module, or a link straight into an already-started session - where
@@ -2642,6 +2683,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           navigator (z-10) and the bug report modal (z-50, but earlier) all
           end up underneath this. Strikes 1 and 2 only; the 3rd swaps the
           entire screen to the academic-integrity return above instead. */}
+      {/* Under the strike warning (z-70), over everything else: the exam is not
+          worked outside full screen, and this is the one button that goes back.
+          Never shown where full screen was not lost, so a device without the
+          Fullscreen API never sees it. */}
+      {fullscreenPrompt && state.phase === "live" && !terminated && (
+        <FullscreenReturnOverlay onReturn={returnToFullscreen} />
+      )}
+
       {strikeWarningVisible && (
         <StrikeWarningOverlay strikeCount={strikeCount} onContinue={dismissStrikeWarning} />
       )}
@@ -2752,6 +2801,38 @@ function LeaveExamDialog({
           Stay in the exam
         </button>
       </div>
+    </div>
+  );
+}
+
+// Shown the moment full screen is dropped while the exam is on screen (Esc, a
+// Back gesture, or a phone dropping it on the way back from another app). The
+// start card promises that coming back within a few seconds counts for
+// nothing; this is the way back that promise needs. One big button.
+function FullscreenReturnOverlay({ onReturn }: { onReturn: () => void }) {
+  const { ref, dialogProps } = useDialog({
+    open: true,
+    onClose: onReturn,
+    labelledBy: "fullscreen-return-heading",
+    describedBy: "fullscreen-return-detail",
+    role: "alertdialog",
+  });
+  return (
+    <div
+      ref={ref}
+      {...dialogProps}
+      data-theme="dark"
+      className="fixed inset-0 z-[65] flex flex-col items-center justify-center gap-3 bg-bar px-6 text-center text-text"
+    >
+      <p id="fullscreen-return-heading" className="font-heading text-xl font-semibold text-text">
+        You left full screen.
+      </p>
+      <p id="fullscreen-return-detail" className="max-w-sm text-base text-text-2">
+        Go back within a few seconds and nothing is counted. Your answers are as you left them, and the clock keeps running.
+      </p>
+      <button type="button" onClick={onReturn} data-dialog-autofocus className={`mt-2 ${MAIN_BUTTON} min-h-14 px-8`}>
+        Go back to full screen
+      </button>
     </div>
   );
 }
