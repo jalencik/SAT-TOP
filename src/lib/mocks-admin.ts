@@ -221,7 +221,7 @@ function refusalForBuildError(message: string): AdminRefusal {
       `There are not enough questions left to build a whole mock. This one needs ${need} ` +
         `${DIFFICULTY_WORD[difficulty] ?? difficulty} "${domain}" questions from ` +
         `${SECTION_WORD[section] ?? section}, and only ${found} ${Number(found) === 1 ? "is" : "are"} ` +
-        `still unused. Every mock uses a question only once, so the bank has to grow before another ` +
+        `still unused. This button only takes unused questions, so the bank has to grow before another ` +
         `mock can be built. Nothing was changed.`
     );
   }
