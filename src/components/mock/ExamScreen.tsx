@@ -15,6 +15,7 @@ import {
   type ExamQuestion,
 } from "@/lib/mock-session";
 import { useExamAutosave } from "@/lib/exam-autosave";
+import { mayHandIn, sendWaitingAnswers, unsentAnswersLine } from "@/lib/exam-queue";
 import { clockMayBeHidden } from "@/lib/practice-timing";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { CalculatorIcon, ReferenceIcon } from "@/components/practice/exam-icons";
@@ -321,6 +322,13 @@ function mayWarmFigures(): boolean {
 // on a screen that has stopped answering them.
 const LEAVE_FLUSH_CAP_MS = 4000;
 
+// How long Submit, with time left, keeps trying to send waiting answers before
+// it gives the module back to the student instead of handing it in without
+// them (see mayHandIn in exam-queue.ts). The "Submitting" screen is up for all
+// of it. Between tries it pauses, so a dead link is not hammered.
+const SUBMIT_SEND_WAIT_MS = 6000;
+const SEND_RETRY_PAUSE_MS = 1500;
+
 function leaveDestination(kind: "later" | "close"): string {
   return kind === "later" ? "/app/mocks" : "/app";
 }
@@ -354,7 +362,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [timerVisible, setTimerVisible] = useState(true);
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState(false);
+  // Why the last Submit did not close the module. "held": answers were still
+  // waiting on this phone and there was time left, so the module was kept.
+  // "failed": the hand-in request itself did not get through. `unsent` is how
+  // many answers were still waiting at that moment.
+  const [submitProblem, setSubmitProblem] = useState<{ kind: "held" | "failed"; unsent: number } | null>(null);
+  // Answers still waiting when Leave was pressed. While it is above 0 the
+  // leave dialog says so and offers to leave anyway.
+  const [unsentOnLeave, setUnsentOnLeave] = useState(0);
   // Separate from `busy`, which also covers starting a module. Only submitting
   // takes over the whole screen - see the SubmittingScreen return below.
   const [submitting, setSubmitting] = useState(false);
@@ -535,7 +550,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const leavingRef = useRef(false);
 
   const router = useRouter();
-  const { status, enqueue, flush, resetError } = useExamAutosave(state.sessionId);
+  const { status, enqueue, flush, resetError, unsentAnswers } = useExamAutosave(state.sessionId);
 
   const activeModule = state.module;
   const questions = useMemo(() => activeModule?.questions ?? [], [activeModule]);
@@ -674,17 +689,31 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // below can list a plain value in their deps (the React Compiler lint
   // refuses an optional chain there).
   const liveModuleSeq = state.module?.seq;
-  const finishModule = useCallback(async () => {
+  // `timeUp` is true only when the clock reached zero. Then the module is
+  // handed in as it stands; with time left it is handed in only once no answer
+  // is waiting on this phone (mayHandIn).
+  const finishModule = useCallback(async (timeUp: boolean) => {
     // A third strike must never race a submit that was already in flight when
     // it landed into actually finalizing (scoring, saving) this module.
     if (busy || terminated) return;
     setBusy(true);
     setSubmitting(true);
-    setSubmitError(false);
+    setSubmitProblem(null);
+    let unsent = 0;
     try {
       // Push every queued answer before closing, so an answer given in the last
       // seconds still counts. The server rejects anything that arrives late.
-      await flush();
+      // One flush stops at the first failed request, so keep trying for a few
+      // seconds while the Submitting screen is up.
+      unsent = timeUp
+        ? await flush()
+        : await sendWaitingAnswers(flush, { budgetMs: SUBMIT_SEND_WAIT_MS, pauseMs: SEND_RETRY_PAUSE_MS });
+      if (!mayHandIn({ unsentAnswers: unsent, timeUp })) {
+        // Back to the check page, module still open, nothing lost: the answers
+        // stay queued here and the retry timer keeps sending them.
+        setSubmitProblem({ kind: "held", unsent });
+        return;
+      }
       // The seq names the module THIS tab is showing. If the server has since
       // moved the attempt on (a second device submitted, or a timeout landed),
       // it refuses to close the newer module and just returns current state.
@@ -695,15 +724,15 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       // A dropped connection on submit used to leave the button looking
       // pressable with nothing telling the student it had not gone through -
       // on the slow mobile connections this app targets that is a real way to
-      // submit, see nothing happen, and give up. The clock is still running
-      // and every answer is already saved (flush() above), so the honest fix
-      // is to say so and let them press Submit again, not to fail silently.
-      setSubmitError(true);
+      // submit, see nothing happen, and give up. Say so and let them press
+      // Submit again, not fail silently.
+      setSubmitProblem({ kind: "failed", unsent });
     } finally {
       setBusy(false);
       setSubmitting(false);
     }
   }, [busy, terminated, flush, state.sessionId, liveModuleSeq]);
+  const handInAtZero = useCallback(() => void finishModule(true), [finishModule]);
 
   // Walking out of a live module, on purpose, from the overflow menu.
   //
@@ -735,22 +764,36 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // screen, disabled and saying what it is doing, for the whole of it: the
   // dialog used to vanish on the tap and leave the student looking at an
   // unchanged exam until the page jumped away on its own.
+  //
+  // IT NO LONGER LEAVES WITHOUT A WORD WHEN ANSWERS ARE STILL WAITING. The
+  // dialog used to promise "every answer is already saved" and leave after the
+  // wait whatever the wait found. Answers left in this phone's storage are only
+  // sent if this exam is opened again here before the module's time runs out,
+  // so a student who leaves has to know that first. `anyway` is the second
+  // press, after the dialog has said how many are waiting.
   const leaveExam = useCallback(
-    async (destination: string) => {
+    async (destination: string, anyway: boolean) => {
       // A second press in the same frame, before the disabled buttons render.
       if (leavingRef.current) return;
       leavingRef.current = true;
       setLeaving(true);
       await Promise.race([
-        flush(),
+        sendWaitingAnswers(flush, { budgetMs: LEAVE_FLUSH_CAP_MS, pauseMs: SEND_RETRY_PAUSE_MS }),
         new Promise<void>((resolve) => window.setTimeout(resolve, LEAVE_FLUSH_CAP_MS)),
       ]);
+      const unsent = unsentAnswers();
+      if (unsent > 0 && !anyway) {
+        leavingRef.current = false;
+        setLeaving(false);
+        setUnsentOnLeave(unsent);
+        return;
+      }
       if (document.fullscreenElement) {
         await document.exitFullscreen?.().catch(() => {});
       }
       router.push(destination);
     },
-    [flush, router]
+    [flush, router, unsentAnswers]
   );
 
   // Opening either leave dialog starts fetching the page it leads to, while
@@ -2155,7 +2198,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             visible={timerVisible}
             onHide={() => setTimerVisible(false)}
             onShow={() => setTimerVisible(true)}
-            onExpire={finishModule}
+            onExpire={handInAtZero}
           />
         }
         end={
@@ -2359,10 +2402,13 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
       {view === "review" ? (
         <BottomBar
           notice={
-            submitError && (
+            submitProblem && (
               <p role="alert" className="mx-auto max-w-[47rem] px-4 pt-3 text-base text-red">
-                Couldn&apos;t submit - check your connection and press Submit module again. Your answers are
-                already saved.
+                {submitProblem.kind === "held"
+                  ? `${unsentAnswersLine(submitProblem.unsent)} Check your connection and press Submit module again.`
+                  : submitProblem.unsent > 0
+                    ? `Couldn't submit. ${unsentAnswersLine(submitProblem.unsent)} Check your connection and press Submit module again.`
+                    : "Couldn't submit. Your answers are saved. Check your connection and press Submit module again."}
               </p>
             )
           }
@@ -2374,7 +2420,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           >
             Back to questions
           </button>
-          <button type="button" onClick={finishModule} disabled={busy} className={`${MAIN_BUTTON} px-6`}>
+          <button type="button" onClick={() => void finishModule(false)} disabled={busy} className={`${MAIN_BUTTON} px-6`}>
             {busy ? "Submitting…" : "Submit module"}
           </button>
         </BottomBar>
@@ -2434,12 +2480,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           kind={leavePrompt}
           leaving={leaving}
           saving={status.pendingCount > 0}
+          unsent={unsentOnLeave}
           onCancel={() => {
             if (leaving) return;
             setLeavePrompt(null);
+            setUnsentOnLeave(0);
           }}
           onConfirm={() => {
-            void leaveExam(leaveDestination(leavePrompt));
+            void leaveExam(leaveDestination(leavePrompt), unsentOnLeave > 0);
           }}
         />
       )}
@@ -2482,12 +2530,16 @@ function LeaveExamDialog({
   kind,
   leaving,
   saving,
+  unsent,
   onCancel,
   onConfirm,
 }: {
   kind: "later" | "close";
   leaving: boolean;
   saving: boolean;
+  // Answers still waiting after Leave tried to send them. Above 0, the dialog
+  // says so and its first button leaves anyway.
+  unsent: number;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -2519,8 +2571,13 @@ function LeaveExamDialog({
         {later ? "Continue later?" : "Close the mock?"}
       </p>
       <p id="leave-exam-detail" className="max-w-sm text-base text-text-2">
-        Every answer you have given is already saved, and this attempt stays open - it will say
-        Resume on the mock list and reopen on your first unanswered question.
+        {unsent > 0
+          ? `${unsentAnswersLine(unsent)} ${unsent === 1 ? "It is" : "They are"} sent only if you open this exam again on this phone before the module's time runs out.`
+          : saving
+            ? "Your last answers are still being sent. Leave sends them first."
+            : "Your answers are saved."}{" "}
+        This attempt stays open - it will say Resume on the mock list and reopen on your first
+        unanswered question.
       </p>
       <p id="leave-exam-warning" className="max-w-sm text-base text-red">
         This module&apos;s clock keeps running while you are away. It does not pause. If it runs out
@@ -2536,7 +2593,7 @@ function LeaveExamDialog({
           disabled={leaving}
           className="flex min-h-12 items-center justify-center rounded-control border border-input-border px-6 text-base text-text hover:bg-surface disabled:opacity-60"
         >
-          {leaving ? pendingLabel : later ? "Leave and continue later" : "Close the mock"}
+          {leaving ? pendingLabel : unsent > 0 ? "Leave anyway" : later ? "Leave and continue later" : "Close the mock"}
         </button>
         <button
           type="button"
@@ -2782,7 +2839,7 @@ function SaveIndicator({
   if (lastError === "module_closed") {
     return (
       <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-red" role="status">
-        Time ran out before your last answer reached us, so it was not counted.
+        An answer reached us after this module had closed, so it was not counted.
       </div>
     );
   }

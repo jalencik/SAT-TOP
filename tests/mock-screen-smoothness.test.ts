@@ -690,7 +690,7 @@ describe("ExamScreen: leaving the exam answers the tap", () => {
 
   test("a second press cannot start a second exit, and the wait is spoken as well as shown", () => {
     const leave = screen.slice(screen.indexOf("const leaveExam = useCallback("));
-    const body = leave.slice(0, leave.indexOf("[flush, router]"));
+    const body = leave.slice(0, leave.indexOf("[flush, router, unsentAnswers]"));
     const guard = body.indexOf("if (leavingRef.current) return;");
     assert.ok(guard !== -1 && guard < body.indexOf("leavingRef.current = true"), "two quick taps run two exits");
     // A disabled button loses focus, so its new label alone is silent to a
@@ -700,8 +700,8 @@ describe("ExamScreen: leaving the exam answers the tap", () => {
 
   test("the wait for the save queue is capped, and the strike detector is off before it starts", () => {
     const leave = screen.slice(screen.indexOf("const leaveExam = useCallback("));
-    const body = leave.slice(0, leave.indexOf("[flush, router]"));
-    assert.match(body, /Promise\.race\(\[\s*flush\(\),/);
+    const body = leave.slice(0, leave.indexOf("[flush, router, unsentAnswers]"));
+    assert.match(body, /Promise\.race\(\[\s*sendWaitingAnswers\(flush,/);
     assert.match(body, /setTimeout\(resolve, LEAVE_FLUSH_CAP_MS\)/);
     assert.ok(body.indexOf("leavingRef.current = true") < body.indexOf("await"));
   });

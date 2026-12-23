@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveExamAnswer, setExamMarked } from "@/lib/mock-session";
-import { settleQueuedWrite } from "@/lib/exam-queue";
+import { countUnsentAnswers, settleQueuedWrite } from "@/lib/exam-queue";
 
 // If a student ever says "it lost my answer", this is the file to read.
 //
@@ -84,7 +84,7 @@ export function useExamAutosave(sessionId: string) {
   const flushingRef = useRef(false);
   // The promise of the flush currently draining the queue, so a concurrent
   // caller can await the real work instead of getting an instant resolve.
-  const activeFlushRef = useRef<Promise<void> | null>(null);
+  const activeFlushRef = useRef<Promise<number> | null>(null);
   // How many flushes in a row could not reach the server. A ref, not state,
   // because the retry timer reads it when it fires - re-rendering the exam
   // screen because a retry failed is exactly the cost the setStatus bail-out
@@ -114,14 +114,22 @@ export function useExamAutosave(sessionId: string) {
   // module was scored without the in-flight write, and the student saw "time
   // ran out before your last answer reached us" after pressing Submit. A
   // second caller now awaits the run that is already draining the queue.
-  const flush = useCallback(async (): Promise<void> => {
+  //
+  // IT ANSWERS HOW MANY ANSWERS ARE STILL WAITING. It used to resolve the same
+  // way whether the queue drained or a request failed, and Submit read that as
+  // "everything is on the server" and closed the module without the waiting
+  // answers (see mayHandIn in exam-queue.ts). The number is read from the
+  // queue itself when the run ends, so it is true for every caller, the one
+  // that started the run and the ones that waited on it.
+  const unsentAnswers = useCallback(() => countUnsentAnswers(queueRef.current.values()), []);
+  const flush = useCallback(async (): Promise<number> => {
     if (flushingRef.current) {
       // The running flush drains with `while (queue.size > 0)`, so a write
       // queued while it is mid-request is picked up by that same loop. The one
       // narrow gap - queued in the instant the loop is exiting - is covered by
       // the retry interval below.
       await activeFlushRef.current;
-      return;
+      return unsentAnswers();
     }
     flushingRef.current = true;
     const run = (async () => {
@@ -143,7 +151,7 @@ export function useExamAutosave(sessionId: string) {
           // is what widens the retry window; see retryDelayMs.
           consecutiveFailuresRef.current++;
           setStatus((s) => ({ ...s, lastError: "network", pendingCount: queueRef.current.size }));
-          return;
+          return unsentAnswers();
         }
 
         // The server answered - saved or refused, it does not matter which.
@@ -207,10 +215,11 @@ export function useExamAutosave(sessionId: string) {
           s.pendingCount === queueRef.current.size ? s : { ...s, pendingCount: queueRef.current.size }
         );
       }
+      return unsentAnswers();
     })();
     activeFlushRef.current = run;
     return run;
-  }, [sessionId, persist]);
+  }, [sessionId, persist, unsentAnswers]);
 
   const enqueue = useCallback(
     (write: PendingWrite) => {
@@ -302,5 +311,5 @@ export function useExamAutosave(sessionId: string) {
     setStatus((s) => (s.lastError === null ? s : { ...s, lastError: null }));
   }, []);
 
-  return { status, enqueue, flush, resetError };
+  return { status, enqueue, flush, resetError, unsentAnswers };
 }

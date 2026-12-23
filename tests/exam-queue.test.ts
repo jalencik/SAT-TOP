@@ -2,7 +2,13 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { settleQueuedWrite } from "@/lib/exam-queue";
+import {
+  countUnsentAnswers,
+  mayHandIn,
+  sendWaitingAnswers,
+  settleQueuedWrite,
+  unsentAnswersLine,
+} from "@/lib/exam-queue";
 
 // A REFUSED ANSWER MUST NEVER TAKE THE NEXT ONE WITH IT.
 //
@@ -99,5 +105,110 @@ describe("the autosave hook uses the rule on BOTH branches", () => {
     assert.doesNotMatch(src, /queueRef\.current\.delete\(key\)/);
     const uses = src.match(/settleQueuedWrite\(queueRef\.current, key, write\)/g) ?? [];
     assert.equal(uses.length, 2, "the saved and the refused branch must both settle through settleQueuedWrite");
+  });
+});
+
+// E1 + E9: Submit closed the module with answers still waiting on the phone,
+// and those answers were refused as late and lost.
+describe("a module is never handed in while an answer is only on the phone", () => {
+  test("only answers are counted, not marks for review", () => {
+    assert.equal(
+      countUnsentAnswers([
+        { kind: "answer" },
+        { kind: "mark" },
+        { kind: "answer" },
+      ]),
+      2
+    );
+    assert.equal(countUnsentAnswers([{ kind: "mark" }]), 0);
+  });
+
+  test("with time left, waiting answers hold the module open", () => {
+    assert.equal(mayHandIn({ unsentAnswers: 3, timeUp: false }), false);
+    assert.equal(mayHandIn({ unsentAnswers: 0, timeUp: false }), true);
+  });
+
+  test("when the time is over, the module is handed in as it stands", () => {
+    assert.equal(mayHandIn({ unsentAnswers: 3, timeUp: true }), true);
+  });
+
+  function fakeClock() {
+    let t = 0;
+    return { now: () => t, sleep: async (ms: number) => void (t += ms) };
+  }
+
+  test("sending is tried again after a failed request, until all are sent", async () => {
+    const clock = fakeClock();
+    // The first request drops; the connection then comes back.
+    const results = [3, 0];
+    let calls = 0;
+    const unsent = await sendWaitingAnswers(async () => results[calls++], {
+      budgetMs: 6000,
+      pauseMs: 1500,
+      ...clock,
+    });
+    assert.equal(unsent, 0);
+    assert.equal(calls, 2);
+  });
+
+  test("it gives up after its time and says how many are still waiting", async () => {
+    const clock = fakeClock();
+    let calls = 0;
+    const unsent = await sendWaitingAnswers(
+      async () => {
+        calls++;
+        return 2;
+      },
+      { budgetMs: 6000, pauseMs: 1500, ...clock }
+    );
+    assert.equal(unsent, 2);
+    assert.ok(calls >= 2 && calls <= 4, `tried ${calls} times`);
+    assert.ok(clock.now() < 6000, "it must not wait past its budget");
+  });
+
+  test("nothing waiting means one quick look and no pause", async () => {
+    const clock = fakeClock();
+    let calls = 0;
+    const unsent = await sendWaitingAnswers(
+      async () => {
+        calls++;
+        return 0;
+      },
+      { budgetMs: 6000, pauseMs: 1500, ...clock }
+    );
+    assert.equal(unsent, 0);
+    assert.equal(calls, 1);
+    assert.equal(clock.now(), 0);
+  });
+});
+
+describe("the exam screen goes through the rule", () => {
+  test("Submit asks mayHandIn before closing the module", () => {
+    const src = stripComments(read("src/components/mock/ExamScreen.tsx"));
+    const submitAt = src.indexOf("submitCurrentModule(state.sessionId");
+    const askAt = src.indexOf("mayHandIn(");
+    assert.ok(askAt > 0 && askAt < submitAt, "the module must not be closed before the rule is asked");
+  });
+
+  test("flush() says how many answers are still waiting", () => {
+    const src = stripComments(read("src/lib/exam-autosave.ts"));
+    assert.match(src, /async \(\): Promise<number>/);
+  });
+
+  test("the leave dialog no longer promises that everything is saved", () => {
+    const src = read("src/components/mock/ExamScreen.tsx");
+    assert.doesNotMatch(src, /Every answer you have given is already saved/);
+  });
+
+  test("a refused answer does not blame the clock", () => {
+    const src = read("src/components/mock/ExamScreen.tsx");
+    assert.doesNotMatch(src, /Time ran out before your last answer reached us/);
+  });
+});
+
+describe("what a student is told about waiting answers", () => {
+  test("says how many, and that they are safe on this phone", () => {
+    assert.equal(unsentAnswersLine(1), "1 answer has not reached us yet. It is safe on this phone.");
+    assert.equal(unsentAnswersLine(4), "4 answers have not reached us yet. They are safe on this phone.");
   });
 });
