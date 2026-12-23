@@ -112,7 +112,7 @@ describe("a grid-in opened from Mistakes and left untouched is not re-submitted"
     // without pressing Check must still have that answer saved (CLAUDE.md
     // non-negotiable #5).
     const branch = gridInBranch();
-    assert.match(branch, /await saveAnswer\(\s*q\.id\s*,\s*value\s*\)/);
+    assert.match(branch, /await saveAnswer\(\s*q\.id\s*,\s*value\s*[,)]/);
     assert.match(branch, /setResults\(/);
   });
 
@@ -209,5 +209,65 @@ describe("Finish writes the Performance record only after the last saves have la
     const waitAt = advance.indexOf("await submitQueueRef.current;");
     assert.ok(waitAt !== -1, "Finish does not wait for queued saves");
     assert.ok(waitAt < advance.indexOf("recordCheckpoint("), "the checkpoint can overtake a queued save");
+  });
+});
+
+// P1 + D5 + D6: every tap on a wrong option, and every half-typed answer that
+// left the box, was a permanent miss before the student pressed Check.
+describe("a pick is not a verdict", () => {
+  const src = read("src/components/practice/QuestionScreen.tsx").replace(/\r\n/g, "\n");
+  const session = read("src/lib/practice-session.ts").replace(/\r\n/g, "\n");
+  const sql = read("supabase/migrations/20261223140000_a_pick_is_not_a_verdict.sql");
+
+  test("a tap saves a pick at once, and judges nothing", () => {
+    const pick = src.slice(src.indexOf("async function handlePick("));
+    assert.match(pick.slice(0, 5000), /await submitSequenced\(questionId, choiceLabel, \{ pick: true \}\)/);
+    assert.match(session, /export async function savePick\(questionId: string, choice: string\): Promise<void>/);
+    assert.match(session, /rpc\("record_question_pick"/);
+  });
+
+  test("Check writes the verdict, and a wrong answer already judged here is not a second miss", () => {
+    const check = src.slice(src.indexOf("async function handleCheck("));
+    assert.match(check, /submitSequenced\(checkedId, checkedChoice, \{ count: !wrongChoices\.includes\(checkedChoice\) \}\)/);
+    assert.match(check, /const countThisMiss = !wrongChoices\.includes\(typed\);/);
+  });
+
+  test("leaving with a pick made in this visit writes its verdict; hiding the page does not", () => {
+    const flush = src.slice(src.indexOf("async function flushPendingAnswer("));
+    assert.match(flush, /if \(reason === "hide"\) return null;/);
+    assert.match(flush, /submitSequenced\(q\.id, leftChoice, \{ count: !wrongChoices\.includes\(leftChoice\) \}\)/);
+    assert.match(src, /flushRef\.current = \(\) => void flushPendingAnswer\("hide"\);/);
+  });
+
+  test("a typed answer leaving the box is a pick", () => {
+    assert.match(src, /onSprBlur=\{saveTypedPick\}/);
+    const typed = src.slice(src.indexOf("function saveTypedPick("));
+    assert.match(typed.slice(0, 1200), /submitSequenced\(q\.id, value, \{ pick: true \}\)/);
+  });
+
+  test("the pick leaves answered_at alone, so it is no answer anywhere", () => {
+    const pickFn = sql.slice(sql.indexOf("function public.record_question_pick"), sql.indexOf("function public.record_book_pick"));
+    assert.doesNotMatch(pickFn, /answered_at|is_correct|wrong_count/);
+    assert.match(pickFn, /picked_choice/);
+  });
+
+  test("the verdict counts a miss once: not when told not to, not for the same choice again", () => {
+    const verdict = sql.slice(sql.indexOf("function public.record_question_verdict"), sql.indexOf("function public.record_book_verdict"));
+    assert.match(verdict, /when p_is_correct or not p_count then 0/);
+    assert.match(verdict, /a\.selected_choice is not distinct from p_choice\s+and a\.is_correct is not null\s+and a\.picked_choice is null then 0/);
+    assert.match(verdict, /picked_choice\s+= null/);
+  });
+
+  test("a picked, never judged question comes back picked and unchecked", async () => {
+    const { attemptAsShown } = await import("../src/lib/practice-filters");
+    assert.deepEqual(attemptAsShown({ selected_choice: "A", is_correct: false, picked_choice: "C" }), {
+      selectedChoice: "C",
+      isCorrect: null,
+    });
+    assert.deepEqual(attemptAsShown({ selected_choice: "A", is_correct: false, picked_choice: null }), {
+      selectedChoice: "A",
+      isCorrect: false,
+    });
+    assert.deepEqual(attemptAsShown(null), { selectedChoice: null, isCorrect: null });
   });
 });

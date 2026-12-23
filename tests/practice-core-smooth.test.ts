@@ -279,8 +279,9 @@ describe("faster moves do not let anything stale or late through", () => {
     // a microtask - so without a direct send the answer queued behind that
     // read in Next's one-at-a-time action queue.
     const submit = fn(screen, "submitSequenced");
-    assert.match(submit, /submitsInFlightRef\.current === 0\s*\?\s*submitAnswer\(/);
-    assert.match(submit, /submitQueueRef\.current\.then\(\(\) => submitAnswer\(/, "a busy queue must still keep click order");
+    // `send` is the pick or the verdict (savePick / submitAnswer).
+    assert.match(submit, /submitsInFlightRef\.current === 0\s*\?\s*send\(\)/);
+    assert.match(submit, /submitQueueRef\.current\.then\(send\)/, "a busy queue must still keep click order");
   });
 
   test("a late reply never overwrites a cached copy the student has since changed", () => {

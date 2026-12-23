@@ -149,3 +149,17 @@ export function countMatching(matrix: SkillMatrix, difficulties: string[], statu
   }
   return sum;
 }
+
+// WHAT THE QUESTION SCREEN SHOWS FOR A STORED ATTEMPT.
+//
+// A tap before Check is a pick, not a verdict (migration 20261223140000): it
+// waits in picked_choice, and selected_choice / is_correct keep the last
+// verdict, which is all the filters, Mistakes and Home ever read. The screen
+// shows the pick when there is one, unjudged, so a question picked and never
+// checked never comes back judged.
+export function attemptAsShown(
+  row: { selected_choice: string | null; is_correct: boolean | null; picked_choice?: string | null } | null
+): { selectedChoice: string | null; isCorrect: boolean | null } {
+  if (row?.picked_choice != null) return { selectedChoice: row.picked_choice, isCorrect: null };
+  return { selectedChoice: row?.selected_choice ?? null, isCorrect: row?.is_correct ?? null };
+}
