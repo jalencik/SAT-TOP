@@ -1,4 +1,4 @@
-import { test, describe, beforeEach } from "node:test";
+import { test, describe, beforeEach, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -75,24 +75,33 @@ const signedPermits: { bucket: string; objectPath: string }[] = [];
 const serverSideUploads: string[] = [];
 
 let signedInUserId = SIGNED_IN;
-let claimAnswer: (kind: string) => boolean = () => true;
+let claimAnswer: (kind: string, args: Record<string, unknown>) => boolean = () => true;
 let signFailure: { message: string } | null = null;
 let insertFailure: { message: string } | null = null;
+let readFailure: { message: string } | null = null;
+let insertTakesMs = 0;
+// The rows that are really there, newest last. An insert that fails adds none.
+let stored: { user_id: string; created_at: string }[] = [];
 let signedUrlFor: (bucket: string, objectPath: string) => string = (bucket, objectPath) =>
   `/object/upload/sign/${bucket}/${objectPath}?token=fake`;
 
 const fakeSupabase = {
   rpc: async (fn: string, args: Record<string, unknown>) => {
     rpcCalls.push({ fn, args });
-    return { data: claimAnswer(String(args.p_kind)), error: null };
+    return { data: claimAnswer(String(args.p_kind), args), error: null };
   },
   from(table: string) {
     if (table === "bug_reports") {
       return {
         insert: async (row: Record<string, unknown>) => {
           inserts.push(row);
+          if (insertTakesMs) await new Promise((written) => setTimeout(written, insertTakesMs));
+          if (!insertFailure) {
+            stored.push({ user_id: String(row.user_id), created_at: new Date(Date.now()).toISOString() });
+          }
           return { error: insertFailure };
         },
+        select: () => reportsOf(stored),
       };
     }
     throw new Error(`a bug report touched an unexpected table: ${table}`);
@@ -113,6 +122,18 @@ const fakeSupabase = {
     },
   },
 };
+
+// A read of the reports. The filters are applied, so a lost one shows.
+function reportsOf(rows: { user_id: string; created_at: string }[]) {
+  return {
+    eq: (column: "user_id", value: string) => reportsOf(rows.filter((r) => r[column] === value)),
+    gte: (column: "created_at", from: string) => reportsOf(rows.filter((r) => r[column] >= from)),
+    order: (column: "created_at", { ascending }: { ascending: boolean }) =>
+      reportsOf([...rows].sort((a, b) => a[column].localeCompare(b[column]) * (ascending ? 1 : -1))),
+    limit: async (count: number) =>
+      readFailure ? { data: null, error: readFailure } : { data: rows.slice(0, count), error: null },
+  };
+}
 
 type Loader = (this: unknown, request: string, ...rest: unknown[]) => unknown;
 const cjs = Module as unknown as { _load: Loader };
@@ -156,6 +177,9 @@ beforeEach(() => {
   claimAnswer = () => true;
   signFailure = null;
   insertFailure = null;
+  readFailure = null;
+  insertTakesMs = 0;
+  stored = [];
   signedUrlFor = (bucket, objectPath) => `/object/upload/sign/${bucket}/${objectPath}?token=fake`;
 });
 
@@ -535,5 +559,130 @@ describe("the key comes back from the browser, so the key is checked", () => {
     await submitBugReport(reportForm({ attachment: "../elsewhere/x.png" }));
 
     assert.deepEqual(kindsClaimed(), [], "a rejected key consumed the student's report slot");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// "WE HAVE EVERYTHING SO FAR" IS SAID ABOUT REPORTS THAT ARE THERE.
+//
+// The slot is claimed before the report is written, so it is spent as well when
+// the writing fails. The student read "Please try again in a moment", did so,
+// and was told "we have everything so far" about a report nobody had.
+//
+// The slots below behave like claim_rate_limit_slot in the database (migration
+// 20260908140000), and the clock is moved by hand.
+
+describe("a report that could not be saved is not called received", () => {
+  const SECOND = 1000;
+  const MINUTE = 60 * SECOND;
+  const TIMED_OUT = { message: "canceling statement due to statement timeout" };
+  const START = Date.parse("2026-12-23T06:00:00Z");
+  let now = START;
+  const real = { now: Date.now, error: console.error, warn: console.warn };
+
+  before(() => {
+    Date.now = () => now;
+    // The reason of every failure goes to the log, as it should.
+    console.error = console.warn = () => {};
+  });
+  after(() => {
+    Date.now = real.now;
+    console.error = real.error;
+    console.warn = real.warn;
+  });
+  beforeEach(() => {
+    now = START;
+    const slots = new Map<string, { short: number; usedShort: number; day: number; usedDay: number }>();
+    claimAnswer = (kind, args) => {
+      const slot = slots.get(kind) ?? { short: -Infinity, usedShort: 0, day: -Infinity, usedDay: 0 };
+      const shortOver = slot.short <= now - Number(args.p_short_window_secs) * SECOND;
+      const dayOver = slot.day <= now - Number(args.p_day_window_secs) * SECOND;
+      if (!shortOver && slot.usedShort >= Number(args.p_max_in_short)) return false;
+      if (!dayOver && slot.usedDay >= Number(args.p_max_in_day)) return false;
+      slots.set(kind, {
+        short: shortOver ? now : slot.short,
+        usedShort: shortOver ? 1 : slot.usedShort + 1,
+        day: dayOver ? now : slot.day,
+        usedDay: dayOver ? 1 : slot.usedDay + 1,
+      });
+      return true;
+    };
+  });
+
+  const send = async () => (await loadBugReports()).submitBugReport(reportForm());
+  const sentenceOf = (answer: { ok: boolean; error?: string }) => (answer.ok ? "" : String(answer.error));
+
+  test("the next press, some seconds later, really sends it", async () => {
+    insertFailure = TIMED_OUT;
+    assert.match(sentenceOf(await send()), /Please try again in a moment/);
+
+    insertFailure = null;
+    now += 5 * SECOND;
+    assert.deepEqual(await send(), { ok: true });
+    assert.equal(stored.length, 1);
+  });
+
+  test("and as long as it cannot be saved, nobody says that we have it", async () => {
+    insertFailure = TIMED_OUT;
+    for (let press = 0; press < 30; press += 1) {
+      const said = sentenceOf(await send());
+      assert.match(said, /try again/i);
+      assert.doesNotMatch(said, /we have/i, `after press ${press + 1}, with nothing stored`);
+      now += (press % 4) * SECOND;
+    }
+  });
+
+  test("a second report right after one that is there is still asked to wait, and that sentence is true", async () => {
+    await send();
+    now += 20 * SECOND;
+    assert.match(sentenceOf(await send()), /we have everything so far/);
+    assert.equal(stored.length, 1);
+
+    now += 41 * SECOND;
+    assert.deepEqual(await send(), { ok: true });
+  });
+
+  test("another student's report does not count as this student's", async () => {
+    stored.push({ user_id: SOMEONE_ELSE, created_at: new Date(now).toISOString() });
+    insertFailure = TIMED_OUT;
+    await send();
+    now += 5 * SECOND;
+    assert.doesNotMatch(sentenceOf(await send()), /we have/i);
+  });
+
+  test("when the table cannot be read, nothing is called received", async () => {
+    await send();
+    now += 20 * SECOND;
+    readFailure = TIMED_OUT;
+    assert.match(sentenceOf(await send()), /Please try again in a moment/);
+    assert.equal(stored.length, 1);
+  });
+
+  test("many presses at once still store one report", async () => {
+    // The first one is still being written, so the others find the slot taken
+    // and nothing in the table yet.
+    insertTakesMs = 20;
+    await Promise.all(Array.from({ length: 50 }, send));
+    assert.equal(stored.length, 1);
+  });
+
+  test("a day holds twenty reports, and the ones that failed are none of them", async () => {
+    for (let press = 0; press < 200; press += 1) {
+      insertFailure = press % 3 === 0 ? TIMED_OUT : null;
+      await send();
+      now += 3 * MINUTE;
+    }
+    assert.equal(stored.length, 20);
+    // The day is full now, and that is what the student reads.
+    assert.match(sentenceOf(await send()), /we have everything so far/);
+  });
+
+  test("and a day of failures comes to an end as well", async () => {
+    insertFailure = TIMED_OUT;
+    for (let press = 0; press < 400; press += 1) {
+      await send();
+      now += 5 * SECOND;
+    }
+    assert.equal(inserts.length, 100);
   });
 });

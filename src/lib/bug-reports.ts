@@ -12,6 +12,10 @@ const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const MAX_DESCRIPTION_CHARS = 4000;
 const REPORT_SPACING_MS = 60 * 1000;
 const MAX_REPORTS_PER_DAY = 20;
+// For the press after a report that could NOT be saved: it need not wait a whole
+// minute, and it is not one of the day's twenty. It has limits of its own.
+const RETRY_SPACING_MS = 3 * 1000;
+const MAX_TRIES_PER_DAY = 100;
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 // A PERMIT COSTS STORAGE EVEN WHEN NO REPORT FOLLOWS IT, so it carries its own
 // ceiling - and deliberately NOT the "bug_report" one. A refused or abandoned
@@ -266,14 +270,16 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
   // separately would let a request refused by the daily ceiling consume the
   // spacing slot first, so a student already over their daily limit would ALSO
   // be told to wait a minute - two different refusals for one action.
-  const { data: claimed, error: claimError } = await supabase.rpc("claim_rate_limit_slot", {
-    p_user_id: userId,
-    p_kind: "bug_report",
-    p_short_window_secs: Math.round(REPORT_SPACING_MS / 1000),
-    p_max_in_short: 1,
-    p_day_window_secs: 24 * 60 * 60,
-    p_max_in_day: MAX_REPORTS_PER_DAY,
-  });
+  const claim = (spacingMs: number, perDay: number) =>
+    supabase.rpc("claim_rate_limit_slot", {
+      p_user_id: userId,
+      p_kind: "bug_report",
+      p_short_window_secs: Math.round(spacingMs / 1000),
+      p_max_in_short: 1,
+      p_day_window_secs: 24 * 60 * 60,
+      p_max_in_day: perDay,
+    });
+  const { data: claimed, error: claimError } = await claim(REPORT_SPACING_MS, MAX_REPORTS_PER_DAY);
   // A failed claim read is NOT permission to proceed. The limit exists to
   // protect a paid email channel and the owner's only diagnostic inbox, so it
   // fails closed - the student is asked to try again, which costs one honest
@@ -282,7 +288,20 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
     return { ok: false, error: "Something went wrong sending that. Please try again in a moment." };
   }
   if (claimed !== true) {
-    return { ok: false, error: "You have sent a lot of reports just now. Give it a minute, then send anything you still need to - we have everything so far." };
+    // THE TABLE SAYS WHETHER WE HAVE A REPORT, not the claim. The claim is taken
+    // before the report is written, so it is gone as well when the writing
+    // fails - and the next press was told "we have everything so far" about a
+    // report nobody had.
+    const sentEnough = await reportsReachedALimit(supabase, userId);
+    if (sentEnough) {
+      return { ok: false, error: "You have sent a lot of reports just now. Give it a minute, then send anything you still need to - we have everything so far." };
+    }
+    // Nothing of it is there, so this press sends the report. It is claimed too:
+    // of several presses that arrive together, one gets through.
+    const retry = sentEnough === null ? null : await claim(RETRY_SPACING_MS, MAX_TRIES_PER_DAY);
+    if (retry?.data !== true) {
+      return { ok: false, error: "Something went wrong sending that. Please try again in a moment." };
+    }
   }
 
   // The object key, not a URL. The bucket is private, so admins get a
@@ -371,4 +390,29 @@ export async function submitBugReport(formData: FormData): Promise<{ ok: true } 
   });
 
   return { ok: true };
+}
+
+/**
+ * Whether one of the two limits is reached by reports that really are in the
+ * table: one from the last minute, or a whole day's worth. null when the table
+ * cannot be read, which is not a yes.
+ */
+async function reportsReachedALimit(
+  supabase: ReturnType<typeof createServerSupabaseClient>,
+  userId: string,
+): Promise<boolean | null> {
+  const { data, error } = await supabase
+    .from("bug_reports")
+    .select("created_at")
+    .eq("user_id", userId)
+    .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(MAX_REPORTS_PER_DAY);
+  if (error) {
+    console.error("[bug-reports] could not look for earlier reports:", error);
+    return null;
+  }
+  const reports = data ?? [];
+  if (reports.length >= MAX_REPORTS_PER_DAY) return true;
+  return reports.length > 0 && Date.parse(reports[0].created_at) > Date.now() - REPORT_SPACING_MS;
 }
