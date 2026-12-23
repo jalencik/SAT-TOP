@@ -1,4 +1,4 @@
-// ONE-OFF DATA REPAIR - written labels that stood in the wrong place.
+// ONE-OFF DATA REPAIR - past-paper drawings with a label or a line in the wrong place.
 //
 //   npx tsx scripts/fix-figure-labels.ts            shows what it would change, writes nothing
 //   npx tsx scripts/fix-figure-labels.ts --write    corrects the live questions and the data files
@@ -9,6 +9,16 @@
 // the bars could not be told apart. One more question of that test has a graph
 // in each of its four answers, all with the side title on top of a number.
 //
+// Looking closer at those, three graphs had their numbers at the wrong values.
+// In January 2017 question 22 they stood one step too far left: a student who
+// read the graph correctly was marked wrong. And on a map in May 2017 two
+// names were printed black on dark shapes.
+//
+// In eight more math questions the lines themselves were wrong: they did not go
+// through the points they name. Those are drawn anew in scripts/math-graphs.ts,
+// together with January 2017 question 22, whose months were not equally wide.
+// That file says how, and this script puts its graphs into the questions.
+//
 // WHY. These drawings were typed by hand out of the printed test, and their
 // labels were given the wrong place:
 //   - a side title was turned around one point and stood on another
@@ -18,40 +28,41 @@
 //     text-anchor="middle", so it began there and ran out at the top;
 //   - slanted labels under an axis began at their mark instead of ending there;
 //   - a legend or a bottom title began where another label already stood, or too
-//     near the right edge to fit.
+//     near the right edge to fit;
+//   - the numbers of a graph were set down beside its line without a scale.
 // The drawings that were right from the start turn a title around the point it
 // stands on, centre it there, and set the numbers against the axis. So do these.
 //
 // This is not what CLAUDE.md rule 8 forbids. No renderer can know where a label
 // belongs: the place itself was written down wrong.
 //
-// WHAT KEEPS IT HONEST. All 48 questions are worked out and checked before the
+// WHAT KEEPS IT HONEST. All 68 questions are worked out and checked before the
 // first one is written, and any of these failing stops the run:
 //   1. Without the positions of its labels, a question is the same before and
 //      after, letter for letter. No bar, line, point or word can have changed.
 //      The words matter twice: a student's highlight is stored as a count of
-//      characters, and the words inside a drawing are counted too.
+//      characters, and the words inside a drawing are counted too. A redrawn
+//      graph has other lines, so for those only the words are compared, and it
+//      takes the place of exactly the one wrong drawing it was made for (`was`).
 //   2. A number beside an axis only moves sideways. How high it stands is the
-//      value it marks.
-//   3. The result is exactly the drawing the owner approved in a picture;
-//      `approved` holds its fingerprint. Every copy therefore ends up identical.
-//   4. After writing, every question is read back and compared whole: nothing
-//      but this one drawing may differ from what was there before.
-//
-// LEFT ALONE. In two of these drawings a number stands beside the wrong spot of
-// its axis: January 2017 question 2, and October 2018 question 22. Moving those
-// changes what the graph says, so it needs the printed test beside it.
+//      value it marks. The two graphs where the number itself had to move are
+//      the exception, and `numbers` names what proves the right places.
+//   3. The result is exactly the drawing the owner approved in a picture, for an
+//      answer the one approved under its own letter; `approved` holds the
+//      fingerprints. Every copy therefore ends up identical.
+//   4. Right before a question is written it is read once more. If somebody has
+//      saved another text since, the run stops and leaves that text alone.
+//   5. After writing, every question is read back and has to hold the text that
+//      was worked out for it. Nothing but that one text is ever sent.
 //
 // Safe to run again: a drawing that is already right is reported and left alone.
-//
-// Two of the math sections were never kept in scripts/data on this branch, so
-// those four questions exist in the database only.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { loadEnv } from "./load-env";
+import { GRAPHS } from "./math-graphs";
 
 const TABLE = "past_paper_questions";
 
@@ -63,6 +74,10 @@ export type Drawing = {
   field: "stem_html" | "stimulus_html" | "choices";
   what: string;
   moves: Move[];
+  // Only where the numbers themselves stood at the wrong values: what proves the right ones.
+  numbers?: string;
+  // Only where the graph was drawn anew. Like `approved`, one drawing, or one for each answer, A to D.
+  redrawn?: { was: string; svg: string }[];
   approved: string[];
 };
 
@@ -73,16 +88,24 @@ export const DRAWINGS: Drawing[] = [
     section: "2017-01-usa-math",
     questions: [2],
     field: "stem_html",
-    what: "the numbers stand beside their axis, the side title beside the numbers",
+    what: "the numbers stand beside their axis, where the line has their values, and the side title beside them",
+    // Each pattern also fits the drawing as this script left it the first time,
+    // when only the side title and the row of the numbers were put right.
     moves: [
-      [/<text x="10" y="(60|100|166)" font-size="10">/g, '<text x="34" y="$1" font-size="10" text-anchor="end">', 3],
+      ...[[60, 32], [100, 92], [166, 173]].map(([now, right]): Move => [
+        new RegExp(`<text x="(10|34)" y="${now}" font-size="10"( text-anchor="end")?>`, "g"),
+        `<text x="34" y="${right}" font-size="10" text-anchor="end">`,
+        1,
+      ]),
+      ...[[55, 72], [95, 97]].map(([now, right]): Move => [`<text x="${now}" y="185" font-size="10">`, `<text x="${right}" y="185" font-size="10" text-anchor="middle">`, 1]),
       [
-        '<text x="-70" y="100" font-size="10" transform="rotate(-90 20 100)">',
+        /<text x="(-70" y="100" font-size="10" transform="rotate\(-90 20 100\)|16" y="95" font-size="10" text-anchor="middle" transform="rotate\(-90 16 95\))">/g,
         '<text x="16" y="95" font-size="10" text-anchor="middle" transform="rotate(-90 16 95)">',
         1,
       ],
     ],
-    approved: ["64348d303a0a"],
+    numbers: "the line passes through (2, 4), as the question says, and through (3.5, 7), as in the same question of the Question Bank",
+    approved: ["fc2baf68797a"],
   },
   {
     section: "2017-10-usa-math",
@@ -115,15 +138,18 @@ export const DRAWINGS: Drawing[] = [
     section: "2018-10-usa-math",
     questions: [22],
     field: "choices",
-    what: "in all four answers the side title stands beside the number, not on it",
+    what: "in all four answers the side title stands beside the 5, the 5 beside the height it marks, and the 100 where the line of answer A bends",
     moves: [
       [
-        '<text x="10" y="60" font-size="9">',
+        /<text x="(10" y="60" font-size="9|18" y="70" font-size="9" text-anchor="middle" transform="rotate\(-90 18 70\))">/g,
         '<text x="18" y="70" font-size="9" text-anchor="middle" transform="rotate(-90 18 70)">',
         1,
       ],
+      ['<text x="30" y="60" font-size="9">', '<text x="30" y="63" font-size="9">', 1],
+      ['<text x="150" y="126" font-size="9">', '<text x="120" y="145" font-size="9" text-anchor="middle">', 1],
     ],
-    approved: ["3c81899bf04c", "a3d701637ee5", "b1ed2855ff07", "5a2fa24eaeaa"],
+    numbers: "the official explanation: the cost is 5 for 0 ≤ x ≤ 100, and rises after that",
+    approved: ["fdb7b4de9db1", "062acca8c793", "725f4b7126f3", "09e557f8fcde"],
   },
   {
     section: "2017-01-usa-reading-p2",
@@ -146,6 +172,18 @@ export const DRAWINGS: Drawing[] = [
     what: "both side titles are centred on their axis",
     moves: [[/<text x="10" y="(95|295)" font-size="9" transform/g, '<text x="10" y="$1" font-size="9" text-anchor="middle" transform', 2]],
     approved: ["3c00e0946322"],
+  },
+  {
+    section: "2017-05-usa-reading-p4",
+    questions: upTo(11),
+    field: "stimulus_html",
+    what: "two names on the map stand above their dark shapes, not on them, and a third is clear of its neighbour",
+    moves: [
+      ['<text x="30" y="200" font-size="14">', '<text x="80" y="188" font-size="14" text-anchor="middle">', 1],
+      ['<text x="335" y="245" font-size="14">', '<text x="330" y="198" font-size="14" text-anchor="middle">', 1],
+      ['<text x="245" y="225" font-size="14">', '<text x="245" y="220" font-size="14">', 1],
+    ],
+    approved: ["79281251d4d8"],
   },
   {
     section: "2017-05-usa-reading-p5",
@@ -172,6 +210,18 @@ export const DRAWINGS: Drawing[] = [
     ],
     approved: ["4279a9133ba8"],
   },
+  ...[...new Set(GRAPHS.map(({ id }) => id))].map((id): Drawing => {
+    const mine = GRAPHS.filter((graph) => graph.id === id);
+    return {
+      section: id.slice(0, -4),
+      questions: [Number(id.slice(-3))],
+      field: mine[0].answer ? "choices" : "stem_html",
+      what: `drawn anew: ${mine[0].official}`,
+      moves: [],
+      redrawn: mine,
+      approved: mine.map(({ approved }) => approved),
+    };
+  }),
 ];
 
 const SVG = /<svg[\s\S]*?<\/svg>/g;
@@ -198,7 +248,7 @@ const count = (html: string, what: string | RegExp) =>
   typeof what === "string" ? html.split(what).length - 1 : (html.match(what) ?? []).length;
 
 // The question with this drawing's labels in their right places.
-export function moveLabels(html: string, { section, moves }: Drawing): string {
+export function moveLabels(html: string, { section, moves, numbers }: Drawing): string {
   let next = html;
   for (const [now, right, times] of moves) {
     if (count(next, now) !== times) throw new Error(`${section}: found ${count(next, now)} labels to move, not ${times}: ${now}`);
@@ -207,49 +257,76 @@ export function moveLabels(html: string, { section, moves }: Drawing): string {
   if (withoutPlaces(html) !== withoutPlaces(next)) throw new Error(`${section}: more than the place of a label would change`);
   const after = labels(next);
   labels(html).forEach(({ words, place }, n) => {
-    if (/^[\d.,%]+$/.test(words) && place.y !== after[n].place.y) throw new Error(`${section}: the number ${words} would mark another value`);
+    if (!numbers && /^[\d.,%]+$/.test(words) && place.y !== after[n].place.y) throw new Error(`${section}: the number ${words} would mark another value`);
   });
   return next;
 }
 
-// The same, and the result has to be the approved drawing. Text that already
-// holds that drawing comes back as it is.
-export function corrected(html: string, drawing: Drawing): string {
+// The question with its wrong graph replaced by the one that was drawn for it.
+function redraw(html: string, old: string, { section, questions, redrawn }: Drawing, answer: number): string {
+  const { was, svg } = redrawn![answer];
+  if (fingerprint(old) !== was) throw new Error(`${section}, question ${questions[0]}: this is not the drawing that was drawn anew`);
+  const words = (drawing: string) => JSON.stringify(labels(drawing).map((label) => label.words));
+  if (words(old) !== words(svg)) throw new Error(`${section}, question ${questions[0]}: the words inside the drawing would change`);
+  return html.replace(old, () => svg);
+}
+
+// The same, and the result has to be the approved drawing: for an answer, the
+// one with its own letter. Text that already holds it comes back as it is.
+export function corrected(html: string, drawing: Drawing, answer = 0): string {
   const found = html.match(SVG) ?? [];
   if (found.length !== 1) throw new Error(`${drawing.section}: found ${found.length} drawings in one question, not 1`);
-  if (drawing.approved.includes(fingerprint(found[0]))) return html;
-  const next = moveLabels(html, drawing);
+  const approved = drawing.approved[answer];
+  if (fingerprint(found[0]) === approved) return html;
+  const next = drawing.redrawn ? redraw(html, found[0], drawing, answer) : moveLabels(html, drawing);
   const result = fingerprint(next.match(SVG)![0]);
-  if (!drawing.approved.includes(result)) throw new Error(`${drawing.section}: the result (${result}) is not the drawing that was approved`);
+  if (result !== approved) throw new Error(`${drawing.section}: the result (${result}) is not the drawing that was approved`);
   return next;
 }
 
 type Row = { id: string; position: number; stem_html: string; stimulus_html: string | null; choices: { label: string; html: string }[] | null };
 type Texts = Pick<Row, "stem_html" | "stimulus_html" | "choices">;
 
-// The texts that hold a drawing: the question, its passage, or each of its answers.
-const textsOf = (row: Texts, { field }: Drawing): string[] => (field === "choices" ? row.choices! : [{ html: row[field]! }]).map(({ html }) => html);
-const correctedField = (row: Texts, drawing: Drawing): Partial<Texts> =>
-  drawing.field === "choices"
-    ? { choices: row.choices!.map((choice) => ({ ...choice, html: corrected(choice.html, drawing) })) }
-    : { [drawing.field]: corrected(row[drawing.field]!, drawing) };
-export const isRight = (row: Texts, drawing: Drawing) => textsOf(row, drawing).every((html) => corrected(html, drawing) === html);
+// The texts that hold a drawing: the question, its passage, or its answers A to D.
+function textsOf(row: Texts, { section, field }: Drawing): string[] {
+  if (field !== "choices") return [row[field]!];
+  if (row.choices!.map(({ label }) => label).join("") !== "ABCD") throw new Error(`${section}: the answers are not A, B, C and D`);
+  return row.choices!.map(({ html }) => html);
+}
+const correctedTexts = (row: Texts, drawing: Drawing) => textsOf(row, drawing).map((html, n) => corrected(html, drawing, n));
+const correctedField = (row: Texts, drawing: Drawing): Partial<Texts> => {
+  const next = correctedTexts(row, drawing);
+  return drawing.field === "choices" ? { choices: row.choices!.map((choice, n) => ({ ...choice, html: next[n] })) } : { [drawing.field]: next[0] };
+};
+export const isRight = (row: Texts, drawing: Drawing) => {
+  const next = correctedTexts(row, drawing);
+  return textsOf(row, drawing).every((html, n) => html === next[n]);
+};
 
 const idOf = (section: string, question: number) => `${section}-${String(question).padStart(3, "0")}`;
 const dataFile = (section: string) => path.join("scripts", "data", `${section}.json`);
+// Never kept in scripts/data on this branch: eleven questions that exist in the
+// database only. Any other file that is missing stops the run.
+const DATABASE_ONLY = ["2017-10-usa-math", "2018-10-usa-math"];
 // Text the way it stands inside a .json file. The files are changed as text, not
 // taken apart and written anew, so nothing else in them moves.
 const inJson = (text: string) => JSON.stringify(text).slice(1, -1);
 
 function correctedFile(drawing: Drawing): { text: string; copies: number } | null {
   const file = dataFile(drawing.section);
-  if (!existsSync(file)) return null;
+  if (!existsSync(file)) {
+    if (DATABASE_ONLY.includes(drawing.section)) return null;
+    throw new Error(`${file} is missing`);
+  }
   let text = readFileSync(file, "utf8");
   const mine = () => (JSON.parse(text) as { questions: Row[] }).questions.filter((q) => drawing.questions.includes(q.position));
-  const old = mine().flatMap((q) => textsOf(q, drawing)).filter((html) => corrected(html, drawing) !== html).map((html) => html.match(SVG)![0]);
-  for (const svg of old) text = text.replace(inJson(svg), () => inJson(corrected(svg, drawing)));
+  const wrong = mine().flatMap((q) => {
+    const next = correctedTexts(q, drawing);
+    return textsOf(q, drawing).flatMap((html, n) => (html === next[n] ? [] : [[html, next[n]].map((t) => inJson(t.match(SVG)![0]))]));
+  });
+  for (const [now, right] of wrong) text = text.replace(now, () => right);
   if (!mine().every((q) => isRight(q, drawing))) throw new Error(`${file}: a copy did not take the correction`);
-  return { text, copies: old.length };
+  return { text, copies: wrong.length };
 }
 
 // "x 220 > 60, y 30 > 20" for every label that moves.
@@ -266,24 +343,26 @@ async function main() {
   loadEnv();
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const all = DRAWINGS.flatMap((drawing) => drawing.questions.map((question) => ({ drawing, id: idOf(drawing.section, question) })));
-  const readAll = async () => {
-    const { data, error } = await db.from(TABLE).select("*").in("id", all.map(({ id }) => id));
+  const read = async (ids: string[]) => {
+    const { data, error } = await db.from(TABLE).select("*").in("id", ids);
     if (error) throw new Error(error.message);
-    if (data.length !== all.length) throw new Error(`read ${data.length} questions, not ${all.length}`);
+    if (data.length !== ids.length) throw new Error(`read ${data.length} questions, not ${ids.length}`);
     return new Map((data as Row[]).map((row) => [row.id, row]));
   };
+  const everyId = all.map(({ id }) => id);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-  const before = await readAll();
+  const before = await read(everyId);
   const right = new Map(all.map(({ drawing, id }) => [id, { ...before.get(id)!, ...correctedField(before.get(id)!, drawing) }]));
   const files = new Map(DRAWINGS.map((drawing) => [drawing, correctedFile(drawing)]));
   const wrong = all.filter(({ drawing, id }) => !isRight(before.get(id)!, drawing));
 
   for (const drawing of DRAWINGS) {
-    const { section, questions, what } = drawing;
+    const { section, questions, what, numbers, redrawn } = drawing;
     const mine = wrong.filter((question) => question.drawing === drawing);
     const file = files.get(drawing);
-    console.log(`\n${section}, ${questions.length === 1 ? "question" : "questions"} ${questions.length > 3 ? `1-${questions.length}` : questions.join(" and ")}\n  ${what}`);
-    if (mine.length) {
+    console.log(`\n${section}, ${questions.length === 1 ? "question" : "questions"} ${questions.length > 3 ? `1-${questions.length}` : questions.join(" and ")}\n  ${what}${numbers ? `\n  why the numbers belong there: ${numbers}` : ""}`);
+    if (mine.length && !redrawn) {
       const [old, next] = [before, right].map((rows) => textsOf(rows.get(mine[0].id)!, drawing));
       for (const line of new Set(old.flatMap((html, n) => movesOf(html, next[n])))) console.log(`     ${line}`);
     }
@@ -295,17 +374,30 @@ async function main() {
   console.log(`\n${wrong.length} live questions and ${inFiles} copies in the data files to correct.`);
   if (!process.argv.includes("--write")) return console.log("NOTHING WAS WRITTEN. Add --write to do it.");
 
-  for (const { drawing, id } of wrong) {
-    const { error } = await db.from(TABLE).update({ [drawing.field]: right.get(id)![drawing.field] }).eq("id", id);
-    if (error) throw new Error(`${id}: ${error.message}. Run it again: what is already right is left alone.`);
+  let written = 0;
+  try {
+    // The files first, because git can bring those back. Worked out again one by
+    // one: three of the drawings stand in the same file.
+    for (const drawing of DRAWINGS) {
+      const file = correctedFile(drawing);
+      if (file?.copies) writeFileSync(dataFile(drawing.section), file.text);
+    }
+    for (const { drawing: { field }, id } of wrong) {
+      const now = (await read([id])).get(id)!;
+      if (!same(now[field], before.get(id)![field])) throw new Error(`somebody has just saved another text for ${id}, and it was left alone`);
+      const { error } = await db.from(TABLE).update({ [field]: right.get(id)![field] }).eq("id", id);
+      if (error) throw new Error(`${id}: ${error.message}`);
+      written++;
+    }
+    const after = await read(everyId);
+    for (const { drawing: { field }, id } of all) {
+      if (!same(after.get(id)![field], right.get(id)![field])) throw new Error(`${id}: what came back is not what was written`);
+    }
+  } catch (error) {
+    const why = error instanceof Error ? error.message : error;
+    throw new Error(`${why}. ${written} of ${wrong.length} live questions are written. Run it again: what is already right is left alone.`);
   }
-  for (const [{ section }, file] of files) if (file?.copies) writeFileSync(dataFile(section), file.text);
-
-  const after = await readAll();
-  for (const { id } of all) {
-    if (JSON.stringify(after.get(id)) !== JSON.stringify(right.get(id))) throw new Error(`${id}: what came back is not what was written`);
-  }
-  console.log(`WRITTEN, and read back: ${all.length} questions hold the approved drawings, and nothing else in them changed.`);
+  console.log(`WRITTEN, and read back: ${all.length} questions hold the approved drawings.`);
 }
 
 // Run only when this file IS the command, not when a test imports it.
