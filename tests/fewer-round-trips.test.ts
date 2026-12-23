@@ -12,7 +12,7 @@ import type { CommunityMessage } from "../src/lib/community";
 import type { MockListItem } from "../src/lib/mock-session";
 import type { PastPaperListRow } from "../src/lib/past-papers";
 import type { ScoreEstimate } from "../src/lib/score-estimate";
-import type { DifficultyFilter, WordWithRating } from "../src/lib/vocabulary";
+import type { DifficultyFilter, PracticeCard, WordWithRating } from "../src/lib/vocabulary";
 
 // FOUR LISTS THAT WAITED FOR THE DATABASE TWICE.
 //
@@ -45,6 +45,12 @@ type Answer = { data: Row[] | null; error: { code: string; message: string } | n
 const TIMED_OUT = { code: "57014", message: "canceling statement due to statement timeout" };
 // PostgREST sends no more rows than this at once, and does not say so.
 const MAX_ROWS = 1000;
+// A read is a GET, so a list of ids stands in its address, 39 characters each.
+// Past this the client gives up on the request, the same way every time.
+const MAX_ADDRESS = 16_000;
+const TOO_LONG = { code: "", message: "HeadersOverflowError: Headers Overflow Error" };
+// The column that says which row of the parent a row belongs to.
+const PARENT_ID: Record<string, string> = { mock_sessions: "session_id", vocabulary_words: "word_id" };
 
 // THE FAKE DATABASE.
 //
@@ -64,7 +70,7 @@ function database(
   const timesRead: Record<string, number> = {};
   let open: (() => void)[] = [];
 
-  function start(name: string, rows: Row[]): Promise<Answer> {
+  function start(name: string, rows: Row[], address = 0): Promise<Answer> {
     return new Promise((resolve) => {
       if (open.length === 0) {
         trips.push([]);
@@ -77,6 +83,7 @@ function database(
       trips[trips.length - 1].push(name);
       open.push(() => {
         if (name === broken) return resolve({ data: null, error: TIMED_OUT });
+        if (address > MAX_ADDRESS) return resolve({ data: null, error: TOO_LONG });
         handedOver.push(...rows);
         resolve({ data: rows, error: null });
       });
@@ -85,10 +92,16 @@ function database(
 
   function from(table: string) {
     let columns = "";
-    let sort: { column: string; ascending: boolean } | null = null;
+    let address = 0;
     let page = [0, MAX_ROWS - 1];
+    const sorts: { column: string; ascending: boolean }[] = [];
     const filters: ((row: Row) => boolean)[] = [];
     const parentFilters: ((row: Row) => boolean)[] = [];
+    // "status" is this table's own column, "vocabulary_words.status" its parent's.
+    function keep(column: string, wanted: (value: unknown) => boolean) {
+      const [name, parent] = column.split(".").reverse();
+      (parent ? parentFilters : filters).push((row) => wanted(row[name]));
+    }
 
     function rows(): Row[] {
       let found = (tables[table] ?? []).filter((row) => filters.every((keep) => keep(row)));
@@ -96,28 +109,32 @@ function database(
       // "mock_sessions!inner(user_id)": the session a module belongs to. A
       // filter on the parent only empties the EMBED; it is !inner that then
       // drops the row. PostgREST's own rule, and why a lost !inner is a leak.
-      const embed = columns.match(/(\w+)(!inner)?\((\w+)\)/);
+      const embed = columns.match(/(\w+)(!inner)?\(([^()]+)\)/);
       if (embed) {
-        const [, parent, inner, column] = embed;
+        const [, parent, inner, list] = embed;
+        const owners = new Map((tables[parent] ?? []).map((p) => [p.id, p]));
         found = found
           .map((row) => {
-            const owner = tables[parent].find(
-              (p) => p.id === row.session_id && parentFilters.every((keep) => keep(p))
-            );
-            return { ...row, [parent]: owner ? { [column]: owner[column] } : null };
+            const owner = owners.get(row[PARENT_ID[parent]]);
+            const kept = owner && parentFilters.every((keeps) => keeps(owner)) ? owner : null;
+            const columnsOfIt = list.split(",").map((column) => column.trim());
+            return { ...row, [parent]: kept && Object.fromEntries(columnsOfIt.map((column) => [column, kept[column]])) };
           })
           .filter((row) => !inner || row[parent] !== null);
       }
 
-      // Postgres promises no order to a read that asks for none, so two pages
-      // of an unordered list can come from two different orders.
+      // Postgres promises no order to a read that asks for none, and none to
+      // the rows its order calls equal, so two pages of such a list can come
+      // from two different orders.
       timesRead[table] = (timesRead[table] ?? 0) + 1;
-      if (sort) {
-        const { column, ascending } = sort;
-        found.sort((a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1));
-      } else if (timesRead[table] % 2 === 0) {
-        found.reverse();
-      }
+      if (timesRead[table] % 2 === 0) found.reverse();
+      found.sort((a, b) => {
+        for (const { column, ascending } of sorts) {
+          const by = String(a[column]).localeCompare(String(b[column]));
+          if (by !== 0) return ascending ? by : -by;
+        }
+        return 0;
+      });
 
       // Only the columns that were asked for come back.
       const asked: string[] = columns.match(/\w+/g) ?? [];
@@ -132,24 +149,37 @@ function database(
         return query;
       },
       eq(column: string, value: unknown) {
-        const [name, parent] = column.split(".").reverse();
-        (parent ? parentFilters : filters).push((row) => row[name] === value);
+        keep(column, (it) => it === value);
+        return query;
+      },
+      neq(column: string, value: unknown) {
+        keep(column, (it) => it !== value);
+        return query;
+      },
+      lte(column: string, value: string) {
+        keep(column, (it) => String(it) <= value);
         return query;
       },
       in(column: string, values: unknown[]) {
-        filters.push((row) => values.includes(row[column]));
+        address += values.length * 39;
+        const wanted = new Set(values);
+        keep(column, (it) => wanted.has(it));
         return query;
       },
       order(column: string, options?: { ascending: boolean }) {
-        sort = { column, ascending: options?.ascending ?? true };
+        sorts.push({ column, ascending: options?.ascending ?? true });
         return query;
       },
       range(first: number, last: number) {
         page = [first, last];
         return query;
       },
+      limit(count: number) {
+        page = [0, count - 1];
+        return query;
+      },
       then(done: (answer: Answer) => unknown, failed?: (reason: unknown) => unknown) {
-        return start(table, rows()).then(done, failed);
+        return start(table, rows(), address).then(done, failed);
       },
     };
     return query;
@@ -203,6 +233,7 @@ const listWords = load<(search?: string, difficulty?: DifficultyFilter[]) => Pro
   "src/lib/vocabulary.ts",
   "listWords"
 );
+const getPracticeQueue = load<() => Promise<PracticeCard[]>>("src/lib/vocabulary.ts", "getPracticeQueue");
 const hydrateMessages = load<(db: Database, rows: Row[], userId: string) => Promise<CommunityMessage[]>>(
   "src/lib/community.ts",
   "hydrateMessages",
@@ -564,6 +595,107 @@ describe("Vocabulary", () => {
     )();
     assert.equal(words.length, 1000);
     assert.equal(words.filter((w) => w.rating !== "easy").length, 0, "a rated word came back unrated");
+  });
+
+  test("past 1,000 words none is missing and none comes twice", async () => {
+    // My library and the flashcards ended at the 1,000th word, under a heading
+    // that counts them all. Saved on one day, so the tie-break is needed too.
+    const ids = numbered(2000, (i) => `mine-${String(i).padStart(4, "0")}`);
+    const words = await listWords(database({ vocabulary_words: ids.map((id) => word(id, ME, id, "a meaning", 1)) }))();
+    assert.equal(words.length, 2000);
+    assert.equal(new Set(words.map((w) => w.id)).size, 2000);
+  });
+});
+
+describe("Activate", () => {
+  // Its cards came from two reads, one after the other, and the second carried
+  // the id of every saved word in its address. From about 400 words the page
+  // did not open any more, and no "Try again" could change that.
+  const LONG_AGO = "2026-01-";
+  const day = (i: number) => String(i).padStart(2, "0");
+  const word = (id: string, user_id: string, definition: string, status = "active") => ({
+    id,
+    user_id,
+    word: `the word ${id}`,
+    definition,
+    example: null,
+    image_url: null,
+    status,
+  });
+  const due = (word_id: string, user_id: string, next_review_at: string, rating: string | null = null) => ({
+    word_id,
+    user_id,
+    next_review_at,
+    rating,
+  });
+
+  test("it opens with 2,000 saved words, after one trip to the database", async () => {
+    // The newest id has waited longest, so the order cannot be right by luck.
+    const ids = numbered(2000, (i) => `mine-${String(i).padStart(4, "0")}`);
+    const db = database({
+      vocabulary_words: ids.map((id) => word(id, ME, "a meaning")),
+      vocabulary_progress: ids.map((id, i) =>
+        due(id, ME, new Date(Date.UTC(2026, 0, 1) + (2000 - i) * 60_000).toISOString())
+      ),
+    });
+    const cards = await getPracticeQueue(db)();
+    assert.deepEqual(cards.map((c) => c.id), ids.slice(-20).reverse());
+    waitedOnce(db);
+  });
+
+  test("a card is the word, its meaning, its rating and the time it came due", async () => {
+    const db = database({
+      vocabulary_words: [{ ...word("mine", ME, "clear"), example: "A lucid talk." }],
+      vocabulary_progress: [due("mine", ME, `${LONG_AGO}02T00:00:00Z`, "hard")],
+    });
+    assert.deepEqual(await getPracticeQueue(db)(), [
+      {
+        id: "mine",
+        word: "the word mine",
+        definition: "clear",
+        example: "A lucid talk.",
+        imageUrl: null,
+        rating: "hard",
+        nextReviewAt: `${LONG_AGO}02T00:00:00Z`,
+      },
+    ]);
+  });
+
+  test("words that cannot be a card take no place among the twenty", async () => {
+    // Twenty of each, all of them waiting longer than the three real cards. A
+    // word with no meaning is never rated, so it would stand there for good.
+    const crowd = (kind: string, user_id: string, definition: string, status?: string) =>
+      numbered(20, (i) => word(`${user_id}-${kind}-${i}`, user_id, definition, status));
+    const waiting = [
+      ...crowd("no-meaning", ME, ""),
+      ...crowd("archived", ME, "a meaning", "archived"),
+      ...crowd("word", THEM, "a meaning"),
+    ];
+    const real = ["mine-1", "mine-2", "mine-3"];
+    const db = database({
+      vocabulary_words: [...waiting, ...[...real, "mine-later"].map((id) => word(id, ME, "a meaning"))],
+      vocabulary_progress: [
+        ...waiting.map((w) => due(w.id, w.user_id, `${LONG_AGO}01T00:00:00Z`)),
+        ...real.map((id, i) => due(id, ME, `${LONG_AGO}${day(10 + i)}T00:00:00Z`, "easy")),
+        due("mine-later", ME, new Date(Date.now() + 60_000).toISOString(), "hard"),
+      ],
+    });
+    assert.deepEqual((await getPracticeQueue(db)()).map((c) => c.id), real);
+    nothingOfTheirsLeft(db);
+  });
+
+  test("with nothing saved there is nothing to practice", async () => {
+    assert.deepEqual(await getPracticeQueue(database({}))(), []);
+  });
+
+  test("a failed read is still an error, not 'Nothing due right now'", async () => {
+    const tables = {
+      vocabulary_words: [word("mine", ME, "clear")],
+      vocabulary_progress: [due("mine", ME, `${LONG_AGO}02T00:00:00Z`)],
+    };
+    await assert.rejects(getPracticeQueue(database(tables, {}, "vocabulary_progress"))(), {
+      message: TIMED_OUT.message,
+    });
   });
 });
 

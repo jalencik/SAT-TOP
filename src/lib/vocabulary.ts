@@ -511,14 +511,23 @@ export async function listWords(
   // second trip to the database on every visit, but vocabulary_progress has a
   // user_id of its own. That brings the ratings of archived words along too:
   // they match nothing below, and they count towards the 1,000 rows Supabase
-  // silently stops at, which is why this read is paged.
-  const [{ data, error }, progressRows] = await Promise.all([
-    supabase
-      .from("vocabulary_words")
-      .select("id, word, definition, example, image_url")
-      .eq("user_id", userId)
-      .eq("status", "active")
-      .order("created_at", { ascending: false }),
+  // silently stops at.
+  //
+  // Both reads are paged for that reason. My library and the flashcards ended
+  // at the 1,000th word, under a heading that counts them all. The id behind
+  // created_at settles which of two words saved in one moment comes first, so
+  // that no word is on two pages or on none.
+  const [wordRows, progressRows] = await Promise.all([
+    fetchAllRows<WordRow>((from, to) =>
+      supabase
+        .from("vocabulary_words")
+        .select("id, word, definition, example, image_url")
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to)
+    ),
     fetchAllRows<{ word_id: string; rating: Rating | null }>((from, to) =>
       supabase
         .from("vocabulary_progress")
@@ -528,9 +537,8 @@ export async function listWords(
         .range(from, to)
     ),
   ]);
-  if (error) throw error;
 
-  const words = (data as WordRow[]).map(mapWordRow);
+  const words = wordRows.map(mapWordRow);
   if (words.length === 0) return [];
 
   const ratingByWordId = new Map(progressRows.map((row) => [row.word_id, row.rating]));
@@ -569,17 +577,18 @@ export async function countWords(): Promise<number> {
   return count ?? 0;
 }
 
-type ProgressRow = {
-  word_id: string;
+// A row of the schedule together with its word.
+type DueRow = {
   rating: Rating | null;
   next_review_at: string;
+  vocabulary_words: WordRow;
 };
 
 export async function getPracticeQueue(limit = 20): Promise<PracticeCard[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
-  // THE ELIGIBLE WORDS FIRST, THEN THE WINDOW - not the other way round.
+  // ONLY WORDS THAT CAN BECOME A CARD COUNT TOWARDS THE LIMIT.
   //
   // This used to take the 20 oldest-due progress rows and only then drop the
   // ones whose word has no definition yet. Those blank words are ordinary:
@@ -597,46 +606,39 @@ export async function getPracticeQueue(limit = 20): Promise<PracticeCard[]> {
   //
   // Filtering at the source instead means the limit is applied to rows that
   // can actually become cards.
-  const { data: eligibleRows, error: eligibleError } = await supabase
-    .from("vocabulary_words")
-    .select("id, word, definition, example, image_url")
-    .eq("user_id", userId)
-    .eq("status", "active")
-    .neq("definition", "");
-  if (eligibleError) throw eligibleError;
-  if (!eligibleRows || eligibleRows.length === 0) return [];
-
-  const { data: progressRows, error: progressError } = await supabase
+  //
+  // JOINED BY THE DATABASE, NEVER BY A LIST OF IDS. The words used to be read
+  // first, and then every one of their ids went into the address of a second
+  // read. From about 400 words that address is longer than a request may be,
+  // so Activate stopped opening for good, for exactly the students who save
+  // the most. The join also saves the second trip.
+  //
+  // !inner IS WHAT DROPS THE ROW. On a plain embed the filters on the word
+  // would only empty the word, and the blank would keep its place in the 20.
+  const { data, error } = await supabase
     .from("vocabulary_progress")
-    .select("word_id, rating, next_review_at")
+    .select("rating, next_review_at, vocabulary_words!inner(id, word, definition, example, image_url)")
     .eq("user_id", userId)
+    .eq("vocabulary_words.user_id", userId)
+    .eq("vocabulary_words.status", "active")
+    .neq("vocabulary_words.definition", "")
     .lte("next_review_at", new Date().toISOString())
-    .in(
-      "word_id",
-      (eligibleRows as WordRow[]).map((row) => row.id)
-    )
     .order("next_review_at", { ascending: true })
     .limit(limit);
-  if (progressError) throw progressError;
-  if (!progressRows || progressRows.length === 0) return [];
+  if (error) throw error;
 
-  const wordRows = eligibleRows;
-
-  const wordsById = new Map(
-    (wordRows as WordRow[]).map((row) => [row.id, mapWordRow(row)])
-  );
-
-  return (progressRows as ProgressRow[])
-    .map((row) => {
-      const word = wordsById.get(row.word_id);
-      // A word collected mid-question with no definition yet has nothing
-      // honest to grade a written answer against - Activate would score it
-      // near 0% no matter what the student typed. Skip it here; it still
-      // shows up in My Words and Flashcards once a definition exists.
-      if (!word || word.definition.trim() === "") return null;
-      return { ...word, rating: row.rating, nextReviewAt: row.next_review_at };
-    })
-    .filter((card): card is PracticeCard => card !== null);
+  return ((data ?? []) as unknown as DueRow[])
+    .map((row) => ({
+      ...mapWordRow(row.vocabulary_words),
+      rating: row.rating,
+      nextReviewAt: row.next_review_at,
+    }))
+    // A word collected mid-question with no definition yet has nothing honest
+    // to grade a written answer against - Activate would score it near 0% no
+    // matter what the student typed. Skip it here, also when the definition is
+    // only spaces; it still shows up in My Words, and in Flashcards once a
+    // definition exists.
+    .filter((card) => card.definition.trim() !== "");
 }
 
 // Hard words come back sooner; a simple fixed-interval scheme rather than a

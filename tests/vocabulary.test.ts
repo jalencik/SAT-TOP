@@ -94,7 +94,7 @@ describe("Activate's queue is not squatted by definition-less words", () => {
   test("eligible words are selected before the window is taken", () => {
     const fn = vocab.slice(vocab.indexOf("export async function getPracticeQueue"));
     const body = fn.slice(0, fn.indexOf("\nexport "));
-    const eligible = body.indexOf('.neq("definition", "")');
+    const eligible = body.indexOf('.neq("vocabulary_words.definition", "")');
     const limited = body.indexOf(".limit(limit)");
     assert.ok(eligible !== -1, "blank definitions must be excluded in the query, not after it");
     assert.ok(limited !== -1);
@@ -104,10 +104,14 @@ describe("Activate's queue is not squatted by definition-less words", () => {
     );
   });
 
-  test("the window is restricted to those words", () => {
+  test("the window is restricted to those words, and not by a list of their ids", () => {
+    // It was a list, and from about 400 saved words it made the address of the
+    // request too long: Activate stopped opening for good. What the join gives
+    // back is run in tests/fewer-round-trips.test.ts.
     const fn = vocab.slice(vocab.indexOf("export async function getPracticeQueue"));
     const body = fn.slice(0, fn.indexOf("\nexport "));
-    assert.match(body, /\.in\(\s*"word_id",/, "the due-rows query must be scoped to the eligible ids");
+    assert.match(body, /vocabulary_words!inner\(/, "a plain embed empties the word and keeps its place in the window");
+    assert.doesNotMatch(body, /\.in\(/, "the ids of a whole library do not fit into one address");
   });
 });
 
@@ -137,7 +141,7 @@ describe('"Never show again" does not destroy the word', () => {
     // The archive is only honest if nothing still serves them. Every read in
     // this file already filters status = 'active', which is what makes a
     // status flip a complete implementation of "never show again".
-    const reads = vocab.match(/\.eq\("status", "active"\)/g) ?? [];
+    const reads = vocab.match(/\.eq\("(?:vocabulary_words\.)?status", "active"\)/g) ?? [];
     assert.ok(reads.length >= 4, `expected the reads to filter on active status, found ${reads.length}`);
   });
 
