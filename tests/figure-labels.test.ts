@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { corrected, DRAWINGS, fingerprint, isRight, moveLabels } from "../scripts/fix-figure-labels";
+import { corrected, DRAWINGS, fingerprint, isRight, moveLabels, type Drawing } from "../scripts/fix-figure-labels";
 import { GRAPHS } from "../scripts/math-graphs";
 
 type Question = Parameters<typeof isRight>[0] & { position: number };
@@ -50,8 +50,8 @@ describe("the words inside a drawing", () => {
         .filter((q) => drawing.questions.includes(q.position))
         .map((q) => ({ name: `${drawing.section}, question ${q.position}`, right: isRight(q, drawing) })),
     );
-    // The other eleven exist in the database only.
-    assert.equal(held.length, 57);
+    // The other nineteen exist in the database only.
+    assert.equal(held.length, 61);
     assert.deepEqual(held.filter(({ right }) => !right).map(({ name }) => name), [], "run: npx tsx scripts/fix-figure-labels.ts");
   });
 
@@ -135,8 +135,49 @@ describe("the math graphs that were drawn anew", () => {
     assert.throws(() => corrected(old, { ...drawing, redrawn: [{ was: fingerprint(old), svg: next }], approved: [fingerprint(next)] }), /the words inside the drawing would change/);
   });
 
+  // Taught on 23 December 2026 for the last thirteen drawings.
+  it("several drawings in one question text each take the place of their own", () => {
+    const [a, b, fresh] = ["<svg><text>A</text><line/></svg>", "<svg><text>B</text><line/></svg>", (letter: string) => `<svg><text>${letter}</text><path/></svg>`];
+    const drawing: Drawing = {
+      section: "a test", questions: [1], field: "stem_html", what: "", moves: [],
+      redrawn: [{ was: fingerprint(a), svg: fresh("A") }, { was: fingerprint(b), svg: fresh("B") }],
+      approved: [fingerprint(fresh("A")), fingerprint(fresh("B"))],
+    };
+    const html = `<p>Which graph?</p>${a}${b}`;
+    assert.equal(corrected(html, drawing), `<p>Which graph?</p>${fresh("A")}${fresh("B")}`);
+    assert.equal(corrected(corrected(html, drawing), drawing), corrected(html, drawing), "a text that is already right comes back as it is");
+    assert.throws(() => corrected(`${a}${a}`, drawing), /not the drawing that was drawn anew/);
+    assert.throws(() => corrected(a, drawing), /found 1 drawings in one question, not 2/);
+  });
+
+  it("numbers may be added after the old words, only where a drawing is marked for it", () => {
+    const old = '<svg><text x="1" y="1">y = f(x)</text></svg>';
+    const test = (svg: string, newWords?: true): Drawing => ({
+      section: "a test", questions: [1], field: "stem_html", what: "", moves: [],
+      redrawn: [{ was: fingerprint(old), svg, ...(newWords ? { newWords } : {}) }], approved: [fingerprint(svg)],
+    });
+    const added = '<svg><text x="2" y="2">y = f(x)</text><text x="5" y="9">2</text></svg>';
+    assert.throws(() => corrected(old, test(added)), /the words inside the drawing would change/);
+    assert.equal(corrected(old, test(added, true)), added);
+    // The old words stay first and as they were.
+    for (const moved of ['<svg><text x="5" y="9">2</text><text x="2" y="2">y = f(x)</text></svg>', '<svg><text x="2" y="2">y = g(x)</text><text x="5" y="9">2</text></svg>', "<svg></svg>"]) {
+      assert.throws(() => corrected(old, test(moved, true)), /the words inside the drawing would change/, moved);
+    }
+  });
+
+  it("a question whose drawing brings new words is written only while nobody has a highlight in it", () => {
+    const script = readFileSync("scripts/fix-figure-labels.ts", "utf8");
+    const write = script.slice(script.indexOf("for (const { drawing, id } of wrong) {"));
+    assert.ok(write.indexOf("await highlights(id)") > 0 && write.indexOf("await highlights(id)") < write.indexOf(".update("), "counted right before the write");
+    assert.match(write, /if \(found > 0\) \{[\s\S]*?leftAlone\.push\(id\);\s*continue;/);
+    assert.match(script, /from\(HIGHLIGHTS\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("question_id", id\)/);
+    assert.match(script, /const HIGHLIGHTS = "past_paper_annotations";/);
+  });
+
   it("an answer only takes the graph with its own letter", () => {
-    assert.equal(GRAPHS.map(({ answer = "" }) => answer).join(""), "ABCD");
+    for (const id of new Set(GRAPHS.filter(({ answer }) => answer).map(({ id }) => id))) {
+      assert.equal(GRAPHS.filter((graph) => graph.id === id).map(({ answer }) => answer).join(""), "ABCD", id);
+    }
     const four = DRAWINGS.find(({ field, redrawn }) => field === "choices" && redrawn)!;
     const graphs = four.redrawn!.map(({ svg }) => svg);
     const row = (order: number[]) => ({ stem_html: "", stimulus_html: null, choices: order.map((n, at) => ({ label: "ABCD"[at], html: graphs[n] })) });
@@ -223,6 +264,216 @@ describe("the math graphs that were drawn anew", () => {
     assert.deepEqual(ends, [[A, B], [A, D], [B, E], [D, E]].map(([from, to]) => `${from.join(" ")} ${to.join(" ")}`));
     for (const line of [[...A, ...D], [...B, ...E]] as Line[]) near(away(C, line), 0, "how far C is from the line");
     for (const [name, at, one, other, wanted] of [["A", A, B, C, 20], ["B", B, A, C, 100], ["D", D, C, E, 80], ["E", E, C, D, 40]] as [string, Spot, Spot, Spot, number][]) near(angle(at, one, other), wanted, `the angle at ${name}`, 0.1);
+  });
+
+  // ---- the thirteen of 23 December 2026 -------------------------------------
+  // Read like a student: where the marks of an axis stand gives the scale, and
+  // across and up may have scales of their own.
+  const pieces = (svg: string) =>
+    [...svg.matchAll(/ d="M ([^"A]+)"/g)].flatMap((found) => found[1].split(" L ").map((p) => p.split(" ").map(Number) as Spot));
+  const scaled = (svg: string, across: number[], up: number[]) => {
+    const [upright, flat] = [lines(svg).find(([x1, , x2]) => x1 === x2)!, lines(svg).find(([, y1, , y2]) => y1 === y2)!];
+    const marksAcross = [...svg.matchAll(/M([\d.]+) [\d.]+v6/g)].map(([, x]) => Number(x));
+    const marksUp = [...svg.matchAll(/M[\d.]+ ([\d.]+)h6/g)].map(([, y]) => Number(y));
+    assert.equal(marksAcross.length, across.length, "a mark for every value across");
+    assert.equal(marksUp.length, up.length, "a mark for every value up");
+    const unitAcross = across.length ? (marksAcross[marksAcross.length - 1] - marksAcross[0]) / (across[across.length - 1] - across[0]) : 1;
+    const unitUp = up.length ? (marksUp[0] - marksUp[marksUp.length - 1]) / (up[up.length - 1] - up[0]) : 1;
+    marksAcross.forEach((x, n) => near((x - upright[0]) / unitAcross, across[n], "a mark across", 0.01));
+    marksUp.forEach((y, n) => near((flat[1] - y) / unitUp, up[n], "a mark up", 0.01));
+    return ([x, y]: Spot): Spot => [(x - upright[0]) / unitAcross, (flat[1] - y) / unitUp];
+  };
+  const textAt = (svg: string, words: string) => {
+    const found = svg.match(new RegExp(`<text x="([\\d.-]+)" y="([\\d.-]+)"[^>]*>${words}</text>`));
+    assert.ok(found, `the words ${words}`);
+    return [Number(found[1]), Number(found[2])] as Spot;
+  };
+  const words = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(([, w]) => w);
+  const direction = ([x, y]: Spot, [x2, y2]: Spot) => (Math.atan2(y - y2, x2 - x) * 180) / Math.PI;
+
+  it("January 2017, question 20: B and C on the circle, 144° apart, and no chord", () => {
+    const svg = graph("2017-01-usa-math-020");
+    const [cx, cy, r] = values(tags(svg, "circle").find((tag) => tag.includes('fill="none"'))!, "cx", "cy", "r");
+    const A = dots(svg)[0];
+    assert.deepEqual(A, [cx, cy]);
+    const radii = lines(svg);
+    assert.equal(radii.length, 2, "only the two radii");
+    const ends = radii.map(([x1, y1, x2, y2]): Spot => (x1 === cx && y1 === cy ? [x2, y2] : [x1, y1]));
+    for (const end of ends) near(Math.hypot(end[0] - cx, end[1] - cy), r, "a point on the circle");
+    near(angle(A, ends[0], ends[1]), 144, "the angle BAC", 0.1);
+    const x = direction(A, textAt(svg, "x°"));
+    assert.ok(x > 0 && x < 144, "x° stands inside the 144° angle");
+    assert.deepEqual(words(svg), ["B", "x°", "A", "C"]);
+  });
+
+  it("January 2017, question 39: four graphs that fit their own descriptions", () => {
+    const whole = [-4, -3, -2, -1, 1, 2, 3, 4];
+    const fits: Record<string, (x: number) => number> = { A: (x) => -(x + 3) * (x - 1), B: (x) => -(x + 1) * (x - 3), C: (x) => (x + 3) * (x - 1), D: (x) => 0.7 * x * (x + 3) * (x - 1) };
+    for (const letter of "ABCD") {
+      const svg = graph("2017-01-usa-math-039", letter);
+      const read = scaled(svg, whole, whole);
+      const spots = pieces(svg).map(read);
+      for (const [x, y] of spots) near(y, fits[letter](x), `${letter} at ${x}`);
+      assert.equal(words(svg)[0], letter, "the letter stays first");
+      const crossings = spots.slice(1).filter(([, y], n) => Math.sign(y) !== Math.sign(spots[n][1])).map(([x]) => Math.round(x));
+      assert.deepEqual(crossings, { A: [-3, 1], B: [-1, 3], C: [-3, 1], D: [-3, 0, 1] }[letter], `${letter} meets the x-axis there`);
+      // It runs off the paper at both ends, so nothing suggests where it stops.
+      for (const [, y] of [spots[0], spots[spots.length - 1]]) assert.ok(Math.abs(y) > 4.5, `${letter} ends at the edge`);
+    }
+    const top = pieces(graph("2017-01-usa-math-039", "A")).map(scaled(graph("2017-01-usa-math-039", "A"), whole, whole)).reduce((a, b) => (b[1] > a[1] ? b : a));
+    near(top[0], -1, "A's highest point, across", 0.02);
+    near(top[1], 4, "A's highest point, up", 0.01);
+    const D = pieces(graph("2017-01-usa-math-039", "D")).map(scaled(graph("2017-01-usa-math-039", "D"), whole, whole));
+    assert.ok(D[0][1] < 0 && D[D.length - 1][1] > 0, "D goes on down at the left and up at the right");
+  });
+
+  it("January 2017, question 50: the whole graph of f, with its highest and lowest points", () => {
+    const svg = graph("2017-01-usa-math-050");
+    const read = scaled(svg, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], [-4, -3, -2, -1, 1, 2, 3, 4]);
+    const spots = pieces(svg).map(read);
+    const at = (x: number) => spots.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a))[1];
+    for (const [x, y] of [[2, 2], [4, 3], [8, -3], [10, 0]]) near(at(x), y, `f(${x})`, 0.01);
+    near(Math.max(...spots.map(([, y]) => y)), 3, "the highest value");
+    near(Math.min(...spots.map(([, y]) => y)), -3, "the lowest value");
+    near(spots[0][0], 2, "it starts at 2");
+    near(spots[spots.length - 1][0], 10, "it ends at 10");
+    assert.deepEqual(dots(svg).map(read), [[2, 2], [10, 0]], "a full dot at both ends");
+    assert.doesNotMatch(svg, /<table/);
+    assert.equal(words(svg)[0], "y = f(x)");
+  });
+
+  it("January 2017, question 55: f(x) = -½(x - 4)² + 10 from where it leaves the x-axis to where it comes back", () => {
+    const svg = graph("2017-01-usa-math-055");
+    const read = scaled(svg, [1, 2, 3, 4, 5, 6, 7, 8, 9], [2, 4, 6, 8, 10]);
+    const spots = pieces(svg).map(read);
+    for (const [x, y] of spots) near(y, -0.5 * (x - 4) ** 2 + 10, `the height at ${x}`);
+    for (const [, y] of [spots[0], spots[spots.length - 1]]) near(y, 0, "an end on the x-axis");
+    assert.ok(spots[0][0] < 0, "it reaches across the y-axis, where it is 2");
+    assert.deepEqual(words(svg).slice(0, 3), ["y = f(x)", "y", "x"]);
+  });
+
+  it("October 2017, question 6: A, B, C, D on the circle, and the angle AOC is 100° on the side of D", () => {
+    const svg = graph("2017-10-usa-math-006");
+    const [cx, cy, r] = values(tags(svg, "circle").find((tag) => tag.includes('fill="none"'))!, "cx", "cy", "r");
+    const named = Object.fromEntries(["A", "B", "C", "D"].map((name) => [name, dots(svg).reduce((a, b) => (Math.hypot(...([0, 1].map((i) => b[i] - textAt(svg, name)[i]) as [number, number])) < Math.hypot(...([0, 1].map((i) => a[i] - textAt(svg, name)[i]) as [number, number])) ? b : a))]));
+    for (const point of Object.values(named)) near(Math.hypot(point[0] - cx, point[1] - cy), r, "a point on the circle");
+    const O: Spot = [cx, cy];
+    near(angle(O, named.A, named.C), 100, "the angle AOC", 0.1);
+    const [a, c, d, b] = ["A", "C", "D", "B"].map((name) => direction(O, named[name]));
+    const between = (value: number) => value > Math.min(a, c) && value < Math.max(a, c);
+    assert.ok(between(d) && !between(b), "D on the short arc, B on the long one");
+    assert.ok(between(direction(O, textAt(svg, "x°"))), "x° inside the angle");
+    assert.equal(lines(svg).length, 2, "only the radii OA and OC");
+    assert.deepEqual(words(svg), ["C", "B", "A", "D", "x°", "O"]);
+  });
+
+  it("October 2018, question 8: the right angle at B cut into 18°, 36° and 36°", () => {
+    const svg = graph("2018-10-usa-math-008");
+    const B: Spot = [80, 150];
+    const rays = lines(svg).filter(([x1, y1]) => x1 === B[0] && y1 === B[1]).map(([, , x2, y2]) => direction(B, [x2, y2])).sort((p, q) => q - p);
+    assert.deepEqual(rays.map((d) => Math.round(d * 10) / 10), [90, 72, 36]);
+    const labels = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" font-size="11" text-anchor="middle">([^<]+)</g)].map(([, x, y, w]) => ({ w, d: direction(B, [Number(x), Number(y) - 4]) }));
+    assert.deepEqual(labels.map(({ w }) => w), ["x°", "2x°", "2x°"]);
+    for (const [{ d }, [from, to]] of labels.map((l, n) => [l, [[72, 90], [36, 72], [0, 36]][n]] as const)) assert.ok(d > from && d < to, "a label inside its own angle");
+    assert.deepEqual(words(svg), ["A", "D", "C", "x°", "2x°", "2x°", "B"]);
+  });
+
+  it("October 2018, question 10: opens upward, dips below the x-axis between its zeros, and k is where it meets the y-axis", () => {
+    const svg = graph("2018-10-usa-math-010");
+    const [upright, flat] = [lines(svg).find(([x1, , x2]) => x1 === x2)!, lines(svg).find(([, y1, , y2]) => y1 === y2)!];
+    const spots = pieces(svg);
+    // Where a piece of the curve passes the x-axis, worked out along that piece.
+    const crossings = spots.slice(1).flatMap(([x, y], n) => {
+      const [px, py] = spots[n];
+      return (py - flat[1]) * (y - flat[1]) < 0 || y === flat[1] ? [upright[0] - (px + ((x - px) * (flat[1] - py)) / (y - py))] : [];
+    });
+    assert.equal(crossings.length, 2);
+    near(crossings[0] / crossings[1], 3 / 2, "the zeros -3 and -2", 0.02);
+    const lowest = spots.reduce((a, b) => (b[1] > a[1] ? b : a));
+    near((upright[0] - lowest[0]) / crossings[1], 2.5 / 2, "the lowest point at -2.5", 0.02);
+    assert.ok(lowest[1] - flat[1] >= 4, "the dip below the x-axis can be seen");
+    const [k] = dots(svg);
+    near(k[0], upright[0], "the dot is on the y-axis");
+    assert.ok(spots.some(([x, y]) => Math.hypot(x - k[0], y - k[1]) < 1), "and on the curve");
+    assert.deepEqual(words(svg), ["y", "x", "k", "O"]);
+    assert.doesNotMatch(svg, />12</, "12 is the answer");
+  });
+
+  it("October 2018, question 12: two closed right triangles, both 12 to 5, DEF the smaller", () => {
+    const svg = graph("2018-10-usa-math-012");
+    const [abc, def] = tags(svg, "polygon").map((tag) => tag.match(/[\d.]+,[\d.]+/g)!.map((p) => p.split(",").map(Number) as Spot));
+    for (const [[right, top, side], name] of [[abc, "A"], [def, "D"]] as [Spot[], string][]) {
+      near(angle(right, top, side), 90, `the right angle at ${name}`);
+      near(Math.hypot(top[0] - right[0], top[1] - right[1]) / Math.hypot(side[0] - right[0], side[1] - right[1]), 12 / 5, `12 to 5 at ${name}`, 0.005);
+    }
+    assert.ok(def[1][1] > abc[1][1], "DEF is the smaller");
+    assert.deepEqual(tags(svg, "rect").map((tag) => values(tag, "x", "y")), [[abc[0][0], abc[0][1] - 10], [def[0][0], def[0][1] - 10]], "the right-angle marks at A and D");
+    assert.deepEqual(words(svg), ["12", "13", "B", "A", "C", "5", "E", "D", "F"]);
+  });
+
+  it("October 2018, question 23: four real graphs of the popcorn, on the same axes", () => {
+    const wanted: Record<string, Spot[]> = {
+      A: [[0, 1], [20, 0.5], [40, 0.5], [75, 0.1], [75, 0.75]],
+      B: [[0, 1], [15, 0.5], [45, 0.5], [90, 0.25], [90, 0]],
+      C: [[0, 1], [10, 0.5], [45, 0.5], [90, 0.75], [90, 0]],
+      D: [[0, 0.1], [15, 0.5], [40, 0.5], [90, 1], [90, 1 / 3]],
+    };
+    const others = new Set<string>();
+    for (const letter of "ABCD") {
+      const svg = graph("2018-10-usa-math-023", letter);
+      const read = scaled(svg, [15, 30, 45, 60, 75, 90], [0.5, 1]);
+      const points = tags(svg, "polyline")[0].match(/[\d.]+,[\d.]+/g)!.map((p) => read(p.split(",").map(Number) as Spot));
+      assert.equal(points.length, 5);
+      points.forEach(([m, part], n) => {
+        near(m, wanted[letter][n][0], `${letter}: minutes`, 0.01);
+        near(part, wanted[letter][n][1], `${letter}: part of the bag`, 0.005);
+      });
+      others.add(svg.replace(/<polyline[^>]*>/, ""));
+      assert.doesNotMatch(svg, /foreignObject|[ABCD]</, "no answer is given away");
+    }
+    assert.equal(others.size, 1, "the same paper and axes in all four");
+    assert.deepEqual(words(graph("2018-10-usa-math-023", "A")).slice(0, 5), ["Amount of popcorn", "Time (minutes)", "Empty", "Half", "Full"]);
+  });
+
+  it("October 2018, question 44: numbers on both axes, and the line through (0, 0), (120, 60) and (160, 80)", () => {
+    const svg = graph("2018-10-usa-math-044");
+    const read = scaled(svg, [40, 80, 120, 160, 200], [20, 40, 60, 80, 100]);
+    const [[x1, y1, x2, y2]] = slanted(svg);
+    for (const point of [[0, 0], [120, 60], [160, 80]] as Spot[]) near(away(point, [...read([x1, y1]), ...read([x2, y2])]), 0, `how far (${point}) is from the line`, 0.01);
+    assert.deepEqual(dots(svg), [[80, 150], [110, 115], [130, 128], [150, 98], [185, 72], [220, 42], [240, 32]], "the same seven dots");
+    assert.deepEqual(words(svg).slice(0, 2), ["Number who voted", "Number of registered voters"]);
+  });
+
+  it("October 2018, question 48: only D opens upward and meets the x-axis at -3 and a positive whole number", () => {
+    const fits: Record<string, (x: number) => number> = { A: (x) => -(x + 3) * (x - 2), B: (x) => -(x + 2) * (x - 3), C: (x) => (x + 2) * (x - 3), D: (x) => (x + 3) * (x - 2) };
+    for (const letter of "ABCD") {
+      const svg = graph("2018-10-usa-math-048", letter);
+      const read = scaled(svg, [-3, -2, -1, 1, 2, 3], []);
+      const [upright, flat] = [lines(svg).find(([x1, , x2]) => x1 === x2)!, lines(svg).find(([, y1, , y2]) => y1 === y2)!];
+      const unitUp = (flat[1] - pieces(svg).map(([, y]) => y).reduce((a, b) => Math.min(a, b))) / Math.max(...pieces(svg).map((spot) => fits[letter](read(spot)[0])));
+      for (const [x, y] of pieces(svg)) near((flat[1] - y) / unitUp, fits[letter](read([x, y])[0]), `${letter} at ${read([x, y])[0]}`, 0.05);
+      void upright;
+      // Every number stands next to its own mark.
+      for (const n of [-3, -2, -1, 1, 2, 3]) assert.ok(Math.abs(read(textAt(svg, String(n).replace("-", "−")))[0] - n) < 0.6, `${letter}: the ${n} beside its mark`);
+    }
+  });
+
+  it("October 2018, question 50: to scale, with CD half of AB, so the angles are 30° and 150°", () => {
+    const svg = graph("2018-10-usa-math-050");
+    const [A, B, C, D] = tags(svg, "polygon")[0].match(/[\d.]+,[\d.]+/g)!.map((p) => p.split(",").map(Number) as Spot);
+    near(B[1], C[1], "BC is level");
+    near(A[1], D[1], "AD is level, so parallel to BC");
+    near(angle(C, B, D), 90, "the right angle at C");
+    near(angle(D, C, A), 90, "and at D");
+    near(Math.hypot(C[0] - D[0], C[1] - D[1]) / Math.hypot(A[0] - B[0], A[1] - B[1]), 0.5, "CD is half of AB", 0.001);
+    near(angle(A, B, D), 30, "the angle at A", 0.01);
+    near(angle(B, A, C), 150, "the angle at B", 0.01);
+    assert.deepEqual(tags(svg, "rect").map((tag) => values(tag, "x", "y", "width")), [[C[0] - 10, C[1], 10]], "the mark touches both sides at C");
+    assert.deepEqual(words(svg), ["A", "B", "C", "D"]);
+  });
+
+  it("October 2017, question 50 is left alone: where its twelfth dot belongs cannot be known without the printed paper", () => {
+    assert.equal(GRAPHS.some(({ id }) => id === "2017-10-usa-math-050"), false);
   });
 
   it("October 2017, question 51: the circle goes through both points and has radius 10", () => {

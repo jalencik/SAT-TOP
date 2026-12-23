@@ -65,6 +65,8 @@ import { loadEnv } from "./load-env";
 import { GRAPHS } from "./math-graphs";
 
 const TABLE = "past_paper_questions";
+// Where a student's highlights are kept, as counts of characters into a question.
+const HIGHLIGHTS = "past_paper_annotations";
 
 // [what is there now, what belongs there, how often it must be found]
 type Move = [string | RegExp, string, number];
@@ -76,8 +78,10 @@ export type Drawing = {
   moves: Move[];
   // Only where the numbers themselves stood at the wrong values: what proves the right ones.
   numbers?: string;
-  // Only where the graph was drawn anew. Like `approved`, one drawing, or one for each answer, A to D.
-  redrawn?: { was: string; svg: string }[];
+  // Only where the graph was drawn anew. Like `approved`, one drawing, or one for each answer, A to D,
+  // or one for each of the drawings that stand one after another in the question text.
+  // `newWords`: numbers may be added after the old words (see redraw below).
+  redrawn?: { was: string; svg: string; newWords?: true }[];
   approved: string[];
 };
 
@@ -215,7 +219,7 @@ export const DRAWINGS: Drawing[] = [
     return {
       section: id.slice(0, -4),
       questions: [Number(id.slice(-3))],
-      field: mine[0].answer ? "choices" : "stem_html",
+      field: mine[0].answer && !mine[0].inStem ? "choices" : "stem_html",
       what: `drawn anew: ${mine[0].official}`,
       moves: [],
       redrawn: mine,
@@ -263,17 +267,40 @@ export function moveLabels(html: string, { section, moves, numbers }: Drawing): 
 }
 
 // The question with its wrong graph replaced by the one that was drawn for it.
+//
+// NEW WORDS. Some drawings had no numbers at all, so a student could not read
+// them. A drawing marked `newWords` may bring numbers, but only AFTER its old
+// words, which stay as they were and in their order: then nothing before them
+// moves. Everything after the drawing does move, so main() writes such a
+// question only while no student has a highlight in it.
 function redraw(html: string, old: string, { section, questions, redrawn }: Drawing, answer: number): string {
-  const { was, svg } = redrawn![answer];
+  const { was, svg, newWords } = redrawn![answer];
   if (fingerprint(old) !== was) throw new Error(`${section}, question ${questions[0]}: this is not the drawing that was drawn anew`);
-  const words = (drawing: string) => JSON.stringify(labels(drawing).map((label) => label.words));
-  if (words(old) !== words(svg)) throw new Error(`${section}, question ${questions[0]}: the words inside the drawing would change`);
+  const [before, after] = [old, svg].map((drawing) => labels(drawing).map((label) => label.words));
+  const same = JSON.stringify(before) === JSON.stringify(after);
+  const added = after.length > before.length && before.every((words, n) => after[n] === words);
+  if (!same && !(newWords && added)) throw new Error(`${section}, question ${questions[0]}: the words inside the drawing would change`);
   return html.replace(old, () => svg);
+}
+
+// A question text that holds several drawings drawn anew, one after another (the
+// four graphs of January 2017, question 39): each takes the place of its own.
+function correctedMany(html: string, drawing: Drawing): string {
+  const found = html.match(SVG) ?? [];
+  if (found.length !== drawing.approved.length) throw new Error(`${drawing.section}: found ${found.length} drawings in one question, not ${drawing.approved.length}`);
+  let next = html;
+  found.forEach((old, n) => {
+    if (fingerprint(old) !== drawing.approved[n]) next = redraw(next, old, drawing, n);
+  });
+  const results = next.match(SVG)!.map(fingerprint);
+  if (results.join() !== drawing.approved.join()) throw new Error(`${drawing.section}: the results (${results.join(", ")}) are not the drawings that were approved`);
+  return next;
 }
 
 // The same, and the result has to be the approved drawing: for an answer, the
 // one with its own letter. Text that already holds it comes back as it is.
 export function corrected(html: string, drawing: Drawing, answer = 0): string {
+  if (drawing.field !== "choices" && drawing.approved.length > 1) return correctedMany(html, drawing);
   const found = html.match(SVG) ?? [];
   if (found.length !== 1) throw new Error(`${drawing.section}: found ${found.length} drawings in one question, not 1`);
   const approved = drawing.approved[answer];
@@ -320,9 +347,13 @@ function correctedFile(drawing: Drawing): { text: string; copies: number } | nul
   }
   let text = readFileSync(file, "utf8");
   const mine = () => (JSON.parse(text) as { questions: Row[] }).questions.filter((q) => drawing.questions.includes(q.position));
+  // Drawing by drawing, because one question text can hold several.
   const wrong = mine().flatMap((q) => {
     const next = correctedTexts(q, drawing);
-    return textsOf(q, drawing).flatMap((html, n) => (html === next[n] ? [] : [[html, next[n]].map((t) => inJson(t.match(SVG)![0]))]));
+    return textsOf(q, drawing).flatMap((html, n) => {
+      const [old, fresh] = [html, next[n]].map((t) => t.match(SVG)!);
+      return old.flatMap((svg, k) => (svg === fresh[k] ? [] : [[inJson(svg), inJson(fresh[k])]]));
+    });
   });
   for (const [now, right] of wrong) text = text.replace(now, () => right);
   if (!mine().every((q) => isRight(q, drawing))) throw new Error(`${file}: a copy did not take the correction`);
@@ -351,6 +382,15 @@ async function main() {
   };
   const everyId = all.map(({ id }) => id);
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  // A drawing with new words moves every character after it, and a highlight is
+  // stored as a count of characters. So such a question is written only while
+  // nobody has a highlight in it, counted again right before it is written.
+  const bringsWords = (drawing: Drawing) => (drawing.redrawn ?? []).some(({ newWords }) => newWords);
+  const highlights = async (id: string) => {
+    const { count, error } = await db.from(HIGHLIGHTS).select("id", { count: "exact", head: true }).eq("question_id", id);
+    if (error) throw new Error(`${id}: the highlights could not be counted: ${error.message}`);
+    return count ?? 0;
+  };
 
   const before = await read(everyId);
   const right = new Map(all.map(({ drawing, id }) => [id, { ...before.get(id)!, ...correctedField(before.get(id)!, drawing) }]));
@@ -367,6 +407,7 @@ async function main() {
       for (const line of new Set(old.flatMap((html, n) => movesOf(html, next[n])))) console.log(`     ${line}`);
     }
     console.log(`  live questions: ${mine.length ? `${mine.length} to correct` : "already right"} | data file: ${!file ? "none on this branch" : file.copies ? `${file.copies} to correct` : "already right"}`);
+    if (bringsWords(drawing)) for (const { id } of mine) console.log(`  new numbers in the drawing; highlights in ${id} now: ${await highlights(id)} (it is written only at 0)`);
   }
 
   const inFiles = [...files.values()].reduce((sum, file) => sum + (file?.copies ?? 0), 0);
@@ -375,6 +416,7 @@ async function main() {
   if (!process.argv.includes("--write")) return console.log("NOTHING WAS WRITTEN. Add --write to do it.");
 
   let written = 0;
+  const leftAlone: string[] = [];
   try {
     // The files first, because git can bring those back. Worked out again one by
     // one: three of the drawings stand in the same file.
@@ -382,7 +424,16 @@ async function main() {
       const file = correctedFile(drawing);
       if (file?.copies) writeFileSync(dataFile(drawing.section), file.text);
     }
-    for (const { drawing: { field }, id } of wrong) {
+    for (const { drawing, id } of wrong) {
+      const { field } = drawing;
+      if (bringsWords(drawing)) {
+        const found = await highlights(id);
+        if (found > 0) {
+          console.log(`  LEFT ALONE: ${id} has ${found} highlight${found === 1 ? "" : "s"} now, and new words would move them.`);
+          leftAlone.push(id);
+          continue;
+        }
+      }
       const now = (await read([id])).get(id)!;
       if (!same(now[field], before.get(id)![field])) throw new Error(`somebody has just saved another text for ${id}, and it was left alone`);
       const { error } = await db.from(TABLE).update({ [field]: right.get(id)![field] }).eq("id", id);
@@ -391,13 +442,15 @@ async function main() {
     }
     const after = await read(everyId);
     for (const { drawing: { field }, id } of all) {
+      if (leftAlone.includes(id)) continue;
       if (!same(after.get(id)![field], right.get(id)![field])) throw new Error(`${id}: what came back is not what was written`);
     }
   } catch (error) {
     const why = error instanceof Error ? error.message : error;
     throw new Error(`${why}. ${written} of ${wrong.length} live questions are written. Run it again: what is already right is left alone.`);
   }
-  console.log(`WRITTEN, and read back: ${all.length} questions hold the approved drawings.`);
+  console.log(`WRITTEN, and read back: ${all.length - leftAlone.length} questions hold the approved drawings.`);
+  if (leftAlone.length) console.log(`NOT WRITTEN, because students have highlights there: ${leftAlone.join(", ")}. Their data file already holds the new drawing.`);
 }
 
 // Run only when this file IS the command, not when a test imports it.
