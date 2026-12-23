@@ -471,11 +471,18 @@ describe("resuming a past paper never gives the answer away", () => {
   });
 
   test("the reveal flag is written only by the paths that reveal", () => {
-    // Check (both branches) and "Show answer". Never the bare pick, and never
-    // the grid-in blur flush, which records an answer without opening the
-    // explanation.
+    // Check (both branches) and "Show answer", through sendCheck, which also
+    // sends either of them again when it did not arrive. Never the bare pick,
+    // and never the grid-in blur flush, which records an answer without opening
+    // the explanation.
     const reveals = runner.match(/submitSequenced\([^)]*,\s*true\)/g) ?? [];
-    assert.equal(reveals.length, 2, "expected exactly the MCQ Check and Show-answer reveals");
+    assert.equal(reveals.length, 1, "a reveal is written in one place, sendCheck");
+    const senders = runner.match(/void sendCheck\([^)]*\)/g) ?? [];
+    assert.deepEqual(senders.sort(), [
+      "void sendCheck(id, shown)",
+      "void sendCheck(id, st.selectedChoice)",
+      "void sendCheck(id, unsent.choice)",
+    ]);
     assert.match(runner, /saveAnswer\(id, draft, true\)/, "the grid-in Check must record a reveal");
     // The pick must not.
     const pick = runner.slice(runner.indexOf("async function handlePick"));

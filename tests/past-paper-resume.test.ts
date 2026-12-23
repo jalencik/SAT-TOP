@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { failedPaperSave } from "../src/lib/past-paper-save";
 
 // COMING BACK TO A PAST PAPER MUST NOT MARK IT FOR YOU.
 //
@@ -177,5 +178,56 @@ describe("both resume branches are gated on checked_at, not on is_correct", () =
     // This is the one that was missing. `revealed` appeared exactly ONCE in
     // the whole file, on the branch above.
     assert.match(branch("missedBefore"), /\brevealed\b/);
+  });
+});
+
+// P3: a right pick checked while its save was still on the way, and then lost,
+// stayed locked as "Correct" over a note telling the student to choose again.
+describe("a checked answer that did not arrive can be sent again, and is not opened for guessing", () => {
+  const src = runnerSource();
+  const view = readFileSync(path.join(ROOT, "src/components/practice/PaperSectionView.tsx"), "utf8");
+  const fn = (name: string) => {
+    const from = src.slice(src.indexOf(`function ${name}(`));
+    return from.slice(0, from.indexOf("\n  }\n"));
+  };
+
+  test("only the save that still matters is spoken of", () => {
+    const pick = { kind: "pick" as const, tap: 2, latestTap: 2, checkedTap: undefined };
+    assert.equal(failedPaperSave(pick), "choose-again");
+    assert.equal(failedPaperSave({ ...pick, checkedTap: 1 }), "choose-again", "Check was pressed on an older tap");
+    assert.equal(failedPaperSave({ ...pick, checkedTap: 2 }), "ignore", "Check's own save decides");
+    assert.equal(failedPaperSave({ ...pick, latestTap: 3 }), "ignore", "a lost tap cleared the newer one");
+    assert.equal(failedPaperSave({ ...pick, kind: "check", checkedTap: 2 }), "send-again");
+    assert.equal(failedPaperSave({ ...pick, kind: "check", checkedTap: 2, latestTap: 3 }), "ignore");
+    // An answer from an earlier visit, checked without a tap on this one.
+    assert.equal(failedPaperSave({ kind: "check", tap: 0, latestTap: 0, checkedTap: 0 }), "send-again");
+  });
+
+  test("a lost pick asks the rule before it leaves the screen", () => {
+    const lost = fn("handlePick").slice(fn("handlePick").indexOf("} catch {"));
+    assert.match(lost, /failedPaperSave\(\{ kind: "pick", tap/);
+    assert.match(lost, /=== "choose-again"\) \{\s*updateState\(id, \{ selectedChoice: null, saveFailed: true \}\)/);
+  });
+
+  test("Check's own save has an ending too, and never reopens the question", () => {
+    assert.match(fn("handleCheck"), /void sendCheck\(id, st\.selectedChoice\)/);
+    const send = fn("sendCheck");
+    const lost = send.slice(send.indexOf("} catch {"));
+    assert.match(lost, /failedPaperSave\(\{ kind: "check", tap/);
+    assert.match(lost, /saveFailed: true, unsent: \{ choice, sending: false \}/);
+    assert.doesNotMatch(lost, /checked: false|isCorrect:/, "unlocking lets the student guess");
+  });
+
+  test("the result counts it only once the server has it", () => {
+    const lost = fn("handlePick").slice(fn("handlePick").indexOf("} catch {"));
+    assert.match(lost, /serverCorrect: null/, "a right answer the server never got was counted");
+    assert.match(fn("sendCheck"), /serverCorrect: isCorrect/);
+  });
+
+  test("the note offers the one thing that can be done", () => {
+    assert.match(view, /That answer did not save\. Check your connection and send it again\./);
+    assert.match(view, /onClick=\{\(\) => onSendAgain\(q\.id\)\}/);
+    assert.match(view, /That answer did not save\. Check your connection and choose again\./);
+    assert.match(view, /That answer did not save\. Check your connection and press Check again\./);
   });
 });

@@ -21,6 +21,7 @@ import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
 import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
+import { failedPaperSave } from "@/lib/past-paper-save";
 import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
 import type {
   PaperNeighbour,
@@ -361,6 +362,9 @@ type PerQuestionState = {
   // Per question, not per screen: an entire group is on display at once here,
   // so a failure has to point at the question it belongs to.
   saveFailed: boolean;
+  // A checked multiple-choice answer whose save did not arrive, kept so that
+  // one tap can send it again. See sendCheck.
+  unsent: { choice: string; sending: boolean } | null;
   // Check has been pressed on a grid-in and the server has not answered yet.
   // Nothing else on this screen waits on the network to respond to a tap -
   // multiple choice is judged locally - so this is the only control that had
@@ -576,6 +580,7 @@ export function PastPaperRunner({
         serverCorrect: a?.isCorrect ?? null,
         checked: solvedBefore,
         saveFailed: false,
+        unsent: null,
         checking: false,
         wrongChoices: missedBefore ? [a!.selectedChoice as string] : [],
         gaveUp: false,
@@ -1204,6 +1209,11 @@ export function PastPaperRunner({
     return run;
   }
 
+  // Every tap on a question gets a number, so that a save which fails can tell
+  // whether it still matters (failedPaperSave).
+  const tapsRef = useRef<Record<string, number>>({});
+  const checkedTapRef = useRef<Record<string, number>>({});
+
   // Crossing a choice out and then picking it are contradictory instructions,
   // so the struck option cannot be answered. Mouse and touch already cannot
   // reach it (AnswerChoice disables the button), but the guard lives here, on
@@ -1215,7 +1225,9 @@ export function PastPaperRunner({
   async function handlePick(id: string, label: string) {
     const st = states[id];
     if (st?.checked || (eliminatedMapRef.current[id] ?? []).includes(label)) return;
-    updateState(id, { selectedChoice: label, saveFailed: false });
+    const tap = (tapsRef.current[id] ?? 0) + 1;
+    tapsRef.current[id] = tap;
+    updateState(id, { selectedChoice: label, saveFailed: false, unsent: null });
     try {
       // The answer is SAVED here and judged nowhere.
       //
@@ -1249,8 +1261,43 @@ export function PastPaperRunner({
       // counted it wrong, and the answer was simply absent from the server.
       //
       // Rolled back and said out loud instead, exactly as QuestionScreen does.
-      updateState(id, { selectedChoice: null, saveFailed: true });
+      const checkedTap = checkedTapRef.current[id];
+      const lost = failedPaperSave({ kind: "pick", tap, latestTap: tapsRef.current[id], checkedTap });
+      if (lost === "choose-again") {
+        updateState(id, { selectedChoice: null, saveFailed: true });
+      } else if (checkedTap === tap) {
+        // Checked meanwhile. The server has nothing yet, so the result does not
+        // count it until Check's own save arrives.
+        updateState(id, { serverCorrect: null });
+      }
     }
+  }
+
+  // CHECK'S OWN SAVE, FOR MULTIPLE CHOICE. The verdict is on screen before it
+  // leaves. If it does not arrive, the verdict stays (opening the question
+  // again would let the student guess) and the note offers one tap to send it
+  // again - the same as a checked choice in the question bank.
+  async function sendCheck(id: string, choice: string) {
+    const tap = tapsRef.current[id] ?? 0;
+    checkedTapRef.current[id] = tap;
+    try {
+      const { isCorrect } = await submitSequenced(id, choice, true);
+      // Another option was tapped meanwhile: that tap has a save of its own.
+      if ((tapsRef.current[id] ?? 0) !== tap) return;
+      updateState(id, { serverCorrect: isCorrect, saveFailed: false, unsent: null });
+    } catch {
+      const latestTap = tapsRef.current[id] ?? 0;
+      if (failedPaperSave({ kind: "check", tap, latestTap, checkedTap: tap }) === "send-again") {
+        updateState(id, { saveFailed: true, unsent: { choice, sending: false } });
+      }
+    }
+  }
+
+  function sendAgain(id: string) {
+    const unsent = states[id]?.unsent;
+    if (!unsent || unsent.sending) return;
+    updateState(id, { unsent: { ...unsent, sending: true } });
+    void sendCheck(id, unsent.choice);
   }
 
   // The deliberate way out, for a student who has genuinely run out of ideas.
@@ -1261,8 +1308,9 @@ export function PastPaperRunner({
     // student who gave up comes back to a question that pretends they never
     // did, with the explanation shut again.
     const shown = states[id]?.selectedChoice;
-    if (shown) void submitSequenced(id, shown, true);
-    updateState(id, { gaveUp: true, checked: true });
+    if (shown) void sendCheck(id, shown);
+    // A note that says "choose again" has nothing left to choose from now on.
+    updateState(id, { gaveUp: true, checked: true, saveFailed: Boolean(states[id]?.unsent) });
   }
 
   function toggleEliminate(id: string, label: string) {
@@ -1313,7 +1361,7 @@ export function PastPaperRunner({
       // bare pick and will not restore the reveal. Re-sending the same choice
       // with revealed:true is an idempotent upsert; the queue keeps it in
       // order behind the pick that preceded it.
-      void submitSequenced(id, st.selectedChoice, true);
+      void sendCheck(id, st.selectedChoice);
       if (correct) {
         // isCorrect is set HERE now, not on the pick. It is what `solved` is
         // derived from, so this is the single line that reveals the answer -
@@ -1647,6 +1695,7 @@ export function PastPaperRunner({
         checked: states[q.id]?.checked ?? false,
         checking: states[q.id]?.checking ?? false,
         saveFailed: states[q.id]?.saveFailed ?? false,
+        unsent: states[q.id]?.unsent ?? null,
         wrongChoices: new Set(states[q.id]?.wrongChoices ?? []),
         gaveUp: states[q.id]?.gaveUp ?? false,
         solved: states[q.id]?.isCorrect === true,
@@ -1985,6 +2034,7 @@ export function PastPaperRunner({
             onToggleEliminate={toggleEliminate}
             onCheck={handleCheck}
             onShowAnswer={showAnswer}
+            onSendAgain={sendAgain}
             // WHAT A GRID-IN BOX STARTS FROM, read once when the box mounts;
             // after that the box keeps its own draft and nothing overwrites
             // it.
