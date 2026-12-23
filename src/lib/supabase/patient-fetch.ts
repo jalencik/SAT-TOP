@@ -56,8 +56,10 @@ export const FUNCTIONS_THAT_WRITE: ReadonlySet<string> = new Set([
   "community_claim_report_slot",
   "create_mock_from_questions",
   "mock_charge_violation",
-  "record_book_answer",
-  "record_question_answer",
+  "record_book_pick",
+  "record_book_verdict",
+  "record_question_pick",
+  "record_question_verdict",
 ]);
 
 const GAVE_UP = new Set([502, 504]);

@@ -194,7 +194,7 @@ describe("a late answer reply paints only the question it was given on", () => {
     const captured = pick.indexOf("const questionId = question.id;");
     const awaited = pick.indexOf("await submitSequenced(");
     assert.ok(captured !== -1 && awaited > captured, "the question is read after the await, when it may be another one");
-    assert.match(pick, /await submitSequenced\(questionId, choiceLabel\)/);
+    assert.match(pick, /await submitSequenced\(questionId, choiceLabel, \{ pick: true \}\)/);
   });
 
   test("a pick's stored verdict reaches the screen only while that question is on it", () => {
@@ -248,11 +248,11 @@ describe("a late answer reply paints only the question it was given on", () => {
     const submit = fn(screen, "submitSequenced");
     assert.doesNotMatch(submit, /shownIdRef/, "the cached copy is only corrected while its question is on screen");
     const patched = submit.indexOf("patchCachedAttempt(questionId");
-    const sent = submit.indexOf("submitAnswer(questionId");
+    const sent = submit.indexOf("run =");
     assert.ok(patched !== -1 && sent > patched, "the cached copy learns the answer after the write leaves");
     assert.match(blockAfter(submit.slice(submit.indexOf("run.catch(")), "=>"), /bundleCache\.current\.delete\(questionId\)/);
     // The grid-in path reaches the same patch.
-    assert.match(fn(screen, "saveAnswer"), /submitSequenced\(questionId, value\)/);
+    assert.match(fn(screen, "saveAnswer"), /submitSequenced\(questionId, value, \{ count \}\)/);
   });
 });
 
@@ -397,7 +397,7 @@ describe("a grid-in whose save failed gives back the stored answer the screen ha
 
   test("leaving a grid-in skips the save when the box matches the attempt's stored answer", () => {
     // The reason the attempt has to be put back: this is what reads it.
-    assert.match(fn(screen, "flushPendingAnswer"), /if \(value === attempt\?\.selectedChoice\) return null;/);
+    assert.match(fn(screen, "flushPendingAnswer"), /if \(value === attempt\?\.selectedChoice && !pickedHere\) return null;/);
   });
 
   test("the attempt is captured as it was before the press, before the write leaves", () => {
@@ -541,7 +541,7 @@ describe("a grid-in left without Check whose save failed gives back the stored a
 
   test("leaving still skips a settled question and an unchanged box - the two checks the claim fooled", () => {
     assert.match(flush, /if \(!q \|\| checked\) return null;/);
-    assert.match(spr, /if \(value === attempt\?\.selectedChoice\) return null;/);
+    assert.match(spr, /if \(value === attempt\?\.selectedChoice && !pickedHere\) return null;/);
   });
 
   test("the attempt is captured as it was before leaving, before the write leaves", () => {
@@ -586,7 +586,7 @@ describe("a grid-in left without Check whose save failed gives back the stored a
   test("the cached copy is still dropped by submitSequenced alone", () => {
     // One place drops it, for every answer write - see the cache test above.
     assert.doesNotMatch(failed, /bundleCache/);
-    assert.match(fn(screen, "saveAnswer"), /submitSequenced\(questionId, value\)/);
+    assert.match(fn(screen, "saveAnswer"), /submitSequenced\(questionId, value, \{ count \}\)/);
   });
 });
 
@@ -655,16 +655,18 @@ describe("a checked choice whose save failed is kept, uncounted, and can be sent
   );
   const pick = src.slice(src.indexOf("async function handlePick("));
   const catchAt = pick.indexOf("} catch {");
+  const check = src.slice(src.indexOf("async function handleCheck("));
+  const verdictFails = check.slice(check.indexOf(".catch(() => {", check.indexOf("checkedChoice")));
 
-  test("the failed save knows whether Check was pressed on that very tap", () => {
-    const branch = pick.slice(catchAt, catchAt + 1500);
-    assert.match(branch, /checkedPickRef\.current\?\.questionId === questionId && checkedPickRef\.current\.seq === pickSeq/);
+  test("a lost pick after a Check on the same tap changes nothing: the verdict carries the answer", () => {
+    const branch = pick.slice(catchAt, catchAt + 800);
+    assert.match(branch, /checkedPickRef\.current\?\.questionId === questionId && checkedPickRef\.current\.seq === pickSeq\) return;/);
   });
 
-  test("the row leaves the tally, and the pick and its verdict stay", () => {
-    const branch = pick.slice(catchAt, catchAt + 1500);
-    const keep = branch.slice(0, branch.indexOf("return;"));
-    assert.match(keep, /setResults\(\(prev\) => prev\.filter\(\(r\) => r\.questionId !== questionId\)\)/);
+  test("a failed verdict takes the row out of the tally, and the pick and its verdict stay", () => {
+    const keep = verdictFails.slice(0, verdictFails.indexOf("setSaveFailure("));
+    assert.match(keep, /setResults\(\(prev\) => prev\.filter\(\(r\) => r\.questionId !== checkedId\)\)/);
+    assert.match(keep, /setUnsentCheck\(\{ questionId: checkedId, choice: checkedChoice \}\)/);
     assert.doesNotMatch(keep, /setPendingChoice|setChecked\(false\)/, "unlocking lets the student guess");
   });
 
