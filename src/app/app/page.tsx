@@ -71,8 +71,9 @@ export default async function AppHomePage({
     getDashboardStats(),
     listExamDates(),
     searchParams,
-    getActiveSession("rw"),
-    getActiveSession("math"),
+    // A failed read is "unknown", never "none": see next below.
+    getActiveSession("rw").catch(() => "unknown" as const),
+    getActiveSession("math").catch(() => "unknown" as const),
   ]);
 
   // The section this student last answered in is the one offered here; a run
@@ -80,10 +81,17 @@ export default async function AppHomePage({
   // history it is Reading & Writing, the order the exam itself is sat in.
   const resumeSection = stats.resumeSection ?? "rw";
   const activeRun = resumeSection === "math" ? mathRun : rwRun;
+  // Known to be open. An unknown one offers no "ends this one" link.
+  const hasOpenRun = activeRun !== null && activeRun !== "unknown";
   const freshHref = `/app/question-bank/${resumeSection}/practice?len=25`;
+  // When the open set could not be read, the button goes to the section's own
+  // page, which reads it again and offers it if there is one. It never draws
+  // a new set, because that would end the open one.
   // An open run is RESUMED, by its own id. A fresh draw ends it: starting a set
   // retires whatever was open in that section, so that link says what it costs.
-  const next = activeRun
+  const next = activeRun === "unknown"
+    ? { href: `/app/question-bank/${resumeSection}`, title: `Continue ${SECTION_LABEL[resumeSection]}`, note: "Pick up where you left off" }
+    : activeRun
     ? { href: activeRun.href, title: `Resume question ${activeRun.position} of ${activeRun.total}`, note: SECTION_LABEL[resumeSection] }
     : stats.resumeSection
       ? { href: freshHref, title: `Continue ${SECTION_LABEL[resumeSection]}`, note: "25 questions you have not answered" }
@@ -150,7 +158,7 @@ export default async function AppHomePage({
             <div className="w-full">
               <NextStep {...next} />
             </div>
-            {activeRun && (
+            {hasOpenRun && (
               <Link href={freshHref} className="flex min-h-11 items-center px-1 text-sm font-medium underline underline-offset-4">
                 Start a new set instead (ends this one)
               </Link>
@@ -162,14 +170,14 @@ export default async function AppHomePage({
       <div className="mx-auto w-full max-w-6xl px-5 pt-5 pb-10 @min-[46rem]:px-8">
         <div className="@min-[56rem]:hidden">
           <NextStep {...next} />
-          {activeRun && (
+          {hasOpenRun && (
             <Link href={freshHref} className="flex min-h-11 items-center justify-center text-sm text-text-2 underline underline-offset-4 hover:text-text">
               Start a new set instead (ends this one)
             </Link>
           )}
         </div>
 
-        <div className={`grid grid-cols-2 gap-3 @min-[46rem]:gap-4 ${activeRun ? "mt-1 @min-[56rem]:mt-0" : "mt-3 @min-[56rem]:mt-0"}`}>
+        <div className={`grid grid-cols-2 gap-3 @min-[46rem]:gap-4 ${hasOpenRun ? "mt-1 @min-[56rem]:mt-0" : "mt-3 @min-[56rem]:mt-0"}`}>
           {stats.sections.map((s) => (
             <SectionTile key={s.section} section={s.section} note={`${count(s.solved)} of ${count(s.total)} done`} />
           ))}

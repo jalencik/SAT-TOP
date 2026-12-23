@@ -398,12 +398,18 @@ export async function createPracticeSession(
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
-  await supabase
+  // THE OLD SET MUST REALLY BE CLOSED BEFORE THE NEW ONE IS OPENED. This
+  // result used to be ignored: when the update failed, the insert below hit
+  // the one-open-set index, and the 23505 branch handed back the OLD set as if
+  // it were the new one - the student's new topics and length ignored without
+  // a word. Failing here lets them press Start again.
+  const { error: closeError } = await supabase
     .from("practice_sessions")
     .update({ status: "finished", updated_at: new Date().toISOString() })
     .eq("user_id", userId)
     .eq("section", section)
     .eq("status", "active");
+  if (closeError) throw closeError;
 
   const { data, error } = await supabase
     .from("practice_sessions")
@@ -563,7 +569,11 @@ export async function getActiveSession(section: Section): Promise<ResumableRun |
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error || !data) return null;
+  // A READ THAT FAILED IS NOT "NO OPEN SET", the same rule as
+  // getResumableSession. Read as none, Home offered a new draw, and drawing
+  // one ends the open set without a word. Callers decide what to show.
+  if (error) throw error;
+  if (!data) return null;
 
   const questionIds = (data.question_ids as string[] | null) ?? [];
   const currentIndex = (data.current_index as number) ?? 0;

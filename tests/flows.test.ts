@@ -398,3 +398,27 @@ describe("the Activate empty state has a way out", () => {
     assert.doesNotMatch(screen, /Nothing due/);
   });
 });
+
+// P10 + D12: a failed read of the open set looked like "there is none", and
+// Home's main button then ended that set; a failed close of the old set
+// handed the old one back as if it were new.
+describe("a failed read or close of the open set never ends or swaps it silently", () => {
+  const session = readFileSync(path.join(__dirname, "..", "src/lib/practice-session.ts"), "utf8").replace(/\r\n/g, "\n");
+  const home = readFileSync(path.join(__dirname, "..", "src/app/app/page.tsx"), "utf8").replace(/\r\n/g, "\n");
+
+  test("the read throws on an error instead of answering none", () => {
+    const read = session.slice(session.indexOf("export async function getActiveSession("));
+    assert.match(read.slice(0, 1600), /if \(error\) throw error;\s*if \(!data\) return null;/);
+  });
+
+  test("Home sends an unknown open set to the section page, never to a new draw", () => {
+    assert.match(home, /getActiveSession\("rw"\)\.catch\(\(\) => "unknown" as const\)/);
+    assert.match(home, /activeRun === "unknown"\s*\?\s*\{ href: `\/app\/question-bank\/\$\{resumeSection\}`/);
+  });
+
+  test("Start stops when the old set could not be closed", () => {
+    const create = session.slice(session.indexOf("export async function createPracticeSession("));
+    const closeAt = create.indexOf("if (closeError) throw closeError;");
+    assert.ok(closeAt !== -1 && closeAt < create.indexOf(".insert("), "a failed close falls through to the insert");
+  });
+});
