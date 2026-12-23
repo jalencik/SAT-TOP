@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveExamAnswer, setExamMarked } from "@/lib/mock-session";
-import { countUnsentAnswers, settleQueuedWrite } from "@/lib/exam-queue";
+import { countUnsentAnswers, settleQueuedWrite, type QueuedWrite } from "@/lib/exam-queue";
 
 // If a student ever says "it lost my answer", this is the file to read.
 //
@@ -23,9 +23,7 @@ import { countUnsentAnswers, settleQueuedWrite } from "@/lib/exam-queue";
 //   - Writes are flushed one at a time, oldest first, and only removed once the
 //     server has actually answered.
 
-export type PendingWrite =
-  | { kind: "answer"; questionId: string; choice: string }
-  | { kind: "mark"; questionId: string; marked: boolean };
+export type PendingWrite = QueuedWrite;
 
 export type AutosaveStatus = {
   pendingCount: number;
@@ -79,7 +77,14 @@ function queueKey(write: PendingWrite): string {
   return `${write.kind}:${write.questionId}`;
 }
 
-export function useExamAutosave(sessionId: string) {
+// `onRestore` hears the writes picked back up from this phone's storage on
+// mount, so the screen can show them as answered (overlayQueuedAnswers): they
+// are newer than anything the server sent with the page.
+export function useExamAutosave(sessionId: string, onRestore?: (writes: PendingWrite[]) => void) {
+  const onRestoreRef = useRef(onRestore);
+  useEffect(() => {
+    onRestoreRef.current = onRestore;
+  }, [onRestore]);
   const queueRef = useRef<Map<string, PendingWrite>>(new Map());
   const flushingRef = useRef(false);
   // The promise of the flush currently draining the queue, so a concurrent
@@ -238,6 +243,7 @@ export function useExamAutosave(sessionId: string) {
       if (raw) {
         const parsed = JSON.parse(raw) as PendingWrite[];
         for (const write of parsed) queueRef.current.set(queueKey(write), write);
+        if (parsed.length > 0) onRestoreRef.current?.([...queueRef.current.values()]);
       }
     } catch {
       // Unreadable queue: better to start empty than to crash into the exam.
@@ -311,5 +317,9 @@ export function useExamAutosave(sessionId: string) {
     setStatus((s) => (s.lastError === null ? s : { ...s, lastError: null }));
   }, []);
 
-  return { status, enqueue, flush, resetError, unsentAnswers };
+  // What is waiting right now, oldest first. Read when a module is seeded, so
+  // its answers show what this phone still has to send.
+  const queuedWrites = useCallback(() => [...queueRef.current.values()], []);
+
+  return { status, enqueue, flush, resetError, unsentAnswers, queuedWrites };
 }

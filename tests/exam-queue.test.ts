@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   countUnsentAnswers,
+  firstUnansweredIndex,
   mayHandIn,
+  overlayQueuedAnswers,
   sendWaitingAnswers,
   settleQueuedWrite,
   unsentAnswersLine,
@@ -210,5 +212,42 @@ describe("what a student is told about waiting answers", () => {
   test("says how many, and that they are safe on this phone", () => {
     assert.equal(unsentAnswersLine(1), "1 answer has not reached us yet. It is safe on this phone.");
     assert.equal(unsentAnswersLine(4), "4 answers have not reached us yet. They are safe on this phone.");
+  });
+});
+
+// E8 + E7: answers still waiting on the phone, or given on another device,
+// were shown as blank after a reload or after Start on a running module.
+describe("the screen shows the server's answers with this phone's waiting ones over them", () => {
+  const server = new Map([
+    ["q1", { choice: "A", marked: false }],
+    ["q2", { choice: "B", marked: true }],
+  ]);
+
+  test("a waiting answer is shown, and wins over the server's older one", () => {
+    const shown = overlayQueuedAnswers(server, [
+      { kind: "answer", questionId: "q2", choice: "C" },
+      { kind: "answer", questionId: "q3", choice: "3.5" },
+    ]);
+    assert.deepEqual(shown.get("q2"), { choice: "C", marked: true });
+    assert.deepEqual(shown.get("q3"), { choice: "3.5", marked: false });
+    assert.deepEqual(shown.get("q1"), { choice: "A", marked: false });
+  });
+
+  test("a waiting mark changes only the mark", () => {
+    const shown = overlayQueuedAnswers(server, [{ kind: "mark", questionId: "q1", marked: true }]);
+    assert.deepEqual(shown.get("q1"), { choice: "A", marked: true });
+  });
+
+  test("the module opens on the first question that is really unanswered", () => {
+    const shown = overlayQueuedAnswers(server, [{ kind: "answer", questionId: "q3", choice: "D" }]);
+    assert.equal(firstUnansweredIndex(["q1", "q2", "q3", "q4"], shown), 3);
+    assert.equal(firstUnansweredIndex(["q1", "q2", "q3"], shown), 0, "all answered opens on question 1");
+  });
+
+  test("the exam screen lays the queue over the answers on a reload and when a module goes live", () => {
+    const src = stripComments(read("src/components/mock/ExamScreen.tsx"));
+    assert.match(src, /onRestore/);
+    assert.match(src, /overlayQueuedAnswers\(toAnswerMap\(state\.answers\), queuedWrites\(\)\)/);
+    assert.match(src, /seededKeyRef\.current === seedKey/);
   });
 });

@@ -87,3 +87,43 @@ export function unsentAnswersLine(unsent: number): string {
     ? "1 answer has not reached us yet. It is safe on this phone."
     : `${unsent} answers have not reached us yet. They are safe on this phone.`;
 }
+
+// WHAT THE SCREEN SHOWS IS WHAT THE SERVER HOLDS, WITH THIS PHONE'S WAITING
+// ANSWERS LAID OVER IT.
+//
+// A reload used to draw the exam from the server's answers alone, while the
+// answers still waiting in this phone's queue were only sent, never shown. The
+// student saw them as blank, was put on the first "unanswered" one and did
+// them again on a running clock. A waiting write is always newer than what the
+// server sent (it is removed from the queue once the server has it), so it
+// wins.
+export type QueuedWrite =
+  | { kind: "answer"; questionId: string; choice: string }
+  | { kind: "mark"; questionId: string; marked: boolean };
+
+export type ShownAnswer = { choice: string | null; marked: boolean };
+
+export function overlayQueuedAnswers(
+  answers: ReadonlyMap<string, ShownAnswer>,
+  writes: Iterable<QueuedWrite>
+): Map<string, ShownAnswer> {
+  const shown = new Map(answers);
+  for (const write of writes) {
+    const was = shown.get(write.questionId) ?? { choice: null, marked: false };
+    shown.set(
+      write.questionId,
+      write.kind === "answer" ? { ...was, choice: write.choice } : { ...was, marked: write.marked }
+    );
+  }
+  return shown;
+}
+
+// Where a module opens: its first question with no answer, or question 1 when
+// every one is answered (the student is almost certainly heading for review).
+export function firstUnansweredIndex(
+  questionIds: readonly string[],
+  answers: ReadonlyMap<string, { choice: string | null }>
+): number {
+  const at = questionIds.findIndex((id) => !answers.get(id)?.choice);
+  return at === -1 ? 0 : at;
+}

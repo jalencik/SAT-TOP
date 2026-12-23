@@ -15,7 +15,14 @@ import {
   type ExamQuestion,
 } from "@/lib/mock-session";
 import { useExamAutosave } from "@/lib/exam-autosave";
-import { mayHandIn, sendWaitingAnswers, unsentAnswersLine } from "@/lib/exam-queue";
+import {
+  firstUnansweredIndex,
+  mayHandIn,
+  overlayQueuedAnswers,
+  sendWaitingAnswers,
+  unsentAnswersLine,
+  type QueuedWrite,
+} from "@/lib/exam-queue";
 import { clockMayBeHidden, createAnchorMemory, handInRetryDelayMs } from "@/lib/practice-timing";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { CalculatorIcon, ReferenceIcon } from "@/components/practice/exam-icons";
@@ -346,17 +353,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // work they had already done - on a clock that never stopped for them. Start
   // on the first question they have not answered instead. A fresh module has no
   // answers, so this is question 1 for them anyway.
-  const [index, setIndex] = useState(() => {
-    const qs = initialState.module?.questions ?? [];
-    if (qs.length === 0) return 0;
-    const answered = new Set(
-      initialState.answers.filter((a) => a.choice !== null).map((a) => a.questionId)
-    );
-    const firstUnanswered = qs.findIndex((q) => !answered.has(q.id));
-    // Everything answered: they are almost certainly heading for review, and
-    // question 1 is the honest place to put them rather than the last one.
-    return firstUnanswered === -1 ? 0 : firstUnanswered;
-  });
+  // Everything answered: they are almost certainly heading for review, and
+  // question 1 is the honest place to put them rather than the last one.
+  const [index, setIndex] = useState(() =>
+    firstUnansweredIndex(
+      (initialState.module?.questions ?? []).map((q) => q.id),
+      toAnswerMap(initialState.answers)
+    )
+  );
   const [eliminated, setEliminated] = useState<Map<string, Set<string>>>(new Map());
   // The ABC switch over the question. Off until it is asked for, as in the real
   // exam. Not reset per question: a student who turned it on wants it for the
@@ -555,7 +559,22 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const leavingRef = useRef(false);
 
   const router = useRouter();
-  const { status, enqueue, flush, resetError, unsentAnswers } = useExamAutosave(state.sessionId);
+  // Answers still waiting in this phone's storage from before a reload are
+  // shown as given, and the module opens past them (overlayQueuedAnswers).
+  // Restored once, right after the first draw, before the student can move.
+  const liveQuestionIds = useMemo(() => (state.module?.questions ?? []).map((q) => q.id), [state.module]);
+  const onRestore = useCallback(
+    (writes: QueuedWrite[]) => {
+      const shown = overlayQueuedAnswers(toAnswerMap(state.answers), writes);
+      setAnswers(shown);
+      setIndex(firstUnansweredIndex(liveQuestionIds, shown));
+    },
+    [state.answers, liveQuestionIds]
+  );
+  const { status, enqueue, flush, resetError, unsentAnswers, queuedWrites } = useExamAutosave(
+    state.sessionId,
+    onRestore
+  );
 
   const activeModule = state.module;
   const questions = useMemo(() => activeModule?.questions ?? [], [activeModule]);
@@ -859,17 +878,25 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   );
 
   // A new module means a fresh set of questions, answers and eliminations.
-  const seededSeqRef = useRef(moduleSeq);
+  //
+  // AND A MODULE THAT GOES LIVE IS SEEDED TOO, not only a new one. Pressing
+  // Start on a module already running elsewhere (another device, or an old
+  // start card) returns its saved answers, but this used to key on the module
+  // number alone, which the start card already carried, so every answer showed
+  // as blank. The key is the module and its phase.
+  const seedKey = `${moduleSeq}:${state.phase}`;
+  const seededKeyRef = useRef(seedKey);
   useEffect(() => {
-    if (seededSeqRef.current === moduleSeq) return;
-    seededSeqRef.current = moduleSeq;
+    if (seededKeyRef.current === seedKey) return;
+    seededKeyRef.current = seedKey;
     // A hand-in that was still being retried belonged to the module just
     // closed, however it was closed.
     stopHandInRetryRef.current?.();
     setHandInFailing(false);
-    setAnswers(toAnswerMap(state.answers));
+    const shown = overlayQueuedAnswers(toAnswerMap(state.answers), queuedWrites());
+    setAnswers(shown);
     setEliminated(new Map());
-    setIndex(0);
+    setIndex(firstUnansweredIndex(liveQuestionIds, shown));
     setView("question");
     // A leftover panel from the module just closed - almost always the Math
     // calculator carried into a fresh Reading & Writing module - has nothing
@@ -908,7 +935,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     // your last answer reached us". True of a timed-out module; false of a
     // voided one, and it would sit on the NEXT module's screen. Cleared there.
     if (state.finished.at(-1)?.endedBy === "violation") resetError();
-  }, [moduleSeq, state.answers, state.strikeCount, state.finished, resetError]);
+  }, [seedKey, state.answers, state.strikeCount, state.finished, resetError, queuedWrites, liveQuestionIds]);
 
   // THE MODULE'S HIGHLIGHTS, IN ONE READ, WHEN IT GOES LIVE.
   //
