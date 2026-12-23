@@ -356,3 +356,23 @@ describe("every other address leads to the site", () => {
     for (const { from, to } of rules) assert.doesNotMatch(`${from} ${to}`, /development/);
   });
 });
+
+describe("Netlify runs what the packages ask for", () => {
+  // It built with Node 20 for months after the database library had begun to
+  // ask for 22. Nothing failed, and nothing said so either.
+  test("its Node version is new enough for every one of them", () => {
+    const node = Number(read("netlify.toml").match(/^\s*NODE_VERSION = "(\d+)"$/m)?.[1]);
+    assert.ok(node > 0, "netlify.toml names no Node version, so Netlify picks one");
+    const { dependencies, devDependencies } = JSON.parse(read("package.json"));
+    for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
+      const wanted: string = JSON.parse(read(`node_modules/${name}/package.json`)).engines?.node ?? "";
+      // ">=22.0.0", or a few such joined by "||". Netlify takes the newest
+      // release of its number, so only the first number of each counts.
+      const fits = wanted.split("||").some((range) => {
+        const from = Number(/\d+/.exec(range)?.[0] ?? 0);
+        return range.includes("^") ? node === from : node >= from;
+      });
+      assert.ok(fits, `${name} needs Node ${wanted}, Netlify runs ${node}`);
+    }
+  });
+});

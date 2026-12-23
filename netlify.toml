@@ -11,9 +11,12 @@
   package = "@netlify/plugin-nextjs"
 
 [build.environment]
-  # Next 16 requires Node 20+. Netlify's default image can lag behind, and a
-  # mismatch here fails the build with an unhelpful syntax error.
-  NODE_VERSION = "20"
+  # Both the build and the server functions run on this version. It was 20,
+  # which got its last security fix in April 2026, and the database library now
+  # asks for 22 or newer. 24 is what Netlify gives a new project, and what this
+  # one is developed and tested on. tests/site-address.test.ts fails when a
+  # package asks for more than this.
+  NODE_VERSION = "24"
   # next.config.ts caps pre-render workers because this project's dev machine
   # has ~1 GB free RAM and the build died with heap-out-of-memory. Netlify's
   # build container has far more, so let it use more workers.

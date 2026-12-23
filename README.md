@@ -30,7 +30,7 @@ No new npm packages without asking the owner first.
 
 ## Run it locally
 
-Node 20 or newer.
+Node 22 or newer. Netlify builds and runs the site on 24 (`netlify.toml`).
 
 ```bash
 npm install
