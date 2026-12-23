@@ -318,3 +318,17 @@ describe("nothing this work added can outlast a frame budget", () => {
     }
   });
 });
+
+// P4: the section page can be a prefetched copy minutes old. Its open-set card
+// is read again when the page is shown, so it never hides a set in progress or
+// offers a finished one, and the page itself stays instant.
+describe("the section page's open set is read again when it is shown", () => {
+  const section = readFileSync(path.join(__dirname, "..", "src/app/app/question-bank/[section]/page.tsx"), "utf8");
+  const card = readFileSync(path.join(__dirname, "..", "src/components/practice/ActiveRunCard.tsx"), "utf8");
+  test("the page hands its own read to the card, so it is drawn at once", () => {
+    assert.match(section, /<ActiveRunCard section=\{section as Section\} initial=\{activeRun\} \/>/);
+  });
+  test("the card asks the server again on every showing, and keeps its copy on a failed read", () => {
+    assert.match(card, /useEffect\(\(\) => \{[\s\S]*getActiveSession\(section\)[\s\S]*\.catch\(\(\) => \{\}\)/);
+  });
+});

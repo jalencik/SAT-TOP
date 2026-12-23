@@ -260,13 +260,15 @@ describe("the resume link goes to the run, not to a new draw", () => {
 
   test("the section screen offers the same way back, above Start", () => {
     assert.match(sectionPage, /getActiveSession\(/);
-    assert.match(sectionPage, /href=\{activeRun\.href\}/);
-    assert.match(sectionPage, /\{activeRun\.position\}/);
-    assert.match(sectionPage, /\{activeRun\.total\}/);
+    // Drawn by ActiveRunCard, which reads the run again when the page is shown.
+    const card = readFileSync(path.join(__dirname, "..", "src/components/practice/ActiveRunCard.tsx"), "utf8");
+    assert.match(card, /href=\{run\.href\}/);
+    assert.match(card, /\{run\.position\}/);
+    assert.match(card, /\{run\.total\}/);
     // Above <FilterTree>, which is where Start lives - a way back offered
     // BELOW the button that ends the run is not a way back.
     assert.ok(
-      sectionPage.indexOf("activeRun.href") < sectionPage.indexOf("<FilterTree"),
+      sectionPage.indexOf("<ActiveRunCard") < sectionPage.indexOf("<FilterTree"),
       "the resume link must render before the filter tree's Start bar"
     );
   });

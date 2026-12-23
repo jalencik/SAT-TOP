@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFilterTree, type Section } from "@/lib/practice";
 import { getCurrentUserId } from "@/lib/current-user";
 import { getActiveSession } from "@/lib/practice-session";
 import { FilterTree } from "@/components/practice/FilterTree";
 import { BackLink } from "@/components/app/BackLink";
-import { ArrowRightIcon } from "@/components/app/icons";
+import { ActiveRunCard } from "@/components/practice/ActiveRunCard";
 
 const TITLES: Record<Section, string> = { math: "Math", rw: "Reading & Writing" };
 
@@ -42,21 +41,9 @@ export default async function SectionFilterPage({
 
             The position is read off current_index, so it names the question
             the run reopens on - it is not a count of answers and must not be
-            worded as one. */}
-        {activeRun && (
-          <Link
-            href={activeRun.href}
-            className="mt-4 flex min-h-[3.625rem] items-center justify-between gap-3 rounded-card bg-lift px-4 py-2.5 hover:brightness-110"
-          >
-            <span className="flex flex-col">
-              <span className="font-medium text-text">
-                Resume question {activeRun.position} of {activeRun.total}
-              </span>
-              <span className="text-sm text-text-2">Starting below ends this set</span>
-            </span>
-            <ArrowRightIcon className="shrink-0 text-text-2" />
-          </Link>
-        )}
+            worded as one. ActiveRunCard reads it again when the page is shown,
+            because a prefetched copy of this page can be minutes old. */}
+        <ActiveRunCard section={section as Section} initial={activeRun} />
       </div>
 
       <FilterTree section={section as Section} domains={domains} />
