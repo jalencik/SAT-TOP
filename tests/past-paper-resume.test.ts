@@ -179,3 +179,28 @@ describe("both resume branches are gated on checked_at, not on is_correct", () =
     assert.match(branch("missedBefore"), /\brevealed\b/);
   });
 });
+
+// P3: a right pick checked while still being saved, whose save then failed,
+// stayed locked as Correct under "choose again" with nothing to choose, and
+// the section score counted it.
+describe("a checked past-paper answer whose save failed is said, uncounted, and can be sent again", () => {
+  const runner = readFileSync(path.join(__dirname, "..", "src/components/practice/PastPaperRunner.tsx"), "utf8").replace(/\r\n/g, "\n");
+  const view = readFileSync(path.join(__dirname, "..", "src/components/practice/PaperSectionView.tsx"), "utf8").replace(/\r\n/g, "\n");
+
+  test("a failed pick clears only itself, and only while unjudged", () => {
+    assert.match(runner, /if \(!cur \|\| cur\.checked \|\| cur\.selectedChoice !== label\) return prev;/);
+  });
+
+  test("Check's own write has a catch; a right answer leaves the score and is offered again", () => {
+    assert.match(runner, /void submitSequenced\(id, checkedChoice, true\)\.catch\(/);
+    assert.match(runner, /unsentCheck: checkedChoice, serverCorrect: null/);
+  });
+
+  test("Send again is one tap on the card, and the note no longer says to choose again", () => {
+    assert.match(view, /\{q\.unsentCheck && \(/);
+    assert.match(view, /onClick=\{\(\) => onCheck\(q\.id\)\}/);
+    assert.match(view, /\{q\.saveFailed && !q\.unsentCheck && \(/);
+    const resend = runner.slice(runner.indexOf("async function handleCheck("));
+    assert.match(resend.slice(0, 900), /submitSequenced\(id, choice, true\)/);
+  });
+});

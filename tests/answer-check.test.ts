@@ -475,7 +475,9 @@ describe("resuming a past paper never gives the answer away", () => {
     // the grid-in blur flush, which records an answer without opening the
     // explanation.
     const reveals = runner.match(/submitSequenced\([^)]*,\s*true\)/g) ?? [];
-    assert.equal(reveals.length, 2, "expected exactly the MCQ Check and Show-answer reveals");
+    // Three since 2026-12-23: the MCQ Check, Show answer, and Send again for
+    // a checked answer whose save failed (it re-sends that same Check).
+    assert.equal(reveals.length, 3, "expected exactly the MCQ Check, its Send again and Show-answer reveals");
     assert.match(runner, /saveAnswer\(id, draft, true\)/, "the grid-in Check must record a reveal");
     // The pick must not.
     const pick = runner.slice(runner.indexOf("async function handlePick"));

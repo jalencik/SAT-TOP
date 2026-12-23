@@ -361,6 +361,10 @@ type PerQuestionState = {
   // Per question, not per screen: an entire group is on display at once here,
   // so a failure has to point at the question it belongs to.
   saveFailed: boolean;
+  // A right choice that was checked, judged on screen, and whose save did not
+  // reach the server. It stays judged and locked (no guessing), the section
+  // score leaves it out, and one tap sends it again (handleCheck).
+  unsentCheck?: string | null;
   // Check has been pressed on a grid-in and the server has not answered yet.
   // Nothing else on this screen waits on the network to respond to a tap -
   // multiple choice is judged locally - so this is the only control that had
@@ -1249,7 +1253,18 @@ export function PastPaperRunner({
       // counted it wrong, and the answer was simply absent from the server.
       //
       // Rolled back and said out loud instead, exactly as QuestionScreen does.
-      updateState(id, { selectedChoice: null, saveFailed: true });
+      //
+      // BUT ONLY WHILE THIS PICK IS STILL THE ONE ON SCREEN AND UNJUDGED. On a
+      // slow link Check can be pressed while the pick is still on its way;
+      // Check then sends its own write, which carries the answer, and its own
+      // failure is handled there. Clearing here left a question locked as
+      // Correct under a note saying "choose again" with nothing to choose. And
+      // a newer pick standing in its place is not this failure's to clear.
+      setStates((prev) => {
+        const cur = prev[id];
+        if (!cur || cur.checked || cur.selectedChoice !== label) return prev;
+        return { ...prev, [id]: { ...cur, selectedChoice: null, saveFailed: true } };
+      });
     }
   }
 
@@ -1281,6 +1296,18 @@ export function PastPaperRunner({
 
   async function handleCheck(id: string) {
     const st = states[id];
+    // SEND AGAIN: a right choice checked here whose save failed (unsentCheck).
+    if (st?.unsentCheck && !st.checking) {
+      const choice = st.unsentCheck;
+      updateState(id, { checking: true });
+      try {
+        const { isCorrect } = await submitSequenced(id, choice, true);
+        updateState(id, { unsentCheck: null, serverCorrect: isCorrect, checking: false });
+      } catch {
+        updateState(id, { checking: false });
+      }
+      return;
+    }
     if (st?.checked || st?.checking) return;
     const q = questions.find((item) => item.id === id);
     if (!q) return;
@@ -1313,7 +1340,21 @@ export function PastPaperRunner({
       // bare pick and will not restore the reveal. Re-sending the same choice
       // with revealed:true is an idempotent upsert; the queue keeps it in
       // order behind the pick that preceded it.
-      void submitSequenced(id, st.selectedChoice, true);
+      //
+      // ITS FAILURE IS SAID, NOT SWALLOWED. A right answer stays judged and
+      // locked, leaves the section score until it is stored, and offers Send
+      // again. A miss reopened the options already, so "choose again" is true.
+      const checkedChoice = st.selectedChoice;
+      void submitSequenced(id, checkedChoice, true).catch(() => {
+        setStates((prev) => {
+          const cur = prev[id];
+          if (!cur) return prev;
+          if (correct && cur.checked) {
+            return { ...prev, [id]: { ...cur, unsentCheck: checkedChoice, serverCorrect: null } };
+          }
+          return { ...prev, [id]: { ...cur, saveFailed: true } };
+        });
+      });
       if (correct) {
         // isCorrect is set HERE now, not on the pick. It is what `solved` is
         // derived from, so this is the single line that reveals the answer -
@@ -1647,6 +1688,7 @@ export function PastPaperRunner({
         checked: states[q.id]?.checked ?? false,
         checking: states[q.id]?.checking ?? false,
         saveFailed: states[q.id]?.saveFailed ?? false,
+        unsentCheck: Boolean(states[q.id]?.unsentCheck),
         wrongChoices: new Set(states[q.id]?.wrongChoices ?? []),
         gaveUp: states[q.id]?.gaveUp ?? false,
         solved: states[q.id]?.isCorrect === true,

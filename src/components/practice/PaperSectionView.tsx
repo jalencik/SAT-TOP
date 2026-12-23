@@ -299,6 +299,8 @@ export type PaperQuestionSlot = {
   // Set when an answer did not reach the server. Per question, because a
   // whole passage group is on screen here at once.
   saveFailed: boolean;
+  // A checked right answer that did not save; the card offers Send again.
+  unsentCheck: boolean;
   // SAT TOP'S OWN EXPLANATION, WHEN THERE IS ONE - AND IT IS NEVER THE
   // SOURCE PAPER'S.
   //
@@ -1319,7 +1321,21 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
         </div>
       )}
 
-      {q.saveFailed && (
+      {q.unsentCheck && (
+        <div role="alert" className="mt-4 flex items-center gap-3 rounded-control bg-red/12 px-4 py-3 text-base text-red">
+          <span className="min-w-0 grow">That answer did not save. Check your connection and send it again.</span>
+          <button
+            type="button"
+            onClick={() => onCheck(q.id)}
+            disabled={q.checking}
+            className="min-h-11 shrink-0 rounded-control border border-red px-3 text-sm disabled:opacity-60"
+          >
+            {q.checking ? "Sending…" : "Send again"}
+          </button>
+        </div>
+      )}
+
+      {q.saveFailed && !q.unsentCheck && (
         // CLAUDE.md rule 5: the answer goes to the server the moment it
         // is given. When it does not, say so - the alternative, which is
         // what shipped, is a highlighted choice the server never received
