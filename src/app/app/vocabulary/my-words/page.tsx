@@ -28,7 +28,7 @@ export default async function VocabularyMyWordsPage({
   const q = Array.isArray(rawQ) ? rawQ[0] : rawQ;
   // A single checked box arrives as a string, several as an array - normalise
   // to the array listWords() already knows how to filter by (its own rating,
-  // set in Flashcards/Activate - there is no editorial difficulty here).
+  // set in Activate - there is no editorial difficulty here).
   const selected = (Array.isArray(difficulty) ? difficulty : difficulty ? [difficulty] : []).filter(
     (d): d is DifficultyFilter => DIFFICULTY_OPTIONS.some((opt) => opt.value === d)
   );
@@ -135,12 +135,21 @@ export default async function VocabularyMyWordsPage({
 
                 It is not an edge case: listWords treats an ungraded word as
                 "unrated", and a word has no rating until it is graded in
-                Flashcards or Activate. So on a student's FIRST visit after
+                Activate (Flashcards has no grading). So on a student's FIRST visit after
                 saving words, three of the four chips match nothing at all. */}
             {q || selected.length > 0 ? (
-              q
-                ? `No saved words match "${q}".`
-                : "No saved words have that difficulty yet. A word gets one the first time you grade it in Flashcards."
+              q ? (
+                `No saved words match "${q}".`
+              ) : (
+                <>
+                  No saved words have that difficulty yet. A word gets one the
+                  first time you grade it in{" "}
+                  <Link href="/app/vocabulary/activate" className="text-blue underline">
+                    Activate
+                  </Link>
+                  .
+                </>
+              )
             ) : (
               <>
                 No words saved yet. Look one up in the{" "}

@@ -755,6 +755,26 @@ describe("adding a word answers, refuses a second press, and says when it alread
   });
 });
 
+// MY LIBRARY NAMES THE EXERCISE THAT REALLY GRADES A WORD (2026-12-23).
+// A difficulty chip that matched nothing told the student to grade the word in
+// Flashcards. Flashcards has no grading at all; the only caller of rateWord is
+// Activate. So the student went looking for buttons that do not exist.
+describe("My library sends a student to Activate to grade a word", () => {
+  test("the empty-difficulty line names Activate and links to it, not Flashcards", () => {
+    const at = myWords.indexOf("have that difficulty yet");
+    assert.ok(at > 0, "the empty-difficulty line is still on the page");
+    const line = myWords.slice(at, at + 400);
+    assert.doesNotMatch(line, /Flashcards/);
+    assert.match(line, /href="\/app\/vocabulary\/activate"/);
+    assert.match(line, />\s*Activate\s*</);
+  });
+
+  test("Flashcards really has no grading, and Activate does", () => {
+    assert.doesNotMatch(read("src/components/vocabulary/FlashcardSession.tsx"), /rateWord/);
+    assert.match(activate, /rateWord\(/);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // House rules on every file this change touched
 // ---------------------------------------------------------------------------
