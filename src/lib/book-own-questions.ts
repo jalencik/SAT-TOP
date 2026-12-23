@@ -6,7 +6,7 @@ import { canOpenBooks } from "@/lib/books";
 import { getCurrentUserId } from "@/lib/current-user";
 import { assertNotInLiveExam } from "@/lib/exam-containment";
 import type { AttemptState, QuestionData, QuestionListItem } from "@/lib/practice-session";
-import { ATTEMPT_LIST, type AttemptListKind } from "@/lib/practice-filters";
+import { ATTEMPT_LIST, attemptAsShown, type AttemptListKind } from "@/lib/practice-filters";
 import { syncCurrentProfile } from "@/lib/profile";
 import { questionCardHtml } from "@/lib/question-card-text";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -81,7 +81,7 @@ export async function getOwnQuestion(id: string): Promise<{ question: QuestionDa
     assertNotInLiveExam(createServerSupabaseClient(), userId, id),
     createServerSupabaseClient()
       .from("book_attempts")
-      .select("selected_choice, is_correct, marked_for_review, saved")
+      .select("selected_choice, is_correct, picked_choice, marked_for_review, saved")
       .eq("user_id", userId)
       .eq("question_id", id)
       .maybeSingle(),
@@ -115,8 +115,7 @@ export async function getOwnQuestion(id: string): Promise<{ question: QuestionDa
       },
     },
     attempt: {
-      selectedChoice: attempt?.selected_choice ?? null,
-      isCorrect: attempt?.is_correct ?? null,
+      ...attemptAsShown(attempt),
       markedForReview: attempt?.marked_for_review ?? false,
       saved: attempt?.saved ?? false,
     },
@@ -124,21 +123,34 @@ export async function getOwnQuestion(id: string): Promise<{ question: QuestionDa
 }
 
 /** Marked here, from the stored answer, and written down before it is returned. */
-export async function answerOwnQuestion(id: string, choice: string): Promise<{ isCorrect: boolean }> {
+export async function answerOwnQuestion(id: string, choice: string, count = true): Promise<{ isCorrect: boolean }> {
   const userId = await getCurrentUserId();
   const [{ own }] = await Promise.all([
     readPlace(id),
     assertNotInLiveExam(createServerSupabaseClient(), userId, id),
   ]);
   const isCorrect = isAnswerCorrect(own.question_type, choice, own.answer);
-  const { error } = await createServerSupabaseClient().rpc("record_book_answer", {
+  const { error } = await createServerSupabaseClient().rpc("record_book_verdict", {
     p_user_id: userId,
     p_question_id: id,
     p_choice: choice,
     p_is_correct: isCorrect,
+    p_count: count,
   });
   if (error) throw error;
   return { isCorrect };
+}
+
+/** A tap before Check: saved at once, judged by nobody (see savePick). */
+export async function pickOwnQuestion(id: string, choice: string): Promise<void> {
+  const userId = await getCurrentUserId();
+  await assertNotInLiveExam(createServerSupabaseClient(), userId, id);
+  const { error } = await createServerSupabaseClient().rpc("record_book_pick", {
+    p_user_id: userId,
+    p_question_id: id,
+    p_choice: choice,
+  });
+  if (error) throw error;
 }
 
 /** Marked for review, or saved. It gives nothing back, so it does not ask at the door. */

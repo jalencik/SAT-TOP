@@ -339,7 +339,7 @@ describe("an answer survives tapping Next", () => {
     assert.match(flush, /questionType === "spr"/);
     assert.match(
       flush,
-      /saveAnswer\(q\.id, value\)/,
+      /saveAnswer\(q\.id, value[,)]/,
       "an SPR answer has never been written anywhere else; recording it locally would fix the tally and still lose the answer"
     );
     // A failed write must say so rather than let the student walk away
