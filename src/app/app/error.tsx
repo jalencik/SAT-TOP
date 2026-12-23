@@ -84,7 +84,8 @@ export default function AppError({
         </>
       }
     >
-      <p>Something broke on our side, not yours. Your answers are safe: each one is saved the moment you give it.</p>
+      <p>This is usually a short problem on our side, not yours. Wait a moment and try again.</p>
+      <p>Your answers are safe: each one is saved the moment you give it.</p>
     </OffPath>
   );
 }

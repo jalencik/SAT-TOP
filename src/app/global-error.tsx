@@ -91,7 +91,7 @@ export default function GlobalError({
         <main className="ge-wrap">
           <div>
             <h1>The site did not load</h1>
-            <p>Something broke on our side, not yours. Trying again usually fixes it.</p>
+            <p>This is usually a short problem on our side, not yours. Wait a moment and try again.</p>
           </div>
           <div className="ge-actions">
             <button
