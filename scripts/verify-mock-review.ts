@@ -110,6 +110,15 @@ async function main() {
           .in("id", batch)
           .order("id")
           .range(from, to)
+      )),
+      // The questions that stand only in a book, under the names the bank uses.
+      ...(await all<QuestionKeyInput>((from, to) =>
+        supabase
+          .from("book_own_questions")
+          .select("id, question_type, correct_answer:answer, domain, skill, difficulty")
+          .in("id", batch)
+          .order("id")
+          .range(from, to)
       ))
     );
   }

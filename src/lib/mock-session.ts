@@ -7,6 +7,8 @@ import { isAnswerCorrect } from "@/lib/answer-check";
 import { STRIKE_LIMIT } from "@/lib/strike-policy";
 import { renderableHtml } from "@/lib/mathml";
 import { pickLastFinished } from "@/lib/mock-history";
+import { readOwnAnswerShape, readOwnMockKeys, readOwnMockQuestions } from "@/lib/mock-questions";
+import { isBookOwnId } from "@/lib/book-own-id";
 // A plain module, because this file may export nothing but async functions -
 // see the header of mock-errors.ts.
 import {
@@ -321,14 +323,17 @@ async function readExamQuestions(supabase: Supa, questionIds: string[]): Promise
     stem_html: string;
     choices: { label: string; html: string }[] | null;
   };
-  const rows = await fetchAllRows<Row>((from, to) =>
-    supabase
-      .from("questions")
-      .select("id, section, question_type, stimulus_html, stem_html, choices")
-      .in("id", questionIds)
-      .range(from, to)
-  );
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  const [rows, ownRows] = await Promise.all([
+    fetchAllRows<Row>((from, to) =>
+      supabase
+        .from("questions")
+        .select("id, section, question_type, stimulus_html, stem_html, choices")
+        .in("id", questionIds)
+        .range(from, to)
+    ),
+    readOwnMockQuestions(supabase, questionIds),
+  ]);
+  const byId = new Map<string, Row>([...rows, ...ownRows].map((r) => [r.id, r]));
   // .in() returns rows in whatever order Postgres likes. Exam order is
   // mock_questions.position, so re-order by the ids we asked for.
   return questionIds
@@ -377,7 +382,7 @@ async function readAnswers(supabase: Supa, sessionId: string, questionIds: strin
 // the server; the correct answers never leave it.
 async function scoreModule(supabase: Supa, sessionId: string, questionIds: string[]): Promise<number> {
   if (questionIds.length === 0) return 0;
-  const [answers, keys] = await Promise.all([
+  const [answers, bankKeys, ownKeys] = await Promise.all([
     fetchAllRows<{ question_id: string; choice: string | null }>((from, to) =>
       supabase
         .from("mock_answers")
@@ -393,8 +398,9 @@ async function scoreModule(supabase: Supa, sessionId: string, questionIds: strin
         .in("id", questionIds)
         .range(from, to)
     ),
+    readOwnMockKeys(supabase, questionIds),
   ]);
-  const keyById = new Map(keys.map((k) => [k.id, k]));
+  const keyById = new Map([...bankKeys, ...ownKeys].map((k) => [k.id, k]));
   let correct = 0;
   for (const answer of answers) {
     if (!answer.choice) continue;
@@ -865,7 +871,7 @@ async function readScoreInputs(
     questionRows.filter((r) => voidedModuleIds.has(r.mock_module_id)).map((r) => r.question_id)
   );
 
-  const [meta, answered, statRows] = await Promise.all([
+  const [bankMeta, answered, statRows, ownMeta] = await Promise.all([
     fetchAllRows<{
       id: string;
       section: ExamSection;
@@ -888,11 +894,12 @@ async function readScoreInputs(
     // nothing for a question fewer than five students have answered, and the
     // estimate falls back to that question's published difficulty label.
     supabase.rpc("question_item_stats", { p_question_ids: questionIds }),
+    readOwnMockKeys(supabase, questionIds),
   ]);
 
   const choiceByQuestion = new Map(answered.map((a) => [a.question_id, a.choice]));
 
-  const responses: ItemResponse[] = meta.map((q) => {
+  const responses: ItemResponse[] = [...bankMeta, ...ownMeta].map((q) => {
     const choice = choiceByQuestion.get(q.id) ?? null;
     return {
       questionId: q.id,
@@ -1586,6 +1593,7 @@ export async function startCurrentModule(sessionId: string): Promise<ExamState> 
 // The two columns an answer is judged against, for ONE question. A single
 // primary-key read; see writeToOpenModule for where it sits in the waves.
 async function readAnswerShape(supabase: Supa, questionId: string): Promise<AnswerShape | null> {
+  if (isBookOwnId(questionId)) return readOwnAnswerShape(supabase, questionId);
   const { data, error } = await supabase
     .from("questions")
     .select("question_type, choices")

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getMockReviewQuestion } from "@/lib/mock-review";
 import { parseFilter, rowsFor, type ReviewFilter } from "@/lib/mock-review-grade";
 import { MockReviewQuestion } from "@/components/mock/MockReviewQuestion";
+import { BookSolution } from "@/components/books/BookSolution";
 import { OfficialExplanation } from "@/components/practice/OfficialExplanation";
 import { QuestionBar, BottomBar, BACK_BUTTON, MAIN_BUTTON } from "@/components/practice/QuestionBar";
 import { QuestionChips } from "@/components/practice/QuestionChips";
@@ -149,6 +150,10 @@ export default async function MockReviewQuestionPage({
               This question is also on the mock you are sitting right now, so its answer and explanation are hidden
               until that attempt ends.
             </p>
+          ) : detail.solution ? (
+            <div className="mt-8">
+              <BookSolution {...detail.solution} />
+            </div>
           ) : (
             detail.rationaleHtml && (
               <section
@@ -182,7 +187,9 @@ export default async function MockReviewQuestionPage({
                 skill={row.skill ?? undefined}
                 difficulty={row.difficulty}
               />
-              <p className="mt-2 text-sm text-text-3">Question ID {detail.question.id}. Source: College Board.</p>
+              <p className="mt-2 text-sm text-text-3">
+                {detail.book ? `Source: SAT TOP, ${detail.book}.` : `Question ID ${detail.question.id}. Source: College Board.`}
+              </p>
             </div>
           )}
         </MockReviewQuestion>

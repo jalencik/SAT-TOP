@@ -810,8 +810,7 @@ export async function getSessionAnsweredResults(
 export async function getQuestionWithAttempt(
   id: string
 ): Promise<{ question: QuestionData; attempt: AttemptState }> {
-  // Never on a mock, so there is no live exam to look out for. The book asks
-  // at its own door instead.
+  // The book asks at its own door, and looks out for a live mock there too.
   if (isBookOwnId(id)) return getOwnQuestion(id);
 
   const userId = await getCurrentUserId();

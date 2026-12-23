@@ -123,12 +123,12 @@ export async function getChapters(bookId: string, userId: string): Promise<Chapt
   // "You got this one right" about a question in front of them IS the answer
   // (see exam-containment.ts). Nobody is sitting a mock, nearly always, and
   // then this asks the database nothing. A chapter at a time keeps the list of
-  // ids inside what one request can carry. A book's own question is on no mock.
+  // ids inside what one request can carry.
   const locked = new Set<string>();
   if (liveMocks.length > 0) {
     const found = await Promise.all(
       rows.map((c) =>
-        questionsOnMocks(supabase, liveMocks, c.book_questions.map((q) => q.question_id).filter((id) => !isBookOwnId(id)))
+        questionsOnMocks(supabase, liveMocks, c.book_questions.map((q) => q.question_id))
       )
     );
     for (const ids of found) for (const id of ids) locked.add(id);

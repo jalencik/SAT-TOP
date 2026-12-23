@@ -5,6 +5,7 @@ import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
 import * as answerCheck from "../src/lib/answer-check";
+import * as bookOwnId from "../src/lib/book-own-id";
 import * as bookText from "../src/lib/book-text";
 import * as practiceFilters from "../src/lib/practice-filters";
 import * as cardText from "../src/lib/question-card-text";
@@ -36,7 +37,7 @@ const place = (own: Own = {}) => ({
   chapter: { title: "Practice 1", book: { title: "HardBook" } },
 });
 
-function world({ open = true, rows = {} }: { open?: boolean; rows?: Record<string, unknown> } = {}) {
+function world({ open = true, live = false, rows = {} }: { open?: boolean; live?: boolean; rows?: Record<string, unknown> } = {}) {
   const calls: Call[] = [];
   const from = (table: string) => {
     const call: Call = { table, steps: [] };
@@ -61,11 +62,17 @@ function world({ open = true, rows = {} }: { open?: boolean; rows?: Record<strin
     "server-only": {},
     "@/lib/answer-check": answerCheck,
     "@/lib/book-text": bookText,
+    "@/lib/book-own-id": bookOwnId,
     "@/lib/practice-filters": practiceFilters,
     "@/lib/question-card-text": cardText,
     "@/lib/supabase/fetch-all": fetchAll,
     "@/lib/supabase/server": { createServerSupabaseClient: () => ({ from, rpc }) },
     "@/lib/current-user": { getCurrentUserId: async () => "me" },
+    "@/lib/exam-containment": {
+      assertNotInLiveExam: async () => {
+        if (live) throw new Error("on a mock in progress");
+      },
+    },
     "@/lib/profile": { syncCurrentProfile: async () => ({ email: "aziza@mail.ru", role: "student" }) },
     "@/lib/books": { canOpenBooks: async (email: string, role: string) => open && email === "aziza@mail.ru" && role === "student" },
   };
@@ -164,6 +171,15 @@ describe("an answer is marked here, and written down as this student's", () => {
     const { lib, calls } = world();
     assert.deepEqual(await lib.getMarkedOwnIds([]), []);
     assert.equal(calls.length, 0);
+  });
+});
+
+describe("while the student is sitting a mock with the question on it", () => {
+  test("it is not shown, not marked and not written down", async () => {
+    const { lib, calls } = world({ live: true, rows: { book_questions: place() } });
+    await assert.rejects(lib.getOwnQuestion(ID), /on a mock in progress/);
+    await assert.rejects(lib.answerOwnQuestion(ID, "B"), /on a mock in progress/);
+    assert.ok(!calls.some((c) => c.table === "record_book_answer"));
   });
 });
 

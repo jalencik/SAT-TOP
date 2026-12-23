@@ -1,8 +1,10 @@
 import "server-only";
 import { howToType, isAnswerCorrect } from "@/lib/answer-check";
+import { isBookOwnId } from "@/lib/book-own-id";
 import { bookBlocks, bookPicture, bookSolution, type BookPicture } from "@/lib/book-text";
 import { canOpenBooks } from "@/lib/books";
 import { getCurrentUserId } from "@/lib/current-user";
+import { assertNotInLiveExam } from "@/lib/exam-containment";
 import type { AttemptState, QuestionData, QuestionListItem } from "@/lib/practice-session";
 import { ATTEMPT_LIST, type AttemptListKind } from "@/lib/practice-filters";
 import { syncCurrentProfile } from "@/lib/profile";
@@ -23,7 +25,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 // reached from server actions, and anybody who is signed in can call those with
 // any id, so the check on the book's own page is not enough here.
 
-export const isBookOwnId = (id: string): boolean => id.startsWith("book:");
+export { isBookOwnId };
 
 async function booksAreOpen(): Promise<boolean> {
   const profile = await syncCurrentProfile();
@@ -72,8 +74,11 @@ const withPicture = (html: string, picture: BookPicture | null) => html + (pictu
 
 export async function getOwnQuestion(id: string): Promise<{ question: QuestionData; attempt: AttemptState }> {
   const userId = await getCurrentUserId();
-  const [{ number, steps, own, chapter }, { data: attempt, error }] = await Promise.all([
+  const [{ number, steps, own, chapter }, , { data: attempt, error }] = await Promise.all([
     readPlace(id),
+    // A mock can hold a book's question (mock-questions.ts), so its answer
+    // waits for the end of the exam like the answer to any other.
+    assertNotInLiveExam(createServerSupabaseClient(), userId, id),
     createServerSupabaseClient()
       .from("book_attempts")
       .select("selected_choice, is_correct, marked_for_review, saved")
@@ -119,7 +124,10 @@ export async function getOwnQuestion(id: string): Promise<{ question: QuestionDa
 /** Marked here, from the stored answer, and written down before it is returned. */
 export async function answerOwnQuestion(id: string, choice: string): Promise<{ isCorrect: boolean }> {
   const userId = await getCurrentUserId();
-  const { own } = await readPlace(id);
+  const [{ own }] = await Promise.all([
+    readPlace(id),
+    assertNotInLiveExam(createServerSupabaseClient(), userId, id),
+  ]);
   const isCorrect = isAnswerCorrect(own.question_type, choice, own.answer);
   const { error } = await createServerSupabaseClient().rpc("record_book_answer", {
     p_user_id: userId,

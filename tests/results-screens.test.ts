@@ -454,6 +454,8 @@ describe("the skills to practice come from the student's own finished exam, or n
       },
       "@/lib/exam-containment": { liveExamQuestionIds: async () => new Set() },
       "@/lib/mock-review-grade": grade,
+      "@/lib/book-own-id": { isBookOwnId: () => false },
+      "@/lib/mock-questions": { readOwnMockKeys: async () => [], readOwnReviewQuestion: async () => assert.fail() },
     });
     const { getSkillsToPractice } = appFile("src/lib/mock-skills.ts", {
       "@/lib/mock-review": review,

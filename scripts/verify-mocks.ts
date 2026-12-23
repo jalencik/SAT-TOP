@@ -1,6 +1,7 @@
 // Checks every generated/published mock for structural integrity: right module
 // count, right question count per module, no question reused across mocks, and
-// every referenced question_id actually exists in public.questions.
+// every referenced question_id actually exists in public.questions
+// or public.book_own_questions.
 //
 // Usage: npx tsx scripts/verify-mocks.ts
 
@@ -48,7 +49,9 @@ async function main() {
     "mock_module_id, question_id"
   );
   const questionRows = await fetchAll<{ id: string }>("questions", "id");
-  const validQuestionIds = new Set(questionRows.map((r) => r.id));
+  // A mock can hold a book's own question as well (ids that start with "book:").
+  const ownRows = await fetchAll<{ id: string }>("book_own_questions", "id");
+  const validQuestionIds = new Set([...questionRows, ...ownRows].map((r) => r.id));
 
   const modulesByMock = new Map<string, typeof modules>();
   for (const m of modules ?? []) {

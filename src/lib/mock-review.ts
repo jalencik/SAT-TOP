@@ -5,6 +5,9 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { renderableHtml } from "@/lib/mathml";
 import { getExamState, type FinishedModule } from "@/lib/mock-session";
 import { liveExamQuestionIds } from "@/lib/exam-containment";
+import { isBookOwnId } from "@/lib/book-own-id";
+import { readOwnMockKeys, readOwnReviewQuestion } from "@/lib/mock-questions";
+import type { DrawnSolution } from "@/lib/book-text";
 import type { ScoreEstimate } from "@/lib/score-estimate";
 import type { RenderableQuestion } from "@/components/practice/QuestionBody";
 import {
@@ -183,7 +186,7 @@ async function gradeFinishedAttempt(
 
   const questionIds = [...new Set(moduleQuestions.map((q) => q.question_id))];
 
-  const [keys, live] = await Promise.all([
+  const [bankKeys, live, ownKeys] = await Promise.all([
     questionIds.length === 0
       ? Promise.resolve([] as QuestionKeyInput[])
       : fetchAllRows<QuestionKeyInput>((from, to) =>
@@ -195,6 +198,7 @@ async function gradeFinishedAttempt(
             .range(from, to)
         ),
     liveExamQuestionIds(supabase, userId, questionIds),
+    readOwnMockKeys(supabase, questionIds),
   ]);
 
   const built = buildReview({
@@ -202,7 +206,7 @@ async function gradeFinishedAttempt(
     moduleDefs: (defsRes.data ?? []) as ModuleDefInput[],
     moduleQuestions,
     answers,
-    keys,
+    keys: [...bankKeys, ...ownKeys],
     liveQuestionIds: live,
   });
 
@@ -236,6 +240,12 @@ export type ReviewQuestionDetail = {
   // The official College Board explanation. NULL when the question is
   // withheld because it is also on an exam being sat right now.
   rationaleHtml: string | null;
+  // The book's Uzbek solution, for a question that stands only in one of SAT
+  // TOP's books: nobody official ever explained it. Null for a bank question,
+  // and null when the question is withheld.
+  solution: DrawnSolution | null;
+  // The book it is out of. Null for a bank question.
+  book: string | null;
   // The option labels exactly as the choices carry them, so the renderer's
   // exact-match comparison lights the right row. The grader compares
   // case-insensitively and a bank row whose correct_answer differs in case
@@ -296,16 +306,16 @@ export async function getMockReviewQuestion(
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
-  const { data: own, error: ownErr } = await supabase
+  const { data: attempt, error: ownErr } = await supabase
     .from("mock_sessions")
     .select("status, mock_session_modules(seq, mock_module_id, submitted_at, raw_score, ended_by)")
     .eq("id", sessionId)
     .eq("user_id", userId)
     .maybeSingle();
   if (ownErr) throw ownErr;
-  if (!own) return { kind: "not_found" };
+  if (!attempt) return { kind: "not_found" };
 
-  const session = own as unknown as {
+  const session = attempt as unknown as {
     status: "in_progress" | "submitted" | "expired";
     mock_session_modules: SessionModuleInput[] | null;
   };
@@ -328,7 +338,12 @@ export async function getMockReviewQuestion(
   const columns = row.withheld
     ? "id, section, question_type, stimulus_html, stem_html, choices"
     : "id, section, question_type, stimulus_html, stem_html, choices, rationale_html";
-  const { data, error } = await supabase.from("questions").select(columns).eq("id", row.questionId).single();
+  const own = isBookOwnId(row.questionId)
+    ? await readOwnReviewQuestion(supabase, row.questionId, { withSolution: !row.withheld })
+    : null;
+  const { data, error } = own
+    ? { data: own.question, error: null }
+    : await supabase.from("questions").select(columns).eq("id", row.questionId).single();
   if (error) throw error;
 
   const q = data as unknown as {
@@ -368,6 +383,8 @@ export async function getMockReviewQuestion(
         choices,
       },
       rationaleHtml: row.withheld ? null : renderableHtml(q.rationale_html ?? null),
+      solution: own?.solution ?? null,
+      book: own?.book ?? null,
       correctLabel: isMcq && !row.withheld ? matchLabel(row.correctAnswer) : null,
       selectedLabel: isMcq ? matchLabel(row.yourAnswer) : null,
     },
