@@ -57,7 +57,7 @@ import {
 //   choose. It comes from x-nf-client-connection-ip, which Netlify sets on the
 //   connection it terminated; x-forwarded-for is only a fallback and IS
 //   forgeable, so a forger can rotate their own bucket - which the global
-//   bucket then catches. Deliberately the LOOSEST of the three: Uzbek mobile
+//   bucket then catches. Set for a CLASS and not for a person: Uzbek mobile
 //   carriers put thousands of subscribers behind one address, so a whole
 //   school can share it, and a strict per-address ceiling would lock out a
 //   classroom to stop one person.
@@ -69,9 +69,9 @@ import {
 //
 //   EVERYTHING AT ONCE - one shared bucket. This is what is left when an
 //   attacker rotates both of the above, which a botnet does by definition. It
-//   is the only one that can inconvenience real students, so it sits far above
-//   any plausible real day: a hundred genuine bookings in a minute would be a
-//   very good day for this business and still fit.
+//   can also refuse real students on a very good day for this business, so
+//   whoever meets it is told the truth, that many people are booking right
+//   now, and gets in a minute later.
 //
 // ALL THREE FAIL CLOSED. An unreadable claim is not permission to write. The
 // cost of failing closed is one honest booking asked to try again; the cost of
@@ -85,9 +85,12 @@ import {
 // lesson_signups itself - it has to stop one table's data leaking into another
 // table that was never declared to hold it.
 
-const ADDRESS_SPACING_SECS = 30;
-const MAX_PER_ADDRESS_IN_SPACING = 1;
-const MAX_PER_ADDRESS_PER_DAY = 30;
+// Thirty students who press in the same minute are all in the list after three.
+// And one address stays at half of what the whole site takes in a minute, and
+// under a third of what it takes in a day, so it can never lock out the rest.
+const ADDRESS_SPACING_SECS = 60;
+const MAX_PER_ADDRESS_IN_SPACING = 10;
+const MAX_PER_ADDRESS_PER_DAY = 150;
 
 const PHONE_SPACING_SECS = 60 * 60;
 const MAX_PER_PHONE_IN_SPACING = 1;
@@ -100,7 +103,7 @@ const MAX_EVERYONE_PER_DAY = 500;
 const DAY_SECS = 24 * 60 * 60;
 
 // ---------------------------------------------------------------------------
-// ONE REFUSAL, whatever went wrong
+// ONE REFUSAL, whatever went wrong, and one for "too many at once"
 // ---------------------------------------------------------------------------
 //
 // Every failure returns this exact object, and that is two decisions at once.
@@ -108,8 +111,8 @@ const DAY_SECS = 24 * 60 * 60;
 // IT IS NOT AN ORACLE. A message that varies with the reason answers questions
 // the sender has no right to ask - above all "is this number already one of
 // your students?", which is a child's phone number confirmed to a stranger.
-// With one refusal, a duplicate, a bad level, a tripped ceiling and a dead
-// database are indistinguishable from outside.
+// With one refusal, a bad number, a bad level and a dead database are
+// indistinguishable from outside.
 //
 // THE EMPTY STRING IS THE CONTRACT, not laziness. The book-a-lesson page is
 // bilingual, and src/lib/lesson-signup-content.ts carries failureTitle,
@@ -119,9 +122,14 @@ const DAY_SECS = 24 * 60 * 60;
 // written failure, in the language the student chose, with a Telegram fallback
 // under it - which is a better outcome than any sentence this file could send.
 //
+// BUSY IS THE ONE THING SAID APART. A class that pressed together used to read
+// that its connection was bad. Both ceilings behind BUSY are claimed before the
+// number is looked at, so it can say nothing about any number - keep it so.
+//
 // The real reason goes to the server log, where the one person who can fix a
 // form nobody can submit will find it. The phone number never does.
 const REFUSED: LessonSignupResult = { ok: false, error: "" };
+const BUSY: LessonSignupResult = { ok: false, error: "", busy: true };
 
 /** A key, never the thing itself. */
 function hashed(value: string): string {
@@ -192,10 +200,10 @@ async function claimSlot(
 /**
  * The book-a-lesson form's one endpoint. Public and unauthenticated.
  *
- * Returns ok for a booking that was written AND for one that was silently
- * dropped as a repeat of a number already claimed this hour - see the note at
- * that branch. It returns REFUSED for everything else, and REFUSED says
- * nothing about which everything else it was.
+ * Returns ok only when a booking is in the table: the one it has just written,
+ * or the one this number already has - see the note at that branch. It returns
+ * BUSY when too many people press at once and REFUSED for everything else, and
+ * REFUSED says nothing about which everything else it was.
  */
 export async function submitLessonSignup(input: LessonSignupInput): Promise<LessonSignupResult> {
   // VALIDATION FIRST, BEFORE ANY SLOT IS CLAIMED. A malformed body costs
@@ -212,11 +220,11 @@ export async function submitLessonSignup(input: LessonSignupInput): Promise<Less
     console.warn(`[lesson-signups] refused: ${number.reason}`);
     return REFUSED;
   }
+  // AN OPTIONAL BOX NEVER COSTS A BOOKING. Students write their name or their
+  // number into it. The column takes nothing but a username, so anything else
+  // is left out, and the mentor calls: the number is the booking.
   const telegram = cleanTelegram(input?.telegram);
-  if (!telegram.ok) {
-    console.warn(`[lesson-signups] refused: ${telegram.reason}`);
-    return REFUSED;
-  }
+  if (!telegram.ok) console.warn(`[lesson-signups] left out: ${telegram.reason}`);
   // Checked against the closed set rather than against a string, because the
   // column's CHECK constraint would otherwise turn a typo into a lost booking:
   // a constraint violation rejects the whole row, so the student would be told
@@ -241,30 +249,11 @@ export async function submitLessonSignup(input: LessonSignupInput): Promise<Less
     MAX_PER_ADDRESS_IN_SPACING,
     MAX_PER_ADDRESS_PER_DAY,
   );
-  if (address !== "granted") {
-    if (address === "refused") console.warn("[lesson-signups] refused: this address is going too fast");
-    return REFUSED;
+  if (address === "broken") return REFUSED;
+  if (address === "refused") {
+    console.warn("[lesson-signups] refused: this address is going too fast");
+    return BUSY;
   }
-
-  // THE ONE REFUSAL THAT ANSWERS ok. A second booking of the same number
-  // within the hour is almost always a double tap or a reload, and the first
-  // one is already safely in the table - so telling that student "that did not
-  // send" would be false, and would invite them to send a third.
-  //
-  // It is also the only answer that does not leak. Refusing here, and ONLY
-  // here, would mean a refusal that depends on whether a particular number is
-  // already in the table - which is precisely the question this endpoint must
-  // never answer. Nothing is written either way.
-  const byPhone = await claimSlot(
-    supabase,
-    "lesson_signup_phone",
-    hashed(number.value),
-    PHONE_SPACING_SECS,
-    MAX_PER_PHONE_IN_SPACING,
-    MAX_PER_PHONE_PER_DAY,
-  );
-  if (byPhone === "broken") return REFUSED;
-  if (byPhone === "refused") return { ok: true };
 
   const everyone = await claimSlot(
     supabase,
@@ -274,20 +263,54 @@ export async function submitLessonSignup(input: LessonSignupInput): Promise<Less
     MAX_EVERYONE_IN_SPACING,
     MAX_EVERYONE_PER_DAY,
   );
-  if (everyone !== "granted") {
-    if (everyone === "refused") {
-      // Worth shouting about: this ceiling sits far above any real day, so
-      // reaching it means either an attack or a business that has outgrown the
-      // number - and the owner cannot read a stack trace to tell which.
-      console.error("[lesson-signups] the whole-site ceiling refused a booking - real students may be affected");
+  if (everyone === "broken") return REFUSED;
+  if (everyone === "refused") {
+    // Worth shouting about: this ceiling sits far above any real day, so
+    // reaching it means either an attack or a business that has outgrown the
+    // number - and the owner cannot read a stack trace to tell which.
+    console.error("[lesson-signups] the whole-site ceiling refused a booking - real students may be affected");
+    return BUSY;
+  }
+
+  // THE ONE REFUSAL THAT ANSWERS ok. A second booking of the same number
+  // within the hour is almost always a double tap or a reload, and the first
+  // one is already safely in the table - so telling that student "that did not
+  // send" would be false, and would invite them to send a third.
+  //
+  // THE TABLE SAYS WHETHER IT IS THERE, not the claim. The claim is taken
+  // before the booking is written, so it is gone as well when the writing
+  // fails - and the next press was told "your spot is reserved" about a booking
+  // nobody had. With no booking there, this press writes one.
+  //
+  // Either way the answer is ok, so it still tells a stranger nothing about a
+  // number.
+  const byPhone = await claimSlot(
+    supabase,
+    "lesson_signup_phone",
+    hashed(number.value),
+    PHONE_SPACING_SECS,
+    MAX_PER_PHONE_IN_SPACING,
+    MAX_PER_PHONE_PER_DAY,
+  );
+  if (byPhone === "broken") return REFUSED;
+  if (byPhone === "refused") {
+    const { data: earlier, error: unreadable } = await supabase
+      .from("lesson_signups")
+      .select("id")
+      .eq("phone", number.value)
+      .gte("created_at", new Date(Date.now() - DAY_SECS * 1000).toISOString())
+      .limit(1);
+    if (unreadable) {
+      console.error("[lesson-signups] could not look for an earlier booking:", unreadable);
+      return REFUSED;
     }
-    return REFUSED;
+    if (earlier && earlier.length > 0) return { ok: true };
   }
 
   const { error } = await supabase.from("lesson_signups").insert({
     full_name: name.value,
     phone: number.value,
-    telegram: telegram.value,
+    telegram: telegram.ok ? telegram.value : null,
     english_level: level satisfies EnglishLevel,
     mentor_slug: mentorSlug,
     locale,

@@ -12,11 +12,15 @@ import {
   COPY,
   LEVEL_COPY,
   LEVEL_ORDER,
+  MAX_NAME_CHARS,
   PHONE_PREFIX,
   TELEGRAM_FALLBACK_MESSAGE,
+  cannotBeTelegram,
   formatPhoneDigits,
   fullPhone,
+  hasRealCode,
   isCompletePhone,
+  isName,
   otherLocale,
   phoneDigits,
   type HeadlineSegment,
@@ -72,14 +76,22 @@ export function LessonSignupForm({
   // never a raw exception message, which in a production build is React's
   // masked paragraph and on a dropped mobile connection is "Failed to fetch".
   const [serverError, setServerError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const copy = COPY[locale];
   const other = COPY[otherLocale(locale)];
 
   // The first answer the form cannot go without. The button asks for it, and
-  // the red words are gone as soon as it is there.
-  const missing =
-    fullName.trim().length < 2 ? "name" : !isCompletePhone(digits) ? "phone" : level === "" ? "level" : "";
+  // the red words are gone as soon as it is there. A name or a number the server
+  // would refuse counts as missing: its refusal has no words, so the student
+  // would read that the connection is bad.
+  const missing = !isName(fullName)
+    ? "name"
+    : !isCompletePhone(digits) || !hasRealCode(digits)
+      ? "phone"
+      : level === ""
+        ? "level"
+        : "";
   const wrong = askedFor === missing ? missing : "";
 
   // The message that the form was sent stands where the form began, and a
@@ -115,6 +127,7 @@ export function LessonSignupForm({
     // tests/button-responsiveness.test.ts.
     setStatus("sending");
     setServerError("");
+    setBusy(false);
 
     try {
       const result = await submitLessonSignup({
@@ -130,6 +143,7 @@ export function LessonSignupForm({
       } else {
         setStatus("error");
         setServerError(result.error);
+        setBusy(result.busy === true);
       }
     } catch {
       // A rejected action must not take the page down: this is a public page
@@ -221,6 +235,7 @@ export function LessonSignupForm({
                         type="text"
                         autoComplete="name"
                         required
+                        maxLength={MAX_NAME_CHARS}
                         value={fullName}
                         onChange={(event) => setFullName(event.target.value)}
                         aria-invalid={wrong === "name"}
@@ -265,8 +280,8 @@ export function LessonSignupForm({
                         />
                       </div>
                       {wrong === "phone" ? (
-                        <p id="lesson-phone-error" className="text-sm text-red">
-                          {copy.phoneError}
+                        <p id="lesson-phone-error" className="text-sm text-pretty text-red">
+                          {isCompletePhone(digits) ? copy.phoneCodeError : copy.phoneError}
                         </p>
                       ) : (
                         <p id="lesson-phone-hint" className="text-sm text-pretty text-text-2">
@@ -296,7 +311,7 @@ export function LessonSignupForm({
                         className={FIELD}
                       />
                       <p id="lesson-telegram-hint" className="text-sm text-pretty text-text-2">
-                        {copy.telegramHint}
+                        {cannotBeTelegram(telegram) ? copy.telegramNote : copy.telegramHint}
                       </p>
                     </div>
 
@@ -367,7 +382,7 @@ export function LessonSignupForm({
                       <div role="alert" className="rounded-control bg-red/12 px-4 py-3">
                         <p className="font-medium text-red">{copy.failureTitle}</p>
                         <p className="mt-1 text-pretty text-text-2">
-                          {serverError === "" ? copy.failureBody : serverError}
+                          {busy ? copy.busyBody : serverError === "" ? copy.failureBody : serverError}
                         </p>
                         <a
                           href={telegramHref}

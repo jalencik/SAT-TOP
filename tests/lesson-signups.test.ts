@@ -1,6 +1,7 @@
-import { test, describe } from "node:test";
+import { test, describe, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import {
   ENGLISH_LEVELS,
@@ -12,6 +13,7 @@ import {
   cleanTelegram,
   isEnglishLevel,
   prettyMentorName,
+  submitLessonSignup,
   telegramLink,
 } from "@/lib/lesson-signups";
 
@@ -38,11 +40,13 @@ import {
 //   3. WHAT COMES BACK. A real name and a real phone number of a child are in
 //      that table. An error sentence that varies with WHY a submission was
 //      refused is a free oracle - "is this number already registered?" - so
-//      every refusal is deliberately identical.
+//      every refusal is deliberately identical. One is told apart, "too many
+//      people at once", and it is decided before the number is looked at.
 //
-// The pure half (validation) is imported and run for real. The action and the
-// admin page cannot be imported under --conditions=react-server, so those are
-// source-text assertions, the house pattern.
+// The pure half (validation) is imported and run for real, and the endpoint is
+// run at the end of this file. The admin page cannot be imported under
+// --conditions=react-server, so that is source-text assertions, the house
+// pattern.
 
 const ROOT = path.resolve(__dirname, "..");
 // core.autocrlf=true on this repo, so "\n" on disk is really "\r\n" and any
@@ -367,8 +371,9 @@ describe("an open endpoint is rate limited on something, because there is no use
       /if\s*\(error\)\s*\{[\s\S]{0,200}?return\s+"broken"/.test(src),
       "a claim whose rpc errored does not report itself as broken",
     );
-    // Every one of the three call sites must treat anything that is not an
-    // outright grant as a refusal to write.
+    // Every one of the three call sites must look at the outcome. A refused
+    // claim on the NUMBER is the only one that can still write, and only when
+    // the table holds no booking for it: that is run at the end of this file.
     const guards = submit.match(/!==\s*"granted"|===\s*"broken"/g) || [];
     assert.ok(
       guards.length >= 3,
@@ -413,14 +418,16 @@ describe("the action re-checks everything the page already checked", () => {
 describe("no refusal tells a stranger anything about who is already in the table", () => {
   const src = stripComments(read(ACTION));
 
-  test("the table is never read by phone number", () => {
+  test("the one look at the table asks only whether a booking is there", () => {
     // "Is +998901234567 already registered?" must not be answerable by
-    // watching what comes back. Nothing here looks a number up at all.
-    assert.ok(
-      !/from\("lesson_signups"\)[\s\S]{0,200}?\.eq\(\s*"phone"/.test(src),
-      "the action looks a phone number up, which is the oracle",
-    );
-    assert.ok(!/\.select\([\s\S]{0,80}?phone/.test(src) || !/\.eq\(\s*"phone"/.test(src));
+    // watching what comes back. One press does look: "your spot is reserved"
+    // may only be said about a booking that exists, and the claim on the number
+    // is taken before the booking is written. What that press is told is the
+    // same either way - "the answer never depends on whether a number is in the
+    // table", at the end of this file, runs it.
+    const looks = submitBody().match(/\.from\("lesson_signups"\)\s*\.select\([^)]*\)/g) ?? [];
+    assert.equal(looks.length, 1, "the endpoint reads the table in more than one place");
+    assert.match(looks[0], /\.select\("id"\)/, "more than whether it is there leaves the table");
   });
 
   test("every refusal comes back identical", () => {
@@ -437,6 +444,14 @@ describe("no refusal tells a stranger anything about who is already in the table
         `a refusal carries a sentence of its own: ${refusal}`,
       );
     }
+    // The one that is told apart comes from the two ceilings that are claimed
+    // before the number is, so it can say nothing about any number.
+    const submit = submitBody();
+    assert.equal((submit.match(/return BUSY;/g) ?? []).length, 2);
+    assert.ok(
+      submit.lastIndexOf("return BUSY;") < submit.indexOf('"lesson_signup_phone"'),
+      '"too many at once" is decided after the number was looked at',
+    );
   });
 
   test("the real reason goes to the server log instead", () => {
@@ -766,5 +781,271 @@ describe("only staff can read a sign-up back out", () => {
       'a "use server" module may export only async functions (types are erased). ' +
         `Move to src/lib/lesson-signups.ts: ${illegal.join(" | ")}`,
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The endpoint itself, run
+// ---------------------------------------------------------------------------
+//
+// The real action and the real Supabase client, against a small database that
+// answers over fetch: claim_rate_limit_slot as migration 20260908140000 has it,
+// and the rules of the lesson_signups columns. So what is checked is what a
+// student is told, and which bookings are really in the table afterwards.
+
+describe("what a student is told is what is in the table", () => {
+  const MINUTE = 60_000;
+  const DAY = 24 * 60 * MINUTE;
+  const START = Date.parse("2026-12-23T06:00:00Z");
+
+  type Booking = Record<string, string | null>;
+  type Slot = { shortStart: number; usedShort: number; dayStart: number; usedDay: number };
+  type Claim = Record<string, string | number>;
+
+  let now = START;
+  let address = "";
+  let slots = new Map<string, Slot>();
+  let booked: Booking[] = [];
+  // What the database refuses to do at the moment.
+  let broken: "" | "saving" | "reading" = "";
+
+  function claim(c: Claim): boolean {
+    const key = `${c.p_kind} ${c.p_user_id}`;
+    const slot = slots.get(key);
+    if (!slot) {
+      slots.set(key, { shortStart: now, usedShort: 1, dayStart: now, usedDay: 1 });
+      return true;
+    }
+    const shortOver = slot.shortStart <= now - Number(c.p_short_window_secs) * 1000;
+    const dayOver = slot.dayStart <= now - Number(c.p_day_window_secs) * 1000;
+    if (!shortOver && slot.usedShort >= Number(c.p_max_in_short)) return false;
+    if (!dayOver && slot.usedDay >= Number(c.p_max_in_day)) return false;
+    if (shortOver) Object.assign(slot, { shortStart: now, usedShort: 0 });
+    if (dayOver) Object.assign(slot, { dayStart: now, usedDay: 0 });
+    slot.usedShort += 1;
+    slot.usedDay += 1;
+    return true;
+  }
+
+  const COLUMN_ACCEPTS: Record<string, (value: string | null) => boolean> = {
+    full_name: (v) => v !== null && v.length >= 2 && v.length <= 80,
+    phone: (v) => v !== null && /^\+998[0-9]{9}$/.test(v),
+    telegram: (v) => v === null || /^[A-Za-z0-9_]{5,32}$/.test(v),
+    english_level: (v) => isEnglishLevel(v),
+    mentor_slug: (v) => v === null || v.length <= 60,
+    locale: (v) => v === "en" || v === "uz",
+  };
+
+  function matches(row: Booking, column: string, rule: string): boolean {
+    if (["select", "limit", "order"].includes(column)) return true;
+    const value = row[column] ?? "";
+    if (rule.startsWith("eq.")) return value === rule.slice(3);
+    if (rule.startsWith("gte.")) return Date.parse(value) >= Date.parse(rule.slice(4));
+    throw new Error(`the pretend database does not know ${column}=${rule}`);
+  }
+
+  const pretendDatabase = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    const reply = (json: unknown, status = 200) =>
+      new Response(JSON.stringify(json), { status, headers: { "content-type": "application/json" } });
+    const timedOut = () => reply({ code: "57014", message: "canceling statement due to statement timeout" }, 500);
+
+    if (url.pathname.endsWith("/rpc/claim_rate_limit_slot")) return reply(claim(body));
+    assert.ok(url.pathname.endsWith("/lesson_signups"), `an unexpected table: ${url.pathname}`);
+    if (method === "GET") {
+      if (broken === "reading") return timedOut();
+      const found = booked.filter((row) => [...url.searchParams].every(([column, rule]) => matches(row, column, rule)));
+      return reply(found.map(() => ({ id: "a booking" })));
+    }
+    assert.equal(method, "POST");
+    if (broken === "saving") return timedOut();
+    const wrong = Object.keys(COLUMN_ACCEPTS).find((column) => !COLUMN_ACCEPTS[column](body[column] ?? null));
+    if (wrong) return reply({ code: "23514", message: `violates check constraint on ${wrong}` }, 400);
+    booked.push({ ...body, created_at: new Date(now).toISOString() });
+    return new Response(null, { status: 201 });
+  }) as typeof fetch;
+
+  const request = createRequire(__filename)("next/headers") as { headers: () => Promise<Headers> };
+  const real = { fetch: globalThis.fetch, now: Date.now, headers: request.headers, warn: console.warn, error: console.error };
+
+  before(() => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://fake-project.supabase.test";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "a-key-that-opens-nothing";
+    globalThis.fetch = pretendDatabase;
+    Date.now = () => now;
+    request.headers = async () => new Headers({ "x-nf-client-connection-ip": address });
+    // Every refusal below writes its reason to the log, as it should.
+    console.warn = console.error = () => {};
+  });
+  after(() => {
+    globalThis.fetch = real.fetch;
+    Date.now = real.now;
+    request.headers = real.headers;
+    console.warn = real.warn;
+    console.error = real.error;
+  });
+  beforeEach(() => {
+    now = START;
+    address = "at home";
+    slots = new Map();
+    booked = [];
+    broken = "";
+  });
+
+  const number = (n: number) => `+99890${String(n).padStart(7, "0")}`;
+  const book = (phone: string, more: { telegram?: string } = {}) =>
+    submitLessonSignup({ fullName: "Dilnoza Karimova", phone, englishLevel: "not_sure", locale: "uz", ...more });
+  const inTheTable = (phone: string) => booked.filter((row) => row.phone === phone).length;
+  // Twenty bookings from twenty places: as many as the site takes in a minute.
+  async function fillThisMinute() {
+    for (let i = 0; i < 20; i += 1) {
+      address = `visitor ${i}`;
+      assert.deepEqual(await book(number(5_000_000 + i)), { ok: true });
+    }
+    address = "at home";
+  }
+
+  test("nothing typed into the optional Telegram box can cost a booking", async () => {
+    // Real things a student writes into a box called "Telegram nomingiz".
+    const typed = ["Aziza Karimova", "+998 90 123 45 67", "yo'q", "-", "aziza.k", "@ali", "https://t.me/+998901234567", "x".repeat(400)];
+    for (const [i, telegram] of typed.entries()) {
+      now += MINUTE;
+      assert.deepEqual(await book(number(i), { telegram }), { ok: true }, `"${telegram.slice(0, 40)}" refused the booking`);
+      // No column can hold it, and the admin screen would make a link of it.
+      assert.equal(booked.at(-1)?.phone, number(i));
+      assert.equal(booked.at(-1)?.telegram, null);
+    }
+    now += MINUTE;
+    assert.deepEqual(await book(number(99), { telegram: "t.me/aziza_k" }), { ok: true });
+    assert.equal(booked.at(-1)?.telegram, "aziza_k", "a real username is still kept");
+  });
+
+  test("a booking that could not be saved is saved by the next press, not called reserved", async () => {
+    broken = "saving";
+    assert.equal((await book(number(1))).ok, false);
+    assert.equal(inTheTable(number(1)), 0);
+
+    // The page says "press the button again in a moment".
+    broken = "";
+    now += 40_000;
+    assert.deepEqual(await book(number(1)), { ok: true });
+    assert.equal(inTheTable(number(1)), 1, "the student is told that the spot is reserved, and there is no booking");
+  });
+
+  test("nor is one that came in a minute that was full", async () => {
+    await fillThisMinute();
+    assert.equal((await book(number(1))).ok, false);
+    assert.equal(inTheTable(number(1)), 0);
+
+    now += MINUTE;
+    assert.deepEqual(await book(number(1)), { ok: true });
+    assert.equal(inTheTable(number(1)), 1, "the student is told that the spot is reserved, and there is no booking");
+  });
+
+  test("a second press for a booking that is in the table is answered with it, and writes nothing", async () => {
+    await book(number(1));
+    now += 10 * MINUTE;
+    assert.deepEqual(await book(number(1)), { ok: true });
+    assert.equal(inTheTable(number(1)), 1);
+  });
+
+  test("when the table cannot be read, nothing is called reserved", async () => {
+    await book(number(1));
+    broken = "reading";
+    now += 10 * MINUTE;
+    assert.equal((await book(number(1))).ok, false);
+  });
+
+  test("one number is written three times a day at most", async () => {
+    for (let i = 0; i < 48; i += 1) {
+      address = `place ${i}`;
+      assert.deepEqual(await book(number(1)), { ok: true });
+      now += 29 * MINUTE;
+    }
+    assert.equal(inTheTable(number(1)), 3);
+  });
+
+  test("the answer never depends on whether a number is in the table", async () => {
+    // One number booked ten minutes ago, one that nobody ever left here.
+    const answers = async () => {
+      address = `asked at ${now}`;
+      const known = await book(number(1));
+      address = `asked again at ${now}`;
+      return { known, unknown: await book(number(2)) };
+    };
+    await book(number(1));
+    now += 10 * MINUTE;
+    await fillThisMinute();
+    const full = await answers();
+    assert.deepEqual(full.known, full.unknown, "a full minute tells a stranger which numbers are in the table");
+
+    now += MINUTE;
+    const quiet = await answers();
+    assert.deepEqual(quiet.known, quiet.unknown);
+  });
+
+  test("a class of thirty behind one school address is in the table after three minutes", async () => {
+    address = "the school";
+    let waiting = Array.from({ length: 30 }, (_, i) => number(i));
+    for (let round = 0; round < 3; round += 1) {
+      const refused: string[] = [];
+      for (const phone of waiting) {
+        const answer = await book(phone);
+        // They are told the real reason, not that the connection is bad.
+        if (!answer.ok) {
+          assert.deepEqual(answer, { ok: false, error: "", busy: true });
+          refused.push(phone);
+        }
+      }
+      waiting = refused;
+      now += MINUTE;
+    }
+    assert.deepEqual(waiting, []);
+    assert.equal(booked.length, 30);
+  });
+
+  test("one address can neither fill the table nor lock everybody else out", async () => {
+    let next = 0;
+    for (let round = 0; round < 144; round += 1) {
+      now = START + round * 10 * MINUTE;
+      address = "one address";
+      for (let i = 0; i < 25; i += 1) await book(number((next += 1)));
+      if (round % 6 !== 0) continue;
+      address = `a student at ${now}`;
+      assert.deepEqual(await book(number(9_000_000 + round)), { ok: true }, "a student somewhere else was refused");
+    }
+    const others = booked.filter((row) => String(row.phone).startsWith(number(9_000_000).slice(0, 7))).length;
+    assert.equal(others, 24);
+    assert.ok(booked.length - others <= 200, `${booked.length - others} rows in a day from one address`);
+  });
+
+  test("and many addresses together still meet the ceiling of the whole site", async () => {
+    const answers: unknown[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      address = `address ${i}`;
+      answers.push(await book(number(i)));
+    }
+    assert.equal(booked.length, 20);
+    assert.deepEqual(answers.slice(20), Array(20).fill({ ok: false, error: "", busy: true }));
+
+    for (let minute = 1; minute < 60; minute += 1) {
+      now = START + minute * MINUTE;
+      for (let i = 0; i < 40; i += 1) {
+        address = `address ${minute} ${i}`;
+        await book(number(minute * 100 + i));
+      }
+    }
+    assert.equal(booked.length, 500, "a day holds no more than this, whoever sends it");
+    assert.ok(now - START < DAY);
+  });
+
+  test("a wrong name, number or level is refused as before, and stored nowhere", async () => {
+    const good = { fullName: "Dilnoza Karimova", phone: number(1), englishLevel: "not_sure" as const, locale: "uz" as const };
+    for (const bad of [{ fullName: "12345678" }, { phone: "+998001234567" }, { englishLevel: "expert" as never }]) {
+      assert.deepEqual(await submitLessonSignup({ ...good, ...bad }), { ok: false, error: "" });
+    }
+    assert.deepEqual([booked.length, slots.size], [0, 0]);
   });
 });

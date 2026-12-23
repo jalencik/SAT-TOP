@@ -98,6 +98,34 @@ export const LESSON_SIGNUP_IN_UZBEK = `${LESSON_SIGNUP_PATH}?${LANGUAGE_PARAM}=u
 export const TELEGRAM_FALLBACK_MESSAGE = "Salom! SAT TOP'da darsga yozilmoqchiman.";
 
 // ---------------------------------------------------------------------------
+// The name and the Telegram name
+// ---------------------------------------------------------------------------
+
+export const MAX_NAME_CHARS = 80;
+
+/**
+ * Is this a name the server will take?
+ *
+ * The server's refusal has no words of its own (see lesson-signups-action.ts),
+ * so the page asks the same first, while it can still say which box it is.
+ * tests/lesson-signup.test.ts keeps the two answers equal.
+ */
+export function isName(typed: string): boolean {
+  return typed.trim().length >= 2 && /\p{L}/u.test(typed);
+}
+
+/**
+ * Is this something Telegram would never give out as a username? A space, a
+ * dot or a "+" is enough. It stops nothing: the page says it under the box, and
+ * the mentor calls instead. A name that is only too short is not judged,
+ * because the student may still be typing it.
+ */
+export function cannotBeTelegram(typed: string): boolean {
+  const name = typed.trim().replace(/^(?:https?:\/\/)?(?:t|telegram)\.me\//i, "").replace(/^@/, "");
+  return !/^[A-Za-z0-9_]{0,32}$/.test(name);
+}
+
+// ---------------------------------------------------------------------------
 // The phone field
 // ---------------------------------------------------------------------------
 
@@ -137,6 +165,27 @@ export function formatPhoneDigits(digits: string): string {
  */
 export function isCompletePhone(digits: string): boolean {
   return phoneDigits(digits).length === PHONE_DIGITS;
+}
+
+// Every two-digit code a real number in Uzbekistan can begin with: the mobile
+// operators first, then the regional codes, which are still a way to reach a
+// family. Deliberately generous - refusing a real student's real number is a
+// lost customer, while accepting an invented one costs the owner one wasted
+// call - but not so generous as to accept "00" or "11", which are nobody.
+//
+// The server reads this same list (cleanPhone in src/lib/lesson-signups.ts), so
+// the page can say what is wrong before the server refuses it without a word.
+const UZBEK_CODES = new Set([
+  // mobile
+  "20", "33", "50", "55", "77", "88", "90", "91", "93", "94", "95", "97", "98", "99",
+  // regional
+  "61", "62", "63", "64", "65", "66", "67", "69",
+  "70", "71", "72", "73", "74", "75", "76", "78", "79",
+]);
+
+/** Do these nine digits begin with a code somebody can be reached on? */
+export function hasRealCode(digits: string): boolean {
+  return UZBEK_CODES.has(digits.slice(0, 2));
 }
 
 /** What actually goes to the server. */
@@ -260,11 +309,15 @@ export type LessonSignupCopy = {
   phoneHint: string;
   phonePlaceholder: string;
   phoneError: string;
+  /** Nine digits are there, but no number here begins like that. */
+  phoneCodeError: string;
 
   telegramLabel: string;
   telegramOptional: string;
   telegramPlaceholder: string;
   telegramHint: string;
+  /** In place of the hint, when what is typed is not a username. */
+  telegramNote: string;
 
   levelLegend: string;
   /** The unchosen first row of the dropdown. */
@@ -281,6 +334,8 @@ export type LessonSignupCopy = {
 
   failureTitle: string;
   failureBody: string;
+  /** In place of failureBody, when too many people pressed at once. */
+  busyBody: string;
   failureTelegramCta: string;
 };
 
@@ -348,12 +403,15 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     phoneHint: "This is the number the mentor rings, so check it twice.",
     phonePlaceholder: "90 123 45 67",
     phoneError: "That is not a full number yet. Nine digits after +998.",
+    phoneCodeError:
+      "We do not know the code at the start of this number. Please check the first two digits after +998.",
 
     telegramLabel: "Telegram username",
     telegramOptional: "optional",
     telegramPlaceholder: "@yourname",
     telegramHint:
       "If you leave it, the mentor writes to you there before ringing. Some people would much rather read than pick up.",
+    telegramNote: "This is not a Telegram username, so the mentor will call your phone.",
 
     levelLegend: "What is your English level?",
     levelPlaceholder: "Choose your level",
@@ -375,6 +433,8 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     failureTitle: "That did not send.",
     failureBody:
       "It is almost always the connection rather than anything you typed. Everything you filled in is still on the screen, so press the button again in a moment.",
+    busyBody:
+      "Many people are booking right now. Please try again in a minute. Everything you filled in is still on the screen.",
     failureTelegramCta: "Or write to us on Telegram",
   },
   uz: {
@@ -397,12 +457,15 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     phoneHint: "Mentor shu raqamga qo'ng'iroq qiladi, shuning uchun ikki marta tekshiring.",
     phonePlaceholder: "90 123 45 67",
     phoneError: "Bu hali to'liq raqam emas. +998 dan keyin to'qqizta raqam bo'lishi kerak.",
+    phoneCodeError:
+      "Raqam boshidagi kod bizga tanish emas. Iltimos, +998 dan keyingi ikkita raqamni tekshiring.",
 
     telegramLabel: "Telegram nomingiz",
     telegramOptional: "ixtiyoriy",
     telegramPlaceholder: "@nomingiz",
     telegramHint:
       "Agar yozib qo'ysangiz, mentor qo'ng'iroqdan oldin Telegramda yozadi. Ba'zilar gaplashgandan ko'ra yozishmani afzal ko'radi.",
+    telegramNote: "Bu Telegram username emas, shuning uchun mentor telefoningizga qo'ng'iroq qiladi.",
 
     levelLegend: "Ingliz tilingiz qay darajada?",
     levelPlaceholder: "Darajangizni tanlang",
@@ -423,6 +486,8 @@ export const COPY: Record<Locale, LessonSignupCopy> = {
     failureTitle: "Yuborilmadi.",
     failureBody:
       "Deyarli har doim sabab aloqada bo'ladi, siz yozgan narsada emas. Siz to'ldirgan hamma narsa ekranda turibdi, shuning uchun bir ozdan keyin tugmani yana bosing.",
+    busyBody:
+      "Hozir juda ko'p odam yozilyapti. Iltimos, bir daqiqadan keyin tugmani yana bosing. Siz to'ldirgan hamma narsa ekranda turibdi.",
     failureTelegramCta: "Yoki bizga Telegramda yozing",
   },
 };

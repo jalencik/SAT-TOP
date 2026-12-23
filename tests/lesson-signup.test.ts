@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { ENGLISH_LEVELS } from "@/lib/lesson-signups";
+import { ENGLISH_LEVELS, cleanFullName, cleanPhone, cleanTelegram } from "@/lib/lesson-signups";
 import {
   COPY,
   DEFAULT_LOCALE,
@@ -11,14 +11,18 @@ import {
   LEVEL_COPY,
   LEVEL_ORDER,
   LOCALES,
+  MAX_NAME_CHARS,
   MENTOR_PARAM,
   PHONE_DIGITS,
   PHONE_PREFIX,
   bookALessonHref,
+  cannotBeTelegram,
   fill,
   formatPhoneDigits,
   fullPhone,
+  hasRealCode,
   isCompletePhone,
+  isName,
   otherLocale,
   phoneDigits,
 } from "@/lib/lesson-signup-content";
@@ -315,7 +319,7 @@ describe("the page exists in both languages, and English is the default", () => 
 
   test("success and failure are written sentences that say what happens now", () => {
     for (const locale of LOCALES) {
-      for (const key of ["successBody", "failureBody"] as const) {
+      for (const key of ["successBody", "failureBody", "busyBody"] as const) {
         const value = COPY[locale][key];
         assert.ok(
           value.length > 60,
@@ -609,6 +613,74 @@ describe("a press on the button always shows something", () => {
   test("the message that the form was sent takes the focus", () => {
     assert.match(src, /if \(status === "done"\) sent\.current\?\.focus\(\)/);
     assert.match(src, /ref=\{sent\}\s+tabIndex=\{-1\}/);
+  });
+});
+
+describe("a press the server would refuse never gets as far as the server", () => {
+  // The server's refusal has no words of its own, so the page says "it is
+  // almost always the connection". A student whose NAME or NUMBER was refused
+  // read that, and pressed the button again and again.
+  const src = form();
+
+  test("the page and the server agree about every name", () => {
+    for (const name of ["", " ", "A", "12345678", "!!!!", "Dilnoza", "Al", "G'ulom O'rinov", "Шахзод Каримов", "Ali 2"]) {
+      assert.equal(isName(name), cleanFullName(name).ok, `they do not agree about "${name}"`);
+    }
+    assert.ok(cleanFullName("a".repeat(MAX_NAME_CHARS)).ok);
+    assert.equal(cleanFullName("a".repeat(MAX_NAME_CHARS + 1)).ok, false);
+    assert.match(src, /maxLength=\{MAX_NAME_CHARS\}/, "a longer name can be typed than the server takes");
+  });
+
+  test("and about every number, whatever its first two digits", () => {
+    let real = 0;
+    for (let code = 0; code < 100; code += 1) {
+      const digits = `${String(code).padStart(2, "0")}1234567`;
+      const ok = isCompletePhone(digits) && hasRealCode(digits);
+      assert.equal(ok, cleanPhone(fullPhone(digits)).ok, `they do not agree about ${digits}`);
+      if (ok) real += 1;
+    }
+    assert.ok(real > 20 && real < 60, `${real} codes are real: one side has lost its list`);
+  });
+
+  test("so the form asks for both at their own boxes, before it sends", () => {
+    const missing = /const missing =([\s\S]*?);/.exec(src)?.[1] ?? "";
+    assert.match(missing, /!isName\(fullName\)\s*\? "name"/);
+    assert.match(missing, /!isCompletePhone\(digits\) \|\| !hasRealCode\(digits\)\s*\? "phone"/);
+    // Nine digits are there: "not a full number yet" would be untrue.
+    assert.match(src, /isCompletePhone\(digits\) \? copy\.phoneCodeError : copy\.phoneError/);
+    assert.match(COPY.en.phoneCodeError, /first two digits after \+998/);
+  });
+
+  test("words that are no Telegram username are named under the box, and hold nothing up", () => {
+    for (const typed of ["Aziza Karimova", "+998 90 123 45 67", "yo'q", "aziza.k", "Азиза", "https://t.me/+998901234567"]) {
+      assert.ok(cannotBeTelegram(typed), `nothing is said about "${typed}"`);
+      assert.equal(cleanTelegram(typed).ok, false);
+    }
+    // A real one is left alone, and so is one that is still being typed.
+    for (const typed of ["", "@", "@az", "@aziza_k", "aziza_k", "t.me/aziza_k", "https://t.me/aziza_k"]) {
+      assert.equal(cannotBeTelegram(typed), false, `"${typed}" is called wrong`);
+    }
+    assert.match(src, /\{cannotBeTelegram\(telegram\) \? copy\.telegramNote : copy\.telegramHint\}/);
+    assert.doesNotMatch(/const missing =([\s\S]*?);/.exec(src)?.[1] ?? "", /telegram/i);
+  });
+});
+
+describe("a full minute is not called a bad connection", () => {
+  test("the page says that many people are booking, and when to press again", () => {
+    assert.match(COPY.en.busyBody, /^Many people are booking right now\. Please try again in a minute\./);
+    for (const locale of LOCALES) {
+      assert.doesNotMatch(COPY[locale].busyBody, /connection|aloqa/i, `${locale} still blames the connection`);
+    }
+  });
+
+  test("and only when the server says so", () => {
+    const src = form();
+    assert.match(src, /setBusy\(result\.busy === true\)/);
+    assert.match(src, /\{busy \? copy\.busyBody : /);
+    // A second press starts clean, and so does a request that never arrived.
+    const handler = /async function handleSubmit[\s\S]*?\n  \}/.exec(src)?.[0] ?? "";
+    assert.equal((handler.match(/setBusy\(false\)/g) ?? []).length, 1);
+    assert.ok(handler.indexOf("setBusy(false)") < handler.indexOf("await "));
   });
 });
 

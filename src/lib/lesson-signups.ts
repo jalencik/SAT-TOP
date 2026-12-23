@@ -38,6 +38,8 @@
 // between a stranger and a table of children's names, and source-text
 // assertions about it would prove nothing.
 
+import { MAX_NAME_CHARS, hasRealCode } from "@/lib/lesson-signup-content";
+
 export { submitLessonSignup } from "@/lib/lesson-signups-action";
 
 // A PAGE OF SIGN-UPS, NEVER THE WHOLE TABLE. This list only ever grows -
@@ -95,7 +97,8 @@ export type LessonSignupInput = {
   locale: "en" | "uz";
 };
 
-export type LessonSignupResult = { ok: true } | { ok: false; error: string };
+// `busy` is the one reason that is said: too many people pressed at once.
+export type LessonSignupResult = { ok: true } | { ok: false; error: string; busy?: true };
 
 /**
  * Is this one of the six?
@@ -123,7 +126,6 @@ export function isEnglishLevel(value: unknown): value is EnglishLevel {
 export type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
 const MIN_NAME_CHARS = 2;
-export const MAX_NAME_CHARS = 80;
 
 /**
  * A name, or a refusal.
@@ -144,19 +146,6 @@ export function cleanFullName(raw: unknown): Checked<string> {
   if (!/\p{L}/u.test(value)) return { ok: false, reason: "name has no letters in it" };
   return { ok: true, value };
 }
-
-// Every two-digit code a real number in Uzbekistan can begin with: the mobile
-// operators first, then the regional codes, which are still a way to reach a
-// family. Deliberately generous - refusing a real student's real number is a
-// lost customer, while accepting an invented one costs the owner one wasted
-// call - but not so generous as to accept "00" or "11", which are nobody.
-const UZBEK_CODES = new Set([
-  // mobile
-  "20", "33", "50", "55", "77", "88", "90", "91", "93", "94", "95", "97", "98", "99",
-  // regional
-  "61", "62", "63", "64", "65", "66", "67", "69",
-  "70", "71", "72", "73", "74", "75", "76", "78", "79",
-]);
 
 /**
  * A number in the one shape this app stores: "+998" and nine digits.
@@ -182,7 +171,7 @@ export function cleanPhone(raw: unknown): Checked<string> {
   else if (digits.length === 12 && digits.startsWith("998")) digits = digits.slice(3);
 
   if (digits.length !== 9) return { ok: false, reason: "phone was not nine digits" };
-  if (!UZBEK_CODES.has(digits.slice(0, 2))) {
+  if (!hasRealCode(digits)) {
     return { ok: false, reason: "phone does not start with a code anybody is reachable on" };
   }
   return { ok: true, value: `+998${digits}` };
@@ -195,6 +184,7 @@ export function cleanPhone(raw: unknown): Checked<string> {
  * Telegram must not be refused. What IS refused is anything that could not be
  * a Telegram account, because the admin screen turns this into a link the
  * owner clicks: a handle that is really a URL is that link pointed elsewhere.
+ * A refusal here leaves the handle out and never stops the booking.
  * Telegram's own rule for a public username is 5-32 of [A-Za-z0-9_].
  */
 export function cleanTelegram(raw: unknown): Checked<string | null> {
