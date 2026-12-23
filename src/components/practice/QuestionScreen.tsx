@@ -1523,6 +1523,13 @@ export function QuestionScreen({
     // Crossed out by the student themselves, so it was never their answer -
     // mirrors handleCheck's own guard.
     if (!pendingChoice || eliminated.has(pendingChoice)) return null;
+    // ONLY LOOKED AT, SO NOT ANSWERED IN THIS SET. A question missed before
+    // opens with its old pick in place (Mistakes, Saved, the Mistakes filter,
+    // a book chapter done again). Without this, paging past it wrote it into
+    // this set as answered and missed: "0 of 25" for questions the student
+    // never touched. The grid-in branch above has the same guard. A tap in
+    // this set, even on the same option, is an answer.
+    if (!pickedHereRef.current.has(q.id) && pendingChoice === attempt?.selectedChoice) return null;
     // No submit here: handlePick already sent this one. What was missing is
     // this session's record of it. This also covers the case where a student
     // checked, saw "not quite", picked a different choice (which resets
@@ -1641,6 +1648,12 @@ export function QuestionScreen({
   const [wrongChoices, setWrongChoices] = useState<string[]>([]);
   const wrongChoiceSet = useMemo(() => new Set(wrongChoices), [wrongChoices]);
 
+  // Questions the student tapped an option on in THIS set. A missed question
+  // opened from Mistakes loads its old answer back as the pick, and that alone
+  // is not answering it here (see the multiple-choice branch of
+  // flushPendingAnswer).
+  const pickedHereRef = useRef<Set<string>>(new Set());
+
   async function handlePick(choiceLabel: string) {
     // Mouse/touch already can't reach a struck-out option - the button is
     // disabled (see AnswerChoice). The letter-key shortcut below calls this
@@ -1678,6 +1691,7 @@ export function QuestionScreen({
       setCommunityStats(null);
     }
     setPendingChoice(choiceLabel);
+    pickedHereRef.current.add(questionId);
     clearSaveFailureFor(question.id);
     try {
       const { isCorrect } = await submitSequenced(questionId, choiceLabel);

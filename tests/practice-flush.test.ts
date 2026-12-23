@@ -180,3 +180,22 @@ describe("the comments say what is actually true", () => {
     assert.match(above.trim(), /^\/\//, "the guard needs a comment saying why it is there");
   });
 });
+
+// P5: in a set of questions missed before, passing a multiple-choice question
+// without touching it counted it as answered and missed in this set.
+describe("a multiple-choice question only looked at is not answered in this set", () => {
+  const src = read("src/components/practice/QuestionScreen.tsx").replace(/\r\n/g, "\n");
+  const flush = src.slice(src.indexOf("async function flushPendingAnswer("));
+
+  test("the old pick it opened with is not recorded on the way out", () => {
+    const mcq = flush.slice(flush.indexOf("if (!pendingChoice || eliminated.has(pendingChoice)) return null;"));
+    const guard = mcq.indexOf("if (!pickedHereRef.current.has(q.id) && pendingChoice === attempt?.selectedChoice) return null;");
+    assert.ok(guard !== -1, "the multiple-choice branch has no 'nothing changed' guard");
+    assert.ok(guard < mcq.indexOf("setResults("), "the guard must come before the row is recorded");
+  });
+
+  test("a tap in this set still counts, even on the option it opened with", () => {
+    const pick = src.slice(src.indexOf("async function handlePick("));
+    assert.match(pick.slice(0, 4000), /pickedHereRef\.current\.add\(questionId\);/);
+  });
+});
