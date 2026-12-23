@@ -8,6 +8,10 @@ import { ActiveRunCard } from "@/components/practice/ActiveRunCard";
 
 const TITLES: Record<Section, string> = { math: "Math", rw: "Reading & Writing" };
 
+export async function generateMetadata({ params }: { params: Promise<{ section: string }> }) {
+  return { title: TITLES[(await params).section as Section] ?? "Question Bank" };
+}
+
 export default async function SectionFilterPage({
   params,
 }: {

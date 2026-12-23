@@ -6,6 +6,8 @@ import { StartMockButton } from "@/components/mock/StartMockButton";
 import { ResumeLink } from "@/components/mock/ResumeLink";
 import { formatTashkentDate } from "@/lib/tashkent-time";
 
+export const metadata = { title: "Mock exams" };
+
 // The mock list. Starting a mock creates a session but does NOT start a clock -
 // the student presses Start on the first module screen, so opening this page
 // out of curiosity can never cost them time.

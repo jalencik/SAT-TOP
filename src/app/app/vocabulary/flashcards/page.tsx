@@ -2,6 +2,8 @@ import Link from "next/link";
 import { listWords } from "@/lib/vocabulary";
 import { FlashcardSession } from "@/components/vocabulary/FlashcardSession";
 
+export const metadata = { title: "Flashcards" };
+
 export default async function VocabularyFlashcardsPage() {
   const words = await listWords();
   // A word collected mid-question with no definition yet makes a useless

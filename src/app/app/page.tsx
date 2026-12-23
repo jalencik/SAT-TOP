@@ -13,6 +13,8 @@ import { Mountain } from "@/components/climb/Mountain";
 import { SECTION_LABEL, SectionTile } from "@/components/climb/SectionTile";
 import { heightOf } from "@/components/climb/way";
 
+export const metadata = { title: "Home" };
+
 const count = (n: number) => n.toLocaleString("en-US");
 
 function greeting(hourInTashkent: number): string {

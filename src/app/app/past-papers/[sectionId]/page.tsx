@@ -9,6 +9,8 @@ import {
 import { PastPaperRunner } from "@/components/practice/PastPaperRunner";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 
+export const metadata = { title: "Past paper" };
+
 export default async function PastPaperSectionPage({
   params,
 }: {

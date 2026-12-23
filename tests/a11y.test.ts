@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 // Regression tests for the accessibility pass that ran before the broadcast
@@ -1150,5 +1150,46 @@ describe("the landing Score report is a valid definition list", () => {
       assert.ok(tag === "dt" || tag === "dd", `group child <${tag}> is not allowed in a dl`);
     }
     assert.ok(children.includes("dt") && children.includes("dd"));
+  });
+});
+
+// T2: the page-not-found screen had no <main>, and 35 signed-in pages shared
+// one name in the browser tab, which is also what a screen reader says first.
+describe("every page has one <main> and a name of its own", () => {
+  const appDir = path.join(ROOT, "src/app");
+  const source = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
+  const pages = (readdirSync(appDir, { recursive: true }) as string[])
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => /(^|\/)page\.tsx$/.test(file));
+
+  test("a screen that replaces the whole page brings its own <main>", () => {
+    // Outside the app nothing around them has one. Inside it the frame does,
+    // so there the same picture stays a <div>.
+    assert.match(source("src/components/climb/OffPath.tsx"), /const Frame = full \? "main" : "div";/);
+    for (const whole of ["src/app/not-found.tsx", "src/app/error.tsx"]) assert.match(source(whole), /<OffPath\s+full\b/, whole);
+    for (const inside of ["src/app/app/not-found.tsx", "src/app/app/error.tsx"]) {
+      assert.doesNotMatch(source(inside), /<OffPath\s+full\b|<main/, inside);
+    }
+    assert.equal((source("src/app/global-error.tsx").match(/<main[\s>]/g) ?? []).length, 1);
+  });
+
+  test("every page names itself in the browser tab", () => {
+    assert.ok(pages.length > 50, "the pages were not found");
+    const nameless = pages.filter((file) => {
+      const src = source(`src/app/${file}`);
+      if (/export (const metadata\b|(async )?function generateMetadata\b)/.test(src)) return false;
+      // A page that only sends the visitor on is never in a tab.
+      return /return[\s(]*</.test(src);
+    });
+    assert.deepEqual(nameless, []);
+  });
+
+  test("and no two pages of the student's menu share a name", () => {
+    const names = pages
+      .filter((file) => /^app\/(?!admin)[^[]*page\.tsx$/.test(file))
+      .map((file) => /export const metadata(?:: Metadata)? = \{\s*title: "([^"]+)"/.exec(source(`src/app/${file}`))?.[1])
+      .filter((name) => name !== undefined);
+    assert.ok(names.length >= 17, `only ${names.length} names`);
+    assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), []);
   });
 });

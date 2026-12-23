@@ -9,6 +9,8 @@ import { CheckIcon } from "@/components/app/icons";
 import { ChevronDownIcon } from "@/components/practice/exam-icons";
 import { formatTashkentDateTime } from "@/lib/tashkent-time";
 
+export const metadata = { title: "Admin: Errors" };
+
 // What actually broke for a student, without waiting for one of them to write
 // a bug report about it. See src/lib/client-errors.ts and the migration for
 // why recording this is not the analytics CLAUDE.md forbids.

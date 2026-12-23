@@ -5,7 +5,8 @@ import { Mountain } from "@/components/climb/Mountain";
 // the ways on, in the sky over the mountain. The marker stands half way up: the
 // climb goes on from where it was.
 //
-// "full" is for the two that replace the whole page. min-h-dvh and not
+// "full" is for the two that replace the whole page, so they bring its <main>
+// too; inside the app the frame around them has it already. min-h-dvh and not
 // min-h-screen: 100vh is the screen of a phone with its address bar hidden, so
 // the page would be a little too high and scroll into nothing.
 export function OffPath({
@@ -21,8 +22,9 @@ export function OffPath({
   note?: string;
   children: ReactNode;
 }) {
+  const Frame = full ? "main" : "div";
   return (
-    <div
+    <Frame
       className={`@container relative isolate flex w-full flex-1 flex-col overflow-hidden bg-sky text-sky-ink ${full ? "min-h-dvh" : "min-h-[38rem]"}`}
     >
       <Mountain climb={{ height: 0.5 }} />
@@ -36,7 +38,7 @@ export function OffPath({
           {note && <p className="mt-4 text-sm text-sky-ink-2">{note}</p>}
         </div>
       </div>
-    </div>
+    </Frame>
   );
 }
 

@@ -3,6 +3,8 @@ import { getSavedQuestionIds, getMistakeQuestionIds } from "@/lib/practice-sessi
 import { readOpeningQuestion } from "@/lib/opening-question";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 
+export const metadata = { title: "Practice" };
+
 // Question ids are 36-char UUIDs, so a student with 100 saved questions would
 // blow past every practical URL length limit if we listed them in the query
 // string. The list is re-resolved server-side from a short source name instead.

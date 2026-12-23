@@ -5,6 +5,8 @@ import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { BackLink } from "@/components/app/BackLink";
 
+export const metadata = { title: "Admin: Messages" };
+
 // listAllThreads() already throws for students, but an uncaught throw shows
 // Next's generic error screen rather than the clean notFound() every other
 // admin page gives a wrong-role visitor. All four staff roles share this inbox.

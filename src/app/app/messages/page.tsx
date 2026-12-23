@@ -3,6 +3,8 @@ import { listMyThreads } from "@/lib/support";
 import { MessageIcon } from "@/components/app/icons";
 import { formatTashkentDate } from "@/lib/tashkent-time";
 
+export const metadata = { title: "Messages" };
+
 export default async function MessagesPage() {
   const threads = await listMyThreads();
 

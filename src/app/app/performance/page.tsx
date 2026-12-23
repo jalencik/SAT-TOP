@@ -17,6 +17,8 @@ import { ScoreLine } from "@/components/climb/ScoreLine";
 import { SECTION_LABEL } from "@/components/climb/SectionTile";
 import type { Section } from "@/lib/practice";
 
+export const metadata = { title: "Performance" };
+
 // Reads back every practice_checkpoints row this student owns - written by
 // QuestionScreen's handleAdvance whenever a question-bank practice session
 // (10/25/50 fixed-length or Endless) reaches its own last question. Every

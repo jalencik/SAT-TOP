@@ -88,7 +88,7 @@ export default function GlobalError({
           .ge-secondary { background: #FFFFFF; color: #10235A; border: 0; font-weight: 500; }
           .ge-wrap .ge-ref { margin: 0; font-size: 14px; }
         `}</style>
-        <div className="ge-wrap">
+        <main className="ge-wrap">
           <div>
             <h1>The site did not load</h1>
             <p>Something broke on our side, not yours. Trying again usually fixes it.</p>
@@ -114,7 +114,7 @@ export default function GlobalError({
             </Link>
           </div>
           {error.digest ? <p className="ge-ref">Reference: {error.digest}</p> : null}
-        </div>
+        </main>
       </body>
     </html>
   );

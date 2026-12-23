@@ -3,6 +3,8 @@ import { AI_WORD_CHECKS_PER_DAY } from "@/lib/ai-explain-limits";
 import { getPracticeQueue } from "@/lib/vocabulary";
 import { ActivateSession } from "@/components/vocabulary/ActivateSession";
 
+export const metadata = { title: "Activate" };
+
 export default async function VocabularyActivatePage() {
   const cards = await getPracticeQueue();
 

@@ -5,6 +5,8 @@ import { ExamCountdown } from "@/components/app/ExamCountdown";
 import { TargetScoreCard } from "@/components/app/TargetScoreCard";
 import { AppearanceSettings } from "@/components/app/AppearanceSettings";
 
+export const metadata = { title: "Settings" };
+
 export default async function SettingsPage() {
   const [profile, examDates] = await Promise.all([syncCurrentProfile(), listExamDates()]);
 

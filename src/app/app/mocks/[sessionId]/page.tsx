@@ -3,6 +3,8 @@ import { getExamState } from "@/lib/mock-session";
 import { isMockSessionNotFound } from "@/lib/mock-errors";
 import { ExamScreen } from "@/components/mock/ExamScreen";
 
+export const metadata = { title: "Mock exam" };
+
 // The exam itself.
 //
 // getExamState reconciles before it returns, so simply loading this page is
