@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Sidebar } from "@/components/app/Sidebar";
 import { MobileBottomBar } from "@/components/app/MobileBottomBar";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { ContactSupportPanel } from "@/components/app/ContactSupportPanel";
+import { useScrollMemory } from "@/components/app/useScrollMemory";
 
 // ---------------------------------------------------------------------------
 // Taking the app chrome out of the tab order for the length of a mock exam
@@ -101,6 +102,8 @@ export function AppShellClient({
   const [contactOpen, setContactOpen] = useState(false);
   // True while a mock exam is on screen - see lockAppChrome above.
   const chromeInert = useChromeLocked();
+  const mainRef = useRef<HTMLElement>(null);
+  useScrollMemory(mainRef);
 
   return (
     // The shell owns the viewport height and only the main column scrolls, so
@@ -223,6 +226,7 @@ export function AppShellClient({
             got it. tests/no-overscroll.test.ts fails if any shell scroller
             loses it again. */}
         <main
+          ref={mainRef}
           id="main"
           tabIndex={-1}
           className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"

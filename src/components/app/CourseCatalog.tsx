@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { CoursesIcon } from "@/components/app/icons";
 
 // THE TAB THAT WAS A ROUND TRIP.
@@ -71,7 +72,6 @@ export type CatalogItem = {
 
 export function CourseCatalog({
   items,
-  initialTab,
 }: {
   items: CatalogItem[];
   initialTab: CourseTab;
@@ -82,9 +82,18 @@ export function CourseCatalog({
     ({ tab: value }) => value === "all" || items.some((item) => item.subject === value)
   );
   // An old link to an empty subject opens on everything there is.
-  const [tab, setTab] = useState<CourseTab>(
-    tabs.some(({ tab: value }) => value === initialTab) ? initialTab : "all"
-  );
+  //
+  // The tab is read from the address, not handed down by the server: Back
+  // restores an older render of this page, and it said "All" under an address
+  // that still said math. `lastUrl` is explained in ReviewQuestionTables.tsx.
+  const asked = useSearchParams().get("subject");
+  const fromUrl = tabs.find(({ tab: value }) => value === asked)?.tab ?? "all";
+  const [tab, setTab] = useState<CourseTab>(fromUrl);
+  const [lastUrl, setLastUrl] = useState<CourseTab>(fromUrl);
+  if (fromUrl !== lastUrl) {
+    setLastUrl(fromUrl);
+    setTab(fromUrl);
+  }
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const shown = tab === "all" ? items : items.filter((item) => item.subject === tab);

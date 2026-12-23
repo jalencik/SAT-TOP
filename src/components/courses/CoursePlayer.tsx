@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { buildEmbedUrl } from "@/lib/course-embed";
 import type { CourseChapter } from "@/lib/courses";
 
@@ -37,7 +38,18 @@ export function CoursePlayer({
   chapters: CourseChapter[];
   initialStartTimeSec: number;
 }) {
-  const [startTimeSec, setStartTimeSec] = useState(initialStartTimeSec);
+  // The address wins over the server's number: Back restores an older render of
+  // this page, and the video began at the start under an address that named a
+  // chapter. `lastUrl` is explained in ReviewQuestionTables.tsx.
+  const asked = useSearchParams().get("t");
+  const seconds = asked ? Number(asked) : NaN;
+  const fromUrl = Number.isFinite(seconds) && seconds >= 0 ? seconds : initialStartTimeSec;
+  const [startTimeSec, setStartTimeSec] = useState(fromUrl);
+  const [lastUrl, setLastUrl] = useState(fromUrl);
+  if (fromUrl !== lastUrl) {
+    setLastUrl(fromUrl);
+    setStartTimeSec(fromUrl);
+  }
 
   function goTo(seconds: number) {
     setStartTimeSec(seconds);
