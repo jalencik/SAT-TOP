@@ -199,3 +199,15 @@ describe("a multiple-choice question only looked at is not answered in this set"
     assert.match(pick.slice(0, 4000), /pickedHereRef\.current\.add\(questionId\);/);
   });
 });
+
+// P7: on a slow connection the last answer of a set could be missing from the
+// permanent Performance record, written before the save queue had drained.
+describe("Finish writes the Performance record only after the last saves have landed", () => {
+  const src = read("src/components/practice/QuestionScreen.tsx").replace(/\r\n/g, "\n");
+  test("the save queue is awaited before the checkpoint is written", () => {
+    const advance = src.slice(src.indexOf("async function handleAdvance("));
+    const waitAt = advance.indexOf("await submitQueueRef.current;");
+    assert.ok(waitAt !== -1, "Finish does not wait for queued saves");
+    assert.ok(waitAt < advance.indexOf("recordCheckpoint("), "the checkpoint can overtake a queued save");
+  });
+});

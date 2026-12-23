@@ -2049,6 +2049,13 @@ export function QuestionScreen({
       // state that has not re-rendered yet.
       const flushed = await flushPendingAnswer();
       const finalResults = flushed ? mergeResult(results, flushed) : results;
+      // AND EVERY SAVE STILL QUEUED HERE HAS LANDED. A pick waiting behind a
+      // slow one sits in this page's own queue, not in Next's, so the
+      // checkpoint below used to overtake it: the Performance row, built from
+      // the server's rows, was written one answer short and never corrected.
+      // The queue never rejects (see submitSequenced), and "Saving" is
+      // already on the button.
+      await submitQueueRef.current;
       // Endless used to skip the summary screen entirely and roll straight
       // into the next batch - see isEndless's own comment on
       // PracticeSessionMeta for why that is reversed now. The owner then
