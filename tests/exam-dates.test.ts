@@ -6,6 +6,9 @@ import {
   deadlineHasPassed,
   examHasPassed,
 } from "@/lib/exam-countdown";
+import { startingChoice } from "@/lib/exam-date";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 // The public exam-dates page (/sat-imtihon-sanalari) used to compare against
 // 00:00 Tashkent, so on exam day it said "o'tib ketdi" from midnight - eight
@@ -83,5 +86,31 @@ describe("registration deadlines", () => {
   });
   test("never negative once the deadline has ended", () => {
     assert.equal(daysUntilDeadline(DEADLINE, at("2026-09-25T15:00:00+05:00")), 0);
+  });
+});
+
+// THE DATE PICKER STARTS ON A DATE IT CAN ACTUALLY SAVE (2026-12-23).
+// The picker lists only dates still ahead, but it started from the student's
+// stored date even once that had passed. The select then showed the first
+// future date while the state still held the old one, so "Set date" saved the
+// passed date again and the card went on saying "Passed".
+describe("the exam date picker starts on a date it lists", () => {
+  const options = [{ examDate: "2027-03-06" }, { examDate: "2027-05-01" }];
+  test("a passed date starts the picker on the next date shown", () => {
+    assert.equal(startingChoice("2026-12-05", options), "2027-03-06");
+  });
+  test("a stored date that is still listed stays the starting choice", () => {
+    assert.equal(startingChoice("2027-05-01", options), "2027-05-01");
+  });
+  test("no stored date starts on the first listed one", () => {
+    assert.equal(startingChoice(null, options), "2027-03-06");
+  });
+  test("no listed dates leaves nothing to save", () => {
+    assert.equal(startingChoice("2026-12-05", []), "");
+  });
+  test("the card starts from this rule, and Change sets it again", () => {
+    const src = readFileSync(path.resolve(__dirname, "../src/components/app/ExamCountdown.tsx"), "utf8");
+    assert.match(src, /useState\(\(\) => startingChoice\(examDate, options\)\)/);
+    assert.match(src, /setChoice\(startingChoice\(examDate, options\)\);\s*setEditing\(true\)/);
   });
 });
