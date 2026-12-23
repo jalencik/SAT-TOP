@@ -3,6 +3,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { isAnswerCorrect } from "@/lib/answer-check";
+import { SHOWN_AFTER_MS } from "@/lib/past-paper-save";
 
 // Mirrors src/lib/practice-session.ts's submitAnswer for the digital bank,
 // against past_paper_attempts instead of question_attempts (CLAUDE.md "Data
@@ -71,4 +72,23 @@ export async function submitPastPaperAnswer(
   if (error) throw error;
 
   return { isCorrect };
+}
+
+// "Show the answer". Nothing is answered here, so only the time of the asking
+// is written (wasShown in past-paper-save.ts). False means there is no saved
+// answer to write it on: the miss before it never arrived.
+export async function markPastPaperAnswerShown(questionId: string): Promise<{ saved: boolean }> {
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("past_paper_attempts")
+    .update({
+      checked_at: new Date(Date.now() + SHOWN_AFTER_MS).toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("user_id", userId)
+    .eq("question_id", questionId)
+    .select("question_id");
+  if (error) throw error;
+  return { saved: (data ?? []).length > 0 };
 }

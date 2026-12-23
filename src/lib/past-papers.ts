@@ -3,7 +3,7 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { breakAtLineNumbers, renderableHtml } from "@/lib/mathml";
 import { PAST_PAPER_SUBJECT_LABEL, type PastPaperSubject } from "@/lib/past-paper-subject";
-import { wasChecked } from "@/lib/past-paper-save";
+import { wasChecked, wasShown } from "@/lib/past-paper-save";
 import type { SatTopExplanation, SatTopProvenance } from "@/lib/paper-explanations";
 
 // Phase 7 schema (supabase/migrations/20260805210000_create_past_paper_tables.sql),
@@ -115,6 +115,8 @@ export type PastPaperAttempt = {
   // revealed the answer to anyone who marked a whole passage before checking
   // any of it, which is how the printed paper is meant to be worked.
   revealed: boolean;
+  // Did they ask to see the answer after it?
+  shown: boolean;
 };
 
 // One row of the Past Papers list. Everything the card shows is computed
@@ -971,6 +973,7 @@ export async function getSectionAttempts(
       // answer to anyone who marked a passage before checking it. See
       // migration 20260907120000.
       revealed: wasChecked(row.answered_at, row.checked_at),
+      shown: wasShown(row.answered_at, row.checked_at),
     });
   }
   return map;

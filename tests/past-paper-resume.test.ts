@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { failedPaperSave, wasChecked } from "../src/lib/past-paper-save";
+import { SHOWN_AFTER_MS, failedPaperSave, wasChecked, wasShown } from "../src/lib/past-paper-save";
 
 // COMING BACK TO A PAST PAPER MUST NOT MARK IT FOR YOU.
 //
@@ -39,21 +39,21 @@ function runnerSource(): string {
 }
 
 // The block that turns one saved attempt into one question's on-screen state:
-// from `const solvedBefore` down to the end of the `map[q.id] = { ... }` it
+// from `const shownBefore` down to the end of the `map[q.id] = { ... }` it
 // builds. Sliced rather than copied, because a copy would keep passing after
 // somebody changed the real thing.
 function resumeBlock(): string {
   const src = runnerSource();
-  const start = src.indexOf("const solvedBefore");
+  const start = src.indexOf("const shownBefore");
   assert.ok(start > -1, "the resume block has moved or been renamed");
-  const objectEnd = src.indexOf("gaveUp: false,", start);
+  const objectEnd = src.indexOf("gaveUp:", start);
   assert.ok(objectEnd > start, "the per-question state object no longer ends with gaveUp");
   const close = src.indexOf("};", objectEnd);
   assert.ok(close > objectEnd, "could not find the end of the per-question state object");
   return src.slice(start, close + 2);
 }
 
-type Attempt = { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean };
+type Attempt = { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean; shown?: boolean };
 type Resumed = {
   selectedChoice: string | null;
   isCorrect: boolean | null;
@@ -262,5 +262,65 @@ describe("a new pick after a missed check comes back unchecked", () => {
   test("leaving the box after a check does not save the same number again as an unchecked one", () => {
     const save = runnerSource().slice(runnerSource().indexOf("function saveAnswer("));
     assert.match(save.slice(0, save.indexOf("\n  }\n")), /existing\.value === `\$\{value\}::true`/);
+  });
+});
+
+// P8: "Show the answer" was kept on the screen only. After a reload the
+// question was open again, its explanation shut, and the result card gone.
+describe("an answer the student asked to see is still shown after a reload", () => {
+  const ANSWERED = "2026-12-20T10:00:00.120+00:00";
+  const later = (ms: number) => new Date(Date.parse(ANSWERED) + ms).toISOString();
+
+  test("asking well after the answer, without a new one, is Show the answer", () => {
+    assert.equal(wasShown(ANSWERED, later(SHOWN_AFTER_MS)), true);
+    assert.equal(wasShown(ANSWERED, later(3_600_000)), true);
+    // Check saves both as one moment; older rows are a millisecond or so apart.
+    assert.equal(wasShown(ANSWERED, ANSWERED), false);
+    assert.equal(wasShown(ANSWERED, later(5)), false);
+    assert.equal(wasShown(ANSWERED, null), false);
+    assert.equal(wasShown(later(60_000), later(SHOWN_AFTER_MS)), false, "a newer pick is a new start");
+  });
+
+  test("it comes back shown: the miss struck, the explanation open, nothing left to press", () => {
+    const state = resume({ selectedChoice: "D", isCorrect: false, revealed: true, shown: true });
+    assert.equal(state.gaveUp, true);
+    assert.equal(state.checked, true, "the result card waits for this question for ever");
+    assert.equal(state.isCorrect, false);
+    assert.deepEqual(state.wrongChoices, ["D"]);
+  });
+
+  test("and never as an answer the student worked out", () => {
+    // Picked the right one, did not check it, and asked to see it.
+    const state = resume({ selectedChoice: "B", isCorrect: true, revealed: true, shown: true });
+    assert.equal(state.gaveUp, true);
+    assert.notEqual(state.isCorrect, true, "it says Correct over an answer that was shown");
+    assert.equal(state.selectedChoice, "B");
+    assert.equal(state.serverCorrect, true);
+  });
+
+  test("a miss that was only checked stays open", () => {
+    const state = resume({ selectedChoice: "D", isCorrect: false, revealed: true, shown: false });
+    assert.equal(state.gaveUp, false);
+    assert.equal(state.checked, false);
+  });
+
+  const writer = readFileSync(path.join(ROOT, "src/lib/past-papers-answer.ts"), "utf8");
+  const mark = writer.slice(writer.indexOf("export async function markPastPaperAnswerShown("));
+
+  test("showing it saves the asking and leaves the answer alone", () => {
+    assert.match(mark, /const userId = await getCurrentUserId\(\);/);
+    assert.match(mark, /\.eq\("user_id", userId\)/);
+    assert.match(mark, /Date\.now\(\) \+ SHOWN_AFTER_MS/);
+    assert.doesNotMatch(mark, /selected_choice|is_correct|answered_at/);
+  });
+
+  test("it is sent when the button is pressed, and a failure can be sent again", () => {
+    const src = runnerSource();
+    const show = src.slice(src.indexOf("function showAnswer("));
+    assert.match(show.slice(0, show.indexOf("\n  }\n")), /void sendShown\(id\)/);
+    const send = src.slice(src.indexOf("async function sendShown("));
+    assert.match(send.slice(0, send.indexOf("\n  }\n")), /saveFailed: !saved, unsent \}/);
+    const again = src.slice(src.indexOf("function sendAgain("));
+    assert.match(again.slice(0, again.indexOf("\n  }\n")), /gaveUp\) void sendShown\(id\)/);
   });
 });

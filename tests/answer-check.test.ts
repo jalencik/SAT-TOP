@@ -460,7 +460,7 @@ describe("resuming a past paper never gives the answer away", () => {
   test("resume only reveals when the student actually asked", () => {
     assert.match(
       runner,
-      /const solvedBefore = a\?\.isCorrect === true && a\.revealed === true;/,
+      /const solvedBefore = a\?\.isCorrect === true && a\.revealed === true && !shownBefore;/,
       "resume still reveals on the stored verdict alone, which a mere pick writes",
     );
   });

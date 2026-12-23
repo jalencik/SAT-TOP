@@ -45,3 +45,18 @@ export function wasChecked(answeredAt: string | null, checkedAt: string | null):
   if (answeredAt === null) return true;
   return Date.parse(checkedAt) >= Date.parse(answeredAt);
 }
+
+// "SHOW THE ANSWER" IS ASKING TO BE TOLD, LATER THAN THE LAST ANSWER.
+//
+// Check saves an answer and the asking as one moment. Showing the answer gives
+// no new answer, so only checked_at moves: a row asked about well after it was
+// answered is one the student gave up on. That says it without a column of its
+// own. A second is far more than Check's two times were ever apart (they were
+// read one after the other until December 2026), and the save adds it, so even
+// a quick press is told apart.
+export const SHOWN_AFTER_MS = 1000;
+
+export function wasShown(answeredAt: string | null, checkedAt: string | null): boolean {
+  if (answeredAt === null || checkedAt === null) return false;
+  return Date.parse(checkedAt) - Date.parse(answeredAt) >= SHOWN_AFTER_MS;
+}

@@ -23,7 +23,7 @@ import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
 import { keepMarksDrawnMeanwhile } from "@/lib/annotation-replace";
 import { failedPaperSave } from "@/lib/past-paper-save";
-import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
+import { markPastPaperAnswerShown, submitPastPaperAnswer } from "@/lib/past-papers-answer";
 import type {
   PaperNeighbour,
   PastPaperQuestion,
@@ -363,9 +363,10 @@ type PerQuestionState = {
   // Per question, not per screen: an entire group is on display at once here,
   // so a failure has to point at the question it belongs to.
   saveFailed: boolean;
-  // A checked multiple-choice answer whose save did not arrive, kept so that
-  // one tap can send it again. See sendCheck.
-  unsent: { choice: string; sending: boolean } | null;
+  // What did not arrive after Check (the choice) or "Show the answer" (null,
+  // there is no new answer), kept so that one tap can send it again. See
+  // sendCheck and sendShown.
+  unsent: { choice: string | null; sending: boolean } | null;
   // Check has been pressed on a grid-in and the server has not answered yet.
   // Nothing else on this screen waits on the network to respond to a tap -
   // multiple choice is judged locally - so this is the only control that had
@@ -424,7 +425,7 @@ export function PastPaperRunner({
   satTopExplanations?: Record<string, SatTopExplanation>;
   initialAttempts: Record<
     string,
-    { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean }
+    { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean; shown: boolean }
   >;
   initialIndex: number;
   backHref: string;
@@ -559,7 +560,12 @@ export function PastPaperRunner({
       // silent, so the screen was effectively pointing at the answers to go
       // back and change. An unchecked miss now falls through to pendingPick
       // and resumes exactly as an unchecked correct pick does.
-      const solvedBefore = a?.isCorrect === true && a.revealed === true;
+      //
+      // AND A STUDENT WHO ASKED TO SEE THE ANSWER HAS SEEN IT. That question
+      // comes back shown, never solved, even if the pick they left standing
+      // was the right one.
+      const shownBefore = a?.shown === true;
+      const solvedBefore = a?.isCorrect === true && a.revealed === true && !shownBefore;
       const missedBefore =
         a?.selectedChoice != null && a.isCorrect === false && a.revealed === true;
       // Answered but never checked: bring the answer back so they do not lose
@@ -579,12 +585,12 @@ export function PastPaperRunner({
         // what the score counts, so nothing is lost by leaving this null.
         isCorrect: solvedBefore ? true : missedBefore ? false : null,
         serverCorrect: a?.isCorrect ?? null,
-        checked: solvedBefore,
+        checked: solvedBefore || shownBefore,
         saveFailed: false,
         unsent: null,
         checking: false,
         wrongChoices: missedBefore ? [a!.selectedChoice as string] : [],
-        gaveUp: false,
+        gaveUp: shownBefore,
       };
     }
     return map;
@@ -1203,19 +1209,20 @@ export function PastPaperRunner({
   // request's write happened to land last, not the choice actually picked
   // last.
   const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
-  function submitSequenced(
-    questionId: string,
-    choice: string,
-    revealed = false
-  ): Promise<{ isCorrect: boolean }> {
-    const run = submitQueueRef.current.then(() =>
-      submitPastPaperAnswer(questionId, choice, revealed)
-    );
+  function inOrder<T>(send: () => Promise<T>): Promise<T> {
+    const run = submitQueueRef.current.then(send);
     submitQueueRef.current = run.then(
       () => undefined,
       () => undefined
     );
     return run;
+  }
+  function submitSequenced(
+    questionId: string,
+    choice: string,
+    revealed = false
+  ): Promise<{ isCorrect: boolean }> {
+    return inOrder(() => submitPastPaperAnswer(questionId, choice, revealed));
   }
 
   // Every tap on a question gets a number, so that a save which fails can tell
@@ -1306,7 +1313,23 @@ export function PastPaperRunner({
     const unsent = states[id]?.unsent;
     if (!unsent || unsent.sending) return;
     updateState(id, { unsent: { ...unsent, sending: true } });
-    void sendCheck(id, unsent.choice);
+    if (unsent.choice !== null) void sendCheck(id, unsent.choice);
+    if (states[id]?.gaveUp) void sendShown(id);
+  }
+
+  // Remembered on the server, so that the answer is still shown on the next
+  // visit. It has to find a saved answer to write on, so whatever is waiting
+  // goes out in front of it.
+  async function sendShown(id: string) {
+    const saved = await inOrder(() => markPastPaperAnswerShown(id)).then(
+      (reply) => reply.saved,
+      () => false
+    );
+    setStates((prev) => {
+      const waiting = prev[id].unsent?.choice ?? null;
+      const unsent = saved ? null : { choice: waiting, sending: false };
+      return { ...prev, [id]: { ...prev[id], saveFailed: !saved, unsent } };
+    });
   }
 
   // The deliberate way out, for a student who has genuinely run out of ideas.
@@ -1316,8 +1339,9 @@ export function PastPaperRunner({
     // Asking to be shown is a reveal, and resume must honour it - otherwise a
     // student who gave up comes back to a question that pretends they never
     // did, with the explanation shut again.
-    const shown = states[id]?.selectedChoice;
+    const shown = states[id]?.selectedChoice ?? states[id]?.unsent?.choice;
     if (shown) void sendCheck(id, shown);
+    void sendShown(id);
     // A note that says "choose again" has nothing left to choose from now on.
     updateState(id, { gaveUp: true, checked: true, saveFailed: Boolean(states[id]?.unsent) });
   }

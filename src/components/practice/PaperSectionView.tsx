@@ -299,8 +299,9 @@ export type PaperQuestionSlot = {
   // Set when an answer did not reach the server. Per question, because a
   // whole passage group is on screen here at once.
   saveFailed: boolean;
-  // A checked choice whose save did not arrive: it can be sent again.
-  unsent: { choice: string; sending: boolean } | null;
+  // A checked choice, or a "Show the answer" (null), whose save did not arrive:
+  // it can be sent again.
+  unsent: { choice: string | null; sending: boolean } | null;
   // SAT TOP'S OWN EXPLANATION, WHEN THERE IS ONE - AND IT IS NEVER THE
   // SOURCE PAPER'S.
   //
@@ -1343,7 +1344,9 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
           {q.unsent ? (
             <>
               <p className="min-w-0 grow basis-48">
-                That answer did not save. Check your connection and send it again.
+                {q.unsent.choice === null
+                  ? "We could not save that you opened this answer. Check your connection and send it again."
+                  : "That answer did not save. Check your connection and send it again."}
               </p>
               <button
                 type="button"
