@@ -29,3 +29,19 @@ export function failedPaperSave(save: {
   if (save.kind === "check") return "send-again";
   return save.checkedTap === save.tap ? "ignore" : "choose-again";
 }
+
+// WAS THIS ANSWER CHECKED, OR AN EARLIER ONE?
+//
+// past_paper_attempts keeps one row per question: the answer that stands, when
+// it was given (answered_at), and when the student last asked to be told
+// (checked_at). Another pick replaces the answer and moves answered_at, and
+// leaves checked_at where the last Check put it. So the asking belongs to the
+// answer only when it did not come before it. Without this, a student who
+// missed, picked another option and left came back to that pick already judged.
+//
+// checked_at itself is not cleared by a pick: the streak reads it too.
+export function wasChecked(answeredAt: string | null, checkedAt: string | null): boolean {
+  if (checkedAt === null) return false;
+  if (answeredAt === null) return true;
+  return Date.parse(checkedAt) >= Date.parse(answeredAt);
+}

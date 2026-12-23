@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { failedPaperSave } from "../src/lib/past-paper-save";
+import { failedPaperSave, wasChecked } from "../src/lib/past-paper-save";
 
 // COMING BACK TO A PAST PAPER MUST NOT MARK IT FOR YOU.
 //
@@ -229,5 +229,38 @@ describe("a checked answer that did not arrive can be sent again, and is not ope
     assert.match(view, /onClick=\{\(\) => onSendAgain\(q\.id\)\}/);
     assert.match(view, /That answer did not save\. Check your connection and choose again\./);
     assert.match(view, /That answer did not save\. Check your connection and press Check again\./);
+  });
+});
+
+// D10: a question checked and missed kept its mark when another option was
+// picked, so that new pick came back judged on the next visit, unasked.
+describe("a new pick after a missed check comes back unchecked", () => {
+  const CHECKED = "2026-12-20T10:00:00.120+00:00";
+
+  test("an answer is checked only if the student asked after giving it", () => {
+    assert.equal(wasChecked(CHECKED, CHECKED), true, "Check saves both times as one moment");
+    // Rows from before that: the two times were read one after the other.
+    assert.equal(wasChecked(CHECKED, "2026-12-20T10:00:00.121+00:00"), true);
+    assert.equal(wasChecked("2026-12-20T10:00:09.000+00:00", CHECKED), false, "the new pick was never checked");
+    assert.equal(wasChecked(CHECKED, null), false);
+    assert.equal(wasChecked("2026-12-20T15:00:00.120+05:00", CHECKED), true, "compared as text, not as moments");
+  });
+
+  const writer = readFileSync(path.join(ROOT, "src/lib/past-papers-answer.ts"), "utf8");
+  const reader = readFileSync(path.join(ROOT, "src/lib/past-papers.ts"), "utf8");
+
+  test("Check saves the answer and the asking as one moment", () => {
+    assert.match(writer, /const now = new Date\(\)\.toISOString\(\);/);
+    assert.match(writer, /answered_at: now,/);
+    assert.match(writer, /\.\.\.\(revealed \? \{ checked_at: now \} : \{\}\)/);
+  });
+
+  test("the next visit asks the rule", () => {
+    assert.match(reader, /revealed: wasChecked\(row\.answered_at, row\.checked_at\)/);
+  });
+
+  test("leaving the box after a check does not save the same number again as an unchecked one", () => {
+    const save = runnerSource().slice(runnerSource().indexOf("function saveAnswer("));
+    assert.match(save.slice(0, save.indexOf("\n  }\n")), /existing\.value === `\$\{value\}::true`/);
   });
 });

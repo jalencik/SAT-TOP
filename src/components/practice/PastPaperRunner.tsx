@@ -1506,6 +1506,9 @@ export function PastPaperRunner({
     // student asked to be told - and the question would resume unrevealed.
     const key = `${value}::${revealed}`;
     if (existing && existing.value === key) return existing.run;
+    // Check has already saved this very value. Saving it again on the way out
+    // of the box would make it a new, unchecked answer (wasChecked).
+    if (existing && existing.value === `${value}::true`) return existing.run;
     const run = submitSequenced(questionId, value, revealed);
     pendingSaveRef.current[questionId] = { value: key, run };
     // A failed write must not be remembered as done, or a retry with the same

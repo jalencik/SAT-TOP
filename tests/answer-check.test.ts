@@ -501,11 +501,10 @@ describe("resuming a past paper never gives the answer away", () => {
   });
 
   test("the column is read back and carried to the client", () => {
-    assert.match(lib, /select\("question_id, selected_choice, is_correct, checked_at"\)/);
-    assert.match(lib, /revealed: row\.checked_at !== null/);
-    assert.match(writer, /checked_at: new Date\(\)\.toISOString\(\)/);
-    // Only ever set, never cleared - a question revealed yesterday stays
-    // revealed when the answer changes today.
+    assert.match(lib, /select\("question_id, selected_choice, is_correct, answered_at, checked_at"\)/);
+    // Whether it belongs to the answer that stands: tests/past-paper-resume.
+    assert.match(lib, /revealed: wasChecked\(row\.answered_at, row\.checked_at\)/);
+    // Only ever set, never cleared - the streak counts that day too.
     assert.match(writer, /\.\.\.\(revealed \? \{ checked_at/);
   });
 });

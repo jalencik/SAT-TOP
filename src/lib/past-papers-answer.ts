@@ -30,8 +30,9 @@ import { isAnswerCorrect } from "@/lib/answer-check";
 //
 // `revealed` is false on the pick path and on the grid-in blur flush (which
 // records an answer without opening the explanation), and true only from
-// Check. It never moves back to false: a question that was revealed stays
-// revealed across the next pick, because the student has already seen it.
+// Check. A pick leaves the time of the last Check alone, and that time then
+// belongs to the answer before it: a missed Check does not show the answer, so
+// the new pick is one nobody has judged yet (wasChecked in past-paper-save.ts).
 export async function submitPastPaperAnswer(
   questionId: string,
   choice: string,
@@ -52,18 +53,18 @@ export async function submitPastPaperAnswer(
   const questionType = key.choices ? "mcq" : "spr";
   const isCorrect = isAnswerCorrect(questionType, choice, key.correct_answer);
 
+  // One moment for all of them: wasChecked compares the two times.
+  const now = new Date().toISOString();
   const { error } = await supabase.from("past_paper_attempts").upsert(
     {
       user_id: userId,
       question_id: questionId,
       selected_choice: choice,
       is_correct: isCorrect,
-      answered_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      // Only ever set, never cleared. Omitting the column on a pick leaves
-      // whatever is already stored alone, so a question the student checked
-      // yesterday stays revealed when they change their answer today.
-      ...(revealed ? { checked_at: new Date().toISOString() } : {}),
+      answered_at: now,
+      updated_at: now,
+      // Only ever set, never cleared: the streak counts this day too.
+      ...(revealed ? { checked_at: now } : {}),
     },
     { onConflict: "user_id,question_id" }
   );
