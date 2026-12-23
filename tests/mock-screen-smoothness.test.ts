@@ -757,3 +757,30 @@ describe("ExamScreen: the top bar's tools never slide over the countdown", () =>
     for (const line of lines) assert.match(line, /\btruncate\b/, `${line} can still spill under the clock`);
   });
 });
+
+// ---------------------------------------------------------------------------
+// E4. BACK NEVER DRAWS AN OLD EXAM
+//
+// Next restores the exam page's first state on Back without asking the
+// server. After a finished exam that drew "Module 1 of 4, Start module"; in a
+// running module, a clock with time already spent.
+
+describe("ExamScreen: a first state brought back by Back is replaced before it is drawn", () => {
+  test("a used first state is remembered by identity, as practice does", () => {
+    assert.match(screen, /const usedInitialStates = new WeakSet<ExamState>\(\);/);
+    assert.match(screen, /useState\(\(\) => usedInitialStates\.has\(initialState\)\)/);
+  });
+
+  test("the screen asks the server and shows nothing old meanwhile", () => {
+    const effect = screen.slice(screen.indexOf("if (!usedInitialStates.has(initialState)) {"));
+    assert.match(effect.slice(0, 900), /usedInitialStates\.add\(initialState\);\s*return;/);
+    assert.match(effect.slice(0, 900), /getExamState\(initialState\.sessionId\)/);
+    const refreshingAt = screen.indexOf("if (refreshing) {");
+    assert.ok(refreshingAt !== -1, "nothing holds the old state back while the new one is read");
+    assert.ok(refreshingAt < screen.indexOf('if (state.phase === "awaiting_start" && activeModule) {'));
+  });
+
+  test("a running clock seen on a start card counts as the exam having moved", () => {
+    assert.match(screen, /state\.phase === "awaiting_start" && clock\.expiresAtMs !== null/);
+  });
+});

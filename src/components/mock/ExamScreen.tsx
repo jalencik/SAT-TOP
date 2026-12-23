@@ -336,6 +336,20 @@ const LEAVE_FLUSH_CAP_MS = 4000;
 const SUBMIT_SEND_WAIT_MS = 6000;
 const SEND_RETRY_PAUSE_MS = 1500;
 
+// First states this tab has already drawn an exam from.
+//
+// The exam page reads the attempt on the server and hands it in as
+// initialState. Next keeps that payload for the browser's Back and Forward
+// buttons and restores it without asking the server again, so Back after a
+// finished exam drew "Module 1 of 4, Start module", and Back into a running
+// module drew a clock with time that had already passed. QuestionScreen meets
+// the same thing with usedOpeningBundles, and this is the same answer: a
+// restore hands back the very same object, while every real load delivers a
+// new one. A state already used is not drawn again; the screen asks the
+// server for the present one first. A WeakSet, so nothing is held for ever;
+// written only in an effect, so the server never touches it.
+const usedInitialStates = new WeakSet<ExamState>();
+
 // Which server read each countdown measures from, for the life of the page:
 // see createAnchorMemory. Outside React on purpose, because it has to outlive
 // the countdown, which the Submitting screen unmounts.
@@ -347,6 +361,9 @@ function leaveDestination(kind: "later" | "close"): string {
 
 export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [state, setState] = useState<ExamState>(initialState);
+  // True while a state restored by Back is being replaced by the present one.
+  // Nothing from the old state - a start card, a clock - is drawn meanwhile.
+  const [refreshing, setRefreshing] = useState(() => usedInitialStates.has(initialState));
   const [answers, setAnswers] = useState<Map<string, AnswerState>>(() => toAnswerMap(initialState.answers));
   // Resuming a module used to land on question 1 even though every answer was
   // still there, so a student who closed the tab had to tap Next past all the
@@ -576,6 +593,36 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     onRestore
   );
 
+  // A first state that was already used is old: see usedInitialStates.
+  useEffect(() => {
+    if (!usedInitialStates.has(initialState)) {
+      usedInitialStates.add(initialState);
+      return;
+    }
+    let cancelled = false;
+    getExamState(initialState.sessionId)
+      .then((fresh) => {
+        if (cancelled) return;
+        setState(fresh);
+        // Seeded here, not left to the module effect below: Back into the same
+        // running module keeps the same module and phase, and the answers
+        // given since the old state was read would otherwise stay blank.
+        const shown = overlayQueuedAnswers(toAnswerMap(fresh.answers), queuedWrites());
+        setAnswers(shown);
+        setIndex(firstUnansweredIndex((fresh.module?.questions ?? []).map((q) => q.id), shown));
+      })
+      .catch(() => {
+        // Offline. The old state is drawn after all, and the first resync that
+        // gets through corrects it, as for any page opened without a signal.
+      })
+      .finally(() => {
+        if (!cancelled) setRefreshing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialState, queuedWrites]);
+
   const activeModule = state.module;
   const questions = useMemo(() => activeModule?.questions ?? [], [activeModule]);
   const current = questions[index];
@@ -643,9 +690,13 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const resync = useCallback(() => {
     getExamClock(state.sessionId)
       .then(async (clock) => {
+        // A clock running on a module this screen still shows as a start card
+        // has moved too: the module was started elsewhere, or this is an old
+        // start card brought back by Back.
         const moved =
           clock.status !== state.status ||
-          clock.currentModuleSeq !== (state.module?.seq ?? null);
+          clock.currentModuleSeq !== (state.module?.seq ?? null) ||
+          (state.phase === "awaiting_start" && clock.expiresAtMs !== null);
         // Cheap path: the exam is where we left it, so only the numbers move.
         if (!moved) {
           setState((prev) => ({
@@ -683,7 +734,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         // Offline. The countdown keeps running from the last known anchor and
         // the next successful resync corrects any drift.
       });
-  }, [state.sessionId, state.status, state.module?.seq]);
+  }, [state.sessionId, state.status, state.module?.seq, state.phase]);
 
   // Correct drift, and notice a module the server closed while we were away.
   // Stops once terminated: a strike-ended module has nothing left worth
@@ -1966,6 +2017,16 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   // Deliberately not driven by `busy`: that is also true while a module is
   // STARTING, and covering the instructions card would hide the very text a
   // student is meant to read before the clock begins.
+  if (refreshing) {
+    return (
+      <Shell>
+        <div className="flex flex-1 items-center justify-center text-text-2" role="status">
+          Loading…
+        </div>
+      </Shell>
+    );
+  }
+
   if (submitting) {
     return (
       <Shell>
