@@ -511,8 +511,9 @@ export type PastPaperImprovement = {
   // them. For a question answered once these are the same answer.
   firstCorrect: number;
   latestCorrect: number;
-  // The population any claim about improving rests on: questions whose answer
-  // actually changed at some point. Zero means there is no trend to show, and
+  // The population any claim about improving rests on: questions answered again
+  // on a later day in Tashkent (migration 20261223160000). A change of mind in
+  // one sitting is not coming back. Zero means there is no trend to show, and
   // the screen shows none.
   reworkedQuestions: number;
   reworkedFirstCorrect: number;
