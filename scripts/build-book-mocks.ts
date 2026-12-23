@@ -11,9 +11,9 @@
 // again: a title that is there already is left alone, and its number is skipped.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { unreadableAnswerForms } from "@/lib/answer-check";
 import { plain, planBookMocks, problemsInPlan, type PoolQuestion } from "./book-mock-plan";
 import { loadEnv } from "./load-env";
+import { canBeTyped } from "./mock-file";
 
 // Seven is what the questions no mock has used yet are enough for: a mock takes
 // 24 of Craft and Structure and 21 of Standard English, and those run out first.
@@ -87,9 +87,7 @@ async function main(): Promise<void> {
   const known = [
     ...bank.map((q) => describe(q, `${q.stimulus_html ?? ""} ${q.stem_html} ${(q.choices ?? []).map((c) => c.html).join(" ")}`)),
     ...own
-      // The exam's answer box takes a number. "100(b-1)" is a good question for
-      // a book and not one a mock can ask.
-      .filter((q) => books.has(q.id) && (q.question_type === "mcq" || unreadableAnswerForms(q.answer).length === 0))
+      .filter((q) => books.has(q.id) && canBeTyped(q))
       .map((q) => describe(q, `${q.question} ${(q.choices ?? []).map((c) => c.text).join(" ")}`)),
   ];
   // A question is on one mock and no more, and that goes for its copy as well:

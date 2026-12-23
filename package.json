@@ -14,6 +14,7 @@
     "verify-past-papers": "tsx scripts/verify-past-papers.ts",
     "generate-mock": "tsx scripts/generate-mock.ts",
     "build-book-mocks": "tsx scripts/build-book-mocks.ts",
+    "load-mocks": "tsx scripts/load-mocks.ts",
     "verify-mocks": "tsx scripts/verify-mocks.ts",
     "verify-mock-review": "tsx scripts/verify-mock-review.ts",
     "verify-score-model": "tsx scripts/verify-score-model.ts",

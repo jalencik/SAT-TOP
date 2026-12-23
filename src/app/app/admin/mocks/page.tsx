@@ -29,8 +29,8 @@ export default async function AdminMocksPage() {
               mocks.filter((m) => m.status === "published").length
             } published on the Mocks page.`}
       </p>
-      {/* Said before anything is pressed. A mock spends 147 questions that can
-          never be used in another mock, so how many are left is a real limit -
+      {/* Said before anything is pressed. A mock built here spends 147 questions
+          that no mock has used yet, so how many are left is a real limit -
           and finding it out from a refusal, after naming a mock, is a worse way
           to learn it. */}
       <p className="mt-1 text-sm text-text-2">

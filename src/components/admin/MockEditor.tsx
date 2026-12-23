@@ -64,8 +64,8 @@ const WHAT_ADDING_DOES =
 
 const WHAT_BUILDING_DOES =
   "SAT TOP will pick 147 questions from the bank and fill all six parts - the right number from " +
-  "each topic, at the right difficulty, in the right order. It takes a few seconds. No question is " +
-  "ever used in two mocks, so these 147 leave the pool for good.";
+  "each topic, at the right difficulty, in the right order. It takes a few seconds. It only takes " +
+  "questions that no mock has used yet, so these 147 leave the pool for good.";
 
 function formatMinutes(sec: number): string {
   return `${Math.round(sec / 60)} min`;

@@ -5,7 +5,7 @@ import path from "node:path";
 import { MOCK_BLUEPRINT, blueprintDemand } from "../src/lib/mock-blueprint";
 import { planBookMocks, problemsInPlan, type PoolQuestion } from "../scripts/book-mock-plan";
 
-// THE FIFTEEN MOCKS MADE OUT OF THE BOOKS. Only the choosing is tried here, on
+// THE MOCKS MADE OUT OF THE BOOKS. Only the choosing is tried here, on
 // questions made up for it: what a real run would choose is printed by
 // `npm run build-book-mocks` before anything is written.
 
