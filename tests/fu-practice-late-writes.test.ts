@@ -645,3 +645,33 @@ describe("the note button on a popover opened while its mark was saving reaches 
     });
   }
 });
+
+// P6: a right choice checked while its save was on the way, and then lost,
+// turned "Correct" into "Not quite", and the summary still counted it.
+describe("a checked choice whose save failed is kept, uncounted, and can be sent again", () => {
+  const src = readFileSync(path.join(__dirname, "..", "src/components/practice/QuestionScreen.tsx"), "utf8").replace(
+    /\r\n/g,
+    "\n"
+  );
+  const pick = src.slice(src.indexOf("async function handlePick("));
+  const catchAt = pick.indexOf("} catch {");
+
+  test("the failed save knows whether Check was pressed on that very tap", () => {
+    const branch = pick.slice(catchAt, catchAt + 1500);
+    assert.match(branch, /checkedPickRef\.current\?\.questionId === questionId && checkedPickRef\.current\.seq === pickSeq/);
+  });
+
+  test("the row leaves the tally, and the pick and its verdict stay", () => {
+    const branch = pick.slice(catchAt, catchAt + 1500);
+    const keep = branch.slice(0, branch.indexOf("return;"));
+    assert.match(keep, /setResults\(\(prev\) => prev\.filter\(\(r\) => r\.questionId !== questionId\)\)/);
+    assert.doesNotMatch(keep, /setPendingChoice|setChecked\(false\)/, "unlocking lets the student guess");
+  });
+
+  test("one tap sends it again", () => {
+    assert.match(src, /onClick=\{\(\) => void resendCheckedPick\(\)\}/);
+    const resend = src.slice(src.indexOf("async function resendCheckedPick("));
+    assert.match(resend.slice(0, 1200), /submitSequenced\(unsent\.questionId, unsent\.choice\)/);
+    assert.match(resend.slice(0, 1200), /recordResult\(question, isCorrect\)/);
+  });
+});

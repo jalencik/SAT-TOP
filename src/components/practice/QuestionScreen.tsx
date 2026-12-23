@@ -1653,6 +1653,15 @@ export function QuestionScreen({
   // is not answering it here (see the multiple-choice branch of
   // flushPendingAnswer).
   const pickedHereRef = useRef<Set<string>>(new Set());
+  // Every tap gets a number, so a failed save can tell whether Check was
+  // pressed on that very tap (checkedPickRef) and not on an earlier one.
+  const pickSeqRef = useRef(0);
+  const latestPickRef = useRef<{ questionId: string; seq: number } | null>(null);
+  const checkedPickRef = useRef<{ questionId: string; seq: number } | null>(null);
+  // A checked choice whose save failed. It stays on screen, judged and locked
+  // (no guessing), the summary does not count it, and one tap sends it again.
+  const [unsentCheck, setUnsentCheck] = useState<{ questionId: string; choice: string } | null>(null);
+  const [resending, setResending] = useState(false);
 
   async function handlePick(choiceLabel: string) {
     // Mouse/touch already can't reach a struck-out option - the button is
@@ -1692,6 +1701,9 @@ export function QuestionScreen({
     }
     setPendingChoice(choiceLabel);
     pickedHereRef.current.add(questionId);
+    const pickSeq = ++pickSeqRef.current;
+    latestPickRef.current = { questionId, seq: pickSeq };
+    setUnsentCheck(null);
     clearSaveFailureFor(question.id);
     try {
       const { isCorrect } = await submitSequenced(questionId, choiceLabel);
@@ -1704,6 +1716,18 @@ export function QuestionScreen({
         setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
       }
     } catch {
+      // CHECKED ALREADY, ON THIS VERY TAP. On a slow connection Check can be
+      // pressed while the tap's save is still on its way. Clearing the pick
+      // then turned a green "Correct" into a red "Not quite" on a right
+      // answer, and the summary still counted the row. Now the pick and its
+      // verdict stay (unlocking would let the student guess), the row leaves
+      // the tally until the server has it, and one tap sends it again.
+      if (checkedPickRef.current?.questionId === questionId && checkedPickRef.current.seq === pickSeq) {
+        setResults((prev) => prev.filter((r) => r.questionId !== questionId));
+        if (shownIdRef.current === questionId) setUnsentCheck({ questionId, choice: choiceLabel });
+        setSaveFailure({ questionId, number: index + 1 });
+        return;
+      }
       // Roll the selection back so the screen cannot claim an answer the
       // server never accepted. The student can simply pick again. Only on the
       // question it was picked on - after a move this cleared the pick on the
@@ -1718,6 +1742,26 @@ export function QuestionScreen({
       // see saveFailure. Never guarded: a pick that failed after a move must
       // still say so.
       setSaveFailure({ questionId, number: index + 1 });
+    }
+  }
+
+  // One tap: the checked choice whose save failed goes to the server again.
+  async function resendCheckedPick() {
+    const unsent = unsentCheck;
+    if (!unsent || !question || question.id !== unsent.questionId || resending) return;
+    setResending(true);
+    try {
+      const { isCorrect } = await submitSequenced(unsent.questionId, unsent.choice);
+      if (shownIdRef.current === unsent.questionId) {
+        setAttempt((prev) => (prev ? { ...prev, selectedChoice: unsent.choice, isCorrect } : prev));
+        recordResult(question, isCorrect);
+      }
+      setUnsentCheck(null);
+      clearSaveFailureFor(unsent.questionId);
+    } catch {
+      setSaveFailure({ questionId: unsent.questionId, number: index + 1 });
+    } finally {
+      setResending(false);
     }
   }
 
@@ -1859,6 +1903,9 @@ export function QuestionScreen({
       // The same rule as answerWaiting below: an answer the student crossed out
       // after picking it is not their answer.
       if (!pendingChoice || eliminated.has(pendingChoice)) return;
+      // Which tap this Check judges - see unsentCheck.
+      checkedPickRef.current =
+        latestPickRef.current?.questionId === question.id ? latestPickRef.current : null;
       const mcqCorrect = isAnswerCorrect("mcq", pendingChoice, question.correctAnswer);
       recordResult(question, mcqCorrect);
       if (!mcqCorrect) {
@@ -2807,7 +2854,21 @@ export function QuestionScreen({
             before the save could fail. */}
         {saveFailure && (
           <div role="alert" className="order-first flex w-full items-center gap-3 text-base text-red">
-            {saveFailure.questionId === currentId ? (
+            {saveFailure.questionId === currentId &&
+            unsentCheck?.questionId === currentId &&
+            pendingChoice === unsentCheck.choice ? (
+              <>
+                <span className="min-w-0 flex-1">That answer did not save. Check your connection and send it again.</span>
+                <button
+                  type="button"
+                  onClick={() => void resendCheckedPick()}
+                  disabled={resending}
+                  className="min-h-11 shrink-0 rounded-control border border-red px-3 text-sm disabled:opacity-60"
+                >
+                  {resending ? "Sending…" : "Send again"}
+                </button>
+              </>
+            ) : saveFailure.questionId === currentId ? (
               <span>That answer did not save. Check your connection and choose again.</span>
             ) : (
               <>

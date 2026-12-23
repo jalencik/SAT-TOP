@@ -342,7 +342,9 @@ describe("a grid-in typed in the question bank is not lost on the way out", () =
     const viaSave = screen.match(/await saveAnswer\(/g) ?? [];
     const direct = screen.match(/await submitSequenced\(/g) ?? [];
     assert.equal(viaSave.length, 2, "both grid-in writers should share one de-duplicated save");
-    assert.equal(direct.length, 1, "only the multiple-choice pick may submit directly");
+    // The second is "Send again" for a checked choice whose save failed: the
+    // same multiple-choice pick, sent once more on a tap.
+    assert.equal(direct.length, 2, "only the multiple-choice pick, and its Send again, may submit directly");
   });
 });
 
