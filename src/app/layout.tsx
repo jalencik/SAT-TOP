@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
+import { TRANSLATOR_GUARD } from "@/lib/translator-guard";
 import "./globals.css";
 
 // The two fonts are files of the project, so a build needs nothing from the
@@ -268,6 +269,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${unbounded.variable} ${onest.variable} h-full overscroll-y-none antialiased dark`}
     >
       <head>
+        {/* FIRST, so it is there before React is. Without it a page that the
+            browser translates can lose its whole screen: the file says why.
+            Written into the page like the theme script below, and allowed by
+            the same word in the security policy in next.config.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: TRANSLATOR_GUARD }} />
         {/* THE SIGN-IN FORM IS FOUR NETWORK WAVES AWAY FROM EXISTING.
             Clerk mounts from its own Frontend API host, and nothing told the
             browser that host existed until the JS that needed it had already
