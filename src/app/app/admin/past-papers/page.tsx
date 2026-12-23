@@ -5,6 +5,8 @@ import { isStaffRole } from "@/lib/roles";
 import { PastPaperEditor } from "@/components/admin/PastPaperEditor";
 import { BackLink } from "@/components/app/BackLink";
 
+export const metadata = { title: "Admin: Past papers" };
+
 // listPastPapersAdmin() already throws for students (requireStaffAdmin in
 // past-papers-admin.ts), but an uncaught throw renders Next's generic error
 // screen - not the clean notFound() every other admin sub-page gives a

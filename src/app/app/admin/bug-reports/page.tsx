@@ -6,6 +6,8 @@ import { BugReportStatusSelect } from "@/components/admin/BugReportStatusSelect"
 import { BackLink } from "@/components/app/BackLink";
 import { formatTashkentDateTime } from "@/lib/tashkent-time";
 
+export const metadata = { title: "Admin: Bug reports" };
+
 const URGENCY_LABEL: Record<BugReportUrgency, string> = {
   urgent: "Urgent",
   important: "Important",

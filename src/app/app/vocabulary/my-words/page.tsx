@@ -4,6 +4,8 @@ import { WordCard } from "@/components/vocabulary/WordCard";
 import { AddWordButton } from "@/components/vocabulary/AddWordButton";
 import { LibrarySearchForm, OwnDefinitionForm } from "@/components/vocabulary/BankSearch";
 
+export const metadata = { title: "My library" };
+
 const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: string }[] = [
   { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-text" },
   { value: "medium", label: "Medium", className: "has-[:checked]:border-orange has-[:checked]:bg-orange/15 has-[:checked]:text-text" },

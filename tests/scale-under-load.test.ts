@@ -214,7 +214,9 @@ describe("B4 - an answer count cannot be lost to a race", () => {
   });
 
   test("the increment happens in SQL, computed from the stored value", () => {
-    assert.match(practiceSession, /\.rpc\(\s*"record_question_answer"/);
+    // Since 2026-12-23 the verdict goes through record_question_verdict, the
+    // same row and count plus the rule that a pick is not a verdict.
+    assert.match(practiceSession, /\.rpc\(\s*"record_question_verdict"/);
     const fn = migrationText.match(/create or replace function public\.record_question_answer[\s\S]*?\$\$;/i);
     assert.ok(fn, "expected the record_question_answer body");
     const body = fn[0];

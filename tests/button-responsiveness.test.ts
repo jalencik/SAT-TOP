@@ -134,7 +134,7 @@ describe("the grid-in Check answers the press in the same frame", () => {
     // quietly become "save later": the write is started inside handleCheck, in
     // the same tick as the press, and it is never parked on a timer.
     const spr = sprBranch();
-    assert.match(spr, /await saveAnswer\(questionId, typed\)/, "Check no longer writes the answer");
+    assert.match(spr, /await saveAnswer\(questionId, typed, countThisMiss\)/, "Check no longer writes the answer");
     assert.doesNotMatch(spr, /setTimeout/, "the write has been put on a timer");
     assert.doesNotMatch(spr, /requestIdleCallback/, "the write has been deferred to idle time");
     // Both grid-in writers still share the de-duplicating save, so blur-then-

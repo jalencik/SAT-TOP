@@ -6,6 +6,8 @@ import { isAdminLevel } from "@/lib/roles";
 import { SiteContentEditor } from "@/components/admin/SiteContentEditor";
 import { BackLink } from "@/components/app/BackLink";
 
+export const metadata = { title: "Admin: Landing page" };
+
 // Reads through the admin-gated action rather than calling getSiteContent()
 // directly, so this page and the save endpoints agree on who is allowed. The
 // /app/admin layout only screens out students now (mentors need Messages) -

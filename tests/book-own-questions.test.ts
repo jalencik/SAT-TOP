@@ -143,8 +143,9 @@ describe("an answer is marked here, and written down as this student's", () => {
     for (const [choice, right] of [["B", true], ["C", false]] as const) {
       const { lib, calls } = world({ rows: { book_questions: place() } });
       assert.deepEqual(await lib.answerOwnQuestion(ID, choice), { isCorrect: right });
-      assert.deepEqual(calls.find((c) => c.table === "record_book_answer")?.write, {
-        p_user_id: "me", p_question_id: ID, p_choice: choice, p_is_correct: right,
+      // The verdict since 2026-12-23 (a tap before Check is only a pick).
+      assert.deepEqual(calls.find((c) => c.table === "record_book_verdict")?.write, {
+        p_user_id: "me", p_question_id: ID, p_choice: choice, p_is_correct: right, p_count: true,
       });
     }
   });

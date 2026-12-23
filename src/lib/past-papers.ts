@@ -3,6 +3,7 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { breakAtLineNumbers, renderableHtml } from "@/lib/mathml";
 import { PAST_PAPER_SUBJECT_LABEL, type PastPaperSubject } from "@/lib/past-paper-subject";
+import { wasChecked, wasShown } from "@/lib/past-paper-save";
 import type { SatTopExplanation, SatTopProvenance } from "@/lib/paper-explanations";
 
 // Phase 7 schema (supabase/migrations/20260805210000_create_past_paper_tables.sql),
@@ -109,11 +110,13 @@ export type PastPaperAttempt = {
   questionId: string;
   selectedChoice: string | null;
   isCorrect: boolean | null;
-  // Did the student ever press Check on this question? is_correct cannot
+  // Did the student press Check on this answer? is_correct cannot
   // answer that - a pick writes it too - and resuming on is_correct alone
   // revealed the answer to anyone who marked a whole passage before checking
   // any of it, which is how the printed paper is meant to be worked.
   revealed: boolean;
+  // Did they ask to see the answer after it?
+  shown: boolean;
 };
 
 // One row of the Past Papers list. Everything the card shows is computed
@@ -508,8 +511,9 @@ export type PastPaperImprovement = {
   // them. For a question answered once these are the same answer.
   firstCorrect: number;
   latestCorrect: number;
-  // The population any claim about improving rests on: questions whose answer
-  // actually changed at some point. Zero means there is no trend to show, and
+  // The population any claim about improving rests on: questions answered again
+  // on a later day in Tashkent (migration 20261223160000). A change of mind in
+  // one sitting is not coming back. Zero means there is no trend to show, and
   // the screen shows none.
   reworkedQuestions: number;
   reworkedFirstCorrect: number;
@@ -955,7 +959,7 @@ export async function getSectionAttempts(
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
     .from("past_paper_attempts")
-    .select("question_id, selected_choice, is_correct, checked_at")
+    .select("question_id, selected_choice, is_correct, answered_at, checked_at")
     .eq("user_id", userId)
     .in("question_id", questionIds);
   if (error) throw error;
@@ -965,11 +969,12 @@ export async function getSectionAttempts(
       questionId: row.question_id,
       selectedChoice: row.selected_choice,
       isCorrect: row.is_correct,
-      // Whether the student ever pressed Check. is_correct alone cannot say:
-      // a mere pick writes it too, so resuming on it handed the answer to
-      // anyone who marked a passage before checking it. See migration
-      // 20260907120000.
-      revealed: row.checked_at !== null,
+      // Whether the student pressed Check on THIS answer. is_correct alone
+      // cannot say: a mere pick writes it too, so resuming on it handed the
+      // answer to anyone who marked a passage before checking it. See
+      // migration 20260907120000.
+      revealed: wasChecked(row.answered_at, row.checked_at),
+      shown: wasShown(row.answered_at, row.checked_at),
     });
   }
   return map;

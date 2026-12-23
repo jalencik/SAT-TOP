@@ -5,6 +5,8 @@ import { MistakesIcon, TargetIcon } from "@/components/app/icons";
 import { BackLink } from "@/components/app/BackLink";
 import { MAIN_BUTTON } from "@/components/practice/QuestionBar";
 
+export const metadata = { title: "Mistakes" };
+
 // Only the callout below needs grouping on the server now - the list itself,
 // and the Sort by bar above it, live in SortedQuestionList so this screen and
 // Saved stay identical. Deliberately computed from the UNFILTERED set: "your

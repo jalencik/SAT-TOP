@@ -64,9 +64,9 @@ const dashboard = stripComments(read("src/lib/dashboard.ts"));
 // ever.
 //
 // Written a second time on 2026-12-22, with the answers to the books' own
-// questions beside the bank's. The database runs the last one, so that is the
-// one read here.
-const COUNTING_MIGRATION = "20261222220000_the_math_books.sql";
+// questions beside the bank's, and a third time on 2026-12-23, with every day of
+// Past Papers. The database runs the last one, so that is the one read here.
+const COUNTING_MIGRATION = "20261223150000_a_past_paper_day_is_kept.sql";
 const counting = stripSql(read(`supabase/migrations/${COUNTING_MIGRATION}`));
 
 function sqlFunction(name: string): string {
@@ -516,6 +516,31 @@ describe("past papers count as practising", () => {
       /coalesce\(\s*\(select array_agg\(distinct d order by d\) from days/,
       "an empty day set must come back as an empty array, not null"
     );
+  });
+
+  // D9: Monday, the same questions on Tuesday, once more on Wednesday. The row
+  // held its first and its last day, and Tuesday broke the streak.
+  test("a day between the first and the last answer to a question is kept", () => {
+    assert.match(
+      daysCte,
+      /select unnest\(p\.answered_days\)\s+from public\.past_paper_attempts p\s+where p\.user_id = p_user_id/,
+      "the days between are not read"
+    );
+    // The database adds the day itself, on every new answer and on nothing
+    // else: showing an answer or re-marking it is no practice.
+    const trigger = sqlFunction("past_paper_attempts_record_day");
+    assert.match(trigger, /new\.answered_at is not distinct from old\.answered_at then\s+return new;/);
+    assert.match(trigger, /new\.answered_days := new\.answered_days \|\| today;/);
+    assert.match(trigger, /at time zone 'Asia\/Tashkent'/);
+    assert.match(counting, /before insert or update on public\.past_paper_attempts/);
+  });
+
+  test("the days still known are given back once, and none is invented", () => {
+    const backfill = counting.slice(counting.indexOf("update public.past_paper_attempts a"), counting.indexOf("create or replace function public.dashboard_stats"));
+    assert.match(backfill, /unnest\(p\.answered_days\)/, "running it again would drop the days added since");
+    assert.match(backfill, /array\[p\.created_at, p\.answered_at, p\.checked_at\]/);
+    assert.match(backfill, /from public\.past_paper_attempt_events e/);
+    assert.doesNotMatch(backfill, /generate_series|now\(\)/);
   });
 
   test("the past-paper read is filtered by the signed-in student", () => {

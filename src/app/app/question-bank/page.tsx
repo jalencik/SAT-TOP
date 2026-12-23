@@ -5,6 +5,8 @@ import { MountainTile } from "@/components/climb/MountainTile";
 import { SectionTile } from "@/components/climb/SectionTile";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 
+export const metadata = { title: "Question Bank" };
+
 // THE TWO CARDS DO NOT WAIT ON THE TWO NUMBERS.
 //
 // `count: "exact"` is a real COUNT over the bank, and it is not cheap:

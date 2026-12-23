@@ -21,7 +21,9 @@ import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
 import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
-import { submitPastPaperAnswer } from "@/lib/past-papers-answer";
+import { keepMarksDrawnMeanwhile } from "@/lib/annotation-replace";
+import { failedPaperSave } from "@/lib/past-paper-save";
+import { markPastPaperAnswerShown, submitPastPaperAnswer } from "@/lib/past-papers-answer";
 import type {
   PaperNeighbour,
   PastPaperQuestion,
@@ -361,6 +363,10 @@ type PerQuestionState = {
   // Per question, not per screen: an entire group is on display at once here,
   // so a failure has to point at the question it belongs to.
   saveFailed: boolean;
+  // What did not arrive after Check (the choice) or "Show the answer" (null,
+  // there is no new answer), kept so that one tap can send it again. See
+  // sendCheck and sendShown.
+  unsent: { choice: string | null; sending: boolean } | null;
   // Check has been pressed on a grid-in and the server has not answered yet.
   // Nothing else on this screen waits on the network to respond to a tap -
   // multiple choice is judged locally - so this is the only control that had
@@ -419,7 +425,7 @@ export function PastPaperRunner({
   satTopExplanations?: Record<string, SatTopExplanation>;
   initialAttempts: Record<
     string,
-    { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean }
+    { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean; shown: boolean }
   >;
   initialIndex: number;
   backHref: string;
@@ -554,7 +560,12 @@ export function PastPaperRunner({
       // silent, so the screen was effectively pointing at the answers to go
       // back and change. An unchecked miss now falls through to pendingPick
       // and resumes exactly as an unchecked correct pick does.
-      const solvedBefore = a?.isCorrect === true && a.revealed === true;
+      //
+      // AND A STUDENT WHO ASKED TO SEE THE ANSWER HAS SEEN IT. That question
+      // comes back shown, never solved, even if the pick they left standing
+      // was the right one.
+      const shownBefore = a?.shown === true;
+      const solvedBefore = a?.isCorrect === true && a.revealed === true && !shownBefore;
       const missedBefore =
         a?.selectedChoice != null && a.isCorrect === false && a.revealed === true;
       // Answered but never checked: bring the answer back so they do not lose
@@ -574,11 +585,12 @@ export function PastPaperRunner({
         // what the score counts, so nothing is lost by leaving this null.
         isCorrect: solvedBefore ? true : missedBefore ? false : null,
         serverCorrect: a?.isCorrect ?? null,
-        checked: solvedBefore,
+        checked: solvedBefore || shownBefore,
         saveFailed: false,
+        unsent: null,
         checking: false,
         wrongChoices: missedBefore ? [a!.selectedChoice as string] : [],
-        gaveUp: false,
+        gaveUp: shownBefore,
       };
     }
     return map;
@@ -781,7 +793,16 @@ export function PastPaperRunner({
         // a reply for a passage the student has already left cannot paint over
         // the one they are on now.
         if (cancelled) return;
-        setLoadedAnnotations({ key: anchorId, byQuestion });
+        // Joined with what the student has marked while it was on its way.
+        const storedHere = new Set(resolvedIdsRef.current.values());
+        const drawnHere = (id: string) => isPendingAnnotationId(id) || storedHere.has(id);
+        setLoadedAnnotations((prev) => ({
+          key: anchorId,
+          byQuestion:
+            prev.key === anchorId
+              ? keepMarksDrawnMeanwhile(byQuestion, prev.byQuestion, drawnHere)
+              : byQuestion,
+        }));
       })
       .catch(() => {
         // Highlights are an aid, not the question. Failing to load them leaves
@@ -865,14 +886,15 @@ export function PastPaperRunner({
       colour: request.colour,
       underline: request.underline,
     };
+    // While this passage's own marks are still on their way, what is held here
+    // can be the last passage's. The new mark starts this passage's list, and
+    // the reply joins it (keepMarksDrawnMeanwhile).
     setLoadedAnnotations((prev) => {
-      if (prev.key !== groupKey && prev.key !== "") return prev;
-      const kept = (prev.byQuestion[savedFor] ?? []).filter(
-        (a) => !request.replaceIds.includes(a.id)
-      );
+      const onScreen = prev.key === groupKey ? prev.byQuestion : {};
+      const kept = (onScreen[savedFor] ?? []).filter((a) => !request.replaceIds.includes(a.id));
       return {
         key: groupKey,
-        byQuestion: { ...prev.byQuestion, [savedFor]: [...kept, optimistic] },
+        byQuestion: { ...onScreen, [savedFor]: [...kept, optimistic] },
       };
     });
 
@@ -943,12 +965,6 @@ export function PastPaperRunner({
     // See resolvedIdsRef and renamedIds for who reads which.
     resolvedIdsRef.current.set(pendingId, stored.id);
     setRenamedIds((prev) => new Map(prev).set(pendingId, stored.id));
-    // Re-tagged with the question id on every write, so a highlight made before
-    // the initial read landed is still kept rather than dropped for belonging
-    // to the placeholder "" question. The filter is the local half of the
-    // merge: the rows this highlight swallowed have just been deleted on the
-    // server and must not be drawn under it in the meantime.
-    //
     // The first clause is the slow-connection guard: if a DIFFERENT question's
     // rows have already loaded by the time this resolves, applying the write
     // would stamp loadedAnnotations back to the question that just saved and
@@ -960,13 +976,17 @@ export function PastPaperRunner({
       const rows = prev.byQuestion[savedFor] ?? [];
       // Swapped in place, so the mark does not blink and its position in the
       // list does not change. If the pending row has gone the student removed
-      // it, and it must not be resurrected.
+      // it, and it must not be resurrected. The filter is for words that were
+      // marked on an earlier visit too: the save hands that same row back, and
+      // it may have arrived with the passage's saved marks meanwhile.
       if (!rows.some((a) => a.id === pendingId)) return prev;
       return {
         key: groupKey,
         byQuestion: {
           ...prev.byQuestion,
-          [savedFor]: rows.map((a) => (a.id === pendingId ? stored : a)),
+          [savedFor]: rows
+            .filter((a) => a.id !== stored.id)
+            .map((a) => (a.id === pendingId ? stored : a)),
         },
       };
     });
@@ -1189,20 +1209,26 @@ export function PastPaperRunner({
   // request's write happened to land last, not the choice actually picked
   // last.
   const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
-  function submitSequenced(
-    questionId: string,
-    choice: string,
-    revealed = false
-  ): Promise<{ isCorrect: boolean }> {
-    const run = submitQueueRef.current.then(() =>
-      submitPastPaperAnswer(questionId, choice, revealed)
-    );
+  function inOrder<T>(send: () => Promise<T>): Promise<T> {
+    const run = submitQueueRef.current.then(send);
     submitQueueRef.current = run.then(
       () => undefined,
       () => undefined
     );
     return run;
   }
+  function submitSequenced(
+    questionId: string,
+    choice: string,
+    revealed = false
+  ): Promise<{ isCorrect: boolean }> {
+    return inOrder(() => submitPastPaperAnswer(questionId, choice, revealed));
+  }
+
+  // Every tap on a question gets a number, so that a save which fails can tell
+  // whether it still matters (failedPaperSave).
+  const tapsRef = useRef<Record<string, number>>({});
+  const checkedTapRef = useRef<Record<string, number>>({});
 
   // Crossing a choice out and then picking it are contradictory instructions,
   // so the struck option cannot be answered. Mouse and touch already cannot
@@ -1215,7 +1241,9 @@ export function PastPaperRunner({
   async function handlePick(id: string, label: string) {
     const st = states[id];
     if (st?.checked || (eliminatedMapRef.current[id] ?? []).includes(label)) return;
-    updateState(id, { selectedChoice: label, saveFailed: false });
+    const tap = (tapsRef.current[id] ?? 0) + 1;
+    tapsRef.current[id] = tap;
+    updateState(id, { selectedChoice: label, saveFailed: false, unsent: null });
     try {
       // The answer is SAVED here and judged nowhere.
       //
@@ -1249,8 +1277,59 @@ export function PastPaperRunner({
       // counted it wrong, and the answer was simply absent from the server.
       //
       // Rolled back and said out loud instead, exactly as QuestionScreen does.
-      updateState(id, { selectedChoice: null, saveFailed: true });
+      const checkedTap = checkedTapRef.current[id];
+      const lost = failedPaperSave({ kind: "pick", tap, latestTap: tapsRef.current[id], checkedTap });
+      if (lost === "choose-again") {
+        updateState(id, { selectedChoice: null, saveFailed: true });
+      } else if (checkedTap === tap) {
+        // Checked meanwhile. The server has nothing yet, so the result does not
+        // count it until Check's own save arrives.
+        updateState(id, { serverCorrect: null });
+      }
     }
+  }
+
+  // CHECK'S OWN SAVE, FOR MULTIPLE CHOICE. The verdict is on screen before it
+  // leaves. If it does not arrive, the verdict stays (opening the question
+  // again would let the student guess) and the note offers one tap to send it
+  // again - the same as a checked choice in the question bank.
+  async function sendCheck(id: string, choice: string) {
+    const tap = tapsRef.current[id] ?? 0;
+    checkedTapRef.current[id] = tap;
+    try {
+      const { isCorrect } = await submitSequenced(id, choice, true);
+      // Another option was tapped meanwhile: that tap has a save of its own.
+      if ((tapsRef.current[id] ?? 0) !== tap) return;
+      updateState(id, { serverCorrect: isCorrect, saveFailed: false, unsent: null });
+    } catch {
+      const latestTap = tapsRef.current[id] ?? 0;
+      if (failedPaperSave({ kind: "check", tap, latestTap, checkedTap: tap }) === "send-again") {
+        updateState(id, { saveFailed: true, unsent: { choice, sending: false } });
+      }
+    }
+  }
+
+  function sendAgain(id: string) {
+    const unsent = states[id]?.unsent;
+    if (!unsent || unsent.sending) return;
+    updateState(id, { unsent: { ...unsent, sending: true } });
+    if (unsent.choice !== null) void sendCheck(id, unsent.choice);
+    if (states[id]?.gaveUp) void sendShown(id);
+  }
+
+  // Remembered on the server, so that the answer is still shown on the next
+  // visit. It has to find a saved answer to write on, so whatever is waiting
+  // goes out in front of it.
+  async function sendShown(id: string) {
+    const saved = await inOrder(() => markPastPaperAnswerShown(id)).then(
+      (reply) => reply.saved,
+      () => false
+    );
+    setStates((prev) => {
+      const waiting = prev[id].unsent?.choice ?? null;
+      const unsent = saved ? null : { choice: waiting, sending: false };
+      return { ...prev, [id]: { ...prev[id], saveFailed: !saved, unsent } };
+    });
   }
 
   // The deliberate way out, for a student who has genuinely run out of ideas.
@@ -1260,9 +1339,11 @@ export function PastPaperRunner({
     // Asking to be shown is a reveal, and resume must honour it - otherwise a
     // student who gave up comes back to a question that pretends they never
     // did, with the explanation shut again.
-    const shown = states[id]?.selectedChoice;
-    if (shown) void submitSequenced(id, shown, true);
-    updateState(id, { gaveUp: true, checked: true });
+    const shown = states[id]?.selectedChoice ?? states[id]?.unsent?.choice;
+    if (shown) void sendCheck(id, shown);
+    void sendShown(id);
+    // A note that says "choose again" has nothing left to choose from now on.
+    updateState(id, { gaveUp: true, checked: true, saveFailed: Boolean(states[id]?.unsent) });
   }
 
   function toggleEliminate(id: string, label: string) {
@@ -1313,7 +1394,7 @@ export function PastPaperRunner({
       // bare pick and will not restore the reveal. Re-sending the same choice
       // with revealed:true is an idempotent upsert; the queue keeps it in
       // order behind the pick that preceded it.
-      void submitSequenced(id, st.selectedChoice, true);
+      void sendCheck(id, st.selectedChoice);
       if (correct) {
         // isCorrect is set HERE now, not on the pick. It is what `solved` is
         // derived from, so this is the single line that reveals the answer -
@@ -1449,6 +1530,9 @@ export function PastPaperRunner({
     // student asked to be told - and the question would resume unrevealed.
     const key = `${value}::${revealed}`;
     if (existing && existing.value === key) return existing.run;
+    // Check has already saved this very value. Saving it again on the way out
+    // of the box would make it a new, unchecked answer (wasChecked).
+    if (existing && existing.value === `${value}::true`) return existing.run;
     const run = submitSequenced(questionId, value, revealed);
     pendingSaveRef.current[questionId] = { value: key, run };
     // A failed write must not be remembered as done, or a retry with the same
@@ -1647,6 +1731,7 @@ export function PastPaperRunner({
         checked: states[q.id]?.checked ?? false,
         checking: states[q.id]?.checking ?? false,
         saveFailed: states[q.id]?.saveFailed ?? false,
+        unsent: states[q.id]?.unsent ?? null,
         wrongChoices: new Set(states[q.id]?.wrongChoices ?? []),
         gaveUp: states[q.id]?.gaveUp ?? false,
         solved: states[q.id]?.isCorrect === true,
@@ -1985,6 +2070,7 @@ export function PastPaperRunner({
             onToggleEliminate={toggleEliminate}
             onCheck={handleCheck}
             onShowAnswer={showAnswer}
+            onSendAgain={sendAgain}
             // WHAT A GRID-IN BOX STARTS FROM, read once when the box mounts;
             // after that the box keeps its own draft and nothing overwrites
             // it.

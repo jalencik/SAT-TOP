@@ -17,6 +17,8 @@ import { isStaffRole, mentorSubject } from "@/lib/roles";
 import { CourseEditor } from "@/components/admin/CourseEditor";
 import { BackLink } from "@/components/app/BackLink";
 
+export const metadata = { title: "Admin: Video courses" };
+
 // getCourses() is the same public read the /courses page uses - it has no
 // role check of its own, so this page needs one. Every staff role reaches
 // this page (unlike accounts/content/bug-reports, which stay Developer/Owner

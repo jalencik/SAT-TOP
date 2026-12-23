@@ -313,6 +313,27 @@ describe("Activate: a rating moves to the next card at once", () => {
     }
   });
 
+  test("a check that has to wait a moment does not give the meaning away", () => {
+    // "Wait a moment and check again" stood above the real meaning, so the
+    // second check was no test of memory any more.
+    const check = fnBody(activate, "function handleCheck");
+    const wait = check.indexOf('result.status === "unavailable" && result.again');
+    assert.notEqual(wait, -1, "a short wait is handled like the end of the day");
+    assert.ok(wait < check.indexOf("onAnswered()"), "the ratings open before there is an answer");
+    assert.match(check, /catch \{\s*waitAMoment\(/, "a dropped connection still opens the meaning");
+    // A meaning the student has asked for meanwhile stays open.
+    assert.match(fnBody(activate, "function waitAMoment"), /prev\.status === "done" \? prev/);
+    // Not stuck either: both buttons are there until the meaning is open.
+    assert.match(activate, /const canCheck = checkState\.status !== "done";/);
+  });
+
+  test("the page promises no more scores than a day has", () => {
+    const page = read("src/app/app/vocabulary/activate/page.tsx");
+    assert.match(page, /up to \{AI_WORD_CHECKS_PER_DAY\} words a day/);
+    const vocab = read("src/lib/vocabulary.ts");
+    assert.match(vocab, /getPracticeQueue\(limit = ACTIVATE_ROUND_WORDS\)/, "a round can grow past the day's checks");
+  });
+
   test("a rating that did not save is said out loud, names the word, and can be sent again", () => {
     assert.match(activate, /did not save/, "a failed rating is silent");
     assert.match(activate, /<p\s+role="alert"/, "the failure is not announced");

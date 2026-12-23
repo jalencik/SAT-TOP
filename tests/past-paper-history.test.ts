@@ -165,6 +165,24 @@ describe("every answer a student gives is kept", () => {
     assert.match(fn, /order by[\s\S]{0,80}answered_at/i);
   });
 
+  // P11: every tap on another option is a changed answer, so finding the right
+  // one by trying read as "came back, and improved".
+  test("coming back to a question means answering it on a later day", () => {
+    const newest = allSql.slice(allSql.lastIndexOf("create or replace function public.past_paper_improvement("));
+    const fn = sqlFunction(newest, "past_paper_improvement");
+    assert.match(
+      fn,
+      /\(max\(m\.answered_at\) at time zone 'Asia\/Tashkent'\)::date\s+> \(min\(m\.answered_at\) at time zone 'Asia\/Tashkent'\)::date as came_back/
+    );
+    // All three numbers of the card are counted over the same questions.
+    assert.equal((fn.match(/p\.came_back/g) ?? []).length, 3);
+    assert.doesNotMatch(fn, /attempts > 1/, "two tries in one sitting count as coming back");
+    assert.match(fn, /where user_id = p_user_id/);
+    // First and newest answer are found as before.
+    assert.match(fn, /distinct on \(user_id, question_id\)/);
+    assert.match(newest, /revoke all on function public\.past_paper_improvement\(text\) from public, anon, authenticated;/);
+  });
+
   test("every read of the history is scoped to the signed-in student", () => {
     // CLAUDE.md non-negotiable #3. Checked by finding every SQL function that
     // names the events table at all, rather than by naming the ones that do

@@ -299,6 +299,9 @@ export type PaperQuestionSlot = {
   // Set when an answer did not reach the server. Per question, because a
   // whole passage group is on screen here at once.
   saveFailed: boolean;
+  // A checked choice, or a "Show the answer" (null), whose save did not arrive:
+  // it can be sent again.
+  unsent: { choice: string | null; sending: boolean } | null;
   // SAT TOP'S OWN EXPLANATION, WHEN THERE IS ONE - AND IT IS NEVER THE
   // SOURCE PAPER'S.
   //
@@ -335,6 +338,7 @@ export function PaperSectionView({
   onToggleEliminate,
   onCheck,
   onShowAnswer,
+  onSendAgain,
   notesPanel,
   intro,
   afterQuestions,
@@ -355,6 +359,7 @@ export function PaperSectionView({
   onToggleEliminate: (questionId: string, label: string) => void;
   onCheck: (questionId: string) => void;
   onShowAnswer: (questionId: string) => void;
+  onSendAgain: (questionId: string) => void;
   notesPanel?: ReactNode;
   // Over the first word of the page, and under the last question.
   intro?: ReactNode;
@@ -827,6 +832,7 @@ export function PaperSectionView({
     onToggleEliminate,
     onCheck,
     onShowAnswer,
+    onSendAgain,
     onSprChange,
     onSprBlur,
     sprValueFor,
@@ -837,6 +843,7 @@ export function PaperSectionView({
       onToggleEliminate,
       onCheck,
       onShowAnswer,
+      onSendAgain,
       onSprChange,
       onSprBlur,
       sprValueFor,
@@ -852,6 +859,7 @@ export function PaperSectionView({
   );
   const check = useCallback((id: string) => latestRef.current.onCheck(id), []);
   const showAnswer = useCallback((id: string) => latestRef.current.onShowAnswer(id), []);
+  const sendAgain = useCallback((id: string) => latestRef.current.onSendAgain(id), []);
   const sprChange = useCallback(
     (id: string, value: string) => latestRef.current.onSprChange(id, value),
     []
@@ -883,6 +891,7 @@ export function PaperSectionView({
           onToggleEliminate={toggleEliminate}
           onCheck={check}
           onShowAnswer={showAnswer}
+          onSendAgain={sendAgain}
           onSprChange={sprChange}
           onSprBlur={sprBlur}
           sprValueFor={sprStart}
@@ -1087,6 +1096,7 @@ type PaperQuestionCardProps = {
   onToggleEliminate: (questionId: string, label: string) => void;
   onCheck: (questionId: string) => void;
   onShowAnswer: (questionId: string) => void;
+  onSendAgain: (questionId: string) => void;
   onSprChange: (questionId: string, value: string) => void;
   onSprBlur: (questionId: string) => void;
   sprValueFor: (questionId: string) => string;
@@ -1148,6 +1158,7 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
   onToggleEliminate,
   onCheck,
   onShowAnswer,
+  onSendAgain,
   onSprChange,
   onSprBlur,
   sprValueFor,
@@ -1323,10 +1334,35 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
         // CLAUDE.md rule 5: the answer goes to the server the moment it
         // is given. When it does not, say so - the alternative, which is
         // what shipped, is a highlighted choice the server never received
-        // and a summary that counts it wrong later.
-        <p role="alert" className="mt-4 rounded-control bg-red/12 px-4 py-3 text-base text-red">
-          That answer did not save - check your connection and choose again.
-        </p>
+        // and a summary that counts it wrong later. And say what can be done
+        // about it: a checked choice is sent again, a typed answer is checked
+        // again, and only an unchecked choice can be chosen again.
+        <div
+          role="alert"
+          className="mt-4 flex flex-wrap items-center gap-3 rounded-control bg-red/12 px-4 py-3 text-base text-red"
+        >
+          {q.unsent ? (
+            <>
+              <p className="min-w-0 grow basis-48">
+                {q.unsent.choice === null
+                  ? "We could not save that you opened this answer. Check your connection and send it again."
+                  : "That answer did not save. Check your connection and send it again."}
+              </p>
+              <button
+                type="button"
+                onClick={() => onSendAgain(q.id)}
+                disabled={q.unsent.sending}
+                className="min-h-11 shrink-0 rounded-control border border-red px-4 disabled:opacity-60"
+              >
+                {q.unsent.sending ? "Sending…" : "Send again"}
+              </button>
+            </>
+          ) : q.choices ? (
+            <p>That answer did not save. Check your connection and choose again.</p>
+          ) : (
+            <p>That answer did not save. Check your connection and press Check again.</p>
+          )}
+        </div>
       )}
 
       {q.checked && <PaperExplanation question={q} />}

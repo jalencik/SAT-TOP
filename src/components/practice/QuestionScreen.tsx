@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getQuestionBundle,
   submitAnswer,
+  savePick,
   setMarkedForReview,
   setSaved,
   getCommunityStats,
@@ -643,7 +644,15 @@ export function QuestionScreen({
   // How many submits have been sent and not yet settled. Zero means nothing is
   // ahead of the next one - see the send below.
   const submitsInFlightRef = useRef(0);
-  function submitSequenced(questionId: string, choice: string): Promise<{ isCorrect: boolean }> {
+  // `pick` is a tap before Check (savePick): saved at once, judged by nobody.
+  // Anything else is the verdict, with `count` false for a wrong answer
+  // already judged in this visit. Both go through the one queue, so a pick and
+  // the verdict after it reach the server in the order they were given.
+  function submitSequenced(
+    questionId: string,
+    choice: string,
+    how: { pick?: boolean; count?: boolean } = {}
+  ): Promise<{ isCorrect: boolean }> {
     // THE CACHED COPY LEARNS THE ANSWER IN THE SAME TICK THE SERVER IS TOLD.
     //
     // The cached bundle carries the attempt as it was when fetched, so the
@@ -657,8 +666,15 @@ export function QuestionScreen({
     patchCachedAttempt(questionId, (cachedAttempt, cachedQuestion) => ({
       ...cachedAttempt,
       selectedChoice: choice,
-      isCorrect: isAnswerCorrect(cachedQuestion.questionType, choice, cachedQuestion.correctAnswer),
+      // A pick comes back picked and unchecked, as the server keeps it.
+      isCorrect: how.pick
+        ? null
+        : isAnswerCorrect(cachedQuestion.questionType, choice, cachedQuestion.correctAnswer),
     }));
+    const send = (): Promise<{ isCorrect: boolean }> =>
+      how.pick
+        ? savePick(questionId, choice).then(() => ({ isCorrect: false }))
+        : submitAnswer(questionId, choice, how.count !== false);
     // SENT ON THIS LINE WHEN NOTHING IS AHEAD OF IT (CLAUDE.md #5). Chaining
     // onto an already-settled promise still waits a microtask, and goTo now
     // asks for the next question in the same tick as it flushes a typed
@@ -667,8 +683,8 @@ export function QuestionScreen({
     // keep, and the answer goes first.
     const run =
       submitsInFlightRef.current === 0
-        ? submitAnswer(questionId, choice)
-        : submitQueueRef.current.then(() => submitAnswer(questionId, choice));
+        ? send()
+        : submitQueueRef.current.then(send);
     submitsInFlightRef.current += 1;
     // Keep the chain alive even if this call rejects, so a failed request
     // does not wedge every submission after it. The caller still sees the
@@ -709,10 +725,11 @@ export function QuestionScreen({
   // PastPaperRunner.saveAnswer, for the same reasons.
   const pendingSaveRef = useRef<Record<string, { value: string; run: Promise<{ isCorrect: boolean }> }>>({});
 
-  function saveAnswer(questionId: string, value: string): Promise<{ isCorrect: boolean }> {
+  // Verdicts only, since a blur now saves a pick (saveTypedPick).
+  function saveAnswer(questionId: string, value: string, count = true): Promise<{ isCorrect: boolean }> {
     const existing = pendingSaveRef.current[questionId];
     if (existing && existing.value === value) return existing.run;
-    const run = submitSequenced(questionId, value);
+    const run = submitSequenced(questionId, value, { count });
     pendingSaveRef.current[questionId] = { value, run };
     // A failed write must not be remembered as done, or a retry with the same
     // value would hand back the old rejection instead of trying again.
@@ -1439,7 +1456,9 @@ export function QuestionScreen({
   // Returns the row it recorded so a caller that has to act on the tally in
   // the same tick - handleAdvance's checkpoint write - does not have to wait
   // for React state to catch up.
-  async function flushPendingAnswer(): Promise<SessionResult | null> {
+  // `hide`: the page is only being hidden. Nothing is judged then - the pick
+  // is already saved, and the student may come back and change it.
+  async function flushPendingAnswer(reason: "move" | "hide" = "move"): Promise<SessionResult | null> {
     const q = question;
     // `checked` means handleCheck has already submitted and recorded this
     // exact answer. It used to cover a second case too - a question opened
@@ -1462,6 +1481,7 @@ export function QuestionScreen({
     if (q.questionType === "spr") {
       const value = sprValue.trim();
       if (!value) return null;
+      const pickedHere = pickedHereRef.current.has(q.id);
       // NOTHING CHANGED, SO THERE IS NOTHING TO SEND.
       //
       // A grid-in opened from the Mistakes list loads the student's old wrong
@@ -1472,12 +1492,19 @@ export function QuestionScreen({
       // the student merely looked at, and the "missed N times" chip on that
       // very list counted up while they worked. Same guard, same reason, as
       // PastPaperRunner.flushDraft.
-      if (value === attempt?.selectedChoice) return null;
+      // A value typed in this visit is new even when it equals the stored one
+      // (its pick may already have reached the server, see saveTypedPick).
+      if (value === attempt?.selectedChoice && !pickedHere) return null;
+      if (reason === "hide") {
+        saveTypedPick();
+        return null;
+      }
       // The attempt as this screen held it before the write, for a failed
       // write to give back - see the catch below.
       const attemptBefore = attempt;
       try {
-        const { isCorrect } = await saveAnswer(q.id, value);
+        // Leaving with a value typed in this visit: that value is the answer.
+        const { isCorrect } = await saveAnswer(q.id, value, !wrongChoices.includes(value));
         const row = {
           questionId: q.id,
           skill: q.skill,
@@ -1530,10 +1557,18 @@ export function QuestionScreen({
     // never touched. The grid-in branch above has the same guard. A tap in
     // this set, even on the same option, is an answer.
     if (!pickedHereRef.current.has(q.id) && pendingChoice === attempt?.selectedChoice) return null;
-    // No submit here: handlePick already sent this one. What was missing is
-    // this session's record of it. This also covers the case where a student
-    // checked, saw "not quite", picked a different choice (which resets
-    // `checked`) and moved on - the newer verdict replaces the older row.
+    if (reason === "hide") return null;
+    // LEAVING WITH A PICK MADE IN THIS VISIT: that pick is the answer, so its
+    // verdict is written now (the tap itself judged nothing - savePick). A
+    // wrong answer already judged in this visit is not a second miss.
+    const leftChoice = pendingChoice;
+    void submitSequenced(q.id, leftChoice, { count: !wrongChoices.includes(leftChoice) }).catch(() => {
+      setResults((prev) => prev.filter((r) => r.questionId !== q.id));
+      setSaveFailure({ questionId: q.id, number: index + 1 });
+    });
+    // And this session's record of it. This also covers the case where a
+    // student checked, saw "not quite", picked a different choice (which
+    // resets `checked`) and moved on - the newer verdict replaces the older row.
     const row = {
       questionId: q.id,
       skill: q.skill,
@@ -1604,7 +1639,7 @@ export function QuestionScreen({
   // React 19 requires.
   const flushRef = useRef<() => void>(() => {});
   useEffect(() => {
-    flushRef.current = () => void flushPendingAnswer();
+    flushRef.current = () => void flushPendingAnswer("hide");
   });
   useEffect(() => {
     const onHide = () => {
@@ -1663,6 +1698,23 @@ export function QuestionScreen({
   const [unsentCheck, setUnsentCheck] = useState<{ questionId: string; choice: string } | null>(null);
   const [resending, setResending] = useState(false);
 
+  // A TYPED ANSWER THAT LEAVES THE BOX IS A PICK. It used to be saved with its
+  // verdict, so a half-typed "1" left for the calculator was a miss before
+  // "1.5" was ever finished. Saved at once, judged by nobody; Check, or
+  // leaving the question, judges it.
+  function saveTypedPick() {
+    const q = question;
+    if (!q || checked || q.questionType !== "spr") return;
+    const value = sprValue.trim();
+    if (!value) return;
+    if (value === attempt?.selectedChoice && !pickedHereRef.current.has(q.id)) return;
+    pickedHereRef.current.add(q.id);
+    void submitSequenced(q.id, value, { pick: true }).catch(() => {
+      // Nothing to take back on screen: the value is still in the box, and
+      // Check or leaving sends it again with its verdict.
+    });
+  }
+
   async function handlePick(choiceLabel: string) {
     // Mouse/touch already can't reach a struck-out option - the button is
     // disabled (see AnswerChoice). The letter-key shortcut below calls this
@@ -1706,7 +1758,8 @@ export function QuestionScreen({
     setUnsentCheck(null);
     clearSaveFailureFor(question.id);
     try {
-      const { isCorrect } = await submitSequenced(questionId, choiceLabel);
+      await submitSequenced(questionId, choiceLabel, { pick: true });
+      const isCorrect = null;
       // THE REPLY PAINTS ONLY THE QUESTION IT IS ABOUT. `attempt` is whatever
       // question is on screen when this lands, and after a move that is
       // another one: this wrote question 1's pick onto question 2. Nothing is
@@ -1716,18 +1769,10 @@ export function QuestionScreen({
         setAttempt((prev) => (prev ? { ...prev, selectedChoice: choiceLabel, isCorrect } : prev));
       }
     } catch {
-      // CHECKED ALREADY, ON THIS VERY TAP. On a slow connection Check can be
-      // pressed while the tap's save is still on its way. Clearing the pick
-      // then turned a green "Correct" into a red "Not quite" on a right
-      // answer, and the summary still counted the row. Now the pick and its
-      // verdict stay (unlocking would let the student guess), the row leaves
-      // the tally until the server has it, and one tap sends it again.
-      if (checkedPickRef.current?.questionId === questionId && checkedPickRef.current.seq === pickSeq) {
-        setResults((prev) => prev.filter((r) => r.questionId !== questionId));
-        if (shownIdRef.current === questionId) setUnsentCheck({ questionId, choice: choiceLabel });
-        setSaveFailure({ questionId, number: index + 1 });
-        return;
-      }
+      // CHECKED ALREADY, ON THIS VERY TAP. The verdict Check sent carries the
+      // answer by itself, and its own failure is what "Send again" handles;
+      // a lost pick behind it changes nothing on screen.
+      if (checkedPickRef.current?.questionId === questionId && checkedPickRef.current.seq === pickSeq) return;
       // Roll the selection back so the screen cannot claim an answer the
       // server never accepted. The student can simply pick again. Only on the
       // question it was picked on - after a move this cleared the pick on the
@@ -1807,6 +1852,9 @@ export function QuestionScreen({
       // because there is only one grader. Multiple choice has judged itself
       // this way all along; this is the grid-in catching up.
       const isCorrect = isAnswerCorrect("spr", typed, question.correctAnswer);
+      // Read before the list below learns this value: a wrong value already
+      // judged in this visit is not a second miss.
+      const countThisMiss = !wrongChoices.includes(typed);
       // Kept so a failed write can put this session's tally back exactly as it
       // was, rather than leaving a row for an answer the server never got.
       const rowBefore = results.find((r) => r.questionId === question.id) ?? null;
@@ -1841,7 +1889,7 @@ export function QuestionScreen({
       const attemptBefore = attempt;
       void (async () => {
         try {
-          const stored = await saveAnswer(questionId, typed);
+          const stored = await saveAnswer(questionId, typed, countThisMiss);
           // ONLY ONTO THIS QUESTION'S ATTEMPT (CLAUDE.md #5). Check, then a
           // cached Next to another grid-in, and this used to land on the next
           // question - stamping this value as ITS stored answer. Type the same
@@ -1908,6 +1956,29 @@ export function QuestionScreen({
         latestPickRef.current?.questionId === question.id ? latestPickRef.current : null;
       const mcqCorrect = isAnswerCorrect("mcq", pendingChoice, question.correctAnswer);
       recordResult(question, mcqCorrect);
+      // THE VERDICT IS WRITTEN HERE NOW - the tap saved only a pick. A choice
+      // already judged wrong in this visit is not a second miss.
+      //
+      // WHEN IT FAILS, the pick and its verdict stay on screen (unlocking would
+      // let the student guess), the row leaves the tally until the server has
+      // it, and one tap sends it again. It used to turn a green "Correct" into
+      // a red "Not quite" and keep counting an answer never stored.
+      {
+        const checkedId = question.id;
+        const checkedChoice = pendingChoice;
+        const number = index + 1;
+        void submitSequenced(checkedId, checkedChoice, { count: !wrongChoices.includes(checkedChoice) })
+          .then(({ isCorrect }) => {
+            if (shownIdRef.current === checkedId) {
+              setAttempt((prev) => (prev ? { ...prev, selectedChoice: checkedChoice, isCorrect } : prev));
+            }
+          })
+          .catch(() => {
+            setResults((prev) => prev.filter((r) => r.questionId !== checkedId));
+            if (shownIdRef.current === checkedId) setUnsentCheck({ questionId: checkedId, choice: checkedChoice });
+            setSaveFailure({ questionId: checkedId, number });
+          });
+      }
       if (!mcqCorrect) {
         setWrongChoices((prev) => (prev.includes(pendingChoice) ? prev : [...prev, pendingChoice]));
       }
@@ -2520,7 +2591,7 @@ export function QuestionScreen({
                 // Blur is the invariant that holds: a draft can only exist if the
                 // student focused the box, and every way out of it blurs it first.
                 // saveAnswer de-duplicates, so blur-then-Check is still one write.
-                onSprBlur={() => void flushPendingAnswer()}
+                onSprBlur={saveTypedPick}
                 onToggleEliminate={toggleEliminate}
                 eliminateVisible={eliminateVisible}
                 headerBar={

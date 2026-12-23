@@ -4,6 +4,8 @@ import { isStaffRole } from "@/lib/roles";
 import { BackLink } from "@/components/app/BackLink";
 import { VocabIcon } from "@/components/app/icons";
 
+export const metadata = { title: "Admin: Vocabulary" };
+
 // Placeholder only. There is no word list for staff to look after yet -
 // vocabulary_words is a per-student personal word list (see
 // src/lib/vocabulary.ts: listWords/countWords both filter by the signed-in

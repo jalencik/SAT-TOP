@@ -8,6 +8,8 @@ import { REPORT_STATUS_LABELS } from "@/components/community/report-categories";
 import { BackLink } from "@/components/app/BackLink";
 import { formatTashkentDateTime } from "@/lib/tashkent-time";
 
+export const metadata = { title: "Admin: Community" };
+
 function formatWhen(iso: string): string {
   // Server component: without a timeZone this rendered in the Netlify
   // function's UTC clock, five hours behind the student it is about.

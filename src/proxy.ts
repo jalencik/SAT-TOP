@@ -1,4 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { GATE_DOWN_STATUS, gateDownHeaders, gateDownPage } from "@/lib/gate-down";
 
 // `clerkMiddleware()` with no callback only makes auth *available* - it does
 // not reject anybody. Before this, the sole thing standing between an
@@ -46,7 +48,7 @@ const isProtectedRoute = createRouteMatcher([
 // primitive, and a student who is simply logged out should be shown the
 // door, not told the door does not exist. returnBackUrl brings them back to
 // the page they wanted once they are in.
-export default clerkMiddleware(
+const clerkGate = clerkMiddleware(
   async (auth, request) => {
     if (!isProtectedRoute(request)) return;
     const { userId, redirectToSignIn } = await auth();
@@ -54,6 +56,25 @@ export default clerkMiddleware(
   },
   { signInUrl: "/sign-in" }
 );
+
+// When the sign-in check itself fails (Clerk unreachable for a moment), the
+// error used to leave the proxy uncaught, and Next answered with its bare 500
+// frame: no words and no way back. src/lib/gate-down.ts explains why that was
+// the one read on /app/question-bank/math with no "Try again".
+//
+// Under /app the gate stays shut and the student gets a short page with
+// Try again. Anywhere else nothing is gated here, so the page goes ahead: the
+// landing page and /sign-in need no session, and any auth() call a public
+// page makes fails on its own, into src/app/error.tsx, which has Try again.
+export default async function proxy(request: NextRequest, event: NextFetchEvent) {
+  try {
+    return await clerkGate(request, event);
+  } catch (error) {
+    console.error("Sign-in check failed before the page:", error);
+    if (!isProtectedRoute(request)) return NextResponse.next();
+    return new NextResponse(gateDownPage(), { status: GATE_DOWN_STATUS, headers: gateDownHeaders() });
+  }
+}
 
 export const config = {
   matcher: [

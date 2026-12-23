@@ -3,6 +3,8 @@ import { getThreadMessages, listMyThreads } from "@/lib/support";
 import { MessageThread } from "@/components/support/MessageThread";
 import { BackLink } from "@/components/app/BackLink";
 
+export const metadata = { title: "Conversation" };
+
 export default async function StudentThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [threads, messages] = await Promise.all([listMyThreads(), getThreadMessages(id)]);

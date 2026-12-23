@@ -460,7 +460,7 @@ describe("resuming a past paper never gives the answer away", () => {
   test("resume only reveals when the student actually asked", () => {
     assert.match(
       runner,
-      /const solvedBefore = a\?\.isCorrect === true && a\.revealed === true;/,
+      /const solvedBefore = a\?\.isCorrect === true && a\.revealed === true && !shownBefore;/,
       "resume still reveals on the stored verdict alone, which a mere pick writes",
     );
   });
@@ -471,11 +471,18 @@ describe("resuming a past paper never gives the answer away", () => {
   });
 
   test("the reveal flag is written only by the paths that reveal", () => {
-    // Check (both branches) and "Show answer". Never the bare pick, and never
-    // the grid-in blur flush, which records an answer without opening the
-    // explanation.
+    // Check (both branches) and "Show answer", through sendCheck, which also
+    // sends either of them again when it did not arrive. Never the bare pick,
+    // and never the grid-in blur flush, which records an answer without opening
+    // the explanation.
     const reveals = runner.match(/submitSequenced\([^)]*,\s*true\)/g) ?? [];
-    assert.equal(reveals.length, 2, "expected exactly the MCQ Check and Show-answer reveals");
+    assert.equal(reveals.length, 1, "a reveal is written in one place, sendCheck");
+    const senders = runner.match(/void sendCheck\([^)]*\)/g) ?? [];
+    assert.deepEqual(senders.sort(), [
+      "void sendCheck(id, shown)",
+      "void sendCheck(id, st.selectedChoice)",
+      "void sendCheck(id, unsent.choice)",
+    ]);
     assert.match(runner, /saveAnswer\(id, draft, true\)/, "the grid-in Check must record a reveal");
     // The pick must not.
     const pick = runner.slice(runner.indexOf("async function handlePick"));
@@ -494,11 +501,10 @@ describe("resuming a past paper never gives the answer away", () => {
   });
 
   test("the column is read back and carried to the client", () => {
-    assert.match(lib, /select\("question_id, selected_choice, is_correct, checked_at"\)/);
-    assert.match(lib, /revealed: row\.checked_at !== null/);
-    assert.match(writer, /checked_at: new Date\(\)\.toISOString\(\)/);
-    // Only ever set, never cleared - a question revealed yesterday stays
-    // revealed when the answer changes today.
+    assert.match(lib, /select\("question_id, selected_choice, is_correct, answered_at, checked_at"\)/);
+    // Whether it belongs to the answer that stands: tests/past-paper-resume.
+    assert.match(lib, /revealed: wasChecked\(row\.answered_at, row\.checked_at\)/);
+    // Only ever set, never cleared - the streak counts that day too.
     assert.match(writer, /\.\.\.\(revealed \? \{ checked_at/);
   });
 });

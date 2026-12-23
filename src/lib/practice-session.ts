@@ -8,6 +8,7 @@ import { fetchAllRows, idSlices } from "@/lib/supabase/fetch-all";
 import { isAnswerCorrect } from "@/lib/answer-check";
 import {
   answerOwnQuestion,
+  pickOwnQuestion,
   flagOwnQuestion,
   getMarkedOwnIds,
   getOwnAttempts,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/book-own-questions";
 import type { DrawnSolution } from "@/lib/book-text";
 import { renderableHtml } from "@/lib/mathml";
-import { ATTEMPT_LIST, type AttemptListKind } from "@/lib/practice-filters";
+import { ATTEMPT_LIST, attemptAsShown, type AttemptListKind } from "@/lib/practice-filters";
 import { questionCardHtml } from "@/lib/question-card-text";
 import type { Section } from "@/lib/practice";
 import {
@@ -850,7 +851,7 @@ export async function getQuestionWithAttempt(
       .single(),
     supabase
       .from("question_attempts")
-      .select("selected_choice, is_correct, marked_for_review, saved")
+      .select("selected_choice, is_correct, picked_choice, marked_for_review, saved")
       .eq("user_id", userId)
       .eq("question_id", id)
       .maybeSingle(),
@@ -887,8 +888,7 @@ export async function getQuestionWithAttempt(
       rationaleHtml: renderableHtml(q.rationale_html),
     },
     attempt: {
-      selectedChoice: a?.selected_choice ?? null,
-      isCorrect: a?.is_correct ?? null,
+      ...attemptAsShown(a),
       markedForReview: a?.marked_for_review ?? false,
       saved: a?.saved ?? false,
     },
@@ -945,11 +945,17 @@ export async function getQuestionBundle(id: string): Promise<QuestionBundle | { 
 // argument, a student could call it with their own key and record a perfect
 // score, which then fed the dashboard, the Mistakes list and the accuracy an
 // admin sees on the accounts screen.
+//
+// THE VERDICT, since 2026-12-23: Check, or leaving a question with a pick made
+// in this visit standing. A tap before that is savePick below, which judges
+// nothing. `count` is false for a wrong answer the screen has already judged
+// in this visit, so the same wrong answer checked twice is one miss.
 export async function submitAnswer(
   questionId: string,
-  choice: string
+  choice: string,
+  count = true
 ): Promise<{ isCorrect: boolean }> {
-  if (isBookOwnId(questionId)) return answerOwnQuestion(questionId, choice);
+  if (isBookOwnId(questionId)) return answerOwnQuestion(questionId, choice, count === true);
 
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
@@ -1014,15 +1020,40 @@ export async function submitAnswer(
   // and why this is not. The answer still reaches the server the moment it is
   // given (CLAUDE.md non-negotiable #5) - this is the same single round trip
   // the upsert was, not a batch and not a deferred write.
-  const { error } = await supabase.rpc("record_question_answer", {
+  //
+  // record_question_verdict (migration 20261223140000) is record_question_answer
+  // with two more rules: no miss when `count` is false, and none when the same
+  // choice arrives again already judged (a save repeated after a lost reply).
+  const { error } = await supabase.rpc("record_question_verdict", {
     p_user_id: userId,
     p_question_id: questionId,
     p_choice: choice,
     p_is_correct: isCorrect,
+    p_count: count === true,
   });
   if (error) throw error;
 
   return { isCorrect };
+}
+
+// A PICK IS NOT A VERDICT. A tap on an option in the question bank and the
+// books used to be saved WITH its verdict, and a wrong tap added a miss before
+// the student pressed Check: tapping A and then the right C left the question
+// in Mistakes for good, and a double tap on a wrong option was two misses. The
+// tap is still saved at once (CLAUDE.md #5), into picked_choice, which no
+// count, filter or list reads. Nothing is judged and nothing is returned, but
+// it stays behind the live-exam lock like every other write here.
+export async function savePick(questionId: string, choice: string): Promise<void> {
+  if (isBookOwnId(questionId)) return pickOwnQuestion(questionId, choice);
+  const userId = await getCurrentUserId();
+  const supabase = createServerSupabaseClient();
+  await assertNotInLiveExam(supabase, userId, questionId);
+  const { error } = await supabase.rpc("record_question_pick", {
+    p_user_id: userId,
+    p_question_id: questionId,
+    p_choice: choice,
+  });
+  if (error) throw error;
 }
 
 export async function setMarkedForReview(questionId: string, marked: boolean): Promise<void> {

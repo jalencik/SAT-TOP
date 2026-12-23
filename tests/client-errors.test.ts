@@ -509,3 +509,20 @@ describe("both writers to client_errors go through the same guard", () => {
     assert.match(clientErrors, /alreadyRecorded\(supabase,\s*\{[^}]*message:\s*stored/);
   });
 });
+
+// T3: "Gateway timeout" and "upstream request timeout" are the database being
+// slow for a moment. A read is asked twice before a student sees anything
+// (tests/database-read-retry.test.ts); if both fail, the browser is not told
+// why, so every error page has to say what is nearly always true: this passes.
+describe("a page that did not load says it is short, and Try again asks the server", () => {
+  for (const file of ["src/app/app/error.tsx", "src/app/error.tsx", "src/app/global-error.tsx"]) {
+    test(file, () => {
+      const page = read(file).replace(/\s+/g, " ");
+      assert.match(page, /This is usually a short problem on our side, not yours\. Wait a moment and try again\./);
+      // reset() would draw the same failed answer once more.
+      assert.match(page, /onClick=\{\(\) => startRetry\(\(\) => retry\(\)\)\}/);
+      assert.doesNotMatch(page, /\breset\(\)\)/);
+      assert.match(page, /disabled=\{retrying\}/);
+    });
+  }
+});

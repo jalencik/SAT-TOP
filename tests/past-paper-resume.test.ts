@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { SHOWN_AFTER_MS, failedPaperSave, wasChecked, wasShown } from "../src/lib/past-paper-save";
 
 // COMING BACK TO A PAST PAPER MUST NOT MARK IT FOR YOU.
 //
@@ -38,21 +39,21 @@ function runnerSource(): string {
 }
 
 // The block that turns one saved attempt into one question's on-screen state:
-// from `const solvedBefore` down to the end of the `map[q.id] = { ... }` it
+// from `const shownBefore` down to the end of the `map[q.id] = { ... }` it
 // builds. Sliced rather than copied, because a copy would keep passing after
 // somebody changed the real thing.
 function resumeBlock(): string {
   const src = runnerSource();
-  const start = src.indexOf("const solvedBefore");
+  const start = src.indexOf("const shownBefore");
   assert.ok(start > -1, "the resume block has moved or been renamed");
-  const objectEnd = src.indexOf("gaveUp: false,", start);
+  const objectEnd = src.indexOf("gaveUp:", start);
   assert.ok(objectEnd > start, "the per-question state object no longer ends with gaveUp");
   const close = src.indexOf("};", objectEnd);
   assert.ok(close > objectEnd, "could not find the end of the per-question state object");
   return src.slice(start, close + 2);
 }
 
-type Attempt = { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean };
+type Attempt = { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean; shown?: boolean };
 type Resumed = {
   selectedChoice: string | null;
   isCorrect: boolean | null;
@@ -177,5 +178,149 @@ describe("both resume branches are gated on checked_at, not on is_correct", () =
     // This is the one that was missing. `revealed` appeared exactly ONCE in
     // the whole file, on the branch above.
     assert.match(branch("missedBefore"), /\brevealed\b/);
+  });
+});
+
+// P3: a right pick checked while its save was still on the way, and then lost,
+// stayed locked as "Correct" over a note telling the student to choose again.
+describe("a checked answer that did not arrive can be sent again, and is not opened for guessing", () => {
+  const src = runnerSource();
+  const view = readFileSync(path.join(ROOT, "src/components/practice/PaperSectionView.tsx"), "utf8");
+  const fn = (name: string) => {
+    const from = src.slice(src.indexOf(`function ${name}(`));
+    return from.slice(0, from.indexOf("\n  }\n"));
+  };
+
+  test("only the save that still matters is spoken of", () => {
+    const pick = { kind: "pick" as const, tap: 2, latestTap: 2, checkedTap: undefined };
+    assert.equal(failedPaperSave(pick), "choose-again");
+    assert.equal(failedPaperSave({ ...pick, checkedTap: 1 }), "choose-again", "Check was pressed on an older tap");
+    assert.equal(failedPaperSave({ ...pick, checkedTap: 2 }), "ignore", "Check's own save decides");
+    assert.equal(failedPaperSave({ ...pick, latestTap: 3 }), "ignore", "a lost tap cleared the newer one");
+    assert.equal(failedPaperSave({ ...pick, kind: "check", checkedTap: 2 }), "send-again");
+    assert.equal(failedPaperSave({ ...pick, kind: "check", checkedTap: 2, latestTap: 3 }), "ignore");
+    // An answer from an earlier visit, checked without a tap on this one.
+    assert.equal(failedPaperSave({ kind: "check", tap: 0, latestTap: 0, checkedTap: 0 }), "send-again");
+  });
+
+  test("a lost pick asks the rule before it leaves the screen", () => {
+    const lost = fn("handlePick").slice(fn("handlePick").indexOf("} catch {"));
+    assert.match(lost, /failedPaperSave\(\{ kind: "pick", tap/);
+    assert.match(lost, /=== "choose-again"\) \{\s*updateState\(id, \{ selectedChoice: null, saveFailed: true \}\)/);
+  });
+
+  test("Check's own save has an ending too, and never reopens the question", () => {
+    assert.match(fn("handleCheck"), /void sendCheck\(id, st\.selectedChoice\)/);
+    const send = fn("sendCheck");
+    const lost = send.slice(send.indexOf("} catch {"));
+    assert.match(lost, /failedPaperSave\(\{ kind: "check", tap/);
+    assert.match(lost, /saveFailed: true, unsent: \{ choice, sending: false \}/);
+    assert.doesNotMatch(lost, /checked: false|isCorrect:/, "unlocking lets the student guess");
+  });
+
+  test("the result counts it only once the server has it", () => {
+    const lost = fn("handlePick").slice(fn("handlePick").indexOf("} catch {"));
+    assert.match(lost, /serverCorrect: null/, "a right answer the server never got was counted");
+    assert.match(fn("sendCheck"), /serverCorrect: isCorrect/);
+  });
+
+  test("the note offers the one thing that can be done", () => {
+    assert.match(view, /That answer did not save\. Check your connection and send it again\./);
+    assert.match(view, /onClick=\{\(\) => onSendAgain\(q\.id\)\}/);
+    assert.match(view, /That answer did not save\. Check your connection and choose again\./);
+    assert.match(view, /That answer did not save\. Check your connection and press Check again\./);
+  });
+});
+
+// D10: a question checked and missed kept its mark when another option was
+// picked, so that new pick came back judged on the next visit, unasked.
+describe("a new pick after a missed check comes back unchecked", () => {
+  const CHECKED = "2026-12-20T10:00:00.120+00:00";
+
+  test("an answer is checked only if the student asked after giving it", () => {
+    assert.equal(wasChecked(CHECKED, CHECKED), true, "Check saves both times as one moment");
+    // Rows from before that: the two times were read one after the other.
+    assert.equal(wasChecked(CHECKED, "2026-12-20T10:00:00.121+00:00"), true);
+    assert.equal(wasChecked("2026-12-20T10:00:09.000+00:00", CHECKED), false, "the new pick was never checked");
+    assert.equal(wasChecked(CHECKED, null), false);
+    assert.equal(wasChecked("2026-12-20T15:00:00.120+05:00", CHECKED), true, "compared as text, not as moments");
+  });
+
+  const writer = readFileSync(path.join(ROOT, "src/lib/past-papers-answer.ts"), "utf8");
+  const reader = readFileSync(path.join(ROOT, "src/lib/past-papers.ts"), "utf8");
+
+  test("Check saves the answer and the asking as one moment", () => {
+    assert.match(writer, /const now = new Date\(\)\.toISOString\(\);/);
+    assert.match(writer, /answered_at: now,/);
+    assert.match(writer, /\.\.\.\(revealed \? \{ checked_at: now \} : \{\}\)/);
+  });
+
+  test("the next visit asks the rule", () => {
+    assert.match(reader, /revealed: wasChecked\(row\.answered_at, row\.checked_at\)/);
+  });
+
+  test("leaving the box after a check does not save the same number again as an unchecked one", () => {
+    const save = runnerSource().slice(runnerSource().indexOf("function saveAnswer("));
+    assert.match(save.slice(0, save.indexOf("\n  }\n")), /existing\.value === `\$\{value\}::true`/);
+  });
+});
+
+// P8: "Show the answer" was kept on the screen only. After a reload the
+// question was open again, its explanation shut, and the result card gone.
+describe("an answer the student asked to see is still shown after a reload", () => {
+  const ANSWERED = "2026-12-20T10:00:00.120+00:00";
+  const later = (ms: number) => new Date(Date.parse(ANSWERED) + ms).toISOString();
+
+  test("asking well after the answer, without a new one, is Show the answer", () => {
+    assert.equal(wasShown(ANSWERED, later(SHOWN_AFTER_MS)), true);
+    assert.equal(wasShown(ANSWERED, later(3_600_000)), true);
+    // Check saves both as one moment; older rows are a millisecond or so apart.
+    assert.equal(wasShown(ANSWERED, ANSWERED), false);
+    assert.equal(wasShown(ANSWERED, later(5)), false);
+    assert.equal(wasShown(ANSWERED, null), false);
+    assert.equal(wasShown(later(60_000), later(SHOWN_AFTER_MS)), false, "a newer pick is a new start");
+  });
+
+  test("it comes back shown: the miss struck, the explanation open, nothing left to press", () => {
+    const state = resume({ selectedChoice: "D", isCorrect: false, revealed: true, shown: true });
+    assert.equal(state.gaveUp, true);
+    assert.equal(state.checked, true, "the result card waits for this question for ever");
+    assert.equal(state.isCorrect, false);
+    assert.deepEqual(state.wrongChoices, ["D"]);
+  });
+
+  test("and never as an answer the student worked out", () => {
+    // Picked the right one, did not check it, and asked to see it.
+    const state = resume({ selectedChoice: "B", isCorrect: true, revealed: true, shown: true });
+    assert.equal(state.gaveUp, true);
+    assert.notEqual(state.isCorrect, true, "it says Correct over an answer that was shown");
+    assert.equal(state.selectedChoice, "B");
+    assert.equal(state.serverCorrect, true);
+  });
+
+  test("a miss that was only checked stays open", () => {
+    const state = resume({ selectedChoice: "D", isCorrect: false, revealed: true, shown: false });
+    assert.equal(state.gaveUp, false);
+    assert.equal(state.checked, false);
+  });
+
+  const writer = readFileSync(path.join(ROOT, "src/lib/past-papers-answer.ts"), "utf8");
+  const mark = writer.slice(writer.indexOf("export async function markPastPaperAnswerShown("));
+
+  test("showing it saves the asking and leaves the answer alone", () => {
+    assert.match(mark, /const userId = await getCurrentUserId\(\);/);
+    assert.match(mark, /\.eq\("user_id", userId\)/);
+    assert.match(mark, /Date\.now\(\) \+ SHOWN_AFTER_MS/);
+    assert.doesNotMatch(mark, /selected_choice|is_correct|answered_at/);
+  });
+
+  test("it is sent when the button is pressed, and a failure can be sent again", () => {
+    const src = runnerSource();
+    const show = src.slice(src.indexOf("function showAnswer("));
+    assert.match(show.slice(0, show.indexOf("\n  }\n")), /void sendShown\(id\)/);
+    const send = src.slice(src.indexOf("async function sendShown("));
+    assert.match(send.slice(0, send.indexOf("\n  }\n")), /saveFailed: !saved, unsent \}/);
+    const again = src.slice(src.indexOf("function sendAgain("));
+    assert.match(again.slice(0, again.indexOf("\n  }\n")), /gaveUp\) void sendShown\(id\)/);
   });
 });

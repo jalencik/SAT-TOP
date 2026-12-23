@@ -5,6 +5,8 @@ import { SavedIcon } from "@/components/app/icons";
 import { BackLink } from "@/components/app/BackLink";
 import { MAIN_BUTTON } from "@/components/practice/QuestionBar";
 
+export const metadata = { title: "Saved" };
+
 export default async function SavedPage() {
   const items = await getSavedQuestions();
   const topicCount = new Set(items.map((i) => i.domain)).size;

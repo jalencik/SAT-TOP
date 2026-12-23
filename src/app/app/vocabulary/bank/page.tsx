@@ -1,6 +1,8 @@
 import { BankSearch } from "@/components/vocabulary/BankSearch";
 import { getDailyWords } from "@/lib/daily-words";
 
+export const metadata = { title: "Word bank" };
+
 export default function VocabularyBankPage() {
   return (
     // Not <main>: AppShellClient already renders the page's one <main>

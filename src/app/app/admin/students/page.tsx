@@ -7,6 +7,8 @@ import { listCourseStudents } from "@/lib/course-students";
 import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 
+export const metadata = { title: "Admin: Course students" };
+
 // WHO THE BOOKS ARE OPEN FOR. Paste the emails, and those students can open
 // every book on the Courses page; everybody else sees the books and a lock.
 //

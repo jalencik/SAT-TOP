@@ -4,6 +4,8 @@ import { isStaffRole } from "@/lib/roles";
 import { BackLink } from "@/components/app/BackLink";
 import { CommunityChat } from "@/components/community/CommunityChat";
 
+export const metadata = { title: "Community" };
+
 // One shared room for every signed-in role - students and staff alike (a
 // confirmed product decision, not a gap). canModerate mirrors community.ts's
 // own STAFF_ROLES set (developer/owner/math_mentor/english_mentor), which is

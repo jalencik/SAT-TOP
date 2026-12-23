@@ -10,6 +10,11 @@ import { syncCurrentProfile } from "@/lib/profile";
 // Mistakes are the question bank's own; a book adds its numbers and its Uzbek
 // solutions.
 
+export async function generateMetadata({ params }: { params: Promise<{ book: string }> }) {
+  const book = await getBook((await params).book);
+  return { title: book ? `Practice: ${book.title}` : "Practice" };
+}
+
 export default async function BookPracticePage({
   params,
   searchParams,

@@ -12,6 +12,8 @@ import { isStaffRole } from "@/lib/roles";
 import { BackLink } from "@/components/app/BackLink";
 import { formatTashkentDateTime } from "@/lib/tashkent-time";
 
+export const metadata = { title: "Admin: Lesson sign-ups" };
+
 // WHO ASKED FOR A LESSON, AND HOW TO RING THEM BACK.
 //
 // This is the other half of the public book-a-lesson form. Everything on it is

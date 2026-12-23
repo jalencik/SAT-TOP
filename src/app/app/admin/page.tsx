@@ -12,6 +12,8 @@ import { syncCurrentProfile } from "@/lib/profile";
 import { isAdminLevel, isStaffRole, mentorSubject } from "@/lib/roles";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+export const metadata = { title: "Admin" };
+
 // Every staff role lands here with the same dashboard. The /app/admin layout
 // turns students away with notFound(), and that is still what a student
 // SEES - but Next renders a layout and its page in parallel, not layout

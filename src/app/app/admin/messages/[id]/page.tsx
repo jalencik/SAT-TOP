@@ -6,6 +6,8 @@ import { MessageThread } from "@/components/support/MessageThread";
 import { ThreadStatusSelect } from "@/components/admin/ThreadStatusSelect";
 import { BackLink } from "@/components/app/BackLink";
 
+export const metadata = { title: "Admin: Conversation" };
+
 export default async function AdminThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const profile = await syncCurrentProfile();
   if (!isStaffRole(profile.role)) notFound();

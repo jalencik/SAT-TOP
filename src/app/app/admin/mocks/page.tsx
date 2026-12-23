@@ -5,6 +5,8 @@ import { isStaffRole } from "@/lib/roles";
 import { MockEditor } from "@/components/admin/MockEditor";
 import { BackLink } from "@/components/app/BackLink";
 
+export const metadata = { title: "Admin: Mocks" };
+
 // All four staff roles reach this page - mocks aren't subject-scoped like
 // courses (a single exam covers both R&W and Math), so there's no natural
 // mentor slice of this screen the way there is for /app/admin/courses; a

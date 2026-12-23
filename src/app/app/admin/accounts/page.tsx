@@ -6,6 +6,8 @@ import { isDeveloper, isStaffRole } from "@/lib/roles";
 import { AccountRow } from "@/components/admin/AccountRow";
 import { BackLink } from "@/components/app/BackLink";
 
+export const metadata = { title: "Admin: Accounts" };
+
 // Every staff role reaches this page (see src/app/app/admin/layout.tsx,
 // which lets all staff roles into /app/admin and leaves each sub-page to
 // gate itself, same as every other admin action in this codebase) -

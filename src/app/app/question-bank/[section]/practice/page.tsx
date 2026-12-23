@@ -11,6 +11,8 @@ import { readOpeningQuestion } from "@/lib/opening-question";
 import type { Section } from "@/lib/practice";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 
+export const metadata = { title: "Practice" };
+
 // For difficulty and status only. Their values are fixed tokens the app owns -
 // "E"/"M"/"H" and unanswered/correct/incorrect/marked - so a comma can never
 // appear inside one and splitting on commas is safe.

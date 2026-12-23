@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
+import { ACTIVATE_ROUND_WORDS } from "../src/lib/ai-explain-limits";
 import { pickLastFinished } from "../src/lib/mock-history";
 import { ROLE_LABELS } from "../src/lib/roles";
 import { parseStoredEstimate } from "../src/lib/score-estimate";
@@ -233,7 +234,9 @@ const listWords = load<(search?: string, difficulty?: DifficultyFilter[]) => Pro
   "src/lib/vocabulary.ts",
   "listWords"
 );
-const getPracticeQueue = load<() => Promise<PracticeCard[]>>("src/lib/vocabulary.ts", "getPracticeQueue");
+const getPracticeQueue = load<() => Promise<PracticeCard[]>>("src/lib/vocabulary.ts", "getPracticeQueue", {
+  ACTIVATE_ROUND_WORDS,
+});
 const hydrateMessages = load<(db: Database, rows: Row[], userId: string) => Promise<CommunityMessage[]>>(
   "src/lib/community.ts",
   "hydrateMessages",

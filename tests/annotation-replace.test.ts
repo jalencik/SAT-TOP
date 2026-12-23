@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { idsToDelete } from "../src/lib/annotation-replace";
+import { idsToDelete, keepMarksDrawnMeanwhile } from "../src/lib/annotation-replace";
 
 const ROOT = path.resolve(__dirname, "..");
 
@@ -69,4 +69,59 @@ describe("every annotation surface uses it", () => {
       );
     });
   }
+});
+
+// P9: a highlight drawn in the first seconds of a passage, before its saved
+// highlights had arrived, vanished when they did.
+describe("saved highlights that arrive late join the ones drawn meanwhile", () => {
+  const mark = (id: string) => ({ id });
+  const drawnHere = (id: string) => id.startsWith("pending-") || id === "just-stored";
+
+  test("a mark drawn before the reply stays, beside the saved ones", () => {
+    const merged = keepMarksDrawnMeanwhile(
+      { q1: [mark("a")], q2: [] },
+      { q1: [mark("pending-1")], q2: [mark("just-stored")] },
+      drawnHere
+    );
+    assert.deepEqual(merged, { q1: [mark("a"), mark("pending-1")], q2: [mark("just-stored")] });
+  });
+
+  test("a question the reply does not name keeps its new mark too", () => {
+    assert.deepEqual(keepMarksDrawnMeanwhile({}, { q1: [mark("pending-1")] }, drawnHere), { q1: [mark("pending-1")] });
+  });
+
+  test("no mark is drawn twice, and an old copy does not bring a deleted one back", () => {
+    const merged = keepMarksDrawnMeanwhile(
+      { q1: [mark("just-stored")] },
+      { q1: [mark("just-stored"), mark("deleted-elsewhere")] },
+      drawnHere
+    );
+    assert.deepEqual(merged, { q1: [mark("just-stored")] });
+  });
+
+  test("a question without a new mark keeps the very list that arrived, so it does not redraw", () => {
+    const arrived = { q1: [mark("a")] };
+    assert.equal(keepMarksDrawnMeanwhile(arrived, { q1: [mark("a")] }, drawnHere).q1, arrived.q1);
+  });
+
+  const runner = readFileSync(path.join(ROOT, "src/components/practice/PastPaperRunner.tsx"), "utf8");
+
+  test("past papers merge when the reply arrives", () => {
+    const load = runner.slice(runner.indexOf("getPastPaperAnnotationsForQuestions(ids)"));
+    assert.match(load.slice(0, load.indexOf(".catch(")), /keepMarksDrawnMeanwhile\(byQuestion, prev\.byQuestion, drawnHere\)/);
+  });
+
+  test("the second passage of a section is drawn on before its own marks have arrived", () => {
+    const save = runner.slice(runner.indexOf("async function handleSaveHighlight("));
+    const paint = save.slice(save.indexOf("setLoadedAnnotations("), save.indexOf("await savePastPaperHighlight("));
+    assert.doesNotMatch(paint, /return prev;/, "nothing is painted while another passage's marks are still held");
+    assert.match(paint, /prev\.key === groupKey \? prev\.byQuestion : \{\}/);
+  });
+
+  test("the same words marked again become one mark when the save answers", () => {
+    // The save hands back the row that was there already (one row per span), so
+    // its older copy goes as the pending one takes its id.
+    const save = runner.slice(runner.indexOf("async function handleSaveHighlight("));
+    assert.match(save, /\.filter\(\(a\) => a\.id !== stored\.id\)\s*\.map\(\(a\) => \(a\.id === pendingId \? stored : a\)\)/);
+  });
 });

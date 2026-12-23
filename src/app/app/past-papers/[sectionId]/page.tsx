@@ -9,6 +9,8 @@ import {
 import { PastPaperRunner } from "@/components/practice/PastPaperRunner";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 
+export const metadata = { title: "Past paper" };
+
 export default async function PastPaperSectionPage({
   params,
 }: {
@@ -87,7 +89,7 @@ export default async function PastPaperSectionPage({
   const satTopExplanations = Object.fromEntries(await satTopRead);
   const initialAttempts: Record<
     string,
-    { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean }
+    { selectedChoice: string | null; isCorrect: boolean | null; revealed: boolean; shown: boolean }
   > = {};
   let firstUnanswered = -1;
   questions.forEach((q, i) => {
@@ -99,6 +101,7 @@ export default async function PastPaperSectionPage({
       // pick from a Check and gives the answer away. See migration
       // 20260907120000.
       revealed: a?.revealed ?? false,
+      shown: a?.shown ?? false,
     };
     if (firstUnanswered === -1 && a?.selectedChoice == null) firstUnanswered = i;
   });

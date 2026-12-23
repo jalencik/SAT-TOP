@@ -3,6 +3,8 @@ import { SignOutButton } from "@clerk/nextjs";
 import { syncCurrentProfile } from "@/lib/profile";
 import { TASHKENT } from "@/lib/tashkent-time";
 
+export const metadata = { title: "Profile" };
+
 export default async function ProfilePage() {
   // ONE profile lookup, and no Clerk call of the page's own.
   //
