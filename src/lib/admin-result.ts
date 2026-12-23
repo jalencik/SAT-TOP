@@ -31,7 +31,9 @@
 // async functions, and it would publish this class as an HTTP endpoint besides.
 // Same reasoning as src/lib/exam-containment.ts.
 
-export type AdminResult = { ok: true } | { ok: false; message: string };
+// `note` is for an action that did something besides what was asked: one
+// sentence for the owner about it. Most actions have none.
+export type AdminResult = { ok: true; note?: string } | { ok: false; message: string };
 
 /**
  * A refusal whose message is written for a human and is safe to show them.
@@ -59,10 +61,10 @@ const UNEXPECTED =
  * that is a promise this can keep: every action wrapped in this either
  * completes its writes or refuses before making any.
  */
-export async function runAdminAction(body: () => Promise<void>): Promise<AdminResult> {
+export async function runAdminAction(body: () => Promise<string | void>): Promise<AdminResult> {
   try {
-    await body();
-    return { ok: true };
+    const note = await body();
+    return typeof note === "string" ? { ok: true, note } : { ok: true };
   } catch (error) {
     if (error instanceof AdminRefusal) {
       return { ok: false, message: error.message };

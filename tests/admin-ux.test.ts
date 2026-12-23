@@ -48,6 +48,11 @@ describe("a refusal reaches the owner; a bug does not reach him as jargon", () =
     assert.deepEqual(result, { ok: true });
   });
 
+  test("an action that did more than was asked can say so in one sentence", async () => {
+    const note = "Saved. 2 earlier answers were marked again.";
+    assert.deepEqual(await runAdminAction(async () => note), { ok: true, note });
+  });
+
   test("a raw database error never reaches the screen", async () => {
     // The exact string Postgres produces for a foreign-key violation. It names
     // a table and a constraint and tells the owner nothing except that the

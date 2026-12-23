@@ -484,8 +484,8 @@ export async function getMyPastPaperPerformance(): Promise<PastPaperPerformance 
 // history was destroyed as it was made, and there was nothing to compute a
 // trend from. public.past_paper_attempt_events (migration 20260919140000) is
 // an append-only record of every answer as it was given, written by a trigger
-// on that table so the two can never disagree, and this is the only thing in
-// the app that reads it.
+// on that table so the two can never disagree, and this is the only way a
+// student's screen reads it.
 //
 // WHAT IT IS ALLOWED TO CLAIM. The events table was backfilled with ONE row
 // per surviving attempt row - the answer that stood on 2026-09-19 - and for 41

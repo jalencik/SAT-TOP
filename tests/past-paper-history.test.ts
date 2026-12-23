@@ -1,8 +1,15 @@
-import { test, describe } from "node:test";
+import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import ts from "typescript";
+import * as adminResult from "@/lib/admin-result";
+import type { AdminResult } from "@/lib/admin-result";
+import * as answerCheck from "@/lib/answer-check";
+import * as roles from "@/lib/roles";
+import * as fetchAll from "@/lib/supabase/fetch-all";
+import * as server from "@/lib/supabase/server";
 
 // A PAST-PAPER ANSWER IS KEPT, NOT OVERWRITTEN.
 //
@@ -361,5 +368,318 @@ describe("none of this is reachable from a student's browser", () => {
         `${signature} is not granted to service_role`
       );
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// WHEN THE KEY ITSELF WAS WRONG
+// ---------------------------------------------------------------------------
+
+// An answer is marked once, when it is given, and every number a student sees
+// is counted from that stored mark. So a staff member who corrected a wrong key
+// helped only the students who came later: the ones who had been right all
+// along stayed wrong, on the card, on Performance and on the page itself.
+//
+// Below, the real action runs through the site's real database client. Only
+// what stands behind the client is invented: three small tables that filter,
+// page and count the way the database does, and the trigger that keeps history.
+describe("a corrected key marks the earlier answers again", () => {
+  type Row = Record<string, unknown>;
+  const QUESTION = "2017-01-usa-math-003";
+  let questions: Row[];
+  let attempts: Row[];
+  let events: Row[];
+  // Lets a test break the database, or let a student in, at an exact moment.
+  let before: (method: string, table: string) => Response | void;
+
+  const clock = (minute: number) => new Date(Date.UTC(2026, 8, 20, 9, minute)).toISOString();
+
+  // What the trigger in migration 20260919140000 does: a line for a first
+  // answer, and one more whenever the choice or the mark changes.
+  function store(user: string, choice: string, correct: boolean, minute: number, question = QUESTION) {
+    const old = attempts.find((row) => row.user_id === user && row.question_id === question);
+    const changed = !old || old.selected_choice !== choice || old.is_correct !== correct;
+    const row = old ?? { id: `attempt-${String(attempts.length).padStart(5, "0")}`, user_id: user, question_id: question };
+    Object.assign(row, {
+      selected_choice: choice,
+      is_correct: correct,
+      answered_at: clock(minute),
+      created_at: row.created_at ?? clock(minute),
+      updated_at: clock(minute),
+      checked_at: null,
+    });
+    if (!old) attempts.push(row);
+    if (changed) keep(row);
+  }
+  function keep(row: Row) {
+    events.push({
+      id: events.length + 1,
+      user_id: row.user_id,
+      question_id: row.question_id,
+      selected_choice: row.selected_choice,
+      is_correct: row.is_correct,
+      answered_at: row.answered_at,
+      source: "answer",
+    });
+  }
+
+  function matches(row: Row, url: URL): boolean {
+    for (const [column, filter] of url.searchParams) {
+      if (["select", "order", "offset", "limit", "columns", "on_conflict"].includes(column)) continue;
+      const value = row[column];
+      if (filter.startsWith("eq.")) {
+        if (String(value) !== filter.slice(3)) return false;
+      } else if (filter.startsWith("not.is.")) {
+        if (String(value) === filter.slice(7)) return false;
+      } else if (filter.startsWith("in.(")) {
+        if (!filter.slice(4, -1).split(",").includes(String(value))) return false;
+      } else {
+        throw new Error(`the stand-in database does not know ${column}=${filter}`);
+      }
+    }
+    return true;
+  }
+
+  const database = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = new URL(String(input));
+    const table = url.pathname.replace("/rest/v1/", "");
+    const method = init?.method ?? "GET";
+    const broken = before(method, table);
+    if (broken) return broken;
+
+    const json = (body: unknown, extra: Record<string, string> = {}) =>
+      new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json", ...extra } });
+    if (method === "POST") {
+      assert.equal(table, "past_paper_questions", "a correction may add no row anywhere else");
+      const row = JSON.parse(String(init?.body)) as Row;
+      questions = [...questions.filter((q) => q.id !== row.id), row];
+      return new Response(null, { status: 201 });
+    }
+    const tables: Record<string, Row[]> = {
+      past_paper_questions: questions,
+      past_paper_attempts: attempts,
+      past_paper_attempt_events: events,
+    };
+    const found = tables[table].filter((row) => matches(row, url));
+    if (method === "GET") {
+      const from = Number(url.searchParams.get("offset") ?? 0);
+      const size = Math.min(Number(url.searchParams.get("limit") ?? 1000), 1000);
+      const order = url.searchParams.get("order")?.split(".")[0];
+      if (order) found.sort((a, b) => (a[order]! < b[order]! ? -1 : 1));
+      return json(found.slice(from, from + size));
+    }
+    if (method === "PATCH") {
+      const change = JSON.parse(String(init?.body)) as Row;
+      for (const row of found) {
+        const moved = "is_correct" in change && change.is_correct !== row.is_correct;
+        Object.assign(row, change);
+        if (table === "past_paper_attempts" && moved) keep(row);
+      }
+      return new Response(null, { status: 204, headers: { "content-range": `*/${found.length}` } });
+    }
+    assert.equal(method, "DELETE");
+    assert.equal(table, "past_paper_attempt_events", "a correction may delete nothing a student wrote");
+    events = events.filter((row) => !found.includes(row));
+    return new Response(null, { status: 204 });
+  };
+
+  const refreshed: string[] = [];
+  const actions = (() => {
+    const file = "src/lib/past-papers-admin.ts";
+    const js = ts.transpileModule(read(file), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+      fileName: file,
+    }).outputText;
+    const imports: Record<string, unknown> = {
+      "next/cache": { revalidatePath: (path: string) => refreshed.push(path) },
+      "@/lib/admin-result": adminResult,
+      "@/lib/answer-check": answerCheck,
+      "@/lib/roles": roles,
+      "@/lib/supabase/fetch-all": fetchAll,
+      "@/lib/supabase/server": server,
+      "@/lib/require-admin": { requireStaffAdmin: async () => ({ role: "owner" }) },
+      "@/lib/require-role": { requireRole: async () => ({ role: "owner" }) },
+    };
+    const exported: Record<string, unknown> = {};
+    vm.runInThisContext(`(function (exports, require) {\n${js}\n})`, { filename: file })(exported, (name: string) => {
+      assert.ok(name in imports, `${file} imports ${name}, and this test has no stand-in for it`);
+      return imports[name];
+    });
+    return exported as { savePastPaperQuestion: (form: FormData) => Promise<AdminResult> };
+  })();
+
+  // The form as the staff editor sends it. No choices means a typed answer.
+  function save(correctAnswer: string, { id = QUESTION, choices = ["A", "B", "C", "D"] }: { id?: string; choices?: string[] } = {}) {
+    const form = new FormData();
+    for (const [name, value] of Object.entries({
+      id,
+      sectionId: "2017-01-usa-math",
+      position: "3",
+      stemHtml: "<p>stem</p>",
+      correctAnswer,
+      rationaleHtml: "<p>why</p>",
+    })) {
+      form.set(name, value);
+    }
+    for (const label of choices) {
+      form.append("choiceLabel", label);
+      form.append("choiceHtml", `<p>${label}</p>`);
+    }
+    return actions.savePastPaperQuestion(form);
+  }
+
+  const markOf = (user: string) => attempts.find((row) => row.user_id === user && row.question_id === QUESTION)!.is_correct;
+  const historyOf = (user: string) =>
+    events.filter((row) => row.user_id === user).map((row) => `${row.selected_choice} ${row.is_correct ? "right" : "wrong"}`);
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://db.example.test";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+    globalThis.fetch = database as typeof fetch;
+    questions = [{ id: QUESTION, section_id: "2017-01-usa-math", correct_answer: "B" }];
+    attempts = [];
+    events = [];
+    before = () => {};
+    refreshed.length = 0;
+  });
+
+  test("the students who were right turn right, and nothing else in their row moves", async () => {
+    store("ann", "C", false, 1);
+    store("bob", "B", true, 2);
+    store("cid", "D", false, 3);
+    store("ann", "C", false, 4, "another-question");
+    const old = structuredClone(attempts);
+
+    const result = await save("C");
+
+    assert.equal(questions[0].correct_answer, "C");
+    assert.deepEqual([markOf("ann"), markOf("bob"), markOf("cid")], [true, false, false]);
+    assert.deepEqual(
+      attempts,
+      old.map((row, i) => ({ ...row, is_correct: [true, false, false, false][i] })),
+      "something besides the mark of this question's answers was changed"
+    );
+    assert.deepEqual(result, { ok: true, note: "Saved. 2 earlier answers were marked again." });
+  });
+
+  test("nobody is told they came back to a question that only got a new mark", async () => {
+    // Performance counts a question with two lines of history as answered more
+    // than once, and says how many of those the student now gets right.
+    store("ann", "C", false, 1);
+    store("dan", "B", true, 1);
+    store("dan", "C", false, 9);
+    store("eve", "C", false, 1);
+    store("eve", "B", true, 5);
+    store("eve", "C", false, 9);
+    const given = events.map((row) => [row.id, row.user_id, row.selected_choice, row.answered_at, row.source]);
+
+    await save("C");
+
+    assert.deepEqual(historyOf("ann"), ["C right"], "ann answered once");
+    assert.deepEqual(historyOf("dan"), ["B wrong", "C right"], "dan really came back, and got it");
+    assert.deepEqual(historyOf("eve"), ["C right", "B wrong", "C right"]);
+    assert.deepEqual(
+      events.map((row) => [row.id, row.user_id, row.selected_choice, row.answered_at, row.source]),
+      given,
+      "an answer in the history was changed, added or lost"
+    );
+  });
+
+  test("every answer is reached, not only the first thousand", async () => {
+    for (let i = 0; i < 2300; i++) store(`student-${i}`, "ABCD"[i % 4], i % 4 === 1, 1);
+    const result = await save("C");
+    for (let i = 0; i < 2300; i++) assert.equal(markOf(`student-${i}`), i % 4 === 2, `student ${i} answered ${"ABCD"[i % 4]}`);
+    assert.equal(events.length, 2300, "one line of history per answer, as before");
+    assert.deepEqual(result, { ok: true, note: "Saved. 1,150 earlier answers were marked again." });
+  });
+
+  test("a typed answer is read the way the site reads it everywhere else", async () => {
+    store("ann", ".3333", false, 1);
+    store("bob", "$ 2 / 6", false, 1);
+    store("cid", "0.5", true, 1);
+    store("dan", "a & b, (c)=50%+", true, 1);
+    store("eve", "0.33", false, 1);
+    const result = await save("1/3 or .333", { choices: [] });
+    assert.deepEqual(["ann", "bob", "cid", "dan", "eve"].map(markOf), [true, true, false, false, false]);
+    assert.deepEqual(result, { ok: true, note: "Saved. 4 earlier answers were marked again." });
+  });
+
+  test("a student who changes the answer meanwhile keeps the mark of the new one", async () => {
+    store("ann", "B", true, 1);
+    before = (method, table) => {
+      // Between our reading and our writing: ann moves to C, marked by the new key.
+      if (method === "PATCH" && table === "past_paper_attempts") store("ann", "C", true, 2);
+    };
+    await save("C");
+    assert.equal(markOf("ann"), true);
+    assert.deepEqual(historyOf("ann"), ["B wrong", "C right"]);
+  });
+
+  test("if the second half fails, staff read what is saved, and saving again finishes it", async (t) => {
+    t.mock.method(console, "error", () => {});
+    store("ann", "C", false, 1);
+    store("bob", "B", true, 1);
+    for (const table of ["past_paper_attempts", "past_paper_attempt_events"]) {
+      let failed = false;
+      before = (method, asked) => {
+        if (failed || method !== "PATCH" || asked !== table) return;
+        failed = true;
+        return new Response('{"message":"Gateway Timeout"}', { status: 504 });
+      };
+      const result = await save("C");
+      assert.equal(failed, true);
+      assert.deepEqual(result, {
+        ok: false,
+        message:
+          "The question is saved, but the earlier answers to it are not all marked again yet. Press Save changes once more to finish.",
+      });
+      assert.equal(questions[0].correct_answer, "C", "the key was not saved after all");
+      assert.ok(refreshed.length > 0, "the list still shows the old key");
+    }
+
+    assert.equal((await save("C")).ok, true);
+    assert.deepEqual([markOf("ann"), markOf("bob")], [true, false]);
+    assert.deepEqual([historyOf("ann"), historyOf("bob")], [["C right"], ["B wrong"]]);
+  });
+
+  test("one strange row cannot hold up everybody else's mark", async () => {
+    // The box takes any length, and the answer travels in the request's address.
+    store("ann", `B${" ".repeat(9000)}`, true, 1);
+    store("bob", "C", false, 1);
+    before = () => {};
+    const inner = globalThis.fetch;
+    globalThis.fetch = (async (input, init) =>
+      String(input).length > 8000 ? new Response("too long", { status: 414 }) : inner(input, init)) as typeof fetch;
+    assert.equal((await save("C")).ok, true);
+    assert.equal(markOf("bob"), true);
+  });
+
+  test("an edit that changes no mark saves quietly and writes to no student's row", async () => {
+    store("ann", "B", true, 1);
+    store("bob", "C", false, 1);
+    before = (method, table) => {
+      assert.ok(method === "GET" || table === "past_paper_questions", `${method} on ${table} for a corrected typo`);
+    };
+    assert.deepEqual(await save("B"), { ok: true });
+  });
+
+  test("one answer is one answer, and the staff member reads it under the question", async () => {
+    store("ann", "C", false, 1);
+    assert.deepEqual(await save("C"), { ok: true, note: "Saved. 1 earlier answer was marked again." });
+
+    const editor = stripTs(read("src/components/admin/PastPaperEditor.tsx"));
+    assert.match(editor, /onDone\(result\.note\)/, "the form drops the sentence");
+    const row = tsFunction(editor, "function QuestionRow(");
+    assert.match(row, /onDone=\{\(saved\) => \{\s*setNote\(saved \?\? null\);/);
+    assert.match(row, /\{note\}/, "the row never shows it");
+  });
+
+  test("and this is the only place in the app that reaches into the history", () => {
+    // The trigger writes it. A corrected mark is the one thing the app may put
+    // there, and the tests above show that no answer is changed, added or lost.
+    const naming = (readdirSync(path.join(ROOT, "src"), { recursive: true }) as string[])
+      .filter((name) => /\.tsx?$/.test(name) && stripTs(read(path.join("src", name))).includes("past_paper_attempt_events"))
+      .map((name) => name.split(path.sep).join("/"));
+    assert.deepEqual(naming, ["lib/past-papers-admin.ts"]);
   });
 });

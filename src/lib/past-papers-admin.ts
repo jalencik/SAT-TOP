@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { AdminRefusal, runAdminAction, type AdminResult } from "@/lib/admin-result";
+import { isAnswerCorrect } from "@/lib/answer-check";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireStaffAdmin } from "@/lib/require-admin";
 import { requireRole } from "@/lib/require-role";
@@ -479,7 +480,7 @@ export async function savePastPaperQuestion(formData: FormData): Promise<AdminRe
   return runAdminAction(() => savePastPaperQuestionImpl(formData));
 }
 
-async function savePastPaperQuestionImpl(formData: FormData): Promise<void> {
+async function savePastPaperQuestionImpl(formData: FormData): Promise<string | undefined> {
   const sectionId = String(formData.get("sectionId") ?? "");
   // Before the field checks below, so a mentor probing another section is
   // refused on authorization rather than told which fields it wanted.
@@ -580,6 +581,129 @@ async function savePastPaperQuestionImpl(formData: FormData): Promise<void> {
 
   revalidatePath("/app/admin/past-papers");
   revalidatePath(`/app/past-papers/${sectionId}`);
+  // Nobody has answered a question that did not exist a moment ago.
+  if (!existingId) return undefined;
+
+  let marked: number;
+  try {
+    // The same two kinds, told apart the same way, as past-papers-answer.ts.
+    const type = choices ? "mcq" : "spr";
+    marked = await markEarlierAnswersAgain(id, (given) => isAnswerCorrect(type, given, correctAnswer));
+  } catch (error) {
+    // The question is saved by now, so the usual "nothing was changed" would
+    // send staff away believing the wrong key is still there.
+    console.error("[past-papers] the earlier answers were not all marked again:", error);
+    throw new AdminRefusal(
+      "The question is saved, but the earlier answers to it are not all marked again yet. " +
+        "Press Save changes once more to finish."
+    );
+  }
+  if (marked === 0) return undefined;
+  return marked === 1
+    ? "Saved. 1 earlier answer was marked again."
+    : `Saved. ${marked.toLocaleString("en-US")} earlier answers were marked again.`;
+}
+
+// A CORRECTED KEY ALSO REACHES THE ANSWERS ALREADY GIVEN.
+//
+// An answer is marked once, when the student gives it (past-papers-answer.ts),
+// and every number they see is counted from that stored mark. So correcting a
+// wrong key used to help only the students who came later: the ones who had
+// been right stayed wrong, on the section's card, on Performance and in red
+// when they opened the section again.
+//
+// This runs on every edit, also when the key stayed the same. That is what
+// makes "save it once more" finish the job after a failure, and it costs one
+// read when all marks are right already.
+//
+// It reads the answers of every student to this one question. The caller has
+// checked that this staff member may edit the question, and nothing leaves
+// here but a number.
+async function markEarlierAnswersAgain(
+  questionId: string,
+  isRight: (given: string) => boolean
+): Promise<number> {
+  const { marked } = await markAgain("past_paper_attempts", questionId, isRight);
+
+  // THE HISTORY NEEDS THE NEW MARKS TOO, AND ONE LINE LESS.
+  //
+  // A trigger writes a line into past_paper_attempt_events whenever an answer
+  // changes, and it takes a new mark for a changed answer. Performance counts
+  // two lines as "you came back to this question", so with that line left in,
+  // a student would read that they came back to a question they never opened
+  // again. The line repeats the answer of the one before it, which a real
+  // second answer never does, so it can be told apart and taken out. What a
+  // student answered, and when, is never touched.
+  const history = await markAgain("past_paper_attempt_events", questionId, isRight);
+  const lastAnswer = new Map<string, string | null>();
+  const repeats: (string | number)[] = [];
+  for (const line of history.rows) {
+    if (line.selected_choice !== null && lastAnswer.get(line.user_id) === line.selected_choice) {
+      repeats.push(line.id);
+    }
+    lastAnswer.set(line.user_id, line.selected_choice);
+  }
+  const supabase = createServerSupabaseClient();
+  // In portions, because the ids travel in the request's address.
+  for (let i = 0; i < repeats.length; i += 200) {
+    const { error } = await supabase
+      .from("past_paper_attempt_events")
+      .delete()
+      .eq("question_id", questionId)
+      .in("id", repeats.slice(i, i + 200));
+    if (error) throw error;
+  }
+  return marked;
+}
+
+type MarkedAnswer = {
+  id: string | number;
+  user_id: string;
+  selected_choice: string | null;
+  is_correct: boolean | null;
+};
+
+// Puts the right mark beside every answer to one question, in one of the two
+// tables that keep them. One update per different answer, never one per
+// student: a thousand students who chose B are one update. The answer is part
+// of the condition, so a student who changes theirs at this very moment keeps
+// the mark that came with the new one.
+async function markAgain(
+  table: "past_paper_attempts" | "past_paper_attempt_events",
+  questionId: string,
+  isRight: (given: string) => boolean
+): Promise<{ rows: MarkedAnswer[]; marked: number }> {
+  const supabase = createServerSupabaseClient();
+  const rows = await fetchAllRows<MarkedAnswer>((from, to) =>
+    supabase
+      .from(table)
+      .select("id, user_id, selected_choice, is_correct")
+      .eq("question_id", questionId)
+      .order("id")
+      .range(from, to)
+  );
+
+  const newMarks = new Map<string, boolean>();
+  for (const { selected_choice: given, is_correct: mark } of rows) {
+    // No answer on a printed test is this long. One that is would not fit into
+    // the request, and must not keep everybody else's marks waiting.
+    if (given === null || given.length > 100) continue;
+    const right = isRight(given);
+    if (mark !== right) newMarks.set(given, right);
+  }
+
+  let marked = 0;
+  for (const [given, right] of newMarks) {
+    const { count, error } = await supabase
+      .from(table)
+      .update({ is_correct: right }, { count: "exact" })
+      .eq("question_id", questionId)
+      .eq("selected_choice", given)
+      .not("is_correct", "is", right);
+    if (error) throw error;
+    marked += count ?? 0;
+  }
+  return { rows, marked };
 }
 
 export async function deletePastPaperQuestion(id: string, sectionId: string): Promise<AdminResult> {

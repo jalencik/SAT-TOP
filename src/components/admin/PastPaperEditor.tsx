@@ -498,6 +498,9 @@ function QuestionRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What the last save did besides saving: a corrected key marks the earlier
+  // answers again, and this says how many.
+  const [note, setNote] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   if (editing) {
@@ -507,7 +510,10 @@ function QuestionRow({
           sectionId={sectionId}
           question={question}
           nextPosition={question.position}
-          onDone={() => setEditing(false)}
+          onDone={(saved) => {
+            setNote(saved ?? null);
+            setEditing(false);
+          }}
         />
       </li>
     );
@@ -554,6 +560,11 @@ function QuestionRow({
           className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-red disabled:opacity-50"
         />
       </span>
+      {note && (
+        <p role="status" className="w-full text-sm text-text-2">
+          {note}
+        </p>
+      )}
       {error && <p className="w-full text-sm text-red">{error}</p>}
     </li>
   );
@@ -568,7 +579,7 @@ function QuestionForm({
   sectionId: string;
   question?: AdminPastPaperQuestion;
   nextPosition: number;
-  onDone: () => void;
+  onDone: (note?: string) => void;
 }) {
   const [choices, setChoices] = useState<PastPaperChoice[]>(
     question?.choices ?? [
@@ -601,7 +612,7 @@ function QuestionForm({
               return;
             }
             formEl.reset();
-            onDone();
+            onDone(result.note);
           } catch {
             setError("Could not reach the server. Nothing was changed.");
           }
@@ -741,7 +752,7 @@ function QuestionForm({
         </button>
         <button
           type="button"
-          onClick={onDone}
+          onClick={() => onDone()}
           className="min-h-11 rounded-control px-3 text-sm text-text-2 hover:text-text"
         >
           Cancel
