@@ -8,6 +8,7 @@ import { lookupWord, type DictionaryEntry } from "@/lib/dictionary";
 import { correctionsFor, suggestSpelling } from "@/lib/datamuse";
 import { groqChat } from "@/lib/groq";
 import { consumeAiBudget, logAiRefusal } from "@/lib/ai-budget";
+import { ACTIVATE_ROUND_WORDS, AI_WORD_CHECKS_PER_DAY, passesInAMoment } from "@/lib/ai-explain-limits";
 import { isSameWord, likePatternForWord } from "@/lib/vocabulary-identity";
 
 const VOCAB_PATHS = [
@@ -584,7 +585,7 @@ type DueRow = {
   vocabulary_words: WordRow;
 };
 
-export async function getPracticeQueue(limit = 20): Promise<PracticeCard[]> {
+export async function getPracticeQueue(limit = ACTIVATE_ROUND_WORDS): Promise<PracticeCard[]> {
   const userId = await getCurrentUserId();
   const supabase = createServerSupabaseClient();
 
@@ -739,15 +740,18 @@ export async function deleteWordForever(wordId: string): Promise<void> {
 // one. The same defensive pattern as src/lib/ai-explain.ts, in the same
 // order:
 //   1. cache    - de-dupes an identical resubmission (see recentMatchCache)
-//   2. budget   - src/lib/ai-budget.ts, the same shared ceiling every other
-//                 AI feature in this app goes through
+//   2. budget   - src/lib/ai-budget.ts, the gate every AI feature in this
+//                 app goes through. Words have an allowance of their own, one
+//                 full round a day; the platform's total counts them too
 //   3. one attempt - never a retry, same reason as everywhere else in this
 //                 app: a retry loop is how a rate limit becomes a bill
 //   4. graceful failure - card.word/definition/example are already on the
 //                 client from the initial page load (getPracticeQueue), so a
 //                 failed or refused grade never blocks the student from
 //                 seeing them or rating the word. Only the percentage is
-//                 ever missing.
+//                 ever missing. When the check will work again in a moment
+//                 (`again`), the meaning waits for it, or for "Show the
+//                 answer": a score given after reading it is worth nothing.
 //
 // What this is NOT: a second source of truth for the word's definition. The
 // definition graded against is read fresh from the DB and scoped to this
@@ -770,7 +774,11 @@ export type MatchBand = "red" | "yellow" | "green";
 
 export type MatchResult =
   | { status: "ok"; percent: number; band: MatchBand; source: "cache" | "generated" }
-  | { status: "unavailable"; message: string };
+  | { status: "unavailable"; message: string; again: boolean };
+
+// The two ways a score is gone for today end the same way: the student grades
+// the word themselves, with the meaning in front of them.
+const RATE_IT_YOURSELF = "Compare your answer with the meaning, then rate the word yourself.";
 
 function bandForPercent(percent: number): MatchBand {
   if (percent >= 70) return "green";
@@ -910,12 +918,12 @@ type MatchProviderReason = "not_configured" | "rate_limited" | "upstream" | "net
 // completely different things of a student.
 function matchProviderMessage(reason: MatchProviderReason): string {
   const MESSAGES: Record<MatchProviderReason, string> = {
-    not_configured: "Match scoring isn't switched on yet.",
+    not_configured: `Match scoring isn't switched on yet. ${RATE_IT_YOURSELF}`,
     rate_limited: "Too many students are checking right now. Try again in a moment.",
-    upstream: "Match scoring had a problem just now.",
+    upstream: "Match scoring had a problem just now. Try again in a moment.",
     network: "Could not reach the match scoring service. Check your connection.",
-    empty: "Nothing came back that time.",
-    unparseable: "Couldn't read a score that time.",
+    empty: "Nothing came back that time. Check again.",
+    unparseable: "Couldn't read a score that time. Check again.",
   };
   return MESSAGES[reason];
 }
@@ -927,7 +935,7 @@ export async function checkDefinitionMatch(wordId: string, guess: string): Promi
   const userId = await getCurrentUserId();
   const trimmedGuess = guess.trim().slice(0, MAX_GUESS_CHARS);
   if (!trimmedGuess) {
-    return { status: "unavailable", message: "Type a definition first." };
+    return { status: "unavailable", message: "Type a definition first.", again: true };
   }
 
   const supabase = createServerSupabaseClient();
@@ -942,7 +950,7 @@ export async function checkDefinitionMatch(wordId: string, guess: string): Promi
     .maybeSingle();
   if (wordErr) throw wordErr;
   if (!wordRow || !wordRow.definition) {
-    return { status: "unavailable", message: "This word has no definition to check against yet." };
+    return { status: "unavailable", message: "This word has no definition to check against yet.", again: false };
   }
 
   // 1. Cache first, before anything is spent - see recentMatchCache above.
@@ -960,13 +968,13 @@ export async function checkDefinitionMatch(wordId: string, guess: string): Promi
   if (!grant.allowed) {
     const MESSAGES: Record<typeof grant.reason, string> = {
       user_minute: "That was quick. Wait a moment and check again.",
-      user_day: "You have used today's AI matching. It comes back tomorrow.",
-      global_day: "Match scoring is resting for today.",
+      user_day: `You have used your ${AI_WORD_CHECKS_PER_DAY} word checks for today. ${RATE_IT_YOURSELF} Checks come back tomorrow.`,
+      global_day: `There are no more word checks today. ${RATE_IT_YOURSELF} Checks come back tomorrow.`,
       // The platform is busy, not this student. Never phrased as something
       // they did - they may not have used it at all today.
       global_minute: "A lot of students are using this right now. Try again in a moment.",
     };
-    return { status: "unavailable", message: MESSAGES[grant.reason] };
+    return { status: "unavailable", message: MESSAGES[grant.reason], again: passesInAMoment(grant.reason) };
   }
 
   // 3. ONE attempt. No retry, ever - see the header of ai-budget.ts. The
@@ -993,7 +1001,11 @@ export async function checkDefinitionMatch(wordId: string, guess: string): Promi
     // header has the full reasoning.
     await grant.release(result.reason);
     await logAiRefusal({ userId, feature: "activate", questionId: null, reason: result.reason });
-    return { status: "unavailable", message: matchProviderMessage(result.reason) };
+    return {
+      status: "unavailable",
+      message: matchProviderMessage(result.reason),
+      again: passesInAMoment(result.reason),
+    };
   }
 
   const percent = clampPercent(result.text);
@@ -1008,7 +1020,7 @@ export async function checkDefinitionMatch(wordId: string, guess: string): Promi
     await grant.release("unparseable");
     await logAiRefusal({ userId, feature: "activate", questionId: null, reason: "unparseable" });
     console.error(`[vocabulary] Groq returned an unparseable match score: ${result.text.slice(0, 100)}`);
-    return { status: "unavailable", message: matchProviderMessage("unparseable") };
+    return { status: "unavailable", message: matchProviderMessage("unparseable"), again: true };
   }
 
   rememberMatch(cacheKey, percent);

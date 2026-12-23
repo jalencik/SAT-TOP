@@ -6,6 +6,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as datamuse from "../src/lib/datamuse";
 import { fetchAllRows } from "../src/lib/supabase/fetch-all";
+import * as aiLimits from "../src/lib/ai-explain-limits";
 import * as identity from "../src/lib/vocabulary-identity";
 import type { QuickAddResult } from "../src/lib/vocabulary";
 
@@ -197,6 +198,7 @@ function addWordsTo(db: ReturnType<typeof library>) {
     "@/lib/datamuse": datamuse,
     "@/lib/groq": { groqChat: notHere },
     "@/lib/ai-budget": { consumeAiBudget: notHere, logAiRefusal: notHere },
+    "@/lib/ai-explain-limits": aiLimits,
     "@/lib/vocabulary-identity": identity,
   }).quickAddWord;
 }
