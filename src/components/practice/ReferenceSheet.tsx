@@ -153,7 +153,7 @@ export function ReferenceSheet({
               <path d="M16 56h50L16 27v29Z" />
               <path d="M16 48h8v8" />
               <path d="M56 56a10 10 0 0 0-4-8" />
-              <text x="46" y="52" {...labelProps}>
+              <text x="47" y="54" textAnchor="end" {...labelProps}>
                 30&#176;
               </text>
               <text x="20" y="24" {...labelProps}>
@@ -177,11 +177,12 @@ export function ReferenceSheet({
             <svg {...figureProps}>
               <path d="M18 56h44L18 12v44Z" />
               <path d="M18 48h8v8" />
-              <path d="M50 56a14 14 0 0 0-5-11" />
-              <text x="38" y="52" {...labelProps}>
+              <path d="M50 56a12 12 0 0 0-3.5-8.5" />
+              <path d="M18 22a10 10 0 0 0 7.07-2.93" />
+              <text x="44" y="54" textAnchor="end" {...labelProps}>
                 45&#176;
               </text>
-              <text x="22" y="24" {...labelProps}>
+              <text x="20" y="38" {...labelProps}>
                 45&#176;
               </text>
             </svg>
@@ -219,7 +220,7 @@ export function ReferenceSheet({
               <path d="M20 18v34M60 18v34" />
               <path d="M20 52a20 7 0 0 0 40 0" />
               <path d="M40 18h20" strokeDasharray="3 3" />
-              <text x="47" y="15" {...labelProps}>
+              <text x="46" y="9" {...labelProps}>
                 r
               </text>
               <text x="64" y="38" {...labelProps}>
@@ -236,8 +237,8 @@ export function ReferenceSheet({
             <svg {...figureProps}>
               <circle cx="40" cy="36" r="24" />
               <ellipse cx="40" cy="36" rx="24" ry="8" strokeDasharray="3 3" />
-              <path d="M40 36h24" />
-              <text x="50" y="33" {...labelProps}>
+              <path d="M40 36 58.4 20.6" />
+              <text x="45" y="23" {...labelProps}>
                 r
               </text>
             </svg>
@@ -253,7 +254,7 @@ export function ReferenceSheet({
               <ellipse cx="40" cy="54" rx="22" ry="7" />
               <path d="M40 54h22" strokeDasharray="3 3" />
               <path d="M40 10v44" strokeDasharray="3 3" />
-              <text x="49" y="51" {...labelProps}>
+              <text x="64" y="58" {...labelProps}>
                 r
               </text>
               <text x="31" y="38" {...labelProps}>
@@ -268,16 +269,17 @@ export function ReferenceSheet({
         <Row
           figure={
             <svg {...figureProps}>
-              <path d="M40 10 14 50l26 12 38-16-38-36Z" />
-              <path d="M14 50l38 6 26-22" strokeDasharray="3 3" />
-              <path d="M40 10v46" strokeDasharray="3 3" />
-              <text x="24" y="62" {...labelProps}>
+              <path d="M46 8 10 46 36 60 82 50Z" />
+              <path d="M46 8 36 60" />
+              <path d="M10 46 56 36 82 50M46 8 56 36" strokeDasharray="3 3" />
+              <path d="M46 8v40" strokeDasharray="3 3" />
+              <text x="17" y="62" {...labelProps}>
                 &#8467;
               </text>
-              <text x="62" y="54" {...labelProps}>
+              <text x="60" y="66" {...labelProps}>
                 w
               </text>
-              <text x="43" y="36" {...labelProps}>
+              <text x="48" y="46" {...labelProps}>
                 h
               </text>
             </svg>
