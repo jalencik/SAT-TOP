@@ -19,6 +19,14 @@ function headlineFor(accuracy: number, answered: number): { title: string; line:
   if (answered === 0) {
     return { title: "Set ended", line: "You did not answer anything this time. Come back when you are ready." };
   }
+  // Under five answers there is no verdict to give, only the fact (Dec 26
+  // audit, F-054: one right answer earned "Outstanding").
+  if (answered < 5) {
+    return {
+      title: answered === 1 ? "1 question answered" : `${answered} questions answered`,
+      line: "Answer five or more in a set for a fuller picture of where you stand.",
+    };
+  }
   if (accuracy >= 90) return { title: "Outstanding", line: "This is the level that moves your score." };
   if (accuracy >= 75) return { title: "Strong set", line: "Fix the few misses below and this becomes automatic." };
   if (accuracy >= 50) return { title: "Good work", line: "The skills below are where your next points are." };

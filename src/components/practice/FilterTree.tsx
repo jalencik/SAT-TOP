@@ -235,7 +235,13 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
   // still tagged with the previous filterKey) reads the same as "no count
   // yet" here - the render below is what actually says "Counting…".
   const currentTotal = counting ? null : (matching?.total ?? null);
-  const startCount = currentTotal === null ? null : Math.min(currentTotal, sessionSizeOf(sessionLength));
+  // WHAT IS SHOWN WHILE THE SERVER COUNTS (Dec 26 audit, F-065: every tap
+  // showed "Counting…" for about a second, and "Start (25)" shrank to "Start"
+  // and grew back). The device's own count, from the same matrices the chips
+  // use, stands in until the server's arrives; only the server's count can
+  // disable the button.
+  const shownTotal = currentTotal ?? (counting ? summaryCount : null);
+  const startCount = shownTotal === null ? null : Math.min(shownTotal, sessionSizeOf(sessionLength));
 
   function toggleDomain(domain: string) {
     setExpanded((prev) => {
@@ -561,13 +567,11 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               "Clear all", a short count and "Start (25)" fit on one line. */}
           <div className="flex min-w-0 items-center gap-3">
             <span className="truncate text-sm text-text-2" role="status" aria-live="polite">
-              {counting
-                ? "Counting…"
-                : currentTotal === null
-                  ? ""
-                  : currentTotal === 0
-                    ? "Nothing matches"
-                    : `${currentTotal.toLocaleString("en-US")} match`}
+              {shownTotal === null
+                ? ""
+                : shownTotal === 0
+                  ? "Nothing matches"
+                  : `${shownTotal.toLocaleString("en-US")} match`}
             </span>
             <button
               type="button"
@@ -579,7 +583,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               // second session behind the first.
               disabled={currentTotal === 0 || starting}
               aria-busy={starting}
-              className={`${MAIN_BUTTON} shrink-0 px-7`}
+              className={`${MAIN_BUTTON} min-w-[8.5rem] shrink-0 px-7 tabular-nums`}
             >
               {starting ? "Starting…" : startCount === null ? "Start" : `Start (${startCount})`}
             </button>

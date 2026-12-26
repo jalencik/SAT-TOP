@@ -2120,7 +2120,11 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             }
             value={estimate ? String(estimate.totalMid) : `${correct} of ${asked}`}
             note={
-              estimate ? `Estimated score, between ${estimate.totalLow} and ${estimate.totalHigh}` : "questions correct"
+              estimate
+                ? estimate.totalLow === estimate.totalHigh
+                  ? "Estimated score"
+                  : `Estimated score, between ${estimate.totalLow} and ${estimate.totalHigh}`
+                : "questions correct"
             }
             climb={
               estimate

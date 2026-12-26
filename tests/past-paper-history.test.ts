@@ -348,9 +348,12 @@ describe("a student can see themselves improving", () => {
     assert.match(block, /reworkedQuestions === 0[\s\S]{0,80}return null/);
   });
 
-  test("a backfilled first attempt is labelled as an estimate on the screen", () => {
+  test("the screen does not explain how the history was kept", () => {
+    // It used to say how many first attempts were estimated. The owner's audit
+    // (Dec 26, F-062) read that as a note about the database, not about the
+    // student's progress, so it is not printed.
     const block = tsFunction(page, "function PastPaperImprovement(");
-    assert.match(block, /improvement\.estimatedFirstAttempts/);
+    assert.doesNotMatch(block, /before this history was kept/);
   });
 });
 

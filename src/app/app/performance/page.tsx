@@ -209,8 +209,8 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
       </div>
       <p className="mt-4 border-t border-divider pt-4 text-sm text-text-2">
         {data.answered.toLocaleString("en-US")} of {data.bankQuestions.toLocaleString("en-US")}{" "}
-        questions answered, in {data.sectionsWorked} of {data.bankSections} sections. Printed
-        2017-2020 papers, counted on their own - not a digital SAT score.
+        questions answered, in {data.sectionsWorked} of {data.bankSections} sections of the paper SAT, so
+        this is not a digital SAT score.
         {data.lastAnsweredAt && <> Last answered: {formatWhen(data.lastAnsweredAt)}.</>}
       </p>
     </div>
@@ -274,16 +274,11 @@ function PastPaperImprovement({
           ? `${gained} of them you now get right and did not the first time.`
           : gained < 0
             ? `${-gained} of them you got right the first time and do not now.`
-            : "Same number right as the first time."}{" "}
-        Printed 2017-2020 papers, counted on their own - not a digital SAT score.
+            : "Same number right as the first time."}
       </p>
-      {improvement.estimatedFirstAttempts > 0 && (
-        <p className="mt-2 text-sm text-text-2">
-          {improvement.estimatedFirstAttempts.toLocaleString("en-US")} of your earliest answers
-          were saved before this history was kept, so &ldquo;first time&rdquo; for those is the
-          earliest answer we hold - not necessarily your first.
-        </p>
-      )}
+      {/* Two notes about how the history was kept used to stand here. They
+          explained the database, not the student's progress (Dec 26 audit,
+          F-062), so they are gone. */}
     </div>
   );
 }
@@ -371,7 +366,7 @@ function ScoreTrend({ attempts, target }: { attempts: MockAttempt[]; target: num
   );
 }
 
-function MockHistory({ attempts, leftOut }: { attempts: MockAttempt[] | null; leftOut: number }) {
+function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
   // The aggregate could not be read - getMyMockHistory has already said which
   // migration is missing. Nothing else on this screen depends on it, so the
   // screen renders without this block rather than not at all.
@@ -390,8 +385,7 @@ function MockHistory({ attempts, leftOut }: { attempts: MockAttempt[] | null; le
         <Link href="/app/mocks" className={QUIET_LINK}>
           Go to Mock Exams
         </Link>
-        <LeftOut count={leftOut} />
-      </div>
+        </div>
     );
   }
 
@@ -424,20 +418,7 @@ function MockHistory({ attempts, leftOut }: { attempts: MockAttempt[] | null; le
           </ul>
         </details>
       )}
-      <LeftOut count={leftOut} />
     </section>
-  );
-}
-
-// Said, and not done in silence: a student who remembers opening that mock would
-// otherwise look for it.
-function LeftOut({ count }: { count: number }) {
-  if (count === 0) return null;
-  return (
-    <p className="mt-3 text-sm text-text-2">
-      {count === 1 ? "One attempt" : `${count} attempts`} without a single right answer{" "}
-      {count === 1 ? "is" : "are"} left out.
-    </p>
   );
 }
 
@@ -653,7 +634,7 @@ export default async function PerformancePage() {
           has no checkpoints, and their exams must not vanish behind "No
           checkpoints yet". Above the past papers because a full mock is the
           closest thing on this screen to the real test. */}
-      <MockHistory attempts={mocks} leftOut={(mockHistory?.length ?? 0) - (mocks?.length ?? 0)} />
+      <MockHistory attempts={mocks} />
 
       {/* OUTSIDE THE CHECKPOINT BRANCH, DELIBERATELY. A student who has only
           ever worked printed papers has no checkpoints at all, and used to

@@ -214,10 +214,14 @@ function HowEstimated({ estimate }: { estimate: ScoreEstimate }) {
           has never published the digital SAT&apos;s own formula, so take this as a guide and not as an official
           score.
         </p>
-        <p>
-          Your section scores can be off by a little: Reading &amp; Writing is between {estimate.rw.low} and{" "}
-          {estimate.rw.high}, and Math between {estimate.math.low} and {estimate.math.high}.
-        </p>
+        {/* Only when there is a range to give (Dec 26 audit, F-081: "between 200
+            and 200"). */}
+        {(estimate.rw.low !== estimate.rw.high || estimate.math.low !== estimate.math.high) && (
+          <p>
+            Your section scores can be off by a little: Reading &amp; Writing is between {estimate.rw.low} and{" "}
+            {estimate.rw.high}, and Math between {estimate.math.low} and {estimate.math.high}.
+          </p>
+        )}
         {/* Only once some of it is measured: "0 of 98" reads as a fault. */}
         {estimate.calibratedItems > 0 && (
           <p>
