@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FilterChip } from "@/components/app/FilterControls";
 import { CheckIcon, ChevronRightIcon } from "@/components/app/icons";
 import { MAIN_BUTTON } from "@/components/practice/QuestionBar";
+import { LoadingMountain } from "@/components/app/LoadingMountain";
 import { useTapGuard } from "@/components/practice/useTapGuard";
 import { DEFAULT_TIMING_MODE, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 // Type-only: erased at compile time, so importing from practice.ts (a
@@ -328,6 +329,16 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
 
   return (
     <>
+      {/* THE SCREEN ANSWERS THE TAP AT ONCE (Dec 26 audit, F-014: two
+          seconds with only the button's label changing). The set is drawn on
+          the server and cannot be prefetched (see handleStart), so the wait
+          stays; what changes is that it is shown, with the same mountain as
+          every other wait. */}
+      {starting && (
+        <div className="fixed inset-0 z-50 flex bg-canvas">
+          <LoadingMountain label="Preparing your set" />
+        </div>
+      )}
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-4 pb-8">
         {showFinishedNotice && (
           <p role="status" className="mb-4 rounded-control bg-surface px-4 py-3 text-text">
