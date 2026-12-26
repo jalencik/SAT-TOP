@@ -45,6 +45,7 @@ export function SessionSummary({
   remainingUnseen = 0,
   poolIsUnseen = true,
   checkpointSaved,
+  totalSeconds: clockSeconds,
 }: {
   results: SessionResult[];
   totalQuestions: number;
@@ -63,11 +64,16 @@ export function SessionSummary({
   poolIsUnseen?: boolean;
   // Endless only: whether THIS batch was just written to practice_checkpoints.
   checkpointSaved?: boolean;
+  /** The set's own clock at Finish, when the screen kept one. */
+  totalSeconds?: number;
 }) {
   const answered = results.length;
   const correct = results.filter((r) => r.correct).length;
   const accuracy = answered === 0 ? 0 : Math.round((correct / answered) * 100);
-  const totalSeconds = results.reduce((sum, r) => sum + r.seconds, 0);
+  // The set's own clock when the screen has one (Dec 26 audit, F-055: the
+  // header said 9:14 and the summary said 27s); otherwise the time on the
+  // answered questions added up.
+  const totalSeconds = clockSeconds ?? results.reduce((sum, r) => sum + r.seconds, 0);
   const { title, line } = headlineFor(accuracy, answered);
 
   const bySkill = new Map<string, { total: number; wrong: number }>();

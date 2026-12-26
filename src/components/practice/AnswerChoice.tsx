@@ -100,10 +100,17 @@ export function AnswerChoice({
           onClick={onPick}
           aria-pressed={selected}
           data-choice={look}
-          className={`relative flex w-full gap-[0.9375rem] rounded-choice border px-[0.9375rem] py-3.5 text-left transition-[background-color,border-color,color] ease-out ${
-            // A pick answers at once; the verdict eases in (Dec 26, the owner:
-            // "when you check the answer, it reacts too fast").
-            look === "correct" || look === "incorrect" ? "duration-300" : "duration-150"
+          className={`relative flex w-full gap-[0.9375rem] rounded-choice border px-[0.9375rem] py-3.5 text-left transition-[background-color,border-color,color] duration-150 ease-out ${
+            // THE VERDICT LANDS, IT DOES NOT BLEND (Dec 26: "when you check the
+            // answer, it reacts too fast"; audit F-023: easing blue into green
+            // passed through a muddy teal). The colour changes in one step and
+            // the movement says it: a ring spreads from a right answer, a wrong
+            // one gives one small shake, and the tick springs in on the letter.
+            look === "correct"
+              ? "animate-verdict-ring !transition-none"
+              : look === "incorrect"
+                ? "animate-shake !transition-none"
+                : ""
           } ${hasFigure ? "items-start" : "items-baseline"} ${BOX[look]} ${eliminated ? "line-through opacity-60" : ""}`}
         >
           <span

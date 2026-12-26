@@ -120,6 +120,7 @@ export function QuestionBody({
   notesPanel,
   sprHint,
   sprTakesList = false,
+  sprVerdict = null,
   children,
 }: {
   question: RenderableQuestion;
@@ -157,6 +158,9 @@ export function QuestionBody({
   // a formula, a list or a word. Everywhere else it is a number and this is
   // left out.
   sprHint?: string | null;
+  // Practice only: how the typed answer was judged, so the box itself turns
+  // green or red like the choices do (Dec 26 audit, F-021).
+  sprVerdict?: "correct" | "incorrect" | null;
   // The answer is several numbers with a comma between: commas are kept.
   // Otherwise a typed comma becomes a decimal point (withDecimalPoint).
   sprTakesList?: boolean;
@@ -805,8 +809,22 @@ export function QuestionBody({
               }}
               onBlur={() => onSprBlur?.()}
               aria-describedby={[sprHint ? "spr-hint" : "", commaChanged ? "spr-comma-note" : ""].join(" ").trim() || undefined}
-              className="h-14 w-full max-w-xs rounded-choice border border-input-border bg-canvas px-4 text-lg text-text"
+              aria-invalid={sprVerdict === "incorrect" || undefined}
+              className={`h-14 w-full max-w-xs rounded-choice border-2 px-4 text-lg text-text transition-[background-color,border-color] duration-200 ease-out ${
+                sprVerdict === "correct"
+                  ? "animate-verdict-ring border-green bg-green/10"
+                  : sprVerdict === "incorrect"
+                    ? "animate-shake border-red bg-red/10"
+                    : "border-input-border bg-canvas"
+              }`}
             />
+            {sprVerdict && (
+              // The words are said in the bar at the foot too; this is for the
+              // eye, next to the box (F-024), so it is not read twice.
+              <p aria-hidden="true" className={`animate-rise text-sm font-medium ${sprVerdict === "correct" ? "text-green" : "text-red"}`}>
+                {sprVerdict === "correct" ? "Correct." : "Not right. Try another answer."}
+              </p>
+            )}
             {sprHint && (
               <p id="spr-hint" className="max-w-md text-sm text-text-2">
                 {sprHint}

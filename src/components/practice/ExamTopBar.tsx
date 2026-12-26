@@ -60,6 +60,7 @@ export function ExamTopBar({
   focusActive,
   onToggleFocusMode,
   onBugReport,
+  showClock = true,
   interruptions,
   bannerVisible,
   onDismissBanner,
@@ -81,6 +82,10 @@ export function ExamTopBar({
   focusActive: boolean;
   onToggleFocusMode: () => void;
   onBugReport: () => void;
+  // False where a set has no running clock to show (Dec 26 audit, F-017 and
+  // F-018): an untimed set promised "No clock", and a timed one already counts
+  // down beside the question, so a second clock counting up only confused.
+  showClock?: boolean;
   interruptions: number;
   bannerVisible: boolean;
   onDismissBanner: () => void;
@@ -124,13 +129,15 @@ export function ExamTopBar({
         </>
       }
       clock={
-        <LiveExamTimer
-          clock={clock}
-          paused={timerPaused}
-          onTogglePause={onToggleTimerPause}
-          hidden={timerHidden}
-          onToggleHidden={onToggleTimerHidden}
-        />
+        showClock ? (
+          <LiveExamTimer
+            clock={clock}
+            paused={timerPaused}
+            onTogglePause={onToggleTimerPause}
+            hidden={timerHidden}
+            onToggleHidden={onToggleTimerHidden}
+          />
+        ) : null
       }
       end={
         <>

@@ -1,6 +1,7 @@
 "use client";
 
 import { FinishingOverlay } from "@/components/practice/FinishingOverlay";
+import { FinishCheck } from "@/components/practice/FinishCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getQuestionBundle,
@@ -492,6 +493,8 @@ export function QuestionScreen({
   const [bugOpen, setBugOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
   const [results, setResults] = useState<SessionResult[]>(initialResults);
+  // Set while the "N questions are not answered" question is on screen.
+  const [finishCheck, setFinishCheck] = useState<{ blank: number; firstBlank: number } | null>(null);
   const [finished, setFinished] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   // Explanation is docked beside the question on desktop the moment it is
@@ -2104,12 +2107,22 @@ export function QuestionScreen({
   // before the summary appears, so by the time a student sees "Session N
   // complete" the row is (or, on a failed write, honestly is not) already on
   // the Performance page. The Finish button says "Saving…" while it waits.
-  async function handleAdvance() {
+  async function handleAdvance(force = false) {
     if (isLast) {
       // The second tap of a double tap on the second-to-last question's Next
       // arrives here, on Finish, and must not end the set.
       if (movedTooRecently()) return;
       if (finishingRef.current) return;
+      // Questions left blank are asked about first (F-012).
+      if (!force) {
+        const answered = new Set(results.map((r) => r.questionId));
+        const firstBlank = questionIds.findIndex((id) => !answered.has(id));
+        const blank = questionIds.filter((id) => !answered.has(id)).length;
+        if (blank > 0 && firstBlank !== -1) {
+          setFinishCheck({ blank, firstBlank });
+          return;
+        }
+      }
       finishingRef.current = true;
       // THE TAP IS ANSWERED BEFORE ANYTHING IS AWAITED. It used to change
       // nothing on screen for two serialised server actions; finishingRef
@@ -2422,6 +2435,8 @@ export function QuestionScreen({
         remainingUnseen={session?.remainingUnseen ?? 0}
         poolIsUnseen={session?.poolIsUnseen ?? true}
         checkpointSaved={session?.id ? checkpointSaved : undefined}
+        // One time for the set, the same the clock counted (F-055).
+        totalSeconds={clock.totalSeconds()}
       />
     );
   }
@@ -2522,6 +2537,21 @@ export function QuestionScreen({
       className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas outline-none"
     >
       {finishing && <FinishingOverlay label="Saving your results" />}
+      {finishCheck && (
+        <FinishCheck
+          blank={finishCheck.blank}
+          firstBlankNumber={numberOf(finishCheck.firstBlank)}
+          onGoTo={() => {
+            const to = finishCheck.firstBlank;
+            setFinishCheck(null);
+            goTo(to);
+          }}
+          onFinish={() => {
+            setFinishCheck(null);
+            void handleAdvance(true);
+          }}
+        />
+      )}
       {/* Screen reader users move by heading before anything else, and this is
           the core screen of the product. Hidden, because the question itself is
           the heading on screen. It is also the name read out by the focus move
@@ -2535,6 +2565,10 @@ export function QuestionScreen({
         moduleLabel={moduleLabel}
         // The clock of the whole set, not of one question - see totalSeconds.
         clock={clock}
+        // A Question Bank set has its own rule: untimed shows no clock, timed
+        // shows only the countdown beside the question. Saved, Mistakes and
+        // the books keep the clock of the whole set.
+        showClock={!session}
         timerPaused={timerPaused}
         onToggleTimerPause={() => setTimerPaused((v) => !v)}
         timerHidden={timerHidden}
@@ -2576,6 +2610,7 @@ export function QuestionScreen({
                 question={question}
                 selectedChoice={pendingChoice}
                 sprValue={sprValue}
+                sprVerdict={checked ? (answeredCorrectly ? "correct" : "incorrect") : null}
                 eliminated={eliminated}
                 // Locked only once they have it right. See handlePick.
                 locked={checked && answeredCorrectly}

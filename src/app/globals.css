@@ -579,8 +579,41 @@ html {
 .animate-verdict {
   animation: verdict 360ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
+/* A ring of green spreads out from a right answer and fades. */
+@keyframes verdict-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-green) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-green) 0%, transparent);
+  }
+}
+.animate-verdict-ring {
+  animation: verdict-ring 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* One small shake for a wrong answer: 4px, three times, under a third of a
+   second. Enough to say "no" without throwing the row about. */
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+.animate-shake {
+  animation: shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
 @media (prefers-reduced-motion: reduce) {
-  .animate-verdict {
+  .animate-verdict,
+  .animate-verdict-ring,
+  .animate-shake {
     animation: none;
   }
 }

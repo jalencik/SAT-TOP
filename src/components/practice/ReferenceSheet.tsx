@@ -159,6 +159,16 @@ export function ReferenceSheet({
               <text x="20" y="24" {...labelProps}>
                 60&#176;
               </text>
+              {/* The sides, on the triangle, as the printed sheet has them (F-036). */}
+              <text x="11" y="44" textAnchor="end" {...labelProps}>
+                x
+              </text>
+              <text x="41" y="67" textAnchor="middle" {...labelProps}>
+                x&#8730;3
+              </text>
+              <text x="44" y="36" {...labelProps}>
+                2x
+              </text>
             </svg>
           }
         >
@@ -184,6 +194,15 @@ export function ReferenceSheet({
               </text>
               <text x="20" y="38" {...labelProps}>
                 45&#176;
+              </text>
+              <text x="13" y="36" textAnchor="end" {...labelProps}>
+                s
+              </text>
+              <text x="40" y="67" textAnchor="middle" {...labelProps}>
+                s
+              </text>
+              <text x="44" y="31" {...labelProps}>
+                s&#8730;2
               </text>
             </svg>
           }
