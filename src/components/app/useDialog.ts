@@ -35,6 +35,27 @@ function unlockBodyScroll() {
   if (scrollLockCount === 0) document.body.style.overflow = scrollLockPrevious;
 }
 
+// THE CONTROL THAT OPENED IT (Dec 26 audit, F-114: closing Report a problem
+// with Escape left focus on the page body). Some browsers do not focus a
+// button when it is clicked, so document.activeElement at open time can be
+// the body. The last control pressed is remembered here as a fallback.
+let lastPressed: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      const target =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>(
+              "button, a[href], [role='button']",
+            )
+          : null;
+      if (target) lastPressed = target;
+    },
+    true,
+  );
+}
+
 export function useDialog({
   open,
   onClose,
@@ -76,15 +97,21 @@ export function useDialog({
 
     // Where focus came from, so it can go back there on close. Without this a
     // keyboard user is dumped at the top of the document every time.
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const active = document.activeElement as HTMLElement | null;
+    const previouslyFocused =
+      active && active !== document.body && !ref.current?.contains(active)
+        ? active
+        : lastPressed;
 
     const focusableSelector =
       'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
     function focusables(): HTMLElement[] {
       if (!ref.current) return [];
-      return Array.from(ref.current.querySelectorAll<HTMLElement>(focusableSelector)).filter(
-        (el) => el.offsetParent !== null || el === document.activeElement
+      return Array.from(
+        ref.current.querySelectorAll<HTMLElement>(focusableSelector),
+      ).filter(
+        (el) => el.offsetParent !== null || el === document.activeElement,
       );
     }
 
@@ -95,7 +122,9 @@ export function useDialog({
     // dialog whose first button is the destructive one, landing focus there
     // means Enter costs the student something. Marking the safe control keeps
     // reading order visual and focus order safe at the same time.
-    const preferred = ref.current?.querySelector<HTMLElement>("[data-dialog-autofocus]");
+    const preferred = ref.current?.querySelector<HTMLElement>(
+      "[data-dialog-autofocus]",
+    );
     const items = focusables();
     if (preferred) preferred.focus();
     else if (items.length > 0) items[0].focus();
@@ -119,7 +148,10 @@ export function useDialog({
       const active = document.activeElement;
 
       // Cycle within the panel rather than escaping to the page behind.
-      if (event.shiftKey && (active === first || !ref.current?.contains(active))) {
+      if (
+        event.shiftKey &&
+        (active === first || !ref.current?.contains(active))
+      ) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && active === last) {
@@ -136,7 +168,7 @@ export function useDialog({
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
       unlockBodyScroll();
-      previouslyFocused?.focus?.();
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
   }, [open]);
 

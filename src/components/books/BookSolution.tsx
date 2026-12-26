@@ -17,7 +17,7 @@ export function BookSolution({ number, answerHtml, steps }: DrawnSolution) {
       <div className="flex flex-wrap items-center gap-2.5">
         <span
           aria-hidden="true"
-          className="flex h-7 min-w-8 items-center justify-center rounded-control bg-book px-1.5 font-mono text-sm font-bold text-white"
+          className="flex h-7 min-w-8 items-center justify-center rounded-control bg-book px-1.5 font-mono text-sm font-bold text-book-bar-ink"
         >
           {number}
         </span>

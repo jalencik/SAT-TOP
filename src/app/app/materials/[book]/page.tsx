@@ -164,7 +164,7 @@ async function ClosedBook({ bookId, email }: { bookId: string; email: string }) 
 // "01", in the orange the contents page prints it in.
 function ChapterNumber({ position }: { position: number }) {
   return (
-    <span aria-hidden="true" className="w-8 shrink-0 font-heading text-lg font-bold text-book">
+    <span aria-hidden="true" className="w-8 shrink-0 font-heading text-lg font-bold text-book-deep">
       {String(position).padStart(2, "0")}
     </span>
   );
