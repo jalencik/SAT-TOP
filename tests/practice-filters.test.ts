@@ -97,16 +97,17 @@ describe("every count built from right and wrong has a name of its own", () => {
         // The values are the server's own words and must stay as they are.
         correctChip: nameIn(filters, /value: "correct", label: COUNT_NAMES\.(\w+)/, 'the "correct" chip'),
         incorrectChip: nameIn(filters, /value: "incorrect", label: COUNT_NAMES\.(\w+)/, 'the "incorrect" chip'),
-        home: nameIn(home, /accuracyPercent\}%`\} label=\{COUNT_NAMES\.(\w+)\}/, "Home's percentage"),
+        home: nameIn(home, /accuracyPercent\}%`\} label=\{t\(COUNT_NAMES\.(\w+)\)\}/, "Home's percentage"),
       },
       { correctChip: "neverWrong", incorrectChip: "everWrong", home: "rightNow" }
     );
   });
 
   test("a question ever answered wrong is a mistake wherever it is counted", () => {
-    const title = read("src/app/app/mistakes/page.tsx").match(/<h1\b[^>]*>([^<{]+)<\/h1>/);
+    const title = read("src/app/app/mistakes/page.tsx").match(/<h1\b[^>]*>\{t\("([^"]+)"\)\}<\/h1>/);
     assert.equal(title?.[1], COUNT_NAMES.everWrong, "the chip and the page that lists them have different names");
-    assert.match(home, /stats\.mistakeCount === 1 \? "mistake" : "mistakes"/);
-    assert.match(filters, /countLabel\(skill\.incorrectCount, "mistake", "mistakes"\)/);
+    assert.match(home, /stats\.mistakeCount === 1 \? "mistake to review" : "mistakes to review"/);
+    assert.match(filters, /countLabel\(t, skill\.incorrectCount, "mistake"\)/);
+    assert.match(filters, /t\("1 mistake"\) : t\("\{n\} mistakes"/);
   });
 });

@@ -21,6 +21,7 @@ import { ReferenceSheet } from "@/components/practice/ReferenceSheet";
 import { QuestionNavigator } from "@/components/practice/QuestionNavigator";
 import { PaperSectionView } from "@/components/practice/PaperSectionView";
 import { PAST_PAPER_SUBJECT_LABEL } from "@/lib/past-paper-subject";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { keepMarksDrawnMeanwhile } from "@/lib/annotation-replace";
 import { failedPaperSave } from "@/lib/past-paper-save";
 import { markPastPaperAnswerShown, submitPastPaperAnswer } from "@/lib/past-papers-answer";
@@ -241,7 +242,7 @@ function clearStuckSelection(event: PointerEvent): void {
   if (event.button !== 0) return;
   if (event.shiftKey) return;
   const target = event.target as Element | null;
-  if (target?.closest?.('[aria-label="Highlight this text"]')) return;
+  if (target?.closest?.('[data-highlight-strip]')) return;
   const selection = window.getSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
   selection.removeAllRanges();
@@ -442,6 +443,8 @@ export function PastPaperRunner({
   sectionPosition?: number;
   sectionTotal?: number;
 }) {
+  const t = useT();
+  const locale = useLocale();
   // THE PASSAGE GROUP, not the question, is what this screen now navigates.
   //
   // The printed paper says "Questions 1-10 are based on the following
@@ -1820,8 +1823,12 @@ export function PastPaperRunner({
   // passages; the Math unit is a section. The same two words
   // getSectionNeighbours uses for the neighbour labels, so the strip at the top
   // and the one at the bottom never call one thing by two names.
-  const unitWord = subject === "math" ? "section" : "passage";
-  const subjectName = PAST_PAPER_SUBJECT_LABEL[subject];
+  const subjectName = t(PAST_PAPER_SUBJECT_LABEL[subject]);
+  const unitVars = { position: sectionPosition, total: sectionTotal };
+  const unitLine =
+    subject === "math"
+      ? t("section {position} of {total}", unitVars)
+      : t("passage {position} of {total}", unitVars);
 
   // A passage group's printed range, "12-20". Only ever needed on the one
   // paired-passage sitting, where a section holds two groups.
@@ -1899,7 +1906,7 @@ export function PastPaperRunner({
                 strip has to hold the paper's name as well. */}
             <Link
               href={backHref}
-              aria-label={`Back to ${backLabel}`}
+              aria-label={t("Back to {page}", { page: backLabel })}
               className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control px-2 text-base text-text-2 hover:bg-surface hover:text-text"
             >
               <ArrowLeftIcon className="h-5 w-5" />
@@ -1921,7 +1928,7 @@ export function PastPaperRunner({
               </span>
               <span className={`block truncate text-note text-text-2 ${mathTools ? "max-[374px]:hidden" : ""}`}>
                 {subjectName}
-                {sectionTotal > 1 && `, ${unitWord} ${sectionPosition} of ${sectionTotal}`}
+                {sectionTotal > 1 && `, ${unitLine}`}
               </span>
             </h1>
           </>
@@ -1937,14 +1944,14 @@ export function PastPaperRunner({
                     setCalculatorEverOpened(true);
                     setCalculatorOpen((open) => !open);
                   }}
-                  label="Calculator"
+                  label={t("Calculator")}
                   icon={<CalculatorIcon className="h-5 w-5" />}
                   onIntent={prefetchDesmosNow}
                 />
                 <BarButton
                   active={referenceOpen}
                   onClick={() => setReferenceOpen((open) => !open)}
-                  label="Reference"
+                  label={t("Reference")}
                   icon={<ReferenceIcon className="h-5 w-5" />}
                 />
               </>
@@ -1956,8 +1963,8 @@ export function PastPaperRunner({
               type="button"
               onClick={() => setEliminateVisible((v) => !v)}
               aria-pressed={eliminateVisible}
-              aria-label={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
-              title={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
+              aria-label={eliminateVisible ? t("Hide the cross-out buttons") : t("Show the cross-out buttons")}
+              title={eliminateVisible ? t("Hide the cross-out buttons") : t("Show the cross-out buttons")}
               className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control hover:bg-surface"
             >
               <span
@@ -1976,7 +1983,7 @@ export function PastPaperRunner({
               focusActive={focus.active}
               onToggleFocusMode={() => (focus.active ? focus.exit() : focus.enter())}
               onBugReport={() => setBugOpen(true)}
-              focusModeLabels={{ enter: "Paper mode", exit: "Exit paper mode" }}
+              focusModeLabels={{ enter: t("Paper mode"), exit: t("Exit paper mode") }}
             />
           </>
         }
@@ -2027,8 +2034,8 @@ export function PastPaperRunner({
                         isCurrent ? "bg-lift font-medium text-text" : "text-text-2 hover:bg-surface hover:text-text"
                       }`}
                     >
-                      Questions {groupRange(i)}
-                      {done && <CheckIcon className="h-4 w-4 text-green" title="All checked" />}
+                      {t("Questions {range}", { range: groupRange(i) })}
+                      {done && <CheckIcon className="h-4 w-4 text-green" title={t("All checked")} />}
                     </button>
                   );
                 })}
@@ -2046,13 +2053,15 @@ export function PastPaperRunner({
               // inside the box that covers the screen.
               <>
                 <p className="mb-4 text-sm leading-6 text-text-2">
-                  Paper SAT, 2017–2020 format. Useful for content practice. The section
-                  timing and passage length differ from the digital exam you&apos;ll sit.
+                  {t(
+                    "Paper SAT, 2017–2020 format. Useful for content practice. The section timing and passage length differ from the digital exam you'll sit."
+                  )}
                 </p>
                 {mathTools && (
                   <p className="mb-6 text-sm leading-6 text-text-2">
-                    On the printed test, questions 1-{NO_CALCULATOR_QUESTIONS} were solved without a
-                    calculator.
+                    {t("On the printed test, questions 1-{n} were solved without a calculator.", {
+                      n: NO_CALCULATOR_QUESTIONS,
+                    })}
                   </p>
                 )}
               </>
@@ -2176,12 +2185,14 @@ export function PastPaperRunner({
                   {allAnswered && allChecked && (
                     <section
                       id="paper-result"
-                      aria-label="Section result"
+                      aria-label={t("Section result")}
                       className="animate-pop scroll-mt-4 rounded-card bg-surface p-5"
                     >
                       <p className="font-heading text-2xl font-semibold text-text">
                         {rawScore}{" "}
-                        <span className="font-sans text-base text-text-2">of {questions.length} correct</span>
+                        <span className="font-sans text-base text-text-2">
+                          {t("of {total} correct", { total: questions.length })}
+                        </span>
                       </p>
 
                       <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-2">
@@ -2196,7 +2207,11 @@ export function PastPaperRunner({
                               key={q.id}
                               type="button"
                               onClick={() => goToQuestion(i)}
-                              aria-label={`Question ${q.position}: ${correct ? "correct" : "incorrect"}`}
+                              aria-label={
+                                correct
+                                  ? t("Question {n}: correct", { n: q.position })
+                                  : t("Question {n}: incorrect", { n: q.position })
+                              }
                               className={`flex min-h-11 items-center justify-center gap-1 rounded-control text-base hover:brightness-95 ${
                                 correct ? "bg-green/12 text-green" : "bg-red/12 text-red"
                               }`}
@@ -2214,7 +2229,7 @@ export function PastPaperRunner({
                           there is. */}
                       {!hasForward && (
                         <Link href={backHref} className={`${MAIN_BUTTON} mt-5 w-fit px-6`}>
-                          Back to {backLabel}
+                          {t("Back to {page}", { page: backLabel })}
                         </Link>
                       )}
                     </section>
@@ -2230,13 +2245,14 @@ export function PastPaperRunner({
                       a test is over when 20 of its questions are just missing
                       from the source. */}
                   {sectionPosition === sectionTotal && chainCoversTest && (
-                    <p className="text-center font-heading text-base tracking-[0.2em] text-text-2">STOP</p>
+                    <p className="text-center font-heading text-base tracking-[0.2em] text-text-2">{t("STOP")}</p>
                   )}
                   {sectionPosition === sectionTotal && !chainCoversTest && (
                     <p className="text-sm leading-6 text-text-2">
-                      The printed {printedTestName} Test has {PRINTED_UNITS[subject]} passages and this
-                      sitting has {sectionTotal}. The rest could not be read from the source paper. This
-                      is where the transcription ends, not where the test does.
+                      {t(
+                        "The printed {test} Test has {printed} passages and this sitting has {total}. The rest could not be read from the source paper. This is where the transcription ends, not where the test does.",
+                        { test: printedTestName, printed: PRINTED_UNITS[subject], total: sectionTotal }
+                      )}
                     </p>
                   )}
                 </>
@@ -2266,7 +2282,7 @@ export function PastPaperRunner({
           the end of a sitting that also has a Math test, and sending the
           student out to a filtered list to switch a tab to reach it is the
           seam this closes. */}
-      <nav aria-label="Sections in this paper" className="shrink-0">
+      <nav aria-label={t("Sections in this paper")} className="shrink-0">
         <BottomBar
           notice={
             <div className="mx-auto w-full max-w-[47rem] px-4 text-base">
@@ -2275,13 +2291,13 @@ export function PastPaperRunner({
                   who is mid-sentence. */}
               {saveNotice && (
                 <div role="alert" className="flex items-center gap-3 pt-3 text-red">
-                  <p className="min-w-0 flex-1">{saveNotice}</p>
+                  <p className="min-w-0 flex-1">{t(saveNotice)}</p>
                   <button
                     type="button"
                     onClick={() => setSaveNotice(null)}
                     className="min-h-11 shrink-0 rounded-control bg-surface px-4 text-text hover:bg-lift"
                   >
-                    Close
+                    {t("Close")}
                   </button>
                 </div>
               )}
@@ -2289,19 +2305,19 @@ export function PastPaperRunner({
                   change inside a box it already knows. */}
               <div role="status">
                 {isLastGroup && allAnswered && !allChecked && (
-                  <p className="pt-3 text-text-2">Check every question to see your score.</p>
+                  <p className="pt-3 text-text-2">{t("Check every question to see your score.")}</p>
                 )}
                 {isLastGroup && allAnswered && allChecked && (
                   <p className="flex items-center justify-between gap-3 pt-2 text-text">
                     <span className="font-medium">
-                      {rawScore} of {questions.length} correct
+                      {t("{correct} of {total} correct", { correct: rawScore, total: questions.length })}
                     </span>
                     <button
                       type="button"
                       onClick={() => document.getElementById("paper-result")?.scrollIntoView({ block: "start" })}
                       className="min-h-11 shrink-0 rounded-control bg-surface px-4 hover:bg-lift"
                     >
-                      See every question
+                      {t("See every question")}
                     </button>
                   </p>
                 )}
@@ -2313,12 +2329,12 @@ export function PastPaperRunner({
             {!isFirstGroup ? (
               <button type="button" onClick={() => goToGroup(groupIndex - 1)} className={back}>
                 <ArrowLeftIcon className="h-5 w-5" />
-                <span className="max-sm:sr-only">Questions {groupRange(groupIndex - 1)}</span>
+                <span className="max-sm:sr-only">{t("Questions {range}", { range: groupRange(groupIndex - 1) })}</span>
               </button>
             ) : previousSection ? (
               <Link href={`/app/past-papers/${previousSection.id}`} className={back}>
                 <ArrowLeftIcon className="h-5 w-5" />
-                <span className="max-sm:sr-only">{previousSection.label}</span>
+                <span className="max-sm:sr-only">{t(previousSection.label)}</span>
               </Link>
             ) : null}
           </div>
@@ -2334,10 +2350,15 @@ export function PastPaperRunner({
             className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-control px-1 text-base whitespace-nowrap text-text-2 hover:bg-surface hover:text-text min-[360px]:px-3"
           >
             <span>
-              {answeredCount} of {questions.length}
-              <span className="max-sm:sr-only"> answered</span>
+              {/* "3 of 10" / "3/10": a number pair, not a sentence, so it is
+                  built here rather than through a "{a} of {b}" key, which
+                  would match every untranslated line that has " of " in it. */}
+              {locale === "uz"
+                ? `${answeredCount}/${questions.length}`
+                : `${answeredCount} of ${questions.length}`}
+              <span className="max-sm:sr-only"> {t("answered")}</span>
             </span>
-            <span className="sr-only">Open the question navigator</span>
+            <span className="sr-only">{t("Open the question navigator")}</span>
             <ChevronUpIcon className="h-4 w-4 shrink-0" />
           </button>
 
@@ -2345,20 +2366,20 @@ export function PastPaperRunner({
             {!isLastGroup ? (
               <button type="button" onClick={() => goToGroup(groupIndex + 1)} className={forward}>
                 <span>
-                  <span className="max-sm:sr-only">Questions </span>
+                  <span className="max-sm:sr-only">{t("Questions")} </span>
                   {groupRange(groupIndex + 1)}
                 </span>
                 <ArrowRightIcon className="h-5 w-5" />
               </button>
             ) : nextSection ? (
               <Link href={`/app/past-papers/${nextSection.id}`} className={forward}>
-                {nextSection.label}
+                {t(nextSection.label)}
                 <ArrowRightIcon className="h-5 w-5" />
               </Link>
             ) : (
               otherSubject && (
                 <Link href={`/app/past-papers/${otherSubject.id}`} className={forward}>
-                  {otherSubject.label}
+                  {t(otherSubject.label)}
                   <ArrowRightIcon className="h-5 w-5" />
                 </Link>
               )
@@ -2389,7 +2410,7 @@ export function PastPaperRunner({
               }}
               className="mt-4 min-h-12 w-full rounded-control border border-input-border text-base text-text hover:bg-lift md:hidden"
             >
-              Go to the passage
+              {t("Go to the passage")}
             </button>
           )}
         </QuestionNavigator>

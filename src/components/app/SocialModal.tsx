@@ -3,6 +3,7 @@
 import { useDialog } from "@/components/app/useDialog";
 import { InstagramIcon, TelegramIcon } from "@/components/app/icons";
 import { CloseIcon } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 const SOCIAL_LINKS = [
   // DELIBERATE, and not a mistake to "fix" again. The in-app Follow us points
@@ -20,6 +21,7 @@ const SOCIAL_LINKS = [
 // Sidebar.tsx - so the sidebar spends its height on practice, not on links a
 // student taps once.
 export function SocialModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
   const { ref: dialogRef, dialogProps } = useDialog({ open, onClose, labelledBy: "social-modal-title" });
 
   if (!open) return null;
@@ -37,12 +39,12 @@ export function SocialModal({ open, onClose }: { open: boolean; onClose: () => v
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="social-modal-title" className="font-heading text-lg font-semibold text-text">
-            Follow SAT TOP
+            {t("Follow SAT TOP")}
           </h2>
           <button
             onClick={onClose}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
-            aria-label="Close"
+            aria-label={t("Close")}
           >
             <CloseIcon aria-hidden="true" className="h-5 w-5" />
           </button>

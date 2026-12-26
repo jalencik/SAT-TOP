@@ -3,6 +3,8 @@ import { formatPrice, getCourses, type Course } from "@/lib/courses";
 import { SHARE_PICTURE, SITE_URL } from "@/lib/site-url";
 import { CourseCover } from "@/components/app/CourseCover";
 import { CourseCatalog, type CourseTab } from "@/components/app/CourseCatalog";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 
 // Without this the page inherited the site-wide default, so every browser tab
 // and every shared link to /courses read "SAT TOP — Reach your Summit" with no
@@ -97,9 +99,10 @@ export default async function CoursesPage({
   // had. Measured 2026-09-10: 719-1287 ms per tap, for 548 bytes.
   // publishedOnly: a draft course (see src/lib/courses.ts CourseStatus) is
   // only visible from the admin panel, not this public listing.
-  const [{ subject: rawSubject }, allCourses] = await Promise.all([
+  const [{ subject: rawSubject }, allCourses, t] = await Promise.all([
     searchParams,
     getCourses(undefined, { publishedOnly: true }),
+    getT(),
   ]);
   // Read once, to SEED the tab strip - not to choose what is fetched. A
   // shared or bookmarked /courses?subject=english still opens on English;
@@ -114,9 +117,9 @@ export default async function CoursesPage({
     // invalid HTML that hands a screen reader two "main" landmarks to choose
     // between. The layout supplies the single <main> for signed-out visitors.
     <div className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 sm:py-8">
-      <h1 className="font-heading text-2xl font-semibold text-text">Courses</h1>
+      <h1 className="font-heading text-2xl font-semibold text-text">{t("Courses")}</h1>
       <p className="mt-1 text-text-2">
-        Recorded lessons from real SAT TOP teachers. Watch right here on the site.
+        {t("Recorded lessons from real SAT TOP teachers. Watch right here on the site.")}
       </p>
 
       {/* Every card is rendered HERE, on the server, once - the phone is sent
@@ -128,14 +131,14 @@ export default async function CoursesPage({
         items={allCourses.map((course) => ({
           id: course.id,
           subject: course.subject,
-          card: <CourseCard key={course.id} course={course} />,
+          card: <CourseCard key={course.id} course={course} t={t} />,
         }))}
       />
     </div>
   );
 }
 
-function CourseCard({ course }: { course: Course }) {
+function CourseCard({ course, t }: { course: Course; t: T }) {
   return (
     <li className="animate-rise flex flex-col overflow-hidden rounded-card bg-surface">
       {/* The cover's own ground is the color of the page, with a line under it.
@@ -183,15 +186,15 @@ function CourseCard({ course }: { course: Course }) {
         <div className="mt-auto pt-4">
           <div className="flex items-center justify-between gap-3">
             <span className="font-heading font-semibold text-text">
-              {course.price === 0 ? "Free" : formatPrice(course.price, course.currency)}
+              {course.price === 0 ? t("Free") : formatPrice(course.price, course.currency)}
             </span>
             <Link
               href={`/courses/${course.id}`}
               prefetch
-              aria-label={`Watch ${course.title}`}
+              aria-label={t("Watch {course}", { course: course.title })}
               className="flex min-h-11 items-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
             >
-              Watch
+              {t("Watch")}
             </Link>
           </div>
         </div>

@@ -274,7 +274,7 @@ describe("the mock review and admin answer a tap with their own shape", () => {
     test(`${file} exists and says it is loading`, () => {
       assert.ok(existsSync(path.join(ROOT, file)), `${file} is missing`);
       const src = stripComments(read(file));
-      assert.match(src, /export (default )?function/);
+      assert.match(src, /export (default )?(async )?function/);
       assert.match(src, /role="status"|aria-busy/, "a skeleton with nothing for a screen reader to announce");
       assert.doesNotMatch(src, /"use client"/, "a loading boundary must paint before any JS has run");
     });
@@ -282,10 +282,11 @@ describe("the mock review and admin answer a tap with their own shape", () => {
 
   test("one reviewed question loads in the shared frame, and says so in words", () => {
     const src = stripComments(read(QUESTION));
-    assert.match(src, /export default function/);
+    assert.match(src, /export default (async )?function/);
     assert.doesNotMatch(src, /"use client"/);
-    // The words go in as `label`, and the frame says them out loud.
-    assert.match(src, /return <QuestionLoading label="Loading [a-z ]+" \/>;/);
+    // The words go in as `label`, in the student's language, and the frame says
+    // them out loud.
+    assert.match(src, /return <QuestionLoading label=\{t\("Loading [a-z ]+"\)\} \/>;/);
     assert.match(stripComments(read(FRAME)), /<p role="status"[^>]*>\s*\{label\}\s*<\/p>/);
   });
 

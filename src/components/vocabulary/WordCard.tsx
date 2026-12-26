@@ -3,11 +3,13 @@
 import { useState, useTransition } from "react";
 import { updateWord, deleteWordForever, type VocabularyWord } from "@/lib/vocabulary";
 import { TrashIcon } from "@/components/app/icons";
+import { useT } from "@/lib/i18n/client";
 
 // A word collected from the question screen arrives with no definition. Until
 // this existed there was no way to fill one in, and no way to delete a typo -
 // deleteWordForever was implemented but had no control anywhere in the UI.
 export function WordCard({ word }: { word: VocabularyWord }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
         // connection that is the ordinary case for this audience. The honest
         // fallback beside it was the branch that could never run, because
         // everything arriving here is an Error.
-        setError("Could not delete this word. Check your connection and try again.");
+        setError(t("Could not delete this word. Check your connection and try again."));
         setConfirmingDelete(false);
       }
     });
@@ -57,7 +59,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
                 // keep the editor open with their text still in it, rather
                 // than closing on a failure or throwing.
                 if (result.status === "duplicate") {
-                  setError(`You already have "${result.word}" in your words.`);
+                  setError(t("You already have \"{word}\" in your words.", { word: result.word }));
                   return;
                 }
                 setEditing(false);
@@ -65,7 +67,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
                 // Deliberately not the thrown message: a server action that
                 // throws reaches the browser as React's masked digest, so
                 // e.message here is framework noise, never a sentence.
-                setError("Could not save this word. Check your connection and try again.");
+                setError(t("Could not save this word. Check your connection and try again."));
               }
             });
           }}
@@ -73,7 +75,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
         >
           <input type="hidden" name="id" value={word.id} />
           <label className="text-sm text-text-2" htmlFor={`word-${word.id}`}>
-            Word
+            {t("Word")}
           </label>
           <input
             id={`word-${word.id}`}
@@ -83,18 +85,18 @@ export function WordCard({ word }: { word: VocabularyWord }) {
             className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text"
           />
           <label className="text-sm text-text-2" htmlFor={`definition-${word.id}`}>
-            What it means
+            {t("What it means")}
           </label>
           <input
             id={`definition-${word.id}`}
             name="definition"
             autoFocus={needsDefinition}
             defaultValue={word.definition}
-            placeholder="Write it in your own words"
+            placeholder={t("Write it in your own words")}
             className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
           />
           <label className="text-sm text-text-2" htmlFor={`example-${word.id}`}>
-            Example sentence (optional)
+            {t("Example sentence (optional)")}
           </label>
           <input
             id={`example-${word.id}`}
@@ -113,7 +115,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
               disabled={pending}
               className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
             >
-              {pending ? "Saving…" : "Save"}
+              {pending ? t("Saving…") : t("Save")}
             </button>
             <button
               type="button"
@@ -123,7 +125,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
               }}
               className="min-h-11 rounded-control px-4 text-text-2 hover:bg-lift hover:text-text"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </form>
@@ -143,12 +145,12 @@ export function WordCard({ word }: { word: VocabularyWord }) {
             onClick={() => setEditing(true)}
             className="min-h-11 rounded-control px-3 text-blue hover:bg-lift"
           >
-            Edit
+            {t("Edit")}
           </button>
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
-            aria-label={`Delete ${word.word}`}
+            aria-label={t("Delete the word {word}", { word: word.word })}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-red"
           >
             <TrashIcon className="h-5 w-5" />
@@ -156,7 +158,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
         </div>
       </div>
       {needsDefinition ? (
-        <p className="text-text-2 italic">No meaning yet — add one so you can practice it.</p>
+        <p className="text-text-2 italic">{t("No meaning yet — add one so you can practice it.")}</p>
       ) : (
         // break-words on both: the student typed these, and one long unbroken
         // token would otherwise stretch the card past 375px.
@@ -168,7 +170,7 @@ export function WordCard({ word }: { word: VocabularyWord }) {
         // Deleting is permanent and takes the practice history with it, so it
         // asks first rather than vanishing the word on a mis-tap.
         <div className="mt-3 rounded-control bg-red/12 px-4 py-3">
-          <p className="text-text">Delete &ldquo;{word.word}&rdquo; for good?</p>
+          <p className="text-text">{t("Delete “{word}” for good?", { word: word.word })}</p>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
@@ -176,14 +178,14 @@ export function WordCard({ word }: { word: VocabularyWord }) {
               disabled={pending}
               className="min-h-11 rounded-control bg-red px-5 font-medium text-canvas disabled:opacity-60"
             >
-              {pending ? "Deleting…" : "Delete"}
+              {pending ? t("Deleting…") : t("Delete")}
             </button>
             <button
               type="button"
               onClick={() => setConfirmingDelete(false)}
               className="min-h-11 rounded-control px-4 text-text-2 hover:bg-lift hover:text-text"
             >
-              Keep it
+              {t("Keep it")}
             </button>
           </div>
         </div>

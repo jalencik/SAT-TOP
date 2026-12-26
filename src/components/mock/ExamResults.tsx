@@ -7,6 +7,7 @@ import { getSkillsToPractice } from "@/lib/mock-skills";
 import { scoreTier, type ScoreEstimate, type ScoreTier, type SectionScoreEstimate } from "@/lib/score-estimate";
 import { PracticeNext } from "@/components/mock/PracticeNext";
 import { ChevronDownIcon } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 // UNDER THE SCORE OF A FINISHED MOCK: the two sections, what to practice next,
 // and the four modules. The score itself stands on the mountain above
@@ -42,13 +43,14 @@ const TIER_COLOR: Record<ScoreTier, string> = {
 };
 
 export function TierChip({ score, scale, className = "" }: { score: number; scale: "section" | "total"; className?: string }) {
+  const t = useT();
   const { tier, label } = scoreTier(score, scale);
   return (
     <span
       data-theme="dark"
       className={`inline-block rounded-chip bg-canvas px-2 py-0.5 text-sm font-medium ${TIER_COLOR[tier]} ${className}`}
     >
-      {label}
+      {t(label)}
     </span>
   );
 }
@@ -62,6 +64,7 @@ export function ExamResults({
   finished: FinishedModule[];
   estimate: ScoreEstimate | null;
 }) {
+  const t = useT();
   const [skills, setSkills] = useState<SkillToPractice[] | null>(null);
   useEffect(() => {
     let left = false;
@@ -84,13 +87,13 @@ export function ExamResults({
     // are two columns, and each keeps its own height.
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-6 sm:px-8 lg:flex-row lg:items-start">
       <div className="contents lg:flex lg:flex-1 lg:flex-col lg:gap-8">
-        <section aria-label="Your two sections" className="animate-rise order-1 grid grid-cols-2 gap-3">
+        <section aria-label={t("Your two sections")} className="animate-rise order-1 grid grid-cols-2 gap-3">
           {SECTIONS.map(({ section, label, tile }) => {
             const sum = sumBy(finished, section);
             return (
               <SectionTile
                 key={section}
-                label={label}
+                label={t(label)}
                 tile={tile}
                 correct={sum.correct}
                 total={sum.total}
@@ -103,10 +106,10 @@ export function ExamResults({
         <section aria-labelledby="modules-title" className="animate-rise order-3">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="modules-title" className="font-heading text-lg font-semibold text-text">
-              Your modules
+              {t("Your modules")}
             </h2>
             <p className="text-sm text-text-2">
-              {correct} of {total} correct
+              {t("{correct} of {total} correct", { correct, total })}
             </p>
           </div>
           <ul className="mt-3 divide-y divide-divider rounded-card bg-surface px-4">
@@ -123,8 +126,13 @@ export function ExamResults({
               reached, or it would talk about something that never happened. */}
           {finished.some((m) => m.moduleNo === 2) && (
             <p className="mt-3 text-sm text-text-2">
-              As on the real exam, Module 2 follows from how Module 1 went. Two attempts can have
-              different questions, so compare {estimate ? "the scores, not the counts" : "the counts with care"}.
+              {estimate
+                ? t(
+                    "As on the real exam, Module 2 follows from how Module 1 went. Two attempts can have different questions, so compare the scores, not the counts."
+                  )
+                : t(
+                    "As on the real exam, Module 2 follows from how Module 1 went. Two attempts can have different questions, so compare the counts with care."
+                  )}
             </p>
           )}
         </section>
@@ -136,8 +144,9 @@ export function ExamResults({
         <div className="animate-rise order-4 flex flex-col gap-3">
           {estimate && <HowEstimated estimate={estimate} />}
           <p className="text-sm text-text-2">
-            This attempt is saved in Performance, with every question, your answer and College
-            Board&apos;s explanation.
+            {t(
+              "This attempt is saved in Performance, with every question, your answer and College Board's explanation."
+            )}
           </p>
         </div>
       </div>
@@ -158,38 +167,40 @@ function SectionTile({
   total: number;
   estimate?: SectionScoreEstimate;
 }) {
+  const t = useT();
   return (
     <div className={`flex min-h-32 flex-col justify-between gap-3 rounded-card p-3.5 text-on-tile sm:p-5 ${tile}`}>
       <h2 className="text-base leading-snug font-semibold">{label}</h2>
       <div>
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="font-heading text-3xl leading-tight font-semibold">
-            {estimate ? estimate.mid : `${correct} of ${total}`}
+            {estimate ? estimate.mid : t("{correct} of {total}", { correct, total })}
           </span>
           {estimate && <TierChip score={estimate.mid} scale="section" />}
         </p>
-        <p className="mt-1 text-sm">{estimate ? `${correct} of ${total} correct` : "correct"}</p>
+        <p className="mt-1 text-sm">{estimate ? t("{correct} of {total} correct", { correct, total }) : t("correct")}</p>
       </div>
     </div>
   );
 }
 
 function ModuleRow({ module: m }: { module: FinishedModule }) {
+  const t = useT();
   const share = m.questionCount === 0 ? 0 : (m.rawScore / m.questionCount) * 100;
   return (
     <li className="py-3">
       <div className="flex items-baseline justify-between gap-3 text-base text-text">
         <span>
-          {labelOf(m.section)}, Module {m.moduleNo}
+          {t("{section}, Module {n}", { section: t(labelOf(m.section)), n: m.moduleNo })}
         </span>
         <span className="shrink-0">
-          {m.rawScore} of {m.questionCount}
+          {t("{correct} of {total}", { correct: m.rawScore, total: m.questionCount })}
         </span>
       </div>
-      {m.endedBy === "timeout" && <p className="text-sm text-text-2">Time ran out</p>}
+      {m.endedBy === "timeout" && <p className="text-sm text-text-2">{t("Time ran out")}</p>}
       {/* "Scores 0", not "ended early": a voided module does not end the exam,
           so the row says what the zero is. */}
-      {m.endedBy === "violation" && <p className="text-sm text-red">Ended by focus mode, scores 0</p>}
+      {m.endedBy === "violation" && <p className="text-sm text-red">{t("Ended by focus mode, scores 0")}</p>}
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-divider" aria-hidden="true">
         <div
           className={`h-full rounded-full ${m.section === "math" ? "bg-math" : "bg-rw"}`}
@@ -201,32 +212,41 @@ function ModuleRow({ module: m }: { module: FinishedModule }) {
 }
 
 function HowEstimated({ estimate }: { estimate: ScoreEstimate }) {
+  const t = useT();
   return (
     <details className="group rounded-card bg-surface px-4">
       <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 text-base text-text [&::-webkit-details-marker]:hidden">
-        How the score is estimated
+        {t("How the score is estimated")}
         <ChevronDownIcon className="h-5 w-5 shrink-0 text-text-2 group-open:rotate-180" />
       </summary>
       <div className="flex flex-col gap-2 pb-4 text-sm text-text-2">
         <p>
-          Your answers show, question by question, what level you are at, so a harder Module 2 counts for more
-          than an easier one. That level is then read off an official College Board score table. College Board
-          has never published the digital SAT&apos;s own formula, so take this as a guide and not as an official
-          score.
+          {t(
+            "Your answers show, question by question, what level you are at, so a harder Module 2 counts for more than an easier one. That level is then read off an official College Board score table. College Board has never published the digital SAT's own formula, so take this as a guide and not as an official score."
+          )}
         </p>
         {/* Only when there is a range to give (Dec 26 audit, F-081: "between 200
             and 200"). */}
         {(estimate.rw.low !== estimate.rw.high || estimate.math.low !== estimate.math.high) && (
           <p>
-            Your section scores can be off by a little: Reading &amp; Writing is between {estimate.rw.low} and{" "}
-            {estimate.rw.high}, and Math between {estimate.math.low} and {estimate.math.high}.
+            {t(
+              "Your section scores can be off by a little: Reading & Writing is between {rwLow} and {rwHigh}, and Math between {mathLow} and {mathHigh}.",
+              {
+                rwLow: estimate.rw.low,
+                rwHigh: estimate.rw.high,
+                mathLow: estimate.math.low,
+                mathHigh: estimate.math.high,
+              }
+            )}
           </p>
         )}
         {/* Only once some of it is measured: "0 of 98" reads as a fault. */}
         {estimate.calibratedItems > 0 && (
           <p>
-            {estimate.calibratedItems} of the {estimate.totalItems} questions here already have their difficulty
-            measured from real students. The more students practice, the sharper this gets.
+            {t(
+              "{n} of the {total} questions here already have their difficulty measured from real students. The more students practice, the sharper this gets.",
+              { n: estimate.calibratedItems, total: estimate.totalItems }
+            )}
           </p>
         )}
       </div>

@@ -78,7 +78,7 @@ describe("a past paper covers the screen from its first frame", () => {
   test("the section's loading frame covers the screen too", () => {
     const loading = stripComments(read(SECTION_LOADING));
     assert.match(loading, /className="fixed inset-0 z-50 flex bg-canvas"/);
-    assert.match(loading, /<LoadingMountain label="Loading the paper" \/>/);
+    assert.match(loading, /<LoadingMountain label=\{t\("Loading the paper"\)\} \/>/);
   });
 });
 
@@ -109,10 +109,10 @@ describe("the controls over the paper are one strip with one way out", () => {
   test("leaving paper mode is ONE control, named for paper mode", () => {
     // Two buttons with two names did the same thing: "Exit paper mode" on the
     // screen and "Exit focus mode" in the menu.
-    assert.match(runner, /focusModeLabels=\{\{ enter: "Paper mode", exit: "Exit paper mode" \}\}/);
+    assert.match(runner, /focusModeLabels=\{\{ enter: t\("Paper mode"\), exit: t\("Exit paper mode"\) \}\}/);
     assert.equal((runner.match(/focus\.exit\(\)/g) ?? []).length, 1, "there is a second way out");
-    assert.match(menu, /focusModeLabels\?\.exit \?\? "Exit focus mode"/, "the bank's own label must not change");
-    assert.match(menu, /focusModeLabels\?\.enter \?\? "Focus mode"/);
+    assert.match(menu, /focusModeLabels\?\.exit \?\? t\("Exit focus mode"\)/, "the bank's own label must not change");
+    assert.match(menu, /focusModeLabels\?\.enter \?\? t\("Focus mode"\)/);
   });
 
   test("the report still opens the one bug-report modal from the menu", () => {
@@ -128,7 +128,7 @@ describe("the controls over the paper are one strip with one way out", () => {
     assert.match(runner, /<NotesPanel\b/);
     // Straight after the list and with no condition round it, so no screen can
     // turn it off.
-    assert.match(notes, /<\/ul>\s*<p className="[^"]*">Notes are saved automatically\.<\/p>\s*<\/section>/);
+    assert.match(notes, /<\/ul>\s*<p className="[^"]*">\{t\("Notes are saved automatically\."\)\}<\/p>\s*<\/section>/);
   });
 });
 
@@ -141,14 +141,14 @@ describe("the explanation says each thing once", () => {
   const explanation = view.slice(view.indexOf("function PaperExplanation"), view.indexOf("function SatTopExplanationBlock"));
 
   test("'Correct answer: X' is printed only for a grid-in", () => {
-    const at = explanation.indexOf("Correct answer: {question.correctAnswer}");
+    const at = explanation.indexOf('t("Correct answer: {answer}", { answer: question.correctAnswer })');
     assert.ok(at > -1, "a grid-in has lost the only place its answer is written");
     const guard = explanation.slice(explanation.lastIndexOf("{", explanation.lastIndexOf("question.choices", at)), at);
     assert.match(guard, /question\.choices \? null :/, "multiple choice already shows the answer in green");
   });
 
   test("an option the source never discussed is named once, on one line", () => {
-    assert.match(explanation, /Not discussed by the source paper: \{undiscussedLabels\.join\(", "\)\}/);
+    assert.match(explanation, /t\("Not discussed by the source paper: \{choices\}", \{ choices: undiscussedLabels\.join\(", "\) \}\)/);
     assert.equal((explanation.match(/undiscussedLabels\.(join|map)/g) ?? []).length, 1);
     // Nothing is invented for it: only a real reason gets an entry.
     assert.match(view, /=> Boolean\(choice\.reasonHtml\)/);
@@ -160,7 +160,7 @@ describe("the explanation says each thing once", () => {
   });
 
   test("the source paper's words and SAT TOP's badge are both still drawn", () => {
-    assert.match(explanation, /\{SOURCE_PAPER_HEADING\}/);
+    assert.match(explanation, /\{t\(SOURCE_PAPER_HEADING\)\}/);
     assert.match(explanation, /__html: question\.rationaleHtml/);
     assert.match(view, /\{SAT_TOP_BADGE_LABEL\}/);
   });
@@ -182,21 +182,21 @@ describe("the foot of the paper is one bar and a quiet result", () => {
   });
 
   test("the other passage of a paired sitting is reachable from the bar", () => {
-    const bar = runner.slice(runner.indexOf('aria-label="Sections in this paper"'));
+    const bar = runner.slice(runner.indexOf('aria-label={t("Sections in this paper")}'));
     assert.match(bar, /goToGroup\(groupIndex \+ 1\)/);
     assert.match(bar, /goToGroup\(groupIndex - 1\)/);
   });
 
   test("the result is a raw count in words, with no scaled-score disclaimer", () => {
-    const result = runner.slice(runner.indexOf('aria-label="Section result"'), runner.indexOf("</section>"));
+    const result = runner.slice(runner.indexOf('aria-label={t("Section result")}'), runner.indexOf("</section>"));
     assert.match(result, /\{rawScore\}/);
-    assert.match(result, /of \{questions\.length\} correct/);
+    assert.match(result, /t\("of \{total\} correct", \{ total: questions\.length \}\)/);
     assert.doesNotMatch(result, /estimat|scaled|\bSAT\b/i, "a raw count needs no word about a scaled score");
     assert.doesNotMatch(result, /sectionPosition/, "the strip already says which passage this is");
   });
 
   test("the result offers a way on only when the bar below has none", () => {
-    const result = runner.slice(runner.indexOf('aria-label="Section result"'), runner.indexOf("</section>"));
+    const result = runner.slice(runner.indexOf('aria-label={t("Section result")}'), runner.indexOf("</section>"));
     assert.equal((result.match(/<Link\b/g) ?? []).length, 1, "one next action, not a row of buttons");
     assert.match(result, /\{!hasForward && \(/);
   });
@@ -287,14 +287,14 @@ describe("the catalogue is calmer and fills a desktop", () => {
 
   test("the filters have names for the ear and no headings for the eye", () => {
     assert.match(filters, /<label[^>]*>\s*<span className="sr-only">\{label\}<\/span>\s*<select/);
-    assert.match(list, /role="group"\s*aria-label="Passage type"/);
-    assert.match(list, /aria-label="Passage type"\s*className="[^"]*\boverflow-x-auto\b/, "the passage types do not scroll sideways");
+    assert.match(list, /role="group"\s*aria-label=\{t\("Passage type"\)\}/);
+    assert.match(list, /aria-label=\{t\("Passage type"\)\}\s*className="[^"]*\boverflow-x-auto\b/, "the passage types do not scroll sideways");
     assert.match(filters, /shrink-0[^`]*whitespace-nowrap/, "a chip can be squeezed onto two lines");
   });
 
   test("Region is only offered when there is a region to choose", () => {
     assert.match(list, /const showRegion = regionOptions\.length > 2 \|\| region !== "all";/);
-    assert.match(list, /\{showRegion && \(\s*<\w+\s*label="Region"/);
+    assert.match(list, /\{showRegion && \(\s*<\w+\s*label=\{t\("Region"\)\}/);
   });
 
   test("a card is one meta line, not a four-row list", () => {
@@ -302,7 +302,7 @@ describe("the catalogue is calmer and fills a desktop", () => {
     // paper. Neither helps a student choose, so the card draws neither.
     assert.doesNotMatch(list, /row\.(durationMinutes|takerCount)/);
     // "USA paper" only for a paper that is not USA.
-    assert.match(list, /row\.paper\.region === "USA" \? null : REGION_LABELS\[row\.paper\.region\]/);
+    assert.match(list, /row\.paper\.region === "USA" \? null : t\(REGION_LABELS\[row\.paper\.region\]\)/);
   });
 
   test("only a card part-way through gets the filled Continue bar", () => {
@@ -325,7 +325,15 @@ describe("the catalogue is calmer and fills a desktop", () => {
     const at = src.indexOf("function formatMyResult(");
     assert.ok(at > -1, "formatMyResult is gone or renamed");
     const body = src.slice(src.indexOf("{", at) + 1, src.indexOf("\n}\n", at));
-    const says = new Function("correct", "answered", "total", body) as (...n: number[]) => string;
+    // It takes the translator first; the English one fills the slots and
+    // changes nothing else, which is what an English student sees.
+    const english = (line: string, vars: Record<string, number> = {}) =>
+      line.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
+    const run = new Function("t", "correct", "answered", "total", body) as (
+      t: typeof english,
+      ...n: number[]
+    ) => string;
+    const says = (...n: number[]) => run(english, ...n);
     assert.equal(says(0, 0, 10), "Not started");
     // Part-way it is progress and not a verdict: "1 correct" of 3 says nothing.
     assert.match(says(1, 3, 10), /^3( of |\/)10 answered$/);

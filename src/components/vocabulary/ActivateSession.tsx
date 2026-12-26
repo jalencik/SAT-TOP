@@ -13,6 +13,8 @@ import {
 } from "@/lib/vocabulary";
 import { ChevronRightIcon } from "@/components/app/icons";
 import { SpeakButton } from "./SpeakButton";
+import { useT } from "@/lib/i18n/client";
+import type { T } from "@/lib/i18n/translate";
 
 const BAND_STYLES: Record<MatchBand, string> = {
   red: "text-red",
@@ -66,15 +68,19 @@ type UnsavedRating = { card: PracticeCard; rating: Rating };
 
 // Names the word, because with the deck moving on at once the failure arrives
 // while the student is looking at a DIFFERENT card.
-function unsavedSentence(unsaved: UnsavedRating[]): string {
-  const first = `"${unsaved[0].card.word}"`;
+function unsavedSentence(unsaved: UnsavedRating[], t: T): string {
+  const word = unsaved[0].card.word;
   const others = unsaved.length - 1;
-  return others === 0
-    ? `Your rating for ${first} did not save. Check your connection and try again.`
-    : `Your ratings for ${first} and ${others} more word${others === 1 ? "" : "s"} did not save. Check your connection and try again.`;
+  if (others === 0) {
+    return t('Your rating for "{word}" did not save. Check your connection and try again.', { word });
+  }
+  return others === 1
+    ? t('Your ratings for "{word}" and {n} more word did not save. Check your connection and try again.', { word, n: others })
+    : t('Your ratings for "{word}" and {n} more words did not save. Check your connection and try again.', { word, n: others });
 }
 
 export function ActivateSession({ initialCards }: { initialCards: PracticeCard[] }) {
+  const t = useT();
   const [cards, setCards] = useState(() => initialCards.filter(notRatedSinceThisCopy));
   const [index, setIndex] = useState(0);
   const [unsaved, setUnsaved] = useState<UnsavedRating[]>([]);
@@ -148,7 +154,9 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
     } catch {
       setCards((prev) => (prev.some((c) => c.id === wordId) ? prev : [...prev, removed]));
       setArchiveError(
-        `Couldn't remove "${removed.word}" - it is back at the end of these cards. Check your connection and try again.`
+        t('Couldn\'t remove "{word}" - it is back at the end of these cards. Check your connection and try again.', {
+          word: removed.word,
+        })
       );
     } finally {
       setSaving((n) => n - 1);
@@ -195,14 +203,14 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
       {unsaved.length > 0 && (
         <div className="mt-3">
           <p role="alert" className="text-sm text-red">
-            {unsavedSentence(unsaved)}
+            {unsavedSentence(unsaved, t)}
           </p>
           <button
             type="button"
             onClick={retryUnsaved}
             className="mt-2 min-h-11 min-w-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
           >
-            Try again
+            {t("Try again")}
           </button>
         </div>
       )}
@@ -226,7 +234,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
               no signal at all when the card changed: the counter is the only
               thing on screen that says a new card has arrived. */}
           <p className="text-sm text-text-2" role="status" aria-live="polite">
-            Card {index + 1} of {cards.length}
+            {t("Card {n} of {total}", { n: index + 1, total: cards.length })}
             <span className="sr-only">: {cards[index]?.word}</span>
           </p>
 
@@ -244,7 +252,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
 
           {answeredId === card.id && (
             <>
-              <h2 className="mt-6 text-center text-text">How well did you know it?</h2>
+              <h2 className="mt-6 text-center text-text">{t("How well did you know it?")}</h2>
               {/* Never disabled by a save in flight - see handleRate. */}
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <button
@@ -252,21 +260,21 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
                   onClick={() => handleRate("hard")}
                   className="min-h-13 rounded-control border border-red bg-red/10 px-2 font-medium text-text hover:bg-red/20"
                 >
-                  Hard
+                  {t("Hard")}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleRate("medium")}
                   className="min-h-13 rounded-control border border-orange bg-orange/10 px-2 font-medium text-text hover:bg-orange/20"
                 >
-                  Medium
+                  {t("Medium")}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleRate("easy")}
                   className="min-h-13 rounded-control border border-green bg-green/10 px-2 font-medium text-text hover:bg-green/20"
                 >
-                  Easy
+                  {t("Easy")}
                 </button>
               </div>
             </>
@@ -275,7 +283,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
           <div className="mt-4 flex items-center justify-between gap-2">
             <button
               type="button"
-              aria-label="Previous"
+              aria-label={t("Previous")}
               onClick={goPrev}
               disabled={index === 0}
               className="flex h-11 w-11 flex-none items-center justify-center rounded-control border border-input-border text-text enabled:hover:bg-lift disabled:opacity-40"
@@ -288,12 +296,12 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
               onClick={handleNeverShowAgain}
               className="min-h-11 rounded-control px-3 text-text-2 hover:bg-lift hover:text-text"
             >
-              Never show again
+              {t("Never show again")}
             </button>
 
             <button
               type="button"
-              aria-label="Next"
+              aria-label={t("Next")}
               onClick={goNext}
               disabled={index === cards.length - 1}
               className="flex h-11 w-11 flex-none items-center justify-center rounded-control border border-input-border text-text enabled:hover:bg-lift disabled:opacity-40"
@@ -303,7 +311,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
           </div>
         </>
       ) : (
-        <h2 className="font-heading text-lg font-semibold text-text">Session complete.</h2>
+        <h2 className="font-heading text-lg font-semibold text-text">{t("Session complete.")}</h2>
       )}
 
       {/* On the page from the first card, empty, and given its words only
@@ -315,7 +323,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
           reader would never read it. No margin while empty, so it takes no
           room under the rating row. */}
       <p role="status" className={savingAfterDeck ? "mt-2 text-sm text-text-2" : undefined}>
-        {savingAfterDeck ? "Saving your ratings…" : null}
+        {savingAfterDeck ? t("Saving your ratings…") : null}
       </p>
 
       {/* BELOW the rating row, never above it. A failed save arrives at a
@@ -329,7 +337,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
           href="/app/vocabulary/my-words"
           className="mt-4 inline-flex min-h-11 items-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
         >
-          Back to My library
+          {t("Back to My library")}
         </Link>
       )}
     </div>
@@ -337,6 +345,7 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
 }
 
 function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: () => void }) {
+  const t = useT();
   const [writingInput, setWritingInput] = useState("");
   // "done" without a result is a student who asked to see the meaning. "wait"
   // is a check that will go through in a moment: the meaning stays closed until
@@ -361,12 +370,12 @@ function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: ()
     try {
       const result = await checkDefinitionMatch(card.id, writingInput);
       if (result.status === "unavailable" && result.again) {
-        waitAMoment(result.message);
+        waitAMoment(t(result.message));
         return;
       }
       setCheckState({ status: "done", result });
     } catch {
-      waitAMoment("Couldn't check that. Check your connection and try again.");
+      waitAMoment(t("Couldn't check that. Check your connection and try again."));
       return;
     }
     onAnswered();
@@ -381,11 +390,11 @@ function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: ()
     <div className="mt-3 rounded-card bg-surface p-4 sm:p-6">
       <div className="flex min-h-11 items-center gap-2">
         <h2 className="min-w-0 font-heading text-2xl font-semibold break-words text-text">{card.word}</h2>
-        <SpeakButton label="Pronounce word" text={card.word} />
+        <SpeakButton label={t("Pronounce word")} text={card.word} />
       </div>
 
       <label className="mt-3 block text-text-2" htmlFor="activate-input">
-        What does it mean?
+        {t("What does it mean?")}
       </label>
       <textarea
         id="activate-input"
@@ -402,14 +411,14 @@ function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: ()
             onClick={handleCheck}
             className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent enabled:hover:brightness-110 disabled:opacity-40"
           >
-            {checkState.status === "checking" ? "Checking…" : "Check"}
+            {checkState.status === "checking" ? t("Checking…") : t("Check")}
           </button>
           <button
             type="button"
             onClick={handleShow}
             className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
           >
-            Show the answer
+            {t("Show the answer")}
           </button>
         </div>
       )}
@@ -421,10 +430,10 @@ function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: ()
           <div className="mt-4 border-t border-divider pt-4">
             {result?.status === "ok" && (
               <p className={`mb-3 font-heading text-lg font-semibold ${BAND_STYLES[result.band]}`}>
-                {result.percent}% match
+                {t("{percent}% match", { percent: result.percent })}
               </p>
             )}
-            {result?.status === "unavailable" && <p className="mb-3 text-text-2">{result.message}</p>}
+            {result?.status === "unavailable" && <p className="mb-3 text-text-2">{t(result.message)}</p>}
             {/* break-words: these came from the student's own word list. */}
             <p className="break-words text-text">{card.definition}</p>
             {card.example && <p className="mt-2 text-text-2 italic break-words">{card.example}</p>}

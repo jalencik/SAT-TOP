@@ -17,6 +17,11 @@
 // the whole answer and becomes "Undo" in the same place. A struck answer cannot
 // be picked until it is undone.
 
+// No i18n hook here: tests/choice-figures.test.ts imports choiceHasFigure from
+// this file under plain Node, where the client module's router import cannot
+// load. AnswerChoiceList, a client file, hands its t() down instead.
+import type { T } from "@/lib/i18n/translate";
+
 export type AnswerChoiceState = "neutral" | "correct" | "incorrect";
 
 type Look = AnswerChoiceState | "picked";
@@ -65,6 +70,7 @@ export function AnswerChoice({
   showEliminate,
   onPick,
   onToggleEliminate,
+  t,
 }: {
   label: string;
   html: string;
@@ -80,6 +86,8 @@ export function AnswerChoice({
   showEliminate: boolean;
   onPick: () => void;
   onToggleEliminate: () => void;
+  // The screen's translator (useT), passed in - see the import above.
+  t: T;
 }) {
   const boxState = eliminated ? "neutral" : state;
   const look: Look = boxState !== "neutral" ? boxState : selected && !eliminated ? "picked" : "neutral";
@@ -125,7 +133,7 @@ export function AnswerChoice({
                 }`}
               >
                 <MarkGlyph path={boxState === "correct" ? "m5 12.5 4.5 4.5L19 7.5" : "M7 7l10 10M17 7 7 17"} />
-                <span className="sr-only">{boxState === "correct" ? "Correct" : "Incorrect"}</span>
+                <span className="sr-only">{boxState === "correct" ? t("Correct") : t("Incorrect")}</span>
               </span>
             )}
           </span>
@@ -164,7 +172,7 @@ export function AnswerChoice({
           <button
             type="button"
             data-figure-zoom-open="1"
-            aria-label={`Enlarge the picture in choice ${label}`}
+            aria-label={t("Enlarge the picture in choice {label}", { label })}
             className="group absolute top-0 right-0 flex h-11 w-11 items-center justify-center"
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-chip border border-divider bg-canvas text-text-2 group-hover:text-text">
@@ -179,11 +187,13 @@ export function AnswerChoice({
           type="button"
           onClick={onToggleEliminate}
           aria-pressed={eliminated}
-          aria-label={eliminated ? `Undo cross out on choice ${label}` : `Cross out choice ${label}`}
+          aria-label={
+            eliminated ? t("Undo cross out on choice {label}", { label }) : t("Cross out choice {label}", { label })
+          }
           className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:text-text"
         >
           {eliminated ? (
-            <span className="text-sm underline underline-offset-2">Undo</span>
+            <span className="text-sm underline underline-offset-2">{t("Undo")}</span>
           ) : (
             <span className="relative flex h-7 w-7 items-center justify-center rounded-full border border-input-border text-sm font-medium">
               {label}

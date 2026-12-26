@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowRightIcon } from "@/components/app/icons";
 import { getActiveSession, type ResumableRun } from "@/lib/practice-session";
 import type { Section } from "@/lib/practice";
+import { useT } from "@/lib/i18n/client";
 
 // THE OPEN SET, READ AGAIN EACH TIME THE SECTION PAGE IS SHOWN.
 //
@@ -18,6 +19,7 @@ import type { Section } from "@/lib/practice";
 // asks the server once more when the page is shown and draws what it says. A
 // failed read keeps what the page had.
 export function ActiveRunCard({ section, initial }: { section: Section; initial: ResumableRun | null }) {
+  const t = useT();
   const [run, setRun] = useState(initial);
   useEffect(() => {
     let cancelled = false;
@@ -39,9 +41,9 @@ export function ActiveRunCard({ section, initial }: { section: Section; initial:
     >
       <span className="flex flex-col">
         <span className="font-medium text-text">
-          Resume question {run.position} of {run.total}
+          {t("Resume question {position} of {total}", { position: run.position, total: run.total })}
         </span>
-        <span className="text-sm text-text-2">Starting below ends this set</span>
+        <span className="text-sm text-text-2">{t("Starting below ends this set")}</span>
       </span>
       <ArrowRightIcon className="shrink-0 text-text-2" />
     </Link>

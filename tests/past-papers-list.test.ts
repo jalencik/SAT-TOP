@@ -146,7 +146,7 @@ describe("the Digital SAT panel the owner asked us to remove is gone", () => {
     const page = stripComments(read(PAGE));
     assert.match(page, /Paper SAT, 2017–2020 format/);
     assert.doesNotMatch(page, /Real printed SAT papers/, "the subtitle the owner asked to lose is back");
-    const heading = page.indexOf("Past Papers</h1>");
+    const heading = page.indexOf('{t("Past Papers")}</h1>');
     const disclosure = page.indexOf("Paper SAT, 2017–2020 format");
     assert.ok(heading > -1 && disclosure > heading);
     assert.doesNotMatch(page.slice(heading, disclosure), /<p\b[^>]*>[^<{]*[A-Za-z]{3}/, "a line of copy sits between the heading and the disclosure");

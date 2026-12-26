@@ -1,4 +1,5 @@
 import { LoadingMountain } from "@/components/app/LoadingMountain";
+import { getT } from "@/lib/i18n/server";
 
 // A Suspense boundary that mounts WITH this segment. /app/loading.tsx alone
 // was not enough: by the time a student navigates here from another /app
@@ -17,10 +18,11 @@ import { LoadingMountain } from "@/components/app/LoadingMountain";
 // it was "not covering up the whole thing". Covering the shell here too makes
 // the whole trip from tapping a card to reading the passage one full-screen
 // surface. The loader underneath is unchanged.
-export default function PastPaperSectionLoading() {
+export default async function PastPaperSectionLoading() {
+  const t = await getT();
   return (
     <div className="fixed inset-0 z-50 flex bg-canvas">
-      <LoadingMountain label="Loading the paper" />
+      <LoadingMountain label={t("Loading the paper")} />
     </div>
   );
 }

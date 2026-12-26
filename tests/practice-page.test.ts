@@ -398,7 +398,7 @@ describe("an answer survives tapping Next", () => {
     );
     assert.match(screen, /\{saveFailure && \(/);
     // By the number the student sees: 1 to 25, or the one a book prints.
-    assert.match(screen, /Question \{numberOf\(saveFailure\.number - 1\)\}: that answer did not save\./);
+    assert.match(screen, /t\("Question \{n\}: that answer did not save\.", \{ n: numberOf\(saveFailure\.number - 1\) \}\)/);
   });
 
   test("and the student can act on it in one tap", () => {
@@ -407,7 +407,7 @@ describe("an answer survives tapping Next", () => {
     // again - so without a way back to that question, it is a nag the student
     // can only clear by hunting for it by hand.
     assert.match(screen, /onClick=\{\(\) => goTo\(saveFailure\.number - 1\)\}/);
-    assert.match(screen, /Go to question \{numberOf\(saveFailure\.number - 1\)\}/);
+    assert.match(screen, /t\("Go to question \{n\}", \{ n: numberOf\(saveFailure\.number - 1\) \}\)/);
   });
 
   test("Past Papers flushes its grid-ins too", () => {
@@ -700,7 +700,7 @@ describe("the paper's question number and section boundary", () => {
     assert.match(box[1], /\bshrink-0\b/);
     // The stem is under the number's row and never beside the number, so no
     // number can push it sideways.
-    const row = view.slice(view.lastIndexOf("<div", box.index), view.indexOf("Question ID {q.id}", box.index));
+    const row = view.slice(view.lastIndexOf("<div", box.index), view.indexOf('{t("Question ID {id}", { id: q.id })}', box.index));
     assert.match(row, /<\/div>[\s{}]*<p className="[^"]*">$/, "the number's row does not end before the question starts");
     assert.doesNotMatch(row, /renderStem/);
   });
@@ -716,7 +716,7 @@ describe("the paper's question number and section boundary", () => {
     // Page 361 of the source shows passage 1 of the June 2017 Reading Test
     // ending with CONTINUE, not STOP. A STOP after every passage would tell
     // the student the test had ended five times.
-    const stops = [...runner.matchAll(/>\s*STOP\s*</g)];
+    const stops = [...runner.matchAll(/>\s*\{t\("STOP"\)\}\s*</g)];
     assert.equal(stops.length, 1, "STOP is printed once, or the printed paper's STOP is gone");
     const before = runner.slice(0, stops[0].index);
     const gate = before.slice(before.lastIndexOf("{sectionPosition"));
@@ -729,12 +729,12 @@ describe("the paper's question number and section boundary", () => {
     // The booklet prints CONTINUE with an arrow at the foot of the page. Here
     // the button on the right of the bar is that instruction, and it does the
     // thing it says.
-    const bar = runner.slice(runner.indexOf('aria-label="Sections in this paper"'), runner.indexOf("</nav>"));
+    const bar = runner.slice(runner.indexOf('aria-label={t("Sections in this paper")}'), runner.indexOf("</nav>"));
     for (const to of ["nextSection", "otherSubject"]) {
       assert.match(
         bar,
         new RegExp(
-          `<Link href=\\{\`/app/past-papers/\\$\\{${to}\\.id\\}\`\\} className=\\{forward\\}>\\s*\\{${to}\\.label\\}\\s*<ArrowRightIcon`
+          `<Link href=\\{\`/app/past-papers/\\$\\{${to}\\.id\\}\`\\} className=\\{forward\\}>\\s*\\{t\\(${to}\\.label\\)\\}\\s*<ArrowRightIcon`
         )
       );
     }

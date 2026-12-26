@@ -27,6 +27,7 @@ import {
   type SatTopExplanation,
 } from "@/lib/paper-explanations";
 import { DECIMAL_POINT_NOTE, withDecimalPoint } from "@/lib/answer-check";
+import { useT } from "@/lib/i18n/client";
 
 // THE PAPER SAT READING SURFACE.
 //
@@ -230,7 +231,7 @@ function figureAspectRatio(viewBox: string | null): number | null {
 // aria-hidden element that can take focus is its own accessibility bug. With
 // pointer events off, a tap on the words hit-tests through to the wrapper,
 // which is what the delegated handler below is watching for.
-function buildFigureHint(): HTMLElement {
+function buildFigureHint(hintText: string = FIGURE_HINT_TEXT): HTMLElement {
   const hint = document.createElement("span");
   hint.setAttribute("data-paper-figure-hint", "1");
   hint.setAttribute("aria-hidden", "true");
@@ -266,7 +267,7 @@ function buildFigureHint(): HTMLElement {
   const label = document.createElement("input");
   label.type = "button";
   label.disabled = true;
-  label.value = FIGURE_HINT_TEXT;
+  label.value = hintText;
   label.setAttribute(
     "style",
     "pointer-events:none;appearance:none;-webkit-appearance:none;border:0;background:transparent;padding:0;margin:0;font:inherit;color:inherit;opacity:1;cursor:inherit"
@@ -365,6 +366,7 @@ export function PaperSectionView({
   intro?: ReactNode;
   afterQuestions?: ReactNode;
 }) {
+  const t = useT();
   // A stimulus that is not readable is NOT a passage, and the layout follows
   // from that: an unreadable one takes the single-column branch, so the
   // student gets the questions and an honest sentence rather than a 55%-wide
@@ -433,7 +435,7 @@ export function PaperSectionView({
           (whole, digits) =>
             present.has(Number(digits))
               ? whole
-              : `<span class="q-num q-num-absent" title="Question ${digits} is not included">${digits}</span>`
+              : `<span class="q-num q-num-absent" title="${t("Question {n} is not included", { n: digits })}">${digits}</span>`
         );
 
   // "Questions 1-10", taken from the questions actually on screen rather than
@@ -547,12 +549,12 @@ export function PaperSectionView({
         el.setAttribute("role", "button");
         el.setAttribute(
           "aria-label",
-          description ? `Enlarge figure: ${description}` : "Enlarge figure"
+          description ? t("Enlarge figure: {description}", { description }) : t("Enlarge figure")
         );
         el.setAttribute("tabindex", "0");
         el.setAttribute("data-figure-zoom", "paper");
         if (!el.nextElementSibling?.hasAttribute?.("data-paper-figure-hint")) {
-          el.after(buildFigureHint());
+          el.after(buildFigureHint(t(FIGURE_HINT_TEXT)));
         }
       });
     }
@@ -573,7 +575,7 @@ export function PaperSectionView({
     const observer = new MutationObserver(markFigures);
     observer.observe(root, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, []);
+  }, [t]);
 
   const openZoom = useCallback((figure: Element) => {
     const el = figure as HTMLElement;
@@ -723,14 +725,14 @@ export function PaperSectionView({
       >
         <div className="flex items-center justify-between gap-2 border-b border-divider px-3 py-2">
           <h2 id="paper-figure-zoom-title" className="text-sm font-medium text-text">
-            Figure
+            {t("Figure")}
           </h2>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_STEP))}
               disabled={zoom <= ZOOM_MIN}
-              aria-label="Show the figure smaller"
+              aria-label={t("Show the figure smaller")}
               className="flex h-11 w-11 items-center justify-center rounded-control text-lg text-text-2 hover:text-text disabled:opacity-40"
             >
               &minus;
@@ -744,7 +746,7 @@ export function PaperSectionView({
               type="button"
               onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))}
               disabled={zoom >= ZOOM_MAX}
-              aria-label="Show the figure bigger"
+              aria-label={t("Show the figure bigger")}
               className="flex h-11 w-11 items-center justify-center rounded-control text-lg text-text-2 hover:text-text disabled:opacity-40"
             >
               +
@@ -754,10 +756,10 @@ export function PaperSectionView({
               onClick={closeZoom}
               // Named, not "Close": this app can have four crosses on screen
               // at once and a screen reader reads them all the same way.
-              aria-label="Close the enlarged figure"
+              aria-label={t("Close the enlarged figure")}
               className="flex h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm font-medium text-text-2 hover:text-text"
             >
-              Close
+              {t("Close")}
             </button>
           </div>
         </div>
@@ -928,9 +930,14 @@ export function PaperSectionView({
               // database's own placeholder as though it were the reading.
               <p className="mb-6 rounded-control bg-lift px-4 py-3 text-base text-text">
                 {questionRange
-                  ? `Questions ${questionRange} are based on a passage that could not be read from the source paper, so it is not shown here.`
-                  : "These questions are based on a passage that could not be read from the source paper, so it is not shown here."}{" "}
-                Anything they quote from it — a line number, a phrase — is not on this screen.
+                  ? t(
+                      "Questions {range} are based on a passage that could not be read from the source paper, so it is not shown here.",
+                      { range: questionRange }
+                    )
+                  : t(
+                      "These questions are based on a passage that could not be read from the source paper, so it is not shown here."
+                    )}{" "}
+                {t("Anything they quote from it — a line number, a phrase — is not on this screen.")}
               </p>
             )}
             {notesPanel}
@@ -1004,16 +1011,16 @@ export function PaperSectionView({
                   the negative margin trims what it contributes to the row, not
                   what a thumb can hit. */}
               <div className="flex items-center justify-between gap-3">
-                <p className="font-heading text-sm font-semibold text-text">Directions</p>
+                <p className="font-heading text-sm font-semibold text-text">{t("Directions")}</p>
                 <button
                   type="button"
                   onClick={() => setDirectionsOpen((open) => !open)}
                   aria-expanded={directionsOpen}
                   aria-controls="paper-directions"
-                  aria-label={directionsOpen ? "Hide the directions" : "Show the directions"}
+                  aria-label={directionsOpen ? t("Hide the directions") : t("Show the directions")}
                   className="-my-2 flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 text-sm font-medium text-text-2 hover:text-text"
                 >
-                  {directionsOpen ? "Hide" : "Show"}
+                  {directionsOpen ? t("Hide") : t("Show")}
                 </button>
               </div>
               {/* TWO TESTS, TWO SETS OF DIRECTIONS.
@@ -1034,18 +1041,15 @@ export function PaperSectionView({
               <div id="paper-directions" hidden={!directionsOpen}>
               {subject === "writing" ? (
                 <p className="mt-3 text-base text-text-2">
-                  Some questions ask you to improve an underlined part of the passage — the
-                  numbered box just before an underline says which question it belongs to, and NO
-                  CHANGE means the wording is already the best of the four. Other questions point
-                  at a numbered place in the passage, or ask about the passage as a whole. A
-                  passage or a question may come with a table or graph to weigh as you decide.
+                  {t(
+                    "Some questions ask you to improve an underlined part of the passage — the numbered box just before an underline says which question it belongs to, and NO CHANGE means the wording is already the best of the four. Other questions point at a numbered place in the passage, or ask about the passage as a whole. A passage or a question may come with a table or graph to weigh as you decide."
+                  )}
                 </p>
               ) : (
                 <p className="mt-3 text-base text-text-2">
-                  Each passage or pair of passages below is followed by a number of questions. After
-                  reading each passage or pair, choose the best answer to each question based on what
-                  is stated or implied in the passage or passages and in any accompanying graphics
-                  (such as a table or graph).
+                  {t(
+                    "Each passage or pair of passages below is followed by a number of questions. After reading each passage or pair, choose the best answer to each question based on what is stated or implied in the passage or passages and in any accompanying graphics (such as a table or graph)."
+                  )}
                 </p>
               )}
               </div>
@@ -1054,7 +1058,7 @@ export function PaperSectionView({
                   of the test's questions this passage is carrying. */}
               {questionRange && (
                 <p className="mt-3 text-base font-medium text-text">
-                  Questions {questionRange} are based on the following passage.
+                  {t("Questions {range} are based on the following passage.", { range: questionRange })}
                 </p>
               )}
             </div>
@@ -1065,8 +1069,14 @@ export function PaperSectionView({
               // not, and saying so is the only honest option.
               <p className="mb-5 text-sm leading-6 text-text-2">
                 {absent.length === 1
-                  ? `Question ${absent[0]} is not included here — it could not be read from the source paper. Its place is still marked in the passage.`
-                  : `Questions ${absent.slice(0, -1).join(", ")} and ${absent[absent.length - 1]} are not included here — they could not be read from the source paper. Their places are still marked in the passage.`}
+                  ? t(
+                      "Question {n} is not included here — it could not be read from the source paper. Its place is still marked in the passage.",
+                      { n: absent[0] }
+                    )
+                  : t(
+                      "Questions {list} and {last} are not included here — they could not be read from the source paper. Their places are still marked in the passage.",
+                      { list: absent.slice(0, -1).join(", "), last: absent[absent.length - 1] }
+                    )}
               </p>
             )}
             {renderPassage(passageForDisplay!)}
@@ -1163,10 +1173,11 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
   onSprBlur,
   sprValueFor,
 }: PaperQuestionCardProps) {
+  const t = useT();
   return (
     <article
       id={`paper-question-${q.position}`}
-      aria-label={`Question ${q.position}`}
+      aria-label={t("Question {n}", { n: q.position })}
       // Not a tab stop. The question list moves the focus here with the page.
       tabIndex={-1}
       className="scroll-mt-4 outline-none"
@@ -1195,13 +1206,13 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
         </span>
         <span aria-hidden className="h-px min-w-4 flex-1 bg-divider" />
         {q.solved ? (
-          <span className="text-sm font-semibold text-green">Correct</span>
+          <span className="text-sm font-semibold text-green">{t("Correct")}</span>
         ) : q.gaveUp ? (
-          <span className="text-sm text-text-2">Answer shown</span>
+          <span className="text-sm text-text-2">{t("Answer shown")}</span>
         ) : q.wrongChoices.size > 0 ? (
           // Says what happened without saying what the answer is. The
           // struck options carry the rest of the message.
-          <span className="text-sm font-semibold text-red">Not quite. Try another</span>
+          <span className="text-sm font-semibold text-red">{t("Not quite. Try another")}</span>
         ) : null}
       </div>
 
@@ -1235,7 +1246,7 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
           the thing that looks broken. The id breaks at its own hyphens if
           the column is narrow, so at 320px it wraps to a second line
           instead of pushing the card sideways. */}
-      <p className="mt-2 text-note text-text-3">Question ID {q.id}</p>
+      <p className="mt-2 text-note text-text-3">{t("Question ID {id}", { id: q.id })}</p>
 
       {/* mt-4, matching every other gap inside this card (the choices, the
           way out, the alert). It was mt-3, which was the one 12px step in
@@ -1311,7 +1322,7 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
             aria-busy={q.checking}
             className="flex min-h-12 min-w-28 items-center justify-center rounded-control bg-blue-button px-6 text-base font-semibold text-on-accent hover:brightness-110 disabled:opacity-40"
           >
-            {q.checking ? "Checking…" : "Check"}
+            {q.checking ? t("Checking…") : t("Check")}
           </button>
 
           {/* THE WAY OUT FOR SOMEBODY GENUINELY STUCK.
@@ -1324,7 +1335,7 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
               onClick={() => onShowAnswer(q.id)}
               className="flex min-h-12 items-center rounded-control px-4 text-base text-text-2 hover:bg-lift hover:text-text"
             >
-              Show the answer and explanation
+              {t("Show the answer and explanation")}
             </button>
           )}
         </div>
@@ -1345,8 +1356,8 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
             <>
               <p className="min-w-0 grow basis-48">
                 {q.unsent.choice === null
-                  ? "We could not save that you opened this answer. Check your connection and send it again."
-                  : "That answer did not save. Check your connection and send it again."}
+                  ? t("We could not save that you opened this answer. Check your connection and send it again.")
+                  : t("That answer did not save. Check your connection and send it again.")}
               </p>
               <button
                 type="button"
@@ -1354,13 +1365,13 @@ const PaperQuestionCard = memo(function PaperQuestionCard({
                 disabled={q.unsent.sending}
                 className="min-h-11 shrink-0 rounded-control border border-red px-4 disabled:opacity-60"
               >
-                {q.unsent.sending ? "Sending…" : "Send again"}
+                {q.unsent.sending ? t("Sending…") : t("Send again")}
               </button>
             </>
           ) : q.choices ? (
-            <p>That answer did not save. Check your connection and choose again.</p>
+            <p>{t("That answer did not save. Check your connection and choose again.")}</p>
           ) : (
-            <p>That answer did not save. Check your connection and press Check again.</p>
+            <p>{t("That answer did not save. Check your connection and press Check again.")}</p>
           )}
         </div>
       )}
@@ -1400,6 +1411,7 @@ function PaperGridIn({
   onSprChange: (questionId: string, value: string) => void;
   onSprBlur: (questionId: string) => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState(() => sprValueFor(q.id));
   // A comma typed for a decimal becomes a point, as in the question bank and
   // the exam (withDecimalPoint); from then on the line below says why. A past
@@ -1427,14 +1439,14 @@ function PaperGridIn({
           onSprChange(q.id, value);
         }}
         onBlur={() => onSprBlur(q.id)}
-        aria-label={`Your answer to question ${q.position}`}
+        aria-label={t("Your answer to question {n}", { n: q.position })}
         aria-describedby={commaChanged ? noteId : undefined}
-        placeholder="Type your answer"
+        placeholder={t("Type your answer")}
         className="min-h-13 w-full max-w-60 rounded-control border border-input-border bg-canvas px-4 text-lg text-text placeholder:text-text-3 disabled:opacity-60"
       />
       {commaChanged && (
         <p id={noteId} className="max-w-md text-sm text-text-2">
-          {DECIMAL_POINT_NOTE}
+          {t(DECIMAL_POINT_NOTE)}
         </p>
       )}
     </>
@@ -1531,6 +1543,7 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
   // server (CLAUDE.md rule 5 is about answers, and none of this is one), and
   // the state cannot outlive the card because <PaperQuestionCard key={q.id}>
   // gives every question its own instance.
+  const t = useT();
   const [explanationOpen, setExplanationOpen] = useState(true);
   const [satTopOpen, setSatTopOpen] = useState(false);
 
@@ -1608,7 +1621,9 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                 panel the moment the answer is revealed, so "Correct answer: B"
                 was the same fact twice, one card apart. */}
             {question.choices ? null : (
-              <p className="mb-4 text-base font-semibold text-green">Correct answer: {question.correctAnswer}</p>
+              <p className="mb-4 text-base font-semibold text-green">
+                {t("Correct answer: {answer}", { answer: question.correctAnswer })}
+              </p>
             )}
 
             {/* WHOSE WORDS THESE ARE, SAID BEFORE THEY ARE READ.
@@ -1619,7 +1634,7 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                 as "an elite of Sat teachers from the whole world". Heading it
                 honestly is what makes the SAT TOP block below readable as a
                 different voice rather than more of the same one. */}
-            <p className="font-heading text-base font-semibold text-text">{SOURCE_PAPER_HEADING}</p>
+            <p className="font-heading text-base font-semibold text-text">{t(SOURCE_PAPER_HEADING)}</p>
 
             {parsed.parsed ? (
               <>
@@ -1634,7 +1649,7 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                           {step.number}
                         </span>
                         <div className="min-w-0">
-                          <p className="text-base font-medium text-text">{step.title}</p>
+                          <p className="text-base font-medium text-text">{t(step.title)}</p>
                           <div
                             className={`prose-question mt-1 text-base leading-relaxed text-text-2 ${capital(step.bodyHtml)}`}
                             dangerouslySetInnerHTML={{ __html: step.bodyHtml }}
@@ -1667,7 +1682,7 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                 )}
                 {undiscussedLabels.length > 0 && (
                   <p className="mt-4 text-sm text-text-3">
-                    Not discussed by the source paper: {undiscussedLabels.join(", ")}
+                    {t("Not discussed by the source paper: {choices}", { choices: undiscussedLabels.join(", ") })}
                   </p>
                 )}
               </>
@@ -1706,9 +1721,9 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
                   aria-controls={satTopPanelId}
                   className="flex min-h-12 w-full items-center justify-between gap-3 rounded-control bg-lift px-4 py-2 text-left text-base font-medium text-text hover:brightness-95"
                 >
-                  {SAT_TOP_OPEN_LABEL}
+                  {t(SAT_TOP_OPEN_LABEL)}
                   <span aria-hidden className="shrink-0 text-sm text-text-2">
-                    {satTopOpen ? "Hide" : "Show"}
+                    {satTopOpen ? t("Hide") : t("Show")}
                   </span>
                 </button>
                 {/* THE PANEL IS ALWAYS HERE; ONLY ITS CONTENTS WAIT.
@@ -1760,7 +1775,7 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
         aria-controls={explanationPanelId}
         className="mt-6 flex min-h-12 w-full items-center justify-center rounded-control border border-input-border px-4 text-base text-text hover:bg-lift"
       >
-        {explanationOpen ? EXPLANATION_CLOSE_LABEL : EXPLANATION_REOPEN_LABEL}
+        {explanationOpen ? t(EXPLANATION_CLOSE_LABEL) : t(EXPLANATION_REOPEN_LABEL)}
       </button>
     </div>
   );
@@ -1795,16 +1810,17 @@ function PaperExplanation({ question }: { question: PaperQuestionSlot }) {
 // TypeScript). There is no argument you can pass this function that makes it
 // print the source paper's words under a SAT TOP badge.
 function SatTopExplanationBlock({ explanation }: { explanation: SatTopExplanation }) {
+  const t = useT();
   return (
     <section
-      aria-label="Explanation written by SAT TOP"
+      aria-label={t("Explanation written by SAT TOP")}
       className="mt-3 rounded-card bg-surface p-4 sm:p-5"
     >
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="rounded-chip bg-picked px-2 py-0.5 font-heading text-note font-semibold text-on-picked">
           {SAT_TOP_BADGE_LABEL}
         </span>
-        <span className="text-sm text-text-2">{SAT_TOP_BADGE_NOTE}</span>
+        <span className="text-sm text-text-2">{t(SAT_TOP_BADGE_NOTE)}</span>
       </p>
 
       {/* THE PRINTED PAPER'S QUESTION NUMBER, TRANSLATED.
@@ -1861,7 +1877,7 @@ function SatTopExplanationBlock({ explanation }: { explanation: SatTopExplanatio
           heading inside the guard. No heading, no box, no gap, no shift. */}
       {explanation.lessonHtml ? (
         <div className="mt-5 border-t border-divider pt-4">
-          <p className="font-heading text-base font-semibold text-text">{SAT_TOP_LESSON_HEADING}</p>
+          <p className="font-heading text-base font-semibold text-text">{t(SAT_TOP_LESSON_HEADING)}</p>
           <div
             className="prose-question mt-2 text-base leading-relaxed text-text"
             dangerouslySetInnerHTML={{ __html: explanation.lessonHtml }}
@@ -1875,6 +1891,7 @@ function SatTopExplanationBlock({ explanation }: { explanation: SatTopExplanatio
 // One option, and why it is right or wrong. Both explanations are read here:
 // the source paper's and SAT TOP's own.
 function OptionReason({ choice }: { choice: { label: string; isCorrect: boolean; reasonHtml: string } }) {
+  const t = useT();
   return (
     <div className="flex gap-3">
       <span
@@ -1887,8 +1904,8 @@ function OptionReason({ choice }: { choice: { label: string; isCorrect: boolean;
       </span>
       <div className="min-w-0">
         <p className={`text-base font-medium ${choice.isCorrect ? "text-green" : "text-text"}`}>
-          <span className="sr-only">Choice {choice.label}: </span>
-          {choice.isCorrect ? "Correct" : "Incorrect"}
+          <span className="sr-only">{t("Choice {label}:", { label: choice.label })} </span>
+          {choice.isCorrect ? t("Correct") : t("Incorrect")}
         </p>
         <div
           className={`prose-question mt-1 text-base leading-relaxed text-text-2 ${capital(choice.reasonHtml)}`}

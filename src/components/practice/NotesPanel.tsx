@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Annotation } from "@/lib/annotations";
+import { useT } from "@/lib/i18n/client";
 
 // Bluebook item 28: the notes panel, to the right of the passage.
 //
@@ -52,6 +53,7 @@ export function NotesPanel({
   // card keyed by its own id.
   renamedIds?: ReadonlyMap<string, string>;
 }) {
+  const t = useT();
   // Keyed by each card's first id - see renamedIds and cardKey.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   // One pending save per card, keyed the same way, so typing in a second note
@@ -145,10 +147,10 @@ export function NotesPanel({
 
   return (
     <section
-      aria-label="Your notes"
+      aria-label={t("Your notes")}
       className="mb-6"
     >
-      <h2 className="mb-2 font-semibold text-text">Your notes</h2>
+      <h2 className="mb-2 font-semibold text-text">{t("Your notes")}</h2>
 
       <ul className="flex flex-col gap-2">
         {cards.map((annotation) => {
@@ -178,8 +180,8 @@ export function NotesPanel({
                 </p>
                 <button
                   onClick={() => discard(key, annotation.id)}
-                  aria-label="Delete this note"
-                  title="Delete this note"
+                  aria-label={t("Delete this note")}
+                  title={t("Delete this note")}
                   className="-mt-2 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:text-red"
                 >
                   <svg
@@ -197,7 +199,7 @@ export function NotesPanel({
               </div>
 
               <label htmlFor={`note-${annotation.id}`} className="sr-only">
-                Note on “{preview(annotation.quotedText)}”
+                {t("Note on “{quote}”", { quote: preview(annotation.quotedText) })}
               </label>
               {/* text-base (16px), not text-sm, at every width. iPhone Safari
                   zooms the whole page when a field under 16px takes focus,
@@ -212,7 +214,7 @@ export function NotesPanel({
                 onBlur={(event) => flush(key, annotation.id, event.target.value)}
                 maxLength={MAX_NOTE_CHARS}
                 rows={2}
-                placeholder="Why does this matter?"
+                placeholder={t("Why does this matter?")}
                 className="min-h-11 w-full rounded-control border border-input-border bg-canvas p-2 text-base text-text placeholder:text-text-3"
               />
             </li>
@@ -225,7 +227,7 @@ export function NotesPanel({
           included: a 2026-09-30 declutter briefly hid it there, and was put
           back because hiding a line the owner asked for needs his say-so, not
           an audit's. */}
-      <p className="mt-2 text-xs text-text-3">Notes are saved automatically.</p>
+      <p className="mt-2 text-xs text-text-3">{t("Notes are saved automatically.")}</p>
     </section>
   );
 }

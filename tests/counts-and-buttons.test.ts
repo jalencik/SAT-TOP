@@ -6,6 +6,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as way from "../src/components/climb/way";
 import * as roles from "../src/lib/roles";
+import { makeT } from "../src/lib/i18n/translate";
 
 // THREE WAITS THAT BOUGHT NOTHING.
 //
@@ -47,6 +48,9 @@ const useLinkStatus = () => ({ pending: enclosing !== null && enclosing === tapp
 const EVERY_FILE = {
   "react/jsx-runtime": { jsx, jsxs: jsx, Fragment },
   "next/link": { __esModule: true, default: Link, useLinkStatus },
+  // The words are checked in English, the language a student starts in.
+  "@/lib/i18n/server": { getT: async () => makeT("en"), getLocale: async () => "en" },
+  "@/lib/i18n/client": { useT: () => makeT("en"), useLocale: () => "en" },
 };
 
 // One of the app's own files, ready to run as often as a test needs it: hand it

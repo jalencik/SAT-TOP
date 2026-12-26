@@ -7,6 +7,7 @@ import type { DailyWord } from "@/lib/daily-words";
 import { takeLibraryChangedElsewhere } from "@/lib/vocab-library-mark";
 import { CheckIcon, ChevronRightIcon } from "@/components/app/icons";
 import { SpeakButton } from "./SpeakButton";
+import { useT } from "@/lib/i18n/client";
 
 // NOT THE THROWN MESSAGE, FOR THE REASON WordCard.tsx WRITES OUT BESIDE ITS
 // OWN SAVE. addWordFromBank is a Server Action, and Next strips the message
@@ -26,6 +27,7 @@ import { SpeakButton } from "./SpeakButton";
 const SAVE_FAILED = "Could not save that word. Check your connection and try again.";
 
 export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
+  const t = useT();
   const [input, setInput] = useState("");
   const [result, setResult] = useState<BankResult | null>(null);
   const [savedDefinitions, setSavedDefinitions] = useState<Set<string>>(new Set());
@@ -104,10 +106,12 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
         const { outcome } = await addWordFromBank({ word, definition, example });
         setSavedDefinitions((prev) => new Set(prev).add(definition));
         setMessage(
-          outcome === "duplicate" ? `"${word}" is already in My library.` : `Added "${word}" to My library.`
+          outcome === "duplicate"
+            ? t('"{word}" is already in My library.', { word })
+            : t('Added "{word}" to My library.', { word })
         );
       } catch {
-        setMessage(SAVE_FAILED);
+        setMessage(t(SAVE_FAILED));
       }
     });
   }
@@ -116,7 +120,7 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
     <section className="mt-6">
       <form onSubmit={handleSubmit} className="flex flex-col gap-1">
         <label htmlFor="bank-search" className="text-sm text-text-2">
-          Word to look up
+          {t("Word to look up")}
         </label>
         <div className="flex gap-2">
           <input
@@ -124,7 +128,7 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
             name="word"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="e.g. ubiquitous"
+            placeholder={t("e.g. ubiquitous")}
             className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
           />
           <button
@@ -132,20 +136,20 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
             disabled={!input.trim() || isSearching}
             className="min-h-11 flex-none rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-40"
           >
-            {isSearching ? "Searching…" : "Search"}
+            {isSearching ? t("Searching…") : t("Search")}
           </button>
         </div>
       </form>
 
       <div aria-live="polite" className="mt-4">
-        {isSearching && <p className="text-text-2">Looking up &ldquo;{lastQuery}&rdquo;…</p>}
+        {isSearching && <p className="text-text-2">{t("Looking up “{word}”…", { word: lastQuery })}</p>}
 
         {!isSearching && result?.status === "error" && (
           <div className="rounded-card bg-surface p-4">
             <p className="text-text">
               {reachedServer
-                ? "Could not look that word up just now. Nothing is wrong with your connection - wait a moment and try again."
-                : "Could not reach the server. Try again in a moment."}
+                ? t("Could not look that word up just now. Nothing is wrong with your connection - wait a moment and try again.")
+                : t("Could not reach the server. Try again in a moment.")}
             </p>
             <ManualFallback
               defaultWord={input}
@@ -165,7 +169,7 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
                   onClick={() => runSearch(lastQuery)}
                   className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-text hover:bg-lift"
                 >
-                  Try again
+                  {t("Try again")}
                 </button>
               }
             />
@@ -174,10 +178,10 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
 
         {!isSearching && result?.status === "not-found" && (
           <div className="rounded-card bg-surface p-4">
-            <p className="text-text">No dictionary entry for &ldquo;{lastQuery}&rdquo;.</p>
+            <p className="text-text">{t("No dictionary entry for “{word}”.", { word: lastQuery })}</p>
             {result.suggestions.length > 0 && (
               <div className="mt-3">
-                <p className="text-text-2">Did you mean:</p>
+                <p className="text-text-2">{t("Did you mean:")}</p>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {result.suggestions.map((s) => (
                     <li key={s}>
@@ -211,9 +215,9 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
             <div className="flex min-h-11 items-center gap-2">
               <h2 className="min-w-0 font-heading text-xl font-semibold break-words text-text">{result.entry.word}</h2>
               {result.entry.phonetic && <span className="text-text-2">{result.entry.phonetic}</span>}
-              <SpeakButton label={`Pronounce ${result.entry.word}`} text={result.entry.word} />
+              <SpeakButton label={t("Pronounce {word}", { word: result.entry.word })} text={result.entry.word} />
             </div>
-            {result.alreadySaved && <Saved>Already in My library</Saved>}
+            {result.alreadySaved && <Saved>{t("Already in My library")}</Saved>}
 
             <ul className="mt-3 flex flex-col gap-4">
               {result.entry.definitions.slice(0, 5).map((def, i) => {
@@ -238,7 +242,7 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
                           : "border border-input-border text-text hover:bg-lift"
                       } ${isAddingThis ? "disabled:cursor-wait disabled:opacity-60" : "disabled:opacity-40"}`}
                     >
-                      {isAddingThis ? "Adding…" : isSaved ? "Added" : "Add to My library"}
+                      {isAddingThis ? t("Adding…") : isSaved ? t("Added") : t("Add to My library")}
                     </button>
                   </li>
                 );
@@ -286,6 +290,7 @@ function TodaysWords({
   disabled: boolean;
   onPick: (word: string) => void;
 }) {
+  const t = useT();
   const list = use(words);
   if (list.length === 0) return null;
 
@@ -300,7 +305,7 @@ function TodaysWords({
             className="flex min-h-13 w-full items-center justify-between gap-3 px-4 text-left text-text hover:bg-lift"
           >
             <span className="min-w-0 truncate text-lg">{word}</span>
-            {saved ? <Saved>In My library</Saved> : <ChevronRightIcon className="h-5 w-5 shrink-0 text-text-3" />}
+            {saved ? <Saved>{t("In My library")}</Saved> : <ChevronRightIcon className="h-5 w-5 shrink-0 text-text-3" />}
           </button>
         </li>
       ))}
@@ -310,10 +315,11 @@ function TodaysWords({
 
 // While the words are on their way the box already has the height of five rows.
 function TodaysFrame({ children }: { children?: React.ReactNode }) {
+  const t = useT();
   return (
     <div className="mt-8">
-      <h2 className="font-heading text-lg font-semibold text-text">Today&apos;s words</h2>
-      <p className="mt-1 text-text-2">Five words that SAT questions use. Tap one to see what it means.</p>
+      <h2 className="font-heading text-lg font-semibold text-text">{t("Today's words")}</h2>
+      <p className="mt-1 text-text-2">{t("Five words that SAT questions use. Tap one to see what it means.")}</p>
       <ul className="mt-3 min-h-[16.5rem] overflow-hidden rounded-card bg-surface">{children}</ul>
     </div>
   );
@@ -341,6 +347,7 @@ function ManualFallback({
   // (the "no entry for that word" card) simply passes nothing.
   retryAction?: React.ReactNode;
 }) {
+  const t = useT();
   const [word, setWord] = useState(defaultWord);
   const [definition, setDefinition] = useState("");
   const [example, setExample] = useState("");
@@ -354,7 +361,7 @@ function ManualFallback({
           onClick={onOpen}
           className="flex min-h-11 items-center rounded-control border border-input-border px-4 text-text hover:bg-lift"
         >
-          Add it yourself instead
+          {t("Add it yourself instead")}
         </button>
       </div>
     );
@@ -370,7 +377,7 @@ function ManualFallback({
       className="mt-3 flex flex-col gap-2 border-t border-divider pt-3"
     >
       <label htmlFor="manual-word" className="text-sm text-text-2">
-        Word
+        {t("Word")}
       </label>
       <input
         id="manual-word"
@@ -380,7 +387,7 @@ function ManualFallback({
         className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text"
       />
       <label htmlFor="manual-definition" className="text-sm text-text-2">
-        Definition
+        {t("Definition")}
       </label>
       <input
         id="manual-definition"
@@ -390,7 +397,7 @@ function ManualFallback({
         className="min-h-11 rounded-control border border-input-border bg-canvas px-3 text-text"
       />
       <label htmlFor="manual-example" className="text-sm text-text-2">
-        Example sentence <span className="text-text-3">(optional)</span>
+        {t("Example sentence")} <span className="text-text-3">{t("(optional)")}</span>
       </label>
       <input
         id="manual-example"
@@ -406,7 +413,7 @@ function ManualFallback({
         aria-busy={pending}
         className="mt-1 min-h-11 rounded-control bg-blue-button px-4 font-medium text-on-accent hover:brightness-110 disabled:opacity-40"
       >
-        {pending ? "Adding…" : "Add to My library"}
+        {pending ? t("Adding…") : t("Add to My library")}
       </button>
     </form>
   );
@@ -447,6 +454,7 @@ export function LibrarySearchForm({
   className: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const [isSearching, startSearch] = useTransition();
 
@@ -467,7 +475,7 @@ export function LibrarySearchForm({
         disabled={isSearching}
         className="min-h-11 self-start rounded-control border border-input-border px-4 text-text hover:bg-lift disabled:cursor-wait disabled:opacity-60"
       >
-        {isSearching ? "Searching…" : "Apply filters"}
+        {isSearching ? t("Searching…") : t("Apply filters")}
       </button>
     </form>
   );
@@ -485,6 +493,7 @@ export function LibrarySearchForm({
 // sentences the Word bank uses. addWordFromBank refreshes the list itself
 // (its page is this tab), so the new word appears below with no extra request.
 export function OwnDefinitionForm() {
+  const t = useT();
   const [isSaving, startSave] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   // Bumped after a successful add so the fields remount empty, ready for the
@@ -498,13 +507,13 @@ export function OwnDefinitionForm() {
       try {
         const { outcome } = await addWordFromBank({ word, definition, example });
         if (outcome === "duplicate") {
-          setMessage(`"${word}" is already in My library.`);
+          setMessage(t('"{word}" is already in My library.', { word }));
         } else {
-          setMessage(`Added "${word}" to My library.`);
+          setMessage(t('Added "{word}" to My library.', { word }));
           setFormKey((k) => k + 1);
         }
       } catch {
-        setMessage(SAVE_FAILED);
+        setMessage(t(SAVE_FAILED));
       }
     });
   }

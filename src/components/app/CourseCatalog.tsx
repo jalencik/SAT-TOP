@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { CoursesIcon } from "@/components/app/icons";
+import { useT } from "@/lib/i18n/client";
 
 // THE TAB THAT WAS A ROUND TRIP.
 //
@@ -76,6 +77,7 @@ export function CourseCatalog({
   items: CatalogItem[];
   initialTab: CourseTab;
 }) {
+  const t = useT();
   // A subject with nothing in it gets no tab. "English 0" was a door onto an
   // empty room, and it was the third thing on the page.
   const tabs = TABS.filter(
@@ -97,6 +99,8 @@ export function CourseCatalog({
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const shown = tab === "all" ? items : items.filter((item) => item.subject === tab);
+  // The link stands where the language puts it; {link} is left in the line for it.
+  const [askBefore, askAfter = ""] = t("Check back soon, or message us on {link}.").split("{link}");
 
   function select(next: CourseTab) {
     setTab(next);
@@ -138,7 +142,7 @@ export function CourseCatalog({
           scroll rather than clip. */}
       <div
         role="tablist"
-        aria-label="Course subjects"
+        aria-label={t("Course subjects")}
         className="mt-6 flex gap-2 overflow-x-auto border-b border-divider"
       >
         {tabs.map(({ tab: value, label }, index) => {
@@ -172,7 +176,7 @@ export function CourseCatalog({
                   : "border-transparent text-text-2 hover:text-text"
               }`}
             >
-              {label}
+              {t(label)}
               <span className="text-xs text-text-3">{count}</span>
             </button>
           );
@@ -198,9 +202,9 @@ export function CourseCatalog({
           // tab to stand on.
           <div className="mt-8 flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-10 text-center">
             <CoursesIcon width={28} height={28} className="text-text-2" />
-            <h2 className="font-heading text-lg font-semibold text-text">No courses yet</h2>
+            <h2 className="font-heading text-lg font-semibold text-text">{t("No courses yet")}</h2>
             <p className="max-w-md text-text-2">
-              Check back soon, or message us on{" "}
+              {askBefore}
               <a
                 href="https://t.me/SAT_Top"
                 target="_blank"
@@ -209,7 +213,7 @@ export function CourseCatalog({
               >
                 Telegram
               </a>
-              .
+              {askAfter}
             </p>
           </div>
         )}

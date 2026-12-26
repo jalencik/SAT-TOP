@@ -8,10 +8,15 @@
 // The wording is the standard form used across SAT prep sites - it names the
 // mark, names the owner, and disclaims both affiliation and endorsement in one
 // sentence.
+import { getT } from "@/lib/i18n/server";
+
 export const TRADEMARK_NOTICE =
   "SAT is a trademark registered by the College Board, which is not affiliated with, and does not endorse, this website.";
 
-export function TrademarkNotice({ className = "" }: { className?: string }) {
+// A server component: every screen that shows it is a server page. In Uzbek
+// the same sentence comes from the table, so the wording still has one place.
+export async function TrademarkNotice({ className = "" }: { className?: string }) {
+  const t = await getT();
   return (
     // text-3 and text-xs: present and readable, but it must never compete with
     // the section cards it sits under.
@@ -34,7 +39,7 @@ export function TrademarkNotice({ className = "" }: { className?: string }) {
     // layout changes. Wrapping it in a bordered box instead would only
     // shorten the border.
     <p className={`max-w-[34em] text-xs leading-5 text-text-3 ${className}`}>
-      {TRADEMARK_NOTICE}
+      {t(TRADEMARK_NOTICE)}
     </p>
   );
 }

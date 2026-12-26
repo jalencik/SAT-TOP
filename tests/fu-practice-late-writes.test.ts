@@ -312,7 +312,7 @@ describe("the loading status is not held back by a busy region", () => {
   test("nothing on the practice screen is busy around 'Loading question N'", () => {
     assert.match(
       component,
-      /<p role="status"[^>]*>\s*Loading question \{numberOf\(index\)\}/,
+      /<p role="status"[^>]*>\s*\{t\("Loading question \{n\}", \{ n: numberOf\(index\) \}\)\}/,
       "the loading status is gone"
     );
     // Not the block it stands in, and not one of the boxes around that.

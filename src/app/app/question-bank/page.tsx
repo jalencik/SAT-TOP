@@ -4,8 +4,12 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { MountainTile } from "@/components/climb/MountainTile";
 import { SectionTile } from "@/components/climb/SectionTile";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Question Bank" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Question Bank") };
+}
 
 // THE TWO CARDS DO NOT WAIT ON THE TWO NUMBERS.
 //
@@ -63,30 +67,44 @@ const getSectionCounts = cache(async () => {
 });
 
 async function SectionCount({ section }: { section: "math" | "rw" }) {
-  const counts = await getSectionCounts();
+  const [counts, t] = await Promise.all([getSectionCounts(), getT()]);
   // One line of words, so the card is exactly as tall as it is with a number.
-  if (!counts) return <>Practice by topic</>;
-  return <>{counts[section].toLocaleString("en-US")} questions</>;
+  if (!counts) return <>{t("Practice by topic")}</>;
+  return <>{t("{n} questions", { n: counts[section].toLocaleString("en-US") })}</>;
 }
 
 // No spinner. The placeholder is the sentence the number is about to finish,
 // on one line of the same text-sm the real count has, so the tile cannot change
 // height under a thumb that is already reaching for it.
-function CountPlaceholder() {
-  return <>Counting questions…</>;
+// Async only for the language, which is a cookie and not a query: it is read
+// at once, so the placeholder is still the first thing in the card.
+async function CountPlaceholder() {
+  const t = await getT();
+  return <>{t("Counting questions…")}</>;
+}
+
+// The title and the line under it, in the student's language. A component of
+// its own so the page itself still awaits nothing.
+async function PageTitle() {
+  const t = await getT();
+  return (
+    <>
+      {/* The small yellow mountain is the owner's: "for both mocks and
+          question banks ... to show that it is our brand". */}
+      <h1 className="flex items-center gap-2.5 font-heading text-2xl font-semibold text-text">
+        <MountainTile />
+        {t("Question Bank")}
+      </h1>
+      <p className="mt-1 text-text-2">{t("Pick a section, then the topics you want.")}</p>
+    </>
+  );
 }
 
 export default function QuestionBankPage() {
   return (
     <div className="@container w-full flex-1">
       <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8">
-        {/* The small yellow mountain is the owner's: "for both mocks and
-            question banks ... to show that it is our brand". */}
-        <h1 className="flex items-center gap-2.5 font-heading text-2xl font-semibold text-text">
-          <MountainTile />
-          Question Bank
-        </h1>
-        <p className="mt-1 text-text-2">Pick a section, then the topics you want.</p>
+        <PageTitle />
 
         {/* prefetch, not the default `auto`. A section's page is dynamic - it
             reads the signed-in student's own filter tree - so on `auto` Next

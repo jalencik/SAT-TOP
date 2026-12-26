@@ -1,6 +1,7 @@
 "use client";
 
 import type { PastPaperSubject } from "@/lib/past-paper-subject";
+import { useT } from "@/lib/i18n/client";
 
 // THE GAP BETWEEN TAPPING A SUBJECT TAB AND THE PAGE CHANGING - CLOSED, RATHER
 // THAN ANNOUNCED.
@@ -82,8 +83,9 @@ export function SubjectTabs({
   active: PastPaperSubject;
   onSelect: (subject: PastPaperSubject) => void;
 }) {
+  const t = useT();
   return (
-    <nav aria-label="Subject" className="mt-6 border-b border-divider">
+    <nav aria-label={t("Subject")} className="mt-6 border-b border-divider">
       <ul className="flex gap-2">
         {tabs.map(({ subject, label }) => {
           const isActive = subject === active;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { setTargetScore } from "@/lib/profile";
+import { useT } from "@/lib/i18n/client";
 
 // Split out of ExamCountdown into its own standalone card per the owner's
 // report - "I wanted target to stand as out another section in our
@@ -13,6 +14,7 @@ import { setTargetScore } from "@/lib/profile";
 // ExamCountdown, the Accuracy tile): rounded-card, bg-surface, p-5, a big
 // font-heading number for the "set" state.
 export function TargetScoreCard({ targetScore }: { targetScore: number | null }) {
+  const t = useT();
   const [editing, setEditing] = useState(targetScore === null);
   const [value, setValue] = useState(targetScore?.toString() ?? "");
   const [saving, setSaving] = useState(false);
@@ -46,7 +48,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
       // no message, no confirmation, and the form did not even close, so the
       // card looked broken rather than strict. The form is noValidate now and
       // this message is the only gatekeeper the student ever sees.
-      setError("Enter a score between 400 and 1600.");
+      setError(t("Enter a score between 400 and 1600."));
       return;
     }
     // A REAL SAT TOTAL ALWAYS ENDS IN 0.
@@ -58,7 +60,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
     // constraint, so step has been decorative and 1523 saved happily. Measured
     // on the owner's own account.
     if (parsed % 10 !== 0) {
-      setError("SAT scores go up in tens - try 1520 or 1530.");
+      setError(t("SAT scores go up in tens - try 1520 or 1530."));
       return;
     }
     setError(null);
@@ -80,7 +82,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
       setJustSaved(false);
       setValue(parsed.toString());
       setEditing(true);
-      setError("Could not save. Check your connection and try again.");
+      setError(t("Could not save. Check your connection and try again."));
     } finally {
       // In `finally` on purpose: a thrown error must never leave saving stuck.
       setSaving(false);
@@ -91,9 +93,9 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
     <div className="flex h-full flex-col rounded-card bg-surface p-5">
       {editing ? (
         <form onSubmit={handleSave} noValidate className="flex flex-wrap items-center gap-2">
-          <p className="w-full pb-1 text-sm font-medium text-text-2">Target score</p>
+          <p className="w-full pb-1 text-sm font-medium text-text-2">{t("Target score")}</p>
           <label htmlFor="target-score" className="sr-only">
-            Target score
+            {t("Target score")}
           </label>
           <input
             id="target-score"
@@ -119,7 +121,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
             disabled={saving}
             className="flex min-h-11 items-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? t("Saving…") : t("Save")}
           </button>
           {targetScore !== null && (
             <button
@@ -131,7 +133,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
               }}
               className="flex min-h-11 items-center rounded-control px-3 text-sm text-text-2 hover:bg-lift hover:text-text"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           )}
           {/* One line, always in the same place: the rule up front so most
@@ -143,14 +145,14 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
             role={error ? "alert" : undefined}
             className={`w-full text-sm ${error ? "text-red" : "text-text-2"}`}
           >
-            {error ?? "Any score from 400 to 1600."}
+            {error ?? t("Any score from 400 to 1600.")}
           </p>
         </form>
       ) : (
         <>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-text-2">Target score</p>
+              <p className="text-sm font-medium text-text-2">{t("Target score")}</p>
               <p className="mt-1 font-heading text-2xl font-semibold tabular-nums text-text">{shownScore}</p>
             </div>
             <button
@@ -163,11 +165,11 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
               }}
               className="flex min-h-11 shrink-0 items-center rounded-control border border-input-border px-3.5 text-sm text-text-2 hover:bg-lift hover:text-text"
             >
-              Change
+              {t("Change")}
             </button>
           </div>
           <div aria-live="polite">
-            {justSaved && <p className="animate-rise mt-2 text-sm text-green">{saving ? "Saving…" : "Saved."}</p>}
+            {justSaved && <p className="animate-rise mt-2 text-sm text-green">{saving ? t("Saving…") : t("Saved.")}</p>}
           </div>
         </>
       )}

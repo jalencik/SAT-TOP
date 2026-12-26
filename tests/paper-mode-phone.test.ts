@@ -119,7 +119,7 @@ describe("Paper Mode gives the paper the phone screen", () => {
     // It opens the page, in both of the page's layouts, in a plain block.
     assert.match(
       runner,
-      /intro=\{\s*<>\s*<p className="[^"]*">\s*Paper SAT, 2017–2020 format\./,
+      /intro=\{\s*<>\s*<p className="[^"]*">\s*\{t\(\s*"Paper SAT, 2017–2020 format\./,
       "the disclosure is no longer the first thing on the page"
     );
     const holders = [...view.matchAll(/<div className="([^"]*)">\s*\{intro\}/g)].map((m) => m[1]);
@@ -144,7 +144,7 @@ describe("Paper Mode gives the paper the phone screen", () => {
     assert.match(runner, /<\/QuestionBar>\s*<div ref=\{pageRef\}/, "there is a row between the top strip and the page");
     assert.match(
       runner,
-      /<\/div>\s*<nav aria-label="Sections in this paper" className="shrink-0">/,
+      /<\/div>\s*<nav aria-label=\{t\("Sections in this paper"\)\} className="shrink-0">/,
       "there is a row between the page and the bottom strip, or the strip can be squeezed"
     );
     for (const strip of ["top", "bottom"]) {
@@ -163,7 +163,7 @@ describe("Paper Mode gives the paper the phone screen", () => {
       "Paper SAT, 2017–2020 format.",
       "groups.length > 1 && (",
       "<PaperSectionView",
-      'aria-label="Section result"',
+      'aria-label={t("Section result")}',
       "The rest could not be read from the source paper",
     ]) {
       const at = runner.indexOf(part);
@@ -248,7 +248,7 @@ describe("the directions do not fill the phone screen before the passage does", 
     assert.ok(t.includes("min-w-11"), "CLAUDE.md rule 6: 44px minimum");
     assert.ok(!t.includes("md:hidden"), "the toggle is the only way to the directions on a desktop too");
     assert.match(view, /aria-controls="paper-directions"/);
-    assert.match(element, /aria-label=\{directionsOpen \? "Hide the directions" : "Show the directions"\}/);
+    assert.match(element, /aria-label=\{directionsOpen \? t\("Hide the directions"\) : t\("Show the directions"\)\}/);
   });
 
   test("the line that says which questions this passage carries is never collapsed", () => {
@@ -461,7 +461,7 @@ describe("pressing Check on a grid-in is acknowledged in the same frame", () => 
     const button = view.slice(at, view.indexOf("</button>", at));
     assert.match(button, /disabled=\{q\.checking \|\| /);
     assert.match(button, /aria-busy=\{q\.checking\}/);
-    assert.match(button, /q\.checking \? "Checking…"/);
+    assert.match(button, /q\.checking \? t\("Checking…"\)/);
     // The other reason to refuse a press is for multiple choice alone. What is
     // typed into a grid-in box never reaches this button, so a rule about it
     // here would leave Check dead over an answer in plain view.
@@ -586,15 +586,15 @@ describe("the paper does not say STOP where the transcription merely stops", () 
     return runner.slice(at, runner.indexOf("<nav", at));
   })();
   const bar = (() => {
-    const at = runner.indexOf('aria-label="Sections in this paper"');
+    const at = runner.indexOf('aria-label={t("Sections in this paper")}');
     assert.ok(at > -1, "the bottom bar is gone");
     return runner.slice(at, runner.indexOf("</nav>", at));
   })();
 
   test("STOP is gated on the chain actually covering the printed test", () => {
-    const stop = end.indexOf(">STOP<");
+    const stop = end.indexOf('>{t("STOP")}<');
     assert.ok(stop > -1, "the printed paper's STOP is gone");
-    assert.equal((runner.match(/>\s*STOP\s*</g) ?? []).length, 1, "STOP is printed in a second place");
+    assert.equal((runner.match(/>\s*\{t\("STOP"\)\}\s*</g) ?? []).length, 1, "STOP is printed in a second place");
     // The last passage, of a test that is all here.
     const gate = end.slice(end.lastIndexOf("{", end.lastIndexOf("&& (", stop)), stop);
     assert.match(gate, /^\{sectionPosition === sectionTotal && chainCoversTest && \(/);

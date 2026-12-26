@@ -4,9 +4,15 @@ import { listMocks, startOrResumeSession, type MockListItem } from "@/lib/mock-s
 import { MountainTile } from "@/components/climb/MountainTile";
 import { StartMockButton } from "@/components/mock/StartMockButton";
 import { ResumeLink } from "@/components/mock/ResumeLink";
-import { formatTashkentDate } from "@/lib/tashkent-time";
+import { formatDay } from "@/lib/i18n/translate";
+import type { T } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/locale";
+import { getLocale, getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Mock exams" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Mock exams") };
+}
 
 // The mock list. Starting a mock creates a session but does NOT start a clock -
 // the student presses Start on the first module screen, so opening this page
@@ -47,7 +53,7 @@ function resumeHref(mock: ResumeSource): string | null {
 }
 
 export default async function MocksPage() {
-  const mocks = await listMocks();
+  const [mocks, t, locale] = await Promise.all([listMocks(), getT(), getLocale()]);
 
   async function openMock(formData: FormData) {
     "use server";
@@ -59,21 +65,21 @@ export default async function MocksPage() {
   return (
     <div className="@container w-full flex-1">
       <div className="mx-auto w-full max-w-5xl px-5 py-6 sm:py-8">
-        <h1 className="font-heading text-2xl font-semibold text-text">Mock exams</h1>
+        <h1 className="font-heading text-2xl font-semibold text-text">{t("Mock exams")}</h1>
         <p className="mt-1 max-w-[70ch] text-text-2">
-          Full-length Digital SATs in four timed modules. Module 2 of each section adapts to how you
-          did on Module 1. You choose when each module starts, so you can rest in between, but a
-          clock that is running does not pause.
+          {t(
+            "Full-length Digital SATs in four timed modules. Module 2 of each section adapts to how you did on Module 1. You choose when each module starts, so you can rest in between, but a clock that is running does not pause."
+          )}
         </p>
 
         {mocks.length === 0 ? (
           <p className="mt-6 rounded-card bg-surface p-8 text-center text-text-2">
-            No mocks have been published yet.
+            {t("No mocks have been published yet.")}
           </p>
         ) : (
           <ul className="mt-6 grid grid-cols-1 gap-3 @min-[38rem]:grid-cols-2 @min-[38rem]:gap-4 @min-[58rem]:grid-cols-3">
             {mocks.map((mock) => (
-              <MockCard key={mock.id} mock={mock} openMock={openMock} />
+              <MockCard key={mock.id} mock={mock} openMock={openMock} t={t} locale={locale} />
             ))}
           </ul>
         )}
@@ -82,7 +88,17 @@ export default async function MocksPage() {
   );
 }
 
-function MockCard({ mock, openMock }: { mock: MockListItem; openMock: (formData: FormData) => Promise<void> }) {
+function MockCard({
+  mock,
+  openMock,
+  t,
+  locale,
+}: {
+  mock: MockListItem;
+  openMock: (formData: FormData) => Promise<void>;
+  t: T;
+  locale: Locale;
+}) {
   const done = mock.sessionStatus === "submitted" || mock.sessionStatus === "expired";
   // An attempt that ENDED EARLY under the old focus rule (before 2026-09-30,
   // when a violation ended the whole attempt) is neither "Completed" nor
@@ -95,31 +111,34 @@ function MockCard({ mock, openMock }: { mock: MockListItem; openMock: (formData:
   const ejected = mock.endedEarlyByFocus;
   const resume = resumeHref(mock);
   const actionLabel = ejected
-    ? "Start over"
+    ? t("Start over")
     : mock.sessionStatus === "in_progress"
-      ? "Resume"
+      ? t("Resume")
       : done
-        ? "Take again"
+        ? t("Take again")
         : // "Start exam", not "Start the mock": the line above it already has the
           // owner's wording, and having both say it made the card stutter the
           // same phrase twice.
-          "Start exam";
+          t("Start exam");
   // A card that has never been opened says so in the owner's own words. It once
   // had no line here at all, and they read the blank as the app telling them the
   // mock was "not in progress".
-  const finishedOn = mock.lastFinishedAt ? formatTashkentDate(mock.lastFinishedAt) : null;
+  // "Sep 6" in English, "6-sentabr" in Uzbek: the same Tashkent calendar day.
+  const finishedOn = mock.lastFinishedAt
+    ? formatDay(locale, new Date(mock.lastFinishedAt), { year: false, short: true })
+    : null;
   const status = ejected
-    ? { label: "Ended early by focus mode", tone: "text-red" }
+    ? { label: t("Ended early by focus mode"), tone: "text-red" }
     : mock.currentModule
-      ? { label: `In progress, module ${mock.currentModule} of 4`, tone: "text-blue" }
+      ? { label: t("In progress, module {n} of 4", { n: mock.currentModule }), tone: "text-blue" }
       : !done
-        ? { label: "Start the mock", tone: "text-text-2" }
+        ? { label: t("Start the mock"), tone: "text-text-2" }
         : mock.lastScore === null
-          ? { label: finishedOn ? `Completed ${finishedOn}` : "Completed", tone: "text-green" }
+          ? { label: finishedOn ? t("Completed {date}", { date: finishedOn }) : t("Completed"), tone: "text-green" }
           : // The score and its date are on the card already, and they say it.
             null;
   const resultLabel =
-    mock.lastResultSessionId === mock.sessionId ? "View results" : "View last result";
+    mock.lastResultSessionId === mock.sessionId ? t("View results") : t("View last result");
 
   return (
     <li className="flex h-full flex-col rounded-card bg-surface p-4 @min-[38rem]:p-5">
@@ -133,12 +152,14 @@ function MockCard({ mock, openMock }: { mock: MockListItem; openMock: (formData:
       </h2>
       {/* The same for every mock, because every mock is made to this format - so
           it is written here and not read from a column that does not exist. */}
-      <p className="mt-0.5 text-sm text-text-2">98 questions, 2 hr 14 min</p>
+      <p className="mt-0.5 text-sm text-text-2">{t("98 questions, 2 hr 14 min")}</p>
 
       {mock.lastScore !== null && (
         <p className="mt-4 flex flex-col">
           <span className="font-heading text-[2rem] leading-tight font-semibold text-text">{mock.lastScore}</span>
-          <span className="text-sm text-text-2">Last score{finishedOn && `, ${finishedOn}`}</span>
+          <span className="text-sm text-text-2">
+            {finishedOn ? t("Last score, {date}", { date: finishedOn }) : t("Last score")}
+          </span>
         </p>
       )}
       {status && <p className={`mt-4 text-sm font-medium ${status.tone}`}>{status.label}</p>}
@@ -154,7 +175,7 @@ function MockCard({ mock, openMock }: { mock: MockListItem; openMock: (formData:
           <ResumeLink
             href={resume}
             label={actionLabel}
-            pendingLabel="Resuming…"
+            pendingLabel={t("Resuming…")}
             ariaLabel={`${actionLabel} ${mock.title}`}
             className={FILLED}
           />
@@ -170,7 +191,7 @@ function MockCard({ mock, openMock }: { mock: MockListItem; openMock: (formData:
                 open. */}
             <StartMockButton
               label={actionLabel}
-              pendingLabel="Starting…"
+              pendingLabel={t("Starting…")}
               ariaLabel={`${actionLabel} ${mock.title}`}
               className={FILLED}
             />

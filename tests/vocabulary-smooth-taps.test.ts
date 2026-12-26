@@ -329,7 +329,7 @@ describe("Activate: a rating moves to the next card at once", () => {
 
   test("the page promises no more scores than a day has", () => {
     const page = read("src/app/app/vocabulary/activate/page.tsx");
-    assert.match(page, /up to \{AI_WORD_CHECKS_PER_DAY\} words a day/);
+    assert.match(page, /up to \{n\} words a day[\s\S]{0,120}\{ n: AI_WORD_CHECKS_PER_DAY \}/);
     const vocab = read("src/lib/vocabulary.ts");
     assert.match(vocab, /getPracticeQueue\(limit = ACTIVATE_ROUND_WORDS\)/, "a round can grow past the day's checks");
   });
@@ -337,7 +337,7 @@ describe("Activate: a rating moves to the next card at once", () => {
   test("a rating that did not save is said out loud, names the word, and can be sent again", () => {
     assert.match(activate, /did not save/, "a failed rating is silent");
     assert.match(activate, /<p\s+role="alert"/, "the failure is not announced");
-    assert.match(activate, />\s*Try again\s*</, "there is no way to re-send a failed rating");
+    assert.match(activate, />\s*\{t\("Try again"\)\}\s*</, "there is no way to re-send a failed rating");
   });
 
   test("the Session complete screen can still show that failure", () => {
@@ -395,7 +395,7 @@ describe("Activate: a rating moves to the next card at once", () => {
     // already reaching for the next card's rating. Anything inserted ABOVE
     // the row pushes Hard, Medium and Easy down under that finger.
     const block = returnBlockAround(activate, activate.indexOf("onClick={() => handleRate("));
-    const row = [...block.text.matchAll(/handleRate\(|\bhandleNeverShowAgain\b|aria-label="(Previous|Next)"/g)];
+    const row = [...block.text.matchAll(/handleRate\(|\bhandleNeverShowAgain\b|aria-label=\{t\("(Previous|Next)"\)\}/g)];
     assert.ok(row.length >= 6, "expected the rating row's six controls");
     const rowEnd = Math.max(...row.map((m) => m.index));
     const failures = [...block.text.matchAll(/\bsaveProblems\b|\bunsavedSentence\(|\barchiveError\b|role="alert"/g)];
@@ -787,7 +787,7 @@ describe("My library sends a student to Activate to grade a word", () => {
     const line = myWords.slice(at, at + 400);
     assert.doesNotMatch(line, /Flashcards/);
     assert.match(line, /href="\/app\/vocabulary\/activate"/);
-    assert.match(line, />\s*Activate\s*</);
+    assert.match(line, />\s*\{t\("Activate"\)\}\s*</);
   });
 
   test("Flashcards really has no grading, and Activate does", () => {

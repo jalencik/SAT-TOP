@@ -2,6 +2,7 @@
 
 import type { ReactNode, RefObject } from "react";
 import { FloatingPanel } from "@/components/practice/FloatingPanel";
+import { useT } from "@/lib/i18n/client";
 
 // The reference sheet the Digital SAT gives every student in the Math modules
 // (spec items 1-3). Same content and same order as the real one.
@@ -59,9 +60,13 @@ export function ReferenceSheet({
   onClose: () => void;
   boundsRef: RefObject<HTMLElement | null>;
 }) {
+  const t = useT();
+  // One sentence with the formula inside it. The whole line is one key, so the
+  // Uzbek can put the formula where Uzbek puts it; {value} marks the spot.
+  const [radiansBefore, radiansAfter = ""] = t("The number of radians of arc in a circle is {value}.").split("{value}");
   return (
     <FloatingPanel
-      title="Reference"
+      title={t("Reference")}
       onClose={onClose}
       boundsRef={boundsRef}
       // Opens away from the calculator's left dock so the two do not land on
@@ -178,7 +183,7 @@ export function ReferenceSheet({
               not looking at the picture these two rows were the same row
               twice. The visible text stays as the printed sheet has it; the
               qualifier is hidden. */}
-          <p className="text-text-2">Special right triangle<span className="sr-only">, 30, 60 and 90 degrees</span></p>
+          <p className="text-text-2">{t("Special right triangle")}<span className="sr-only">{t(", 30, 60 and 90 degrees")}</span></p>
           <Formula mathml="<math><mi>x</mi><mo>,</mo><mspace width='4px'/><mi>x</mi><msqrt><mn>3</mn></msqrt><mo>,</mo><mspace width='4px'/><mn>2</mn><mi>x</mi></math>" />
         </Row>
 
@@ -207,7 +212,7 @@ export function ReferenceSheet({
             </svg>
           }
         >
-          <p className="text-text-2">Special right triangle<span className="sr-only">, 45, 45 and 90 degrees</span></p>
+          <p className="text-text-2">{t("Special right triangle")}<span className="sr-only">{t(", 45, 45 and 90 degrees")}</span></p>
           <Formula mathml="<math><mi>s</mi><mo>,</mo><mspace width='4px'/><mi>s</mi><mo>,</mo><mspace width='4px'/><mi>s</mi><msqrt><mn>2</mn></msqrt></math>" />
         </Row>
 
@@ -308,12 +313,13 @@ export function ReferenceSheet({
         </Row>
 
         <ul className="flex flex-col gap-2 py-4 text-base text-text-2">
-          <li>The number of degrees of arc in a circle is 360.</li>
+          <li>{t("The number of degrees of arc in a circle is 360.")}</li>
           <li>
-            The number of radians of arc in a circle is{" "}
-            <span dangerouslySetInnerHTML={{ __html: "<math><mn>2</mn><mi>&#960;</mi></math>" }} />.
+            {radiansBefore}
+            <span dangerouslySetInnerHTML={{ __html: "<math><mn>2</mn><mi>&#960;</mi></math>" }} />
+            {radiansAfter}
           </li>
-          <li>The sum of the measures in degrees of the angles of a triangle is 180.</li>
+          <li>{t("The sum of the measures in degrees of the angles of a triangle is 180.")}</li>
         </ul>
       </div>
     </FloatingPanel>

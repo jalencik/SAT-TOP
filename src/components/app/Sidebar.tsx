@@ -173,10 +173,6 @@ export function Sidebar({
   }).map((group) => ({
     ...group,
     title: t(group.title),
-    items: group.items.map((item) => ({
-      ...item,
-      label: item.keepLabel ? item.label : t(item.label),
-    })),
   }));
   const [collapsed, setCollapsed] = useState(false);
   const [socialOpen, setSocialOpen] = useState(false);
@@ -304,11 +300,11 @@ export function Sidebar({
                   // own - staff have one place to look, and the room's
                   // moderation queue is two clicks under this link.
                   item={{
-                    label: t("Admin"),
+                    label: "Admin",
                     href: "/app/admin",
                     icon: ShieldIcon,
                     badge: openCommunityReports || undefined,
-                    badgeLabel: t("reported messages waiting"),
+                    badgeLabel: "reported messages waiting",
                   }}
                   active={isCurrent("/app/admin", pathname)}
                   here={pathname === "/app/admin"}
@@ -352,7 +348,7 @@ export function Sidebar({
         <div className={collapsed ? "flex flex-col items-center gap-1" : "flex items-center gap-1"}>
         <Link
           href="/app/profile"
-          title={`${profileName} · ${roleLabel}`}
+          title={`${profileName} · ${t(roleLabel)}`}
           aria-current={pathname === "/app/profile" ? "page" : undefined}
           className={`flex min-h-12 min-w-0 items-center gap-2 rounded-control px-1 transition-colors ${
             collapsed ? "w-full justify-center" : "flex-1"
@@ -364,7 +360,7 @@ export function Sidebar({
           {!collapsed && (
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm leading-tight">{profileName}</span>
-              <span className="truncate text-xs leading-tight text-text-3">{roleLabel}</span>
+              <span className="truncate text-xs leading-tight text-text-3">{t(roleLabel)}</span>
             </span>
           )}
         </Link>
@@ -437,6 +433,13 @@ function SidebarLink({
 }) {
   const Icon = item.icon;
   const t = useT();
+  // Labels are written in English in the lists above and shown in the
+  // student's language here, so every row is translated in one place.
+  item = {
+    ...item,
+    label: item.keepLabel ? item.label : t(item.label),
+    badgeLabel: item.badgeLabel && t(item.badgeLabel),
+  };
   const content = (
     <>
       <span className="relative">

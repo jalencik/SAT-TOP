@@ -9,6 +9,8 @@ import { QuestionBar, BottomBar, BACK_BUTTON, MAIN_BUTTON } from "@/components/p
 import { QuestionChips } from "@/components/practice/QuestionChips";
 import { RidgeLine } from "@/components/climb/RidgeLine";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/app/icons";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 
 // ONE QUESTION OF A FINISHED MOCK, REVIEWED.
 //
@@ -33,7 +35,10 @@ import { ArrowLeftIcon, ArrowRightIcon } from "@/components/app/icons";
 // database waits instead of the nine getMockReview costs - because this page
 // runs once per tap. See the note on it in src/lib/mock-review.ts.
 
-export const metadata = { title: "Review question" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Review question") };
+}
 
 const SECTION_LABEL = { rw: "Reading & Writing", math: "Math" } as const;
 
@@ -61,7 +66,7 @@ export default async function MockReviewQuestionPage({
   if (!/^[1-9][0-9]{0,2}$/.test(n)) notFound();
   const index = Number(n);
 
-  const result = await getMockReviewQuestion(sessionId, index);
+  const [result, t] = await Promise.all([getMockReviewQuestion(sessionId, index), getT()]);
   if (result.kind === "not_found") notFound();
   // Never reveal an answer from an attempt that is still being sat.
   if (result.kind === "in_progress") redirect(`/app/mocks/${sessionId}`);
@@ -93,14 +98,16 @@ export default async function MockReviewQuestionPage({
             className="flex min-h-11 items-center gap-2 rounded-control px-2 text-base text-text-2 hover:bg-surface hover:text-text"
           >
             <ArrowLeftIcon className="h-5 w-5 shrink-0" />
-            All questions
+            {t("All questions")}
           </Link>
         }
         clock={null}
         end={
           <p className="px-2 text-base text-text tabular-nums">
-            {at + 1} of {list.length}
-            {filter !== "all" && <span className="text-text-2"> {filter}</span>}
+            {t("{n} of {total}", { n: at + 1, total: list.length })}
+            {filter !== "all" && (
+              <span className="text-text-2"> {filter === "incorrect" ? t("incorrect") : t("omitted")}</span>
+            )}
           </p>
         }
       >
@@ -120,8 +127,8 @@ export default async function MockReviewQuestionPage({
                 {row.numberInModule}
               </span>
               <h1 className="min-w-0 truncate text-base text-text-2">
-                {SECTION_LABEL[row.section]} · Module {sat?.moduleNo ?? "?"}
-                <span className="sr-only">, question {row.numberInModule}</span>
+                {t("{section} · Module {n}", { section: t(SECTION_LABEL[row.section]), n: sat?.moduleNo ?? "?" })}
+                <span className="sr-only">{t(", question {n}", { n: row.numberInModule })}</span>
               </h1>
             </div>
           }
@@ -132,6 +139,7 @@ export default async function MockReviewQuestionPage({
               yourAnswer={row.yourAnswer}
               correctAnswer={row.correctAnswer}
               voided={sat?.voided ?? false}
+              t={t}
             />
           }
         >
@@ -139,16 +147,17 @@ export default async function MockReviewQuestionPage({
               it has nowhere to say what the right number was. */}
           {isSpr && !row.withheld && (
             <p className="mt-4 text-base text-text-2">
-              Your answer: <span className="font-medium text-text">{row.yourAnswer ?? "none"}</span>
+              {t("Your answer:")} <span className="font-medium text-text">{row.yourAnswer ?? t("none")}</span>
               <span className="mx-2 text-text-3">·</span>
-              Correct answer: <span className="font-medium text-text">{row.correctAnswer}</span>
+              {t("Correct answer:")} <span className="font-medium text-text">{row.correctAnswer}</span>
             </p>
           )}
 
           {row.withheld ? (
             <p className="mt-6 rounded-control bg-lift px-4 py-3 text-base text-pretty text-text">
-              This question is also on the mock you are sitting right now, so its answer and explanation are hidden
-              until that attempt ends.
+              {t(
+                "This question is also on the mock you are sitting right now, so its answer and explanation are hidden until that attempt ends."
+              )}
             </p>
           ) : detail.solution ? (
             <div className="mt-8">
@@ -161,7 +170,7 @@ export default async function MockReviewQuestionPage({
                 aria-labelledby="explanation-heading"
               >
                 <h2 id="explanation-heading" className="-mb-2 font-heading text-lg font-semibold text-text">
-                  Explanation
+                  {t("Explanation")}
                 </h2>
                 {/* Keyed, because which choice is open inside it has to start
                     again on the next question. */}
@@ -188,19 +197,21 @@ export default async function MockReviewQuestionPage({
                 difficulty={row.difficulty}
               />
               <p className="mt-2 text-sm text-text-3">
-                {detail.book ? `Source: SAT TOP, ${detail.book}.` : `Question ID ${detail.question.id}. Source: College Board.`}
+                {detail.book
+                  ? t("Source: SAT TOP, {book}.", { book: detail.book })
+                  : t("Question ID {id}. Source: College Board.", { id: detail.question.id })}
               </p>
             </div>
           )}
         </MockReviewQuestion>
       </div>
 
-      <nav aria-label="Question navigation">
+      <nav aria-label={t("Question navigation")}>
         <BottomBar>
           {prev ? (
             <Link href={questionHref(sessionId, filter, prev.index)} className={`${BACK_BUTTON} px-5 hover:bg-lift`}>
               <ArrowLeftIcon className="h-5 w-5" />
-              Previous
+              {t("Previous")}
             </Link>
           ) : (
             <span />
@@ -220,12 +231,12 @@ export default async function MockReviewQuestionPage({
               viewed, for a tap that is much rarer. */}
           {next ? (
             <Link href={questionHref(sessionId, filter, next.index)} prefetch className={`${MAIN_BUTTON} px-7`}>
-              Next
+              {t("Next")}
               <ArrowRightIcon className="h-5 w-5" />
             </Link>
           ) : (
             <Link href={listHref(sessionId, filter)} className={`${MAIN_BUTTON} px-6`}>
-              All questions
+              {t("All questions")}
             </Link>
           )}
         </BottomBar>
@@ -240,29 +251,32 @@ function Verdict({
   yourAnswer,
   correctAnswer,
   voided,
+  t,
 }: {
   verdict: "correct" | "incorrect" | "omitted" | null;
   withheld: boolean;
   yourAnswer: string | null;
   correctAnswer: string | null;
   voided: boolean;
+  t: T;
 }) {
   if (withheld) return null;
   return (
     <p className="mb-4 text-base text-text-2">
-      {verdict === "correct" && <span className="font-semibold text-green">Correct</span>}
+      {verdict === "correct" && <span className="font-semibold text-green">{t("Correct")}</span>}
       {verdict === "incorrect" && (
         <>
-          <span className="font-semibold text-red">Incorrect.</span> You chose {yourAnswer}, the answer is{" "}
-          {correctAnswer}.
+          <span className="font-semibold text-red">{t("Incorrect.")}</span>{" "}
+          {t("You chose {yours}, the answer is {answer}.", { yours: yourAnswer ?? "", answer: correctAnswer ?? "" })}
         </>
       )}
       {verdict === "omitted" && (
         <>
-          <span className="font-semibold text-text">Left blank.</span> The answer is {correctAnswer}.
+          <span className="font-semibold text-text">{t("Left blank.")}</span>{" "}
+          {t("The answer is {answer}.", { answer: correctAnswer ?? "" })}
         </>
       )}
-      {voided && <span className="text-text-3"> Not counted: this module ended early.</span>}
+      {voided && <span className="text-text-3"> {t("Not counted: this module ended early.")}</span>}
     </p>
   );
 }

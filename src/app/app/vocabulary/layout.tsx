@@ -3,6 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { useT } from "@/lib/i18n/client";
 
 // "Word bank", not "Vocab bank". Both navigations call this section
 // "Vocabulary" in full - the sidebar spells every destination out ("Question
@@ -28,11 +29,12 @@ const TABS = [
 // flex-none plus whitespace-nowrap keep that a clean scroll rather than a
 // wrap.
 export default function VocabularyLayout({ children }: { children: ReactNode }) {
+  const t = useT();
   const pathname = usePathname();
 
   return (
     <div className="flex flex-1 flex-col">
-      <nav aria-label="Vocabulary sections" className="border-b border-divider">
+      <nav aria-label={t("Vocabulary sections")} className="border-b border-divider">
         {/* px-3 and px-2, not the px-4/px-3 used elsewhere, because the longer
             labels no longer fit a 375px phone. Measured with Onest actually
             loaded: the old "Bank"/"My Words" pair totalled 365.9px and fit
@@ -66,7 +68,7 @@ export default function VocabularyLayout({ children }: { children: ReactNode }) 
                       : "border-transparent text-text-2 hover:text-text"
                   }`}
                 >
-                  <TabLabel label={tab.label} isActive={active} />
+                  <TabLabel label={t(tab.label)} isActive={active} />
                 </Link>
               </li>
             );

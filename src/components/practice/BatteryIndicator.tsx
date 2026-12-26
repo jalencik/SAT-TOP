@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 
 // Battery level above the More button while focus mode is on (spec item 23).
 // It stands in the blank top of that button's box, so the two together are no
@@ -22,6 +23,7 @@ type BatteryManager = {
 type BatteryReading = { percent: number; charging: boolean };
 
 export function BatteryIndicator() {
+  const t = useT();
   const [reading, setReading] = useState<BatteryReading | null>(null);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export function BatteryIndicator() {
       className={`pointer-events-none relative z-10 -mb-2.5 flex items-center gap-1 pt-1 text-note leading-none tabular-nums ${
         low ? "text-red" : "text-text-2"
       }`}
-      title={reading.charging ? "Battery, charging" : "Battery"}
+      title={reading.charging ? t("Battery, charging") : t("Battery")}
     >
       <svg width="18" height="12" viewBox="0 0 26 14" aria-hidden="true" className="shrink-0">
         <rect

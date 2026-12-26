@@ -10,8 +10,12 @@ import {
 import { readOpeningQuestion } from "@/lib/opening-question";
 import type { Section } from "@/lib/practice";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Practice" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Practice") };
+}
 
 // For difficulty and status only. Their values are fixed tokens the app owns -
 // "E"/"M"/"H" and unanswered/correct/incorrect/marked - so a comma can never
@@ -144,10 +148,11 @@ export default async function PracticePage({
       reusingAnswered: drawReusedAnswered,
     } = await resolveFilteredPool(sec, filters, size);
     if (poolSize === 0) {
+      const t = await getT();
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <p className="text-text">No questions match this filter.</p>
-          <p className="text-sm text-text-2">Go back and choose a broader set of topics.</p>
+          <p className="text-text">{t("No questions match this filter.")}</p>
+          <p className="text-sm text-text-2">{t("Go back and choose a broader set of topics.")}</p>
         </div>
       );
     }

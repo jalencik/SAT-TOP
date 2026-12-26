@@ -10,6 +10,7 @@ import { MoreMenu } from "@/components/practice/MoreMenu";
 import { BatteryIndicator } from "@/components/practice/BatteryIndicator";
 import { QuestionBar, BarButton } from "@/components/practice/QuestionBar";
 import { warmDesmos, prefetchDesmosNow } from "@/components/practice/DesmosCalculator";
+import { useT } from "@/lib/i18n/client";
 
 export type ExamToolsState = {
   calculatorOpen: boolean;
@@ -97,6 +98,7 @@ export function ExamTopBar({
   // connection can afford the download. It only ever DOWNLOADS: running 4 MB of
   // calculator in the middle of a question froze taps, so running it waits for
   // the button.
+  const t = useT();
   const mathTools = tools !== null;
   useEffect(() => {
     if (!mathTools) return;
@@ -123,7 +125,7 @@ export function ExamTopBar({
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control bg-text/10 px-3 text-base font-medium text-text transition-colors duration-150 hover:bg-text/20"
           >
             <ArrowLeftIcon className="h-4 w-4" strokeWidth={2.25} />
-            Exit
+            {t("Exit")}
           </Link>
           <span className="hidden min-w-0 truncate text-sm text-text-2 md:block">{moduleLabel}</span>
         </>
@@ -146,20 +148,20 @@ export function ExamTopBar({
               <BarButton
                 active={tools.calculatorOpen}
                 onClick={tools.onToggleCalculator}
-                label="Calculator"
+                label={t("Calculator")}
                 icon={<CalculatorIcon className="h-5 w-5" />}
                 onIntent={prefetchDesmosNow}
               />
               <BarButton
                 active={tools.referenceOpen}
                 onClick={tools.onToggleReference}
-                label="Reference"
+                label={t("Reference")}
                 icon={<ReferenceIcon className="h-5 w-5" />}
               />
             </>
           )}
           {onAddVocab && (
-            <BarButton onClick={onAddVocab} label="Add a word" icon={<VocabIcon className="h-5 w-5" />} />
+            <BarButton onClick={onAddVocab} label={t("Add a word")} icon={<VocabIcon className="h-5 w-5" />} />
           )}
           {/* The battery is over the menu, and only in focus mode: that is when
               the browser covers the phone's own. */}
@@ -184,13 +186,14 @@ export function ExamTopBar({
           className="flex min-h-11 items-center gap-2 bg-surface px-3 text-sm text-text-2 sm:px-4"
         >
           <span className="min-w-0">
-            You left the question. Focus mode: {interruptions}{" "}
-            {interruptions === 1 ? "interruption" : "interruptions"}.
+            {interruptions === 1
+              ? t("You left the question. Focus mode: {n} interruption.", { n: interruptions })
+              : t("You left the question. Focus mode: {n} interruptions.", { n: interruptions })}
           </span>
           <button
             type="button"
             onClick={onDismissBanner}
-            aria-label="Dismiss this notice"
+            aria-label={t("Dismiss this notice")}
             className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center text-text-3 hover:text-text"
           >
             <CloseIcon className="h-4 w-4" />

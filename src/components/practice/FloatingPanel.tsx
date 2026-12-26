@@ -17,6 +17,7 @@ import {
   CloseIcon,
   GripIcon,
 } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 // The one draggable panel in the exam surface. The Desmos calculator and the
 // reference sheet are both this component with different children - spec items
@@ -85,6 +86,7 @@ export function FloatingPanel({
   onUndock,
   children,
 }: FloatingPanelProps) {
+  const t = useT();
   // null means "never dragged" - the panel is positioned by CSS classes and
   // stays responsive. The first drag switches it to explicit coordinates.
   const [position, setPosition] = useState<Position | null>(null);
@@ -272,7 +274,7 @@ export function FloatingPanel({
         onPointerCancel={endDrag}
         onKeyDown={nudge}
         tabIndex={0}
-        aria-label={`Move the ${title} panel with the arrow keys`}
+        aria-label={t("Move the {title} panel with the arrow keys", { title })}
         // bg-canvas, not the panel's own bg-surface: the header is the tool's
         // chrome and should read as a title bar rather than as more of the
         // tool. It is the same one-step lift the rest of the app uses between
@@ -300,7 +302,9 @@ export function FloatingPanel({
               type="button"
               onClick={() => setCollapsed((v) => !v)}
               aria-expanded={!collapsed}
-              aria-label={collapsed ? `Expand the ${title} panel` : `Collapse the ${title} panel`}
+              aria-label={
+                collapsed ? t("Expand the {title} panel", { title }) : t("Collapse the {title} panel", { title })
+              }
               className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
             >
               {collapsed ? <ChevronDownIcon className="h-4 w-4" /> : <ChevronUpIcon className="h-4 w-4" />}
@@ -309,7 +313,7 @@ export function FloatingPanel({
           <button
             type="button"
             onClick={onClose}
-            aria-label={`Close the ${title} panel`}
+            aria-label={t("Close the {title} panel", { title })}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
           >
             <CloseIcon className="h-4 w-4" />

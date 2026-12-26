@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useDialog } from "@/components/app/useDialog";
 import { reportMessage } from "@/lib/community";
 import { REPORT_CATEGORIES, type ReportCategory } from "@/components/community/report-categories";
+import { useT } from "@/lib/i18n/client";
 
 // The one way a student can raise a hand about a message. Before this, the
 // only people who could act on the slur in the owner's screenshot of the live
@@ -47,6 +48,7 @@ export function ReportMessageButton({
   authorName: string;
   body: string | null;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<ReportCategory | null>(null);
   const [sending, setSending] = useState(false);
@@ -82,12 +84,12 @@ export function ReportMessageButton({
       // has to come back this way to survive a production build.
       const result = await reportMessage(messageId, category);
       if (!result.ok) {
-        setErrorMsg(result.message);
+        setErrorMsg(t(result.message));
         return;
       }
       setDone(true);
     } catch {
-      setErrorMsg("Could not send that. Check your connection and try again.");
+      setErrorMsg(t("Could not send that. Check your connection and try again."));
     } finally {
       setSending(false);
     }
@@ -100,7 +102,7 @@ export function ReportMessageButton({
     return (
       <span className="flex h-11 w-11 shrink-0 items-center justify-center self-start text-text-3">
         <CheckIcon />
-        <span className="sr-only">You reported this message.</span>
+        <span className="sr-only">{t("You reported this message.")}</span>
       </span>
     );
   }
@@ -115,8 +117,8 @@ export function ReportMessageButton({
         // Named for the message, not just "Report" - a screen-reader user
         // moving through the room meets one of these per message and needs to
         // hear which one they are on.
-        aria-label={`Report message from ${authorName}`}
-        title="Report this message"
+        aria-label={t("Report message from {name}", { name: authorName })}
+        title={t("Report this message")}
         className="flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-control text-text-3 transition-colors hover:bg-surface hover:text-text-2 focus-visible:bg-surface focus-visible:text-text-2"
       >
         <FlagIcon />
@@ -142,10 +144,10 @@ export function ReportMessageButton({
                     a room of 300 teenagers should not be able to use the report
                     button as a way of finding things out about each other. */}
                 <h2 id={`report-title-${messageId}`} className="font-heading text-lg font-semibold text-text">
-                  Thanks for telling us
+                  {t("Thanks for telling us")}
                 </h2>
                 <p className="mt-2 text-text-2">
-                  A staff member will look at this message. You don&apos;t need to do anything else.
+                  {t("A staff member will look at this message. You don't need to do anything else.")}
                 </p>
                 <button
                   type="button"
@@ -153,13 +155,13 @@ export function ReportMessageButton({
                   data-dialog-autofocus
                   className="mt-4 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
                 >
-                  Done
+                  {t("Done")}
                 </button>
               </>
             ) : (
               <>
                 <h2 id={`report-title-${messageId}`} className="font-heading text-lg font-semibold text-text">
-                  Report this message
+                  {t("Report this message")}
                 </h2>
                 {/* Which message, in the student's own view of it, so a stray
                     tap on the wrong row is obvious before anything is sent.
@@ -170,7 +172,7 @@ export function ReportMessageButton({
                     {authorName}: {body}
                   </p>
                 )}
-                <p className="mt-4 text-text">What is wrong with it?</p>
+                <p className="mt-4 text-text">{t("What is wrong with it?")}</p>
 
                 {/* aria-pressed rather than a radio group: a toggle button is
                     announced correctly by every screen reader without this
@@ -195,7 +197,7 @@ export function ReportMessageButton({
                               : "border-input-border text-text hover:bg-lift"
                           }`}
                         >
-                          {c.label}
+                          {t(c.label)}
                         </button>
                       </li>
                     );
@@ -219,7 +221,7 @@ export function ReportMessageButton({
                     data-dialog-autofocus
                     className="flex min-h-11 flex-1 items-center justify-center rounded-control border border-input-border px-4 text-text hover:bg-lift"
                   >
-                    Cancel
+                    {t("Cancel")}
                   </button>
                   <button
                     type="button"
@@ -227,7 +229,7 @@ export function ReportMessageButton({
                     disabled={!category || sending}
                     className="flex min-h-11 flex-1 items-center justify-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
                   >
-                    {sending ? "Sending…" : "Send report"}
+                    {sending ? t("Sending…") : t("Send report")}
                   </button>
                 </div>
               </>

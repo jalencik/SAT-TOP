@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
+import { makeT } from "../src/lib/i18n/translate";
 
 // WHAT A STUDENT TYPED OUTLIVES A FAILED SEND.
 //
@@ -205,6 +206,8 @@ describe("editing a saved word", () => {
           deleteWordForever: async () => {},
         },
         "@/components/app/icons": { TrashIcon: nothing },
+        // The English lines, as an English-speaking student sees them.
+        "@/lib/i18n/client": { useT: () => makeT("en") },
       }
     );
     return { card, sent };
@@ -265,6 +268,7 @@ describe("reporting a problem", () => {
         },
         "@/components/app/useDialog": { useDialog: () => ({ ref: { current: null }, dialogProps: {} }) },
         "@/components/practice/exam-icons": { CloseIcon: nothing },
+        "@/lib/i18n/client": { useT: () => makeT("en") },
       },
       async () => ({ ok: uploadWorks })
     );

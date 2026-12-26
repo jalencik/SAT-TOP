@@ -6,12 +6,14 @@ import { startThread } from "@/lib/support";
 import { SUPPORT_TOPICS } from "@/lib/support-topics";
 import { useDialog } from "@/components/app/useDialog";
 import { CloseIcon } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 // The conversation now lives on the site rather than handing off to Telegram,
 // so the history stays attached to the student's account and an admin can
 // pick it up from the admin panel.
 export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
+  const t = useT();
   const [topic, setTopic] = useState<string>(SUPPORT_TOPICS[0]);
   const [body, setBody] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "error">("idle");
@@ -37,7 +39,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
       const result = await startThread(topic, body);
       if (!result.ok) {
         setState("error");
-        setErrorMsg(result.message);
+        setErrorMsg(t(result.message));
         return;
       }
       setBody("");
@@ -48,7 +50,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
       // Still reached for a genuine fault, where there is no written message
       // to show and this is the one true thing that can be said.
       setState("error");
-      setErrorMsg("Could not send your message. Check your connection and try again.");
+      setErrorMsg(t("Could not send your message. Check your connection and try again."));
     }
   }
 
@@ -62,12 +64,12 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
       >
         <div className="flex items-center justify-between border-b border-divider px-5 py-4">
           <h2 id="contact-support-title" className="font-heading text-lg font-semibold text-text">
-            Contact support
+            {t("Contact support")}
           </h2>
           <button
             onClick={onClose}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
-            aria-label="Close"
+            aria-label={t("Close")}
           >
             <CloseIcon aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -75,37 +77,37 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
 
         <form onSubmit={handleSend} className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
           <p className="text-sm text-text-2">
-            Your teacher replies here on the site. You&apos;ll find the answer under Messages.
+            {t("Your teacher replies here on the site. You'll find the answer under Messages.")}
           </p>
 
           <div>
-            <p className="mb-2 text-sm text-text-2">What do you need?</p>
+            <p className="mb-2 text-sm text-text-2">{t("What do you need?")}</p>
             <div className="flex flex-col gap-2">
-              {SUPPORT_TOPICS.map((t) => (
+              {SUPPORT_TOPICS.map((name) => (
                 <button
-                  key={t}
+                  key={name}
                   type="button"
-                  onClick={() => setTopic(t)}
+                  onClick={() => setTopic(name)}
                   className={`flex min-h-11 items-center rounded-control border px-3 text-left text-sm transition-colors ${
-                    topic === t
+                    topic === name
                       ? "border-blue bg-blue/10 text-text"
                       : "border-divider text-text-2 hover:text-text"
                   }`}
                 >
-                  {t}
+                  {t(name)}
                 </button>
               ))}
             </div>
             {topic === "Other" && (
               <p className="mt-2 text-sm text-text-3">
-                Doesn&apos;t fit those? Tell us what&apos;s on your mind below - any question is welcome.
+                {t("Doesn't fit those? Tell us what's on your mind below - any question is welcome.")}
               </p>
             )}
           </div>
 
           <div className="flex flex-1 flex-col">
             <label htmlFor="support-body" className="mb-2 text-sm text-text-2">
-              Your message
+              {t("Your message")}
             </label>
             {/* text-base (16px) at every width, not text-sm: iOS Safari zooms
                 the whole page when a field under 16px takes focus, and leaves
@@ -116,7 +118,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={6}
-              placeholder={topic === "Other" ? "Tell us what's going on…" : "Write your question here…"}
+              placeholder={topic === "Other" ? t("Tell us what's going on…") : t("Write your question here…")}
               className="min-h-32 w-full flex-1 rounded-control border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
             />
           </div>
@@ -132,7 +134,7 @@ export function ContactSupportPanel({ open, onClose }: { open: boolean; onClose:
             disabled={state === "sending" || !body.trim()}
             className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
           >
-            {state === "sending" ? "Sending…" : "Send message"}
+            {state === "sending" ? t("Sending…") : t("Send message")}
           </button>
         </form>
       </div>

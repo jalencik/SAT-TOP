@@ -4,6 +4,7 @@ import { enterBooks, getBook } from "@/lib/books";
 import { getChapters, getSolutions, SITTING } from "@/lib/book-questions";
 import { readOpeningQuestion } from "@/lib/opening-question";
 import { syncCurrentProfile } from "@/lib/profile";
+import { getT } from "@/lib/i18n/server";
 
 // A SITTING OUT OF A BOOK: 25 questions from the printed number in the address
 // on, in the book's order. The screen, the saving of answers, Saved and
@@ -11,8 +12,8 @@ import { syncCurrentProfile } from "@/lib/profile";
 // solutions.
 
 export async function generateMetadata({ params }: { params: Promise<{ book: string }> }) {
-  const book = await getBook((await params).book);
-  return { title: book ? `Practice: ${book.title}` : "Practice" };
+  const [book, t] = await Promise.all([params.then(({ book: id }) => getBook(id)), getT()]);
+  return { title: book ? t("Practice: {book}", { book: book.title }) : t("Practice") };
 }
 
 export default async function BookPracticePage({

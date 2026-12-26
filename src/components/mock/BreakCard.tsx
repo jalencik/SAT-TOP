@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 
 // THE BREAK BEFORE MATH (Dec 26 audit, F-074). The real Digital SAT gives ten
 // minutes between Reading & Writing and Math. The intro used to say only "Take
@@ -31,6 +32,7 @@ function clock(ms: number): string {
 }
 
 export function BreakCard({ sessionId }: { sessionId: string }) {
+  const t = useT();
   const [left, setLeft] = useState<number | null>(null);
 
   useEffect(() => {
@@ -44,20 +46,20 @@ export function BreakCard({ sessionId }: { sessionId: string }) {
   const over = left === 0;
   return (
     <div className="rounded-card bg-surface px-5 py-5 text-center">
-      <p className="text-base font-medium text-text-2">{over ? "Break over" : "Break"}</p>
+      <p className="text-base font-medium text-text-2">{over ? t("Break over") : t("Break")}</p>
       <p className="mt-1 font-heading text-4xl font-semibold tabular-nums text-text" aria-live="off">
         {left === null ? "10:00" : clock(left)}
       </p>
       <p className="mt-2 text-base text-text-2">
         {over
-          ? "Start Math when you are ready."
-          : "Reading and Writing is done. Rest before Math, as you would on test day."}
+          ? t("Start Math when you are ready.")
+          : t("Reading and Writing is done. Rest before Math, as you would on test day.")}
       </p>
       {!over && (
         <ul className="mx-auto mt-4 flex max-w-xs flex-col gap-1.5 text-left text-sm text-text-2">
-          <li>Stand up, stretch and look away from the screen.</li>
-          <li>Drink some water.</li>
-          <li>Keep this page open. Math waits until you press Start.</li>
+          <li>{t("Stand up, stretch and look away from the screen.")}</li>
+          <li>{t("Drink some water.")}</li>
+          <li>{t("Keep this page open. Math waits until you press Start.")}</li>
         </ul>
       )}
     </div>

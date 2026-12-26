@@ -45,6 +45,7 @@ import {
 import { allotmentSeconds, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 import { AnnotatableHtml, type HighlightRequest } from "@/components/practice/AnnotatableHtml";
 import { NotesPanel } from "@/components/practice/NotesPanel";
+import { useT } from "@/lib/i18n/client";
 import { ExplanationPanel } from "@/components/practice/ExplanationPanel";
 import {
   saveHighlight,
@@ -327,6 +328,7 @@ export function QuestionScreen({
   session?: PracticeSessionMeta;
   book?: BookRun;
 }) {
+  const t = useT();
   // What a question is CALLED: its place in the sitting, or the book's own
   // number. How far through the sitting it is stays 1 of 25 in a book too -
   // "36 of 60" read as if the chapter had sixty questions.
@@ -2510,9 +2512,13 @@ export function QuestionScreen({
   const surfaceSection = question?.section ?? shownSection;
   const sectionName =
     surfaceSection === "math" ? "Math" : surfaceSection === "rw" ? "Reading & Writing" : null;
+  // One whole line with slots, never glued from parts: Uzbek puts the number
+  // first ("3-mashg'ulot").
   const moduleLabel = book
     ? book.label
-    : [sectionName ?? "Practice", session && `session ${session.number}`].filter(Boolean).join(", ");
+    : session
+      ? t("{section}, session {n}", { section: sectionName ?? t("Practice"), n: session.number })
+      : (sectionName ?? t("Practice"));
   // The calculator and the reference sheet belong to the Math modules, exactly
   // as they do in Bluebook. On a 375px Reading & Writing screen the passage
   // and the question need every pixel the strip is not already using.
@@ -2544,7 +2550,7 @@ export function QuestionScreen({
       data-paper={book ? undefined : "page"}
       className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas outline-none"
     >
-      {finishing && <FinishingOverlay label="Saving your results" />}
+      {finishing && <FinishingOverlay label={t("Saving your results")} />}
       {finishCheck && (
         <FinishCheck
           blank={finishCheck.blank}
@@ -2565,8 +2571,13 @@ export function QuestionScreen({
           the heading on screen. It is also the name read out by the focus move
           above, so Next is heard as "Question 4 of 25". */}
       <h1 className="sr-only">
-        Question {numberOf(index)}
-        {book ? `, ${index + 1} of ${questionIds.length} in this set` : ` of ${questionIds.length}`}
+        {book
+          ? t("Question {n}, {position} of {total} in this set", {
+              n: numberOf(index),
+              position: index + 1,
+              total: questionIds.length,
+            })
+          : t("Question {n} of {total}", { n: numberOf(index), total: questionIds.length })}
       </h1>
       <ExamTopBar
         backHref={backHref ?? returnHref}
@@ -2713,7 +2724,7 @@ export function QuestionScreen({
                     role="alert"
                     className="mt-6 rounded-card border border-red/40 bg-red/10 px-4 py-3 text-base text-red"
                   >
-                    {annotationFailure.message}
+                    {t(annotationFailure.message)}
                   </p>
                 )}
                 {/* AFTER the answer. Standing over the question, the topic and the
@@ -2734,8 +2745,8 @@ export function QuestionScreen({
                     />
                     {!question.own && (
                       <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
-                        <span title={question.id}>Question ID {question.id.slice(0, 8)}</span>
-                        <span>Source: College Board</span>
+                        <span title={question.id}>{t("Question ID {id}", { id: question.id.slice(0, 8) })}</span>
+                        <span>{t("Source: College Board")}</span>
                       </p>
                     )}
                   </div>
@@ -2773,12 +2784,11 @@ export function QuestionScreen({
                 role="status"
               >
                 <div className="max-w-sm">
-                  <p className="text-lg font-medium text-text">This question is on your mock exam</p>
+                  <p className="text-lg font-medium text-text">{t("This question is on your mock exam")}</p>
                   <p className="mt-2 text-base text-text-2">
-                    You have a mock exam open with this question in it, so practice
-                    keeps it closed for now. It opens again when you finish the mock,
-                    or a day after you last worked on it. Every answer you have
-                    already given is saved.
+                    {t(
+                      "You have a mock exam open with this question in it, so practice keeps it closed for now. It opens again when you finish the mock, or a day after you last worked on it. Every answer you have already given is saved."
+                    )}
                   </p>
                 </div>
                 {index < questionIds.length - 1 && (
@@ -2787,7 +2797,7 @@ export function QuestionScreen({
                     onClick={() => goTo(index + 1)}
                     className="flex min-h-11 w-full max-w-sm items-center justify-center rounded-control bg-blue-button px-5 text-base font-medium text-on-accent hover:brightness-110 sm:w-auto"
                   >
-                    Skip to the next question
+                    {t("Skip to the next question")}
                   </button>
                 )}
               </div>
@@ -2797,10 +2807,9 @@ export function QuestionScreen({
                 role="alert"
               >
                 <div className="max-w-sm">
-                  <p className="text-lg font-medium text-text">This question did not load</p>
+                  <p className="text-lg font-medium text-text">{t("This question did not load")}</p>
                   <p className="mt-2 text-base text-text-2">
-                    This is usually the connection. Every answer you have already
-                    given is saved; none of them are lost.
+                    {t("This is usually the connection. Every answer you have already given is saved; none of them are lost.")}
                   </p>
                 </div>
                 {/* Column-first: two 44px targets side by side on a 375px phone
@@ -2811,7 +2820,7 @@ export function QuestionScreen({
                     onClick={retryLoad}
                     className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 text-base font-medium text-on-accent hover:brightness-110"
                   >
-                    Try again
+                    {t("Try again")}
                   </button>
                   {/* NEVER A DEAD END. Try again re-calls the same action, so
                       anything that fails the same way every time would leave the
@@ -2823,7 +2832,7 @@ export function QuestionScreen({
                       onClick={() => goTo(index + 1)}
                       className="flex min-h-11 items-center justify-center rounded-control border border-input-border px-5 text-base text-text-2 hover:text-text"
                     >
-                      Skip to the next question
+                      {t("Skip to the next question")}
                     </button>
                   )}
                   {/* A second, harder escape, and not redundant with Try again. When
@@ -2840,7 +2849,7 @@ export function QuestionScreen({
                     onClick={() => window.location.reload()}
                     className="flex min-h-11 items-center justify-center rounded-control px-5 text-base text-text-2 hover:text-text"
                   >
-                    Reload the page
+                    {t("Reload the page")}
                   </button>
                 </div>
               </div>
@@ -2855,7 +2864,7 @@ export function QuestionScreen({
               // "Loading question N" status in it could go unspoken.
               <div className="mx-auto w-full max-w-[45rem] px-5 pt-16 pb-10 sm:px-6">
                 <p role="status" className="sr-only">
-                  Loading question {numberOf(index)}
+                  {t("Loading question {n}", { n: numberOf(index) })}
                 </p>
                 <div aria-hidden="true">
                   <div className="flex flex-col gap-3">
@@ -2914,7 +2923,7 @@ export function QuestionScreen({
         // long as the checkpoint took.
         nextLabel={finishing ? "Saving…" : answerWaiting ? "Check" : isLast ? "Finish" : "Next"}
         nextDisabled={finishing}
-        positionLabel={`${index + 1} of ${questionIds.length}`}
+        positionLabel={t("{position} of {total}", { position: index + 1, total: questionIds.length })}
         // A toggle, not an opener: pressing the same button twice has to undo
         // the first press.
         onOpenNavigator={() => setNavOpen((v) => !v)}
@@ -2925,11 +2934,11 @@ export function QuestionScreen({
         <p role="status" className="sr-only">
           {attempted
             ? answeredCorrectly
-              ? "Correct"
+              ? t("Correct")
               : question?.questionType === "spr"
                 ? // A grid-in has nothing to PICK.
-                  "Not quite. Try another answer and check again."
-                : "Not quite. Pick another answer and check again."
+                  t("Not quite. Try another answer and check again.")
+                : t("Not quite. Pick another answer and check again.")
             : ""}
         </p>
         {/* `attempted`, not `checked`: a missed grid-in never sets `checked` (that
@@ -2954,7 +2963,7 @@ export function QuestionScreen({
               >
                 <path d={answeredCorrectly ? "m5 12.5 4.5 4.5L19 7.5" : "M7 7l10 10M17 7 7 17"} />
               </svg>
-              {answeredCorrectly ? "Correct" : "Not quite"}
+              {answeredCorrectly ? t("Correct") : t("Not quite")}
             </span>
             {/* Only when they got it RIGHT. After a wrong answer the student can
                 simply give another one. A right one latches, and a question
@@ -2966,7 +2975,7 @@ export function QuestionScreen({
                 onClick={handleTryAgain}
                 className="min-h-11 rounded-control px-3 text-base text-text-2 hover:bg-surface hover:text-text"
               >
-                Try again
+                {t("Try again")}
               </button>
             )}
             <button
@@ -2975,7 +2984,7 @@ export function QuestionScreen({
               aria-expanded={explanationExpanded}
               className="min-h-11 rounded-control bg-surface px-4 text-base text-text hover:bg-lift"
             >
-              Explanation
+              {t("Explanation")}
             </button>
           </div>
         )}
@@ -2990,22 +2999,22 @@ export function QuestionScreen({
             unsentCheck?.questionId === currentId &&
             pendingChoice === unsentCheck.choice ? (
               <>
-                <span className="min-w-0 flex-1">That answer did not save. Check your connection and send it again.</span>
+                <span className="min-w-0 flex-1">{t("That answer did not save. Check your connection and send it again.")}</span>
                 <button
                   type="button"
                   onClick={() => void resendCheckedPick()}
                   disabled={resending}
                   className="min-h-11 shrink-0 rounded-control border border-red px-3 text-sm disabled:opacity-60"
                 >
-                  {resending ? "Sending…" : "Send again"}
+                  {resending ? t("Sending…") : t("Send again")}
                 </button>
               </>
             ) : saveFailure.questionId === currentId ? (
-              <span>That answer did not save. Check your connection and choose again.</span>
+              <span>{t("That answer did not save. Check your connection and choose again.")}</span>
             ) : (
               <>
                 <span className="min-w-0 flex-1">
-                  Question {numberOf(saveFailure.number - 1)}: that answer did not save.
+                  {t("Question {n}: that answer did not save.", { n: numberOf(saveFailure.number - 1) })}
                 </span>
                 {/* One tap to act on it. The answer really is missing, so the
                     message stays for the rest of the set, and without this the
@@ -3015,7 +3024,7 @@ export function QuestionScreen({
                   onClick={() => goTo(saveFailure.number - 1)}
                   className="min-h-11 shrink-0 rounded-control border border-red px-3 text-sm"
                 >
-                  Go to question {numberOf(saveFailure.number - 1)}
+                  {t("Go to question {n}", { n: numberOf(saveFailure.number - 1) })}
                 </button>
               </>
             )}

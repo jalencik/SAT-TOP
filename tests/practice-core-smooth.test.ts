@@ -405,7 +405,9 @@ describe("Finish answers the tap, and waits for one server action, not two", () 
     const bar = stripComments(read("src/components/practice/ExamActionBar.tsx"));
     const button = region(bar, "onClick={onNext}", "</button>");
     assert.match(button, /disabled=\{nextDisabled\}/);
-    assert.match(button, /\{nextLabel\}/);
+    // The label it is handed, in the student's language.
+    assert.match(button, /\{word\}/);
+    assert.match(bar, /const word = [^;]*\bt\(nextLabel\)/);
     const advance = fn(screen, "handleAdvance");
     assert.ok(advance.indexOf("setFinishing(true)") < advance.indexOf("await flushPendingAnswer()"));
   });
@@ -465,7 +467,7 @@ describe("Start on the filter screen answers the tap", () => {
     const button = region(tree, "onClick={handleStart}", "</button>");
     assert.match(button, /disabled=\{currentTotal === 0 \|\| starting\}/);
     assert.match(button, /aria-busy=\{starting\}/);
-    assert.match(button, /starting\s*\?\s*"Starting…"/);
+    assert.match(button, /starting\s*\?\s*t\("Starting…"\)/);
     // It is the yellow button of the question screens, whose height is stated once.
     assert.match(button, /\$\{MAIN_BUTTON\}/);
     const height = read("src/components/practice/QuestionBar.tsx").match(/MAIN_BUTTON =\s*"[^"]*\bmin-h-(\d+)\b/);

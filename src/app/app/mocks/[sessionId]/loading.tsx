@@ -1,4 +1,5 @@
 import { LoadingMountain } from "@/components/app/LoadingMountain";
+import { getT } from "@/lib/i18n/server";
 
 // A Suspense boundary that mounts WITH this segment. /app/loading.tsx alone
 // was not enough: by the time a student navigates here from another /app
@@ -11,10 +12,11 @@ import { LoadingMountain } from "@/components/app/LoadingMountain";
 //
 // Full screen, like the exam it is waiting for: the menu does not appear for a
 // moment and then go away again.
-export default function MockSessionLoading() {
+export default async function MockSessionLoading() {
+  const t = await getT();
   return (
     <div className="fixed inset-0 z-50 flex bg-canvas">
-      <LoadingMountain label="Loading your mock" />
+      <LoadingMountain label={t("Loading your mock")} />
     </div>
   );
 }

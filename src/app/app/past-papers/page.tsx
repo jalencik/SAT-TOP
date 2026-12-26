@@ -1,8 +1,12 @@
 import { listPastPaperSections, type PastPaperSubject } from "@/lib/past-papers";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
 import { PastPapersList } from "@/components/practice/PastPapersList";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Past Papers" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Past Papers") };
+}
 
 type Subject = PastPaperSubject;
 
@@ -35,6 +39,7 @@ export default async function PastPapersPage({
   const { subject: rawSubject } = await searchParams;
   const initialSubject: Subject = SUBJECT_FROM_URL[rawSubject ?? ""] ?? "math";
   const sections = await listPastPaperSections();
+  const t = await getT();
 
   return (
     // max-w-6xl, not max-w-3xl. The catalogue is a grid of cards, and at 3xl a
@@ -43,7 +48,7 @@ export default async function PastPapersPage({
     // grid runs to four columns (see PastPapersList) and a
     // phone is unchanged, because a phone was never wider than 3xl anyway.
     <div className="mx-auto w-full max-w-6xl flex-1 px-5 py-6 sm:py-8">
-      <h1 className="font-heading text-2xl font-semibold text-text">Past Papers</h1>
+      <h1 className="font-heading text-2xl font-semibold text-text">{t("Past Papers")}</h1>
       {/* THE SUBTITLE IS GONE, AND WHAT IT LEARNED STAYS WRITTEN DOWN HERE.
           The owner, on this screen: "There's too many things." The subtitle
           was a sentence of description between the heading and the one line
@@ -102,8 +107,9 @@ export default async function PastPapersPage({
           describes. It is a plain line under the name of the page now, still
           read before the first card. */}
       <p className="mt-1 max-w-[70ch] text-text-2">
-        Paper SAT, 2017–2020 format. Useful for content practice. The section
-        timing and passage length differ from the digital exam you&apos;ll sit.
+        {t(
+          "Paper SAT, 2017–2020 format. Useful for content practice. The section timing and passage length differ from the digital exam you'll sit."
+        )}
       </p>
 
       {/* THE SUBJECT TABS USED TO BE HERE, AND THEY MOVED INTO THE LIST.

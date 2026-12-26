@@ -4,6 +4,9 @@ import Link, { useLinkStatus } from "next/link";
 import { ResultHeader } from "@/components/climb/ResultHeader";
 import { BACK_BUTTON, BottomBar, MAIN_BUTTON } from "@/components/practice/QuestionBar";
 import { ArrowRightIcon } from "@/components/app/icons";
+import { useLocale, useT } from "@/lib/i18n/client";
+import type { Locale } from "@/lib/i18n/locale";
+import type { T } from "@/lib/i18n/translate";
 
 export type SessionResult = {
   questionId: string;
@@ -15,31 +18,40 @@ export type SessionResult = {
 // Honest first, warm second. A student who got 4 of 10 is told what to do
 // next, not that they are amazing: praise that is not true is the fastest way
 // to stop being believed.
-function headlineFor(accuracy: number, answered: number): { title: string; line: string } {
+function headlineFor(t: T, accuracy: number, answered: number): { title: string; line: string } {
   if (answered === 0) {
-    return { title: "Set ended", line: "You did not answer anything this time. Come back when you are ready." };
+    return { title: t("Set ended"), line: t("You did not answer anything this time. Come back when you are ready.") };
   }
   // Under five answers there is no verdict to give, only the fact (Dec 26
   // audit, F-054: one right answer earned "Outstanding").
   if (answered < 5) {
     return {
-      title: answered === 1 ? "1 question answered" : `${answered} questions answered`,
-      line: "Answer five or more in a set for a fuller picture of where you stand.",
+      title: answered === 1 ? t("1 question answered") : t("{n} questions answered", { n: answered }),
+      line: t("Answer five or more in a set for a fuller picture of where you stand."),
     };
   }
-  if (accuracy >= 90) return { title: "Outstanding", line: "This is the level that moves your score." };
-  if (accuracy >= 75) return { title: "Strong set", line: "Fix the few misses below and this becomes automatic." };
-  if (accuracy >= 50) return { title: "Good work", line: "The skills below are where your next points are." };
+  if (accuracy >= 90) return { title: t("Outstanding"), line: t("This is the level that moves your score.") };
+  if (accuracy >= 75) return { title: t("Strong set"), line: t("Fix the few misses below and this becomes automatic.") };
+  if (accuracy >= 50) return { title: t("Good work"), line: t("The skills below are where your next points are.") };
   return {
-    title: "A tough set",
-    line: "Low scores on new material are normal. The questions you missed are worth the most to you now.",
+    title: t("A tough set"),
+    line: t("Low scores on new material are normal. The questions you missed are worth the most to you now."),
   };
 }
 
-function formatDuration(totalSeconds: number): string {
+// Units only, no words to look up, so written per language here: a "{s}s"
+// line in the dictionary would match every English line that ends in s.
+function formatDuration(locale: Locale, totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
   const s = totalSeconds % 60;
+  if (locale === "uz") return m === 0 ? `${s} s` : `${m} daq ${s} s`;
   return m === 0 ? `${s}s` : `${m}m ${s}s`;
+}
+
+// "4 of 10" as a number pair: "4 / 10" in Uzbek. Not a "{a} of {b}" line in
+// the dictionary, which would match any English line with " of " in it.
+function outOf(locale: Locale, part: number, whole: number): string {
+  return locale === "uz" ? `${part} / ${whole}` : `${part} of ${whole}`;
 }
 
 export function SessionSummary({
@@ -75,6 +87,8 @@ export function SessionSummary({
   /** The set's own clock at Finish, when the screen kept one. */
   totalSeconds?: number;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const answered = results.length;
   const correct = results.filter((r) => r.correct).length;
   const accuracy = answered === 0 ? 0 : Math.round((correct / answered) * 100);
@@ -82,7 +96,7 @@ export function SessionSummary({
   // header said 9:14 and the summary said 27s); otherwise the time on the
   // answered questions added up.
   const totalSeconds = clockSeconds ?? results.reduce((sum, r) => sum + r.seconds, 0);
-  const { title, line } = headlineFor(accuracy, answered);
+  const { title, line } = headlineFor(t, accuracy, answered);
 
   const bySkill = new Map<string, { total: number; wrong: number }>();
   for (const r of results) {
@@ -105,17 +119,19 @@ export function SessionSummary({
 
   // remainingUnseen was measured when this set was drawn, before these answers.
   const unseenLeft = Math.max(0, remainingUnseen - answered);
-  const nextSet =
-    continueNote ??
-    (reusingAnswered
-      ? "Questions you have seen before"
+  // continueNote comes from the book's page in English ("Questions 26 to 50").
+  const left = unseenLeft.toLocaleString("en-US");
+  const nextSet = continueNote
+    ? t(continueNote)
+    : reusingAnswered
+      ? t("Questions you have seen before")
       : unseenLeft === 0
         ? poolIsUnseen
-          ? "No new ones left here"
-          : "No more match this filter"
+          ? t("No new ones left here")
+          : t("No more match this filter")
         : poolIsUnseen
-          ? `${unseenLeft.toLocaleString("en-US")} you have not seen left`
-          : `${unseenLeft.toLocaleString("en-US")} more match this filter`);
+          ? t("{n} you have not seen left", { n: left })
+          : t("{n} more match this filter", { n: left });
 
   return (
     // The questions covered the whole screen. Their summary gives the app's
@@ -125,46 +141,50 @@ export function SessionSummary({
         <ResultHeader
           title={title}
           line={line}
-          value={answered === 0 ? undefined : `${correct} of ${answered}`}
+          value={answered === 0 ? undefined : outOf(locale, correct, answered)}
           note={
             answered === 0
               ? undefined
-              : `${accuracy}% correct in ${formatDuration(totalSeconds)}, ${formatDuration(Math.round(totalSeconds / answered))} a question`
+              : t("{percent}% correct in {time}, {each} a question", {
+                  percent: accuracy,
+                  time: formatDuration(locale, totalSeconds),
+                  each: formatDuration(locale, Math.round(totalSeconds / answered)),
+                })
           }
           // The marker says where this set put the student and the flag what
           // the top was (Dec 26, the owner: "after practice set, what is the
           // job of the mountain"). "All 2" on its own said neither.
           climb={{
             height: answered === 0 ? 0 : correct / answered,
-            label: answered === 0 ? undefined : `You: ${correct} right`,
-            flag: answered === 0 ? undefined : `Top: all ${answered} right`,
+            label: answered === 0 ? undefined : t("You: {n} right", { n: correct }),
+            flag: answered === 0 ? undefined : t("Top: all {n} right", { n: answered }),
           }}
         />
 
         <div className="mx-auto grid w-full max-w-5xl gap-8 px-5 py-6 @min-[46rem]:grid-cols-2 @min-[46rem]:px-8">
           {answered < totalQuestions && (
             <p className="text-base text-text-2 @min-[46rem]:col-span-2">
-              You answered {answered} of the {totalQuestions} questions in this set.
+              {t("You answered {answered} of the {total} questions in this set.", { answered, total: totalQuestions })}
             </p>
           )}
           {weak.length > 0 && (
             <SkillList
-              title="Where your next points are"
-              rows={weak.map(([skill, s]) => ({ skill, count: `${s.wrong} of ${s.total} missed` }))}
+              title={t("Where your next points are")}
+              rows={weak.map(([skill, s]) => ({ skill, count: t("{wrong} of {total} missed", { wrong: s.wrong, total: s.total }) }))}
               tone="text-red"
             />
           )}
           {clean.length > 0 && (
             <SkillList
-              title="No mistakes here"
-              rows={clean.map(([skill, s]) => ({ skill, count: `${s.total} of ${s.total}` }))}
+              title={t("No mistakes here")}
+              rows={clean.map(([skill, s]) => ({ skill, count: outOf(locale, s.total, s.total) }))}
               tone="text-green"
             />
           )}
           {(correct < answered || checkpointSaved) && (
             <div className="flex flex-wrap gap-3 @min-[46rem]:col-span-2">
-              {correct < answered && <QuietLink href="/app/mistakes">Review all your mistakes</QuietLink>}
-              {checkpointSaved && <QuietLink href="/app/performance">See it in Performance</QuietLink>}
+              {correct < answered && <QuietLink href="/app/mistakes">{t("Review all your mistakes")}</QuietLink>}
+              {checkpointSaved && <QuietLink href="/app/performance">{t("See it in Performance")}</QuietLink>}
             </div>
           )}
         </div>
@@ -172,7 +192,7 @@ export function SessionSummary({
 
       <BottomBar>
         <Link href={returnHref} className={`${BACK_BUTTON} px-5 hover:bg-lift`}>
-          Done
+          {t("Done")}
         </Link>
         {continueHref ? (
           <Link href={continueHref} className={`${MAIN_BUTTON} flex-1 px-4 py-1.5 sm:max-w-xs`}>
@@ -183,7 +203,7 @@ export function SessionSummary({
           </Link>
         ) : (
           <button type="button" onClick={onPracticeAgain} className={`${MAIN_BUTTON} flex-1 px-4 sm:max-w-xs`}>
-            Practice this set again
+            {t("Practice this set again")}
           </button>
         )}
       </BottomBar>
@@ -200,8 +220,9 @@ export function SessionSummary({
 // why this is one - see ResumeLink.tsx. The word is the only thing that
 // changes: one line either way, so nothing on the screen moves.
 function ContinueLabel() {
+  const t = useT();
   const { pending } = useLinkStatus();
-  return <span>{pending ? "Starting…" : "Continue practice"}</span>;
+  return <span>{pending ? t("Starting…") : t("Continue practice")}</span>;
 }
 
 function SkillList({ title, rows, tone }: { title: string; rows: { skill: string; count: string }[]; tone: string }) {

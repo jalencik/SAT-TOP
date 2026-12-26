@@ -160,7 +160,7 @@ describe("SAT TOP's explanation waits to be asked for", () => {
 
   test("the button that opens it is a real button a keyboard can reach", () => {
     const body = functionBody(renderCode(), "PaperExplanation");
-    const button = enclosingButton(body, "{SAT_TOP_OPEN_LABEL}");
+    const button = enclosingButton(body, "{t(SAT_TOP_OPEN_LABEL)}");
     assert.match(button, /type="button"/, "a div with an onClick is not keyboard-reachable");
     // CLAUDE.md rule 6. Every interactive element is at least 44x44 CSS pixels.
     assert.ok(isTall(button), "the trigger is under the 44px minimum");
@@ -202,7 +202,7 @@ describe("a question with no SAT TOP explanation shows no trigger at all", () =>
   test("the trigger is inside the one guard that asks whether a row exists", () => {
     const body = functionBody(renderCode(), "PaperExplanation");
     const rowGuardAt = body.indexOf("{question.satTop ?");
-    const labelAt = body.indexOf("{SAT_TOP_OPEN_LABEL}");
+    const labelAt = body.indexOf("{t(SAT_TOP_OPEN_LABEL)}");
     assert.ok(rowGuardAt > -1 && labelAt > rowGuardAt, "the trigger is drawn before the row is checked for");
     assert.equal(
       count(body, "question.satTop"),
@@ -217,7 +217,7 @@ describe("a question with no SAT TOP explanation shows no trigger at all", () =>
     const emptyBranch = guarded.indexOf(") : null}");
     assert.ok(emptyBranch > -1, "the SAT TOP guard's empty branch is no longer null");
     assert.ok(
-      guarded.indexOf("{SAT_TOP_OPEN_LABEL}") < emptyBranch,
+      guarded.indexOf("{t(SAT_TOP_OPEN_LABEL)}") < emptyBranch,
       "the trigger is drawn outside the guard, so a question with no row still prints it"
     );
   });
@@ -227,7 +227,7 @@ describe("a question with no SAT TOP explanation shows no trigger at all", () =>
     // stored rows still have no SAT TOP explanation, so this is the ordinary
     // case rather than an edge one.
     const body = functionBody(renderCode(), "PaperExplanation");
-    const button = enclosingButton(body, "{SAT_TOP_OPEN_LABEL}");
+    const button = enclosingButton(body, "{t(SAT_TOP_OPEN_LABEL)}");
     assert.doesNotMatch(button, /disabled/, "a disabled trigger is a door that opens onto nothing");
   });
 });
@@ -292,7 +292,7 @@ describe("one control at the bottom closes the whole explanation", () => {
     const body = functionBody(renderCode(), "PaperExplanation");
     assert.match(
       body,
-      /\{explanationOpen \? EXPLANATION_CLOSE_LABEL : EXPLANATION_REOPEN_LABEL\}/,
+      /\{explanationOpen \? t\(EXPLANATION_CLOSE_LABEL\) : t\(EXPLANATION_REOPEN_LABEL\)\}/,
       "a closed explanation must offer a way back - the correct answer lives inside it"
     );
     // It comes after the panel's own closing tag.
@@ -312,7 +312,7 @@ describe("the source paper's explanation is untouched by any of it", () => {
   test("it still comes first, and the SAT TOP door comes after it", () => {
     const body = functionBody(renderCode(), "PaperExplanation");
     const heading = body.indexOf("SOURCE_PAPER_HEADING");
-    const door = body.indexOf("{SAT_TOP_OPEN_LABEL}");
+    const door = body.indexOf("{t(SAT_TOP_OPEN_LABEL)}");
     const block = body.indexOf("<SatTopExplanationBlock");
     assert.ok(heading > -1, "the source paper's heading is gone");
     assert.ok(door > heading, "the SAT TOP door is drawn above the source paper's own words");
@@ -342,7 +342,7 @@ describe("the source paper's explanation is untouched by any of it", () => {
     const body = functionBody(renderCode(), "PaperExplanation");
     assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b/, "CLAUDE.md: design tokens, never raw hex in components");
     // The corner is a token too, so every control changes together.
-    for (const marker of ["{SAT_TOP_OPEN_LABEL}", "EXPLANATION_CLOSE_LABEL"]) {
+    for (const marker of ["{t(SAT_TOP_OPEN_LABEL)}", "EXPLANATION_CLOSE_LABEL"]) {
       assert.match(enclosingButton(body, marker), /\brounded-control\b/, `${marker} has a corner of its own`);
     }
   });

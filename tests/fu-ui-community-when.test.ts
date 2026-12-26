@@ -45,7 +45,12 @@ describe("Community's read-receipt time", () => {
       "CommunityChat does not import formatTashkentDateTime",
     );
     assert.ok(/const formatWhen = formatTashkentDateTime;/.test(chat), "formatWhen is not the shared helper");
-    assert.ok(/\{formatWhen\(r\.readAt\)\}/.test(chat), "the Read by list no longer prints through formatWhen");
+    // An Uzbek reader gets the same moment through formatWhenUz (Uzbek month
+    // names, 24-hour clock, still Tashkent); everyone else through formatWhen.
+    assert.ok(
+      /\{locale === "uz" \? formatWhenUz\(r\.readAt\) : formatWhen\(r\.readAt\)\}/.test(chat),
+      "the Read by list no longer prints through formatWhen",
+    );
   });
 
   test("it prints what the old formatWhen printed, in Tashkent", () => {

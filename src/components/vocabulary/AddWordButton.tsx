@@ -5,6 +5,7 @@ import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
 // The same glyph the practice screen's add-vocab control uses, so the two
 // entry points read as one feature rather than two unrelated buttons.
 import { VocabIcon } from "@/components/app/icons";
+import { useT } from "@/lib/i18n/client";
 
 // The visible way to add a word to My library.
 //
@@ -32,6 +33,7 @@ import { VocabIcon } from "@/components/app/icons";
 // A client component only because my-words/page.tsx is an async server
 // component and something has to hold the modal's open state.
 export function AddWordButton() {
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   return (
@@ -42,7 +44,7 @@ export function AddWordButton() {
         className="flex min-h-11 items-center gap-2 self-start rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
       >
         <VocabIcon className="h-5 w-5" />
-        Add a word
+        {t("Add a word")}
       </button>
       <AddVocabWordModal open={open} onClose={() => setOpen(false)} />
     </>

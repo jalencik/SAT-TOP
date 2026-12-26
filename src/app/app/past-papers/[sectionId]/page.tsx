@@ -8,8 +8,12 @@ import {
 } from "@/lib/past-papers";
 import { PastPaperRunner } from "@/components/practice/PastPaperRunner";
 import { TrademarkNotice } from "@/components/app/TrademarkNotice";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Past paper" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Past paper") };
+}
 
 export default async function PastPaperSectionPage({
   params,
@@ -110,6 +114,7 @@ export default async function PastPaperSectionPage({
   // so a student leaving a Writing passage was sent back to the Reading tab -
   // the one place on the catalogue where their passage is not listed.
   const backHref = `/app/past-papers?subject=${section.subject}`;
+  const t = await getT();
 
   return (
     <div className="flex flex-1 flex-col">
@@ -130,7 +135,7 @@ export default async function PastPaperSectionPage({
         initialAttempts={initialAttempts}
         initialIndex={initialIndex}
         backHref={backHref}
-        backLabel="Past Papers"
+        backLabel={t("Past Papers")}
         previousSection={neighbours.previous}
         nextSection={neighbours.next}
         otherSubject={neighbours.otherSubject}

@@ -19,6 +19,17 @@ export type T = (english: string, vars?: TVars) => string;
 
 const SLOT = /\{(\w+)\}/g;
 
+// Slots that only ever hold a number. When a filled-in English line is matched
+// back to its entry, these must match digits, so a wide entry like
+// "{n} questions" cannot quietly swallow an unrelated line such as
+// "Report these questions".
+const NUMBER_SLOTS = new Set([
+  "n", "total", "correct", "position", "count", "answered", "from", "to",
+  "percent", "score", "index", "done", "wrong", "missed", "minutes", "days",
+  "low", "high", "rwLow", "rwHigh", "mathLow", "mathHigh", "mb", "left",
+  "target", "shown", "remaining", "a", "b", "x",
+]);
+
 function fill(template: string, vars: TVars | undefined): string {
   if (!vars) return template;
   return template.replace(SLOT, (whole, name: string) =>
@@ -44,7 +55,7 @@ function slotPatterns(): Pattern[] {
     let last = 0;
     for (const match of english.matchAll(SLOT)) {
       source += escapeRegExp(english.slice(last, match.index));
-      source += "([\\s\\S]+?)";
+      source += NUMBER_SLOTS.has(match[1]) ? "(\\d[\\d.,]*%?)" : "([\\s\\S]+?)";
       names.push(match[1]);
       last = (match.index ?? 0) + match[0].length;
     }
@@ -81,6 +92,11 @@ export function translate(locale: Locale, english: string, vars?: TVars): string
     return fill(pattern.uz, { ...found, ...vars });
   }
   return fill(english, vars);
+}
+
+/** True when the line has an Uzbek entry of its own, not found by slots. */
+export function hasExactUzbek(english: string): boolean {
+  return UZ[english] !== undefined || UZ[english.trim()] !== undefined;
 }
 
 /** True when the line has an Uzbek entry, exact or by slots. */

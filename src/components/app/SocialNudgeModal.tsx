@@ -4,6 +4,7 @@ import type { ComponentType, SVGProps } from "react";
 import { useDialog } from "@/components/app/useDialog";
 import { InstagramIcon, TelegramIcon } from "@/components/app/icons";
 import { CloseIcon } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 export type SocialPlatform = "instagram" | "telegram";
 
@@ -52,6 +53,7 @@ export function SocialNudgeModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const t = useT();
   const { ref: dialogRef, dialogProps } = useDialog({ open, onClose, labelledBy: "social-nudge-title" });
 
   if (!open) return null;
@@ -73,13 +75,13 @@ export function SocialNudgeModal({
               <Icon className="h-5 w-5" />
             </span>
             <h2 id="social-nudge-title" className="font-heading text-lg font-semibold text-text">
-              {content.heading}
+              {t(content.heading)}
             </h2>
           </div>
           <button
             onClick={onClose}
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
-            aria-label="Close"
+            aria-label={t("Close")}
           >
             <CloseIcon aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -89,7 +91,7 @@ export function SocialNudgeModal({
           {content.bullets.map((bullet) => (
             <li key={bullet} className="flex items-start gap-2.5 text-sm text-text-2">
               <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-text-3" aria-hidden="true" />
-              {bullet}
+              {t(bullet)}
             </li>
           ))}
         </ul>
@@ -102,14 +104,14 @@ export function SocialNudgeModal({
             onClick={onClose}
             className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent hover:brightness-110"
           >
-            {content.cta}
+            {t(content.cta)}
           </a>
           <button
             type="button"
             onClick={onClose}
             className="flex min-h-11 items-center justify-center rounded-control text-sm text-text-2 hover:text-text"
           >
-            Maybe later
+            {t("Maybe later")}
           </button>
         </div>
       </div>

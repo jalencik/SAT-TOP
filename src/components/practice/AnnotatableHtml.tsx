@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { Annotation, AnnotationColour, AnnotationUnderline } from "@/lib/annotations";
+import { useT } from "@/lib/i18n/client";
 
 // Phase 10 / Wave 1: the highlight layer. Practice mode only.
 //
@@ -76,6 +77,19 @@ export type HighlightRequest = {
 const COLOURS: AnnotationColour[] = ["yellow", "blue", "pink"];
 const UNDERLINES: AnnotationUnderline[] = ["solid", "dashed", "dotted"];
 const DEFAULT_COLOUR: AnnotationColour = "yellow";
+// What each pen and each line is called on its button. Whole lines, so each
+// can be said the Uzbek way; the values themselves stay the stored keys.
+const COLOUR_LABELS: Record<AnnotationColour, string> = {
+  yellow: "Highlight in yellow",
+  blue: "Highlight in blue",
+  pink: "Highlight in pink",
+};
+const UNDERLINE_LABELS: Record<AnnotationUnderline, string> = {
+  solid: "solid",
+  dashed: "dashed",
+  dotted: "dotted",
+  none: "None",
+};
 
 // The keys that MOVE a text selection. See the keyup effect below: these are
 // the keyboard's equivalent of the mouseup this toolbar has always listened
@@ -411,6 +425,7 @@ export function AnnotatableHtml({
   onRemove: (annotationId: string) => void;
   onOpenNote: (annotationId: string) => void;
 }) {
+  const t = useT();
   const hostRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   // useId, not a hard-coded string: this component is mounted TWICE on a
@@ -792,9 +807,9 @@ export function AnnotatableHtml({
           so one sentence in there would shift every highlight in the
           database. One sentence, kept short - it is read on every question. */}
       <p className="sr-only">
-        Highlighting: select text with the keyboard to open the highlight toolbar, then Tab to
-        reach it. Existing highlights are focus stops - press Enter on one to restyle, annotate
-        or delete it.
+        {t(
+          "Highlighting: select text with the keyboard to open the highlight toolbar, then Tab to reach it. Existing highlights are focus stops - press Enter on one to restyle, annotate or delete it."
+        )}
       </p>
       <div
         ref={hostRef}
@@ -831,7 +846,10 @@ export function AnnotatableHtml({
           // expect a Tab to skip past the whole strip, which it does not.
           // A named group is the truth: six ordinary buttons, six tab stops.
           role="group"
-          aria-label="Highlight this text"
+          aria-label={t("Highlight this text")}
+          // Found by this mark, not by its label, which changes with the
+          // language (PastPaperRunner's clearStuckSelection).
+          data-highlight-strip=""
           className="animate-rise absolute z-30 flex items-center gap-1 rounded-card border border-divider bg-surface p-1 shadow-lg"
           style={{ top: popover.top, left: popover.left }}
         >
@@ -839,7 +857,7 @@ export function AnnotatableHtml({
             <button
               key={colour}
               onClick={() => applyColour(colour)}
-              aria-label={`Highlight in ${colour}`}
+              aria-label={t(COLOUR_LABELS[colour])}
               aria-pressed={current?.colour === colour}
               className="flex min-h-11 min-w-11 items-center justify-center rounded-control"
             >
@@ -861,7 +879,7 @@ export function AnnotatableHtml({
                 button that shows and hides a named group of buttons. */}
             <button
               onClick={() => setUnderlineMenu((open) => !open)}
-              aria-label="Underline style"
+              aria-label={t("Underline style")}
               aria-expanded={underlineMenu}
               aria-controls={underlineOptionsId}
               className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text"
@@ -889,7 +907,7 @@ export function AnnotatableHtml({
               id={underlineOptionsId}
               hidden={!underlineMenu}
               role="group"
-              aria-label="Underline style"
+              aria-label={t("Underline style")}
               className="absolute top-full right-0 z-40 mt-1 w-40 rounded-card border border-divider bg-surface py-1 shadow-lg"
             >
               {UNDERLINES.map((style) => (
@@ -899,7 +917,7 @@ export function AnnotatableHtml({
                   className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-text hover:bg-canvas"
                 >
                   <UnderlineGlyph style={style} />
-                  <span className="capitalize">{style}</span>
+                  <span className="capitalize">{t(UNDERLINE_LABELS[style])}</span>
                 </button>
               ))}
               <button
@@ -907,14 +925,14 @@ export function AnnotatableHtml({
                 className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-text-2 hover:bg-canvas"
               >
                 <span className="w-[18px] text-center">U</span>
-                <span>None</span>
+                <span>{t(UNDERLINE_LABELS.none)}</span>
               </button>
             </div>
           </div>
 
           <button
             onClick={applyDelete}
-            aria-label={current ? "Delete this highlight" : "Clear the selection"}
+            aria-label={current ? t("Delete this highlight") : t("Clear the selection")}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:text-red"
           >
             <TrashGlyph />
@@ -933,7 +951,7 @@ export function AnnotatableHtml({
               both yellows are #ffc53d. */}
           <button
             onClick={applyNote}
-            aria-label={current ? "Write a note on this highlight" : "Highlight this and write a note"}
+            aria-label={current ? t("Write a note on this highlight") : t("Highlight this and write a note")}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control bg-marker-yellow text-on-marker"
           >
             <NotePlusGlyph />

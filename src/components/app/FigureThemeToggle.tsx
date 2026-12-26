@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { setFigureTheme, type FigureTheme } from "@/lib/profile";
+import { useT } from "@/lib/i18n/client";
 
 // Mirrors the value into the browser as well as the account. The account copy
 // (profiles.figure_theme) is what follows a student between devices; this copy
@@ -64,8 +65,9 @@ export function applyFigureTheme(theme: FigureTheme) {
 // looking at a coloured series while they decide, not at pure black strokes
 // that make the trade look free.
 function FigurePreview() {
+  const t = useT();
   return (
-    <svg viewBox="0 0 200 104" role="img" aria-label="Example graph, shown with your current setting">
+    <svg viewBox="0 0 200 104" role="img" aria-label={t("Example graph, shown with your current setting")}>
       <g stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="square">
         {/* axes */}
         <path d="M24 8 L24 84 L188 84" />
@@ -90,6 +92,7 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
   // state instead would need a setState inside an effect to stay in step with
   // it, which is both a cascading render and the exact thing that lets a card
   // show one value while the server holds another.
+  const t = useT();
   const [pending, setPending] = useState<FigureTheme | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,7 +137,7 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
       setJustSaved(true);
     } catch {
       setPending(previous);
-      setError("Could not save. Check your connection and try again.");
+      setError(t("Could not save. Check your connection and try again."));
     } finally {
       setSaving(false);
     }
@@ -149,7 +152,7 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
       <div className="flex items-start justify-between gap-4">
         <div>
           <p id="figure-theme-label" className="font-medium text-text">
-            Dark figures
+            {t("Dark figures")}
           </p>
           {/* It says what the switch is NOW, and what turning it off does: it
               has been on by default since 2026-09-10, and a switch that is
@@ -158,9 +161,9 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
               heading; the body says graphs, which is the word a 15-year-old
               uses. */}
           <p id="figure-theme-help" className="mt-0.5 text-sm text-text-2">
-            Graphs and diagrams are drawn light on dark, like the page. Turn
-            this off to put them on a white card. Colors shift a little either
-            way, so check the preview.
+            {t(
+              "Graphs and diagrams are drawn light on dark, like the page. Turn this off to put them on a white card. Colors shift a little either way, so check the preview."
+            )}
           </p>
         </div>
         <button
@@ -191,7 +194,7 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
           <FigurePreview />
         </div>
         <p className="mt-2 text-sm text-text-2">
-          {on ? "Preview: dark figures are on." : "Preview: figures on the white card."}
+          {on ? t("Preview: dark figures are on.") : t("Preview: figures on the white card.")}
         </p>
       </div>
 
@@ -201,7 +204,7 @@ export function FigureThemeToggle({ figureTheme }: { figureTheme: FigureTheme })
             {error}
           </p>
         ) : (
-          justSaved && <p className="mt-2 text-sm text-green">Saved.</p>
+          justSaved && <p className="mt-2 text-sm text-green">{t("Saved.")}</p>
         )}
       </div>
     </div>

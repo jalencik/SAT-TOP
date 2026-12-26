@@ -253,7 +253,7 @@ describe("nothing above was bought with something below", () => {
   test("the source paper's words are still first and never behind the SAT TOP door", () => {
     const src = body();
     assert.ok(
-      src.indexOf("SOURCE_PAPER_HEADING") < src.indexOf("{SAT_TOP_OPEN_LABEL}"),
+      src.indexOf("SOURCE_PAPER_HEADING") < src.indexOf("{t(SAT_TOP_OPEN_LABEL)}"),
       "the source paper's heading fell below the SAT TOP trigger"
     );
     assert.doesNotMatch(
@@ -273,7 +273,7 @@ describe("nothing above was bought with something below", () => {
         "explanation now carries an empty box and the gap above it"
     );
     assert.ok(
-      rowGuardAt < src.indexOf("{SAT_TOP_OPEN_LABEL}"),
+      rowGuardAt < src.indexOf("{t(SAT_TOP_OPEN_LABEL)}"),
       "the trigger is drawn before the row is checked for"
     );
   });
@@ -304,7 +304,7 @@ describe("nothing above was bought with something below", () => {
   test("both controls are 44px or more, and take their colors and corners from the tokens", () => {
     const src = body();
     assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b/, "CLAUDE.md: design tokens, never raw hex in components");
-    for (const marker of ["{SAT_TOP_OPEN_LABEL}", "EXPLANATION_CLOSE_LABEL"]) {
+    for (const marker of ["{t(SAT_TOP_OPEN_LABEL)}", "EXPLANATION_CLOSE_LABEL"]) {
       const button = enclosingButton(src, marker);
       const height = Number(/\bmin-h-(\d+)\b/.exec(button)?.[1] ?? 0);
       assert.ok(height >= 11, `${marker} is under the 44px minimum`);

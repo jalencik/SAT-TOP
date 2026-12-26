@@ -154,7 +154,7 @@ function Shell({
     //
     // The refusal now lives on .exam-surface in globals.css - the question
     // itself, which is the only place the owner asked for it.
-    <div lang={locale} className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh overflow-hidden" lang={locale}>
       {/* Skip link. A keyboard or screen-reader student otherwise tabs through
           the whole sidebar - eleven destinations, the profile block and two
           support buttons - before reaching the question they came for, on

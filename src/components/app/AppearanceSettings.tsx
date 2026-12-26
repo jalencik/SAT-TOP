@@ -8,6 +8,7 @@ import {
   type ThemeChoice,
 } from "@/components/app/ThemeToggle";
 import type { FigureTheme } from "@/lib/profile";
+import { useT } from "@/lib/i18n/client";
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: "dark", label: "Dark" },
@@ -24,21 +25,22 @@ const PAGES: { value: Page; label: string }[] = [
 // are on the sun in the menus and under More on a question; here they have all
 // their options and say what they do.
 export function AppearanceSettings({ figureTheme }: { figureTheme: FigureTheme }) {
+  const t = useT();
   const [theme, setTheme] = useThemeChoice();
   const [page, setPage] = usePage();
 
   return (
     <div className="flex flex-col gap-6 rounded-card bg-surface p-5">
       <Choice
-        title="App"
-        help="System follows your phone or computer."
+        title={t("App")}
+        help={t("System follows your phone or computer.")}
         options={THEMES}
         value={theme}
         onChange={setTheme}
       />
       <Choice
-        title="Question pages"
-        help="White looks like the real exam. Dark is easier on the eyes at night."
+        title={t("Question pages")}
+        help={t("White looks like the real exam. Dark is easier on the eyes at night.")}
         options={PAGES}
         value={page}
         onChange={setPage}
@@ -64,6 +66,7 @@ function Choice<T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) {
+  const t = useT();
   return (
     <div role="group" aria-label={title}>
       <p className="font-medium text-text">{title}</p>
@@ -79,7 +82,7 @@ function Choice<T extends string>({
               value === o.value ? "bg-picked font-medium text-on-picked" : "text-text-2 hover:text-text"
             }`}
           >
-            {o.label}
+            {t(o.label)}
           </button>
         ))}
       </div>

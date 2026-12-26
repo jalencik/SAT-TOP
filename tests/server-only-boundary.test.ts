@@ -215,7 +215,10 @@ describe("a Writing passage says it is Writing", () => {
 
   test("the card's unit word is chosen by subject", () => {
     const list = noComments(read("src/components/practice/PastPapersList.tsx"));
-    assert.match(list, /row\.subject === "math" \? "Part" : "Passage"/);
+    assert.match(
+      list,
+      /row\.subject === "math"\s*\?\s*t\("Part \{index\} of \{count\}", unitVars\)\s*:\s*t\("Passage \{index\} of \{count\}", unitVars\)/
+    );
   });
 
   test("leaving a passage returns to that passage's own tab", () => {

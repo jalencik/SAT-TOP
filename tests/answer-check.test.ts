@@ -530,10 +530,10 @@ describe("the section score card is not an early answer key", () => {
     );
     assert.match(
       runner,
-      /isLastGroup && allAnswered && allChecked && \(\s*<p[^>]*>\s*<span[^>]*>\s*\{rawScore\}/,
+      /isLastGroup && allAnswered && allChecked && \(\s*<p[^>]*>\s*<span[^>]*>\s*\{t\("\{correct\} of \{total\} correct", \{ correct: rawScore\b/,
       "the line on the strip must require allChecked",
     );
-    assert.equal((runner.match(/\{rawScore\}/g) ?? []).length, 2, "the score is drawn in a third place");
+    assert.equal((runner.match(/\{rawScore\}|correct: rawScore\b/g) ?? []).length, 2, "the score is drawn in a third place");
     assert.match(
       runner,
       /isLastGroup && allAnswered && !allChecked &&/,
@@ -687,11 +687,13 @@ describe("a paper's other subject is reachable from its last section", () => {
     // The nav is the bar at the foot of the paper. It stands straight after the
     // page, with no condition in front of it that could hide the link.
     const drawn = runner.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-    assert.match(drawn, /<\/div>\s*<nav aria-label="Sections in this paper"/, "the bar is gone, or behind a condition");
+    assert.match(drawn, /<\/div>\s*<nav aria-label=\{t\("Sections in this paper"\)\}/, "the bar is gone, or behind a condition");
     // The counter is in the title, and only when there is something to count.
     const title = drawn.slice(drawn.indexOf("<h1"), drawn.indexOf("</h1>"));
-    assert.match(title, /\{sectionTotal > 1 && `, \$\{unitWord\} \$\{sectionPosition\} of \$\{sectionTotal\}`\}/);
-    assert.equal(drawn.split("${sectionPosition} of").length - 1, 1, "the counter is drawn a second time, ungated");
+    assert.match(title, /\{sectionTotal > 1 && `, \$\{unitLine\}`\}/);
+    assert.match(drawn, /t\("section \{position\} of \{total\}", unitVars\)/);
+    assert.match(drawn, /t\("passage \{position\} of \{total\}", unitVars\)/);
+    assert.equal(drawn.split("${unitLine}").length - 1, 1, "the counter is drawn a second time, ungated");
   });
 });
 

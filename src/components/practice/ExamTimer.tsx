@@ -2,6 +2,7 @@
 
 import { TimerIcon } from "@/components/app/icons";
 import { PauseIcon, PlayIcon } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 // The clock in the strip above every question.
 //
@@ -63,15 +64,16 @@ export function ClockButton({
 // In place of the clock while it is hidden: the picture where the digits were
 // and the word where "Hide" was.
 export function ShowClockButton({ onClick }: { onClick: () => void }) {
+  const t = useT();
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="Show the time"
+      aria-label={t("Show the time")}
       className="flex min-h-11 min-w-16 shrink-0 flex-col items-center justify-center rounded-control px-1 text-text-2 hover:bg-surface hover:text-text max-[359px]:min-w-14 max-[359px]:px-0"
     >
       <TimerIcon className="my-px h-5 w-5" />
-      <span className="text-xs leading-4">Show</span>
+      <span className="text-xs leading-4">{t("Show")}</span>
     </button>
   );
 }
@@ -105,22 +107,24 @@ export function ExamTimer({
   hidden: boolean;
   onToggleHidden: () => void;
 }) {
+  const t = useT();
   if (hidden) return <ShowClockButton onClick={onToggleHidden} />;
 
+  const time = formatClock(seconds);
   return (
     <div className="flex shrink-0 items-center">
       <ClockButton
-        time={formatClock(seconds)}
-        note={paused ? "Paused" : "Hide"}
-        label={`Hide the time, ${formatClock(seconds)}${paused ? ", paused" : ""}`}
+        time={time}
+        note={paused ? t("Paused") : t("Hide")}
+        label={paused ? t("Hide the time, {time}, paused", { time }) : t("Hide the time, {time}", { time })}
         onClick={onToggleHidden}
       />
       <button
         type="button"
         onClick={onTogglePause}
         aria-pressed={paused}
-        aria-label={paused ? "Resume the timer" : "Pause the timer"}
-        title={paused ? "Resume" : "Pause"}
+        aria-label={paused ? t("Resume the timer") : t("Pause the timer")}
+        title={paused ? t("Resume") : t("Pause")}
         className={`flex min-h-11 min-w-11 items-center justify-center rounded-control ${
           paused ? "bg-lift text-text" : "text-text-2 hover:bg-surface hover:text-text"
         }`}

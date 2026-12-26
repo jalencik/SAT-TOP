@@ -9,6 +9,7 @@ import { useDialog } from "@/components/app/useDialog";
 import { BookSolution } from "@/components/books/BookSolution";
 import type { DrawnSolution } from "@/lib/book-text";
 import type { QuestionData } from "@/lib/practice-session";
+import { useT } from "@/lib/i18n/client";
 
 // The explanation surface, docked to the right of the question on desktop and
 // opening as a full sheet on a phone.
@@ -92,6 +93,7 @@ export function ExplanationPanel({
   onClose: () => void;
   onReport: () => void;
 }) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("explanation");
 
   // On a phone this panel becomes a full-screen sheet, so it needs the same
@@ -125,7 +127,7 @@ export function ExplanationPanel({
       // leavable by Tab.
       {...(isOverlay
         ? dialogProps
-        : { role: "complementary" as const, "aria-label": "Explanation" })}
+        : { role: "complementary" as const, "aria-label": t("Explanation") })}
       // Hidden until the student ASKS for it, at every width. It used to slam
       // open the instant Check was pressed: the answer, the reason and the full
       // working, before the student had a second to look at their own mistake.
@@ -138,20 +140,20 @@ export function ExplanationPanel({
     >
       <div className="flex min-h-14 shrink-0 items-center gap-1 pt-1 pr-2 pl-5">
         <h2 id="explanation-panel-title" className="mr-auto font-heading text-lg font-semibold text-text">
-          Explanation
+          {t("Explanation")}
         </h2>
         <button
           type="button"
           onClick={onReport}
           className="min-h-11 rounded-control px-3 text-base text-text-2 hover:bg-lift hover:text-text"
         >
-          Report
+          {t("Report")}
         </button>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close the explanation"
-          title="Close"
+          aria-label={t("Close the explanation")}
+          title={t("Close")}
           className="flex h-11 w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
         >
           <CloseIcon className="h-5 w-5" />
@@ -159,12 +161,12 @@ export function ExplanationPanel({
       </div>
 
       {/* the three things this panel can show */}
-      <div role="tablist" aria-label="Explanation views" className="flex shrink-0 border-b border-divider px-2">
-        <PanelTab id="explanation" current={tab} onSelect={setTab} label="Explanation" />
+      <div role="tablist" aria-label={t("Explanation views")} className="flex shrink-0 border-b border-divider px-2">
+        <PanelTab id="explanation" current={tab} onSelect={setTab} label={t("Explanation")} />
         {/* The AI is given the official explanation to work from, and a
             question that stands only in a book has none. */}
-        {!question.own && <PanelTab id="ask" current={tab} onSelect={setTab} label="Ask AI" />}
-        <PanelTab id="info" current={tab} onSelect={setTab} label="Question info" />
+        {!question.own && <PanelTab id="ask" current={tab} onSelect={setTab} label={t("Ask AI")} />}
+        <PanelTab id="info" current={tab} onSelect={setTab} label={t("Question info")} />
       </div>
 
       {/* explanation-page carries the watermark on a phone, where this covers
@@ -195,18 +197,18 @@ export function ExplanationPanel({
             <div role="tabpanel" aria-labelledby="tab-info">
               <dl className="flex flex-col gap-5">
                 {question.own ? (
-                  <InfoCell label="Book">{question.own.place}</InfoCell>
+                  <InfoCell label={t("Book")}>{question.own.place}</InfoCell>
                 ) : (
-                  <InfoCell label="Question ID">
+                  <InfoCell label={t("Question ID")}>
                     {/* Every question has one and it is shown in full - a
                         student quoting it in a report is what makes that report
                         actionable. */}
                     <span className="font-mono text-sm break-all">{question.id}</span>
                   </InfoCell>
                 )}
-                <InfoCell label="Domain">{question.domain}</InfoCell>
-                <InfoCell label="Skill">{question.skill}</InfoCell>
-                <InfoCell label="Difficulty">
+                <InfoCell label={t("Domain")}>{question.domain}</InfoCell>
+                <InfoCell label={t("Skill")}>{question.skill}</InfoCell>
+                <InfoCell label={t("Difficulty")}>
                   <DifficultyChip difficulty={question.difficulty} />
                 </InfoCell>
               </dl>
@@ -224,7 +226,7 @@ export function ExplanationPanel({
             onClick={onClose}
             className="flex min-h-12 w-full items-center justify-center rounded-control bg-blue-button text-base font-medium text-on-accent hover:brightness-110"
           >
-            Back to the question
+            {t("Back to the question")}
           </button>
         </div>
       )}

@@ -12,8 +12,12 @@ import { DashboardNotice } from "@/components/app/AuthToast";
 import { Mountain } from "@/components/climb/Mountain";
 import { SECTION_LABEL, SectionTile } from "@/components/climb/SectionTile";
 import { heightOf } from "@/components/climb/way";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Home" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Home") };
+}
 
 const count = (n: number) => n.toLocaleString("en-US");
 
@@ -68,7 +72,7 @@ export default async function AppHomePage({
   // ONE WAVE, NOT TWO: every read of this page starts at once. The open run is
   // asked for in BOTH sections, because which one is wanted is only known once
   // the stats are back; one small indexed read is cheaper than a second trip.
-  const [profile, stats, examDates, { auth: authParam }, rwRun, mathRun] = await Promise.all([
+  const [profile, stats, examDates, { auth: authParam }, rwRun, mathRun, t] = await Promise.all([
     syncCurrentProfile(),
     getDashboardStats(),
     listExamDates(),
@@ -76,6 +80,7 @@ export default async function AppHomePage({
     // A failed read is "unknown", never "none": see next below.
     getActiveSession("rw").catch(() => "unknown" as const),
     getActiveSession("math").catch(() => "unknown" as const),
+    getT(),
   ]);
 
   // The section this student last answered in is the one offered here; a run
@@ -92,12 +97,12 @@ export default async function AppHomePage({
   // An open run is RESUMED, by its own id. A fresh draw ends it: starting a set
   // retires whatever was open in that section, so that link says what it costs.
   const next = activeRun === "unknown"
-    ? { href: `/app/question-bank/${resumeSection}`, title: `Continue ${SECTION_LABEL[resumeSection]}`, note: "Pick up where you left off" }
+    ? { href: `/app/question-bank/${resumeSection}`, title: t("Continue {section}", { section: SECTION_LABEL[resumeSection] }), note: t("Pick up where you left off") }
     : activeRun
-    ? { href: activeRun.href, title: `Resume question ${activeRun.position} of ${activeRun.total}`, note: SECTION_LABEL[resumeSection] }
+    ? { href: activeRun.href, title: t("Resume question {n} of {total}", { n: activeRun.position, total: activeRun.total }), note: SECTION_LABEL[resumeSection] }
     : stats.resumeSection
-      ? { href: freshHref, title: `Continue ${SECTION_LABEL[resumeSection]}`, note: "25 questions you have not answered" }
-      : { href: freshHref, title: "Start practicing", note: `${SECTION_LABEL[resumeSection]} first, as on test day` };
+      ? { href: freshHref, title: t("Continue {section}", { section: SECTION_LABEL[resumeSection] }), note: t("25 questions you have not answered") }
+      : { href: freshHref, title: t("Start practicing"), note: t("{section} first, as on test day", { section: SECTION_LABEL[resumeSection] }) };
 
   const firstName = profile.name?.split(" ")[0];
   const hour = Number(
@@ -112,9 +117,9 @@ export default async function AppHomePage({
     daysLeft === null || daysLeft < 0
       ? null
       : daysLeft === 0
-        ? "Your SAT is today"
-        : `${daysLeft} day${daysLeft === 1 ? "" : "s"} to your SAT`;
-  const warning = streakWarning(stats.streakDays, stats.practicedToday);
+        ? t("Your SAT is today")
+        : t(daysLeft === 1 ? "{n} day to your SAT" : "{n} days to your SAT", { n: daysLeft });
+  const warning = streakWarning(t, stats.streakDays, stats.practicedToday);
 
   return (
     <div className="@container w-full flex-1">
@@ -126,12 +131,12 @@ export default async function AppHomePage({
         <Mountain
           climb={{
             height: heightOf(done, total),
-            label: `${count(done)} done`,
-            flag: profile.targetScore ? `Target ${profile.targetScore}` : undefined,
+            label: t("{n} done", { n: count(done) }),
+            flag: profile.targetScore ? t("Target {score}", { score: profile.targetScore }) : undefined,
           }}
         />
         <p className="sr-only">
-          {count(done)} of {count(total)} questions done.
+          {t("{done} of {total} questions done.", { done: count(done), total: count(total) })}
         </p>
         {/* Below 56rem the words stand over the mountain, and 19rem of sky and
             rock are kept free under them; from there on they stand beside it. */}
@@ -143,18 +148,18 @@ export default async function AppHomePage({
             </span>
             <Link
               href="/app/profile"
-              aria-label="Your profile"
+              aria-label={t("Your profile")}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-ink text-sm font-semibold text-white"
             >
               {(profile.name || profile.email || "S").charAt(0).toUpperCase()}
             </Link>
           </div>
           <h1 className="mt-2 font-heading text-[1.375rem] leading-tight font-semibold text-balance @min-[56rem]:mt-0 @min-[56rem]:text-[2rem]">
-            {greeting(hour)}
+            {t(greeting(hour))}
             {firstName ? `, ${firstName}` : ""}
           </h1>
           <p className="mt-1 text-sky-ink-2 @min-[56rem]:mt-2 @min-[56rem]:text-lg">
-            {done === 0 ? "Answer your first question and start climbing." : "Every question moves you up."}
+            {done === 0 ? t("Answer your first question and start climbing.") : t("Every question moves you up.")}
           </p>
           <div className="mt-7 hidden max-w-[22rem] flex-col items-start gap-1 @min-[56rem]:flex">
             <div className="w-full">
@@ -162,7 +167,7 @@ export default async function AppHomePage({
             </div>
             {hasOpenRun && (
               <Link href={freshHref} className="flex min-h-11 items-center px-1 text-sm font-medium underline underline-offset-4">
-                Start a new set instead (ends this one)
+                {t("Start a new set instead (ends this one)")}
               </Link>
             )}
           </div>
@@ -174,53 +179,53 @@ export default async function AppHomePage({
           <NextStep {...next} />
           {hasOpenRun && (
             <Link href={freshHref} className="flex min-h-11 items-center justify-center text-sm text-text-2 underline underline-offset-4 hover:text-text">
-              Start a new set instead (ends this one)
+              {t("Start a new set instead (ends this one)")}
             </Link>
           )}
         </div>
 
         <div className={`grid grid-cols-2 gap-3 @min-[46rem]:gap-4 ${hasOpenRun ? "mt-1 @min-[56rem]:mt-0" : "mt-3 @min-[56rem]:mt-0"}`}>
           {stats.sections.map((s) => (
-            <SectionTile key={s.section} section={s.section} note={`${count(s.solved)} of ${count(s.total)} done`} />
+            <SectionTile key={s.section} section={s.section} note={t("{done} of {total} done", { done: count(s.solved), total: count(s.total) })} />
           ))}
         </div>
 
         <section
-          aria-label="Your progress"
+          aria-label={t("Your progress")}
           className="mt-6 flex flex-col @min-[46rem]:mt-7 @min-[46rem]:flex-row @min-[46rem]:flex-wrap @min-[46rem]:justify-between @min-[46rem]:gap-x-10 @min-[46rem]:gap-y-5"
         >
           <div className="flex items-center justify-between gap-4 pb-4 @min-[46rem]:flex-col-reverse @min-[46rem]:items-start @min-[46rem]:justify-end @min-[46rem]:gap-2 @min-[46rem]:pb-0">
             <div className="min-w-0">
-              <p className="font-semibold text-text @min-[46rem]:font-normal">{streakTitle(stats.streakDays)}</p>
+              <p className="font-semibold text-text @min-[46rem]:font-normal">{streakTitle(t, stats.streakDays)}</p>
               {warning && <p className="text-sm text-text-2">{warning}</p>}
               {examLine && <p className="text-sm text-text-2 @min-[46rem]:hidden">{examLine}</p>}
             </div>
-            <StreakPeaks last7Days={stats.last7Days} />
+            <StreakPeaks last7Days={stats.last7Days} t={t} />
           </div>
           {daysLeft !== null && daysLeft >= 0 && (
             <a href="#goal" className="hidden min-h-11 flex-col gap-0.5 @min-[46rem]:flex">
               <span className="font-heading text-[1.625rem] leading-8 font-semibold text-text">{daysLeft}</span>
-              <span className="text-sm text-text-2">{daysLeft === 1 ? "day" : "days"} to your SAT</span>
+              <span className="text-sm text-text-2">{t(daysLeft === 1 ? "day to your SAT" : "days to your SAT")}</span>
             </a>
           )}
           <Fact
             href="/app/mistakes"
             value={count(stats.mistakeCount)}
-            label={`${stats.mistakeCount === 1 ? "mistake" : "mistakes"} to review`}
+            label={t(stats.mistakeCount === 1 ? "mistake to review" : "mistakes to review")}
           />
-          <Fact href="/app/saved" value={count(stats.savedCount)} label={stats.savedCount === 1 ? "saved question" : "saved questions"} />
+          <Fact href="/app/saved" value={count(stats.savedCount)} label={t(stats.savedCount === 1 ? "saved question" : "saved questions")} />
           {/* Every answer counts here, practice from Saved and Mistakes too, and
               a corrected mistake counts as right. The filter's "Always right"
               leaves those out, and Performance, where this leads, counts finished
               sessions: three counts, so three names. */}
           {stats.accuracyPercent !== null && (
-            <Fact href="/app/performance" value={`${stats.accuracyPercent}%`} label={COUNT_NAMES.rightNow} />
+            <Fact href="/app/performance" value={`${stats.accuracyPercent}%`} label={t(COUNT_NAMES.rightNow)} />
           )}
         </section>
 
         <section id="goal" aria-labelledby="goal-title" className="mt-6 border-t border-divider/70 pt-6 @min-[46rem]:mt-8">
           <h2 id="goal-title" className="font-heading text-lg font-semibold text-text">
-            Your goal
+            {t("Your goal")}
           </h2>
           <div className="mt-3 grid gap-3 @min-[46rem]:grid-cols-2 @min-[46rem]:gap-4">
             <TargetScoreCard targetScore={profile.targetScore} />

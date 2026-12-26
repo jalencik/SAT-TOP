@@ -45,7 +45,7 @@ describe("the filters of Saved and Mistakes are rounded without cutting through 
   const controls = stripComments(read("src/components/app/FilterControls.tsx"));
 
   // The row of the two selects, in the row that also has the words.
-  const row = /<div className="([^"]*)">\s*<span [^>]*>Filter by<\/span>\s*<div className="([^"]*)">([\s\S]*?)<\/div>/.exec(list);
+  const row = /<div className="([^"]*)">\s*<span [^>]*>\{t\("Filter by"\)\}<\/span>\s*<div className="([^"]*)">([\s\S]*?)<\/div>/.exec(list);
   const classes = (found: RegExpExecArray | null) => (found?.[1] ?? "").split(/\s+/);
   const label = classes(/<label className="([^"]*)"/.exec(controls));
   const select = classes(/<select\b[\s\S]*?className="([^"]*)"/.exec(controls));
@@ -207,6 +207,6 @@ describe("text fields on the practice screen are 16px, so iOS does not zoom on f
 
   test("the owner's autosave line is untouched", () => {
     const notes = stripComments(read("src/components/practice/NotesPanel.tsx"));
-    assert.match(notes, />Notes are saved automatically\.</);
+    assert.match(notes, />\{t\("Notes are saved automatically\."\)\}</);
   });
 });

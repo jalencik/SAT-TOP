@@ -3,8 +3,12 @@ import { syncCurrentProfile } from "@/lib/profile";
 import { isStaffRole } from "@/lib/roles";
 import { BackLink } from "@/components/app/BackLink";
 import { CommunityChat } from "@/components/community/CommunityChat";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Community" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Community") };
+}
 
 // One shared room for every signed-in role - students and staff alike (a
 // confirmed product decision, not a gap). canModerate mirrors community.ts's
@@ -23,10 +27,11 @@ export const metadata = { title: "Community" };
 // /app layout makes the same one for the sidebar - so running it alongside
 // the room costs nothing and waiting for it before the room cost a trip.
 export default async function CommunityPage() {
-  const [profile, messages, status] = await Promise.all([
+  const [profile, messages, status, t] = await Promise.all([
     syncCurrentProfile(),
     listMessages(),
     getMyCommunityStatus(),
+    getT(),
   ]);
   const canModerate = isStaffRole(profile.role);
 
@@ -64,13 +69,13 @@ export default async function CommunityPage() {
             a flex item's default min-width is its content, so a long name or
             sentence would otherwise widen the header instead of clipping. */}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-heading text-lg font-semibold text-text">Community</h1>
+          <h1 className="truncate font-heading text-lg font-semibold text-text">{t("Community")}</h1>
           {/* Shortened from a full sentence to a channel subtitle. At 375px,
               minus the Back control, this line has ~290px - the old copy
               ("One shared room for every SAT TOP student and staff member.")
               needed roughly 370px and would have been cut mid-word on every
               phone in the audience. */}
-          <p className="truncate text-sm text-text-2">One shared room for students and staff.</p>
+          <p className="truncate text-sm text-text-2">{t("One shared room for students and staff.")}</p>
         </div>
       </header>
 

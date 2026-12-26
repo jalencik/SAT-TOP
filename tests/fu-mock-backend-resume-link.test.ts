@@ -101,7 +101,7 @@ describe("the mocks card uses it for Resume, and the action for everything else"
     assert.ok(branch, "Resume is not a ResumeLink in front of the openMock form any more");
     const el = branch[1];
     assert.match(el, /href=\{resume\}/);
-    assert.match(el, /pendingLabel="Resuming…"/);
+    assert.match(el, /pendingLabel=\{t\("Resuming…"\)\}/);
     assert.match(el, /label=\{actionLabel\}/);
     assert.match(el, /ariaLabel=\{`\$\{actionLabel\} \$\{mock\.title\}`\}/, "a screen reader cannot tell which mock this Resume opens");
   });

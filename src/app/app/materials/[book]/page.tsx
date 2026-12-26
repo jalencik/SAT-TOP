@@ -9,6 +9,7 @@ import { enterBooks, getBook } from "@/lib/books";
 import { getChapters, getContents } from "@/lib/book-questions";
 import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
 import { syncCurrentProfile } from "@/lib/profile";
+import { getT } from "@/lib/i18n/server";
 
 // A BOOK'S CONTENTS PAGE ("Mundarija"), in the two shapes the owner asked for:
 // open for the students of the course, and for everybody else the same cover
@@ -17,12 +18,12 @@ import { syncCurrentProfile } from "@/lib/profile";
 // The words on it are the book's, so they are in Uzbek like the printed page.
 
 export async function generateMetadata({ params }: { params: Promise<{ book: string }> }) {
-  const book = await getBook((await params).book);
-  return { title: book?.title ?? "Book" };
+  const [book, t] = await Promise.all([params.then(({ book: id }) => getBook(id)), getT()]);
+  return { title: book?.title ?? t("Book") };
 }
 
 export default async function BookPage({ params }: { params: Promise<{ book: string }> }) {
-  const [{ book: bookId }, profile] = await Promise.all([params, syncCurrentProfile()]);
+  const [{ book: bookId }, profile, t] = await Promise.all([params, syncCurrentProfile(), getT()]);
   const [book, open] = await Promise.all([
     getBook(bookId),
     enterBooks(profile.email, profile.role),
@@ -31,7 +32,7 @@ export default async function BookPage({ params }: { params: Promise<{ book: str
 
   return (
     <BookSheet running="Mundarija">
-      <BackLink href="/app/materials" label="Materials" />
+      <BackLink href="/app/materials" label={t("Materials")} />
       <div className="mt-2 flex items-start gap-4 sm:gap-6">
         <BookCover
           id={book.id}

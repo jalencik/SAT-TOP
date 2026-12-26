@@ -60,7 +60,10 @@ describe("A11Y-01: the mock exam announces and focuses each new question", () =>
 
   test("the live branch has a visually-hidden h1 reading Question N of M", () => {
     // The review list flips the same h1 to its own title, hence the loose middle.
-    assert.match(src, /<h1 className="sr-only">[\s\S]{0,120}?Question \{index \+ 1\} of \{questions\.length\}[\s\S]{0,20}?<\/h1>/);
+    assert.match(
+      src,
+      /<h1 className="sr-only">[\s\S]{0,120}?t\("Question \{n\} of \{total\}", \{ n: index \+ 1, total: questions\.length \}\)[\s\S]{0,20}?<\/h1>/
+    );
   });
 
   test("the surface is a programmatic focus target (tabIndex -1, not a tab stop)", () => {
@@ -185,7 +188,7 @@ describe("A11Y-01 (round 2): the question navigator opener says what it opens", 
     // positionLabel is a ReactNode the callers assemble, so the action is
     // added as hidden text inside the button rather than as an aria-label
     // that would have to re-state a number this component cannot read.
-    assert.match(src, /<span className="sr-only">Open the question navigator<\/span>/);
+    assert.match(src, /<span className="sr-only">\{t\("Open the question navigator"\)\}<\/span>/);
   });
 
   test("it declares the dialog it opens, the way MobileBottomBar's More does", () => {
@@ -206,8 +209,8 @@ describe("A11Y-02 (round 2): the flashcard has one real control per action", () 
   });
 
   test("each face carries a real button that flips the card", () => {
-    assert.match(src, /Tap to flip\s*<\/button>/);
-    assert.match(src, /Tap to flip back\s*<\/button>/);
+    assert.match(src, /\{t\("Tap to flip"\)\}\s*<\/button>/);
+    assert.match(src, /\{t\("Tap to flip back"\)\}\s*<\/button>/);
   });
 
   test("the face turned away is inert, so it is not a tab stop", () => {
@@ -253,7 +256,7 @@ describe("A11Y-05 (round 2): Community speaks, without narrating the room", () =
   test("a polite atomic live region carries a COUNT, never the message bodies", () => {
     assert.match(src, /aria-live="polite"/);
     assert.match(src, /aria-atomic="true"/);
-    assert.match(src, /new message\$\{/);
+    assert.match(src, /t\("\{n\} new messages? in Community", \{ n: arrivedFromOthers \}\)/);
     assert.doesNotMatch(src, /aria-live="assertive"/);
   });
 
@@ -270,8 +273,8 @@ describe("A11Y-06 (round 2): the two special right triangles are told apart", ()
   const src = stripComments(read("src/components/practice/ReferenceSheet.tsx"));
 
   test("each row names its own angles", () => {
-    assert.match(src, /Special right triangle<span className="sr-only">, 30, 60 and 90 degrees<\/span>/);
-    assert.match(src, /Special right triangle<span className="sr-only">, 45, 45 and 90 degrees<\/span>/);
+    assert.match(src, /\{t\("Special right triangle"\)\}<span className="sr-only">\{t\(", 30, 60 and 90 degrees"\)\}<\/span>/);
+    assert.match(src, /\{t\("Special right triangle"\)\}<span className="sr-only">\{t\(", 45, 45 and 90 degrees"\)\}<\/span>/);
   });
 });
 
@@ -279,7 +282,7 @@ describe("A11Y-07: collapsing the sidebar keeps the unread count", () => {
   const src = stripComments(read("src/components/app/Sidebar.tsx"));
 
   test("the count is sr-only text present at BOTH widths", () => {
-    assert.match(src, /<span className="sr-only">\{item\.badge\} unread<\/span>/);
+    assert.match(src, /<span className="sr-only">\{item\.badge\} \{t\("unread"\)\}<\/span>/);
     // aria-label on a plain span has no role to attach to; the chip is hidden.
     assert.doesNotMatch(src, /aria-label=\{`\$\{item\.badge\} unread`\}/);
   });
@@ -291,7 +294,7 @@ describe("A11Y-07: collapsing the sidebar keeps the unread count", () => {
 
 describe("A11Y-08: the app's navigation landmark is named", () => {
   test("the sidebar nav says which navigation it is", () => {
-    assert.match(stripComments(read("src/components/app/Sidebar.tsx")), /aria-label="Main"/);
+    assert.match(stripComments(read("src/components/app/Sidebar.tsx")), /aria-label=\{t\("Main"\)\}/);
   });
 });
 
@@ -390,8 +393,9 @@ describe("R6-01: the explanation panel is only a modal when it is an overlay", (
   test("the panel is named by its own title, and its cross says what it closes", () => {
     assert.match(src, /labelledBy:\s*"explanation-panel-title"/);
     assert.match(src, /<h2 id="explanation-panel-title"/);
-    assert.match(src, /aria-label="Close the explanation"/);
+    assert.match(src, /aria-label=\{t\("Close the explanation"\)\}/);
     assert.doesNotMatch(src, /aria-label="Close"/);
+    assert.doesNotMatch(src, /aria-label=\{t\("Close"\)\}/);
   });
 
   test("the media query is read through a store, so hydration cannot disagree", () => {
@@ -463,7 +467,7 @@ describe("R6-03: the list of questions is the dialog it claims to be", () => {
 
   test("its close button says which of the screen's four crosses it is", () => {
     assert.doesNotMatch(nav, /aria-label="Close"/);
-    assert.match(nav, /aria-label="Close the question navigator"/);
+    assert.match(nav, /aria-label=\{t\("Close the question navigator"\)\}/);
   });
 });
 
@@ -520,14 +524,14 @@ describe("R6-06: no ARIA role promises a keyboard contract that is not there", (
       assert.ok(!menu.includes(lie), lie + " still promises arrow-key navigation");
     }
     assert.match(menu, /role="group"/);
-    assert.match(menu, /aria-label="More options"/);
+    assert.match(menu, /aria-label=\{t\("More options"\)\}/);
   });
 
   test("the highlight strip is a labeled group, not a toolbar", () => {
     // role="toolbar" means one tab stop and left/right arrows between the
     // controls. The arrows here belong to the text selection.
     assert.ok(!annot.includes('role="toolbar"'));
-    assert.match(annot, /role="group"\s*\n?\s*aria-label="Highlight this text"/);
+    assert.match(annot, /role="group"\s*\n?\s*aria-label=\{t\("Highlight this text"\)\}/);
     for (const lie of ['role="menuitem"', 'aria-haspopup="menu"']) {
       assert.ok(!annot.includes(lie), lie + " survives in the underline picker");
     }
@@ -655,7 +659,7 @@ describe("R6-10: a new flashcard announces itself", () => {
     // reached a screen reader at all.
     assert.match(src, /role="status" aria-live="polite"/);
     const region = src.slice(src.indexOf('role="status"'));
-    assert.match(region.slice(0, 400), /Card \{index \+ 1\} of \{words\.length\}/);
+    assert.match(region.slice(0, 400), /t\("Card \{n\} of \{total\}", \{ n: index \+ 1, total: words\.length \}\)/);
     assert.match(region.slice(0, 400), /sr-only">: \{word\.word\}/);
   });
 });
@@ -742,7 +746,7 @@ describe("the answer choices keep list-and-toggle semantics on purpose", () => {
   });
 
   test("the result is a word, never only a color", () => {
-    assert.match(choice, /boxState === "correct" \? "Correct" : "Incorrect"/);
+    assert.match(choice, /boxState === "correct" \? t\("Correct"\) : t\("Incorrect"\)/);
   });
 });
 
@@ -1065,13 +1069,13 @@ describe("ARIA that promises nothing it cannot keep", () => {
     // did nothing. aria-pressed on plain buttons is what FilterTree already
     // uses for this exact shape.
     const src = stripComments(read("src/components/practice/OfficialExplanation.tsx"));
-    const at = src.indexOf('aria-label="Answer choices"');
+    const at = src.indexOf('aria-label={t("Answer choices")}');
     assert.notEqual(at, -1, "the choice buttons have no group name");
     const scope = src.slice(at, src.indexOf("</button>", at));
     assert.doesNotMatch(scope, /role="tab"/, "the choice buttons still claim to be tabs");
     assert.doesNotMatch(scope, /aria-selected/, "aria-selected belongs to a real tab");
     assert.match(scope, /aria-pressed=\{isOn\}/);
-    assert.match(src, /role="group"\s*\n\s*aria-label="Answer choices"/);
+    assert.match(src, /role="group"\s*\n\s*aria-label=\{t\("Answer choices"\)\}/);
   });
 
   test("every full-screen exam state has a heading", () => {
@@ -1079,11 +1083,11 @@ describe("ARIA that promises nothing it cannot keep", () => {
     // screen-reader user landing on them had nothing to orient by.
     const src = stripComments(read("src/components/mock/ExamScreen.tsx"));
     for (const title of ["Submitting your answers", "Module ended - focus mode", "This mock is being updated"]) {
-      assert.ok(src.includes(`>${title}</h1>`), `"${title}" is not a heading`);
+      assert.ok(src.includes(`>{t("${title}")}</h1>`), `"${title}" is not a heading`);
     }
     // The results hand their title to the header they share with practice.
     const header = src.slice(src.indexOf("<ResultHeader"), src.indexOf("</ResultHeader>"));
-    assert.match(header, /title=\{[^}]*"Attempt ended early"[^}]*"Exam complete"[^}]*\}/);
+    assert.match(header, /title=\{[^}]*t\("Attempt ended early"\)[^}]*t\("Exam complete"\)[^}]*\}/);
     assert.match(
       stripComments(read("src/components/climb/ResultHeader.tsx")),
       /<h1\b[^>]*>\{title\}<\/h1>/,
@@ -1094,7 +1098,11 @@ describe("ARIA that promises nothing it cannot keep", () => {
     const shells = src.split("<Shell>").slice(1).map((rest) => rest.slice(0, rest.indexOf("</Shell>")));
     assert.ok(shells.length >= 6, `expected the exam's whole screens, found ${shells.length}`);
     for (const shell of shells) {
-      assert.match(shell, /<h1\b|<ResultHeader\b|role="status">\s*Loading/, `a screen with no heading: ${shell.slice(0, 200)}`);
+      assert.match(
+        shell,
+        /<h1\b|<ResultHeader\b|role="status">\s*\{t\("Loading/,
+        `a screen with no heading: ${shell.slice(0, 200)}`
+      );
     }
   });
 });
@@ -1104,7 +1112,7 @@ describe("async results announce themselves", () => {
     // The counter is the only thing on screen that says a new card arrived.
     // FlashcardSession, its sibling in the same feature, already does this.
     const src = read("src/components/vocabulary/ActivateSession.tsx");
-    assert.match(src, /role="status" aria-live="polite"[\s\S]{0,80}Card \{index \+ 1\}/);
+    assert.match(src, /role="status" aria-live="polite"[\s\S]{0,80}t\("Card \{n\} of \{total\}", \{ n: index \+ 1/);
   });
 
   test("a graded course quiz announces its score", () => {
@@ -1188,7 +1196,15 @@ describe("every page has one <main> and a name of its own", () => {
   test("and no two pages of the student's menu share a name", () => {
     const names = pages
       .filter((file) => /^app\/(?!admin)[^[]*page\.tsx$/.test(file))
-      .map((file) => /export const metadata(?:: Metadata)? = \{\s*title: "([^"]+)"/.exec(source(`src/app/${file}`))?.[1])
+      // The name is either written out or, on a translated page, the English
+      // line handed to t() inside generateMetadata - the same name in English.
+      .map((file) => {
+        const m =
+          /export const metadata(?:: Metadata)? = \{\s*title: "([^"]+)"|export async function generateMetadata\([^)]*\)[^{]*\{[\s\S]*?title: t\("([^"]+)"/.exec(
+            source(`src/app/${file}`)
+          );
+        return m?.[1] ?? m?.[2];
+      })
       .filter((name) => name !== undefined);
     assert.ok(names.length >= 17, `only ${names.length} names`);
     assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), []);

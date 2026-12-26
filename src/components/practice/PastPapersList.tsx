@@ -12,6 +12,9 @@ import type {
 import { FilterChip, FilterSelect } from "@/components/app/FilterControls";
 import { ChevronRightIcon } from "@/components/app/icons";
 import { SubjectTabs } from "@/components/practice/SubjectTabLabel";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { monthName, type T } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/locale";
 
 // TYPE-ONLY IMPORT, DELIBERATELY. src/lib/past-papers.ts builds its Supabase
 // client from the service-role key behind `server-only`; the moment this file
@@ -37,21 +40,12 @@ import { SubjectTabs } from "@/components/practice/SubjectTabLabel";
 //
 // The controls are the ones every list on the site has: FilterControls.tsx.
 
-const MONTHS = [
-  "",
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+// A paper's month as the student reads it, 1-12: "March" / "Mart". The names
+// come from the i18n helper, so Uzbek gets its own month names.
+function monthLabel(locale: Locale, month: number): string {
+  const name = monthName(locale, month - 1);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
 
 // The three paper-SAT subjects, in the order the booklet prints them: the
 // Reading test, then Writing and Language, then the two Math tests, which this
@@ -166,10 +160,10 @@ const REGION_ORDER: Record<PastPaperRegion, number> = { USA: 0, INT: 1, other: 2
 //   finished        "7/10 correct" - the raw count the owner asked for. A
 //                   count, never a scaled score: these are 2017-2020 printed
 //                   papers and nothing here converts one to the digital scale.
-function formatMyResult(correct: number, answered: number, total: number): string {
-  if (answered === 0) return "Not started";
-  if (answered < total) return `${answered} of ${total} answered`;
-  return `${correct} of ${total} correct`;
+function formatMyResult(t: T, correct: number, answered: number, total: number): string {
+  if (answered === 0) return t("Not started");
+  if (answered < total) return t("{answered} of {total} answered", { answered, total });
+  return t("{correct} of {total} correct", { correct, total });
 }
 
 // WHAT IS CHOSEN LIVES IN THE ADDRESS, ALL OF IT.
@@ -225,6 +219,8 @@ export function PastPapersList({
   sections: PastPaperListRow[];
   initialSubject: PastPaperSubject;
 }) {
+  const t = useT();
+  const locale = useLocale();
   // THE WHOLE CATALOGUE IS ALREADY HERE, SO THE TAB IS A FILTER, NOT A VISIT.
   //
   // `sections` holds all three subjects - 42 rows, 16 KB, fetched once by the
@@ -291,10 +287,10 @@ export function PastPapersList({
   const yearOptions = useMemo(() => {
     const years = [...new Set(inSubject.map((s) => s.paper.year))].sort((a, b) => b - a);
     return [
-      { value: "all", label: "All years" },
+      { value: "all", label: t("All years") },
       ...years.map((y) => ({ value: String(y), label: String(y) })),
     ];
-  }, [inSubject]);
+  }, [inSubject, t]);
   const year = offered(view.year, yearOptions);
 
   const inYear = useMemo(
@@ -305,10 +301,10 @@ export function PastPapersList({
   const monthOptions = useMemo(() => {
     const months = [...new Set(inYear.map((s) => s.paper.month))].sort((a, b) => a - b);
     return [
-      { value: "all", label: "All months" },
-      ...months.map((m) => ({ value: String(m), label: MONTHS[m] })),
+      { value: "all", label: t("All months") },
+      ...months.map((m) => ({ value: String(m), label: monthLabel(locale, m) })),
     ];
-  }, [inYear]);
+  }, [inYear, t, locale]);
   const month = offered(view.month, monthOptions);
 
   const inMonth = useMemo(
@@ -321,10 +317,10 @@ export function PastPapersList({
       (a, b) => REGION_ORDER[a] - REGION_ORDER[b]
     );
     return [
-      { value: "all", label: "All regions" },
-      ...regions.map((r) => ({ value: r, label: REGION_FILTER_LABELS[r] })),
+      { value: "all", label: t("All regions") },
+      ...regions.map((r) => ({ value: r, label: t(REGION_FILTER_LABELS[r]) })),
     ];
-  }, [inMonth]);
+  }, [inMonth, t]);
   const region = offered(view.region, regionOptions);
 
   const inRegion = useMemo(
@@ -350,7 +346,7 @@ export function PastPapersList({
   function toggleType(type: ReadingPassageType) {
     choose({
       ...view,
-      types: types.includes(type) ? types.filter((t) => t !== type) : [...types, type],
+      types: types.includes(type) ? types.filter((kept) => kept !== type) : [...types, type],
     });
   }
 
@@ -364,10 +360,14 @@ export function PastPapersList({
 
   return (
     <div>
-      <SubjectTabs tabs={SUBJECT_TABS} active={subject} onSelect={chooseSubject} />
+      <SubjectTabs
+        tabs={SUBJECT_TABS.map((tab) => ({ ...tab, label: t(tab.label) }))}
+        active={subject}
+        onSelect={chooseSubject}
+      />
 
       {inSubject.length === 0 ? (
-        <p className="mt-6 rounded-card bg-surface p-8 text-center text-text-2">{EMPTY_MESSAGE[subject]}</p>
+        <p className="mt-6 rounded-card bg-surface p-8 text-center text-text-2">{t(EMPTY_MESSAGE[subject])}</p>
       ) : (
         <div className="@container mt-4">
           {/* THE FILTERS, WITHOUT THE FURNITURE.
@@ -389,7 +389,7 @@ export function PastPapersList({
             }`}
           >
             <FilterSelect
-              label="Year"
+              label={t("Year")}
               value={year}
               options={yearOptions}
               // The month and region almost certainly do not exist inside
@@ -398,14 +398,14 @@ export function PastPapersList({
               onChange={(v) => choose({ ...view, year: v, month: "all", region: "all" })}
             />
             <FilterSelect
-              label="Month"
+              label={t("Month")}
               value={month}
               options={monthOptions}
               onChange={(v) => choose({ ...view, month: v, region: "all" })}
             />
             {showRegion && (
               <FilterSelect
-                label="Region"
+                label={t("Region")}
                 value={region}
                 options={regionOptions}
                 onChange={(v) => choose({ ...view, region: v })}
@@ -424,19 +424,19 @@ export function PastPapersList({
                kept for the ear. */
             <div
               role="group"
-              aria-label="Passage type"
+              aria-label={t("Passage type")}
               className="-mx-5 mt-2 overflow-x-auto px-5"
             >
               <div className="flex w-max gap-2 pb-1">
                 <FilterChip
-                  label="All types"
+                  label={t("All types")}
                   active={types.length === 0}
                   onClick={() => choose({ ...view, types: [] })}
                 />
                 {PASSAGE_TYPES.map(({ type, label }) => (
                   <FilterChip
                     key={type}
-                    label={label}
+                    label={t(label)}
                     active={types.includes(type)}
                     onClick={() => toggleType(type)}
                   />
@@ -447,13 +447,13 @@ export function PastPapersList({
 
           {filtered && (
             <p className="mt-2 text-sm text-text-2" aria-live="polite">
-              Showing {visible.length} of {inSubject.length}
+              {t("Showing {shown} of {total}", { shown: visible.length, total: inSubject.length })}
             </p>
           )}
 
           {visible.length === 0 ? (
             <p className="mt-6 rounded-card bg-surface px-4 py-6 text-center text-text-2">
-              Nothing here with those filters.
+              {t("Nothing here with those filters.")}
             </p>
           ) : (
             /* A box per sitting rather than a thin text row - "I meant that it
@@ -469,9 +469,13 @@ export function PastPapersList({
                 // indistinguishable. Numbered within the subject, in the order
                 // the sections appear in the source PDF; see
                 // listPastPaperSections().
-                const unitWord = row.subject === "math" ? "Part" : "Passage";
+                const unitVars = { index: row.unitIndex, count: row.unitCount };
                 const unit =
-                  row.unitCount > 1 ? `${unitWord} ${row.unitIndex} of ${row.unitCount}` : null;
+                  row.unitCount > 1
+                    ? row.subject === "math"
+                      ? t("Part {index} of {count}", unitVars)
+                      : t("Passage {index} of {count}", unitVars)
+                    : null;
                 // ONE QUIET LINE UNDER THE DATE, holding only what tells two
                 // cards apart: the edition when it is not the usual one, the
                 // passage's place in its booklet, and the passage's own types.
@@ -487,9 +491,9 @@ export function PastPapersList({
                 // cannot press is a small lie. A passage nobody has classified
                 // shows no type rather than a guess.
                 const detail = [
-                  row.paper.region === "USA" ? null : REGION_LABELS[row.paper.region],
+                  row.paper.region === "USA" ? null : t(REGION_LABELS[row.paper.region]),
                   unit,
-                  ...(row.readingPassageTypes ?? []).map((type) => PASSAGE_TYPE_LABEL[type]),
+                  ...(row.readingPassageTypes ?? []).map((type) => t(PASSAGE_TYPE_LABEL[type])),
                 ].filter((part): part is string => Boolean(part));
                 // PART-WAY THROUGH is the one state that earns a filled button.
                 // It used to be filled on every card "so nothing could be
@@ -506,12 +510,12 @@ export function PastPapersList({
                       href={`/app/past-papers/${row.id}`}
                       className="flex h-full min-h-11 flex-col gap-1 rounded-card bg-surface p-4 hover:bg-lift"
                     >
-                      <span className="sr-only">{PAST_PAPER_SUBJECT_LABEL[row.subject]}: </span>
+                      <span className="sr-only">{t(PAST_PAPER_SUBJECT_LABEL[row.subject])}: </span>
                       <span className="flex items-center justify-between gap-3">
                         {/* The head the owner asked for: the sitting's date,
                             big - never the date twice. */}
                         <span className="font-heading text-base font-semibold text-text">
-                          {MONTHS[row.paper.month]} {row.paper.year}
+                          {monthLabel(locale, row.paper.month)} {row.paper.year}
                         </span>
                         {!inProgress && <ChevronRightIcon className="h-4 w-4 shrink-0 text-blue" />}
                       </span>
@@ -531,18 +535,20 @@ export function PastPapersList({
                           they have got. */}
                       <span className="mt-auto flex items-baseline justify-between gap-3 pt-2 text-sm">
                         <span className="text-text-2">
-                          {row.questionCount} question{row.questionCount === 1 ? "" : "s"}
+                          {row.questionCount === 1
+                            ? t("{n} question", { n: row.questionCount })
+                            : t("{n} questions", { n: row.questionCount })}
                         </span>
                         <span
                           className={row.myAnswered > 0 ? "text-text" : "text-text-2"}
                         >
-                          {formatMyResult(row.myCorrect, row.myAnswered, row.questionCount)}
+                          {formatMyResult(t, row.myCorrect, row.myAnswered, row.questionCount)}
                         </span>
                       </span>
 
                       {inProgress && (
                         <span className="mt-2 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent">
-                          Continue
+                          {t("Continue")}
                         </span>
                       )}
                     </Link>

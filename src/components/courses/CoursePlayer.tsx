@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { buildEmbedUrl } from "@/lib/course-embed";
 import type { CourseChapter } from "@/lib/courses";
+import { useT } from "@/lib/i18n/client";
 
 // The video and its chapter list, as ONE piece of client state.
 //
@@ -38,6 +39,7 @@ export function CoursePlayer({
   chapters: CourseChapter[];
   initialStartTimeSec: number;
 }) {
+  const t = useT();
   // The address wins over the server's number: Back restores an older render of
   // this page, and the video began at the start under an address that named a
   // chapter. `lastUrl` is explained in ReviewQuestionTables.tsx.
@@ -78,7 +80,7 @@ export function CoursePlayer({
 
       {chapters.length > 0 && (
         <div className="mt-5">
-          <h2 className="text-sm font-medium text-text-2">Chapters</h2>
+          <h2 className="text-sm font-medium text-text-2">{t("Chapters")}</h2>
           <ul className="mt-2 flex flex-wrap gap-2">
             {chapters.map((chapter) => {
               const current = chapter.startTimeSec === startTimeSec;

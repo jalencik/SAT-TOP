@@ -319,7 +319,7 @@ describe("an ejected attempt can still show the modules that were scored", () =>
     // The notice is dismissed only by Continue - the server usually hands back
     // the next module within a second, while the student is still away.
     assert.match(src, /if \(voidNoticeSeq !== null\)/);
-    assert.match(src, />Module ended - focus mode<\/h1>/);
+    assert.match(src, />\{t\("Module ended - focus mode"\)\}<\/h1>/);
     assert.match(src, /setVoidNoticeSeq\(null\)/);
     // A new module is a new strike budget on the server; the screen agrees.
     const reset = src.slice(src.indexOf("A NEW MODULE IS A NEW STRIKE BUDGET"));

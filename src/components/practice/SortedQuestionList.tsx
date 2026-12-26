@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { QuestionListItem } from "@/lib/practice-session";
 import { FilterSelect } from "@/components/app/FilterControls";
 import { QuestionListCard } from "@/components/practice/QuestionListCard";
+import { useT } from "@/lib/i18n/client";
 
 // The two filters the owner asked for on Saved and Mistakes: pick a type, then
 // narrow by skill within it. Shared by both screens so the two can never drift
@@ -81,6 +82,7 @@ export function SortedQuestionList({
   // getting it wrong makes one screen read as if it belongs to the other.
   reviewWording?: boolean;
 }) {
+  const t = useT();
   const [type, setType] = useState<TypeKey>("all");
   const [skill, setSkill] = useState<string>("all");
   const [limit, setLimit] = useState(PAGE);
@@ -97,18 +99,19 @@ export function SortedQuestionList({
     // Only offer a type the student actually has something in - a Reading
     // option that yields an empty list is a dead end, not a filter.
     return [
-      { value: "all", label: TYPE_LABELS.all },
+      { value: "all", label: t(TYPE_LABELS.all) },
       ...(["reading", "writing", "math"] as const)
-        .filter((t) => present.has(t))
-        .map((t) => ({ value: t, label: TYPE_LABELS[t] })),
+        .filter((key) => present.has(key))
+        .map((key) => ({ value: key, label: t(TYPE_LABELS[key]) })),
     ];
-  }, [entries]);
+  }, [entries, t]);
 
   const skillOptions = useMemo(() => {
     const inType = entries.filter((e) => matchesType(e.item, type));
     const skills = [...new Set(inType.map((e) => e.item.skill))].sort((a, b) => a.localeCompare(b));
-    return [{ value: "all", label: "All skills" }, ...skills.map((s) => ({ value: s, label: s }))];
-  }, [entries, type]);
+    // Skill names are College Board's and stay in English.
+    return [{ value: "all", label: t("All skills") }, ...skills.map((s) => ({ value: s, label: s }))];
+  }, [entries, type, t]);
 
   const visible = useMemo(
     () => entries.filter((e) => matchesType(e.item, type) && (skill === "all" || e.item.skill === skill)),
@@ -135,10 +138,10 @@ export function SortedQuestionList({
   return (
     <div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-        <span className="shrink-0 text-sm text-text-2">Filter by</span>
+        <span className="shrink-0 text-sm text-text-2">{t("Filter by")}</span>
         <div className="flex min-w-0 flex-1 gap-2">
           <FilterSelect
-            label="Question type"
+            label={t("Question type")}
             value={type}
             options={typeOptions}
             onChange={(v) => {
@@ -151,7 +154,7 @@ export function SortedQuestionList({
             }}
           />
           <FilterSelect
-            label="Skill"
+            label={t("Skill")}
             value={skill}
             options={skillOptions}
             onChange={(v) => {
@@ -164,13 +167,13 @@ export function SortedQuestionList({
 
       {filtered && (
         <p className="mt-2 text-sm text-text-2" aria-live="polite">
-          {visible.length} of {items.length} match
+          {t("{shown} of {total} match", { shown: visible.length, total: items.length })}
         </p>
       )}
 
       {visible.length === 0 ? (
         <p className="mt-6 rounded-card bg-surface px-4 py-6 text-center text-text-2">
-          Nothing here with those filters.
+          {t("Nothing here with those filters.")}
         </p>
       ) : (
         <div className="mt-6 flex flex-col gap-8">
@@ -180,8 +183,10 @@ export function SortedQuestionList({
                 <h2 className="font-heading text-lg font-semibold text-text">{group.domain}</h2>
                 <span className="text-sm text-text-2">
                   {reviewWording
-                    ? `${group.total} to review`
-                    : `${group.total} question${group.total === 1 ? "" : "s"}`}
+                    ? t("{n} to review", { n: group.total })
+                    : group.total === 1
+                      ? t("1 question")
+                      : t("{n} questions", { n: group.total })}
                 </span>
               </div>
               <ul className="flex flex-col gap-3">
@@ -203,7 +208,7 @@ export function SortedQuestionList({
               onClick={() => setLimit(limit + PAGE)}
               className="flex min-h-12 items-center justify-center rounded-control border border-input-border px-5 text-text hover:bg-surface"
             >
-              Show {Math.min(PAGE, left)} more ({left} left)
+              {t("Show {n} more ({left} left)", { n: Math.min(PAGE, left), left })}
             </button>
           )}
         </div>

@@ -7,6 +7,7 @@ import { ProgressBar } from "@/components/books/ProgressBar";
 import { enterBooks, getBook } from "@/lib/books";
 import { getChapters, type ChapterQuestion } from "@/lib/book-questions";
 import { syncCurrentProfile } from "@/lib/profile";
+import { getT } from "@/lib/i18n/server";
 
 // ONE CHAPTER, opening the way the book opens it: the big orange number, the
 // title, the rules on white cards and the tip on a black one. What paper cannot
@@ -20,8 +21,8 @@ const MARK: Record<"right" | "wrong" | "open", { tile: string; sign: string; say
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ book: string }> }) {
-  const book = await getBook((await params).book);
-  return { title: book?.title ?? "Book" };
+  const [book, t] = await Promise.all([params.then(({ book: id }) => getBook(id)), getT()]);
+  return { title: book?.title ?? t("Book") };
 }
 
 export default async function BookChapterPage({

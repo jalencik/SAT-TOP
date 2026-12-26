@@ -6,6 +6,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { createPracticeClock } from "../src/components/practice/practice-clock";
 import { clockMayBeHidden, createAnchorMemory, handInRetryDelayMs } from "../src/lib/practice-timing";
+import { makeT } from "../src/lib/i18n/translate";
 
 // THE BUG THIS REPLACES. QuestionScreen held both clocks as its own state and
 // ran two setState calls a second:
@@ -290,7 +291,7 @@ describe("the exam clock in the last five minutes", () => {
     };
     const exported: { Countdown?: (props: Props) => unknown } = {};
     const load = vm.runInThisContext(
-      `(function (exports, require, useState, useRef, useEffect, clockMayBeHidden, ClockButton, ShowClockButton, LastMinutesClock, performance, setInterval, clearInterval, examClockAnchors) {\n${js}\n})`
+      `(function (exports, require, useState, useRef, useEffect, clockMayBeHidden, ClockButton, ShowClockButton, LastMinutesClock, performance, setInterval, clearInterval, examClockAnchors, useT) {\n${js}\n})`
     ) as (...args: unknown[]) => void;
     load(
       exported,
@@ -310,7 +311,9 @@ describe("the exam clock in the last five minutes", () => {
       (tick: () => void) => {
         ticks = ticks.filter((t) => t !== tick);
       },
-      createAnchorMemory(() => now)
+      createAnchorMemory(() => now),
+      // The screen's words, in English: what the checks below listen for.
+      () => makeT("en")
     );
 
     const flat = (node: unknown): Node[] => {

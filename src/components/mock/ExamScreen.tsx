@@ -1,6 +1,7 @@
 "use client";
 
 import { RisingMountain } from "@/components/app/RisingMountain";
+import { useT } from "@/lib/i18n/client";
 import { BreakCard } from "@/components/mock/BreakCard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -362,6 +363,7 @@ function leaveDestination(kind: "later" | "close"): string {
 }
 
 export function ExamScreen({ initialState }: { initialState: ExamState }) {
+  const t = useT();
   const [state, setState] = useState<ExamState>(initialState);
   // True while a state restored by Back is being replaced by the present one.
   // Nothing from the old state - a start card, a clock - is drawn meanwhile.
@@ -2006,8 +2008,8 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   if (voidNoticeSeq !== null) {
     const voided = state.finished.find((m) => m.seq === voidNoticeSeq) ?? null;
     const moduleName = voided
-      ? `${SECTION_LABEL[voided.section].full} Module ${voided.moduleNo}`
-      : "This module";
+      ? t("{section} Module {n}", { section: t(SECTION_LABEL[voided.section].full), n: voided.moduleNo })
+      : t("This module");
     const lastModule = voidNoticeSeq >= 4;
     return (
       <Shell>
@@ -2015,23 +2017,24 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           <p className="font-heading text-3xl font-semibold text-red" aria-hidden="true">
             !!!
           </p>
-          <h1 className="font-heading text-2xl font-semibold text-text">Module ended - focus mode</h1>
+          <h1 className="font-heading text-2xl font-semibold text-text">{t("Module ended - focus mode")}</h1>
           <p className="mt-1 max-w-sm text-base text-text-2">
-            We detected three separate interruptions - leaving the exam window, switching tabs, or
-            exiting fullscreen - so {moduleName} was ended the moment the third one happened. It scores
-            zero.
+            {t(
+              "We detected three separate interruptions - leaving the exam window, switching tabs, or exiting fullscreen - so {module} was ended the moment the third one happened. It scores zero.",
+              { module: moduleName }
+            )}
           </p>
           {/* "Every answer you gave was saved" would be a promise this screen
               cannot keep: an answer still queued offline at the third strike
               is refused once the module closes. What reached the server is
               kept and shown in the review, and that is what it says. */}
           <p className="mt-1 max-w-sm text-base text-text-2">
-            The answers that reached us are kept, and you can go through them in your review.
-            {lastModule ? " That was the last module." : " The rest of your exam carries on as normal."}
+            {t("The answers that reached us are kept, and you can go through them in your review.")}{" "}
+            {lastModule ? t("That was the last module.") : t("The rest of your exam carries on as normal.")}
           </p>
           {voidContinueError && (
             <p role="alert" className="mt-1 max-w-sm text-base text-red">
-              Could not reach the server. Check your connection and try again.
+              {t("Could not reach the server. Check your connection and try again.")}
             </p>
           )}
           <button
@@ -2040,7 +2043,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             disabled={voidContinuing}
             className={`mt-4 ${MAIN_BUTTON} px-6`}
           >
-            {voidContinuing ? "One moment…" : lastModule ? "See your results" : "Continue to the next module"}
+            {voidContinuing ? t("One moment…") : lastModule ? t("See your results") : t("Continue to the next module")}
           </button>
         </div>
       </Shell>
@@ -2064,7 +2067,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 items-center justify-center text-text-2" role="status">
-          Loading…
+          {t("Loading…")}
         </div>
       </Shell>
     );
@@ -2084,9 +2087,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             <RisingMountain className="h-36 w-44 sm:h-48 sm:w-60" />
           </div>
           <div className="flex flex-col gap-1.5" role="status" aria-live="polite">
-            <h1 className="font-heading text-xl font-semibold text-text">Submitting your answers</h1>
+            <h1 className="font-heading text-xl font-semibold text-text">{t("Submitting your answers")}</h1>
             <p className="max-w-xs text-base text-text-2">
-              This can take a moment on a slow connection. Do not close this window.
+              {t("This can take a moment on a slow connection. Do not close this window.")}
             </p>
           </div>
         </div>
@@ -2113,24 +2116,26 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               live database it was false. The marker stands at the score: 400 is
               the edge of the forest, 1600 the summit. */}
           <ResultHeader
-            title={endedEarly ? "Attempt ended early" : "Exam complete"}
+            title={endedEarly ? t("Attempt ended early") : t("Exam complete")}
             line={
               endedEarly
-                ? `${state.mockTitle} stopped before the end. Your answers were saved.`
-                : `You finished ${state.mockTitle}.${state.status === "expired" ? " Time ran out on the final module." : ""}`
+                ? t("{title} stopped before the end. Your answers were saved.", { title: state.mockTitle })
+                : state.status === "expired"
+                  ? t("You finished {title}. Time ran out on the final module.", { title: state.mockTitle })
+                  : t("You finished {title}.", { title: state.mockTitle })
             }
-            value={estimate ? String(estimate.totalMid) : `${correct} of ${asked}`}
+            value={estimate ? String(estimate.totalMid) : t("{correct} of {total}", { correct, total: asked })}
             note={
               estimate
                 ? estimate.totalLow === estimate.totalHigh
-                  ? "Estimated score"
-                  : `Estimated score, between ${estimate.totalLow} and ${estimate.totalHigh}`
-                : "questions correct"
+                  ? t("Estimated score")
+                  : t("Estimated score, between {low} and {high}", { low: estimate.totalLow, high: estimate.totalHigh })
+                : t("questions correct")
             }
             climb={
               estimate
                 ? { height: (estimate.totalMid - 400) / 1200, flag: "1600" }
-                : { height: state.finished.length / 4, flag: "Finish" }
+                : { height: state.finished.length / 4, flag: t("Finish") }
             }
           >
             {estimate && <TierChip score={estimate.totalMid} scale="total" className="mt-3" />}
@@ -2142,8 +2147,15 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             <div className="mx-auto w-full max-w-5xl px-5 pt-6 sm:px-8">
               <p className="rounded-control bg-red/12 px-4 py-3 text-base text-text">
                 {endedEarly
-                  ? "This attempt ended early on academic integrity. The module it ended on scores zero; the modules you finished are scored as normal."
-                  : `${voidedCount === 1 ? "One module was" : `${voidedCount} modules were`} ended by focus mode and ${voidedCount === 1 ? "scores" : "score"} zero. Every other module is scored as normal.`}
+                  ? t(
+                      "This attempt ended early on academic integrity. The module it ended on scores zero; the modules you finished are scored as normal."
+                    )
+                  : voidedCount === 1
+                    ? t("One module was ended by focus mode and scores zero. Every other module is scored as normal.")
+                    : t(
+                        "{n} modules were ended by focus mode and score zero. Every other module is scored as normal.",
+                        { n: voidedCount }
+                      )}
               </p>
             </div>
           )}
@@ -2159,10 +2171,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             href="/app/mocks"
             className="flex min-h-12 shrink-0 items-center rounded-control px-3 text-base text-text-2 hover:text-text"
           >
-            Back to mocks
+            {t("Back to mocks")}
           </Link>
           <Link href={`/app/mocks/${state.sessionId}/review`} className={`${MAIN_BUTTON} flex-1 px-4`}>
-            Review your answers
+            {t("Review your answers")}
           </Link>
         </BottomBar>
       </Shell>
@@ -2181,20 +2193,23 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <h1 className="font-heading text-2xl font-semibold text-text">This mock is being updated</h1>
+          <h1 className="font-heading text-2xl font-semibold text-text">{t("This mock is being updated")}</h1>
           <p className="mt-1 max-w-sm text-base text-text-2">
-            {state.mockTitle} was taken down for changes while you were between modules, so the
-            next module can&apos;t start yet.
+            {t(
+              "{title} was taken down for changes while you were between modules, so the next module can't start yet.",
+              { title: state.mockTitle }
+            )}
           </p>
           {/* The reassurance is the point. A student who has just sat a
               70-minute module needs to know instantly that it still counts -
               nothing here is lost, and the attempt resumes on republish. */}
           <p className="mt-1 max-w-sm text-base text-text-3">
-            Nothing is lost. Every module you have already finished is saved and scored, and this
-            attempt carries on from here as soon as the mock is back.
+            {t(
+              "Nothing is lost. Every module you have already finished is saved and scored, and this attempt carries on from here as soon as the mock is back."
+            )}
           </p>
           <Link href="/app/mocks" className={`mt-4 ${MAIN_BUTTON} px-6`}>
-            Back to mocks
+            {t("Back to mocks")}
           </Link>
         </div>
       </Shell>
@@ -2202,7 +2217,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   }
 
   if (state.phase === "awaiting_start" && activeModule) {
-    const label = SECTION_LABEL[activeModule.section].full;
+    const label = t(SECTION_LABEL[activeModule.section].full);
     const minutes = Math.round(activeModule.timeLimitSec / 60);
     const isMathAfterBreak = activeModule.seq === 3 && activeModule.section === "math";
     return (
@@ -2212,13 +2227,13 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               have brought the student. A short phone gets the words alone. */}
           <header className="relative isolate overflow-hidden bg-sky px-5 pt-8 pb-[18.5rem] text-center text-sky-ink [@media(max-height:46rem)]:pb-6">
             <Mountain
-              climb={{ height: (activeModule.seq - 1) / 4, flag: "Finish" }}
+              climb={{ height: (activeModule.seq - 1) / 4, flag: t("Finish") }}
               className="[@media(max-height:46rem)]:hidden"
             />
-            <p className="text-base font-medium text-sky-ink-2">Module {activeModule.seq} of 4</p>
+            <p className="text-base font-medium text-sky-ink-2">{t("Module {n} of 4", { n: activeModule.seq })}</p>
             <h1 className="mt-1 font-heading text-2xl font-semibold">{label}</h1>
             <p className="mt-1 text-base">
-              {activeModule.questionCount} questions · {minutes} minutes
+              {t("{n} questions · {minutes} minutes", { n: activeModule.questionCount, minutes })}
             </p>
           </header>
 
@@ -2230,14 +2245,14 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                 before they start the next. */}
             {state.finished.at(-1)?.endedBy === "violation" && (
               <p className="rounded-control bg-red/12 px-4 py-3 text-base text-text">
-                Your last module was ended by focus mode and scores zero. This one starts fresh, with no
-                interruptions counted.
+                {t(
+                  "Your last module was ended by focus mode and scores zero. This one starts fresh, with no interruptions counted."
+                )}
               </p>
             )}
             {isMathAfterBreak && <BreakCard sessionId={state.sessionId} />}
             <p className="text-base text-text-2">
-              The clock starts when you press Start and does not pause. Take your break before you
-              press it.
+              {t("The clock starts when you press Start and does not pause. Take your break before you press it.")}
             </p>
             {/* Says the grace out loud on purpose. A student who does not know
                 a quick interruption is forgiven will sit through a ringing
@@ -2245,14 +2260,13 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                 about cannot deter anything, which is the only thing this rule
                 is for. */}
             <p className="text-base text-text-2">
-              Focus mode is mandatory for this module. Leaving the exam window - another tab,
-              another app, or exiting fullscreen - counts as an interruption, and three of them end
-              this module at a score of zero; the rest of the exam carries on. A quick interruption is
-              fine: if you are back within a few seconds, nothing is counted.
+              {t(
+                "Focus mode is mandatory for this module. Leaving the exam window - another tab, another app, or exiting fullscreen - counts as an interruption, and three of them end this module at a score of zero; the rest of the exam carries on. A quick interruption is fine: if you are back within a few seconds, nothing is counted."
+              )}
             </p>
             {startError && (
               <p role="alert" className="rounded-control bg-red/12 px-4 py-3 text-base text-red">
-                {startError}
+                {t(startError)}
               </p>
             )}
           </div>
@@ -2263,7 +2277,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             href="/app/mocks"
             className="flex min-h-12 shrink-0 items-center rounded-control px-3 text-base text-text-2 hover:text-text"
           >
-            Leave for now
+            {t("Leave for now")}
           </Link>
           <button
             type="button"
@@ -2305,7 +2319,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             disabled={busy}
             className={`${MAIN_BUTTON} flex-1 px-4`}
           >
-            {busy ? "Starting…" : isMathAfterBreak ? "Start Math" : "Start module"}
+            {busy ? t("Starting…") : isMathAfterBreak ? t("Start Math") : t("Start module")}
           </button>
         </BottomBar>
       </Shell>
@@ -2316,7 +2330,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 items-center justify-center text-text-2" role="status">
-          Loading…
+          {t("Loading…")}
         </div>
       </Shell>
     );
@@ -2357,7 +2371,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           "Question 12 of 27" and not as silence. The review list has its own
           visible title, so the heading follows it there. */}
       <h1 className="sr-only">
-        {view === "review" ? "Check your work" : <>Question {index + 1} of {questions.length}</>}
+        {view === "review"
+          ? t("Check your work")
+          : t("Question {n} of {total}", { n: index + 1, total: questions.length })}
       </h1>
       {/* THE STRIP: which module, how long is left, and the Math tools. The same
           one practice stands on. On a phone the two lines of the label give way,
@@ -2366,10 +2382,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
         start={
           <div className="min-w-0 pl-2 max-[359px]:pl-1 sm:pl-0">
             <p className="truncate text-base text-text">
-              <span className="sm:hidden">{section.short}</span>
-              <span className="hidden sm:inline">{section.full}</span>
+              <span className="sm:hidden">{t(section.short)}</span>
+              <span className="hidden sm:inline">{t(section.full)}</span>
             </p>
-            <p className="truncate text-note text-text-2">Module {activeModule.seq} of 4</p>
+            <p className="truncate text-note text-text-2">{t("Module {n} of 4", { n: activeModule.seq })}</p>
           </div>
         }
         clock={
@@ -2410,13 +2426,13 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                   // calculator, so this skips the slow-connection check the
                   // idle warm-up makes.
                   onIntent={prefetchDesmosNow}
-                  label="Calculator"
+                  label={t("Calculator")}
                   icon={<CalculatorIcon className="h-5 w-5" />}
                 />
                 <BarButton
                   active={referenceOpen}
                   onClick={() => setReferenceOpen((v) => !v)}
-                  label="Reference"
+                  label={t("Reference")}
                   icon={<ReferenceIcon className="h-5 w-5" />}
                 />
               </>
@@ -2479,7 +2495,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               role="alert"
               className="flex items-center gap-2 border-b border-divider bg-surface py-0.5 pl-4 pr-1"
             >
-              <p className="min-w-0 flex-1 text-sm text-red">{shownSaveNotice}</p>
+              <p className="min-w-0 flex-1 text-sm text-red">{t(shownSaveNotice)}</p>
               {/* Named for what it closes, like this screen's other close
                   buttons ("Close the question navigator", the calculator's
                   and reference sheet's panels): a bare "Close" in a screen
@@ -2488,10 +2504,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               <button
                 type="button"
                 onClick={() => setSaveNotice(null)}
-                aria-label="Close the highlight notice"
+                aria-label={t("Close the highlight notice")}
                 className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control px-3 text-sm font-medium text-text-2 hover:text-text"
               >
-                Close
+                {t("Close")}
               </button>
             </div>
           )}
@@ -2599,10 +2615,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             submitProblem && (
               <p role="alert" className="mx-auto max-w-[47rem] px-4 pt-3 text-base text-red">
                 {submitProblem.kind === "held"
-                  ? `${unsentAnswersLine(submitProblem.unsent)} Check your connection and press Submit module again.`
+                  ? `${t(unsentAnswersLine(submitProblem.unsent))} ${t("Check your connection and press Submit module again.")}`
                   : submitProblem.unsent > 0
-                    ? `Couldn't submit. ${unsentAnswersLine(submitProblem.unsent)} Check your connection and press Submit module again.`
-                    : "Couldn't submit. Your answers are saved. Check your connection and press Submit module again."}
+                    ? `${t("Couldn't submit.")} ${t(unsentAnswersLine(submitProblem.unsent))} ${t("Check your connection and press Submit module again.")}`
+                    : t("Couldn't submit. Your answers are saved. Check your connection and press Submit module again.")}
               </p>
             )
           }
@@ -2612,10 +2628,10 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             onClick={() => setView("question")}
             className={`${BACK_BUTTON} px-4`}
           >
-            Back to questions
+            {t("Back to questions")}
           </button>
           <button type="button" onClick={() => void finishModule(false)} disabled={busy} className={`${MAIN_BUTTON} px-6`}>
-            {busy ? "Submitting…" : "Submit module"}
+            {busy ? t("Submitting…") : t("Submit module")}
           </button>
         </BottomBar>
       ) : (
@@ -2624,7 +2640,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           previousDisabled={index === 0}
           onNext={() => (isLast ? setView("review") : goTo(index + 1))}
           nextLabel={isLast ? "Review" : "Next"}
-          positionLabel={`${index + 1} of ${questions.length}`}
+          positionLabel={t("{n} of {total}", { n: index + 1, total: questions.length })}
           // A TOGGLE, not an opener: aria-expanded on this button is a promise
           // that the same press closes what it opened.
           onOpenNavigator={() => setNavOpen((open) => !open)}
@@ -2651,7 +2667,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             }}
             className="mt-4 min-h-12 w-full rounded-control border border-input-border text-base text-text hover:bg-lift"
           >
-            Review and submit
+            {t("Review and submit")}
           </button>
         </QuestionNavigator>
       )}
@@ -2745,8 +2761,9 @@ function LeaveExamDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const t = useT();
   const later = kind === "later";
-  const pendingLabel = saving ? "Saving your answers…" : "Leaving…";
+  const pendingLabel = saving ? t("Saving your answers…") : t("Leaving…");
   // Escape maps to Cancel, never Confirm: the destructive choice here costs
   // exam time, so the key a student mashes to get out of a popup must be the
   // one that keeps them in the exam.
@@ -2770,20 +2787,26 @@ function LeaveExamDialog({
         {leaving ? pendingLabel : ""}
       </p>
       <p id="leave-exam-heading" className="font-heading text-xl font-semibold text-text">
-        {later ? "Continue later?" : "Close the mock?"}
+        {later ? t("Continue later?") : t("Close the mock?")}
       </p>
       <p id="leave-exam-detail" className="max-w-sm text-base text-text-2">
         {unsent > 0
-          ? `${unsentAnswersLine(unsent)} ${unsent === 1 ? "It is" : "They are"} sent only if you open this exam again on this phone before the module's time runs out.`
+          ? `${t(unsentAnswersLine(unsent))} ${
+              unsent === 1
+                ? t("It is sent only if you open this exam again on this phone before the module's time runs out.")
+                : t("They are sent only if you open this exam again on this phone before the module's time runs out.")
+            }`
           : saving
-            ? "Your last answers are still being sent. Leave sends them first."
-            : "Your answers are saved."}{" "}
-        This attempt stays open - it will say Resume on the mock list and reopen on your first
-        unanswered question.
+            ? t("Your last answers are still being sent. Leave sends them first.")
+            : t("Your answers are saved.")}{" "}
+        {t(
+          "This attempt stays open - it will say Resume on the mock list and reopen on your first unanswered question."
+        )}
       </p>
       <p id="leave-exam-warning" className="max-w-sm text-base text-red">
-        This module&apos;s clock keeps running while you are away. It does not pause. If it runs out
-        before you come back, the module is closed and scored as it stands.
+        {t(
+          "This module's clock keeps running while you are away. It does not pause. If it runs out before you come back, the module is closed and scored as it stands."
+        )}
       </p>
       {/* Stacked, not side by side: at 375px two buttons in a row leave no room
           for labels this long. Staying is the yellow one, because the other
@@ -2795,7 +2818,13 @@ function LeaveExamDialog({
           disabled={leaving}
           className="flex min-h-12 items-center justify-center rounded-control border border-input-border px-6 text-base text-text hover:bg-surface disabled:opacity-60"
         >
-          {leaving ? pendingLabel : unsent > 0 ? "Leave anyway" : later ? "Leave and continue later" : "Close the mock"}
+          {leaving
+            ? pendingLabel
+            : unsent > 0
+              ? t("Leave anyway")
+              : later
+                ? t("Leave and continue later")
+                : t("Close the mock")}
         </button>
         <button
           type="button"
@@ -2807,7 +2836,7 @@ function LeaveExamDialog({
           data-dialog-autofocus
           className={`${MAIN_BUTTON} px-6`}
         >
-          Stay in the exam
+          {t("Stay in the exam")}
         </button>
       </div>
     </div>
@@ -2819,6 +2848,7 @@ function LeaveExamDialog({
 // start card promises that coming back within a few seconds counts for
 // nothing; this is the way back that promise needs. One big button.
 function FullscreenReturnOverlay({ onReturn }: { onReturn: () => void }) {
+  const t = useT();
   const { ref, dialogProps } = useDialog({
     open: true,
     onClose: onReturn,
@@ -2834,13 +2864,15 @@ function FullscreenReturnOverlay({ onReturn }: { onReturn: () => void }) {
       className="fixed inset-0 z-[65] flex flex-col items-center justify-center gap-3 bg-bar px-6 text-center text-text"
     >
       <p id="fullscreen-return-heading" className="font-heading text-xl font-semibold text-text">
-        You left full screen.
+        {t("You left full screen.")}
       </p>
       <p id="fullscreen-return-detail" className="max-w-sm text-base text-text-2">
-        Go back within a few seconds and nothing is counted. Your answers are as you left them, and the clock keeps running.
+        {t(
+          "Go back within a few seconds and nothing is counted. Your answers are as you left them, and the clock keeps running."
+        )}
       </p>
       <button type="button" onClick={onReturn} data-dialog-autofocus className={`mt-2 ${MAIN_BUTTON} min-h-14 px-8`}>
-        Go back to full screen
+        {t("Go back to full screen")}
       </button>
     </div>
   );
@@ -2859,6 +2891,7 @@ function StrikeWarningOverlay({
   strikeCount: number;
   onContinue: () => void;
 }) {
+  const t = useT();
   // Escape is wired to Continue, which is what the only button does anyway -
   // there is no dismissal here that costs anything, and the alternative is a
   // keyboard user trapped on a screen whose sole control they cannot reach.
@@ -2880,18 +2913,20 @@ function StrikeWarningOverlay({
         !!!
       </p>
       <p id="strike-warning-heading" className="font-heading text-xl font-semibold text-text">
-        Please stay focused until your time ends.
+        {t("Please stay focused until your time ends.")}
       </p>
       <p id="strike-warning-detail" className="max-w-sm text-base text-text-2">
-        You left the exam. This is warning {strikeCount} of 2 - one more interruption ends this
-        module immediately, and it will score zero.
+        {t(
+          "You left the exam. This is warning {n} of 2 - one more interruption ends this module immediately, and it will score zero.",
+          { n: strikeCount }
+        )}
       </p>
       <button
         type="button"
         onClick={onContinue}
         className={`mt-2 ${MAIN_BUTTON} px-6`}
       >
-        Continue
+        {t("Continue")}
       </button>
     </div>
   );
@@ -2937,6 +2972,7 @@ function Countdown({
   onShow: () => void;
   onExpire: () => void;
 }) {
+  const t = useT();
   const [elapsedMs, setElapsedMs] = useState(() => examClockAnchors.elapsedSince(anchorKey));
   // THE ANCHOR THIS ELAPSED COUNT BELONGS TO.
   //
@@ -3002,17 +3038,17 @@ function Countdown({
           one that arrives together with its words is mostly not read out. The
           words are true until the end, so nobody finds an old number in it. */}
       <p role="status" className="sr-only">
-        {lastMinutes ? "The last five minutes of this module have started." : ""}
+        {lastMinutes ? t("The last five minutes of this module have started.") : ""}
       </p>
       {lastMinutes ? (
-        <LastMinutesClock time={time} label={`${time} remaining`} />
+        <LastMinutesClock time={time} label={t("{time} remaining", { time })} />
       ) : visible ? (
         <ClockButton
           time={time}
-          note="Hide"
+          note={t("Hide")}
           // The name says what a press does, and the time after it. The control
           // was once announced as a timer, which gave no hint it could be pressed.
-          label={`Hide the timer, ${time} remaining`}
+          label={t("Hide the timer, {time} remaining", { time })}
           onClick={onHide}
         />
       ) : (
@@ -3062,6 +3098,7 @@ function SaveIndicator({
   online: boolean;
   lastError: "network" | "module_closed" | null;
 }) {
+  const t = useT();
   // Keyed on "is anything queued at all", NOT on pendingCount: a student
   // answering quickly changes the count with every tap, and a timer restarted
   // on the count would never reach the end. The clock starts when the queue
@@ -3085,14 +3122,14 @@ function SaveIndicator({
   if (handInFailing) {
     return (
       <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-red" role="alert">
-        Time is up. This module has not reached us yet, and we keep trying. Stay on this page.
+        {t("Time is up. This module has not reached us yet, and we keep trying. Stay on this page.")}
       </div>
     );
   }
   if (lastError === "module_closed") {
     return (
       <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-red" role="status">
-        An answer reached us after this module had closed, so it was not counted.
+        {t("An answer reached us after this module had closed, so it was not counted.")}
       </div>
     );
   }
@@ -3102,8 +3139,12 @@ function SaveIndicator({
   return (
     <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-text-2" role="status">
       {online
-        ? `Still saving ${pendingCount} answer${pendingCount === 1 ? "" : "s"}. You can keep working.`
-        : `Offline. ${pendingCount} answer${pendingCount === 1 ? "" : "s"} saved on this device and will be sent when you reconnect.`}
+        ? pendingCount === 1
+          ? t("Still saving 1 answer. You can keep working.")
+          : t("Still saving {n} answers. You can keep working.", { n: pendingCount })
+        : pendingCount === 1
+          ? t("Offline. 1 answer saved on this device and will be sent when you reconnect.")
+          : t("Offline. {n} answers saved on this device and will be sent when you reconnect.", { n: pendingCount })}
     </div>
   );
 }
@@ -3122,17 +3163,18 @@ function CheckYourWork({
   answeredCount: number;
   onGoTo: (index: number) => void;
 }) {
+  const t = useT();
   const unanswered = questions.length - answeredCount;
   const markedCount = questions.filter((q) => answers.get(q.id)?.marked).length;
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto max-w-[45rem] px-5 py-7">
-        <p className="font-heading text-xl font-semibold text-text">Check your work</p>
+        <p className="font-heading text-xl font-semibold text-text">{t("Check your work")}</p>
         <p className="mt-1 text-base text-text-2">
-          {answeredCount} of {questions.length} answered
-          {unanswered > 0 && ` · ${unanswered} left blank`}
-          {markedCount > 0 && ` · ${markedCount} marked for review`}
+          {t("{n} of {total} answered", { n: answeredCount, total: questions.length })}
+          {unanswered > 0 && ` · ${t("{n} left blank", { n: unanswered })}`}
+          {markedCount > 0 && ` · ${t("{n} marked for review", { n: markedCount })}`}
         </p>
 
         <div className="mt-6 grid grid-cols-5 gap-2 min-[360px]:grid-cols-6 sm:grid-cols-9">
@@ -3154,7 +3196,7 @@ function CheckYourWork({
         </div>
 
         <p className="mt-7 text-base text-text-2">
-          Submitting ends this module. You cannot come back to it.
+          {t("Submitting ends this module. You cannot come back to it.")}
         </p>
       </div>
     </div>

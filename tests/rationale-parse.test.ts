@@ -377,9 +377,11 @@ describe("finding 10 - a rationale whose letters contradict the answer key", () 
     const warning = block.indexOf("{parsed.letterMismatch && (");
     assert.ok(at > -1 && warning > -1, "the mismatch the parser reports is ignored");
     // It says which half to believe: the key.
-    const text = block.slice(warning, block.indexOf(")}", warning)).replace(/\s+/g, " ");
+    // The warning runs to the heading of the official text below it. Its words
+    // are one t() line with the key's letter in a slot.
+    const text = block.slice(warning, block.indexOf("<h3", warning)).replace(/\s+/g, " ");
     assert.match(text, /its letters do not match this question/);
-    assert.match(text, /The correct answer here is \{question\.correctAnswer\}/);
+    assert.match(text, /The correct answer here is \{answer\}\. [^"]*", \{ answer: question\.correctAnswer \}/);
     // Before the text it is about, and never instead of it.
     const shown = block.search(/__html:\s*question\.rationaleHtml\s*\}/);
     assert.ok(shown > warning, "the official rationale must still be shown - CLAUDE.md forbids hiding it");
@@ -418,7 +420,7 @@ describe("finding 11 - an &nbsp; inside a marker must not swallow a choice's rea
     // can never again be printed over a reason that exists.
     assert.match(
       src,
-      /\{!active\.isCorrect &&\s*\(active\.reasonHtml \? \(\s*<div[^>]*dangerouslySetInnerHTML=\{\{ __html: active\.reasonHtml \}\}\s*\/>\s*\) : \(\s*<p[^>]*>\s*The official explanation does not give a separate reason for this choice/
+      /\{!active\.isCorrect &&\s*\(active\.reasonHtml \? \(\s*<div[^>]*dangerouslySetInnerHTML=\{\{ __html: active\.reasonHtml \}\}\s*\/>\s*\) : \(\s*<p[^>]*>\s*\{t\(\s*"The official explanation does not give a separate reason for this choice/
     );
     assert.equal((src.match(/does not give a separate reason/g) ?? []).length, 1);
   });

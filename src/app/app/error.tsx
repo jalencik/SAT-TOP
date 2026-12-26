@@ -4,6 +4,7 @@ import { useEffect, useTransition } from "react";
 import Link from "next/link";
 import { OffPath, OTHER_WAY, WAY_ON } from "@/components/climb/OffPath";
 import { reportClientError } from "@/lib/client-errors";
+import { useT } from "@/lib/i18n/client";
 
 // The signed-in app had no error boundary at all. Anything a server component
 // or a server action under /app threw - a dropped database connection, a
@@ -40,6 +41,7 @@ export default function AppError({
   // change the button looks dead and gets pressed again and again; this keeps
   // it saying "Trying again…", disabled, until the new payload has rendered.
   const [retrying, startRetry] = useTransition();
+  const t = useT();
 
   useEffect(() => {
     // The console is where a developer can still read what actually threw.
@@ -60,10 +62,10 @@ export default function AppError({
 
   return (
     <OffPath
-      title="This page did not load"
+      title={t("This page did not load")}
       // Not a stack trace: an id. It is the only thing that lets someone match
       // this student's screen to a server log.
-      note={error.digest && `Reference: ${error.digest}`}
+      note={error.digest && t("Reference: {code}", { code: error.digest })}
       actions={
         <>
           <button
@@ -76,16 +78,16 @@ export default function AppError({
             aria-busy={retrying}
             className={WAY_ON}
           >
-            {retrying ? "Trying again…" : "Try again"}
+            {retrying ? t("Trying again…") : t("Try again")}
           </button>
           <Link href="/app" className={OTHER_WAY}>
-            Go to Home
+            {t("Go to Home")}
           </Link>
         </>
       }
     >
-      <p>This is usually a short problem on our side, not yours. Wait a moment and try again.</p>
-      <p>Your answers are safe: each one is saved the moment you give it.</p>
+      <p>{t("This is usually a short problem on our side, not yours. Wait a moment and try again.")}</p>
+      <p>{t("Your answers are safe: each one is saved the moment you give it.")}</p>
     </OffPath>
   );
 }

@@ -268,7 +268,7 @@ describe("2. NotesPanel: a card keeps its draft when its highlight's id is swapp
   });
 
   test("the owner's line is still there, word for word", () => {
-    assert.match(notes, />Notes are saved automatically\.</);
+    assert.match(notes, />\{t\("Notes are saved automatically\."\)\}</);
   });
 
   test("the exam screen tells the panel which pending id became which stored id", () => {
@@ -341,7 +341,7 @@ describe("5. the notice is named, announced, and does not stay on Mark for Revie
   const notice = at === -1 ? "" : screen.slice(at, screen.indexOf("</button>", at));
 
   test("its close button says what it closes", () => {
-    assert.match(notice, /aria-label="Close the highlight notice"/);
+    assert.match(notice, /aria-label=\{t\("Close the highlight notice"\)\}/);
     assert.match(notice, /min-h-11 min-w-11/);
   });
 
@@ -393,7 +393,7 @@ describe("7. ExamTimer: every control is at least 44x44", () => {
     assert.match(inside, /\{time\}/);
     assert.match(inside, /\{note\}/);
     assert.match(inside, /aria-label=\{label\}/, "a screen reader hears the digits and not what a press does");
-    assert.match(timer, /<ClockButton[\s\S]*?label=\{`Hide the time/);
-    assert.match(screen, /<ClockButton[\s\S]*?note="Hide"[\s\S]*?label=\{`Hide the timer/);
+    assert.match(timer, /<ClockButton[\s\S]*?label=\{[^}]*?t\("Hide the time/);
+    assert.match(screen, /<ClockButton[\s\S]*?note=\{t\("Hide"\)\}[\s\S]*?label=\{t\("Hide the timer/);
   });
 });

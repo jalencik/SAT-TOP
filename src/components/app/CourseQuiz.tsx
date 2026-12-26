@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { CheckIcon } from "@/components/app/icons";
 import { CloseIcon } from "@/components/practice/exam-icons";
 import { gradeQuizAttempt, type CourseQuizQuestionPublic, type QuizGradeResult } from "@/lib/course-quiz";
+import { useT } from "@/lib/i18n/client";
 
 // The four looks an answer choice has on a question (AnswerChoice.tsx). The
 // first ground differs: these stand on a card, and in the light theme a card is
@@ -30,6 +31,7 @@ export function CourseQuiz({
   title: string;
   questions: CourseQuizQuestionPublic[];
 }) {
+  const t = useT();
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<QuizGradeResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export function CourseQuiz({
         // and the honest fallback beside it was the branch that never ran.
         // Showing a student an error code tells them nothing and makes the
         // quiz look broken rather than the connection.
-        setError("Couldn't submit the quiz. Check your connection and try again.");
+        setError(t("Couldn't submit the quiz. Check your connection and try again."));
       }
     });
   }
@@ -71,7 +73,7 @@ export function CourseQuiz({
         // screen-reader user pressed Submit and heard silence.
         <div role="status" aria-live="polite" className="animate-rise mt-1">
           <p className="font-heading text-2xl font-semibold text-text">
-            {result.score} / {result.total} correct
+            {t("{score} / {total} correct", { score: result.score, total: result.total })}
           </p>
         </div>
       )}
@@ -117,12 +119,12 @@ export function CourseQuiz({
                           invisible to a color-blind student. */}
                       {isCorrectChoice && (
                         <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-green">
-                          <CheckIcon width={16} height={16} strokeWidth={2.5} /> Correct
+                          <CheckIcon width={16} height={16} strokeWidth={2.5} /> {t("Correct")}
                         </span>
                       )}
                       {isWrongSelected && (
                         <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-red">
-                          <CloseIcon width={16} height={16} strokeWidth={2.5} aria-hidden="true" /> Incorrect
+                          <CloseIcon width={16} height={16} strokeWidth={2.5} aria-hidden="true" /> {t("Incorrect")}
                         </span>
                       )}
                     </button>
@@ -147,7 +149,7 @@ export function CourseQuiz({
             onClick={handleRetake}
             className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
           >
-            Retake quiz
+            {t("Retake quiz")}
           </button>
         ) : (
           <button
@@ -156,7 +158,7 @@ export function CourseQuiz({
             onClick={handleSubmit}
             className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-40"
           >
-            {pending ? "Submitting…" : "Submit quiz"}
+            {pending ? t("Submitting…") : t("Submit quiz")}
           </button>
         )}
       </div>

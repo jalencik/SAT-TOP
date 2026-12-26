@@ -7,6 +7,7 @@ import ts from "typescript";
 import * as way from "../src/components/climb/way";
 import * as grade from "../src/lib/mock-review-grade";
 import * as scoreEstimate from "../src/lib/score-estimate";
+import { makeT } from "../src/lib/i18n/translate";
 import type { ScoreEstimate } from "../src/lib/score-estimate";
 import type { ExamVariant, FinishedModule } from "../src/lib/mock-session";
 import type { SkillToPractice } from "../src/lib/mock-review-grade";
@@ -102,7 +103,9 @@ function leastHeight(drawn: Drawn): number {
 // ---------------------------------------------------------------------------
 
 const NEXT = "src/components/mock/PracticeNext.tsx";
-const practiceNext = appFile(NEXT, { "@/components/app/icons": { ChevronRightIcon: nothing } });
+// Drawn in English, the default language, so the checks read the owner's words.
+const english = { "@/lib/i18n/client": { useT: () => makeT("en") } };
+const practiceNext = appFile(NEXT, { ...english, "@/components/app/icons": { ChevronRightIcon: nothing } });
 const drawNext = (skills: SkillToPractice[] | null) => draw(jsx(practiceNext.PracticeNext, { skills }));
 
 // Three real skill names have a comma in them, and a link that joins names with
@@ -216,6 +219,7 @@ async function results(
     "@/lib/score-estimate": scoreEstimate,
     "@/components/mock/PracticeNext": practiceNext,
     "@/components/practice/exam-icons": { ChevronDownIcon: nothing },
+    ...english,
   });
   const screen = () => draw(jsx(ExamResults, { sessionId: SESSION, finished, estimate }));
   const first = screen();
@@ -334,8 +338,9 @@ describe("the score on the mountain", () => {
       if (header[to] === "{") depth++;
       else if (header[to] === "}") depth--;
     }
-    const run = new Function("estimate", "correct", "asked", `return (${header.slice(from, to - 1)});`);
-    return (estimate) => run(estimate, 50, 98);
+    // t is the screen's own translator, here in English.
+    const run = new Function("estimate", "correct", "asked", "t", `return (${header.slice(from, to - 1)});`);
+    return (estimate) => run(estimate, 50, 98, makeT("en"));
   }
 
   test("it is one number, and its range is the small line under it", () => {

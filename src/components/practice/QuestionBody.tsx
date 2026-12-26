@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { AnswerChoiceList } from "@/components/practice/AnswerChoiceList";
 import { useDialog } from "@/components/app/useDialog";
 import { DECIMAL_POINT_NOTE, withDecimalPoint } from "@/lib/answer-check";
+import { useT } from "@/lib/i18n/client";
 
 // The one place a question is drawn on screen. Practice and the mock exam both
 // render through this - they differ in the chrome around it (practice has
@@ -188,6 +189,7 @@ export function QuestionBody({
   // Rendered under the choices: practice's feedback, explanation and metadata.
   children?: ReactNode;
 }) {
+  const t = useT();
   const isSplit = needsTwoSides(question);
   const resizable = isSplit && splitResizable;
 
@@ -377,7 +379,7 @@ export function QuestionBody({
         el.setAttribute("role", "button");
         el.setAttribute(
           "aria-label",
-          description ? `Enlarge figure: ${description}` : "Enlarge figure"
+          description ? t("Enlarge figure: {description}", { description }) : t("Enlarge figure")
         );
         el.setAttribute("tabindex", "0");
       }
@@ -500,8 +502,8 @@ export function QuestionBody({
             // mid-equation would be louder and less useful.
             description
           : description
-            ? `This picture didn't load. It shows: ${description}`
-            : "This picture didn't load. Check your connection and reload the page.";
+            ? t("This picture didn't load. It shows: {description}", { description })
+            : t("This picture didn't load. Check your connection and reload the page.");
       replacement.dataset.fallbackText = message;
       // Generated content is not reliably in the accessibility tree on every
       // engine, so the words are given to assistive technology directly too.
@@ -534,7 +536,7 @@ export function QuestionBody({
     const observer = new MutationObserver(sweep);
     observer.observe(root, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, []);
+  }, [t]);
 
   const openZoom = useCallback((figure: Element) => {
     const data = (figure as HTMLElement).dataset;
@@ -713,7 +715,7 @@ export function QuestionBody({
           aria-orientation="vertical"
           // Not "the passage and question panes": on a math question the left
           // pane holds a figure or a table, not a passage.
-          aria-label="Resize the two panes"
+          aria-label={t("Resize the two panes")}
           aria-valuenow={Math.round(splitPercent)}
           aria-valuemin={MIN_SPLIT}
           aria-valuemax={MAX_SPLIT}
@@ -783,7 +785,7 @@ export function QuestionBody({
         {question.questionType === "spr" && (
           <div className="mt-6 flex flex-col gap-2">
             <label htmlFor="spr-answer" className="text-base text-text-2">
-              Your answer
+              {t("Your answer")}
             </label>
             <input
               id="spr-answer"
@@ -822,17 +824,17 @@ export function QuestionBody({
               // The words are said in the bar at the foot too; this is for the
               // eye, next to the box (F-024), so it is not read twice.
               <p aria-hidden="true" className={`animate-rise text-sm font-medium ${sprVerdict === "correct" ? "text-green" : "text-red"}`}>
-                {sprVerdict === "correct" ? "Correct." : "Not right. Try another answer."}
+                {sprVerdict === "correct" ? t("Correct.") : t("Not right. Try another answer.")}
               </p>
             )}
             {sprHint && (
               <p id="spr-hint" className="max-w-md text-sm text-text-2">
-                {sprHint}
+                {t(sprHint)}
               </p>
             )}
             {commaChanged && (
               <p id="spr-comma-note" className="max-w-md text-sm text-text-2">
-                {DECIMAL_POINT_NOTE}
+                {t(DECIMAL_POINT_NOTE)}
               </p>
             )}
           </div>
@@ -860,14 +862,14 @@ export function QuestionBody({
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-divider px-3 py-2">
               <h2 id="figure-zoom-title" className="text-sm font-medium text-text">
-                Figure
+                {t("Figure")}
               </h2>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_STEP))}
                   disabled={zoom <= ZOOM_MIN}
-                  aria-label="Zoom out"
+                  aria-label={t("Zoom out")}
                   className="flex h-11 w-11 items-center justify-center rounded-control text-lg text-text-2 hover:text-text disabled:opacity-40"
                 >
                   &minus;
@@ -884,7 +886,7 @@ export function QuestionBody({
                   type="button"
                   onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))}
                   disabled={zoom >= ZOOM_MAX}
-                  aria-label="Zoom in"
+                  aria-label={t("Zoom in")}
                   className="flex h-11 w-11 items-center justify-center rounded-control text-lg text-text-2 hover:text-text disabled:opacity-40"
                 >
                   +
@@ -894,7 +896,7 @@ export function QuestionBody({
                   onClick={closeZoom}
                   className="flex h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm font-medium text-text-2 hover:text-text"
                 >
-                  Close
+                  {t("Close")}
                 </button>
               </div>
             </div>

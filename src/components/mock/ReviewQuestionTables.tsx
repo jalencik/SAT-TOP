@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useT } from "@/lib/i18n/client";
 import { parseFilter, type ReviewCounts, type ReviewFilter, type ReviewVerdict } from "@/lib/mock-review-grade";
 
 // SCORE DETAILS' QUESTION TABLES, AND THE "SHOW" CHIPS ABOVE THEM.
@@ -113,6 +114,7 @@ export function ReviewQuestionTables({
   // handed down by the server. Back can restore an older render of this page
   // under a newer URL; reading the URL itself means the chips and the table
   // can never say one filter while the address bar says another.
+  const t = useT();
   const fromUrl = parseFilter(useSearchParams().get("show"));
   const [filter, setFilter] = useState<ReviewFilter>(fromUrl);
   // If the address bar CHANGES under a page that stays mounted - Back or
@@ -147,7 +149,7 @@ export function ReviewQuestionTables({
 
   return (
     <>
-      <nav aria-label="Show" className="mt-3">
+      <nav aria-label={t("Show")} className="mt-3">
         <ul className="flex flex-wrap gap-2">
           {FILTERS.map((f) => {
             const active = f.value === filter;
@@ -167,7 +169,7 @@ export function ReviewQuestionTables({
                       : "border-divider text-text-2 hover:border-input-border hover:text-text"
                   }`}
                 >
-                  {f.label}
+                  {t(f.label)}
                   <span className="text-text-2">{counts[f.value]}</span>
                 </a>
               </li>
@@ -179,10 +181,10 @@ export function ReviewQuestionTables({
       {shownCount === 0 && (
         <p className="mt-6 rounded-card bg-surface px-4 py-6 text-center text-base text-text-2">
           {filter === "incorrect"
-            ? "No incorrect answers on this attempt."
+            ? t("No incorrect answers on this attempt.")
             : filter === "omitted"
-              ? "You answered every question you reached."
-              : "There are no questions to show for this attempt."}
+              ? t("You answered every question you reached.")
+              : t("There are no questions to show for this attempt.")}
         </p>
       )}
 
@@ -193,12 +195,14 @@ export function ReviewQuestionTables({
           <div key={m.seq} className="mt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h3 className="font-semibold text-text">
-                {SECTION_LABEL[m.section]}, Module {m.moduleNo}
+                {t("{section}, Module {n}", { section: t(SECTION_LABEL[m.section]), n: m.moduleNo })}
               </h3>
               <p className="text-sm text-text-2">
                 {m.voided
-                  ? `0 of ${m.questionCount}, ended by focus mode`
-                  : `${m.rawScore} of ${m.questionCount} correct${m.endedBy === "timeout" ? ", time ran out" : ""}`}
+                  ? t("0 of {total}, ended by focus mode", { total: m.questionCount })
+                  : m.endedBy === "timeout"
+                    ? t("{correct} of {total} correct, time ran out", { correct: m.rawScore, total: m.questionCount })
+                    : t("{correct} of {total} correct", { correct: m.rawScore, total: m.questionCount })}
               </p>
             </div>
             <QuestionTable rows={rows} sessionId={sessionId} filter={filter} />
@@ -218,6 +222,7 @@ function QuestionTable({
   sessionId: string;
   filter: ReviewFilter;
 }) {
+  const t = useT();
   return (
     // A real <table>: this IS tabular data, and a screen reader should announce
     // "Correct Answer, B" rather than a run of loose letters. Square corners -
@@ -227,16 +232,16 @@ function QuestionTable({
         <tr>
           <th scope="col" className="w-12 border-b border-divider px-2 py-2 font-medium sm:w-20 sm:px-3">
             <span className="sm:hidden">#</span>
-            <span className="hidden sm:inline">Question</span>
+            <span className="hidden sm:inline">{t("Question")}</span>
           </th>
           <th scope="col" className="border-b border-divider px-2 py-2 font-medium sm:px-3">
-            Correct answer
+            {t("Correct answer")}
           </th>
           <th scope="col" className="border-b border-divider px-2 py-2 font-medium sm:px-3">
-            Your answer
+            {t("Your answer")}
           </th>
           <th scope="col" className="w-[5.5rem] border-b border-divider px-2 py-2 font-medium sm:w-28 sm:px-3">
-            <span className="sr-only">Actions</span>
+            <span className="sr-only">{t("Actions")}</span>
           </th>
         </tr>
       </thead>
@@ -245,7 +250,7 @@ function QuestionTable({
           <tr key={r.index} className="border-b border-divider last:border-b-0">
             <td className="px-2 py-1 font-heading text-text-2 sm:px-3">{r.numberInModule}</td>
             <td className="px-2 py-1 break-words text-text sm:px-3">
-              {r.withheld ? <span className="text-text-3">Hidden for now</span> : r.correctAnswer}
+              {r.withheld ? <span className="text-text-3">{t("Hidden for now")}</span> : r.correctAnswer}
             </td>
             <td className="px-2 py-1 break-words sm:px-3">
               <YourAnswer row={r} />
@@ -253,10 +258,10 @@ function QuestionTable({
             <td className="px-2 py-1 sm:px-3">
               <Link
                 href={filterHref(sessionId, filter, r.index)}
-                aria-label={`Review question ${r.numberInModule}`}
+                aria-label={t("Review question {n}", { n: r.numberInModule })}
                 className="flex min-h-11 items-center justify-center rounded-control px-2 text-sm font-medium text-blue hover:bg-surface"
               >
-                Review
+                {t("Review")}
               </Link>
             </td>
           </tr>
@@ -271,13 +276,14 @@ function QuestionTable({
 // student who cannot tell red from green must not lose the one fact this
 // column exists to give.
 function YourAnswer({ row }: { row: ReviewTableRow }) {
+  const t = useT();
   if (row.withheld) {
     return <span className="text-text-2">{row.yourAnswer ?? "—"}</span>;
   }
-  if (row.verdict === "omitted") return <span className="text-text-3">Omitted</span>;
+  if (row.verdict === "omitted") return <span className="text-text-3">{t("Omitted")}</span>;
   return (
     <span className={row.verdict === "correct" ? "text-green" : "text-red"}>
-      {row.yourAnswer}; {row.verdict === "correct" ? "Correct" : "Incorrect"}
+      {row.yourAnswer}; {row.verdict === "correct" ? t("Correct") : t("Incorrect")}
     </span>
   );
 }

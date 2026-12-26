@@ -51,8 +51,8 @@ describe("the profile footer carries a settings gear beside the collapse control
     // whole control as "link" - the two footer controls become "link" and
     // "Collapse sidebar", and only one of them says where it goes.
     const gear = gearTag();
-    assert.match(gear, /aria-label="Settings"/);
-    assert.match(gear, /title="Settings"/);
+    assert.match(gear, /aria-label=\{t\("Settings"\)\}/);
+    assert.match(gear, /title=\{t\("Settings"\)\}/);
   });
 
   test("it meets the 44x44 minimum CLAUDE.md sets for anything tappable", () => {

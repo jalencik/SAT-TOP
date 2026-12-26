@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { SavedIcon } from "@/components/app/icons";
+import { useT } from "@/lib/i18n/client";
 
 // The plain row over the question: its number, Mark, the cross-out switch and
 // Report. No box and no rule under it, so the question is the first thing with
@@ -28,6 +29,7 @@ export function QuestionHeaderBar({
   // The time left for this one question, in a set that is timed.
   countdown?: ReactNode;
 }) {
+  const t = useT();
   return (
     // A size container: this row lives in a pane the student can drag, so only
     // its own width says whether a word fits.
@@ -45,13 +47,13 @@ export function QuestionHeaderBar({
           type="button"
           onClick={onToggleMark}
           aria-pressed={marked}
-          title={marked ? "Marked for review" : "Mark for review"}
+          title={marked ? t("Marked for review") : t("Mark for review")}
           className={`flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-control px-2 text-base ${
             marked ? "text-blue" : "text-text-2 hover:text-text"
           }`}
         >
           <SavedIcon className="h-5 w-5" fill={marked ? "currentColor" : "none"} />
-          {marked ? "Marked" : "Mark"}
+          {marked ? t("Marked") : t("Mark")}
         </button>
 
         <div className="ml-auto flex shrink-0 items-center">
@@ -60,8 +62,8 @@ export function QuestionHeaderBar({
             type="button"
             onClick={onToggleEliminateVisible}
             aria-pressed={eliminateVisible}
-            aria-label={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
-            title={eliminateVisible ? "Hide the cross-out buttons" : "Show the cross-out buttons"}
+            aria-label={eliminateVisible ? t("Hide the cross-out buttons") : t("Show the cross-out buttons")}
+            title={eliminateVisible ? t("Hide the cross-out buttons") : t("Show the cross-out buttons")}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control"
           >
             <span
@@ -77,12 +79,12 @@ export function QuestionHeaderBar({
             <button
               type="button"
               onClick={onReport}
-              aria-label="Report a problem with this question"
-              title="Report a problem with this question"
+              aria-label={t("Report a problem with this question")}
+              title={t("Report a problem with this question")}
               className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control px-2 text-base text-text-2 hover:text-text"
             >
               <FlagGlyph />
-              <span className={countdown ? "hidden @md:inline" : "@max-[20rem]:hidden"}>Report</span>
+              <span className={countdown ? "hidden @md:inline" : "@max-[20rem]:hidden"}>{t("Report")}</span>
             </button>
           )}
         </div>

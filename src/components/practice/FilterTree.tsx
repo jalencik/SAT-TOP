@@ -15,6 +15,8 @@ import type { DomainGroup, Section } from "@/lib/practice";
 // cannot be bundled into this client component. See practice-filters.ts.
 import { COUNT_NAMES, countMatching, sumMatrices } from "@/lib/practice-filters";
 import { countFilteredQuestions } from "@/lib/practice-session";
+import { useT } from "@/lib/i18n/client";
+import type { T } from "@/lib/i18n/translate";
 
 const DIFFICULTIES = [
   { value: "E", label: "Easy" },
@@ -92,20 +94,26 @@ function sortSkills(skills: DomainGroup["skills"], mode: SortMode): DomainGroup[
   }
 }
 
-function relativeTime(iso: string): string {
+function relativeTime(t: T, iso: string): string {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days} days ago`;
-  if (days < 35) return `${Math.floor(days / 7)}w ago`;
-  return `${Math.floor(days / 30)}mo ago`;
+  if (days <= 0) return t("Today");
+  if (days === 1) return t("Yesterday");
+  if (days < 7) return t("{n} days ago", { n: days });
+  if (days < 35) return t("{n}w ago", { n: Math.floor(days / 7) });
+  return t("{n}mo ago", { n: Math.floor(days / 30) });
 }
 
-function countLabel(n: number, singular: string, plural: string): string {
-  return `${n.toLocaleString("en-US")} ${n === 1 ? singular : plural}`;
+// The whole line is one dictionary entry, number included, because the word
+// after a number is not the same shape in every language.
+function countLabel(t: T, n: number, kind: "unanswered" | "match" | "mistake"): string {
+  const count = n.toLocaleString("en-US");
+  if (kind === "unanswered") return t("{n} unanswered", { n: count });
+  if (kind === "match") return n === 1 ? t("1 match") : t("{n} matches", { n: count });
+  return n === 1 ? t("1 mistake") : t("{n} mistakes", { n: count });
 }
 
 export function FilterTree({ section, domains }: { section: Section; domains: DomainGroup[] }) {
+  const t = useT();
   const tap = useTapGuard();
   const router = useRouter();
   // The practice route sends a student here with ?notice=finished when the
@@ -331,31 +339,36 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-4 pb-8">
         {showFinishedNotice && (
           <p role="status" className="mb-4 rounded-control bg-surface px-4 py-3 text-text">
-            That session is finished - pick filters to start a new one.
+            {t("That session is finished - pick filters to start a new one.")}
           </p>
         )}
 
         <p className="text-text-2">
           <span className="font-semibold text-text">{summaryCount.toLocaleString("en-US")}</span>{" "}
-          {isDefaultView ? "unanswered question" : "question"}
-          {summaryCount === 1 ? "" : "s"} {isDefaultView ? "ready to practice" : "match your filters"}
+          {isDefaultView
+            ? summaryCount === 1
+              ? t("unanswered question ready to practice")
+              : t("unanswered questions ready to practice")
+            : summaryCount === 1
+              ? t("question match your filters")
+              : t("questions match your filters")}
         </p>
         {willReuseAnswered && (
           <p className="mt-0.5 text-sm text-text-2">
-            You&apos;ve answered every question here. Start will let you try them again.
+            {t("You've answered every question here. Start will let you try them again.")}
           </p>
         )}
 
         <section aria-labelledby="topics-title" className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h2 id="topics-title" className="font-heading text-lg font-semibold text-text">
-              Topics
+              {t("Topics")}
             </h2>
             <div className="flex gap-2">
               {SORTS.map((s) => (
                 <FilterChip
                   key={s.value}
-                  label={s.label}
+                  label={t(s.label)}
                   active={sortMode === s.value}
                   // Tapping the active sort returns to the alphabetical default -
                   // see the SortMode comment for why a neutral state has to stay
@@ -394,7 +407,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                     <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                       <span className="font-medium text-text">{group.domain}</span>
                       <span className="text-sm whitespace-nowrap text-text-2">
-                        {countLabel(domainCount, isDefaultView ? "unanswered" : "match", isDefaultView ? "unanswered" : "matches")}
+                        {countLabel(t, domainCount, isDefaultView ? "unanswered" : "match")}
                       </span>
                     </span>
                     <ChevronRightIcon className={`h-4 w-4 shrink-0 text-text-2 ${isOpen ? "rotate-90" : ""}`} />
@@ -441,12 +454,12 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                               <span className="min-w-0 flex-1 text-text">{skill.skill}</span>
                               {sortMode === "missed" && skill.incorrectCount > 0 && (
                                 <span className="shrink-0 text-sm whitespace-nowrap text-red">
-                                  {countLabel(skill.incorrectCount, "mistake", "mistakes")}
+                                  {countLabel(t, skill.incorrectCount, "mistake")}
                                 </span>
                               )}
                               {sortMode === "recent" && (
                                 <span className="shrink-0 text-sm whitespace-nowrap text-text-2">
-                                  {skill.lastPracticedAt ? relativeTime(skill.lastPracticedAt) : "Not started"}
+                                  {skill.lastPracticedAt ? relativeTime(t, skill.lastPracticedAt) : t("Not started")}
                                 </span>
                               )}
                               {/* The word is on the card's own row, three lines up at
@@ -455,10 +468,12 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                                 {skillCount.toLocaleString("en-US")}
                                 <span className="sr-only">
                                   {" "}
-                                  {isDefaultView ? "unanswered" : skillCount === 1 ? "match" : "matches"}
+                                  {isDefaultView ? t("unanswered") : skillCount === 1 ? t("match") : t("matches")}
                                 </span>
                                 {showPercent && (
-                                  <span className="block text-note text-text-3">{skill.solvedPercent}% done</span>
+                                  <span className="block text-note text-text-3">
+                                    {t("{n}% done", { n: skill.solvedPercent ?? 0 })}
+                                  </span>
                                 )}
                               </span>
                             </button>
@@ -475,30 +490,30 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
 
         <section aria-labelledby="which-title" className="mt-8">
           <h2 id="which-title" className="font-heading text-lg font-semibold text-text">
-            Which questions
+            {t("Which questions")}
           </h2>
-          <h3 className="mt-3 mb-2 text-sm text-text-2">Difficulty</h3>
+          <h3 className="mt-3 mb-2 text-sm text-text-2">{t("Difficulty")}</h3>
           <div className="flex flex-wrap gap-2">
             {DIFFICULTIES.map((d) => {
               const count = countMatching(poolMatrix, [d.value], effectiveStatuses);
               return (
                 <FilterChip
                   key={d.value}
-                  label={`${d.label} (${count.toLocaleString("en-US")})`}
+                  label={`${t(d.label)} (${count.toLocaleString("en-US")})`}
                   active={difficulties.has(d.value)}
                   onClick={() => toggleSet(difficulties, setDifficulties, d.value)}
                 />
               );
             })}
           </div>
-          <h3 className="mt-4 mb-2 text-sm text-text-2">Status</h3>
+          <h3 className="mt-4 mb-2 text-sm text-text-2">{t("Status")}</h3>
           <div className="flex flex-wrap gap-2">
             {STATUSES.map((s) => {
               const count = countMatching(poolMatrix, difficultyArray, [s.value]);
               return (
                 <FilterChip
                   key={s.value}
-                  label={`${s.label} (${count.toLocaleString("en-US")})`}
+                  label={`${t(s.label)} (${count.toLocaleString("en-US")})`}
                   active={statuses.has(s.value)}
                   onClick={() => toggleSet(statuses, setStatuses, s.value)}
                 />
@@ -509,22 +524,22 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
 
         <section aria-labelledby="set-title" className="mt-8">
           <h2 id="set-title" className="font-heading text-lg font-semibold text-text">
-            Your set
+            {t("Your set")}
           </h2>
-          <h3 className="mt-3 mb-2 text-sm text-text-2">Length</h3>
+          <h3 className="mt-3 mb-2 text-sm text-text-2">{t("Length")}</h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {SESSION_LENGTHS.map((option) => (
               <SetOption
                 key={option.value}
-                title={option.title}
-                detail={option.detail}
+                title={t(option.title)}
+                detail={t(option.detail)}
                 active={sessionLength === option.value}
                 onClick={() => setSessionLength(option.value)}
               />
             ))}
           </div>
           <p className="mt-2 text-sm text-text-2">
-            A checkpoint, not a limit: you can carry straight on afterwards.
+            {t("A checkpoint, not a limit: you can carry straight on afterwards.")}
           </p>
 
           {/* The clock is its own choice, apart from the order of the topics:
@@ -533,13 +548,13 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               difficulty and type - see src/lib/practice-timing.ts, which both
               this screen and the practice screen read from, so the promise here
               matches the clock there. */}
-          <h3 className="mt-4 mb-2 text-sm text-text-2">Timing</h3>
+          <h3 className="mt-4 mb-2 text-sm text-text-2">{t("Timing")}</h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {TIMING_MODES.map((m) => (
               <SetOption
                 key={m.value}
-                title={m.label}
-                detail={m.blurb}
+                title={t(m.label)}
+                detail={t(m.blurb)}
                 active={timingMode === m.value}
                 onClick={() => setTimingMode(m.value)}
               />
@@ -561,7 +576,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
             onClick={handleClear}
             className={`-ml-2 flex min-h-12 shrink-0 items-center rounded-control px-2 text-text-2 hover:text-text ${chosen ? "" : "invisible"}`}
           >
-            Clear all
+            {t("Clear all")}
           </button>
           {/* The count sits next to the button rather than under it: at 375px
               "Clear all", a short count and "Start (25)" fit on one line. */}
@@ -570,8 +585,8 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               {shownTotal === null
                 ? ""
                 : shownTotal === 0
-                  ? "Nothing matches"
-                  : `${shownTotal.toLocaleString("en-US")} match`}
+                  ? t("Nothing matches")
+                  : t("{n} match", { n: shownTotal.toLocaleString("en-US") })}
             </span>
             <button
               type="button"
@@ -585,7 +600,7 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
               aria-busy={starting}
               className={`${MAIN_BUTTON} min-w-[8.5rem] shrink-0 px-7 tabular-nums`}
             >
-              {starting ? "Starting…" : startCount === null ? "Start" : `Start (${startCount})`}
+              {starting ? t("Starting…") : startCount === null ? t("Start") : `${t("Start")} (${startCount})`}
             </button>
           </div>
         </div>

@@ -131,7 +131,7 @@ describe("the Enlarge control lives outside the option button", () => {
 
   test("it is a 44x44 target and it is named for a screen reader", () => {
     assert.match(src, /h-11 w-11/);
-    assert.match(src, /aria-label=\{`Enlarge the picture in choice \$\{label\}`\}/);
+    assert.match(src, /aria-label=\{t\("Enlarge the picture in choice \{label\}", \{ label \}\)\}/);
   });
 
   test("the row itself is flagged, so the dialog can find that option's figure", () => {

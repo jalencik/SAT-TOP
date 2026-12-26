@@ -1,4 +1,5 @@
 import { scoreScale } from "@/components/climb/score-scale";
+import type { T } from "@/lib/i18n/translate";
 
 // ARE THE SCORES GOING UP. One point for each finished mock, the newest on the
 // right with the ring that means "you are here" on every line of this site, and
@@ -11,7 +12,7 @@ import { scoreScale } from "@/components/climb/score-scale";
 
 export type ScorePoint = { title: string; score: number; when: string };
 
-export function ScoreLine({ points, target }: { points: ScorePoint[]; target: number | null }) {
+export function ScoreLine({ points, target, t }: { points: ScorePoint[]; target: number | null; t: T }) {
   const lines = scoreScale(points.map((p) => p.score), target);
   const from = lines[0];
   const to = lines[lines.length - 1];
@@ -25,9 +26,14 @@ export function ScoreLine({ points, target }: { points: ScorePoint[]; target: nu
     <div>
       <div
         role="img"
-        aria-label={`Your estimated scores, oldest first: ${points.map((p) => p.score).join(", ")}.${
-          target === null ? "" : ` Your target is ${target}.`
-        }`}
+        aria-label={
+          target === null
+            ? t("Your estimated scores, oldest first: {scores}.", { scores: points.map((p) => p.score).join(", ") })
+            : t("Your estimated scores, oldest first: {scores}. Your target is {target}.", {
+                scores: points.map((p) => p.score).join(", "),
+                target,
+              })
+        }
         className={`relative mt-6 ml-11 h-44 ${target === null ? "" : "mr-13"}`}
       >
         {lines.map((score) => (
@@ -45,7 +51,7 @@ export function ScoreLine({ points, target }: { points: ScorePoint[]; target: nu
               <path d="M0 0h2v17H0Z" className="fill-text" />
             </svg>
             <span className="absolute -right-13 w-12 pt-1 text-right text-note leading-tight text-text-2">
-              Target {target}
+              {t("Target {score}", { score: target })}
             </span>
           </div>
         )}
@@ -92,7 +98,7 @@ export function ScoreLine({ points, target }: { points: ScorePoint[]; target: nu
                   above ? "bottom-5" : "top-5"
                 } ${left(i) > 60 ? "right-0" : left(i) < 40 ? "left-0" : "-translate-x-1/2"}`}
               >
-                <span className="font-semibold">{point.score}</span> in {point.title}
+                <span className="font-semibold">{point.score}</span> {t("in {mock}", { mock: point.title })}
                 <span className="block text-text-2">{point.when}</span>
               </span>
             </div>

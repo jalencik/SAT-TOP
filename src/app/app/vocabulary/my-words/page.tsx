@@ -3,8 +3,12 @@ import { countWords, listWords, type DifficultyFilter } from "@/lib/vocabulary";
 import { WordCard } from "@/components/vocabulary/WordCard";
 import { AddWordButton } from "@/components/vocabulary/AddWordButton";
 import { LibrarySearchForm, OwnDefinitionForm } from "@/components/vocabulary/BankSearch";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "My library" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("My library") };
+}
 
 const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: string }[] = [
   { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-text" },
@@ -34,9 +38,10 @@ export default async function VocabularyMyWordsPage({
   const selected = (Array.isArray(difficulty) ? difficulty : difficulty ? [difficulty] : []).filter(
     (d): d is DifficultyFilter => DIFFICULTY_OPTIONS.some((opt) => opt.value === d)
   );
-  const [words, totalCount] = await Promise.all([
+  const [words, totalCount, t] = await Promise.all([
     listWords(q, selected.length > 0 ? selected : undefined),
     countWords(),
+    getT(),
   ]);
 
   return (
@@ -44,9 +49,11 @@ export default async function VocabularyMyWordsPage({
     // landmark and this sits inside it. A nested <main> is invalid HTML and
     // gives a screen reader two "main" landmarks to choose between.
     <div className="mx-auto w-full max-w-2xl flex-1 px-5 py-6 sm:py-8">
-      <h1 className="font-heading text-2xl font-semibold text-text">My library</h1>
+      <h1 className="font-heading text-2xl font-semibold text-text">{t("My library")}</h1>
       <p className="mt-1 text-text-2">
-        {totalCount} word{totalCount === 1 ? "" : "s"} saved
+        {totalCount === 1
+          ? t("{n} word saved", { n: totalCount })
+          : t("{n} words saved", { n: totalCount })}
       </p>
 
       {/* The only visible way to add a word on this page. Before this, the
@@ -77,20 +84,20 @@ export default async function VocabularyMyWordsPage({
       >
         <div className="flex flex-col gap-1">
           <label htmlFor="vocab-search" className="text-sm text-text-2">
-            Search your words
+            {t("Search your words")}
           </label>
           <input
             id="vocab-search"
             type="search"
             name="q"
             defaultValue={q ?? ""}
-            placeholder="Type part of a word"
+            placeholder={t("Type part of a word")}
             className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
           />
         </div>
 
         <div className="flex flex-col gap-1">
-          <span className="text-sm text-text-2">Filter by difficulty</span>
+          <span className="text-sm text-text-2">{t("Filter by difficulty")}</span>
           <div className="flex flex-wrap gap-2">
             {/* has-[:focus-visible] is the whole point of this line, not a
                 flourish. The real control here is the checkbox below, and it
@@ -115,7 +122,7 @@ export default async function VocabularyMyWordsPage({
                   defaultChecked={selected.includes(opt.value)}
                   className="sr-only"
                 />
-                {opt.label}
+                {t(opt.label)}
               </label>
             ))}
           </div>
@@ -141,25 +148,25 @@ export default async function VocabularyMyWordsPage({
                 saving words, three of the four chips match nothing at all. */}
             {q || selected.length > 0 ? (
               q ? (
-                `No saved words match "${q}".`
+                t('No saved words match "{q}".', { q })
               ) : (
                 <>
-                  No saved words have that difficulty yet. A word gets one the
-                  first time you grade it in{" "}
+                  {t("No saved words have that difficulty yet. A word gets one the first time you grade it in")}{" "}
                   <Link href="/app/vocabulary/activate" className="text-blue underline">
-                    Activate
+                    {t("Activate")}
                   </Link>
                   .
                 </>
               )
             ) : (
               <>
-                No words saved yet. Look one up in the{" "}
+                {t("No words saved yet. Look one up in the")}{" "}
                 <Link href="/app/vocabulary/bank" className="text-blue underline">
-                  Word bank
+                  {t("Word bank")}
                 </Link>
-                , or tap the vocabulary button while practicing a Reading &amp;
-                Writing question to collect a word you didn&apos;t know.
+                {t(
+                  ", or tap the vocabulary button while practicing a Reading & Writing question to collect a word you didn't know."
+                )}
               </>
             )}
           </li>
@@ -173,7 +180,7 @@ export default async function VocabularyMyWordsPage({
           server-action form here could do none of the three. */}
       <details className="mt-6 rounded-card bg-surface">
         <summary className="min-h-11 cursor-pointer list-none px-4 py-3 font-medium text-text">
-          Add one with my own definition
+          {t("Add one with my own definition")}
         </summary>
         <OwnDefinitionForm />
       </details>

@@ -156,7 +156,11 @@ describe("PG-01: a passage figure opens, and says so", () => {
   // after inserting the hint.
   test("the hint adds no text node, so saved highlight offsets cannot shift", () => {
     const hintFn = functionBody(view, "function buildFigureHint(");
-    assert.match(hintFn, /\.value = FIGURE_HINT_TEXT/, "the words must ride on an attribute");
+    assert.match(hintFn, /\.value = hintText/, "the words must ride on an attribute");
+    // The words are still FIGURE_HINT_TEXT, handed in through t() so a
+    // student reading Uzbek gets them in Uzbek.
+    assert.match(view, /function buildFigureHint\(hintText: string = FIGURE_HINT_TEXT\)/);
+    assert.match(view, /buildFigureHint\(t\(FIGURE_HINT_TEXT\)\)/);
     for (const forbidden of ["textContent", "innerText", "innerHTML", "createTextNode"]) {
       assert.ok(
         !hintFn.includes(forbidden),
@@ -196,7 +200,7 @@ describe("PG-02: the enlarged figure, and every way out of it", () => {
 
   test("the close button says which overlay it closes, and is 44px", () => {
     assert.doesNotMatch(view, /aria-label="Close"/, "four crosses on one app need names");
-    assert.match(view, /aria-label="Close the enlarged figure"/);
+    assert.match(view, /aria-label=\{t\("Close the enlarged figure"\)\}/);
     const close = view.slice(view.indexOf("Close the enlarged figure"));
     assert.match(close.slice(0, 400), /h-11/);
   });
@@ -252,7 +256,8 @@ describe("PG-03: a plain press clears a stuck selection", () => {
 
   test("the highlight toolbar is left alone, because it acts on the selection", () => {
     const fn = functionBody(runner, "function clearStuckSelection(");
-    assert.match(fn, /Highlight this text/);
+    // By a mark that does not change with the language, not by its label.
+    assert.match(fn, /\[data-highlight-strip\]/);
   });
 
   // THE LINE THIS FIX MUST NOT CROSS.
@@ -462,7 +467,7 @@ describe("PG-05: the enlarged figure covers the screen", () => {
   test("all four ways out survive this change", () => {
     assert.match(view, /useDialog\(\{/, "Escape");
     assert.match(view, /onClick=\{closeZoom\}/, "the backdrop");
-    assert.match(view, /aria-label="Close the enlarged figure"/, "the button");
+    assert.match(view, /aria-label=\{t\("Close the enlarged figure"\)\}/, "the button");
     assert.match(view, /addEventListener\("popstate"/, "browser back");
   });
 });

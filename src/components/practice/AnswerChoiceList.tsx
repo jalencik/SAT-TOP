@@ -1,6 +1,7 @@
 "use client";
 
 import { AnswerChoice, type AnswerChoiceState } from "@/components/practice/AnswerChoice";
+import { useT } from "@/lib/i18n/client";
 
 // The answers to one question. Practice, the mock exam, its review and Past
 // Papers all draw them here.
@@ -31,6 +32,7 @@ export function AnswerChoiceList({
   onPick: (label: string) => void;
   onToggleEliminate: (label: string) => void;
 }) {
+  const t = useT();
   return (
     // exam-choice-region is a name other files look for: globals.css for the
     // hand cursor, and the letter keys, which still work with the focus in here.
@@ -51,6 +53,7 @@ export function AnswerChoiceList({
             showEliminate={eliminateVisible && !locked}
             onPick={() => onPick(choice.label)}
             onToggleEliminate={() => onToggleEliminate(choice.label)}
+            t={t}
           />
         );
       })}

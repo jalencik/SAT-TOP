@@ -6,6 +6,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as practice from "../src/lib/practice";
 import * as scoreEstimate from "../src/lib/score-estimate";
+import * as i18n from "../src/lib/i18n/translate";
 import type { MockAttempt } from "../src/lib/mock-attempts";
 
 // EVERY FINISHED MOCK IS SAVED ON THE PERFORMANCE SCREEN, AND EACH ONE LEADS
@@ -179,6 +180,9 @@ async function performance(history: MockAttempt[]): Promise<Piece[]> {
     "@/components/app/icons": { PerformanceIcon: nothing },
     "@/components/climb/ScoreLine": { ScoreLine: nothing },
     "@/components/climb/SectionTile": { SECTION_LABEL: { math: "Math", rw: "Reading & Writing" } },
+    // The English lines, as an English-speaking student sees them.
+    "@/lib/i18n/server": { getLocale: async () => "en", getT: async () => i18n.makeT("en") },
+    "@/lib/i18n/translate": i18n,
   });
   return draw(jsx(Page, {}));
 }

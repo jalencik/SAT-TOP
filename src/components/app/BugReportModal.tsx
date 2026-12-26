@@ -4,6 +4,7 @@ import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { createBugReportAttachmentUpload, submitBugReport } from "@/lib/bug-reports";
 import { useDialog } from "@/components/app/useDialog";
 import { CloseIcon } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 const URGENCY_OPTIONS = [
   { value: "urgent", label: "Urgent" },
@@ -38,6 +39,7 @@ export function BugReportModal({
   // excusing, and a text report still reaches the owner.
   allowAttachment?: boolean;
 }) {
+  const t = useT();
   const [urgency, setUrgency] = useState<string>("important");
   const [file, setFile] = useState<File | null>(null);
   const [state, setState] = useState<"idle" | "submitting" | "done" | "error">("idle");
@@ -132,19 +134,19 @@ export function BugReportModal({
         // actual problem rather than describing a failure.
         if (!ACCEPTED_IMAGE_TYPES.split(",").includes(file.type)) {
           setState("error");
-          setErrorMsg("Attachments must be a PNG, JPEG, WebP or GIF image.");
+          setErrorMsg(t("Attachments must be a PNG, JPEG, WebP or GIF image."));
           return;
         }
         if (file.size > MAX_ATTACHMENT_BYTES) {
           const mb = (file.size / (1024 * 1024)).toFixed(1);
           setState("error");
-          setErrorMsg(`That image is ${mb} MB, and the limit is 5 MB. Please attach a smaller screenshot.`);
+          setErrorMsg(t("That image is {mb} MB, and the limit is 5 MB. Please attach a smaller screenshot.", { mb }));
           return;
         }
         const permit = await createBugReportAttachmentUpload(file.type, file.size);
         if (!permit.ok) {
           setState("error");
-          setErrorMsg(permit.error);
+          setErrorMsg(t(permit.error));
           return;
         }
         const put = await fetch(permit.uploadUrl, {
@@ -154,7 +156,7 @@ export function BugReportModal({
         });
         if (!put.ok) {
           setState("error");
-          setErrorMsg("The screenshot could not be uploaded. Check your connection, or send the report without it.");
+          setErrorMsg(t("The screenshot could not be uploaded. Check your connection, or send the report without it."));
           return;
         }
         formData.set("attachment", permit.path);
@@ -164,11 +166,11 @@ export function BugReportModal({
         setState("done");
       } else {
         setState("error");
-        setErrorMsg(result.error);
+        setErrorMsg(t(result.error));
       }
     } catch {
       setState("error");
-      setErrorMsg("Could not send the report. Check your connection and try again.");
+      setErrorMsg(t("Could not send the report. Check your connection and try again."));
     }
   }
 
@@ -185,12 +187,12 @@ export function BugReportModal({
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="bug-report-title" className="font-heading text-lg font-semibold text-text">
-            Report a problem
+            {t("Report a problem")}
           </h2>
           <button
             onClick={resetAndClose}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
-            aria-label="Close"
+            aria-label={t("Close")}
           >
             <CloseIcon aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -198,19 +200,19 @@ export function BugReportModal({
 
         {state === "done" ? (
           <div className="py-6 text-center">
-            <p className="text-text">Thanks — we got it.</p>
+            <p className="text-text">{t("Thanks — we got it.")}</p>
             <button
               onClick={resetAndClose}
               className="mt-4 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-4 font-medium text-on-accent"
             >
-              Close
+              {t("Close")}
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <label htmlFor="bug-report-description" className="text-sm text-text-2">
-                What went wrong?
+                {t("What went wrong?")}
               </label>
               {/* text-base (16px) at every width, not text-sm: iOS Safari
                   zooms the whole page when a field under 16px takes focus,
@@ -220,14 +222,14 @@ export function BugReportModal({
                 id="bug-report-description"
                 name="description"
                 required
-                placeholder="The answer choices overlapped the Check button…"
+                placeholder={t("The answer choices overlapped the Check button…")}
                 rows={4}
                 className="w-full rounded-control border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
               />
             </div>
 
             <div>
-              <p className="mb-2 text-sm text-text-2">How urgent is this?</p>
+              <p className="mb-2 text-sm text-text-2">{t("How urgent is this?")}</p>
               <div className="flex gap-2">
                 {URGENCY_OPTIONS.map((opt) => (
                   <button
@@ -240,7 +242,7 @@ export function BugReportModal({
                         : "border-divider text-text-2"
                     }`}
                   >
-                    {opt.label}
+                    {t(opt.label)}
                   </button>
                 ))}
               </div>
@@ -260,7 +262,7 @@ export function BugReportModal({
                 onDragOver={(e) => e.preventDefault()}
                 className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-card border border-dashed border-input-border p-4 text-center text-sm wrap-anywhere text-text-2 focus-within:border-blue"
               >
-                {file ? file.name : "Drag a screenshot here, or click to choose a file"}
+                {file ? file.name : t("Drag a screenshot here, or click to choose a file")}
                 <input
                   id="bug-report-file"
                   ref={fileInputRef}
@@ -283,14 +285,15 @@ export function BugReportModal({
                   disabled={state === "submitting"}
                   className="flex min-h-11 items-center justify-center rounded-control border border-input-border px-4 text-sm text-text hover:bg-lift disabled:opacity-60"
                 >
-                  Remove screenshot
+                  {t("Remove screenshot")}
                 </button>
               )}
               </>
             ) : (
               <p className="text-xs text-pretty text-text-3">
-                Screenshots can be added after the exam. Choosing a file here would open your phone&apos;s picker,
-                which counts as leaving the exam.
+                {t(
+                  "Screenshots can be added after the exam. Choosing a file here would open your phone's picker, which counts as leaving the exam."
+                )}
               </p>
             )}
 
@@ -305,7 +308,7 @@ export function BugReportModal({
               disabled={state === "submitting"}
               className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-4 font-medium text-on-accent disabled:opacity-60"
             >
-              {state === "submitting" ? "Sending…" : "Submit"}
+              {state === "submitting" ? t("Sending…") : t("Submit")}
             </button>
           </form>
         )}

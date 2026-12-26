@@ -4,24 +4,41 @@ import { SortedQuestionList } from "@/components/practice/SortedQuestionList";
 import { SavedIcon } from "@/components/app/icons";
 import { BackLink } from "@/components/app/BackLink";
 import { MAIN_BUTTON } from "@/components/practice/QuestionBar";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 
-export const metadata = { title: "Saved" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Saved") };
+}
+
+// One whole sentence for each pair of counts, so the words after a number can
+// take the shape the student's language gives them.
+function savedLine(t: T, questions: number, topics: number): string {
+  const vars = { n: questions, topics };
+  if (questions === 1) {
+    return topics === 1 ? t("1 question saved, across 1 topic.") : t("1 question saved, across {topics} topics.", vars);
+  }
+  return topics === 1
+    ? t("{n} questions saved, across 1 topic.", vars)
+    : t("{n} questions saved, across {topics} topics.", vars);
+}
 
 export default async function SavedPage() {
-  const items = await getSavedQuestions();
+  const [items, t] = await Promise.all([getSavedQuestions(), getT()]);
   const topicCount = new Set(items.map((i) => i.domain)).size;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
-      <BackLink href="/app" />
+      <BackLink href="/app" label={t("Back")} />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         <div>
-          <h1 className="font-heading text-2xl font-semibold text-text">Saved</h1>
+          <h1 className="font-heading text-2xl font-semibold text-text">{t("Saved")}</h1>
           <p className="mt-1 text-text-2">
             {items.length === 0
-              ? "Questions you mark while practicing land here."
-              : `${items.length} question${items.length === 1 ? "" : "s"} saved, across ${topicCount} topic${topicCount === 1 ? "" : "s"}.`}
+              ? t("Questions you mark while practicing land here.")
+              : savedLine(t, items.length, topicCount)}
           </p>
         </div>
         {items.length > 0 && (
@@ -31,7 +48,9 @@ export default async function SavedPage() {
           >
             {/* One sitting is 50 (see the practice route). The button says so
                 rather than promising every one (Dec 26 audit, F-057). */}
-            {items.length > 50 ? `Practice 50 of ${items.length}` : `Practice them all (${items.length})`}
+            {items.length > 50
+              ? t("Practice 50 of {n}", { n: items.length })
+              : t("Practice them all ({n})", { n: items.length })}
           </Link>
         )}
       </div>
@@ -39,15 +58,15 @@ export default async function SavedPage() {
       {items.length === 0 ? (
         <div className="mt-8 flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-10 text-center">
           <SavedIcon width={28} height={28} className="text-text-2" />
-          <h2 className="font-heading text-lg font-semibold text-text">Nothing saved yet</h2>
+          <h2 className="font-heading text-lg font-semibold text-text">{t("Nothing saved yet")}</h2>
           <p className="max-w-xs text-text-2">
-            Tap Mark on any question while you practice, and you will find it here again.
+            {t("Tap Mark on any question while you practice, and you will find it here again.")}
           </p>
           <Link
             href="/app/question-bank"
             className={`${MAIN_BUTTON} mt-2 px-6`}
           >
-            Open the Question Bank
+            {t("Open the Question Bank")}
           </Link>
         </div>
       ) : (

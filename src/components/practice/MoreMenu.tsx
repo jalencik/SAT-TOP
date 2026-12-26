@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usePage } from "@/components/app/ThemeToggle";
 import { SunIcon, MoonIcon, BugIcon, ArrowLeftIcon, DoorIcon } from "@/components/app/icons";
 import { MagnifierIcon } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 // "More", on the strip over a question. Practice has at most three rows in it
 // (the owner's spec): focus mode, the colour of the page, and a bug report.
@@ -39,6 +40,7 @@ export function MoreMenu({
   // other ones to change to.
   pageSwitch?: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [page, setPage] = usePage();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -84,14 +86,14 @@ export function MoreMenu({
         ref={openerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="More options"
+        aria-label={t("More options")}
         aria-expanded={open}
         aria-controls={actionsId}
         className={`flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 text-base ${
           open ? "bg-lift text-text" : "text-text-2 hover:bg-surface hover:text-text"
         }`}
       >
-        More
+        {t("More")}
       </button>
 
       {/* Hidden rather than removed: aria-controls has to point at something
@@ -101,7 +103,7 @@ export function MoreMenu({
         id={actionsId}
         hidden={!open}
         role="group"
-        aria-label="More options"
+        aria-label={t("More options")}
         className="absolute right-0 z-40 mt-1 w-60 rounded-card border border-divider bg-surface py-1.5 shadow-xl"
       >
         {!hideFocusModeToggle && onToggleFocusMode && (
@@ -109,8 +111,8 @@ export function MoreMenu({
             icon={<MagnifierIcon className="h-5 w-5" />}
             label={
               focusActive
-                ? (focusModeLabels?.exit ?? "Exit focus mode")
-                : (focusModeLabels?.enter ?? "Focus mode")
+                ? (focusModeLabels?.exit ?? t("Exit focus mode"))
+                : (focusModeLabels?.enter ?? t("Focus mode"))
             }
             onClick={() => run(onToggleFocusMode)}
           />
@@ -118,11 +120,11 @@ export function MoreMenu({
         {pageSwitch && (
           <MenuItem
             icon={page === "dark" ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
-            label={page === "dark" ? "White page" : "Dark page"}
+            label={page === "dark" ? t("White page") : t("Dark page")}
             onClick={() => run(() => setPage(page === "dark" ? "white" : "dark"))}
           />
         )}
-        <MenuItem icon={<BugIcon className="h-5 w-5" />} label="Report a problem" onClick={() => run(onBugReport)} />
+        <MenuItem icon={<BugIcon className="h-5 w-5" />} label={t("Report a problem")} onClick={() => run(onBugReport)} />
 
         {/* Fenced off by a rule, so a thumb reaching for "Report a problem"
             does not land on "Close the mock". */}
@@ -131,14 +133,14 @@ export function MoreMenu({
             {onContinueLater && (
               <MenuItem
                 icon={<ArrowLeftIcon className="h-5 w-5" />}
-                label="Continue later"
+                label={t("Continue later")}
                 onClick={() => run(onContinueLater)}
               />
             )}
             {onCloseMock && (
               <MenuItem
                 icon={<DoorIcon className="h-5 w-5" />}
-                label="Close the mock"
+                label={t("Close the mock")}
                 onClick={() => run(onCloseMock)}
               />
             )}

@@ -5,11 +5,13 @@ import { getActiveSession } from "@/lib/practice-session";
 import { FilterTree } from "@/components/practice/FilterTree";
 import { BackLink } from "@/components/app/BackLink";
 import { ActiveRunCard } from "@/components/practice/ActiveRunCard";
+import { getT } from "@/lib/i18n/server";
 
 const TITLES: Record<Section, string> = { math: "Math", rw: "Reading & Writing" };
 
 export async function generateMetadata({ params }: { params: Promise<{ section: string }> }) {
-  return { title: TITLES[(await params).section as Section] ?? "Question Bank" };
+  const [{ section }, t] = await Promise.all([params, getT()]);
+  return { title: t(TITLES[section as Section] ?? "Question Bank") };
 }
 
 export default async function SectionFilterPage({
@@ -24,16 +26,17 @@ export default async function SectionFilterPage({
   // The filter tree and the open run are independent reads, so they go out
   // together rather than one after the other - this screen is the one a student
   // waits on before every session.
-  const [domains, activeRun] = await Promise.all([
+  const [domains, activeRun, t] = await Promise.all([
     getFilterTree(userId, section as Section),
     getActiveSession(section as Section),
+    getT(),
   ]);
 
   return (
     <div className="flex w-full flex-1 flex-col">
       <div className="mx-auto w-full max-w-3xl px-5 pt-6 sm:pt-8">
-        <BackLink href="/app/question-bank" label="Question Bank" />
-        <h1 className="mt-2 font-heading text-2xl font-semibold text-text">{TITLES[section as Section]}</h1>
+        <BackLink href="/app/question-bank" label={t("Question Bank")} />
+        <h1 className="mt-2 font-heading text-2xl font-semibold text-text">{t(TITLES[section as Section])}</h1>
 
         {/* Above the filter tree, because Start is the only thing below it and
             Start means "begin a new run" - createPracticeSession retires

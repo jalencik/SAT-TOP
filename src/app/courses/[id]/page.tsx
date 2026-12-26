@@ -16,6 +16,7 @@ import { CourseQuiz } from "@/components/app/CourseQuiz";
 import { BackLink } from "@/components/app/BackLink";
 import { ArrowRightIcon } from "@/components/app/icons";
 import { CoursePlayer } from "@/components/courses/CoursePlayer";
+import { getT } from "@/lib/i18n/server";
 
 // generateMetadata and the page both need the course. React's cache() dedupes
 // the two reads within one request - Next only does that for fetch(), and the
@@ -80,7 +81,7 @@ export default async function CourseDetailPage({
   searchParams: Promise<{ t?: string }>;
 }) {
   const { id } = await params;
-  const { t } = await searchParams;
+  const { t: startParam } = await searchParams;
 
   const course = await getCourse(id);
   // A draft is only reachable from the admin panel - a direct link to one
@@ -111,11 +112,12 @@ export default async function CourseDetailPage({
   // paints as soon as its own chapters arrive and the quiz arrives when it
   // arrives. auth() went with it: it is read only to decide whether the quiz
   // shows a sign-in prompt, and nothing above the boundary needs it.
-  const [chapters, resources] = await Promise.all([
+  const [chapters, resources, t] = await Promise.all([
     getChaptersForCourse(course.id),
     getResourcesForCourse(course.id),
+    getT(),
   ]);
-  const parsedT = t !== undefined ? Number(t) : NaN;
+  const parsedT = startParam !== undefined ? Number(startParam) : NaN;
   const startTimeSec =
     Number.isFinite(parsedT) && parsedT >= 0 ? parsedT : course.startTimeSec;
 
@@ -124,7 +126,7 @@ export default async function CourseDetailPage({
     // courses/layout.tsx: the one <main> comes from the shell when signed in
     // and from the layout when signed out.
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
-      <BackLink href="/courses" label="Courses" />
+      <BackLink href="/courses" label={t("Courses")} />
 
       {/* Only a picture somebody uploaded. The drawing a card shows in its
           place, play mark and all, looked like a second player right above the
@@ -166,7 +168,7 @@ export default async function CourseDetailPage({
       {resources.length > 0 && (
         <section aria-labelledby="resources-title" className="mt-8">
           <h2 id="resources-title" className="font-heading text-lg font-semibold text-text">
-            Resources
+            {t("Resources")}
           </h2>
           <ul className="mt-3 overflow-hidden rounded-card bg-surface">
             {resources.map((resource) => (
@@ -179,7 +181,7 @@ export default async function CourseDetailPage({
                 >
                   <span className="min-w-0 flex-1 break-words">{resource.title}</span>
                   <span className="shrink-0 text-sm text-text-2">
-                    {resource.kind === "pdf" ? "PDF" : "Link"}
+                    {resource.kind === "pdf" ? "PDF" : t("Link")}
                   </span>
                   {/* Up and out: it opens beside the lesson, not in its place. */}
                   <ArrowRightIcon className="h-5 w-5 shrink-0 -rotate-45 text-text-3" />
@@ -207,10 +209,13 @@ export default async function CourseDetailPage({
 // it never waits on any of it. auth() and the quiz row do not depend on each
 // other, so they go out together; the questions need quiz.id and cannot.
 async function CourseQuizSection({ courseId }: { courseId: string }) {
-  const [{ userId }, quiz] = await Promise.all([auth(), getQuizForCourse(courseId)]);
+  const [{ userId }, quiz, t] = await Promise.all([auth(), getQuizForCourse(courseId), getT()]);
   if (!quiz) return null;
   const quizQuestions = await getQuizQuestions(quiz.id);
   if (quizQuestions.length === 0) return null;
+  // The link stands where the language puts it: before the words in English,
+  // at the end in Uzbek. {link} is left in the line for the link to replace.
+  const [signInBefore, signInAfter = ""] = t("{link} to take this quiz.").split("{link}");
 
   return (
     <div className="mt-8">
@@ -230,13 +235,14 @@ async function CourseQuizSection({ courseId }: { courseId: string }) {
                 sign-in page uses fallbackRedirectUrl rather than
                 forceRedirectUrl precisely so a deep link like this one is
                 honoured. */}
+            {signInBefore}
             <Link
               href={`/sign-in?redirect_url=${encodeURIComponent(`/courses/${courseId}`)}`}
               className="inline-flex min-h-11 items-center text-blue hover:underline"
             >
-              Sign in
-            </Link>{" "}
-            to take this quiz.
+              {t("Sign in")}
+            </Link>
+            {signInAfter}
           </p>
         </div>
       )}

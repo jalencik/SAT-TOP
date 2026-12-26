@@ -2,8 +2,12 @@ import { notFound } from "next/navigation";
 import { getSavedQuestionIds, getMistakeQuestionIds } from "@/lib/practice-session";
 import { readOpeningQuestion } from "@/lib/opening-question";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Practice" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Practice") };
+}
 
 // Question ids are 36-char UUIDs, so a student with 100 saved questions would
 // blow past every practical URL length limit if we listed them in the query
@@ -29,8 +33,10 @@ const SESSION_SIZE = 50;
 // order, decided in one shared place so the list a student browses and the
 // sitting this page builds can never disagree about which questions count.
 const SOURCES = {
-  saved: { loadIds: getSavedQuestionIds, label: "Saved" },
-  mistakes: { loadIds: getMistakeQuestionIds, label: "Mistakes" },
+  // The empty line is one whole sentence for each list, so it can be said in
+  // the student's language without gluing a name into the middle of it.
+  saved: { loadIds: getSavedQuestionIds, empty: "Your Saved list is empty." },
+  mistakes: { loadIds: getMistakeQuestionIds, empty: "Your Mistakes list is empty." },
 } as const;
 
 type SourceName = keyof typeof SOURCES;
@@ -48,14 +54,15 @@ export default async function SourcePracticePage({
   const source = first(sp.source);
   if (!source || !(source in SOURCES)) notFound();
 
-  const { loadIds, label } = SOURCES[source as SourceName];
+  const { loadIds, empty } = SOURCES[source as SourceName];
   const ids = await loadIds();
 
   if (ids.length === 0) {
+    const t = await getT();
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-        <p className="text-text">Nothing to practice here yet.</p>
-        <p className="text-sm text-text-2">Your {label} list is empty.</p>
+        <p className="text-text">{t("Nothing to practice here yet.")}</p>
+        <p className="text-sm text-text-2">{t(empty)}</p>
       </div>
     );
   }

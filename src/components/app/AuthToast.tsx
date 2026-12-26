@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckIcon } from "@/components/app/icons";
 import { CloseIcon } from "@/components/practice/exam-icons";
 import { DailySocialPrompt } from "@/components/app/DailySocialPrompt";
+import { useT } from "@/lib/i18n/client";
 
 // Changes.pdf item 13: a one-time confirmation banner right after a
 // successful sign-in or sign-up, green, top of screen, auto-dismissing.
@@ -43,6 +44,7 @@ const LEAVE_MS = 300;
 
 export function AuthToast({ variant }: { variant: "login" | "signup" | null }) {
   const router = useRouter();
+  const t = useT();
   const [state, setState] = useState<"shown" | "leaving" | "hidden">(variant ? "shown" : "hidden");
 
   // Strip ?auth=... immediately - the toast's own state carries it from here,
@@ -77,11 +79,11 @@ export function AuthToast({ variant }: { variant: "login" | "signup" | null }) {
         }`}
       >
         <CheckIcon className="h-5 w-5 shrink-0 text-canvas" aria-hidden="true" />
-        <p className="flex-1 text-sm font-medium text-canvas">{MESSAGES[variant]}</p>
+        <p className="flex-1 text-sm font-medium text-canvas">{t(MESSAGES[variant])}</p>
         <button
           type="button"
           onClick={() => setState("leaving")}
-          aria-label="Dismiss"
+          aria-label={t("Dismiss")}
           className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-canvas/70 hover:text-canvas"
         >
           <CloseIcon aria-hidden="true" className="h-5 w-5" />

@@ -1,4 +1,5 @@
 import { LoadingMountain } from "@/components/app/LoadingMountain";
+import { getT } from "@/lib/i18n/server";
 
 // A Suspense boundary that mounts WITH this segment. /app/loading.tsx alone
 // was not enough: by the time a student navigates here from another /app
@@ -8,6 +9,7 @@ import { LoadingMountain } from "@/components/app/LoadingMountain";
 // is the "cards sometimes do not open" and "stale content for a second" QA
 // reported. A boundary that mounts fresh with the segment does show its
 // fallback, immediately.
-export default function SavedLoading() {
-  return <LoadingMountain label="Loading Saved" />;
+export default async function SavedLoading() {
+  const t = await getT();
+  return <LoadingMountain label={t("Loading Saved")} />;
 }

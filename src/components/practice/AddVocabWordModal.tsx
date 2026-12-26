@@ -7,6 +7,7 @@ import { markLibraryChangedElsewhere, takeLibraryChangedElsewhere } from "@/lib/
 import { useDialog } from "@/components/app/useDialog";
 import { CheckIcon } from "@/components/app/icons";
 import { CloseIcon } from "@/components/practice/exam-icons";
+import { useT } from "@/lib/i18n/client";
 
 type Invalid = { word: string; suggestions: string[] };
 
@@ -39,6 +40,7 @@ type Invalid = { word: string; suggestions: string[] };
 // the Word bank can read it without downloading this modal.
 
 export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
   const [word, setWord] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "done">("idle");
   const [invalid, setInvalid] = useState<Invalid | null>(null);
@@ -214,7 +216,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
       >
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="add-word-title" className="font-heading text-lg font-semibold text-text">
-            Add a word
+            {t("Add a word")}
           </h2>
           <button
             type="button"
@@ -222,7 +224,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
             // Pulled right by the space around the cross, so the cross itself
             // lines up with the edge of the field below.
             className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
-            aria-label="Close"
+            aria-label={t("Close")}
           >
             <CloseIcon aria-hidden="true" />
           </button>
@@ -232,16 +234,18 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
             <CheckIcon className="mt-0.5 shrink-0 text-green" />
             <p className="min-w-0 break-words text-text">
               {addedOutcome === "duplicate"
-                ? `"${addedWord}" is already in My library.`
+                ? t("\"{word}\" is already in My library.", { word: addedWord ?? "" })
                 : addedOutcome === "defined"
-                  ? `Added "${addedWord}" to My library.`
-                  : `Added "${addedWord}" - but we could not fill in the meaning, so write it yourself in My library.`}
+                  ? t("Added \"{word}\" to My library.", { word: addedWord ?? "" })
+                  : t("Added \"{word}\" - but we could not fill in the meaning, so write it yourself in My library.", {
+                      word: addedWord ?? "",
+                    })}
             </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <label htmlFor="add-vocab-word" className="text-sm text-text-2">
-              The word you didn&apos;t understand
+              {t("The word you didn't understand")}
             </label>
             <input
               id="add-vocab-word"
@@ -264,7 +268,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
               // left the phone would be a lie, and would send them off editing
               // a spelling that was right.
               <p role="alert" className="text-sm text-red">
-                {errorMsg}
+                {t(errorMsg)}
               </p>
             )}
             {invalid && (
@@ -272,8 +276,9 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
                 <p className="flex items-start gap-2 text-red">
                   <CloseIcon aria-hidden="true" className="mt-0.5 shrink-0" />
                   <span className="min-w-0 break-words">
-                    &ldquo;{invalid.word}&rdquo; doesn&apos;t look like a real word.
-                    {invalid.suggestions.length > 0 && " Did you mean:"}
+                    {invalid.suggestions.length > 0
+                      ? t("“{word}” doesn't look like a real word. Did you mean:", { word: invalid.word })
+                      : t("“{word}” doesn't look like a real word.", { word: invalid.word })}
                   </span>
                 </p>
                 {invalid.suggestions.length > 0 && (
@@ -299,7 +304,7 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
                   onClick={() => addAnyway(invalid.word)}
                   className="mt-1 min-h-11 text-text-2 underline hover:text-text"
                 >
-                  It&apos;s a real word - add it anyway
+                  {t("It's a real word - add it anyway")}
                 </button>
               </div>
             )}
@@ -309,10 +314,10 @@ export function AddVocabWordModal({ open, onClose }: { open: boolean; onClose: (
               disabled={state === "saving" || !word.trim()}
               className="flex min-h-11 items-center justify-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
             >
-              {state === "saving" ? "Adding…" : "Add"}
+              {state === "saving" ? t("Adding…") : t("Add")}
             </button>
             <p className="text-sm text-text-2">
-              We&apos;ll check it against a dictionary and fill in the definition for you.
+              {t("We'll check it against a dictionary and fill in the definition for you.")}
             </p>
           </form>
         )}

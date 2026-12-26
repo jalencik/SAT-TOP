@@ -16,8 +16,14 @@ import { PerformanceIcon } from "@/components/app/icons";
 import { ScoreLine } from "@/components/climb/ScoreLine";
 import { SECTION_LABEL } from "@/components/climb/SectionTile";
 import type { Section } from "@/lib/practice";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { formatDay as calendarDay, makeT, type T } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/locale";
 
-export const metadata = { title: "Performance" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Performance") };
+}
 
 // Reads back every practice_checkpoints row this student owns - written by
 // QuestionScreen's handleAdvance whenever a question-bank practice session
@@ -62,26 +68,28 @@ function tashkentDayKey(ms: number): string {
   return new Date(ms + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-function formatWhen(iso: string): string {
+function formatWhen(iso: string, t: T, locale: Locale): string {
   const date = new Date(iso);
-  const time = new Intl.DateTimeFormat("en-US", {
+  // An Uzbek student reads the 24-hour clock: "20:00", not "8:00 PM".
+  const time = new Intl.DateTimeFormat(locale === "uz" ? "en-GB" : "en-US", {
     hour: "numeric",
     minute: "2-digit",
     timeZone: TASHKENT,
   }).format(date);
   const then = tashkentDayKey(date.getTime());
   const today = tashkentDayKey(Date.now());
-  if (then >= today) return `Today, ${time}`;
+  if (then >= today) return t("Today, {time}", { time });
   // Whole calendar days between the two keys, so a checkpoint from 23:00 last
   // night is "Yesterday" at 00:30 as well as at 23:30.
   const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${then}T00:00:00Z`)) / 86_400_000);
-  if (days === 1) return `Yesterday, ${time}`;
-  if (days < 7) return `${days} days ago, ${time}`;
-  return `${formatDay(iso)}, ${time}`;
+  if (days === 1) return t("Yesterday, {time}", { time });
+  if (days < 7) return t("{n} days ago, {time}", { n: days, time });
+  return `${formatDay(iso, locale)}, ${time}`;
 }
 
-/** "Dec 16", the day in Tashkent. */
-function formatDay(iso: string): string {
+/** "Dec 16" / "16-dekabr", the day in Tashkent. */
+function formatDay(iso: string, locale: Locale): string {
+  if (locale === "uz") return calendarDay(locale, new Date(iso), { year: false, timeZone: TASHKENT });
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TASHKENT }).format(new Date(iso));
 }
 
@@ -110,7 +118,7 @@ function sortedDomainEntries(breakdown: DomainBreakdown): [string, { correct: nu
   });
 }
 
-function DomainBar({ domain, correct, total }: { domain: string; correct: number; total: number }) {
+function DomainBar({ domain, correct, total, t }: { domain: string; correct: number; total: number; t: T }) {
   const percent = accuracyOf(correct, total);
   return (
     // The name has a line of its own. Beside the bar it was cut on a phone, and
@@ -119,7 +127,7 @@ function DomainBar({ domain, correct, total }: { domain: string; correct: number
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 text-text">{domain}</span>
         <span className="shrink-0 text-sm text-text-2">
-          {correct} of {total}
+          {t("{correct} of {total}", { correct, total })}
         </span>
       </div>
       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
@@ -154,7 +162,15 @@ function DomainBar({ domain, correct, total }: { domain: string; correct: number
 // AND IT IS NOT AN SAT SCORE. These are 2017-2020 printed papers; nothing in
 // this codebase converts a paper raw score to a digital scaled one, and this
 // screen must not be the first place that quietly implies it does.
-function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null }) {
+function PastPaperPerformance({
+  data,
+  t,
+  locale,
+}: {
+  data: PastPaperPerformanceData | null;
+  t: T;
+  locale: Locale;
+}) {
   // The aggregate could not be read - see getMyPastPaperPerformance, which has
   // already said which migration is missing. The practice half of this screen
   // does not depend on it, so it renders without this block rather than not at
@@ -164,17 +180,18 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
   if (data.answered === 0) {
     return (
       <div className={`animate-rise mt-6 ${CARD}`}>
-        <h2 className={CARD_TITLE}>Past Papers</h2>
+        <h2 className={CARD_TITLE}>{t("Past Papers")}</h2>
         <p className="mt-1 max-w-prose text-text-2">
-          No past-paper answers yet. Open any section in Past Papers - every answer is marked the
-          moment you give it, and your score by subject shows up here.
+          {t(
+            "No past-paper answers yet. Open any section in Past Papers - every answer is marked the moment you give it, and your score by subject shows up here."
+          )}
         </p>
         {/* A bordered link, not a second filled button. A student seeing this
             card has usually just been handed the Question Bank one above it,
             and two filled blue buttons stacked on a 375px phone read as a
             choice they have to make before they can do anything. */}
         <Link href="/app/past-papers" className={QUIET_LINK}>
-          Go to Past Papers
+          {t("Go to Past Papers")}
         </Link>
       </div>
     );
@@ -187,7 +204,7 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
   const breakdown: DomainBreakdown = {};
   for (const subject of data.subjects) {
     if (subject.answered === 0) continue;
-    breakdown[PAST_PAPER_SUBJECT_LABEL[subject.subject]] = {
+    breakdown[t(PAST_PAPER_SUBJECT_LABEL[subject.subject])] = {
       correct: subject.correct,
       total: subject.answered,
     };
@@ -197,21 +214,27 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
   return (
     <div className={`animate-rise mt-6 ${CARD}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className={CARD_TITLE}>Past Papers, by subject</h2>
+        <h2 className={CARD_TITLE}>{t("Past Papers, by subject")}</h2>
         <span className="text-text-2">
-          <span className="font-heading text-lg font-semibold text-text">{percent}%</span> correct
+          <span className="font-heading text-lg font-semibold text-text">{percent}%</span> {t("correct")}
         </span>
       </div>
       <div className="mt-4 flex flex-col gap-4">
         {sortedDomainEntries(breakdown).map(([subject, stat]) => (
-          <DomainBar key={subject} domain={subject} correct={stat.correct} total={stat.total} />
+          <DomainBar key={subject} domain={subject} correct={stat.correct} total={stat.total} t={t} />
         ))}
       </div>
       <p className="mt-4 border-t border-divider pt-4 text-sm text-text-2">
-        {data.answered.toLocaleString("en-US")} of {data.bankQuestions.toLocaleString("en-US")}{" "}
-        questions answered, in {data.sectionsWorked} of {data.bankSections} sections of the paper SAT, so
-        this is not a digital SAT score.
-        {data.lastAnsweredAt && <> Last answered: {formatWhen(data.lastAnsweredAt)}.</>}
+        {t(
+          "{answered} of {bank} questions answered, in {worked} of {sections} sections of the paper SAT, so this is not a digital SAT score.",
+          {
+            answered: data.answered.toLocaleString("en-US"),
+            bank: data.bankQuestions.toLocaleString("en-US"),
+            worked: data.sectionsWorked,
+            sections: data.bankSections,
+          }
+        )}
+        {data.lastAnsweredAt && <> {t("Last answered: {when}.", { when: formatWhen(data.lastAnsweredAt, t, locale) })}</>}
       </p>
     </div>
   );
@@ -245,8 +268,10 @@ function PastPaperPerformance({ data }: { data: PastPaperPerformanceData | null 
 // so in words rather than quietly counting them as firsts.
 function PastPaperImprovement({
   improvement,
+  t,
 }: {
   improvement: PastPaperImprovementData | null;
+  t: T;
 }) {
   // The aggregate could not be read - getMyPastPaperImprovement has already
   // said which migration is missing.
@@ -261,20 +286,22 @@ function PastPaperImprovement({
 
   return (
     <div className={`animate-rise mt-6 ${CARD}`}>
-      <h2 className={CARD_TITLE}>Past Papers, questions you came back to</h2>
+      <h2 className={CARD_TITLE}>{t("Past Papers, questions you came back to")}</h2>
       {/* The same bar the rest of this screen uses, twice, so the two numbers
           are read against each other rather than as two facts. */}
       <div className="mt-4 flex flex-col gap-4">
-        <DomainBar domain="First time" correct={first} total={total} />
-        <DomainBar domain="Most recent answer" correct={latest} total={total} />
+        <DomainBar domain={t("First time")} correct={first} total={total} t={t} />
+        <DomainBar domain={t("Most recent answer")} correct={latest} total={total} t={t} />
       </div>
       <p className="mt-4 border-t border-divider pt-4 text-sm text-text-2">
-        {total.toLocaleString("en-US")} question{total === 1 ? "" : "s"} answered more than once.{" "}
+        {t(total === 1 ? "{n} question answered more than once." : "{n} questions answered more than once.", {
+          n: total.toLocaleString("en-US"),
+        })}{" "}
         {gained > 0
-          ? `${gained} of them you now get right and did not the first time.`
+          ? t("{n} of them you now get right and did not the first time.", { n: gained })
           : gained < 0
-            ? `${-gained} of them you got right the first time and do not now.`
-            : "Same number right as the first time."}
+            ? t("{n} of them you got right the first time and do not now.", { n: -gained })
+            : t("Same number right as the first time.")}
       </p>
       {/* Two notes about how the history was kept used to stand here. They
           explained the database, not the student's progress (Dec 26 audit,
@@ -322,31 +349,41 @@ const MOCK_OUTCOME_LABEL: Record<Exclude<MockAttemptOutcome, "zeroed">, string> 
 
 // "zeroed" is counted in words, because two old attempts on the live database
 // already carry two voided modules and "one module" would be false for them.
-function mockOutcomeLabel(attempt: MockAttempt): string {
-  if (attempt.outcome !== "zeroed") return MOCK_OUTCOME_LABEL[attempt.outcome];
+function mockOutcomeLabel(attempt: MockAttempt, t: T): string {
+  if (attempt.outcome !== "zeroed") return t(MOCK_OUTCOME_LABEL[attempt.outcome]);
   const n = attempt.modulesVoided;
-  return `Completed - ${n === 1 ? "1 module" : `${n} modules`} scored 0 (focus mode)`;
+  return t(n === 1 ? "Completed - 1 module scored 0 (focus mode)" : "Completed - {n} modules scored 0 (focus mode)", { n });
 }
 
-function MockSectionCount({ label, section }: { label: string; section: MockAttempt["rw"] }) {
+function MockSectionCount({ label, section, t }: { label: string; section: MockAttempt["rw"]; t: T }) {
   return (
     <div className="min-w-0">
       <dt className="text-sm text-text-2">{label}</dt>
       {/* A section the attempt never reached has no questions behind it.
           "0/0" would read as a section sat and scored nothing. */}
       <dd className="mt-0.5 text-text">
-        {section.total === 0 ? "Not reached" : `${section.correct} of ${section.total}`}
+        {section.total === 0 ? t("Not reached") : t("{correct} of {total}", { correct: section.correct, total: section.total })}
       </dd>
     </div>
   );
 }
 
 // The scores with a line through them. Two whole exams make a line, one does not.
-function ScoreTrend({ attempts, target }: { attempts: MockAttempt[]; target: number | null }) {
+function ScoreTrend({
+  attempts,
+  target,
+  t,
+  locale,
+}: {
+  attempts: MockAttempt[];
+  target: number | null;
+  t: T;
+  locale: Locale;
+}) {
   const points = attempts
     .flatMap((a) =>
       a.estimate && a.finishedAt
-        ? [{ title: a.mockTitle, score: a.estimate.totalMid, when: formatDay(a.finishedAt) }]
+        ? [{ title: a.mockTitle, score: a.estimate.totalMid, when: formatDay(a.finishedAt, locale) }]
         : []
     )
     .reverse();
@@ -357,16 +394,18 @@ function ScoreTrend({ attempts, target }: { attempts: MockAttempt[]; target: num
     <section className={`animate-rise mt-6 ${CARD}`}>
       <h2 className={CARD_TITLE}>
         {change === 0
-          ? "The same score as in your first mock"
-          : `${change > 0 ? "Up" : "Down"} ${Math.abs(change)} points since your first mock`}
+          ? t("The same score as in your first mock")
+          : t(change > 0 ? "Up {n} points since your first mock" : "Down {n} points since your first mock", {
+              n: Math.abs(change),
+            })}
       </h2>
-      <p className="mt-1 text-text-2">Your estimated score in each mock you finished.</p>
-      <ScoreLine points={points} target={target} />
+      <p className="mt-1 text-text-2">{t("Your estimated score in each mock you finished.")}</p>
+      <ScoreLine points={points} target={target} t={t} />
     </section>
   );
 }
 
-function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
+function MockHistory({ attempts, t, locale }: { attempts: MockAttempt[] | null; t: T; locale: Locale }) {
   // The aggregate could not be read - getMyMockHistory has already said which
   // migration is missing. Nothing else on this screen depends on it, so the
   // screen renders without this block rather than not at all.
@@ -375,15 +414,15 @@ function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
   if (attempts.length === 0) {
     return (
       <div className={`animate-rise mt-6 ${CARD}`}>
-        <h2 className={CARD_TITLE}>Mock exams</h2>
+        <h2 className={CARD_TITLE}>{t("Mock exams")}</h2>
         <p className="mt-1 max-w-prose text-text-2">
-          No finished mocks yet. Every mock you finish is saved here, with its answers to review.
+          {t("No finished mocks yet. Every mock you finish is saved here, with its answers to review.")}
         </p>
         {/* Bordered, not filled, for the same reason as the Past Papers empty
             state: this screen may already be showing a filled Question Bank
             button, and two stacked on a phone read as a choice. */}
         <Link href="/app/mocks" className={QUIET_LINK}>
-          Go to Mock Exams
+          {t("Go to Mock Exams")}
         </Link>
         </div>
     );
@@ -400,20 +439,20 @@ function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
 
   return (
     <section className="mt-8">
-      <h2 className={CARD_TITLE}>Mock exams</h2>
+      <h2 className={CARD_TITLE}>{t("Mock exams")}</h2>
       <ul className="mt-3 flex flex-col gap-3">
         {recent.map((attempt, i) => (
-          <MockAttemptCard key={attempt.sessionId} attempt={attempt} primary={i === 0} />
+          <MockAttemptCard key={attempt.sessionId} attempt={attempt} primary={i === 0} t={t} locale={locale} />
         ))}
       </ul>
       {older.length > 0 && (
         <details className="mt-3">
           <summary className={FOLD}>
-            Show {older.length} earlier {older.length === 1 ? "mock" : "mocks"}
+            {t(older.length === 1 ? "Show {n} earlier mock" : "Show {n} earlier mocks", { n: older.length })}
           </summary>
           <ul className="mt-2 flex flex-col gap-3">
             {older.map((attempt) => (
-              <MockAttemptCard key={attempt.sessionId} attempt={attempt} primary={false} />
+              <MockAttemptCard key={attempt.sessionId} attempt={attempt} primary={false} t={t} locale={locale} />
             ))}
           </ul>
         </details>
@@ -422,7 +461,17 @@ function MockHistory({ attempts }: { attempts: MockAttempt[] | null }) {
   );
 }
 
-function MockAttemptCard({ attempt, primary }: { attempt: MockAttempt; primary: boolean }) {
+function MockAttemptCard({
+  attempt,
+  primary,
+  t,
+  locale,
+}: {
+  attempt: MockAttempt;
+  primary: boolean;
+  t: T;
+  locale: Locale;
+}) {
   return (
     <li
       // No per-card delay: every card rises together, so a long history does
@@ -433,25 +482,27 @@ function MockAttemptCard({ attempt, primary }: { attempt: MockAttempt; primary: 
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
           <h3 className="break-words font-medium text-text">{attempt.mockTitle}</h3>
-          {attempt.finishedAt && <p className="text-sm text-text-2">{formatWhen(attempt.finishedAt)}</p>}
+          {attempt.finishedAt && <p className="text-sm text-text-2">{formatWhen(attempt.finishedAt, t, locale)}</p>}
         </div>
         <p className="shrink-0 text-right text-sm text-text-2">
           <span className="block font-heading text-2xl font-semibold text-text">
-            {attempt.estimate ? attempt.estimate.totalMid : `${attempt.correct} of ${attempt.total}`}
+            {attempt.estimate
+              ? attempt.estimate.totalMid
+              : t("{correct} of {total}", { correct: attempt.correct, total: attempt.total })}
           </span>
-          {attempt.estimate ? "estimated" : "correct"}
+          {attempt.estimate ? t("estimated") : t("correct")}
         </p>
       </div>
       {/* A mock that simply ended says nothing about it. The label is for the
           ones where the end explains the number. */}
       {attempt.outcome !== "completed" && (
         <p className={`mt-2 text-sm ${attempt.outcome === "timeout" ? "text-text-2" : "text-red"}`}>
-          {mockOutcomeLabel(attempt)}
+          {mockOutcomeLabel(attempt, t)}
         </p>
       )}
       <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-divider pt-3">
-        <MockSectionCount label={SECTION_LABEL.rw} section={attempt.rw} />
-        <MockSectionCount label={SECTION_LABEL.math} section={attempt.math} />
+        <MockSectionCount label={SECTION_LABEL.rw} section={attempt.rw} t={t} />
+        <MockSectionCount label={SECTION_LABEL.math} section={attempt.math} t={t} />
       </dl>
       {/* Full width on a phone, where it is the one thing to do with this
           card; its own width from sm up. Named with the mock and the day for a
@@ -464,14 +515,18 @@ function MockAttemptCard({ attempt, primary }: { attempt: MockAttempt; primary: 
           wanted; the rest are bordered, still 44px, still one tap. */}
       <Link
         href={`/app/mocks/${attempt.sessionId}/review`}
-        aria-label={`Review answers: ${attempt.mockTitle}${attempt.finishedAt ? `, ${formatWhen(attempt.finishedAt)}` : ""}`}
+        aria-label={
+          attempt.finishedAt
+            ? t("Review answers: {mock}, {when}", { mock: attempt.mockTitle, when: formatWhen(attempt.finishedAt, t, locale) })
+            : t("Review answers: {mock}", { mock: attempt.mockTitle })
+        }
         className={
           primary
             ? "mt-4 flex min-h-11 w-full items-center justify-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110 sm:inline-flex sm:w-auto"
             : "mt-4 flex min-h-11 w-full items-center justify-center rounded-control border border-input-border px-5 text-text hover:bg-lift sm:inline-flex sm:w-auto"
         }
       >
-        Review answers
+        {t("Review answers")}
       </Link>
     </li>
   );
@@ -501,13 +556,15 @@ export default async function PerformancePage() {
   //
   // The profile is the layout's own read, kept for the length of the request, so
   // asking for it here costs nothing. It has the target score.
-  const [profile, checkpoints, pastPapers, pastPaperImprovement, mockHistory] = await Promise.all([
+  const [locale, profile, checkpoints, pastPapers, pastPaperImprovement, mockHistory] = await Promise.all([
+    getLocale(),
     syncCurrentProfile(),
     getUserCheckpoints(),
     getMyPastPaperPerformance(),
     getMyPastPaperImprovement(),
     getMyMockHistory(),
   ]);
+  const t = makeT(locale);
 
   const totalAnswered = checkpoints.reduce((sum, c) => sum + c.questionsAnswered, 0);
   const totalCorrect = checkpoints.reduce((sum, c) => sum + c.correctCount, 0);
@@ -519,10 +576,10 @@ export default async function PerformancePage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
-      <BackLink href="/app" />
+      <BackLink href="/app" label={t("Back")} />
 
       <div className="mt-2">
-        <h1 className="font-heading text-2xl font-semibold text-text">Performance</h1>
+        <h1 className="font-heading text-2xl font-semibold text-text">{t("Performance")}</h1>
         <p className="mt-1 text-text-2">
           {/* The four session lengths are named ONCE on this screen, in the
               empty state below, using the words the session picker itself
@@ -533,21 +590,22 @@ export default async function PerformancePage() {
               student had to work out that "Deep" and "50" were the same
               thing. */}
           {checkpoints.length === 0
-            ? "Every set and every mock you finish is saved here."
-            : "Every set and every mock you finish is saved here, so you can see where you are going."}
+            ? t("Every set and every mock you finish is saved here.")
+            : t("Every set and every mock you finish is saved here, so you can see where you are going.")}
         </p>
       </div>
 
       {/* First, because it is what a student comes here to ask. */}
-      {mocks && <ScoreTrend attempts={mocks} target={profile.targetScore} />}
+      {mocks && <ScoreTrend attempts={mocks} target={profile.targetScore} t={t} locale={locale} />}
 
       {checkpoints.length === 0 ? (
         <div className="animate-rise mt-6 flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-8 text-center">
           <PerformanceIcon className="h-7 w-7 text-blue" />
-          <h2 className="font-heading text-lg font-semibold text-text">No finished sessions yet</h2>
+          <h2 className="font-heading text-lg font-semibold text-text">{t("No finished sessions yet")}</h2>
           <p className="max-w-sm text-text-2">
-            Finish any session in the Question Bank - Quick (10), Standard (25), Deep (50) or Endless. Your
-            score and topic breakdown are saved here automatically every time.
+            {t(
+              "Finish any session in the Question Bank - Quick (10), Standard (25), Deep (50) or Endless. Your score and topic breakdown are saved here automatically every time."
+            )}
           </p>
           {/* The line that stops this screen contradicting the home screen. A
               student who has only practised from Saved or Mistakes has a real,
@@ -555,24 +613,24 @@ export default async function PerformancePage() {
               be told there is nothing. Without this sentence the two screens
               simply disagree and the student has to guess which is lying. */}
           <p className="max-w-sm text-sm text-text-2">
-            Practice from Saved or Mistakes does not create a session, so it
-            counts towards your accuracy on the home screen but does not appear
-            here.
+            {t(
+              "Practice from Saved or Mistakes does not create a session, so it counts towards your accuracy on the home screen but does not appear here."
+            )}
           </p>
           <Link
             href="/app/question-bank"
             className="mt-2 flex min-h-11 items-center rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
           >
-            Go to Question Bank
+            {t("Go to Question Bank")}
           </Link>
         </div>
       ) : (
         <>
           <div className="animate-rise mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatCard
-              label="Sessions"
+              label={t("Sessions")}
               value={checkpoints.length.toLocaleString("en-US")}
-              hint="Finished in the Question Bank"
+              hint={t("Finished in the Question Bank")}
             />
             {/* "Overall accuracy" was the wrong name and it caused a real
                 contradiction. This number counts only the checkpoints below -
@@ -588,15 +646,18 @@ export default async function PerformancePage() {
                 Neither number changes here. What changes is that this one now
                 says what it is measuring. */}
             <StatCard
-              label="Accuracy in finished sets"
+              label={t("Accuracy in finished sets")}
               value={`${overallAccuracy}%`}
-              hint={`${totalCorrect.toLocaleString("en-US")} of ${totalAnswered.toLocaleString("en-US")} in finished Question Bank sets`}
+              hint={t("{correct} of {total} in finished Question Bank sets", {
+                correct: totalCorrect.toLocaleString("en-US"),
+                total: totalAnswered.toLocaleString("en-US"),
+              })}
             />
             <div className="col-span-2 sm:col-span-1">
               <StatCard
-                label="Questions answered"
+                label={t("Questions answered")}
                 value={totalAnswered.toLocaleString("en-US")}
-                hint="In finished Question Bank sets"
+                hint={t("In finished Question Bank sets")}
               />
             </div>
           </div>
@@ -605,13 +666,13 @@ export default async function PerformancePage() {
             <div className={`animate-rise mt-6 ${CARD}`}>
               {/* Not "All-time": this is built from the checkpoints alone,
                   so a student's Saved and Mistakes practice is not in it. */}
-              <h2 className={CARD_TITLE}>By topic, across your sessions</h2>
+              <h2 className={CARD_TITLE}>{t("By topic, across your sessions")}</h2>
               <div className="mt-4 grid gap-8 sm:grid-cols-2">
                 {Object.keys(mathBreakdown).length > 0 && (
                   <div className="flex flex-col gap-4">
                     <SectionName section="math" />
                     {sortedDomainEntries(mathBreakdown).map(([domain, stat]) => (
-                      <DomainBar key={domain} domain={domain} correct={stat.correct} total={stat.total} />
+                      <DomainBar key={domain} domain={domain} correct={stat.correct} total={stat.total} t={t} />
                     ))}
                   </div>
                 )}
@@ -619,7 +680,7 @@ export default async function PerformancePage() {
                   <div className="flex flex-col gap-4">
                     <SectionName section="rw" />
                     {sortedDomainEntries(rwBreakdown).map(([domain, stat]) => (
-                      <DomainBar key={domain} domain={domain} correct={stat.correct} total={stat.total} />
+                      <DomainBar key={domain} domain={domain} correct={stat.correct} total={stat.total} t={t} />
                     ))}
                   </div>
                 )}
@@ -634,7 +695,7 @@ export default async function PerformancePage() {
           has no checkpoints, and their exams must not vanish behind "No
           checkpoints yet". Above the past papers because a full mock is the
           closest thing on this screen to the real test. */}
-      <MockHistory attempts={mocks} />
+      <MockHistory attempts={mocks} t={t} locale={locale} />
 
       {/* OUTSIDE THE CHECKPOINT BRANCH, DELIBERATELY. A student who has only
           ever worked printed papers has no checkpoints at all, and used to
@@ -642,31 +703,32 @@ export default async function PerformancePage() {
           answered nowhere on the screen. It sits above the history list rather
           than below it because that list is one card per finished session and
           is arbitrarily long on a 375px phone. */}
-      <PastPaperPerformance data={pastPapers} />
+      <PastPaperPerformance data={pastPapers} t={t} locale={locale} />
 
       {/* Directly under the by-subject block, because it is the same rows read
           a second way - how those answers have moved - and draws nothing at
           all until a student has answered something twice. */}
-      <PastPaperImprovement improvement={pastPaperImprovement} />
+      <PastPaperImprovement improvement={pastPaperImprovement} t={t} />
 
       {checkpoints.length > 0 && (
         <section className="mt-8">
-          <h2 className={CARD_TITLE}>Your sessions</h2>
+          <h2 className={CARD_TITLE}>{t("Your sessions")}</h2>
           <ul className="mt-3 flex flex-col gap-3">
             {checkpoints.slice(0, SESSIONS_SHOWN).map((cp) => (
-              <SessionCard key={cp.id} session={cp} />
+              <SessionCard key={cp.id} session={cp} t={t} locale={locale} />
             ))}
           </ul>
           {/* Four a day through a school year is hundreds of cards. */}
           {checkpoints.length > SESSIONS_SHOWN && (
             <details className="mt-3">
               <summary className={FOLD}>
-                Show {(checkpoints.length - SESSIONS_SHOWN).toLocaleString("en-US")} earlier{" "}
-                {checkpoints.length - SESSIONS_SHOWN === 1 ? "session" : "sessions"}
+                {t(checkpoints.length - SESSIONS_SHOWN === 1 ? "Show {n} earlier session" : "Show {n} earlier sessions", {
+                  n: (checkpoints.length - SESSIONS_SHOWN).toLocaleString("en-US"),
+                })}
               </summary>
               <ul className="mt-2 flex flex-col gap-3">
                 {checkpoints.slice(SESSIONS_SHOWN).map((cp) => (
-                  <SessionCard key={cp.id} session={cp} />
+                  <SessionCard key={cp.id} session={cp} t={t} locale={locale} />
                 ))}
               </ul>
             </details>
@@ -691,16 +753,16 @@ function SectionName({ section }: { section: Section }) {
 
 // Its topics in words. The bars stand once, further up, where they add the
 // sessions together.
-function SessionCard({ session }: { session: CheckpointRow }) {
+function SessionCard({ session, t, locale }: { session: CheckpointRow; t: T; locale: Locale }) {
   return (
     <li className={`animate-rise ${CARD}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <SectionName section={session.section} />
-          <p className="mt-0.5 text-sm text-text-2">{formatWhen(session.createdAt)}</p>
+          <p className="mt-0.5 text-sm text-text-2">{formatWhen(session.createdAt, t, locale)}</p>
         </div>
         <p className="shrink-0 font-heading text-lg font-semibold text-text">
-          {session.correctCount} of {session.questionsAnswered}
+          {t("{correct} of {total}", { correct: session.correctCount, total: session.questionsAnswered })}
         </p>
       </div>
       <ul className="mt-3 flex flex-col gap-1.5 border-t border-divider pt-3 empty:hidden">
@@ -708,7 +770,7 @@ function SessionCard({ session }: { session: CheckpointRow }) {
           <li key={domain} className="flex items-baseline justify-between gap-3 text-sm text-text-2">
             <span className="min-w-0">{domain}</span>
             <span className="shrink-0">
-              {stat.correct} of {stat.total}
+              {t("{correct} of {total}", { correct: stat.correct, total: stat.total })}
             </span>
           </li>
         ))}

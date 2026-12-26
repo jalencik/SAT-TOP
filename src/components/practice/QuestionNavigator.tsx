@@ -2,6 +2,7 @@
 
 import { useDialog } from "@/components/app/useDialog";
 import { CloseIcon } from "@/components/practice/exam-icons";
+import { useLocale, useT } from "@/lib/i18n/client";
 
 // THE LIST OF QUESTIONS. Practice, a book and the mock exam all open this one,
 // and the mock's "Check your work" page draws the same tiles, so a student who
@@ -29,9 +30,13 @@ export function QuestionTile({
   current?: boolean;
   onPick: () => void;
 }) {
-  const name = [`Question ${number}`];
-  if (answered !== undefined) name.push(answered ? "answered" : "not answered");
-  if (marked) name.push("marked for review");
+  const t = useT();
+  const locale = useLocale();
+  // Written out here, not as a "Question {n}" line in the dictionary: that line
+  // would also match every other English line that starts with "Question ".
+  const name = [locale === "uz" ? `${number}-savol` : `Question ${number}`];
+  if (answered !== undefined) name.push(answered ? t("answered") : t("not answered"));
+  if (marked) name.push(t("marked for review"));
   return (
     <button
       type="button"
@@ -61,22 +66,23 @@ export function QuestionTile({
 
 // None of the three can be guessed until it has been named once.
 export function TileKey({ marks = true }: { marks?: boolean }) {
+  const t = useT();
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-2">
       <li className="flex items-center gap-2">
         <span aria-hidden="true" className="h-4 w-4 rounded-[4px] bg-picked" />
-        Answered
+        {t("Answered")}
       </li>
       <li className="flex items-center gap-2">
         <span aria-hidden="true" className="h-4 w-4 rounded-[4px] border border-dashed border-input-border" />
-        Not answered
+        {t("Not answered")}
       </li>
       {marks && (
         <li className="flex items-center gap-2">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-4 w-4 text-yellow">
             <path d={BOOKMARK} />
           </svg>
-          Marked for review
+          {t("Marked for review")}
         </li>
       )}
     </ul>
@@ -106,6 +112,7 @@ export function QuestionNavigator({
   // Under the tiles: the mock's "Review and submit".
   children?: React.ReactNode;
 }) {
+  const t = useT();
   const { ref: dialogRef, dialogProps } = useDialog({
     open: true,
     onClose,
@@ -122,12 +129,12 @@ export function QuestionNavigator({
       >
         <div className="flex shrink-0 items-center justify-between pt-3 pr-2 pl-4">
           <h2 id="question-navigator-title" className="font-heading text-lg font-semibold text-text">
-            Go to question
+            {t("Go to question")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close the question navigator"
+            aria-label={t("Close the question navigator")}
             className="flex h-11 w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
           >
             <CloseIcon className="h-5 w-5" />

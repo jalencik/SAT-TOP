@@ -2,13 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatTashkentDateTime } from "@/lib/tashkent-time";
+import { formatTashkentClock, formatTashkentDateTime } from "@/lib/tashkent-time";
 import { markThreadReadByUser, replyToThread, type SupportMessage } from "@/lib/support";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { formatDay } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/locale";
 
 // Pinned, because this is a client component that is also server-rendered:
 // unpinned it wrote UTC into the first HTML and the device timezone after
-// hydration. See src/lib/tashkent-time.ts.
-const formatWhen = formatTashkentDateTime;
+// hydration. See src/lib/tashkent-time.ts. In Uzbek: "6-sentabr, 14:30", the
+// Uzbek month name and the 24-hour clock, still in Tashkent.
+function formatWhen(iso: string, locale: Locale): string {
+  if (locale !== "uz") return formatTashkentDateTime(iso);
+  return `${formatDay("uz", new Date(iso), { year: false })}, ${formatTashkentClock(iso, "en-GB")}`;
+}
 
 export function MessageThread({
   threadId,
@@ -20,6 +27,8 @@ export function MessageThread({
   viewerIsStaff: boolean;
 }) {
   const router = useRouter();
+  const t = useT();
+  const locale = useLocale();
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -58,13 +67,13 @@ export function MessageThread({
       // strips the message off anything a server action throws in production.
       const result = await replyToThread(threadId, body);
       if (!result.ok) {
-        setErrorMsg(result.message);
+        setErrorMsg(t(result.message));
         return;
       }
       setBody("");
       router.refresh();
     } catch {
-      setErrorMsg("Could not send. Check your connection and try again.");
+      setErrorMsg(t("Could not send. Check your connection and try again."));
     } finally {
       setSending(false);
     }
@@ -79,7 +88,7 @@ export function MessageThread({
           // Staff replies show the sender's actual role - "Math Mentor",
           // "English Mentor", "Admin" or "Developer / Owner" - instead of a
           // generic team label, so a student can see who is answering.
-          const label = mine ? "You" : m.fromAdmin ? m.senderRoleLabel ?? "SAT TOP team" : "Student";
+          const label = mine ? t("You") : m.fromAdmin ? t(m.senderRoleLabel ?? "SAT TOP team") : t("Student");
           // Read receipt for staff only, on staff's own messages only - a
           // student never sees whether their own message was read, and
           // read_by_user is only meaningful for staff messages in the first
@@ -91,8 +100,8 @@ export function MessageThread({
                 className={`max-w-[85%] rounded-card px-4 py-3 ${mine ? "bg-lift" : "bg-surface"}`}
               >
                 <p className="text-sm text-text-2">
-                  {label} · {formatWhen(m.createdAt)}
-                  {showSeen && " · Seen"}
+                  {label} · {formatWhen(m.createdAt, locale)}
+                  {showSeen && ` · ${t("Seen")}`}
                 </p>
                 {/* break-words alongside pre-wrap: pre-wrap keeps the
                     student's line breaks, but on its own it lets one long
@@ -108,7 +117,7 @@ export function MessageThread({
 
       <form onSubmit={handleSend} className="mt-6 flex flex-col gap-2">
         <label htmlFor="thread-reply" className="text-sm text-text-2">
-          {viewerIsStaff ? "Your reply" : "Your message"}
+          {viewerIsStaff ? t("Your reply") : t("Your message")}
         </label>
         {/* text-base (16px) at every width, not text-sm: iOS Safari zooms
             the whole page when a field under 16px takes focus, and leaves it
@@ -118,7 +127,7 @@ export function MessageThread({
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
-          placeholder={viewerIsStaff ? "Write your reply…" : "Write a message…"}
+          placeholder={viewerIsStaff ? t("Write your reply…") : t("Write a message…")}
           className="w-full rounded-control border border-input-border bg-canvas p-3 text-base text-text placeholder:text-text-3"
         />
         {errorMsg && (
@@ -131,7 +140,7 @@ export function MessageThread({
           disabled={sending || !body.trim()}
           className="flex min-h-11 items-center justify-center self-end rounded-control bg-blue-button px-6 font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
         >
-          {sending ? "Sending…" : "Send"}
+          {sending ? t("Sending…") : t("Send")}
         </button>
       </form>
     </div>

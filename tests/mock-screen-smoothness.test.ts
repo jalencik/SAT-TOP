@@ -563,7 +563,7 @@ describe("ExamScreen: the Math calculator is warm before it is tapped", () => {
     assert.match(tool, /onPointerDown=\{onIntent\}/);
     assert.match(tool, /\bmin-h-11\b/);
     assert.match(tool, /\bmin-w-11\b/);
-    const calculator = screen.slice(screen.lastIndexOf("<BarButton", screen.indexOf('label="Calculator"')));
+    const calculator = screen.slice(screen.lastIndexOf("<BarButton", screen.indexOf('label={t("Calculator")}')));
     assert.match(calculator.slice(0, calculator.indexOf("/>")), /onIntent=\{prefetchDesmosNow\}/);
     // Only the calculator: the reference sheet has nothing expensive to start,
     // and running 4 MB of Desmos because a finger brushed Reference would be

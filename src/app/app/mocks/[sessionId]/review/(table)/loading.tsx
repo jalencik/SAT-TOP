@@ -35,13 +35,16 @@
 // no client JavaScript, because a loading boundary has to paint before any
 // has hydrated.
 
+import { getT } from "@/lib/i18n/server";
+
 const ROWS = 8;
 
-export default function MockReviewLoading() {
+export default async function MockReviewLoading() {
+  const t = await getT();
   return (
     <div className="mx-auto w-full max-w-3xl px-5 py-6 sm:py-10" aria-busy="true">
       <p role="status" className="sr-only">
-        Loading score details
+        {t("Loading score details")}
       </p>
 
       {/* "← Back to results": a 44px row, a short line of text in it. */}

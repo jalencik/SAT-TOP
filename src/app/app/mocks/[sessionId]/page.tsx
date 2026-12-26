@@ -2,8 +2,12 @@ import { notFound } from "next/navigation";
 import { getExamState } from "@/lib/mock-session";
 import { isMockSessionNotFound } from "@/lib/mock-errors";
 import { ExamScreen } from "@/components/mock/ExamScreen";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Mock exam" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Mock exam") };
+}
 
 // The exam itself.
 //

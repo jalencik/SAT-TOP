@@ -306,12 +306,21 @@ describe("a printed paper is counted, never scored", () => {
     // questions were right, counted from the student's own answers, and nothing
     // on it says "score".
     assert.doesNotMatch(list, /Your score/, '"score" on a printed paper reads as an SAT score');
-    assert.match(list, /formatMyResult\(row\.myCorrect, row\.myAnswered, row\.questionCount\)/);
+    assert.match(list, /formatMyResult\(t, row\.myCorrect, row\.myAnswered, row\.questionCount\)/);
     const decl = "function formatMyResult(";
     const body = tsFunction(list, decl);
     const whole = list.slice(list.indexOf(decl), list.indexOf(body) + body.length);
     const js = ts.transpile(whole, { target: ts.ScriptTarget.ES2020 });
-    const says = new Function(`${js}\nreturn formatMyResult;`)() as (correct: number, answered: number, total: number) => string;
+    // It takes the translator first; the English one only fills the slots.
+    const english = (line: string, vars: Record<string, number> = {}) =>
+      line.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
+    const run = new Function(`${js}\nreturn formatMyResult;`)() as (
+      t: typeof english,
+      correct: number,
+      answered: number,
+      total: number
+    ) => string;
+    const says = (correct: number, answered: number, total: number) => run(english, correct, answered, total);
 
     assert.match(says(7, 10, 10), /^7\D+10 correct$/, "a finished card counts right answers");
     // Part-way it is progress, not a verdict: "1 of 3 right" said to somebody

@@ -18,6 +18,9 @@ import {
 import { COMMUNITY_BLOCKED_MESSAGE, COMMUNITY_MAX_MESSAGE_LENGTH } from "@/lib/community-constants";
 import { ArrowRightIcon } from "@/components/app/icons";
 import { ReportMessageButton } from "@/components/community/ReportMessageButton";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { formatDay as formatCalendarDay } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/locale";
 
 // When each reader saw a message, on the "Read by N" list. The shared Tashkent
 // helper prints the same words the old toLocaleString call did ("Sep 7, 2:32
@@ -26,6 +29,14 @@ import { ReportMessageButton } from "@/components/community/ReportMessageButton"
 // clock, a student abroad could see a message read hours before it was sent.
 // tests/fu-ui-community-when.test.ts pins both.
 const formatWhen = formatTashkentDateTime;
+
+// The same moment for an Uzbek reader: "7-sentabr, 14:32". Uzbek month names
+// come from translate.ts (browsers disagree on shipping them), and the clock
+// is the 24-hour one Uzbek readers use. en-GB is used only for its 24-hour
+// layout - digits and a colon - so the server and the phone print the same.
+function formatWhenUz(iso: string): string {
+  return `${formatCalendarDay("uz", new Date(iso), { year: false })}, ${formatTashkentClock(iso, "en-GB")}`;
+}
 
 // The clock only. The DAY is carried once per day by the separator row below
 // instead of being repeated on all 40 of a day's messages, which is what
@@ -36,8 +47,8 @@ const formatWhen = formatTashkentDateTime;
 // unpinned formatter produced UTC in the first HTML and Tashkent after
 // hydration - five hours apart on every row, and a structural mismatch in the
 // day separators. See src/lib/tashkent-time.ts.
-function formatClock(iso: string): string {
-  return formatTashkentClock(iso);
+function formatClock(iso: string, locale: Locale): string {
+  return locale === "uz" ? formatTashkentClock(iso, "en-GB") : formatTashkentClock(iso);
 }
 
 // Built once, at module scope, for the reason src/lib/tashkent-time.ts caches
@@ -56,9 +67,10 @@ const DAY_WITH_YEAR_FORMAT = new Intl.DateTimeFormat("en-US", {
   timeZone: TASHKENT,
 });
 
-function formatDay(iso: string): string {
+function formatDay(iso: string, locale: Locale): string {
   const key = tashkentDayKey(iso);
   const showYear = key.slice(0, 4) !== tashkentDayKey(new Date().toISOString()).slice(0, 4);
+  if (locale === "uz") return formatCalendarDay("uz", new Date(iso), { year: showYear });
   return (showYear ? DAY_WITH_YEAR_FORMAT : DAY_FORMAT).format(new Date(iso));
 }
 
@@ -148,6 +160,8 @@ export function CommunityChat({
   status: CommunityStatus;
   canModerate: boolean;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   // The text being typed is NOT state here. It lives in <Composer> below, so a
   // keystroke re-renders the composer and not this whole room - see Composer.
@@ -570,10 +584,10 @@ export function CommunityChat({
   // genuinely different failure: the request never left the phone, so nothing
   // was even asked. `err.message` was never a third option; in a production
   // build it is "Failed to fetch" or a minified React error code.
-  const MODERATION_NETWORK = "Could not reach the server. Nothing was changed.";
+  const MODERATION_NETWORK = t("Could not reach the server. Nothing was changed.");
 
   async function handleDelete(id: string) {
-    if (!window.confirm("Delete this message for everyone?")) return;
+    if (!window.confirm(t("Delete this message for everyone?"))) return;
     // The press is answered before the round trip, the way handleBlock below
     // already did: the Delete control dims and says "Deleting…" in the same
     // frame, instead of sitting unchanged under a moderator's thumb until the
@@ -584,7 +598,7 @@ export function CommunityChat({
       const result = await deleteMessage(id);
       if (!result.ok) {
         setErrorMsg(
-          result.message || "Could not delete that message. Try again, and if it happens twice tell your developer."
+          t(result.message || "Could not delete that message. Try again, and if it happens twice tell your developer.")
         );
         return;
       }
@@ -597,14 +611,17 @@ export function CommunityChat({
   }
 
   async function handleBlock(userId: string, name: string) {
-    const reason = window.prompt(`Block ${name} from posting in Community? Optional reason (shown to them):`, "");
+    const reason = window.prompt(
+      t("Block {name} from posting in Community? Optional reason (shown to them):", { name }),
+      ""
+    );
     if (reason === null) return; // cancelled
     setBlockActionId(userId);
     try {
       const result = await blockUser(userId, reason);
       if (!result.ok) {
         setErrorMsg(
-          result.message || "Could not block that student. Try again, and if it happens twice tell your developer."
+          t(result.message || "Could not block that student. Try again, and if it happens twice tell your developer.")
         );
         return;
       }
@@ -671,8 +688,8 @@ export function CommunityChat({
         >
           {shown.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
-              <p className="text-text">No messages yet.</p>
-              <p className="text-sm text-text-2">Be the first to ask something.</p>
+              <p className="text-text">{t("No messages yet.")}</p>
+              <p className="text-sm text-text-2">{t("Be the first to ask something.")}</p>
             </div>
           ) : (
             // mt-auto, not justify-end. Both hang a short room off the bottom
@@ -705,7 +722,7 @@ export function CommunityChat({
                     {startsDay && (
                       <li className="flex justify-center py-2">
                         <span className="rounded-chip bg-surface px-2 py-0.5 text-note text-text-2">
-                          {formatDay(m.createdAt)}
+                          {formatDay(m.createdAt, locale)}
                         </span>
                       </li>
                     )}
@@ -756,10 +773,10 @@ export function CommunityChat({
                               from a profile and can be one long token. */}
                           {startsGroup && (
                             <p className="flex flex-wrap items-center gap-x-1.5 text-note leading-tight break-words text-text-3">
-                              <span className="font-medium text-text-2">{m.isMine ? "You" : m.authorName}</span>
+                              <span className="font-medium text-text-2">{m.isMine ? t("You") : m.authorName}</span>
                               {m.authorRoleLabel && (
                                 <span className="rounded-chip border border-blue/40 px-1 text-note text-blue">
-                                  {m.authorRoleLabel}
+                                  {t(m.authorRoleLabel)}
                                 </span>
                               )}
                             </p>
@@ -773,14 +790,14 @@ export function CommunityChat({
                               startsGroup ? "mt-0.5" : ""
                             }`}
                           >
-                            {m.deleted ? <span className="text-text-3 italic">Message deleted</span> : m.body}
+                            {m.deleted ? <span className="text-text-3 italic">{t("Message deleted")}</span> : m.body}
                             {/* The clock rides the end of the message the way
                                 every chat client puts it, so it costs a line of
                                 its own only when the text happens to fill the
                                 last one. The DAY is carried once by the
                                 separator above instead of on every row. */}
                             <span className="ml-2 align-baseline text-note whitespace-nowrap text-text-3">
-                              {isOutgoing ? "Sending…" : formatClock(m.createdAt)}
+                              {isOutgoing ? t("Sending…") : formatClock(m.createdAt, locale)}
                             </span>
                           </p>
 
@@ -792,7 +809,7 @@ export function CommunityChat({
                                 disabled={deleteActionId === m.id}
                                 className="flex min-h-11 min-w-11 items-center text-sm text-red hover:underline disabled:opacity-50"
                               >
-                                {deleteActionId === m.id ? "Deleting…" : "Delete"}
+                                {deleteActionId === m.id ? t("Deleting…") : t("Delete")}
                               </button>
                               {!m.authorRoleLabel && !m.isMine && (
                                 <button
@@ -801,7 +818,7 @@ export function CommunityChat({
                                   disabled={blockActionId === m.authorId}
                                   className="flex min-h-11 items-center text-sm text-text-2 hover:text-text disabled:opacity-50"
                                 >
-                                  Block {m.authorName}
+                                  {t("Block {name}", { name: m.authorName })}
                                 </button>
                               )}
                             </div>
@@ -815,13 +832,13 @@ export function CommunityChat({
                               onClick={() => handleExpand(m.id)}
                               className="flex min-h-11 items-center justify-end text-note text-text-3 hover:text-text-2"
                             >
-                              Read by {readCount}
+                              {t("Read by {n}", { n: readCount })}
                             </button>
                             {expandedId === m.id && (
                               <ul className="flex flex-col gap-0.5 pb-2 text-right">
                                 {(receiptDetail[m.id] ?? []).map((r) => (
                                   <li key={r.userId} className="text-note text-text-3">
-                                    {r.name} · {formatWhen(r.readAt)}
+                                    {r.name} · {locale === "uz" ? formatWhenUz(r.readAt) : formatWhen(r.readAt)}
                                   </li>
                                 ))}
                               </ul>
@@ -851,7 +868,7 @@ export function CommunityChat({
           <button
             type="button"
             onClick={() => scrollToNewest("smooth")}
-            aria-label="Jump to the newest message"
+            aria-label={t("Jump to the newest message")}
             className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-control border border-input-border bg-surface text-text hover:bg-lift sm:right-4"
           >
             <ArrowRightIcon className="h-5 w-5 rotate-90" />
@@ -868,9 +885,11 @@ export function CommunityChat({
           whole room back. aria-atomic so "2 new messages" replaces "1 new
           message" instead of being diffed into the word "2". */}
       <p aria-live="polite" aria-atomic="true" className="sr-only">
-        {arrivedFromOthers > 0
-          ? `${arrivedFromOthers} new message${arrivedFromOthers === 1 ? "" : "s"} in Community`
-          : ""}
+        {arrivedFromOthers === 0
+          ? ""
+          : arrivedFromOthers === 1
+            ? t("{n} new message in Community", { n: arrivedFromOthers })
+            : t("{n} new messages in Community", { n: arrivedFromOthers })}
       </p>
 
       {/* Its own component so that typing re-renders it and not this room,
@@ -942,6 +961,7 @@ function Composer({
   setReactiveBlockFor: (status: CommunityStatus) => void;
   onHeightChange: () => void;
 }) {
+  const t = useT();
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1019,7 +1039,7 @@ function Composer({
       if (!result.ok) {
         setOutgoing(null);
         restoreDraft(text);
-        setErrorMsg(result.message);
+        setErrorMsg(t(result.message));
         if (result.kind === "blocked") setReactiveBlockFor(status);
         return;
       }
@@ -1034,7 +1054,7 @@ function Composer({
       // true thing it can.
       setOutgoing(null);
       restoreDraft(text);
-      setErrorMsg("Could not send. Check your connection and try again.");
+      setErrorMsg(t("Could not send. Check your connection and try again."));
     } finally {
       setSending(false);
     }
@@ -1064,12 +1084,14 @@ function Composer({
     <div className="shrink-0 border-t border-divider px-3 py-2 sm:px-4">
       {isBlocked ? (
         <p className="rounded-control bg-surface px-4 py-3 text-sm text-text-2">
-          {status.reason ? `${COMMUNITY_BLOCKED_MESSAGE} Reason given: “${status.reason}”` : COMMUNITY_BLOCKED_MESSAGE}
+          {status.reason
+            ? t("{message} Reason given: “{reason}”", { message: t(COMMUNITY_BLOCKED_MESSAGE), reason: status.reason })
+            : t(COMMUNITY_BLOCKED_MESSAGE)}
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-1">
           <label htmlFor="community-body" className="sr-only">
-            Message Community
+            {t("Message Community")}
           </label>
           {/* role="alert" (assertive) because a send that failed is the one
               thing here the student is actually waiting on, and silence looks
@@ -1091,7 +1113,7 @@ function Composer({
               onKeyDown={handleKeyDown}
               enterKeyHint="send"
               rows={1}
-              placeholder="Ask a question the group can see…"
+              placeholder={t("Ask a question the group can see…")}
               // One row that grows with what is typed (the effect above),
               // capped at max-h-32 and scrolling past that. Two fixed rows
               // spent 44px of a 375px phone's room on every screen whether
@@ -1108,7 +1130,7 @@ function Composer({
               disabled={sending || !body.trim()}
               className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control bg-blue-button px-4 text-sm font-medium text-on-accent disabled:opacity-60"
             >
-              {sending ? "Sending…" : "Send"}
+              {sending ? t("Sending…") : t("Send")}
             </button>
           </div>
           {/* Only once it is close. A permanent "487 left" under a 500
@@ -1116,7 +1138,7 @@ function Composer({
               the number matters when it is nearly spent. */}
           {remaining <= 100 && (
             <span className={`self-end text-note ${remaining < 40 ? "text-orange" : "text-text-3"}`}>
-              {remaining} left
+              {remaining} {t("left")}
             </span>
           )}
         </form>

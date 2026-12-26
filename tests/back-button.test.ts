@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import { makeT } from "../src/lib/i18n/translate";
 
 // BACK RETURNS A STUDENT TO WHERE THEY WERE.
 //
@@ -323,6 +324,8 @@ function mount(file: string, name: string, props: Props, address: string) {
     "next/navigation": { useSearchParams: () => new URLSearchParams(query) },
     "@/lib/course-embed": { buildEmbedUrl: (id: string, start: number) => `${id}@${start}` },
     "@/components/app/icons": { CoursesIcon: "icon" },
+    // The English lines, as an English-speaking student sees them.
+    "@/lib/i18n/client": { useT: () => makeT("en"), useLocale: () => "en" },
   };
   const exported: Record<string, (props: Props) => unknown> = {};
   new Function("exports", "require", "window", compile(file))(

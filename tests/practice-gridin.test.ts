@@ -118,9 +118,9 @@ describe("a wrong grid-in answer says so", () => {
     // This is the "nothing happens" the student sees. The row over the buttons
     // carries both verdicts, "Correct" and "Not quite", so gating it on the
     // settled flag means the miss half could never appear for a grid-in.
-    const { flag, block } = gateAround('"Not quite"}');
+    const { flag, block } = gateAround('t("Not quite")}');
     assert.equal(flag, "attempted", "the wrong-answer verdict is gated on the flag a miss never sets");
-    assert.match(block, /\{answeredCorrectly \? "Correct" : "Not quite"\}/);
+    assert.match(block, /\{answeredCorrectly \? t\("Correct"\) : t\("Not quite"\)\}/);
   });
 
   test("a screen reader hears it, and hears what to do with a typed answer", () => {
@@ -128,7 +128,7 @@ describe("a wrong grid-in answer says so", () => {
     // not read out. A grid-in has nothing to pick, so it says "try".
     const region = screen.match(/<p role="status" className="sr-only">\s*\{attempted\s*\?([\s\S]*?)<\/p>/);
     assert.ok(region, "the verdict is not announced after a miss");
-    assert.match(region[1], /questionType === "spr"\s*\?\s*"Not quite\. Try another answer and check again\."/);
+    assert.match(region[1], /questionType === "spr"\s*\?\s*t\("Not quite\. Try another answer and check again\."\)/);
     assert.ok(!gated.some(({ block }) => block.includes(region[0])), "the live region arrives with its words");
   });
 
@@ -141,7 +141,7 @@ describe("a wrong grid-in answer says so", () => {
     assert.equal(door.flag, "attempted", "the Explanation button is hidden after a miss");
     const at = door.block.indexOf("setExplanationExpanded((v) => !v)");
     const button = door.block.slice(door.block.lastIndexOf("<button", at), door.block.indexOf("</button>", at));
-    assert.match(button, />\s*Explanation\s*$/);
+    assert.match(button, />\s*\{t\("Explanation"\)\}\s*$/);
     assert.doesNotMatch(button, /disabled/);
     assert.doesNotMatch(button, /\bhidden\b/, "the button is missing at some width, and it is the only one");
     assert.match(button, /\bmin-h-11\b/, "CLAUDE.md #6: still a 44px target");
@@ -194,7 +194,7 @@ describe("a wrong grid-in still gives nothing away", () => {
   });
 
   test("Try again is still offered only to a student who got it right", () => {
-    const { block } = gateAround('"Not quite"}');
+    const { block } = gateAround('t("Not quite")}');
     const again = block.match(/\{answeredCorrectly && \(([\s\S]*?)\)\}/);
     assert.ok(again, "the retry button lost its condition");
     assert.match(again[1], /onClick=\{handleTryAgain\}/);

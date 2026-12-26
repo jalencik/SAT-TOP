@@ -270,7 +270,7 @@ describe("a module's questions wait for its clock", () => {
     // from the module definition instead, so the card is unchanged.
     assert.match(src, /questionCount: def\.question_count,/);
     const screen = read("src/components/mock/ExamScreen.tsx");
-    assert.match(screen, /\{activeModule\.questionCount\} questions/);
+    assert.match(screen, /t\("\{n\} questions · \{minutes\} minutes", \{ n: activeModule\.questionCount, minutes \}\)/);
     assert.doesNotMatch(screen, /\{activeModule\.questions\.length\} questions/);
   });
 

@@ -9,7 +9,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
-import { hasUzbek } from "../src/lib/i18n/translate";
+import { hasExactUzbek, hasUzbek } from "../src/lib/i18n/translate";
 import { UZ, UZ_PARTS } from "../src/lib/i18n/uz";
 
 const ROOT = join(__dirname, "..");
@@ -68,11 +68,15 @@ export function findMissing(files = allSourceFiles()): Missing[] {
       ) {
         const arg = node.arguments[0];
         let english: string | null = null;
+        // A written-out line needs an entry of its own; only a line built
+        // from parts may be found through a {slot} entry.
+        let found = (text: string) => hasExactUzbek(text);
         if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) english = arg.text;
         else if (ts.isTemplateExpression(arg)) {
           english = arg.head.text + arg.templateSpans.map((s) => "7" + s.literal.text).join("");
+          found = hasUzbek;
         }
-        if (english !== null && /[A-Za-z]/.test(english) && !hasUzbek(english)) {
+        if (english !== null && /[A-Za-z]/.test(english) && !found(english)) {
           missing.push({ file: relative(ROOT, file), line: lineOf(sf, node), text: english });
         }
       }

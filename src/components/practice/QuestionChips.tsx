@@ -1,6 +1,12 @@
+"use client";
+
+// A client module because the chips' words follow the student's language
+// (useT). Every prop is plain data, so the mock review page, a server
+// component, still draws QuestionChips as it did.
 import type { Section } from "@/lib/practice";
 import { ChevronRightIcon } from "@/components/app/icons";
 import { formatClock } from "@/components/practice/ExamTimer";
+import { useT } from "@/lib/i18n/client";
 
 export type Difficulty = "E" | "M" | "H";
 
@@ -34,22 +40,21 @@ const BASE =
   "inline-flex items-center rounded-chip border px-3 py-1.5 text-sm font-medium whitespace-nowrap";
 
 export function SectionChip({ section }: { section: Section }) {
+  const t = useT();
   const style = SECTION_STYLE[section];
-  return <span className={`${BASE} ${style.className}`}>{style.label}</span>;
+  return <span className={`${BASE} ${style.className}`}>{t(style.label)}</span>;
 }
 
 export function DifficultyChip({ difficulty }: { difficulty: Difficulty }) {
+  const t = useT();
   const style = DIFFICULTY_STYLE[difficulty];
-  return <span className={`${BASE} ${style.className}`}>{style.label}</span>;
+  return <span className={`${BASE} ${style.className}`}>{t(style.label)}</span>;
 }
 
 export function MissedCountChip({ count }: { count: number }) {
+  const t = useT();
   if (count < 1) return null;
-  return (
-    <span className={`${BASE} border-red/40 bg-red/10 text-red`}>
-      Missed {count}×
-    </span>
-  );
+  return <span className={`${BASE} border-red/40 bg-red/10 text-red`}>{t("Missed {count}×", { count })}</span>;
 }
 
 export function QuestionChips({
@@ -120,6 +125,7 @@ export function TimingChip({
   // e.g. "Hard mode": the same question is worth a different time in each.
   modeLabel: string;
 }) {
+  const t = useT();
   const outOfTime = remainingSeconds <= 0;
   // Last quarter of the allowance: late enough that it is not amber for most
   // of the question, early enough to still be able to act on it.
@@ -134,15 +140,15 @@ export function TimingChip({
     // announced by the sr-only region below, which renders only then.
     <div
       role="timer"
-      title={`${modeLabel}: ${formatClock(allottedSeconds)} for this question`}
+      title={t("{mode}: {time} for this question", { mode: t(modeLabel), time: formatClock(allottedSeconds) })}
       className={`mx-1 flex h-8 shrink-0 items-center gap-1.5 rounded-chip px-2 text-base font-medium tabular-nums ${tone}`}
     >
       <ClockGlyph />
       {formatClock(Math.max(0, remainingSeconds))}
-      <span className="sr-only">left for this question</span>
+      <span className="sr-only">{t("left for this question")}</span>
       {outOfTime && (
         <span className="sr-only" aria-live="polite">
-          Time is up for this question. You can still answer it.
+          {t("Time is up for this question. You can still answer it.")}
         </span>
       )}
     </div>

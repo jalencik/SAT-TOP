@@ -4,8 +4,12 @@ import { SortedQuestionList } from "@/components/practice/SortedQuestionList";
 import { MistakesIcon, TargetIcon } from "@/components/app/icons";
 import { BackLink } from "@/components/app/BackLink";
 import { MAIN_BUTTON } from "@/components/practice/QuestionBar";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: "Mistakes" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Mistakes") };
+}
 
 // Only the callout below needs grouping on the server now - the list itself,
 // and the Sort by bar above it, live in SortedQuestionList so this screen and
@@ -21,20 +25,20 @@ function biggestGroup(items: QuestionListItem[]): { domain: string; count: numbe
 }
 
 export default async function MistakesPage() {
-  const items = await getMistakeQuestions();
+  const [items, t] = await Promise.all([getMistakeQuestions(), getT()]);
   const top = biggestGroup(items);
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-6 sm:py-8">
-      <BackLink href="/app" />
+      <BackLink href="/app" label={t("Back")} />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         <div>
-          <h1 className="font-heading text-2xl font-semibold text-text">Mistakes</h1>
+          <h1 className="font-heading text-2xl font-semibold text-text">{t("Mistakes")}</h1>
           <p className="mt-1 text-text-2">
             {items.length === 0
-              ? "Questions you answer incorrectly land here, grouped by topic."
-              : "Grouped by topic, so you know exactly where to focus next."}
+              ? t("Questions you answer incorrectly land here, grouped by topic.")
+              : t("Grouped by topic, so you know exactly where to focus next.")}
           </p>
         </div>
         {items.length > 0 && (
@@ -44,7 +48,9 @@ export default async function MistakesPage() {
           >
             {/* One sitting is 50 (see the practice route). The button says so
                 rather than promising every one (Dec 26 audit, F-057). */}
-            {items.length > 50 ? `Practice 50 of ${items.length}` : `Practice them all (${items.length})`}
+            {items.length > 50
+              ? t("Practice 50 of {n}", { n: items.length })
+              : t("Practice them all ({n})", { n: items.length })}
           </Link>
         )}
       </div>
@@ -52,15 +58,15 @@ export default async function MistakesPage() {
       {items.length === 0 ? (
         <div className="mt-8 flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-10 text-center">
           <MistakesIcon width={28} height={28} className="text-green" />
-          <h2 className="font-heading text-lg font-semibold text-text">Nothing to review right now</h2>
+          <h2 className="font-heading text-lg font-semibold text-text">{t("Nothing to review right now")}</h2>
           <p className="max-w-xs text-text-2">
-            Every question you get wrong lands here by itself, so you can come back and turn it into a strength.
+            {t("Every question you get wrong lands here by itself, so you can come back and turn it into a strength.")}
           </p>
           <Link
             href="/app/question-bank"
             className={`${MAIN_BUTTON} mt-2 px-6`}
           >
-            Start practicing
+            {t("Start practicing")}
           </Link>
         </div>
       ) : (
@@ -68,9 +74,11 @@ export default async function MistakesPage() {
           {top && top.total > 1 && (
             <p className="mt-5 flex items-center gap-3 rounded-control bg-surface px-4 py-3 text-text">
               <TargetIcon className="shrink-0 text-orange" />
+              {/* The domain is College Board's name and stays in English, in bold;
+                  the words around it are two whole lines. */}
               <span>
-                Your biggest opportunity right now: <span className="font-semibold">{top.domain}</span>, {top.count}{" "}
-                question{top.count === 1 ? "" : "s"} to review.
+                {t("Your biggest opportunity right now:")} <span className="font-semibold">{top.domain}</span>,{" "}
+                {top.count === 1 ? t("1 question to review.") : t("{n} questions to review.", { n: top.count })}
               </span>
             </p>
           )}

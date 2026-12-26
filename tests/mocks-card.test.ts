@@ -5,6 +5,7 @@ import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
 import * as tashkentTime from "../src/lib/tashkent-time";
+import * as translate from "../src/lib/i18n/translate";
 import type { MockListItem } from "../src/lib/mock-session";
 
 // THE MOCKS SCREEN HAD NO BRAND ON IT, AND FIVE YELLOWS.
@@ -141,10 +142,17 @@ const STATES: Record<string, MockListItem> = {
 // The mark itself is drawn as <mountain>, and it can only come from the icons.
 const icons = { MountainIcon: (props: Props) => jsx("mountain", props) };
 const brand = () => ({ "@/components/climb/MountainTile": appFile(TILE, { "@/components/app/icons": icons }) });
+// The pages speak the student's language. Drawn here in English, the default,
+// so every line the checks read is the English the owner wrote.
+const english = () => ({
+  "@/lib/i18n/translate": translate,
+  "@/lib/i18n/server": { getT: async () => translate.makeT("en"), getLocale: async () => "en" },
+});
 
 const mocksPage = () => {
   const { default: Page } = appFile(PAGE, {
     ...brand(),
+    ...english(),
     "next/navigation": { redirect: nothing },
     "@/lib/mock-session": {
       listMocks: async () => Object.entries(STATES).map(([state, mock]) => ({ ...mock, id: state, title: `Mock: ${state}` })),
@@ -162,6 +170,7 @@ const mocksPage = () => {
 const questionBank = () => {
   const { default: Page } = appFile("src/app/app/question-bank/page.tsx", {
     ...brand(),
+    ...english(),
     react: { Suspense: Fragment, cache: (fn: unknown) => fn },
     "next/cache": { unstable_cache: (fn: unknown) => fn },
     "@/lib/supabase/server": {},

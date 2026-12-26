@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { FloatingPanel } from "@/components/practice/FloatingPanel";
 import { DockIcon, UndockIcon, ExpandIcon, ShrinkIcon } from "@/components/practice/exam-icons";
 import { usePage } from "@/components/app/ThemeToggle";
+import { useT } from "@/lib/i18n/client";
 
 // The Desmos graphing calculator the real Digital SAT ships with (spec items
 // 4-7).
@@ -268,6 +269,7 @@ export function DesmosCalculator({
   // A page of a book is light whatever the student chose for the others.
   onPaper?: boolean;
 }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [slow, setSlow] = useState(false);
@@ -362,7 +364,7 @@ export function DesmosCalculator({
       // Plain and descriptive on purpose. This is our calculator panel around
       // Desmos's calculator - it is not, and must never read as, College
       // Board's or Bluebook's.
-      title="Graphing Calculator"
+      title={t("Graphing Calculator")}
       onClose={onClose}
       boundsRef={boundsRef}
       initialPositionClass="top-2 left-2"
@@ -375,8 +377,8 @@ export function DesmosCalculator({
             type="button"
             onClick={() => onDockedChange(!docked)}
             aria-pressed={docked}
-            aria-label={docked ? "Undock the calculator" : "Dock the calculator beside the question"}
-            title={docked ? "Undock" : "Dock"}
+            aria-label={docked ? t("Undock the calculator") : t("Dock the calculator beside the question")}
+            title={docked ? t("Undock") : t("Dock")}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
           >
             {docked ? <UndockIcon className="h-4 w-4" /> : <DockIcon className="h-4 w-4" />}
@@ -388,8 +390,8 @@ export function DesmosCalculator({
               onDockedChange(false);
             }}
             aria-pressed={expanded && !docked}
-            aria-label={expanded && !docked ? "Shrink the calculator" : "Expand the calculator"}
-            title={expanded && !docked ? "Shrink" : "Expand"}
+            aria-label={expanded && !docked ? t("Shrink the calculator") : t("Expand the calculator")}
+            title={expanded && !docked ? t("Shrink") : t("Expand")}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-divider hover:text-text focus-visible:outline-2 focus-visible:outline-blue"
           >
             {expanded && !docked ? <ShrinkIcon className="h-4 w-4" /> : <ExpandIcon className="h-4 w-4" />}
@@ -410,19 +412,20 @@ export function DesmosCalculator({
             {status === "loading" ? (
               <>
                 <p className="text-sm text-text-2" role="status">
-                  {slow ? "Still loading the calculator." : "Loading the calculator…"}
+                  {slow ? t("Still loading the calculator.") : t("Loading the calculator…")}
                 </p>
                 {slow && (
                   <p className="text-xs text-text-3">
-                    This connection is slow. You can close this panel and keep working - the
-                    calculator carries on loading and will be quick to open next time.
+                    {t(
+                      "This connection is slow. You can close this panel and keep working - the calculator carries on loading and will be quick to open next time."
+                    )}
                   </p>
                 )}
               </>
             ) : (
               <>
                 <p className="text-sm text-text-2" role="alert">
-                  The calculator could not load. Check your connection.
+                  {t("The calculator could not load. Check your connection.")}
                 </p>
                 <button
                   type="button"
@@ -433,7 +436,7 @@ export function DesmosCalculator({
                   }}
                   className="min-h-11 rounded-control border border-input-border px-4 text-sm text-text hover:border-blue focus-visible:outline-2 focus-visible:outline-blue"
                 >
-                  Try again
+                  {t("Try again")}
                 </button>
               </>
             )}

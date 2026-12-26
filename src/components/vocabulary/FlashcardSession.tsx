@@ -4,8 +4,10 @@ import { useState } from "react";
 import type { VocabularyWord } from "@/lib/vocabulary";
 import { ChevronRightIcon } from "@/components/app/icons";
 import { SpeakButton } from "./SpeakButton";
+import { useT } from "@/lib/i18n/client";
 
 export function FlashcardSession({ words }: { words: VocabularyWord[] }) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const word = words[index] as VocabularyWord | undefined;
 
@@ -34,7 +36,7 @@ export function FlashcardSession({ words }: { words: VocabularyWord[] }) {
           word; the definition on the back is the part that must stay hidden
           until they flip. */}
       <p className="text-sm text-text-2" role="status" aria-live="polite">
-        Card {index + 1} of {words.length}
+        {t("Card {n} of {total}", { n: index + 1, total: words.length })}
         <span className="sr-only">: {word.word}</span>
       </p>
 
@@ -44,22 +46,22 @@ export function FlashcardSession({ words }: { words: VocabularyWord[] }) {
       <div className="mt-4 grid grid-cols-2 gap-3">
         <button
           type="button"
-          aria-label="Previous card"
+          aria-label={t("Previous card")}
           onClick={goPrev}
           disabled={index === 0}
           className="flex min-h-12 items-center justify-center gap-1.5 rounded-control border border-input-border text-text enabled:hover:bg-lift disabled:opacity-40"
         >
           <ChevronRightIcon className="h-5 w-5 rotate-180" />
-          Previous
+          {t("Previous")}
         </button>
         <button
           type="button"
-          aria-label="Next card"
+          aria-label={t("Next card")}
           onClick={goNext}
           disabled={index === words.length - 1}
           className="flex min-h-12 items-center justify-center gap-1.5 rounded-control bg-blue-button font-medium text-on-accent enabled:hover:brightness-110 disabled:opacity-40"
         >
-          Next
+          {t("Next")}
           <ChevronRightIcon className="h-5 w-5" />
         </button>
       </div>
@@ -68,6 +70,7 @@ export function FlashcardSession({ words }: { words: VocabularyWord[] }) {
 }
 
 function Flip({ word }: { word: VocabularyWord }) {
+  const t = useT();
   const [flipped, setFlipped] = useState(false);
 
   return (
@@ -122,7 +125,7 @@ function Flip({ word }: { word: VocabularyWord }) {
             />
           )}
           <p className="max-w-full font-heading text-3xl font-semibold break-words text-text">{word.word}</p>
-          <SpeakButton label="Pronounce word" text={word.word} />
+          <SpeakButton label={t("Pronounce word")} text={word.word} />
           {/* Was a <p>. It is the only thing on this face that described the
               flip, so it becomes the real control that performs it - which is
               what gives a keyboard student a way to turn the card now that
@@ -137,7 +140,7 @@ function Flip({ word }: { word: VocabularyWord }) {
             }}
             className="flex min-h-11 items-center px-3 text-text-2 hover:text-text"
           >
-            Tap to flip
+            {t("Tap to flip")}
           </button>
         </div>
 
@@ -153,7 +156,7 @@ function Flip({ word }: { word: VocabularyWord }) {
           <p className="max-w-full text-lg break-words text-text">{word.definition}</p>
           {word.example && <p className="max-w-full text-text-2 italic break-words">{word.example}</p>}
           <SpeakButton
-            label="Pronounce definition"
+            label={t("Pronounce definition")}
             text={[word.definition, word.example].filter(Boolean).join(". ")}
           />
           {/* The back face's own flip control. Worded differently from the
@@ -168,7 +171,7 @@ function Flip({ word }: { word: VocabularyWord }) {
             }}
             className="flex min-h-11 items-center px-3 text-text-2 hover:text-text"
           >
-            Tap to flip back
+            {t("Tap to flip back")}
           </button>
         </div>
       </div>

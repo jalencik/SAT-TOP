@@ -364,8 +364,8 @@ describe("the Performance screen says what it is measuring", () => {
   test("its accuracy is scoped to sessions in the label itself", () => {
     // Not in a tooltip, not in a paragraph further down - in the label a
     // student reads at the same moment they read the number.
-    assert.match(perfPage, /label="Accuracy in finished sets"/);
-    assert.doesNotMatch(perfPage, /label="Overall accuracy"/);
+    assert.match(perfPage, /label=\{t\("Accuracy in finished sets"\)\}/);
+    assert.doesNotMatch(perfPage, /label=(?:\{t\()?"Overall accuracy"/);
   });
 
   test('the topic breakdown does not claim to be "all-time"', () => {

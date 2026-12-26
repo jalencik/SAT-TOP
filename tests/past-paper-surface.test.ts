@@ -76,7 +76,7 @@ describe("a past-paper question can be named out loud", () => {
     const idLine = card.split(/\r?\n/).find((l) => l.includes("Question ID"));
     assert.ok(idLine, "no line prints the id");
     assert.ok(
-      idLine.includes("{q.id}"),
+      idLine.includes("{ id: q.id }"),
       "the id shown must be the row's own id, not its position on the page"
     );
   });

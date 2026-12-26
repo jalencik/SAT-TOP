@@ -7,6 +7,7 @@ import ts from "typescript";
 import { heightOf } from "../src/components/climb/way";
 import * as aiLimits from "../src/lib/ai-explain-limits";
 import * as practiceFilters from "../src/lib/practice-filters";
+import { makeT } from "../src/lib/i18n/translate";
 
 // The way back into work a student has already started, and the two places it
 // was being thrown away.
@@ -181,6 +182,8 @@ async function home(resumeSection: Section | null, runs: Partial<Record<Section,
     "@/components/climb/Mountain": { Mountain: nothing },
     "@/components/climb/SectionTile": appFile("src/components/climb/SectionTile.tsx", { "@/components/app/icons": icons }),
     "@/components/climb/way": { heightOf },
+    // The English lines, as an English-speaking student sees them.
+    "@/lib/i18n/server": { getT: async () => makeT("en") },
   });
   return draw(jsx(Home, { searchParams: Promise.resolve({}) }));
 }
@@ -264,8 +267,9 @@ describe("the resume link goes to the run, not to a new draw", () => {
     // Drawn by ActiveRunCard, which reads the run again when the page is shown.
     const card = readFileSync(path.join(__dirname, "..", "src/components/practice/ActiveRunCard.tsx"), "utf8");
     assert.match(card, /href=\{run\.href\}/);
-    assert.match(card, /\{run\.position\}/);
-    assert.match(card, /\{run\.total\}/);
+    // Both numbers go into the one translated line, off the row.
+    assert.match(card, /position: run\.position\b/);
+    assert.match(card, /total: run\.total\b/);
     // Above <FilterTree>, which is where Start lives - a way back offered
     // BELOW the button that ends the run is not a way back.
     assert.ok(
@@ -429,6 +433,8 @@ describe("the Activate empty state has a way out", () => {
       "@/lib/ai-explain-limits": aiLimits,
       "@/lib/vocabulary": { getPracticeQueue: async () => due },
       "@/components/vocabulary/ActivateSession": { ActivateSession: () => SESSION },
+      // The English lines, as an English-speaking student sees them.
+      "@/lib/i18n/server": { getT: async () => makeT("en") },
     });
     return draw(jsx(Page, {}));
   }

@@ -179,7 +179,9 @@ describe("every question screen draws the same choice", () => {
     const names = props.slice(props.indexOf("}: {"), props.indexOf("\n}) {")).match(/^ {2}(\w+)\??:/gm);
     assert.deepEqual(
       names?.map((name) => name.replace(/[\s?:]/g, "")).sort(),
-      ["eliminated", "html", "label", "locked", "onPick", "onToggleEliminate", "selected", "showEliminate", "state"],
+      // `t` is the screen's translator for the hidden words (Correct, Undo,
+      // Cross out choice A); it has no say in how the box is drawn.
+      ["eliminated", "html", "label", "locked", "onPick", "onToggleEliminate", "selected", "showEliminate", "state", "t"],
       "a new prop: check that it does not change the box from one screen to the next"
     );
   });
