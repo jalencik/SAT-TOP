@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
-import { VocabIcon } from "@/components/app/icons";
+import { ArrowLeftIcon, VocabIcon } from "@/components/app/icons";
 import { CalculatorIcon, ReferenceIcon, CloseIcon } from "@/components/practice/exam-icons";
 import { ExamTimer } from "@/components/practice/ExamTimer";
 import { type PracticeClock, useTotalSeconds } from "@/components/practice/practice-clock";
@@ -110,13 +110,17 @@ export function ExamTopBar({
     <QuestionBar
       start={
         <>
+          {/* Read as a button (Dec 26, the owner: "exit button right over there
+              kinda looks faint"). It was grey words on the bar; now the bar's own text colour
+              with an arrow on a soft plate, in the same place and size. */}
           <Link
             href={backHref}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control px-2 text-base text-text-2 hover:bg-surface hover:text-text"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control bg-text/10 px-3 text-base font-medium text-text transition-colors duration-150 hover:bg-text/20"
           >
+            <ArrowLeftIcon className="h-4 w-4" strokeWidth={2.25} />
             Exit
           </Link>
-          <span className="hidden min-w-0 truncate text-sm text-text-3 md:block">{moduleLabel}</span>
+          <span className="hidden min-w-0 truncate text-sm text-text-2 md:block">{moduleLabel}</span>
         </>
       }
       clock={
