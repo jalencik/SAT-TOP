@@ -1,5 +1,6 @@
 "use server";
 
+import { elapsedSecondsSince } from "@/lib/practice-elapsed";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { DEFAULT_TIMING_MODE, isTimingMode, type TimingMode } from "@/lib/practice-timing";
 import { getAnnotations, type Annotation } from "@/lib/annotations";
@@ -364,10 +365,7 @@ export type ActiveSession = {
   timingMode: TimingMode;
 };
 
-function elapsedSecondsSince(startedAt: string, pausedMs: number): number {
-  const raw = Date.now() - new Date(startedAt).getTime() - pausedMs;
-  return Math.max(0, Math.floor(raw / 1000));
-}
+
 
 // Starts a new run. Any run already active in this section is retired first
 // - practice_sessions_one_active_idx allows only one, so a stale one left
@@ -474,7 +472,7 @@ export async function getResumableSession(sessionId: string, section: Section): 
   // for the snapshot, and if Postgres says that column does not exist (42703),
   // ask again without it and carry on with nulls. Once the migration is
   // applied the retry never fires again.
-  const BASE_COLUMNS = "id, question_ids, current_index, eliminated, started_at, paused_ms, filters, session_length";
+  const BASE_COLUMNS = "id, question_ids, current_index, eliminated, started_at, paused_ms, last_seen_at, filters, session_length";
   const SNAPSHOT_COLUMNS = `${BASE_COLUMNS}, pool_size, reusing_answered, timing_mode`;
 
   const readRow = (columns: string) =>
@@ -509,7 +507,11 @@ export async function getResumableSession(sessionId: string, section: Section): 
     questionIds,
     currentIndex,
     eliminated: (data.eliminated as Record<string, string[]>) ?? {},
-    elapsedSeconds: elapsedSecondsSince(data.started_at as string, (data.paused_ms as number) ?? 0),
+    elapsedSeconds: elapsedSecondsSince(
+      data.started_at as string,
+      (data.paused_ms as number) ?? 0,
+      (data.last_seen_at as string | null) ?? null
+    ),
     startedAt: (data.started_at as string | null) ?? null,
     filters: (data.filters as FilterParams) ?? {},
     sessionLength: (data.session_length as string) ?? "25",
