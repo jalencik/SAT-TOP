@@ -74,7 +74,11 @@ export function ExamActionBar({
         type="button"
         onClick={onNext}
         disabled={nextDisabled}
-        className={`${MAIN_BUTTON} w-[6.75rem] shrink-0 min-[360px]:w-[7.25rem]`}
+        // Uzbek words run longer ("Ko'rib chiqish", "Saqlanmoqda…"), so the
+        // fixed width that keeps the button from jumping is a little wider.
+        className={`${MAIN_BUTTON} ${
+          locale === "uz" ? "w-[8.5rem] shrink-0 px-2 text-center leading-tight" : "w-[6.75rem] shrink-0 min-[360px]:w-[7.25rem]"
+        }`}
       >
         {/* Handed in in English ("Next", "Check", "Finish", "Review"), so the
             comparison below holds in every language. */}
