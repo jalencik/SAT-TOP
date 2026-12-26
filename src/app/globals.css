@@ -417,20 +417,48 @@ html {
    composes with the mark's own currentColor/stroke and needs no duplicate
    path. */
 @keyframes mountain-fill {
-  from {
+  /* Rises from the foot to the flag, holds full for a beat, fades, again.
+     The owner picked this one of twenty on Dec 26 ("Rise"). */
+  0% {
     clip-path: inset(100% 0 0 0);
+    opacity: 1;
   }
-  to {
+  62% {
     clip-path: inset(0 0 0 0);
+  }
+  90% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  97%,
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 0;
   }
 }
 .animate-mountain-fill {
-  animation: mountain-fill 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+  animation: mountain-fill 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-mountain-fill {
     animation: none;
     clip-path: inset(0 0 0 0);
+  }
+}
+
+/* The big mountain after Finish waits 250ms before it shows, so a quick save
+   never flashes it; then it fades in over 200ms. FinishingOverlay.tsx. */
+@keyframes finish-wait {
+  from {
+    opacity: 0;
+  }
+}
+.finish-wait {
+  animation: finish-wait 200ms ease-out 250ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .finish-wait {
+    animation: none;
   }
 }
 

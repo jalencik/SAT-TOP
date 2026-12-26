@@ -1,5 +1,6 @@
 "use client";
 
+import { RisingMountain } from "@/components/app/RisingMountain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -2072,14 +2073,15 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
-          {/* animate-spin is Tailwind's own, so this needs no keyframe of its
-              own in globals.css. Indeterminate on purpose - we do not know how
-              long the server will take, and a fake progress bar that stalls at
-              90% is worse than an honest spinner. */}
-          <div
-            aria-hidden="true"
-            className="h-10 w-10 animate-spin rounded-full border-2 border-divider border-t-text"
-          />
+          {/* THE BIG MOUNTAIN (Dec 26, the owner: "instead of that wait ... our
+              mountain doing something, and that mountain should be big").
+              Colour rises up the ridge to the flag while the module is closed
+              and scored. Indeterminate on purpose: we do not know how long the
+              server will take, and a fake progress bar that stalls at 90% is
+              worse than an honest loop. */}
+          <div aria-hidden="true" className="rounded-[2rem] bg-bar p-8 sm:p-10">
+            <RisingMountain className="h-36 w-44 sm:h-48 sm:w-60" />
+          </div>
           <div className="flex flex-col gap-1.5" role="status" aria-live="polite">
             <h1 className="font-heading text-xl font-semibold text-text">Submitting your answers</h1>
             <p className="max-w-xs text-base text-text-2">

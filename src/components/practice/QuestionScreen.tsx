@@ -1,5 +1,6 @@
 "use client";
 
+import { FinishingOverlay } from "@/components/practice/FinishingOverlay";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getQuestionBundle,
@@ -2517,6 +2518,7 @@ export function QuestionScreen({
       data-paper={book ? undefined : "page"}
       className="exam-surface fixed inset-0 z-50 flex flex-col bg-canvas outline-none"
     >
+      {finishing && <FinishingOverlay label="Saving your results" />}
       {/* Screen reader users move by heading before anything else, and this is
           the core screen of the product. Hidden, because the question itself is
           the heading on screen. It is also the name read out by the focus move
