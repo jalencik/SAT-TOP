@@ -2411,6 +2411,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                   // idle warm-up makes.
                   onIntent={prefetchDesmosNow}
                   label="Calculator"
+                  shortLabel="Calc"
                   icon={<CalculatorIcon className="h-5 w-5" />}
                 />
                 <BarButton

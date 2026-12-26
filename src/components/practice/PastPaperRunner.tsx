@@ -1938,6 +1938,7 @@ export function PastPaperRunner({
                     setCalculatorOpen((open) => !open);
                   }}
                   label="Calculator"
+                  shortLabel="Calc"
                   icon={<CalculatorIcon className="h-5 w-5" />}
                   onIntent={prefetchDesmosNow}
                 />
