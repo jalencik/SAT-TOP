@@ -73,7 +73,14 @@ export default async function BookALessonPage({
 
   return (
     <div className="flex flex-1 flex-col">
-      <LessonSignupForm mentorSlug={mentor?.id ?? ""} mentorName={mentor?.name ?? ""} startIn={startIn} />
+      <LessonSignupForm
+        mentorSlug={mentor?.id ?? ""}
+        mentorName={mentor?.name ?? ""}
+        mentorRole={mentor?.role ?? ""}
+        mentorScore={mentor?.scoreLabel ?? ""}
+        mentorPhoto={mentor?.photoUrl ?? ""}
+        startIn={startIn}
+      />
       <Footer />
     </div>
   );

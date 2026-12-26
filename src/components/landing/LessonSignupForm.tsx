@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { flushSync } from "react-dom";
 import {
   TELEGRAM_ADMIN_USERNAME,
@@ -53,13 +55,28 @@ const FIELD =
 
 const TONE_CLASS = { yellow: "text-yellow", blue: "text-blue" };
 
+// WHO THE LESSON IS WITH (Dec 26 audit, F-009): a teacher's "Book a lesson"
+// opened this form with no sign of which teacher it was for. The row comes
+// only from the published teacher list, never from the address (see the
+// page), and the general form shows none.
+const MENTOR_COPY: Record<Locale, { with: string; change: string }> = {
+  en: { with: "Your lesson with", change: "Change teacher" },
+  uz: { with: "Darsingiz ustozi", change: "Ustozni almashtirish" },
+};
+
 export function LessonSignupForm({
   mentorSlug,
   mentorName,
+  mentorRole = "",
+  mentorScore = "",
+  mentorPhoto = "",
   startIn,
 }: {
   mentorSlug: string;
   mentorName: string;
+  mentorRole?: string;
+  mentorScore?: string;
+  mentorPhoto?: string;
   startIn: Locale;
 }) {
   const [locale, setLocale] = useState<Locale>(startIn);
@@ -221,6 +238,34 @@ export function LessonSignupForm({
                   {/* Which two words are colored is decided per language in
                       lesson-signup-content.ts, because the Uzbek line does not
                       put them in the same place. */}
+                  {mentorName !== "" && (
+                    <div className="mb-5 flex items-center gap-3 rounded-control bg-canvas p-3">
+                      {mentorPhoto !== "" && (
+                        <Image
+                          src={mentorPhoto}
+                          alt=""
+                          width={56}
+                          height={56}
+                          className="h-14 w-14 shrink-0 rounded-full object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-text-2">{MENTOR_COPY[locale].with}</p>
+                        <p className="font-semibold">{mentorName}</p>
+                        {(mentorRole !== "" || mentorScore !== "") && (
+                          <p className="text-sm text-text-2">
+                            {[mentorRole, mentorScore].filter(Boolean).join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                      <Link
+                        href={locale === "uz" ? "/uz#oqituvchilar" : "/#teachers"}
+                        className="flex min-h-11 shrink-0 items-center text-sm text-blue-on-wash underline underline-offset-4"
+                      >
+                        {MENTOR_COPY[locale].change}
+                      </Link>
+                    </div>
+                  )}
                   <h1 className="font-heading text-2xl leading-tight font-semibold text-balance sm:text-[1.75rem]">
                     <Segments of={copy.headline} />
                   </h1>
