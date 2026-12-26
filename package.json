@@ -19,6 +19,7 @@
     "verify-mock-review": "tsx scripts/verify-mock-review.ts",
     "verify-score-model": "tsx scripts/verify-score-model.ts",
     "verify-mathml": "tsx scripts/verify-mathml.ts",
+    "check-uz": "tsx scripts/check-uz.ts",
     "test": "node --conditions=react-server --import tsx --test \"tests/**/*.test.ts\""
   },
   "dependencies": {

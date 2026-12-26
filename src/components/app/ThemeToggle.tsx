@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { SunIcon, MoonIcon } from "@/components/app/icons";
+import { useT } from "@/lib/i18n/client";
 
 // HOW THE SITE LOOKS ON THIS PHONE. Two choices, both kept in the browser:
 //   theme   dark, light, or the same as the phone      <html data-theme>
@@ -82,18 +83,19 @@ export function usePage(): [Page, (page: Page) => void] {
 // shows the destination, matching how most apps label this control.
 export function ThemeToggle({ className = "", withLabel = false }: { className?: string; withLabel?: boolean }) {
   const [theme, setTheme] = useTheme();
+  const t = useT();
   const next: Theme = theme === "dark" ? "light" : "dark";
 
   return (
     <button
       type="button"
       onClick={() => setTheme(next)}
-      aria-label={`Switch to ${next} mode`}
-      title={`Switch to ${next} mode`}
+      aria-label={next === "dark" ? t("Switch to dark mode") : t("Switch to light mode")}
+      title={next === "dark" ? t("Switch to dark mode") : t("Switch to light mode")}
       className={`flex min-h-11 items-center gap-2 rounded-control ${className}`}
     >
       {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-      {withLabel && <span className="text-sm">{theme === "dark" ? "Light mode" : "Dark mode"}</span>}
+      {withLabel && <span className="text-sm">{theme === "dark" ? t("Light mode") : t("Dark mode")}</span>}
     </button>
   );
 }

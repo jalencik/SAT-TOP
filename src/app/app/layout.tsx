@@ -8,6 +8,7 @@ import { clerkAppearance } from "@/lib/clerk-appearance";
 import { AppShellClient } from "@/components/app/AppShellClient";
 import { countUnreadForUser } from "@/lib/support";
 import { countOpenCommunityReports } from "@/lib/community";
+import { getLocale } from "@/lib/i18n/server";
 
 // Every route under /app is protected here, once, so future steps never
 // have to remember to add their own auth check (CLAUDE.md non-negotiable #3).
@@ -71,7 +72,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // one Clerk call and an upsert inside this request, on purpose (see the
   // comment above currentUser() there). Anything added here is added to the
   // first paint of every signed-in page.
-  const [profile, unreadMessages] = await Promise.all([syncCurrentProfile(), countUnreadForUser()]);
+  const [profile, unreadMessages, locale] = await Promise.all([
+    syncCurrentProfile(),
+    countUnreadForUser(),
+    getLocale(),
+  ]);
   // Community messages waiting on a moderator, for the badge on the Admin nav
   // item - the same mechanism countUnreadForUser() already feeds, rather than
   // a second one. Staff only: countOpenCommunityReports() re-checks the role
@@ -115,6 +120,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     // session token fresh through a three-hour mock.
     <ClerkProvider appearance={clerkAppearance} afterSignOutUrl="/" telemetry={{ disabled: true }}>
       <AppShellClient
+        locale={locale}
         isStaff={isStaffRole(profile.role)}
         // || not ??: a placeholder profile row carries "" rather than null for
         // both fields, and ?? only falls through on null - so the shell printed

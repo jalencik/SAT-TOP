@@ -6,6 +6,8 @@ import { MobileBottomBar } from "@/components/app/MobileBottomBar";
 import { BugReportModal } from "@/components/app/BugReportModal";
 import { ContactSupportPanel } from "@/components/app/ContactSupportPanel";
 import { useScrollMemory } from "@/components/app/useScrollMemory";
+import { LocaleProvider, useLocale, useT } from "@/lib/i18n/client";
+import type { Locale } from "@/lib/i18n/locale";
 
 // ---------------------------------------------------------------------------
 // Taking the app chrome out of the tab order for the length of a mock exam
@@ -81,7 +83,27 @@ function useChromeLocked(): boolean {
   return useSyncExternalStore(subscribeToChromeLock, chromeLocked, () => false);
 }
 
-export function AppShellClient({
+// The language wraps the whole shell, so the sidebar, the phone bar and every
+// page read the same choice. It comes from the server (the cookie), so the
+// first paint is already in the student's language.
+export function AppShellClient(props: ShellProps & { locale?: Locale }) {
+  return (
+    <LocaleProvider locale={props.locale ?? "en"}>
+      <Shell {...props} />
+    </LocaleProvider>
+  );
+}
+
+type ShellProps = {
+  isStaff: boolean;
+  profileName: string;
+  roleLabel: string;
+  unreadMessages?: number;
+  openCommunityReports?: number;
+  children: ReactNode;
+};
+
+function Shell({
   isStaff,
   profileName,
   roleLabel,
@@ -98,6 +120,8 @@ export function AppShellClient({
   openCommunityReports?: number;
   children: ReactNode;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [bugOpen, setBugOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   // True while a mock exam is on screen - see lockAppChrome above.
@@ -130,7 +154,7 @@ export function AppShellClient({
     //
     // The refusal now lives on .exam-surface in globals.css - the question
     // itself, which is the only place the owner asked for it.
-    <div className="flex h-dvh overflow-hidden">
+    <div lang={locale} className="flex h-dvh overflow-hidden">
       {/* Skip link. A keyboard or screen-reader student otherwise tabs through
           the whole sidebar - eleven destinations, the profile block and two
           support buttons - before reaching the question they came for, on
@@ -146,7 +170,7 @@ export function AppShellClient({
         inert={chromeInert}
         className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:flex focus-visible:min-h-11 focus-visible:items-center focus-visible:rounded-control focus-visible:bg-blue-button focus-visible:px-4 focus-visible:text-sm focus-visible:font-medium focus-visible:text-on-accent"
       >
-        Skip to content
+        {t("Skip to content")}
       </a>
       {/* `contents` on the wrapper, so it generates no box of its own and the
           sidebar stays the same flex child of the shell it has always been -

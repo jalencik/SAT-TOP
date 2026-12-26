@@ -20,9 +20,12 @@ import {
   ShieldIcon,
   MountainIcon,
   SettingsIcon,
+  GlobeIcon,
   ChevronsLeftIcon,
 } from "@/components/app/icons";
 import { SocialModal } from "@/components/app/SocialModal";
+import { LANGUAGE_NAMES } from "@/components/app/LanguageSwitch";
+import { useLocale, useSetLocale, useT } from "@/lib/i18n/client";
 
 type NavItem = {
   label: string;
@@ -36,6 +39,8 @@ type NavItem = {
   // reported messages - a screen reader saying "3 unread" about a moderation
   // queue is telling a mentor something that is not true.
   badgeLabel?: string;
+  // A label that is already in the language it should be shown in.
+  keepLabel?: boolean;
 };
 
 type Group = { title: string; items: NavItem[] };
@@ -44,6 +49,7 @@ function buildGroups(opts: {
   onBugReport: () => void;
   onContactSupport: () => void;
   unreadMessages: number;
+  language?: { label: string; onClick: () => void };
 }): Group[] {
   return [
     {
@@ -100,6 +106,10 @@ function buildGroups(opts: {
         { label: "Settings", href: "/app/settings", icon: SettingsIcon },
         { label: "Report a problem", icon: BugIcon, onClick: opts.onBugReport },
         { label: "Contact support", icon: MessageIcon, onClick: opts.onContactSupport },
+        // The other language, named in itself ("O'zbekcha" / "English").
+        ...(opts.language
+          ? [{ label: opts.language.label, icon: GlobeIcon, onClick: opts.language.onClick, keepLabel: true }]
+          : []),
       ],
     },
   ];
@@ -151,7 +161,23 @@ export function Sidebar({
   onContactSupport: () => void;
 }) {
   const pathname = usePathname();
-  const groups = buildGroups({ onBugReport, onContactSupport, unreadMessages });
+  const t = useT();
+  const locale = useLocale();
+  const setLocale = useSetLocale();
+  const nextLocale = locale === "uz" ? "en" : "uz";
+  const groups = buildGroups({
+    onBugReport,
+    onContactSupport,
+    unreadMessages,
+    language: { label: LANGUAGE_NAMES[nextLocale], onClick: () => setLocale(nextLocale) },
+  }).map((group) => ({
+    ...group,
+    title: t(group.title),
+    items: group.items.map((item) => ({
+      ...item,
+      label: item.keepLabel ? item.label : t(item.label),
+    })),
+  }));
   const [collapsed, setCollapsed] = useState(false);
   const [socialOpen, setSocialOpen] = useState(false);
 
@@ -181,7 +207,7 @@ export function Sidebar({
     // navigation; MobileBottomBar is the same navigation at phone width, and
     // the two never render together (md:flex here, md:hidden there).
     <nav
-      aria-label="Main"
+      aria-label={t("Main")}
       // The deep blue of the menu, in the light theme as well (globals.css).
       data-bar="menu"
       className={`hidden h-full shrink-0 flex-col bg-bar transition-[width] duration-200 md:flex ${
@@ -191,7 +217,7 @@ export function Sidebar({
       <Link
         href="/app"
         className="flex shrink-0 items-center gap-3 px-5 py-6"
-        aria-label="SAT TOP home"
+        aria-label={t("SAT TOP home")}
         title="SAT TOP"
       >
         <MountainIcon className="h-7 w-7 shrink-0 text-text" strokeWidth={2.25} />
@@ -261,13 +287,13 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={() => setSocialOpen(true)}
-                title="Follow us"
+                title={t("Follow us")}
                 className={`flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-[0.9375rem] text-text-2 transition-colors hover:bg-canvas hover:text-text ${
                   collapsed ? "justify-center" : ""
                 }`}
               >
                 <MessageIconStand />
-                {!collapsed && <span className="flex-1 text-left">Follow us</span>}
+                {!collapsed && <span className="flex-1 text-left">{t("Follow us")}</span>}
               </button>
             </li>
             {isStaff && (
@@ -278,11 +304,11 @@ export function Sidebar({
                   // own - staff have one place to look, and the room's
                   // moderation queue is two clicks under this link.
                   item={{
-                    label: "Admin",
+                    label: t("Admin"),
                     href: "/app/admin",
                     icon: ShieldIcon,
                     badge: openCommunityReports || undefined,
-                    badgeLabel: "reported messages waiting",
+                    badgeLabel: t("reported messages waiting"),
                   }}
                   active={isCurrent("/app/admin", pathname)}
                   here={pathname === "/app/admin"}
@@ -358,8 +384,8 @@ export function Sidebar({
               bug the row was created to end. */}
           <Link
             href="/app/settings"
-            aria-label="Settings"
-            title="Settings"
+            aria-label={t("Settings")}
+            title={t("Settings")}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-3 transition-colors hover:bg-canvas hover:text-text"
           >
             <SettingsIcon />
@@ -367,8 +393,8 @@ export function Sidebar({
           <button
             type="button"
             onClick={toggleCollapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? t("Expand sidebar") : t("Collapse sidebar")}
+            title={collapsed ? t("Expand sidebar") : t("Collapse sidebar")}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-3 transition-colors hover:bg-canvas hover:text-text"
           >
             <ChevronsLeftIcon className={collapsed ? "rotate-180" : ""} />
@@ -410,6 +436,7 @@ function SidebarLink({
   collapsed: boolean;
 }) {
   const Icon = item.icon;
+  const t = useT();
   const content = (
     <>
       <span className="relative">
@@ -425,7 +452,7 @@ function SidebarLink({
           collapsed rail was nine unlabelled icons. */}
       <span className={collapsed ? "sr-only" : "flex-1"}>{item.label}</span>
       {!collapsed && item.comingSoon && (
-        <span className="rounded-chip border border-divider px-1.5 py-0.5 text-note text-text-3">Soon</span>
+        <span className="rounded-chip border border-divider px-1.5 py-0.5 text-note text-text-3">{t("Soon")}</span>
       )}
       {!!item.badge && (
         // Collapsing the sidebar used to DROP the unread count: expanded, the
@@ -459,7 +486,7 @@ function SidebarLink({
               {item.badge} {item.badgeLabel}
             </span>
           ) : (
-            <span className="sr-only">{item.badge} unread</span>
+            <span className="sr-only">{item.badge} {t("unread")}</span>
           )}
         </>
       )}

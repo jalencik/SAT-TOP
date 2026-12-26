@@ -5,6 +5,7 @@ import { isStaffRole, ROLE_LABELS } from "@/lib/roles";
 import { AppShellClient } from "@/components/app/AppShellClient";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Footer } from "@/components/landing/Footer";
+import { getLocale } from "@/lib/i18n/server";
 
 // /courses is deliberately public - courses.ts's getCourses() has no auth
 // check, so a visitor can browse the catalog before ever signing up,
@@ -74,9 +75,10 @@ export default async function CoursesLayout({ children }: { children: ReactNode 
     );
   }
 
-  const profile = await syncCurrentProfile();
+  const [profile, locale] = await Promise.all([syncCurrentProfile(), getLocale()]);
   return (
     <AppShellClient
+      locale={locale}
       isStaff={isStaffRole(profile.role)}
       profileName={profile.name ?? profile.email}
       roleLabel={ROLE_LABELS[profile.role]}

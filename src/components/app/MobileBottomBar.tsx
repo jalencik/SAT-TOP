@@ -24,6 +24,8 @@ import {
   ListIcon,
 } from "@/components/app/icons";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { LanguageToggle } from "@/components/app/LanguageSwitch";
+import { useT } from "@/lib/i18n/client";
 import { CloseIcon } from "@/components/practice/exam-icons";
 
 // Five tabs at 375px is 75px each - comfortably past the 44px minimum
@@ -158,6 +160,7 @@ export function MobileBottomBar({
   openCommunityReports?: number;
 }) {
   const pathname = usePathname();
+  const t = useT();
   // THE SHEET STAYS UP UNTIL THE PAGE IT OPENED ONTO HAS CHANGED.
   //
   // It used to close the instant a row was tapped. On a phone that meant the
@@ -251,7 +254,7 @@ export function MobileBottomBar({
                   the reserved space. 20px icon + 2px gap + 26px = 48px, still
                   inside the 56px bar. */}
               <span className="flex h-[26px] w-full items-start justify-center text-center leading-[13px]">
-                {item.label}
+                {t(item.label)}
               </span>
             </Link>
           );
@@ -280,11 +283,11 @@ export function MobileBottomBar({
           {/* Same reserved label box as the four tabs, so this one's icon sits
               on the same baseline as theirs. */}
           <span className="flex h-[26px] w-full items-start justify-center text-center leading-[13px]">
-            More
+            {t("More")}
           </span>
           {unreadMessages > 0 && (
             <span className="sr-only">
-              {unreadMessages} unread {unreadMessages === 1 ? "message" : "messages"}
+              {unreadMessages === 1 ? t("{n} unread message", { n: 1 }) : t("{n} unread messages", { n: unreadMessages })}
             </span>
           )}
           {/* Its own sentence rather than folded into the one above: the dot
@@ -292,7 +295,9 @@ export function MobileBottomBar({
               said about a moderation queue would be untrue. */}
           {openCommunityReports > 0 && (
             <span className="sr-only">
-              {openCommunityReports} reported {openCommunityReports === 1 ? "message" : "messages"} waiting
+              {openCommunityReports === 1
+                ? t("{n} reported message waiting", { n: 1 })
+                : t("{n} reported messages waiting", { n: openCommunityReports })}
             </span>
           )}
         </button>
@@ -311,10 +316,10 @@ export function MobileBottomBar({
             className="animate-rise max-h-[80vh] w-full overflow-y-auto overscroll-contain rounded-t-[20px] bg-bar pb-6 outline-none"
           >
             <div className="flex items-center justify-between border-b border-divider px-5 py-4">
-              <p id="more-sheet-title" className="font-heading text-lg font-semibold text-text">More</p>
+              <p id="more-sheet-title" className="font-heading text-lg font-semibold text-text">{t("More")}</p>
               <button
                 onClick={() => setMoreOpen(false)}
-                aria-label="Close"
+                aria-label={t("Close")}
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-text-2 hover:bg-lift hover:text-text"
               >
                 <CloseIcon aria-hidden="true" className="h-5 w-5" />
@@ -341,7 +346,7 @@ export function MobileBottomBar({
                     >
                       <PendingBar isActive={current} className="inset-y-2 left-0 w-[2px]" />
                       <Icon className="text-text-3" />
-                      {item.label}
+                      {t(item.label)}
                       {item.href === "/app/messages" && unreadMessages > 0 && (
                         <span className="ml-auto min-w-5 rounded-full bg-blue px-1.5 text-center text-xs font-medium text-on-blue">
                           {unreadMessages > 99 ? "99+" : unreadMessages}
@@ -361,11 +366,11 @@ export function MobileBottomBar({
                   >
                     <PendingBar isActive={pathname === "/app/admin"} className="inset-y-2 left-0 w-[2px]" />
                     <ShieldIcon className="text-text-3" />
-                    Admin
+                    {t("Admin")}
                     {openCommunityReports > 0 && (
                       <span className="ml-auto min-w-5 rounded-full bg-blue px-1.5 text-center text-xs font-medium text-on-blue">
                         {openCommunityReports > 99 ? "99+" : openCommunityReports}
-                        <span className="sr-only"> reported messages waiting</span>
+                        <span className="sr-only"> {t("reported messages waiting")}</span>
                       </span>
                     )}
                   </Link>
@@ -383,7 +388,7 @@ export function MobileBottomBar({
                     className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left text-sm text-text-2 hover:bg-canvas hover:text-text"
                   >
                     <MessageIcon className="text-text-3" />
-                    Contact support
+                    {t("Contact support")}
                   </button>
                 </li>
               )}
@@ -398,7 +403,7 @@ export function MobileBottomBar({
                     className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left text-sm text-text-2 hover:bg-canvas hover:text-text"
                   >
                     <BugIcon className="text-text-3" />
-                    Report a problem
+                    {t("Report a problem")}
                   </button>
                 </li>
               )}
@@ -409,6 +414,9 @@ export function MobileBottomBar({
                     practice overflow menu, so a phone student could only find
                     it mid-question. */}
                 <ThemeToggle withLabel className="text-text-2 hover:text-text" />
+              </li>
+              <li className="px-3">
+                <LanguageToggle className="text-text-2 hover:text-text" onDone={() => setMoreOpen(false)} />
               </li>
             </ul>
           </div>
