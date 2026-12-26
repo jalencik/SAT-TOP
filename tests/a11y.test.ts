@@ -336,7 +336,8 @@ describe("UI-07: the hero's proof figures announce their label once", () => {
   test("the label is the dt itself, not an sr-only dt plus a visible span", () => {
     assert.doesNotMatch(src, /<dt className="sr-only">/);
     assert.match(src, /<dt[^>]*>\{label\}<\/dt>/);
-    assert.match(src, /<dd[^>]*>\{value\}<\/dd>/);
+    // The value may count up to itself (CountUp, Dec 26); it is still the dd's only content.
+    assert.match(src, /<dd[^>]*>\s*(?:\{value\}|<CountUp value=\{value\} \/>)\s*<\/dd>/);
     // Value above label visually, label first in the DOM order a dl needs.
     assert.match(src, /flex-col-reverse/);
   });

@@ -1,7 +1,7 @@
-import { SignIn, ClerkProvider } from "@clerk/nextjs";
+import { SignIn, ClerkLoading, ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { AuthFrame } from "@/components/landing/AuthFrame";
+import { AuthBoxSkeleton, AuthFrame } from "@/components/landing/AuthFrame";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 
 export const metadata = {
@@ -61,6 +61,9 @@ export default async function SignInPage() {
             here from a deep link (/sign-in?redirect_url=/app/mistakes) still
             lands back where they were going. ?auth=login fires the welcome
             toast on the dashboard - see AuthToast.tsx. */}
+        <ClerkLoading>
+          <AuthBoxSkeleton />
+        </ClerkLoading>
         <SignIn withSignUp signUpUrl="/sign-up" fallbackRedirectUrl="/app?auth=login" />
       </AuthFrame>
     </ClerkProvider>

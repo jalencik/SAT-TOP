@@ -12,7 +12,7 @@ export function Results({ content }: { content: ResultsSection }) {
   return (
     <Section id="results">
       <div className="grid gap-6 lg:grid-cols-2 lg:items-center lg:gap-14">
-        <div>
+        <div data-reveal-item="">
           <SectionTitle>{content.heading}</SectionTitle>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-pretty text-text-2 sm:text-lg">
             {stats.studentCount} students have sat the exam after preparing with us. Each of them gained between{" "}
@@ -20,7 +20,7 @@ export function Results({ content }: { content: ResultsSection }) {
             {above > 0 && `, and together they average ${above} points more than the average test taker`}.
           </p>
         </div>
-        <div>
+        <div data-reveal-item="120">
           <ScoreRidge
             ours={stats.averageScore}
             oursLabel="Our students' average"
@@ -34,7 +34,9 @@ export function Results({ content }: { content: ResultsSection }) {
       </div>
 
       {students.length > 0 ? (
-        <ScoreExplorer students={students} />
+        <div data-reveal-item="">
+          <ScoreExplorer students={students} />
+        </div>
       ) : (
         <p className="mt-8 max-w-2xl text-base leading-relaxed text-text-2">
           Score reports of single students appear here as they agree to have them published. The figures above are the

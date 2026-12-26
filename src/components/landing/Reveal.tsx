@@ -51,8 +51,22 @@ export function Reveal({
     if (typeof IntersectionObserver === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    if (delayMs > 0) el.style.setProperty("--reveal-delay", `${delayMs}ms`);
-    el.classList.add("reveal");
+    // A section whose parts are marked data-reveal-item brings them in one by
+    // one, each as IT is scrolled to, rather than all at once with the
+    // section: on a phone the last card of a grid is a screen below the
+    // first. The section itself then holds still, so nothing fades twice.
+    const items = Array.from(el.querySelectorAll<HTMLElement>("[data-reveal-item]"));
+    const targets: HTMLElement[] = items.length > 0 ? items : [el];
+    if (items.length > 0) {
+      el.classList.add("reveal-items");
+      for (const item of items) {
+        const own = Number(item.dataset.revealItem);
+        if (own > 0) item.style.setProperty("--reveal-delay", `${own}ms`);
+      }
+    } else {
+      if (delayMs > 0) el.style.setProperty("--reveal-delay", `${delayMs}ms`);
+      el.classList.add("reveal");
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -67,10 +81,10 @@ export function Reveal({
       },
       // Fires a little before the top edge arrives, so the movement finishes
       // as the section settles rather than starting after it has stopped.
-      { rootMargin: "0px 0px -12% 0px", threshold: 0.05 }
+      { rootMargin: "0px 0px -10% 0px", threshold: 0.05 }
     );
 
-    observer.observe(el);
+    for (const target of targets) observer.observe(target);
     return () => observer.disconnect();
   }, [delayMs]);
 

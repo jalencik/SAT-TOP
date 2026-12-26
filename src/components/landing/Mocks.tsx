@@ -31,7 +31,7 @@ const CHOICES = [
 export function Mocks() {
   return (
     <Section id="mocks" className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-14">
-      <div>
+      <div data-reveal-item="">
         <SectionTitle>Test day, without the surprises.</SectionTitle>
         {/* The same thing /app/mocks tells a signed-in student, so the page that
             sells the mock and the page that starts it agree. */}
@@ -55,7 +55,9 @@ export function Mocks() {
           ))}
         </ul>
       </div>
-      <ExamScreenDrawing />
+      <div data-reveal-item="120">
+        <ExamScreenDrawing />
+      </div>
     </Section>
   );
 }

@@ -175,10 +175,13 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
   return (
     <header
       lang={uzbek ? "uz" : undefined}
-      className={`sticky top-0 z-50 border-b ${
+      className={`sticky top-0 z-50 border-b transition-[background-color,border-color,color] duration-300 ${
         solid ? "border-divider bg-canvas text-text" : "border-transparent text-sky-ink"
       }`}
     >
+      {/* How far down the page the visitor has climbed: a yellow line under
+          the menu that grows with the scroll (globals.css, page-climb). */}
+      <span aria-hidden="true" className="page-climb pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-sun" />
       {/* First focusable thing in the document, exactly as in the signed-in
           shell, and styled the same: invisible until focused, then a real
           44px-tall target in the top-left corner, which is where every

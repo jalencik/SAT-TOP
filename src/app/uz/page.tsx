@@ -5,6 +5,7 @@ import { ArrowRightIcon, CheckIcon } from "@/components/app/icons";
 import { Mountain } from "@/components/climb/Mountain";
 import { Footer } from "@/components/landing/Footer";
 import { LandingNav } from "@/components/landing/LandingNav";
+import { Reveal } from "@/components/landing/Reveal";
 import { ScoreRidge } from "@/components/landing/ScoreRidge";
 import { Section, SectionTitle } from "@/components/landing/Section";
 import { BESIDE_START, StartLink } from "@/components/landing/StartLink";
@@ -60,7 +61,7 @@ const PREPARATION = [
   },
   {
     title: "Natijalar sahifasi",
-    body: "Qaysi mavzu yaxshi, qaysi biri hali sust ekani ko'rinib turadi. Keyingi mashqni shunga qarab tanlaydi.",
+    body: "Qaysi mavzu yaxshi, qaysi biri hali sust ekani ko'rinib turadi. Keyingi mashqni shunga qarab tanlash oson.",
   },
   {
     title: "O'qituvchi bilan jonli darslar",
@@ -112,20 +113,24 @@ export default async function ParentsPage() {
       <LandingNav />
       <main lang="uz" className="flex-1">
         <section className="relative isolate -mt-[65px] overflow-hidden bg-sky pt-[65px] text-sky-ink">
-          <Mountain
-            climb={{ height: 0, label: "Farzandingiz, bugun", flag: "Maqsaddagi ball" }}
-            className="lg:h-[max(520px,30vw)]"
-          />
+          <div aria-hidden="true" className="hero-scroll absolute inset-0 -z-10">
+            <Mountain
+              motion="here"
+              climb={{ height: 0, label: "Farzandingiz, bugun", flag: "Maqsaddagi ball" }}
+              className="lg:h-[max(520px,30vw)]"
+            />
+          </div>
           <div className="mx-auto w-full max-w-6xl px-5 pt-4 pb-[19rem] sm:px-8 sm:pt-8 lg:min-h-[35rem] lg:pt-14 lg:pb-16">
-            <div className="max-w-[34rem]">
-              <h1 className="font-heading text-[2rem] leading-[1.15] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.125rem]">
+            <div className="hero-words max-w-[34rem]">
+              <h1 className="hero-in font-heading text-[2rem] leading-[1.15] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.125rem]">
                 Farzandingizni SAT imtihoniga tayyorlaymiz.
               </h1>
-              <p className="mt-4 max-w-[30rem] text-[1.0625rem] leading-relaxed text-pretty text-sky-ink-2 lg:mt-5 lg:text-lg">
-                Saytda {questionCount === null ? "" : `${uzNumber(questionCount)} ta `}savol va har birining izohi bor.
+              <p style={{ ["--d" as string]: "90ms" }} className="hero-in mt-4 max-w-[30rem] text-[1.0625rem] leading-relaxed text-pretty text-sky-ink-2 lg:mt-5 lg:text-lg">
+                Saytda {questionCount === null ? "" : `${uzNumber(questionCount)} ta `}savol bor, har birining rasmiy yozma
+                izohi bilan.
                 Jonli darslarni esa bu imtihonni o&apos;zi topshirgan o&apos;qituvchilar o&apos;tadi.
               </p>
-              <div className="mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4 lg:mt-8">
+              <div style={{ ["--d" as string]: "180ms" }} className="hero-in mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4 lg:mt-8">
                 <StartLink href={LESSON_SIGNUP_IN_UZBEK}>Darsga yozilish</StartLink>
                 <a
                   href="#narxlar"
@@ -138,6 +143,7 @@ export default async function ParentsPage() {
           </div>
         </section>
 
+        <Reveal>
         <Section id="sat">
           <SectionTitle>SAT nima?</SectionTitle>
           <p className="mt-4 max-w-[34em] text-base leading-relaxed text-pretty text-text-2 sm:text-lg">
@@ -168,7 +174,9 @@ export default async function ParentsPage() {
             <ArrowRightIcon className="h-5 w-5" strokeWidth={2} />
           </Link>
         </Section>
+        </Reveal>
 
+        <Reveal>
         <Section id="natijalar">
           <div className="grid gap-6 lg:grid-cols-2 lg:items-center lg:gap-14">
             <div>
@@ -193,12 +201,14 @@ export default async function ParentsPage() {
             </div>
           </div>
         </Section>
+        </Reveal>
 
+        <Reveal>
         <Section id="tayyorgarlik">
           <SectionTitle>Farzandingiz qanday tayyorlanadi</SectionTitle>
           <ul className="mt-8 grid gap-x-14 gap-y-7 sm:grid-cols-2">
-            {PREPARATION.map((item) => (
-              <li key={item.title} className="flex gap-3">
+            {PREPARATION.map((item, i) => (
+              <li key={item.title} data-reveal-item={String((i % 2) * 90)} className="flex gap-3">
                 <CheckIcon className="mt-0.5 h-6 w-6 shrink-0 text-green" strokeWidth={2} />
                 <div className="min-w-0">
                   <h3 className="text-lg leading-snug font-semibold text-text">{item.title}</h3>
@@ -208,15 +218,17 @@ export default async function ParentsPage() {
             ))}
           </ul>
         </Section>
+        </Reveal>
 
         {teachers.items.length > 0 && (
+          <Reveal>
           <Section id="oqituvchilar">
             <SectionTitle>O&apos;qituvchilar va jamoa</SectionTitle>
             <ul
               className={`mt-8 grid gap-3 sm:grid-cols-2 lg:gap-4 ${teachers.items.length % 3 === 0 ? "lg:grid-cols-3" : ""}`}
             >
-              {teachers.items.map((teacher) => (
-                <li key={teacher.id} className="flex items-center gap-4 rounded-card bg-surface p-4">
+              {teachers.items.map((teacher, i) => (
+                <li key={teacher.id} data-reveal-item={String((i % 3) * 90)} className="flex items-center gap-4 rounded-card bg-surface p-4">
                   <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-control bg-lift">
                     {teacher.photoUrl !== "" && (
                       <Image
@@ -237,9 +249,11 @@ export default async function ParentsPage() {
               ))}
             </ul>
           </Section>
+          </Reveal>
         )}
 
         {courses.items.length > 0 && (
+          <Reveal>
           <Section id="narxlar">
             <SectionTitle>Jonli darslar narxi</SectionTitle>
             <p className="mt-4 max-w-[34em] text-base leading-relaxed text-pretty text-text-2 sm:text-lg">
@@ -247,8 +261,8 @@ export default async function ParentsPage() {
               uchun.
             </p>
             <div className="mt-8 grid items-stretch gap-4 lg:grid-cols-3 lg:gap-5">
-              {courses.items.map((course) => (
-                <article key={course.id} className="flex flex-col rounded-card bg-surface p-5 sm:p-7">
+              {courses.items.map((course, i) => (
+                <article key={course.id} data-reveal-item={String((i % 3) * 90)} className="flex flex-col rounded-card bg-surface p-5 sm:p-7">
                   <h3 lang="en" className="font-heading text-xl leading-snug font-semibold text-balance text-text">
                     {course.title.replace(/ — /g, "\u00a0— ")}
                   </h3>
@@ -273,20 +287,24 @@ export default async function ParentsPage() {
               ))}
             </div>
           </Section>
+          </Reveal>
         )}
 
+        <Reveal>
         <Section id="savollar">
           <SectionTitle>Ota-onalar so&apos;raydigan savollar</SectionTitle>
           <dl className="mt-8 grid gap-x-14 gap-y-7 sm:grid-cols-2">
-            {QUESTIONS.map((item) => (
-              <div key={item.ask}>
+            {QUESTIONS.map((item, i) => (
+              <div key={item.ask} data-reveal-item={String((i % 2) * 90)}>
                 <dt className="text-lg leading-snug font-semibold text-text">{item.ask}</dt>
                 <dd className="mt-1 text-base leading-relaxed text-pretty text-text-2">{item.answer}</dd>
               </div>
             ))}
           </dl>
         </Section>
+        </Reveal>
 
+        <Reveal>
         <SummitEnd
           title="Savolingiz bormi? Yozing."
           climber="Imtihon kuni"
@@ -308,6 +326,7 @@ export default async function ParentsPage() {
           Ism va telefon raqamingizni qoldiring, o&apos;qituvchi sizga qo&apos;ng&apos;iroq qiladi. Yozish qulay
           bo&apos;lsa, Telegramda javob beramiz.
         </SummitEnd>
+        </Reveal>
       </main>
       <Footer />
     </div>

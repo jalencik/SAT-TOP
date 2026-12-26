@@ -29,11 +29,15 @@ export function Mountain({
   climb,
   className = "",
   lazy = false,
+  motion = "none",
 }: {
   climb?: Climb;
   className?: string;
   /** For a mountain far down a page: a phone fetches it when the student gets near. */
   lazy?: boolean;
+  /** On the landing page only: "here" rings the climber, "draw" draws the walked
+      path and raises the flag when the panel is scrolled to (globals.css). */
+  motion?: "none" | "here" | "draw";
 }) {
   return (
     <div aria-hidden="true" className={`absolute inset-x-0 bottom-0 -z-10 h-[400px] select-none @min-[106.25rem]:h-[23.53cqw] ${className}`}>
@@ -52,8 +56,8 @@ export function Mountain({
       </picture>
       {climb && (
         <>
-          <Way view={PHONE} climb={climb} size={1} className="min-[481px]:hidden" align="xMidYMax slice" />
-          <Way view={WIDE} climb={climb} size={1.2} className="max-[480px]:hidden" align="xMaxYMax slice" />
+          <Way view={PHONE} climb={climb} motion={motion} size={1} className="min-[481px]:hidden" align="xMidYMax slice" />
+          <Way view={WIDE} climb={climb} motion={motion} size={1.2} className="max-[480px]:hidden" align="xMaxYMax slice" />
         </>
       )}
       {/* The picture is stored with a little loss, so its last rows can be a shade off. */}
@@ -62,7 +66,22 @@ export function Mountain({
   );
 }
 
-function Way({ view, climb, size, className, align }: { view: View; climb: Climb; size: number; className: string; align: string }) {
+function Way({
+  view,
+  climb,
+  motion,
+  size,
+  className,
+  align,
+}: {
+  view: View;
+  climb: Climb;
+  motion: "none" | "here" | "draw";
+  size: number;
+  className: string;
+  align: string;
+}) {
+  const draw = motion === "draw" ? "climb-draw" : undefined;
   const { walked, left, here } = split(view.path, climb.height);
   const [x, y] = view.path[view.path.length - 1];
   const pole = 45 * size;
@@ -80,10 +99,11 @@ function Way({ view, climb, size, className, align }: { view: View; climb: Climb
       <polyline points={left} className="stroke-white" strokeWidth={3 * size} strokeDasharray={`0 ${8 * size}`} />
       {climb.height > 0 && (
         <>
-          <polyline points={walked} className="stroke-sky-ink" strokeOpacity={0.4} strokeWidth={6.5 * size} />
-          <polyline points={walked} className="stroke-white" strokeWidth={3.5 * size} />
+          <polyline points={walked} pathLength={draw ? 1 : undefined} className={`stroke-sky-ink ${draw ?? ""}`} strokeOpacity={0.4} strokeWidth={6.5 * size} />
+          <polyline points={walked} pathLength={draw ? 1 : undefined} className={`stroke-white ${draw ?? ""}`} strokeWidth={3.5 * size} />
         </>
       )}
+      <g className={draw ? "climb-flag" : undefined}>
       <line x1={x} y1={y + 2} x2={x} y2={y - pole} className="stroke-sky-ink" strokeWidth={3 * size} />
       <path
         d={`M${x + 1.5 * size} ${y - pole + 1} l${32 * size} ${10 * size} l${-32 * size} ${10 * size}Z`}
@@ -99,6 +119,10 @@ function Way({ view, climb, size, className, align }: { view: View; climb: Climb
         >
           {climb.flag}
         </text>
+      )}
+      </g>
+      {motion === "here" && (
+        <circle cx={here[0]} cy={here[1]} r={7.5 * size} className="climber-ring fill-none stroke-white" strokeWidth={3 * size} />
       )}
       <circle cx={here[0]} cy={here[1]} r={7.5 * size} className="fill-sky-ink stroke-white" strokeWidth={4 * size} />
       {/* White on the rock. Near the summit the words stand in the pale sky

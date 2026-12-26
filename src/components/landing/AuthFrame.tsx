@@ -58,3 +58,25 @@ export function AuthFrame({ line, children }: { line: string; children: ReactNod
     </main>
   );
 }
+
+// WHAT STANDS IN THE BOX WHILE THE SIGN-IN FORM IS STILL ON ITS WAY (Dec 26).
+// Clerk draws the form only once its own script has arrived, and on mobile data
+// that left an empty space under the line above for a second or more: the wait
+// the owner felt after "Start". This is the same card, the Google button and
+// the email field, drawn as calm grey shapes that breathe, so the page is
+// whole from its first frame and the real form drops into the same place.
+export function AuthBoxSkeleton() {
+  return (
+    <div aria-hidden="true" className="rounded-card bg-surface px-5 py-6 sm:px-8 sm:py-7">
+      <div className="animate-pulse space-y-4 motion-reduce:animate-none">
+        <div className="h-6 w-40 rounded-chip bg-lift" />
+        <div className="h-4 w-56 rounded-chip bg-lift" />
+        <div className="h-12 rounded-control bg-lift" />
+        <div className="h-px bg-divider" />
+        <div className="h-4 w-24 rounded-chip bg-lift" />
+        <div className="h-12 rounded-control bg-lift" />
+        <div className="h-12 rounded-control bg-blue-button/50" />
+      </div>
+    </div>
+  );
+}

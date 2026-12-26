@@ -11,13 +11,13 @@ import { SummitEnd } from "@/components/landing/SummitEnd";
 export function FinalCta() {
   return (
     <SummitEnd
-      title="Your summit is one plan away."
+      title="Start the climb today."
       climber="You, test day"
       flag="Your target score"
-      actions={<StartLink>Start free, no card needed</StartLink>}
+      actions={<StartLink>Start practicing free</StartLink>}
     >
-      Climb with the question bank, the past papers, the full-length mocks, and the mentors who have already sat this
-      exam.
+      Create a free account and begin with the question bank, released past papers and full-length mocks. No
+      card is required.
     </SummitEnd>
   );
 }

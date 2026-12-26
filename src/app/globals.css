@@ -2055,6 +2055,227 @@ select:autofill {
   }
 }
 
+/* PARTS OF A SECTION ARRIVE ONE BY ONE (Dec 26, the owner: "we need some kind
+   of animation when you actually move through it"). Reveal.tsx marks the
+   section .reveal-items and each part carrying data-reveal-item fades up as it
+   is scrolled to; a number on the attribute is its delay in ms, for a row.
+   Same safety as .reveal: without the script nothing here is ever hidden. */
+.reveal-items [data-reveal-item] {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal-items [data-reveal-item][data-revealed="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+/* THE FIRST SCREEN SETTLES IN. Plain CSS keyframes, so they run from the first
+   paint, before any script, and there is no flash: the words are drawn
+   already moving. --d staggers the headline, the line and the buttons. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+}
+.hero-in {
+  animation: hero-in 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* THE CLIMBER BREATHES. A ring that grows from the marker and fades, every
+   three seconds: "you are here" without a word. */
+@keyframes climber-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.6);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+.climber-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: climber-ring 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* THE PATH TO THE SUMMIT DRAWS ITSELF as the closing panel is scrolled into
+   view. pathLength="1" on the line makes the dash maths one number. */
+@keyframes climb-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes flag-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scaleY(0.4);
+  }
+}
+.climb-draw {
+  stroke-dasharray: 1 1;
+}
+[data-revealed="true"] .climb-draw {
+  animation: climb-draw 1800ms cubic-bezier(0.65, 0, 0.35, 1) 150ms both;
+}
+.climb-flag {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+}
+[data-revealed="true"] .climb-flag {
+  animation: flag-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 1700ms both;
+}
+
+/* SCROLLING MOVES THE MOUNTAIN, where the browser can tie an animation to the
+   scroll itself (no script, no work per frame). The mountain sinks a little
+   slower than the page and the first screen's words drift up and fade, which
+   reads as depth. Browsers without it simply do not move. */
+@keyframes hero-sink {
+  to {
+    transform: translate3d(0, 70px, 0) scale(1.04);
+  }
+}
+@keyframes hero-lift {
+  to {
+    opacity: 0.15;
+    transform: translate3d(0, -40px, 0);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .hero-scroll {
+    animation: hero-sink linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 100vh;
+  }
+  .hero-words {
+    animation: hero-lift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 90vh;
+  }
+}
+
+/* HOW FAR DOWN THE PAGE YOU ARE, as a line that climbs under the menu. */
+@keyframes page-climb {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.page-climb {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  .page-climb {
+    display: block;
+    transform-origin: 0 50%;
+    animation: page-climb linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+/* THE FEATURE CARDS SHOW WHAT THEY SAY. Each drawing plays once, when its card
+   arrives; before that (no script, or reduced motion) it simply shows its last
+   frame. */
+@keyframes fx-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes fx-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes fx-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.12);
+  }
+}
+@keyframes fx-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fx-flip {
+  0%,
+  30% {
+    transform: rotateY(0deg);
+  }
+  45%,
+  80% {
+    transform: rotateY(180deg);
+  }
+  95%,
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+.fx-line {
+  stroke-dasharray: 1 1;
+}
+[data-revealed="true"] .fx-line {
+  animation: fx-draw 1400ms cubic-bezier(0.65, 0, 0.35, 1) 250ms backwards;
+}
+.fx-bar {
+  transform-origin: 0 50%;
+}
+[data-revealed="true"] .fx-bar {
+  animation: fx-grow 1200ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-d, 200ms) backwards;
+}
+[data-revealed="true"] .fx-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fx-pop 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-d, 900ms) backwards;
+}
+[data-revealed="true"] .fx-fade {
+  animation: fx-fade 500ms ease-out var(--fx-d, 600ms) backwards;
+}
+.fx-card {
+  transform-style: preserve-3d;
+}
+.fx-card > * {
+  backface-visibility: hidden;
+}
+[data-revealed="true"] .fx-card {
+  animation: fx-flip 6s cubic-bezier(0.65, 0, 0.35, 1) 800ms infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-items [data-reveal-item],
+  .reveal-items [data-reveal-item][data-revealed="true"] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .hero-in,
+  .climber-ring,
+  .hero-scroll,
+  .hero-words,
+  .page-climb,
+  [data-revealed="true"] :is(.climb-draw, .climb-flag, .fx-line, .fx-bar, .fx-pop, .fx-fade, .fx-card) {
+    animation: none;
+  }
+  .climber-ring {
+    display: none;
+  }
+}
+
 /* A NUMBER THE PRINTED PAPER MARKS AND THIS TRANSCRIPTION COULD NOT SUPPLY.
    PaperSectionView tags these when a passage marks a question that is not in
    the file - 18 across the bank, nearly all of them graph questions the source

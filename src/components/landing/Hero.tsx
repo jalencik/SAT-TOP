@@ -1,4 +1,5 @@
 import { Mountain } from "@/components/climb/Mountain";
+import { CountUp } from "@/components/landing/CountUp";
 import { HeroAtmosphere } from "@/components/landing/HeroAtmosphere";
 import { BESIDE_START, StartLink } from "@/components/landing/StartLink";
 import { getQuestionCount, getTopMentorScore, type ResultsStats } from "@/lib/site-content";
@@ -21,10 +22,15 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
       <section className="relative isolate -mt-[65px] overflow-hidden bg-sky pt-[65px] text-sky-ink">
         <HeroAtmosphere>
           <div aria-hidden="true" className="hero-parallax absolute inset-0 -z-10">
-            <Mountain
-              climb={{ height: 0, label: "You, today", flag: "Your target score" }}
-              className="lg:h-[max(520px,30vw)]"
-            />
+            {/* Two boxes, two movements: the cursor leans the outer one, the
+                scroll sinks this one (globals.css, hero-scroll). */}
+            <div className="hero-scroll absolute inset-0">
+              <Mountain
+                motion="here"
+                climb={{ height: 0, label: "You, today", flag: "Your target score" }}
+                className="lg:h-[max(520px,30vw)]"
+              />
+            </div>
           </div>
         </HeroAtmosphere>
         {/* The page's navy over the last rows of the forest. It stays where it is
@@ -34,24 +40,24 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
         {/* On a phone the words stand over the mountain, and 19rem of sky and
             rock are kept free under them. From lg they stand beside it. */}
         <div className="mx-auto w-full max-w-6xl px-5 pt-4 pb-[19rem] sm:px-8 sm:pt-8 lg:min-h-[35rem] lg:pt-14 lg:pb-16">
-          <div className="max-w-[34rem]">
-            <h1 className="font-heading text-[2.125rem] leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.375rem]">
-              Your highest SAT score starts here.
+          <div className="hero-words max-w-[34rem]">
+            <h1 className="hero-in font-heading text-[2.125rem] leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.375rem]">
+              Reach your target SAT score.
             </h1>
-            <p className="mt-4 max-w-[30rem] text-[1.0625rem] leading-relaxed text-pretty text-sky-ink-2 lg:mt-5 lg:text-lg">
-              Practice {questions === null ? "" : `${questions} `}Digital SAT questions with written
-              explanations, full-length mocks and real past papers.{" "}
+            <p style={{ ["--d" as string]: "90ms" }} className="hero-in mt-4 max-w-[30rem] text-[1.0625rem] leading-relaxed text-pretty text-sky-ink-2 lg:mt-5 lg:text-lg">
+              Practice {questions === null ? "" : `${questions} `}Digital SAT questions with official
+              explanations, take full-length mocks and work through released past papers.{" "}
               {topScore === null
                 ? "Taught by mentors who sat this exam themselves."
                 : `Taught by mentors who scored up to ${topScore}.`}
             </p>
-            <div className="mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4 lg:mt-8">
+            <div style={{ ["--d" as string]: "180ms" }} className="hero-in mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4 lg:mt-8">
               <StartLink>Start practicing free</StartLink>
               <a
                 href="#results"
                 className={BESIDE_START}
               >
-                See our results
+                See student results
               </a>
             </div>
           </div>
@@ -77,7 +83,9 @@ function Figure({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex max-w-[12rem] min-w-0 flex-col-reverse justify-end gap-1">
       <dt className="text-sm leading-snug text-balance text-text-2 sm:text-base">{label}</dt>
-      <dd className="font-heading text-[1.375rem] leading-tight font-semibold text-text sm:text-4xl">{value}</dd>
+      <dd className="font-heading text-[1.375rem] leading-tight font-semibold text-text sm:text-4xl">
+        <CountUp value={value} />
+      </dd>
     </div>
   );
 }

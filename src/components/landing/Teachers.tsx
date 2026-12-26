@@ -96,8 +96,9 @@ export function Teachers({ content }: { content: TeachersSection }) {
             many go across is decided from the count - see teacherGridClass
             above for why. */}
         <div className={teacherGridClass(content.items.length)}>
-          {content.items.map((teacher) => (
+          {content.items.map((teacher, i) => (
             <article
+              data-reveal-item={String((i % 3) * 90)}
               key={teacher.id}
               // Dark in both themes: this is a photograph with words on it, and
               // a pale plate over a dark portrait would leave dark words on

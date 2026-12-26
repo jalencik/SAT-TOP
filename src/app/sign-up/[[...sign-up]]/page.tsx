@@ -1,7 +1,7 @@
-import { SignUp, ClerkProvider } from "@clerk/nextjs";
+import { SignUp, ClerkLoading, ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { AuthFrame } from "@/components/landing/AuthFrame";
+import { AuthBoxSkeleton, AuthFrame } from "@/components/landing/AuthFrame";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 
 export const metadata = {
@@ -30,6 +30,9 @@ export default async function SignUpPage() {
         {/* ?auth=signup fires the Changes.pdf item 13 welcome toast - see
             src/components/app/AuthToast.tsx and the matching comment in
             src/app/sign-in/[[...sign-in]]/page.tsx. */}
+        <ClerkLoading>
+          <AuthBoxSkeleton />
+        </ClerkLoading>
         <SignUp signInUrl="/sign-in" fallbackRedirectUrl="/app?auth=signup" />
       </AuthFrame>
     </ClerkProvider>

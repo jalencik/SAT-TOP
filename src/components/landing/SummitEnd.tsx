@@ -23,7 +23,7 @@ export function SummitEnd({
 }) {
   return (
     <section className="relative isolate overflow-hidden bg-sky text-sky-ink">
-      <Mountain lazy climb={{ height: 1, label: climber, flag }} className="lg:h-[max(520px,30vw)]" />
+      <Mountain lazy motion="draw" climb={{ height: 1, label: climber, flag }} className="lg:h-[max(520px,30vw)]" />
       {/* The forest runs into the footer, not into the page. */}
       <div aria-hidden="true" className="mountain-foot absolute inset-x-0 bottom-0 -z-10 h-14 [--foot:var(--color-bar)]" />
       <div className="mx-auto w-full max-w-6xl px-5 pt-12 pb-[20.5rem] sm:px-8 lg:min-h-[35rem] lg:pt-24 lg:pb-16">

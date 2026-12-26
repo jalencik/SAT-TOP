@@ -1,4 +1,3 @@
-import type { SVGProps } from "react";
 import { SampleChoice } from "@/components/landing/SampleChoice";
 import { Section, SectionTitle } from "@/components/landing/Section";
 
@@ -12,7 +11,7 @@ type FeatureStatus = "live" | "soon";
 type Feature = { id: string; title: string; body: string; status: FeatureStatus };
 
 const FEATURES: { heading: string; items: Feature[] } = {
-  heading: "Everything the exam asks of you, in one place.",
+  heading: "Every part of the Digital SAT, in one place.",
   items: [
     {
       // ADDED 2026-09-10, and it is the reason this grid existed at all.
@@ -25,13 +24,13 @@ const FEATURES: { heading: string; items: Feature[] } = {
       // ExplanationPanel.tsx, and QuestionScreen mounting it.
       id: "question-bank",
       title: "Every question, explained",
-      body: "Answer, then open the official written explanation. Every question in the bank has one.",
+      body: "Answer first, then read the official written explanation. Every question in the bank has one.",
       status: "live",
     },
     {
       id: "mocks",
-      title: "Real exam-style mocks",
-      body: "Full-length mocks under exam conditions: the same modules, the same timing and the same tools.",
+      title: "Full-length mocks",
+      body: "Adaptive mocks with the modules, timing and tools of the real exam.",
       status: "live",
     },
     {
@@ -41,8 +40,8 @@ const FEATURES: { heading: string; items: Feature[] } = {
       // contradicted itself within one scroll. The surface is real: a route,
       // a runner, marking and saved attempts, all pinned in truth.test.ts.
       id: "past-papers",
-      title: "Real past papers",
-      body: "Sit real released past papers section by section, with every answer marked and kept the moment you give it.",
+      title: "Released past papers",
+      body: "Work through released past papers section by section. Each answer is marked and saved the moment you give it.",
       status: "live",
     },
     {
@@ -76,18 +75,18 @@ const FEATURES: { heading: string; items: Feature[] } = {
       // resources can be claimed again; tests/truth.test.ts explains what has
       // to be true first, and refuses the words until then.
       id: "courses",
-      title: "Courses at your own pace",
-      body: "Video lessons from our own teachers, with chapter markers where a lesson has them, so you can jump to the part you need.",
+      title: "Video courses",
+      body: "Video lessons from our own teachers, with chapter markers where a lesson has them.",
       status: "live",
     },
     {
       id: "calculator",
-      title: "Built-in Desmos calculator",
+      title: "Desmos, built in",
       // All three places where math is solved have it: QuestionScreen,
       // ExamScreen and PastPaperRunner. Past papers went without one for a
       // while and this sentence had to say so; truth.test.ts checks each place
       // it names.
-      body: "The graphing calculator from test day, built into every math question: practice, past papers and mocks.",
+      body: "The graphing calculator from test day, beside every math question in practice, past papers and mocks.",
       status: "live",
     },
     {
@@ -97,13 +96,13 @@ const FEATURES: { heading: string; items: Feature[] } = {
       // and then met a deck of flashcards has caught the site out over
       // something it had no reason to lie about.
       id: "vocabulary",
-      title: "Vocabulary, as a game",
+      title: "Vocabulary training",
       // "use each word in context" describes a feature that does not exist.
       // Activate sends the student's typed definition to the model with one
       // instruction - "score how closely the student's definition matches the
       // saved definition's meaning" (src/lib/vocabulary.ts). It grades a
       // meaning, never a sentence the student wrote using the word.
-      body: "Build a word list from the bank, drill it with flashcards, then prove you remember what each one means.",
+      body: "Build a word list, drill it with flashcards, then show you know what each word means.",
       status: "live",
     },
     {
@@ -112,168 +111,253 @@ const FEATURES: { heading: string; items: Feature[] } = {
       // a blanket claim - see the note in Hero.tsx, which carried the same
       // sentence twice over.
       id: "live-lessons",
-      title: "Individual live lessons",
-      body: "Book one-to-one lessons and personal mentorship with the teachers whose scores are published on this page.",
+      title: "One-to-one lessons",
+      body: "Book one-to-one lessons with the teachers whose scores are published on this page.",
       status: "live",
-    },
-    {
-      // LAST ON PURPOSE, and it stays "soon".
-      //
-      // It was the SECOND cell of six - top row, directly beside the mocks -
-      // so the first thing a visitor read about this product was a caveat.
-      // That is the owner's report ("it is saying coming soon for the
-      // features already has") looked at from the page's side: the pill was
-      // not only in the wrong place, it was outnumbering everything the site
-      // does have, because the two biggest shipped surfaces were missing from
-      // the grid entirely. The one unbuilt thing now sits in the last cell,
-      // after seven that ship.
-      //
-      // CHECKED, NOT ASSUMED, on 2026-09-10. Half of this sentence IS built:
-      // the dashboard takes a test date (setExamDate, ExamCountdown.tsx) and
-      // a target score (setTargetScore, TargetScoreCard.tsx). The other half
-      // is not, and nothing in the repository writes it - no plan, roadmap,
-      // schedule or curriculum module exists anywhere under src, and nothing
-      // orders a student's next day of work. So the card keeps the pill, and
-      // tests/truth.test.ts now fails any soon card whose sentence names a
-      // capability that IS implemented, which is the guard that was missing.
-      id: "study-plan",
-      title: "A study plan that adapts",
-      body: "Tell us your test date and your target, and get a day-by-day plan that changes as you improve.",
-      status: "soon",
     },
   ],
 };
 
-// Hand-drawn rather than an icon package (CLAUDE.md: no new npm packages) and
-// deliberately specific: a timed test screen, a calendar with a stepped path,
-// a graphing screen with axes and a curve. Generic glyphs on a feature grid
-// are the single clearest tell of a template page.
-const base = {
-  width: 24,
-  height: 24,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.6,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
-};
+// THE GRID IS A SET OF SMALL SCREENS, NOT A ROW OF ICONS (Dec 26).
+// The owner: "this landing page looks vibe coded". Six thin outline icons over
+// six grey paragraphs is the clearest tell of a template. So each card now
+// SHOWS what it says - a past paper with its answers marked, a curve on the
+// graphing screen, a module timer, a flashcard turning over, a lesson video
+// with its chapter marks, a week of lesson times - and each drawing plays once
+// when its card is scrolled to (globals.css, "THE FEATURE CARDS SHOW WHAT THEY
+// SAY"). Before that, or with less motion asked for, it simply shows its last
+// frame. A card that is not built yet is not printed at all: no "Coming soon"
+// line on this page (the owner, Dec 26).
 
-function MockIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...base} {...props}>
-      <rect x="3" y="4.5" width="18" height="15" rx="1" />
-      <path d="M3 8.5h18" />
-      <circle cx="17.8" cy="6.5" r="1.1" />
-      <path d="M6.5 12.5h7M6.5 15.5h4" />
-    </svg>
-  );
-}
+// The order the cards are read in on a wide screen, and where each sits.
+const ORDER = ["past-papers", "calculator", "mocks", "vocabulary", "courses", "live-lessons"];
 
-function CourseIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M12 4.5 21 8.5l-9 4-9-4 9-4Z" />
-      <path d="M6.5 10.8V15c0 1.5 2.5 2.8 5.5 2.8s5.5-1.3 5.5-2.8v-4.2" />
-      <path d="M21 8.5v5" />
-    </svg>
-  );
-}
-
-function GraphingIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...base} {...props}>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="1" />
-      <path d="M7 16.8V7.8M7 16.8h9.8" />
-      <path d="M8.4 14.6c2 0 2.3-4.6 4.1-4.6s2 2.6 3.5 2.6" />
-    </svg>
-  );
-}
-
-function VocabIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...base} {...props}>
-      <rect x="2.8" y="5.5" width="10" height="10" rx="1" />
-      <rect x="11.2" y="8.5" width="10" height="10" rx="1" />
-      <path d="M17.4 3.4v2.4M16.2 4.6h2.4" />
-    </svg>
-  );
-}
-
-function PaperIcon(props: SVGProps<SVGSVGElement>) {
-  // A printed booklet with a folded corner: the past papers are paper.
-  return (
-    <svg {...base} {...props}>
-      <path d="M5 3.5h8.5L19 9v11.5H5Z" />
-      <path d="M13.5 3.5V9H19" />
-      <path d="M8 12.5h7M8 15.5h4.5" />
-    </svg>
-  );
-}
-
-function MentorIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...base} {...props}>
-      <rect x="3" y="4" width="18" height="13" rx="1" />
-      <path d="M8.5 20.5h7" />
-      <circle cx="12" cy="9.2" r="2" />
-      <path d="M8.6 14.2c.5-1.7 1.8-2.7 3.4-2.7s2.9 1 3.4 2.7" />
-    </svg>
-  );
-}
-
-// One color for all of them: which one it is, the picture says.
-const ICONS: Record<string, (p: SVGProps<SVGSVGElement>) => React.JSX.Element> = {
-  mocks: MockIcon,
-  "past-papers": PaperIcon,
-  courses: CourseIcon,
-  calculator: GraphingIcon,
-  vocabulary: VocabIcon,
-  "live-lessons": MentorIcon,
+// Where each card sits on a wide screen: six columns, so the cards are not all
+// the same size and the eye has somewhere to start.
+const SPAN: Record<string, string> = {
+  "past-papers": "sm:col-span-2 lg:col-span-4",
+  calculator: "lg:col-span-2",
+  mocks: "lg:col-span-2",
+  vocabulary: "lg:col-span-2",
+  courses: "lg:col-span-2",
+  "live-lessons": "sm:col-span-2 lg:col-span-6",
 };
 
 export function Features() {
   // The first one is what nothing else here has, so it is shown and not only
-  // said. The ones that are built stand under it, and what is still to come is
-  // a line at the end: it must never be the first thing a visitor reads.
+  // said. The built ones stand under it.
   const [first, ...others] = FEATURES.items;
-  const built = others.filter((feature) => feature.status !== "soon");
-  const toCome = others.filter((feature) => feature.status === "soon");
+  const built = others
+    .filter((feature) => feature.status === "live")
+    .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
   return (
     <Section id="features">
       <div className="grid items-center gap-6 lg:grid-cols-2 lg:gap-14">
-        <div>
+        <div data-reveal-item="">
           <SectionTitle>{FEATURES.heading}</SectionTitle>
           <h3 className="mt-7 font-heading text-xl font-semibold text-balance text-text sm:mt-9 sm:text-2xl">{first.title}</h3>
           <p className="mt-2 max-w-md text-base leading-relaxed text-pretty text-text-2 sm:text-lg">{first.body}</p>
         </div>
-        <ExplainedQuestion />
+        <div data-reveal-item="120">
+          <ExplainedQuestion />
+        </div>
       </div>
 
-      <ul className="mt-12 grid gap-x-10 gap-y-8 sm:mt-16 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
-        {built.map((feature) => {
-          const Icon = ICONS[feature.id] ?? MockIcon;
+      <ul className="mt-12 grid gap-4 sm:mt-16 sm:grid-cols-2 lg:grid-cols-6 lg:gap-5">
+        {built.map((feature, i) => {
+          const Drawing = DRAWINGS[feature.id];
+          const wide = feature.id === "live-lessons";
           return (
-            <li key={feature.id} className="flex gap-4 sm:flex-col sm:gap-3">
-              <Icon className="h-7 w-7 shrink-0 text-blue" aria-hidden />
-              <div>
-                <h3 className="text-lg leading-snug font-semibold text-text">{feature.title}</h3>
-                <p className="mt-1 text-base leading-relaxed text-pretty text-text-2">{feature.body}</p>
+            <li
+              key={feature.id}
+              data-reveal-item={String((i % 3) * 90)}
+              className={`flex flex-col overflow-hidden rounded-card bg-surface ${SPAN[feature.id] ?? "lg:col-span-2"} ${wide ? "lg:flex-row lg:items-center" : ""}`}
+            >
+              <div className={`p-5 sm:p-6 ${wide ? "lg:order-2 lg:flex-1 lg:py-6 lg:pl-0" : "pb-0 sm:pb-0"}`}>
+                {Drawing && <Drawing />}
+              </div>
+              <div className={`p-5 sm:p-6 ${wide ? "lg:w-[26rem] lg:shrink-0" : ""}`}>
+                <h3 className="font-heading text-lg leading-snug font-semibold text-text">{feature.title}</h3>
+                <p className="mt-1.5 text-base leading-relaxed text-pretty text-text-2">{feature.body}</p>
               </div>
             </li>
           );
         })}
       </ul>
-
-      {toCome.map((feature) => (
-        <p key={feature.id} className="mt-10 max-w-2xl text-base leading-relaxed text-pretty text-text-2">
-          <span className="font-semibold text-text">Coming soon: {feature.title.toLowerCase()}.</span> {feature.body}
-        </p>
-      ))}
     </Section>
   );
 }
+
+// The ground every drawing stands on: the page under a card, a little sunk.
+const PANE = "relative h-40 overflow-hidden rounded-control bg-canvas sm:h-44";
+
+// A released paper with a section's answers being marked, row by row.
+function PaperDrawing() {
+  const rows = [
+    { n: 1, ok: true },
+    { n: 2, ok: true },
+    { n: 3, ok: false },
+    { n: 4, ok: true },
+  ];
+  return (
+    <div aria-hidden="true" className={`${PANE} flex items-end gap-4 px-5 pt-5`}>
+      <div className="relative h-full w-40 shrink-0 sm:w-48">
+        <div className="absolute inset-x-3 top-3 bottom-0 rounded-t-control bg-lift" />
+        <div className="absolute inset-x-0 top-6 bottom-0 rounded-t-control bg-text p-4 text-canvas">
+          <div className="h-2 w-16 rounded-full bg-canvas/70" />
+          <div className="mt-3 space-y-2">
+            <div className="h-1.5 rounded-full bg-canvas/25" />
+            <div className="h-1.5 w-5/6 rounded-full bg-canvas/25" />
+            <div className="h-1.5 w-2/3 rounded-full bg-canvas/25" />
+          </div>
+        </div>
+      </div>
+      <ul className="mb-5 flex-1 space-y-2">
+        {rows.map((row, i) => (
+          <li key={row.n} className="flex items-center gap-3 rounded-chip bg-surface px-3 py-1.5 text-sm text-text-2">
+            <span className="font-heading text-text tabular-nums">{row.n}</span>
+            <span className="h-1.5 flex-1 rounded-full bg-lift" />
+            <span
+              className={`fx-pop flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-canvas ${row.ok ? "bg-green" : "bg-red"}`}
+              style={{ ["--fx-d" as string]: `${400 + i * 220}ms` }}
+            >
+              {row.ok ? "✓" : "×"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// A graphing screen: axes, a grid, and a curve drawn through two marked points.
+function GraphDrawing() {
+  return (
+    <div aria-hidden="true" className={PANE}>
+      <svg viewBox="0 0 200 140" className="h-full w-full" preserveAspectRatio="xMidYMid slice">
+        {[20, 40, 60, 80, 100, 120].map((y) => (
+          <line key={`h${y}`} x1="0" x2="200" y1={y} y2={y} className="stroke-divider" strokeWidth="0.75" />
+        ))}
+        {[25, 50, 75, 100, 125, 150, 175].map((x) => (
+          <line key={`v${x}`} y1="0" y2="140" x1={x} x2={x} className="stroke-divider" strokeWidth="0.75" />
+        ))}
+        <line x1="0" x2="200" y1="100" y2="100" className="stroke-text-3" strokeWidth="1.25" />
+        <line y1="0" y2="140" x1="50" x2="50" className="stroke-text-3" strokeWidth="1.25" />
+        <path
+          className="fx-line stroke-blue"
+          pathLength={1}
+          d="M8 18 C 40 140, 90 140, 112 86 S 165 20, 196 30"
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle className="fx-pop fill-sun" cx="74" cy="116" r="5" style={{ ["--fx-d" as string]: "1300ms" }} />
+        <circle className="fx-pop fill-sun" cx="150" cy="40" r="5" style={{ ["--fx-d" as string]: "1500ms" }} />
+      </svg>
+    </div>
+  );
+}
+
+// A module's top strip: the clock and how far through the module you are.
+function MockDrawing() {
+  return (
+    <div aria-hidden="true" className={`${PANE} flex flex-col justify-center gap-4 px-5`}>
+      <div className="flex items-center justify-between text-sm text-text-2">
+        <span>Module 2</span>
+        <span className="font-heading text-2xl font-semibold text-text tabular-nums">31:58</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-lift">
+        <div className="fx-bar h-full w-[62%] rounded-full bg-sun" />
+      </div>
+      <div className="flex gap-1.5">
+        {Array.from({ length: 11 }, (_, i) => (
+          <span
+            key={i}
+            className={`fx-fade h-6 flex-1 rounded-chip ${i < 7 ? "bg-blue-button" : i === 7 ? "bg-text" : "bg-lift"}`}
+            style={{ ["--fx-d" as string]: `${300 + i * 60}ms` }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// A flashcard that turns over: the word, then what it means.
+function VocabDrawing() {
+  return (
+    <div aria-hidden="true" className={`${PANE} flex items-center justify-center [perspective:600px]`}>
+      <div className="fx-card relative h-24 w-48">
+        <div className="absolute inset-0 flex items-center justify-center rounded-card bg-text font-heading text-xl font-semibold text-canvas">
+          alleviate
+        </div>
+        <div className="absolute inset-0 flex [transform:rotateY(180deg)] items-center justify-center rounded-card bg-blue-button px-4 text-center text-sm leading-snug text-on-accent">
+          to make a problem less severe
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// A lesson video: the picture, the play mark, and the chapter marks on its bar.
+function CourseDrawing() {
+  return (
+    <div aria-hidden="true" className={`${PANE} flex flex-col justify-end p-4`}>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="fx-pop flex h-12 w-12 items-center justify-center rounded-full bg-text/90" style={{ ["--fx-d" as string]: "250ms" }}>
+          <svg viewBox="0 0 24 24" className="ml-1 h-5 w-5 fill-canvas">
+            <path d="M7 4.5v15l12-7.5z" />
+          </svg>
+        </span>
+      </div>
+      <div className="relative h-1.5 rounded-full bg-lift">
+        <div className="fx-bar absolute inset-y-0 left-0 w-[38%] rounded-full bg-blue" />
+        {[22, 48, 71].map((left) => (
+          <span key={left} className="absolute -top-1 h-3.5 w-1 rounded-full bg-text" style={{ left: `${left}%` }} />
+        ))}
+      </div>
+      <div className="mt-2.5 flex justify-between text-xs text-text-3">
+        <span>Linear equations</span>
+        <span>12:40</span>
+      </div>
+    </div>
+  );
+}
+
+// A week of lesson times, one of them taken.
+function LessonDrawing() {
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+  return (
+    <div aria-hidden="true" className={`${PANE} grid grid-cols-5 gap-2 p-4 sm:h-40`}>
+      {days.map((day, d) => (
+        <div key={day} className="flex flex-col gap-2">
+          <span className="text-center text-xs text-text-3">{day}</span>
+          {[0, 1, 2].map((slot) => {
+            const booked = d === 2 && slot === 1;
+            return (
+              <span
+                key={slot}
+                className={`${booked ? "fx-pop bg-sun text-on-sun" : "fx-fade bg-surface text-text-2"} flex h-8 items-center justify-center rounded-chip text-xs tabular-nums`}
+                style={{ ["--fx-d" as string]: booked ? "900ms" : `${200 + (d * 3 + slot) * 30}ms` }}
+              >
+                {["16:00", "18:00", "20:00"][slot]}
+              </span>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const DRAWINGS: Record<string, () => React.JSX.Element> = {
+  "past-papers": PaperDrawing,
+  calculator: GraphDrawing,
+  mocks: MockDrawing,
+  vocabulary: VocabDrawing,
+  courses: CourseDrawing,
+  "live-lessons": LessonDrawing,
+};
 
 // A question after it was checked, with its explanation open: on the white page
 // every question stands on. The question is our own, not one from the bank.

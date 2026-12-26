@@ -21,8 +21,8 @@ export function Courses({ content }: { content: CoursesSection }) {
       <SectionTitle>{content.heading}</SectionTitle>
 
       <div className="mt-8 grid items-stretch gap-4 sm:mt-10 lg:grid-cols-3 lg:gap-5">
-        {content.items.map((course) => (
-          <article key={course.id} className="flex flex-col rounded-card bg-surface p-5 sm:p-7">
+        {content.items.map((course, i) => (
+          <article key={course.id} data-reveal-item={String((i % 3) * 90)} className="flex flex-col rounded-card bg-surface p-5 sm:p-7">
             {course.badge !== "" && (
               <p className="mb-3 self-start rounded-chip bg-picked px-2.5 py-1 text-sm font-medium text-on-picked">
                 {course.badge}

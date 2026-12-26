@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRightIcon } from "@/components/app/icons";
+import { LinkArrow } from "@/components/landing/LinkArrow";
 
 // The second way on, beside the yellow button: a line of words, not another button.
 export const BESIDE_START =
@@ -11,10 +11,10 @@ export function StartLink({ href = "/sign-in", children }: { href?: string; chil
   return (
     <Link
       href={href}
-      className="flex min-h-14 items-center justify-between gap-6 rounded-card bg-sun px-5 py-3 text-lg leading-snug font-semibold text-on-sun hover:brightness-105 sm:justify-center"
+      className="group flex min-h-14 items-center justify-between gap-6 rounded-card bg-sun px-5 py-3 text-lg leading-snug font-semibold text-on-sun shadow-[0_6px_20px_-8px_rgb(0_0_0/0.45)] transition-[filter,box-shadow] duration-200 hover:shadow-[0_10px_28px_-10px_rgb(0_0_0/0.55)] hover:brightness-105 sm:justify-center"
     >
       {children}
-      <ArrowRightIcon className="h-[1.375rem] w-[1.375rem] shrink-0" strokeWidth={2} />
+      <LinkArrow />
     </Link>
   );
 }

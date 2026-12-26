@@ -840,15 +840,13 @@ describe("every card on the feature grid, not only the ones someone pinned", () 
     }
   });
 
-  test("the grid keeps the escape hatch it uses for things that are not built yet", () => {
-    // A card that is honestly ahead of the code belongs at status "soon",
-    // where the grid prints the caveat. Losing the pill would leave the next
-    // author with only two options: lie, or drop the card.
-    assert.match(featuresSrc, /status === "soon"/, "the Coming soon pill is gone");
-    assert.ok(
-      cards.some((c) => c.status === "soon"),
-      "no card is marked soon - check that nothing was quietly promoted to live",
-    );
+  test("the page prints no Coming soon line, only what ships", () => {
+    // The owner, 2026-12-26: a "Coming soon" line under the grid made the
+    // whole page read as unfinished. A card can still be kept at status
+    // "soon" in the file while it is being built, but the page only ever
+    // draws the live ones.
+    assert.match(featuresSrc, /status === "live"/, "the grid no longer filters to live cards");
+    assert.doesNotMatch(featuresSrc, /Coming soon/, "a Coming soon line is printed on the landing page again");
   });
 
   // -------------------------------------------------------------------------
