@@ -382,6 +382,7 @@ describe("Continue practice answers the tap", () => {
       }),
     }),
     "@/components/practice/QuestionBar": appFile("src/components/practice/QuestionBar.tsx")({}),
+    "@/components/app/icons": appFile("src/components/app/icons.tsx")({}),
   };
   const NEXT_SET = "/app/question-bank/math/practice?len=10&mode=without&s=2";
   const results = [true, true, false].map((correct, i) => ({

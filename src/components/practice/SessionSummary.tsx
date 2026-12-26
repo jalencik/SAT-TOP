@@ -3,6 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { ResultHeader } from "@/components/climb/ResultHeader";
 import { BACK_BUTTON, BottomBar, MAIN_BUTTON } from "@/components/practice/QuestionBar";
+import { ArrowRightIcon } from "@/components/app/icons";
 
 export type SessionResult = {
   questionId: string;
@@ -116,7 +117,14 @@ export function SessionSummary({
               ? undefined
               : `${accuracy}% correct in ${formatDuration(totalSeconds)}, ${formatDuration(Math.round(totalSeconds / answered))} a question`
           }
-          climb={{ height: answered === 0 ? 0 : correct / answered, flag: answered === 0 ? undefined : `All ${answered}` }}
+          // The marker says where this set put the student and the flag what
+          // the top was (Dec 26, the owner: "after practice set, what is the
+          // job of the mountain"). "All 2" on its own said neither.
+          climb={{
+            height: answered === 0 ? 0 : correct / answered,
+            label: answered === 0 ? undefined : `You: ${correct} right`,
+            flag: answered === 0 ? undefined : `Top: all ${answered} right`,
+          }}
         />
 
         <div className="mx-auto grid w-full max-w-5xl gap-8 px-5 py-6 @min-[46rem]:grid-cols-2 @min-[46rem]:px-8">
@@ -140,7 +148,7 @@ export function SessionSummary({
             />
           )}
           {(correct < answered || checkpointSaved) && (
-            <div className="flex flex-wrap gap-x-6 @min-[46rem]:col-span-2">
+            <div className="flex flex-wrap gap-3 @min-[46rem]:col-span-2">
               {correct < answered && <QuietLink href="/app/mistakes">Review all your mistakes</QuietLink>}
               {checkpointSaved && <QuietLink href="/app/performance">See it in Performance</QuietLink>}
             </div>
@@ -150,7 +158,7 @@ export function SessionSummary({
 
       <BottomBar>
         <Link href={returnHref} className={`${BACK_BUTTON} px-5 hover:bg-lift`}>
-          Finish
+          Done
         </Link>
         {continueHref ? (
           <Link href={continueHref} className={`${MAIN_BUTTON} flex-1 px-4 py-1.5 sm:max-w-xs`}>
@@ -198,10 +206,17 @@ function SkillList({ title, rows, tone }: { title: string; rows: { skill: string
   );
 }
 
+// Two real buttons, each with an arrow (Dec 26): they were two blue lines of
+// text that read as links somewhere else, next to a Finish that looked like
+// the only thing on the screen that could be pressed.
 function QuietLink({ href, children }: { href: string; children: string }) {
   return (
-    <Link href={href} className="flex min-h-11 items-center text-base text-blue underline-offset-4 hover:underline">
+    <Link
+      href={href}
+      className="group flex min-h-12 items-center gap-2 rounded-control bg-surface px-4 text-base font-medium text-text transition-colors duration-150 hover:bg-lift"
+    >
       {children}
+      <ArrowRightIcon className="h-4 w-4 text-blue transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2.25} />
     </Link>
   );
 }

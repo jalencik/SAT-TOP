@@ -31,12 +31,18 @@ export function ResultHeader({
       <div className="mx-auto w-full max-w-5xl px-5 pt-8 text-center @max-[56rem]:pb-[18.5rem] @max-[56rem]:[@media(max-height:46rem)]:pt-6 @max-[56rem]:[@media(max-height:46rem)]:pb-[14.25rem] @min-[56rem]:min-h-[400px] @min-[106.25rem]:min-h-[23.53cqw] @min-[56rem]:px-8 @min-[56rem]:pt-14 @min-[56rem]:text-left">
         <h1 className="font-heading text-2xl font-semibold text-balance">{title}</h1>
         {line && <p className="mt-1 text-base text-pretty text-sky-ink-2 @min-[56rem]:max-w-md">{line}</p>}
-        {value && (
-          <p className="animate-pop mt-5 font-heading text-[3.25rem] leading-none font-semibold @min-[56rem]:text-7xl">
-            {value}
-          </p>
+        {/* THE RESULT STANDS ON A CARD (Dec 26, the owner: the result should be
+            "inside an oval or some kind of geometric figure so that it won't
+            become faint and be gone"). Navy words straight on the pale sky and
+            the snow read as faint; on a white card with a soft edge they hold. */}
+        {(value || note) && (
+          <div className="animate-pop mt-5 inline-flex flex-col items-center rounded-[1.75rem] bg-white px-8 py-5 text-sky-ink shadow-[0_18px_40px_-18px_rgb(16_35_90/0.55)] ring-1 ring-sky-ink/10 @min-[56rem]:items-start">
+            {value && (
+              <p className="font-heading text-[3.25rem] leading-none font-semibold tabular-nums @min-[56rem]:text-7xl">{value}</p>
+            )}
+            {note && <p className="mt-2 text-base text-pretty text-sky-ink-2">{note}</p>}
+          </div>
         )}
-        {note && <p className="mt-2 text-base text-sky-ink-2">{note}</p>}
         {children}
       </div>
     </header>
