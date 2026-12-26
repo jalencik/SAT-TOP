@@ -459,7 +459,9 @@ describe("Continue practice answers the tap", () => {
       assert.ok(all, `the Practice them all link has left ${list}`);
       ways.add(all[1]);
     }
-    assert.equal(ways.size, 7);
+    // At least the seven ways this was written against. The question chips
+    // added on Dec 26 (audit F-052) bring more, all into /app/practice.
+    assert.ok(ways.size >= 7, `only ${ways.size} ways on were found`);
     for (const href of ways) {
       assert.ok(existsSync(path.join(ROOT, folder(href), "loading.tsx")), `${href} has no loading.tsx`);
     }
