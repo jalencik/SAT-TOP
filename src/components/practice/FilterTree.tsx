@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FilterChip } from "@/components/app/FilterControls";
 import { CheckIcon, ChevronRightIcon } from "@/components/app/icons";
 import { MAIN_BUTTON } from "@/components/practice/QuestionBar";
+import { useTapGuard } from "@/components/practice/useTapGuard";
 import { DEFAULT_TIMING_MODE, TIMING_MODES, type TimingMode } from "@/lib/practice-timing";
 // Type-only: erased at compile time, so importing from practice.ts (a
 // server-only module - it talks to Supabase) here is safe.
@@ -105,6 +106,7 @@ function countLabel(n: number, singular: string, plural: string): string {
 }
 
 export function FilterTree({ section, domains }: { section: Section; domains: DomainGroup[] }) {
+  const tap = useTapGuard();
   const router = useRouter();
   // The practice route sends a student here with ?notice=finished when the
   // sid in the URL they opened is a finished or retired run - a bookmark, the
@@ -406,7 +408,8 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
                           <li key={skill.skill}>
                             <button
                               type="button"
-                              onClick={() => toggleSkill(skill.skill)}
+                              onPointerDown={tap.onPointerDown}
+                              onClick={tap.guard(() => toggleSkill(skill.skill))}
                               // The tick below is drawn as a styled <span>, so
                               // without this a screen reader announced "Linear
                               // equations, 214 unanswered, button" identically
