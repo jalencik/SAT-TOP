@@ -6,6 +6,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { heightOf } from "../src/components/climb/way";
 import * as aiLimits from "../src/lib/ai-explain-limits";
+import * as aiSwitch from "../src/lib/ai-switch";
 import * as practiceFilters from "../src/lib/practice-filters";
 
 // The way back into work a student has already started, and the two places it
@@ -427,6 +428,7 @@ describe("the Activate empty state has a way out", () => {
   async function activate(due: unknown[]): Promise<Piece[]> {
     const { default: Page } = appFile("src/app/app/vocabulary/activate/page.tsx", {
       "@/lib/ai-explain-limits": aiLimits,
+      "@/lib/ai-switch": aiSwitch,
       "@/lib/vocabulary": { getPracticeQueue: async () => due },
       "@/components/vocabulary/ActivateSession": { ActivateSession: () => SESSION },
     });
