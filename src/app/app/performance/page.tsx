@@ -588,15 +588,15 @@ export default async function PerformancePage() {
                 Neither number changes here. What changes is that this one now
                 says what it is measuring. */}
             <StatCard
-              label="Accuracy in sessions"
+              label="Accuracy in finished sets"
               value={`${overallAccuracy}%`}
-              hint={`${totalCorrect.toLocaleString("en-US")} of ${totalAnswered.toLocaleString("en-US")} in finished sessions`}
+              hint={`${totalCorrect.toLocaleString("en-US")} of ${totalAnswered.toLocaleString("en-US")} in finished Question Bank sets`}
             />
             <div className="col-span-2 sm:col-span-1">
               <StatCard
                 label="Questions answered"
                 value={totalAnswered.toLocaleString("en-US")}
-                hint="In finished sessions"
+                hint="In finished Question Bank sets"
               />
             </div>
           </div>

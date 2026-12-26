@@ -3032,7 +3032,10 @@ function Countdown({
 // enough to be worth reading. Being OFFLINE gets no grace period at all - that
 // one is news immediately, and it is a state that persists rather than a
 // flicker.
-const SAVE_GRACE_MS = 1500;
+// Ten seconds, not 1.5 (Dec 26 audit, F-076): on a slow connection the strip
+// came and went over the first line of the passage while the student read.
+// A save that is still going after ten seconds is worth a word.
+const SAVE_GRACE_MS = 10_000;
 
 // Silent while everything is saved, which is almost always. It only speaks up
 // when there is something the student needs to know.
@@ -3096,7 +3099,7 @@ function SaveIndicator({
   return (
     <div className="border-b border-divider bg-surface px-4 py-2 text-sm text-text-2" role="status">
       {online
-        ? `Saving ${pendingCount} answer${pendingCount === 1 ? "" : "s"}…`
+        ? `Still saving ${pendingCount} answer${pendingCount === 1 ? "" : "s"}. You can keep working.`
         : `Offline. ${pendingCount} answer${pendingCount === 1 ? "" : "s"} saved on this device and will be sent when you reconnect.`}
     </div>
   );

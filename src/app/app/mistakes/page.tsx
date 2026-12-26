@@ -42,7 +42,9 @@ export default async function MistakesPage() {
             href="/app/practice?source=mistakes&start=0"
             className={`${MAIN_BUTTON} w-full px-6 sm:w-auto`}
           >
-            Practice them all ({items.length})
+            {/* One sitting is 50 (see the practice route). The button says so
+                rather than promising every one (Dec 26 audit, F-057). */}
+            {items.length > 50 ? `Practice 50 of ${items.length}` : `Practice them all (${items.length})`}
           </Link>
         )}
       </div>

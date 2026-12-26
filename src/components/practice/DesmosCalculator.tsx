@@ -30,7 +30,13 @@ import { usePage } from "@/components/app/ThemeToggle";
 // The key below is Desmos's own published demo key. It works, including in
 // production, but a free production key should be requested from
 // partnerships@desmos.com before real traffic - see the final report.
-const DESMOS_API_KEY = "dcb31709b452b1cf9dc26972add0fda6";
+//
+// The owner's own key, once Desmos sends one, goes into the Netlify
+// environment variable NEXT_PUBLIC_DESMOS_API_KEY (then a fresh deploy, since
+// a NEXT_PUBLIC_ value is baked in at build time). Until then the demo key.
+const DESMOS_API_KEY =
+  (typeof process === "undefined" ? undefined : process.env.NEXT_PUBLIC_DESMOS_API_KEY) ||
+  "dcb31709b452b1cf9dc26972add0fda6";
 // Measured 2026-09-02: this URL answers 302 -> /api/v1.11.4/calculator.js, so
 // a cold open pays two server round trips and not one, and the redirect itself
 // is only cacheable for 5 minutes (Cache-Control: max-age=300). The script is

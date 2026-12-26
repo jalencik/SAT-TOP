@@ -329,7 +329,14 @@ html {
    declared in @layer base just below, where any component's own transition
    utility still wins. */
 :is(button, a[href], [role="button"], summary, label[for]):not(:disabled):not([aria-disabled="true"]):active {
-  opacity: 0.72;
+  opacity: 0.82;
+  /* AND ONE STEP DARKER (Dec 26 audit, F-111: "the pressed state is only a
+     small fade ... buttons feel dead"). One flat tint laid over whatever
+     fill the control has darkens a filled button, an outlined chip and a
+     bare text link alike. It is an image layer, not a box-shadow, so focus
+     rings and card shadows stay put; it is one colour twice, so it draws
+     flat, not as a gradient; and like opacity it moves nothing. */
+  background-image: linear-gradient(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.14));
   transition-duration: 0s;
 }
 /* :active matches the pressed element's ANCESTORS as well as the element, so
@@ -340,6 +347,7 @@ html {
 :is(button, a[href], [role="button"], summary, label[for]):active
   :is(button, a[href], [role="button"], summary, label[for]):active {
   opacity: 1;
+  background-image: none;
 }
 /* The release. Layered, so it is a default rather than a rule: a control with
    its own transition utility (transition-colors, mostly) keeps it untouched
@@ -347,7 +355,21 @@ html {
    zero so nothing in @layer base could be outranked by it either. */
 @layer base {
   :where(button, a[href], [role="button"], summary, label[for]) {
-    transition: opacity 120ms ease-out;
+    transition: opacity 160ms ease-out;
+  }
+  /* A hand over everything that can be pressed (F-112): Tailwind 4 gives
+     buttons the plain arrow. The question surfaces set their own cursor. */
+  :where(button, [role="button"], summary, label[for]):not(:disabled) {
+    cursor: pointer;
+  }
+  /* ONE SCROLL AREA PER PAGE (F-082). Screen-reader-only labels are
+     absolutely placed; inside a scrolling box with no positioned parent they
+     were measured against the page and stretched it, so an outer scrollbar
+     appeared and slid the app out of view. A scrolling box and the main
+     landmark now hold their own. Layered and zero-specificity, so a fixed or
+     absolute utility on the same element still wins. */
+  :where(main, .overflow-y-auto, .overflow-auto) {
+    position: relative;
   }
 }
 

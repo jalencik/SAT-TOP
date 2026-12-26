@@ -403,9 +403,15 @@ export function QuestionScreen({
   // settled only when the stored answer was CORRECT - a missed grid-in must
   // load open, or the wrong-answer trap described in showBundle comes back
   // through the first render.
-  const [pendingChoice, setPendingChoice] = useState<string | null>(() => seed?.attempt.selectedChoice ?? null);
+  // A MISSED QUESTION OPENS CLEAN (Dec 26 audit, F-056): a retry from
+  // Mistakes used to open with the old wrong pick already chosen, one tap from
+  // repeating it. Only a miss from an earlier visit is left out; a pick made
+  // on this screen comes back as it was (keptPick in showBundle).
+  const [pendingChoice, setPendingChoice] = useState<string | null>(() =>
+    seed?.attempt.isCorrect === false ? null : (seed?.attempt.selectedChoice ?? null)
+  );
   const [sprValue, setSprValue] = useState(() =>
-    seed?.question.questionType === "spr" ? (seed.attempt.selectedChoice ?? "") : ""
+    seed?.question.questionType === "spr" && seed.attempt.isCorrect !== false ? (seed.attempt.selectedChoice ?? "") : ""
   );
   const [checked, setChecked] = useState(() => seed?.attempt.isCorrect === true);
   // "CHECKED" WAS CARRYING TWO MEANINGS, AND A MISSED GRID-IN NEEDED THEM APART.
@@ -894,8 +900,10 @@ export function QuestionScreen({
     setQuestion(question);
     setShownSection(question.section);
     setAttempt(attempt);
-    setPendingChoice(attempt.selectedChoice);
-    setSprValue(question.questionType === "spr" ? (attempt.selectedChoice ?? "") : "");
+    const keptPick =
+      attempt.isCorrect === false && !pickedHereRef.current.has(question.id) ? null : attempt.selectedChoice;
+    setPendingChoice(keptPick);
+    setSprValue(question.questionType === "spr" ? (keptPick ?? "") : "");
     // CHECKED MEANS "SETTLED", NOT "TOUCHED".
     //
     // This used to be `attempt.selectedChoice !== null` - any stored answer
