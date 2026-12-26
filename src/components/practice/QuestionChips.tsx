@@ -8,8 +8,10 @@ export type Difficulty = "E" | "M" | "H";
 // One place defines them so the question, the Mistakes list and the Saved list
 // can never drift apart.
 const SECTION_STYLE: Record<Section, { label: string; className: string }> = {
-  math: { label: "Math", className: "border-transparent bg-math text-on-tile" },
-  rw: { label: "Reading & Writing", className: "border-transparent bg-rw text-on-tile" },
+  // Tinted like the difficulty beside it (Dec 26): one solid block next to one
+  // outlined chip read as two different kinds of thing.
+  math: { label: "Math", className: "border-math/50 bg-math/15 text-text" },
+  rw: { label: "Reading & Writing", className: "border-rw/50 bg-rw/15 text-text" },
 };
 
 const DIFFICULTY_STYLE: Record<Difficulty, { label: string; className: string }> = {

@@ -2673,8 +2673,13 @@ export function QuestionScreen({
                 {/* AFTER the answer. Standing over the question, the topic and the
                     word "Hard" were a hint on how to solve it, and on a phone they
                     took the room the question needed. */}
+                {/* One quiet card under the answer (Dec 26, the owner: "that
+                    question metadata ... does not look good"): the two chips,
+                    the topic, and one small line for where the question is
+                    from. The id is shortened to its first eight characters,
+                    which is enough to find it; the whole id is in its title. */}
                 {attempted && (
-                  <div className="mt-8 border-t border-divider pt-5">
+                  <div className="animate-rise mt-8 rounded-card bg-surface px-4 py-4 sm:px-5">
                     <QuestionChips
                       section={question.section}
                       domain={question.domain}
@@ -2682,8 +2687,9 @@ export function QuestionScreen({
                       difficulty={question.difficulty}
                     />
                     {!question.own && (
-                      <p className="mt-2 text-sm text-text-3">
-                        Question ID {question.id}. Source: College Board.
+                      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
+                        <span title={question.id}>Question ID {question.id.slice(0, 8)}</span>
+                        <span>Source: College Board</span>
                       </p>
                     )}
                   </div>
