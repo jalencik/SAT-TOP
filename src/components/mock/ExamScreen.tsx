@@ -1,6 +1,7 @@
 "use client";
 
 import { RisingMountain } from "@/components/app/RisingMountain";
+import { BreakCard } from "@/components/mock/BreakCard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -2203,6 +2204,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   if (state.phase === "awaiting_start" && activeModule) {
     const label = SECTION_LABEL[activeModule.section].full;
     const minutes = Math.round(activeModule.timeLimitSec / 60);
+    const isMathAfterBreak = activeModule.seq === 3 && activeModule.section === "math";
     return (
       <Shell>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -2232,6 +2234,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                 interruptions counted.
               </p>
             )}
+            {isMathAfterBreak && <BreakCard sessionId={state.sessionId} />}
             <p className="text-base text-text-2">
               The clock starts when you press Start and does not pause. Take your break before you
               press it.
@@ -2302,7 +2305,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             disabled={busy}
             className={`${MAIN_BUTTON} flex-1 px-4`}
           >
-            {busy ? "Starting…" : "Start module"}
+            {busy ? "Starting…" : isMathAfterBreak ? "Start Math" : "Start module"}
           </button>
         </BottomBar>
       </Shell>
