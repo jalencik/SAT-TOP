@@ -62,20 +62,27 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
       return;
     }
     setError(null);
+    // THE CARD CHANGES AT ONCE (Dec 26, the owner: "when saving your SAT score
+    // there is wait"). The save goes to the server and the dashboard is
+    // redrawn there before the action answers, which on mobile data is a
+    // second or more of "Saving…". The new score is shown the moment Save is
+    // pressed and the save carries on behind it; if it fails, the old score
+    // comes back and the form reopens with what they typed and the reason.
+    const before = shownScore;
     setSaving(true);
+    setSavedValue(parsed);
+    setJustSaved(true);
+    setEditing(false);
     try {
       await setTargetScore(parsed);
-      setSavedValue(parsed);
-      setJustSaved(true);
-      setEditing(false);
     } catch {
-      // Network or server failure, not a bad number: keep the form open with
-      // what they typed still in it so Save is one tap away from retrying.
+      setSavedValue(before);
+      setJustSaved(false);
+      setValue(parsed.toString());
+      setEditing(true);
       setError("Could not save. Check your connection and try again.");
     } finally {
-      // In `finally` on purpose. When this ran only on the success path, any
-      // thrown error left the button stuck on "Saving…" and disabled for the
-      // rest of the visit - the student could not even retry without a reload.
+      // In `finally` on purpose: a thrown error must never leave saving stuck.
       setSaving(false);
     }
   }
@@ -160,7 +167,7 @@ export function TargetScoreCard({ targetScore }: { targetScore: number | null })
             </button>
           </div>
           <div aria-live="polite">
-            {justSaved && <p className="mt-2 text-sm text-green">Saved.</p>}
+            {justSaved && <p className="animate-rise mt-2 text-sm text-green">{saving ? "Saving…" : "Saved."}</p>}
           </div>
         </>
       )}
