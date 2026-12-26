@@ -2649,6 +2649,7 @@ export function QuestionScreen({
                     onToggleMark={() => void toggleBookmark()}
                     eliminateVisible={eliminateVisible}
                     onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+                    crossOutAvailable={question.questionType !== "spr" && !checked}
                     onReport={() => setBugOpen(true)}
                     countdown={
                       allotment !== null ? (
@@ -2660,6 +2661,7 @@ export function QuestionScreen({
                 splitResizable
                 sprHint={question.own?.hint}
                 sprTakesList={question.own?.takesList === true}
+                sprNumbersOnly={!question.own}
                 // Highlights and notes are kept by bank question, so a question
                 // that stands only in a book is drawn without them.
                 renderHtml={question.own ? undefined : ({ html, block, className }) => (
