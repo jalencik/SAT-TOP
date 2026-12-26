@@ -7,7 +7,7 @@ export const practiceScreen: Record<string, string> = {
   "{section}, session {n}": "{section}, {n}-mashg'ulot",
   "Saving your results": "Natijalaringiz saqlanmoqda",
   "Question {n}, {position} of {total} in this set": "{n}-savol, bu to'plamda {total} tadan {position}-savol",
-  "Question {n} of {total}": "{total} tadan {n}-savol",
+  "Question {n} of {total}": "Savol {n} / {total}",
   "{position} of {total}": "{position} / {total}",
   "Question ID {id}": "Savol ID {id}",
   "Source: College Board": "Manba: College Board",
@@ -64,7 +64,7 @@ export const practiceScreen: Record<string, string> = {
   "This picture didn't load. Check your connection and reload the page.":
     "Rasm yuklanmadi. Internet aloqasini tekshirib, sahifani qayta yuklang.",
   "Resize the two panes": "Ikki panel o'lchamini o'zgartirish",
-  "Your answer": "Sizning javobingiz",
+  "Your answer": "Javobingiz",
   "Correct.": "To'g'ri.",
   "Not right. Try another answer.": "Noto'g'ri. Boshqa javob yozib ko'ring.",
   Figure: "Rasm",
