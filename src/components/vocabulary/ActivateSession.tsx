@@ -15,6 +15,7 @@ import { ChevronRightIcon } from "@/components/app/icons";
 import { SpeakButton } from "./SpeakButton";
 import { useT } from "@/lib/i18n/client";
 import type { T } from "@/lib/i18n/translate";
+import { AI_HELP_FOR_STUDENTS } from "@/lib/ai-switch";
 
 const BAND_STYLES: Record<MatchBand, string> = {
   red: "text-red",
@@ -405,18 +406,27 @@ function ActivateCard({ card, onAnswered }: { card: PracticeCard; onAnswered: ()
       />
       {canCheck && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={!writingInput.trim() || checkState.status === "checking"}
-            onClick={handleCheck}
-            className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent enabled:hover:brightness-110 disabled:opacity-40"
-          >
-            {checkState.status === "checking" ? t("Checking…") : t("Check")}
-          </button>
+          {/* The AI match score is hidden from students for now (see
+              ai-switch.ts). Without it, the student writes the meaning and
+              compares it with the real one. */}
+          {AI_HELP_FOR_STUDENTS && (
+            <button
+              type="button"
+              disabled={!writingInput.trim() || checkState.status === "checking"}
+              onClick={handleCheck}
+              className="min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent enabled:hover:brightness-110 disabled:opacity-40"
+            >
+              {checkState.status === "checking" ? t("Checking…") : t("Check")}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleShow}
-            className="min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
+            className={
+              AI_HELP_FOR_STUDENTS
+                ? "min-h-11 rounded-control border border-input-border px-4 text-text hover:bg-lift"
+                : "min-h-11 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
+            }
           >
             {t("Show the answer")}
           </button>

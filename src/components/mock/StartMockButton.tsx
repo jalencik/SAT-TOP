@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { LoadingMountain } from "@/components/app/LoadingMountain";
 
 // The mocks list button had no pending state at all: a plain <button
 // type="submit"> inside a server-action <form>. Starting or resuming a mock
@@ -21,22 +22,35 @@ export function StartMockButton({
   pendingLabel,
   ariaLabel,
   className,
+  // The words under the loading mountain, in the student's language.
+  openingLabel = "Opening your mock",
 }: {
   label: string;
   pendingLabel: string;
   ariaLabel: string;
   className: string;
+  openingLabel?: string;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-busy={pending}
-      aria-label={pending ? pendingLabel : ariaLabel}
-      className={`${className} disabled:cursor-wait disabled:opacity-60`}
-    >
-      {pending ? pendingLabel : label}
-    </button>
+    <>
+      {/* Dec 26 audit, F-072: the list stayed on screen for three to four
+        seconds while the exam was set up. The wait is the same; the screen now
+        answers the tap with the loading mountain at once. */}
+      {pending && (
+        <div className="fixed inset-0 z-50 flex bg-canvas">
+          <LoadingMountain label={openingLabel} />
+        </div>
+      )}
+      <button
+        type="submit"
+        disabled={pending}
+        aria-busy={pending}
+        aria-label={pending ? pendingLabel : ariaLabel}
+        className={`${className} disabled:cursor-wait disabled:opacity-60`}
+      >
+        {pending ? pendingLabel : label}
+      </button>
+    </>
   );
 }

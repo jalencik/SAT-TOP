@@ -44,12 +44,16 @@ export function QuestionBar({
 // it where there is room.
 export function BarButton({
   label,
+  shortLabel,
   icon,
   onClick,
   active,
   onIntent,
 }: {
   label: string;
+  // The word under the icon on narrow screens (Dec 26 audit, F-040: an icon
+  // alone, like "Aa", did not say what the button does). Defaults to label.
+  shortLabel?: string;
   icon: ReactNode;
   onClick: () => void;
   // Given only by a tool that stays open. A button without it opens a dialog.
@@ -68,11 +72,14 @@ export function BarButton({
       aria-pressed={active}
       aria-label={label}
       title={label}
-      className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control text-sm lg:px-3 ${
+      className={`flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-sm lg:flex-row lg:gap-2 lg:px-3 ${
         active ? "bg-lift text-text" : "text-text-2 hover:bg-surface hover:text-text"
       }`}
     >
       {icon}
+      <span aria-hidden="true" className="text-[0.6875rem] leading-none lg:hidden">
+        {shortLabel ?? label}
+      </span>
       <span className="hidden lg:inline">{label}</span>
     </button>
   );

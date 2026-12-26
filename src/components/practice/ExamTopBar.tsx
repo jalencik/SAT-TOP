@@ -149,6 +149,7 @@ export function ExamTopBar({
                 active={tools.calculatorOpen}
                 onClick={tools.onToggleCalculator}
                 label={t("Calculator")}
+                shortLabel={t("Calc")}
                 icon={<CalculatorIcon className="h-5 w-5" />}
                 onIntent={prefetchDesmosNow}
               />
@@ -161,7 +162,12 @@ export function ExamTopBar({
             </>
           )}
           {onAddVocab && (
-            <BarButton onClick={onAddVocab} label={t("Add a word")} icon={<VocabIcon className="h-5 w-5" />} />
+            <BarButton
+              onClick={onAddVocab}
+              label={t("Add a word")}
+              shortLabel={t("Word")}
+              icon={<VocabIcon className="h-5 w-5" />}
+            />
           )}
           {/* The battery is over the menu, and only in focus mode: that is when
               the browser covers the phone's own. */}

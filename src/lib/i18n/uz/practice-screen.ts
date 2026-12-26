@@ -224,4 +224,5 @@ export const practiceScreen: Record<string, string> = {
   "Dark page": "Qora sahifa",
   "Continue later": "Keyinroq davom etish",
   "Close the mock": "Mock imtihonni yopish",
+  "Numbers only, up to 5 characters: a fraction like 7/2 or a decimal like 3.5. A minus sign may go first.": "Faqat raqamlar, ko'pi bilan 5 ta belgi: 7/2 kabi kasr yoki 3.5 kabi o'nli son. Boshida minus belgisi bo'lishi mumkin.",
 };

@@ -167,6 +167,35 @@ export function SessionSummary({
               {t("You answered {answered} of the {total} questions in this set.", { answered, total: totalQuestions })}
             </p>
           )}
+          {/* THE QUESTIONS OF THIS SET (Dec 26 audit, F-052): the screen used
+              to send a student to the whole Mistakes list, with today's not
+              marked. Each chip opens that one question again; a missed one
+              opens clean, to be tried once more. */}
+          {results.length > 0 && (
+            <section className="@min-[46rem]:col-span-2">
+              <h2 className="font-heading text-lg font-semibold text-text">{t("Your answers")}</h2>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {results.map((r, i) => (
+                  <li key={r.questionId}>
+                    <Link
+                      href={`/app/practice?source=mistakes&q=${encodeURIComponent(r.questionId)}`}
+                      aria-label={
+                        r.correct
+                          ? t("Question {n}, correct, {skill}", { n: i + 1, skill: r.skill })
+                          : t("Question {n}, incorrect, {skill}", { n: i + 1, skill: r.skill })
+                      }
+                      title={r.skill}
+                      className={`flex h-11 min-w-11 items-center justify-center rounded-control px-3 text-base font-semibold tabular-nums ${
+                        r.correct ? "bg-green/15 text-green ring-1 ring-green/40" : "bg-red/12 text-red ring-1 ring-red/40"
+                      }`}
+                    >
+                      {i + 1}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {weak.length > 0 && (
             <SkillList
               title={t("Where your next points are")}

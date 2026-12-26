@@ -226,4 +226,13 @@ export const practiceLists: Record<string, string> = {
   "Nothing to practice here yet.": "Hozircha bu yerda mashq qilish uchun savol yo'q.",
   "Your Saved list is empty.": "Saqlanganlar ro'yxatingiz bo'sh.",
   "Your Mistakes list is empty.": "Xatolar ro'yxatingiz bo'sh.",
+  "Calc": "Kalk.",
+  "Word": "So'z",
+  "Cross out": "Chizish",
+  "Practice 50 of these {n}": "Shu {n} tadan 50 tasini mashq qilish",
+  "Practice these {n}": "Shu {n} tasini mashq qilish",
+  "Preparing your set": "To'plamingiz tayyorlanmoqda",
+  "Your answers": "Javoblaringiz",
+  "Question {n}, correct, {skill}": "{n}-savol, to'g'ri, {skill}",
+  "Question {n}, incorrect, {skill}": "{n}-savol, noto'g'ri, {skill}",
 };

@@ -2427,6 +2427,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                   // idle warm-up makes.
                   onIntent={prefetchDesmosNow}
                   label={t("Calculator")}
+                  shortLabel={t("Calc")}
                   icon={<CalculatorIcon className="h-5 w-5" />}
                 />
                 <BarButton
@@ -2538,6 +2539,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               question={current}
               selectedChoice={current.questionType === "mcq" ? (answered?.choice ?? null) : null}
               sprValue={current.questionType === "spr" ? (answered?.choice ?? "") : ""}
+              sprNumbersOnly
               eliminated={eliminated.get(current.id) ?? new Set()}
               revealAnswer={null}
               onPick={pick}
@@ -2551,6 +2553,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
                   onToggleMark={toggleMark}
                   eliminateVisible={eliminateVisible}
                   onToggleEliminateVisible={() => setEliminateVisible((v) => !v)}
+                  crossOutAvailable={current.questionType !== "spr"}
                   onReport={() => setBugOpen(true)}
                 />
               }

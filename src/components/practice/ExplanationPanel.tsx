@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { AiExplainPanel } from "@/components/practice/AiExplainPanel";
+import { AI_HELP_FOR_STUDENTS } from "@/lib/ai-switch";
 import { OfficialExplanation } from "@/components/practice/OfficialExplanation";
 import { DifficultyChip } from "@/components/practice/QuestionChips";
 import { CloseIcon } from "@/components/practice/exam-icons";
@@ -165,7 +166,9 @@ export function ExplanationPanel({
         <PanelTab id="explanation" current={tab} onSelect={setTab} label={t("Explanation")} />
         {/* The AI is given the official explanation to work from, and a
             question that stands only in a book has none. */}
-        {!question.own && <PanelTab id="ask" current={tab} onSelect={setTab} label={t("Ask AI")} />}
+        {AI_HELP_FOR_STUDENTS && !question.own && (
+          <PanelTab id="ask" current={tab} onSelect={setTab} label={t("Ask AI")} />
+        )}
         <PanelTab id="info" current={tab} onSelect={setTab} label={t("Question info")} />
       </div>
 
@@ -187,7 +190,7 @@ export function ExplanationPanel({
             </div>
           )}
 
-          {tab === "ask" && (
+          {AI_HELP_FOR_STUDENTS && tab === "ask" && (
             <div role="tabpanel" aria-labelledby="tab-ask">
               <AiExplainPanel key={question.id} questionId={question.id} />
             </div>

@@ -16,6 +16,7 @@ export function QuestionHeaderBar({
   onToggleMark,
   eliminateVisible,
   onToggleEliminateVisible,
+  crossOutAvailable = true,
   onReport,
   countdown,
 }: {
@@ -25,6 +26,10 @@ export function QuestionHeaderBar({
   // The ABC switch: on while the cross-out circles are showing.
   eliminateVisible: boolean;
   onToggleEliminateVisible: () => void;
+  // False on a typed-answer question and once a question is checked, where
+  // there are no choices to cross out (Dec 26 audit, F-039: the switch lit up
+  // and nothing happened).
+  crossOutAvailable?: boolean;
   onReport?: () => void;
   // The time left for this one question, in a set that is timed.
   countdown?: ReactNode;
@@ -52,29 +57,54 @@ export function QuestionHeaderBar({
             marked ? "text-blue" : "text-text-2 hover:text-text"
           }`}
         >
-          <SavedIcon className="h-5 w-5" fill={marked ? "currentColor" : "none"} />
+          <SavedIcon
+            className="h-5 w-5"
+            fill={marked ? "currentColor" : "none"}
+          />
           {marked ? t("Marked") : t("Mark")}
         </button>
 
         <div className="ml-auto flex shrink-0 items-center">
           {countdown}
-          <button
-            type="button"
-            onClick={onToggleEliminateVisible}
-            aria-pressed={eliminateVisible}
-            aria-label={eliminateVisible ? t("Hide the cross-out buttons") : t("Show the cross-out buttons")}
-            title={eliminateVisible ? t("Hide the cross-out buttons") : t("Show the cross-out buttons")}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-control"
-          >
-            <span
-              className={`relative rounded-chip px-1.5 py-1 text-sm font-medium ${
-                eliminateVisible ? "bg-lift text-blue-on-wash" : "text-text-2"
-              }`}
+          {crossOutAvailable && (
+            <button
+              type="button"
+              onClick={onToggleEliminateVisible}
+              aria-pressed={eliminateVisible}
+              aria-label={
+                eliminateVisible
+                  ? t("Hide the cross-out buttons")
+                  : t("Show the cross-out buttons")
+              }
+              title={
+                eliminateVisible
+                  ? t("Hide the cross-out buttons")
+                  : t("Show the cross-out buttons")
+              }
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-control px-1"
             >
-              ABC
-              <span aria-hidden="true" className="absolute inset-x-1 top-1/2 h-px bg-current" />
-            </span>
-          </button>
+              <span
+                className={`relative rounded-chip px-1.5 py-1 text-sm font-medium ${
+                  eliminateVisible ? "bg-lift text-blue-on-wash" : "text-text-2"
+                }`}
+              >
+                ABC
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-1 top-1/2 h-px bg-current"
+                />
+              </span>
+              {/* The word beside it where the row has room: "ABC" alone did not
+                say what it does. */}
+              <span
+                className={`ml-1.5 hidden text-base ${countdown ? "@2xl:inline" : "@lg:inline"} ${
+                  eliminateVisible ? "text-blue-on-wash" : "text-text-2"
+                }`}
+              >
+                {t("Cross out")}
+              </span>
+            </button>
+          )}
           {onReport && (
             <button
               type="button"
@@ -84,7 +114,13 @@ export function QuestionHeaderBar({
               className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control px-2 text-base text-text-2 hover:text-text"
             >
               <FlagGlyph />
-              <span className={countdown ? "hidden @md:inline" : "@max-[20rem]:hidden"}>{t("Report")}</span>
+              <span
+                className={
+                  countdown ? "hidden @md:inline" : "@max-[20rem]:hidden"
+                }
+              >
+                {t("Report")}
+              </span>
             </button>
           )}
         </div>

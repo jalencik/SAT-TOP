@@ -192,6 +192,7 @@ function MockCard({
             <StartMockButton
               label={actionLabel}
               pendingLabel={t("Starting…")}
+              openingLabel={t("Opening your mock")}
               ariaLabel={`${actionLabel} ${mock.title}`}
               className={FILLED}
             />

@@ -261,4 +261,5 @@ export const mock: Record<string, string> = {
   "{n} marked for review": "{n} tasi belgilangan",
   "Submitting ends this module. You cannot come back to it.":
     "Topshirganingizda bu modul yakunlanadi. Unga qaytib bo'lmaydi.",
+  "Opening your mock": "Mock imtihoningiz ochilmoqda",
 };

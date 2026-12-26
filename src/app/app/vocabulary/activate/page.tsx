@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AI_WORD_CHECKS_PER_DAY } from "@/lib/ai-explain-limits";
+import { AI_HELP_FOR_STUDENTS } from "@/lib/ai-switch";
 import { getPracticeQueue } from "@/lib/vocabulary";
 import { ActivateSession } from "@/components/vocabulary/ActivateSession";
 import { getT } from "@/lib/i18n/server";
@@ -19,10 +20,12 @@ export default async function VocabularyActivatePage() {
     <div className="mx-auto w-full max-w-2xl flex-1 px-5 py-6 sm:py-8">
       <h1 className="font-heading text-2xl font-semibold text-text">{t("Activate")}</h1>
       <p className="mt-1 text-text-2">
-        {t(
-          "Write the definition from memory and get an honest percentage match, for up to {n} words a day. Then rate how well you knew it.",
-          { n: AI_WORD_CHECKS_PER_DAY }
-        )}
+        {AI_HELP_FOR_STUDENTS
+          ? t(
+              "Write the definition from memory and get an honest percentage match, for up to {n} words a day. Then rate how well you knew it.",
+              { n: AI_WORD_CHECKS_PER_DAY }
+            )
+          : t("Write the definition from memory, then compare it with the real one and rate how well you knew it.")}
       </p>
 
       {cards.length === 0 ? (

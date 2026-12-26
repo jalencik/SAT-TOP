@@ -121,6 +121,7 @@ export function QuestionBody({
   notesPanel,
   sprHint,
   sprTakesList = false,
+  sprNumbersOnly = false,
   sprVerdict = null,
   children,
 }: {
@@ -165,6 +166,11 @@ export function QuestionBody({
   // The answer is several numbers with a comma between: commas are kept.
   // Otherwise a typed comma becomes a decimal point (withDecimalPoint).
   sprTakesList?: boolean;
+  // A Digital SAT grid-in: only digits, ".", "/" and a leading "-" can be part
+  // of the answer, and the real box takes 5 characters, 6 with a minus sign
+  // (Dec 26 audit, F-022: "8a7..//0" was accepted). Book questions, whose
+  // answers are written by the owner, keep the plain box.
+  sprNumbersOnly?: boolean;
   // Wave 1. The notes panel, drawn at the TOP of the right-hand pane - which
   // on a desktop split is to the right of the passage, and on a phone, where
   // the panes stack, is directly under it. Practice passes it; the exam has no
@@ -807,6 +813,10 @@ export function QuestionBody({
                   if (start !== null && end !== null) box.setSelectionRange(start, end);
                   setCommaChanged(true);
                 }
+                if (sprNumbersOnly && !sprTakesList) {
+                  const kept = value.replace(/[^0-9./-]/g, "").replace(/(?!^)-/g, "");
+                  value = kept.slice(0, kept.startsWith("-") ? 6 : 5);
+                }
                 onSprChange(value);
               }}
               onBlur={() => onSprBlur?.()}
@@ -825,6 +835,11 @@ export function QuestionBody({
               // eye, next to the box (F-024), so it is not read twice.
               <p aria-hidden="true" className={`animate-rise text-sm font-medium ${sprVerdict === "correct" ? "text-green" : "text-red"}`}>
                 {sprVerdict === "correct" ? t("Correct.") : t("Not right. Try another answer.")}
+              </p>
+            )}
+            {sprNumbersOnly && !sprTakesList && !sprHint && !sprVerdict && (
+              <p className="max-w-md text-sm text-text-2">
+                {t("Numbers only, up to 5 characters: a fraction like 7/2 or a decimal like 3.5. A minus sign may go first.")}
               </p>
             )}
             {sprHint && (

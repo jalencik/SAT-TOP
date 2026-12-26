@@ -209,4 +209,5 @@ export const vocabCommunity: Record<string, string> = {
   Spam: "Spam",
   "Inappropriate content": "Nomaqbul kontent",
   Other: "Boshqa",
+  "Write the definition from memory, then compare it with the real one and rate how well you knew it.": "Ta'rifni yoddan yozing, keyin asl ta'rif bilan solishtirib, so'zni qanchalik bilganingizni baholang.",
 };

@@ -239,10 +239,29 @@ export function planHighlight(
   underline: AnnotationUnderline,
   existing: Annotation[]
 ): HighlightRequest | null {
+  return planHighlightParts(root, span, colour, underline, existing)?.request ?? null;
+}
+
+// A SECOND COLOUR ONLY RECOLOURS THE WORDS CHOSEN (Dec 26 audit, F-030). A
+// highlight of ANOTHER colour or underline that the new one overlaps is no
+// longer swallowed whole: it is replaced, and the parts of it outside the new
+// span come back as highlights of their own, in their old style. A highlight
+// of the SAME style still merges, as above. The leftover parts are separate
+// requests that replace nothing, saved after the main one; the first keeps
+// the old highlight's note.
+export function planHighlightParts(
+  root: HTMLElement,
+  span: { start: number; end: number },
+  colour: AnnotationColour,
+  underline: AnnotationUnderline,
+  existing: Annotation[]
+): { request: HighlightRequest; remnants: HighlightRequest[] } | null {
   let start = span.start;
   let end = span.end;
   const absorbed = new Set<string>();
+  const cut: Annotation[] = [];
   const ordered = [...existing].sort((a, b) => a.startOffset - b.startOffset);
+  const sameStyle = (a: Annotation) => a.colour === colour && a.underline === underline;
 
   let widened = true;
   while (widened) {
@@ -250,15 +269,16 @@ export function planHighlight(
     for (const other of ordered) {
       if (absorbed.has(other.id)) continue;
       const overlaps = other.startOffset < end && other.endOffset > start;
-      const touches =
-        (other.endOffset === start || other.startOffset === end) &&
-        other.colour === colour &&
-        other.underline === underline;
+      const touches = (other.endOffset === start || other.startOffset === end) && sameStyle(other);
       if (!overlaps && !touches) continue;
       absorbed.add(other.id);
-      start = Math.min(start, other.startOffset);
-      end = Math.max(end, other.endOffset);
-      widened = true;
+      if (sameStyle(other)) {
+        start = Math.min(start, other.startOffset);
+        end = Math.max(end, other.endOffset);
+        widened = true;
+      } else {
+        cut.push(other);
+      }
     }
   }
 
@@ -267,18 +287,46 @@ export function planHighlight(
   // and it should: offsets past the end of the passage cannot be redrawn.
   if (!quotedText.trim() || quotedText.length !== end - start) return null;
 
+  const remnants: HighlightRequest[] = [];
+  const notedOnRemnant = new Set<string>();
+  for (const other of cut) {
+    const parts = [
+      { from: other.startOffset, to: start },
+      { from: end, to: other.endOffset },
+    ].filter((p) => p.to > p.from);
+    for (const part of parts) {
+      const text = textBetween(root, part.from, part.to);
+      if (!text.trim() || text.length !== part.to - part.from) continue;
+      const keepsNote = other.note && !notedOnRemnant.has(other.id);
+      if (keepsNote) notedOnRemnant.add(other.id);
+      remnants.push({
+        startOffset: part.from,
+        endOffset: part.to,
+        quotedText: text,
+        colour: other.colour,
+        underline: other.underline,
+        note: keepsNote ? other.note : null,
+        replaceIds: [],
+      });
+    }
+  }
+
+  // A note whose highlight left no part behind joins the new one.
   const notes = ordered
-    .filter((a) => absorbed.has(a.id) && a.note)
+    .filter((a) => absorbed.has(a.id) && a.note && !notedOnRemnant.has(a.id))
     .map((a) => a.note as string);
 
   return {
-    startOffset: start,
-    endOffset: end,
-    quotedText,
-    colour,
-    underline,
-    note: notes.length > 0 ? notes.join("\n") : null,
-    replaceIds: [...absorbed],
+    request: {
+      startOffset: start,
+      endOffset: end,
+      quotedText,
+      colour,
+      underline,
+      note: notes.length > 0 ? notes.join("\n") : null,
+      replaceIds: [...absorbed],
+    },
+    remnants,
   };
 }
 
@@ -741,8 +789,11 @@ export function AnnotatableHtml({
     } else {
       const host = hostRef.current;
       if (!host) return;
-      const request = planHighlight(host, popover.span, colour, "none", annotations);
-      if (request) onSave(request, false);
+      const plan = planHighlightParts(host, popover.span, colour, "none", annotations);
+      if (plan) {
+        onSave(plan.request, false);
+        for (const part of plan.remnants) onSave(part, false);
+      }
       // A brand new highlight has no id here - only the parent learns it,
       // from the server - so the passage is where focus goes. That is still
       // one Tab from the toolbar's old place and reads the student back into
@@ -760,8 +811,11 @@ export function AnnotatableHtml({
     } else {
       const host = hostRef.current;
       if (!host) return;
-      const request = planHighlight(host, popover.span, DEFAULT_COLOUR, underline, annotations);
-      if (request) onSave(request, false);
+      const plan = planHighlightParts(host, popover.span, DEFAULT_COLOUR, underline, annotations);
+      if (plan) {
+        onSave(plan.request, false);
+        for (const part of plan.remnants) onSave(part, false);
+      }
       requestFocusBack(null);
     }
     dismiss();
@@ -774,8 +828,11 @@ export function AnnotatableHtml({
     } else {
       const host = hostRef.current;
       if (!host) return;
-      const request = planHighlight(host, popover.span, DEFAULT_COLOUR, "none", annotations);
-      if (request) onSave(request, true);
+      const plan = planHighlightParts(host, popover.span, DEFAULT_COLOUR, "none", annotations);
+      if (plan) {
+        onSave(plan.request, true);
+        for (const part of plan.remnants) onSave(part, false);
+      }
     }
     dismiss();
   }
