@@ -20,24 +20,34 @@ import { OffPath, OTHER_WAY, WAY_ON } from "@/components/climb/OffPath";
 // Uzbek too and can't be marked, HTML has no way to do that.
 
 export const metadata: Metadata = {
-  title: "Sahifa topilmadi",
+  title: "Page not found",
   // A missing page must never be indexed as if it were content.
   robots: { index: false, follow: false },
 };
 
 export default function NotFound() {
+  // English first (Dec 26 audit, F-130): the buttons were Uzbek only, and an
+  // English visitor could not read where they led. The Uzbek line stays, as
+  // the second line under the title and the second paragraph.
   return (
     <OffPath
       full
-      title={<span lang="uz">Sahifa topilmadi</span>}
+      title={
+        <>
+          Page not found
+          <span lang="uz" className="mt-1 block text-lg font-normal">
+            Sahifa topilmadi
+          </span>
+        </>
+      }
       note="404"
       actions={
         <nav aria-label="Where to go instead" className="contents">
-          <Link href="/" lang="uz" className={WAY_ON}>
-            Bosh sahifa
+          <Link href="/" className={WAY_ON}>
+            Home
           </Link>
-          <Link href="/app" lang="uz" className={OTHER_WAY}>
-            Mashq qilish
+          <Link href="/app" className={OTHER_WAY}>
+            Practice
           </Link>
           <Link href="/sat-mavzulari" lang="uz" className={OTHER_WAY}>
             SAT mavzulari
@@ -45,8 +55,8 @@ export default function NotFound() {
         </nav>
       }
     >
+      <p>The link may be old or mistyped.</p>
       <p lang="uz">Havola eskirgan yoki noto&apos;g&apos;ri yozilgan bo&apos;lishi mumkin.</p>
-      <p>This page was not found. The link may be old or mistyped.</p>
     </OffPath>
   );
 }

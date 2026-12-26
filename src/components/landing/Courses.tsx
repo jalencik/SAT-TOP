@@ -19,6 +19,13 @@ export function Courses({ content }: { content: CoursesSection }) {
   return (
     <Section id="courses">
       <SectionTitle>{content.heading}</SectionTitle>
+      {/* Said first, before any price (Dec 26 audit, F-127): the Uzbek page
+          says it and this one did not, so a visitor could think the question
+          bank costs money. */}
+      <p data-reveal-item="" className="mt-4 max-w-2xl text-base leading-relaxed text-pretty text-text-2 sm:text-lg">
+        Practice on the site is free: the question bank, the mocks and the past papers, with no card needed. The prices
+        below are for live lessons with a teacher.
+      </p>
 
       <div className="mt-8 grid items-stretch gap-4 sm:mt-10 lg:grid-cols-3 lg:gap-5">
         {content.items.map((course, i) => (

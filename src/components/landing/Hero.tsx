@@ -1,7 +1,8 @@
 import { Mountain } from "@/components/climb/Mountain";
 import { CountUp } from "@/components/landing/CountUp";
 import { HeroAtmosphere } from "@/components/landing/HeroAtmosphere";
-import { BESIDE_START, StartLink } from "@/components/landing/StartLink";
+import { BESIDE_START } from "@/components/landing/start-styles";
+import { StartLink } from "@/components/landing/StartLink";
 import { getQuestionCount, getTopMentorScore, type ResultsStats } from "@/lib/site-content";
 
 // THE FIRST SCREEN: the same mountain a student sees on Home, with the visitor

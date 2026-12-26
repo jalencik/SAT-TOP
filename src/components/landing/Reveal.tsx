@@ -81,7 +81,10 @@ export function Reveal({
       },
       // Fires a little before the top edge arrives, so the movement finishes
       // as the section settles rather than starting after it has stopped.
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.05 }
+      // A part waits until a fifth of it is in view, and 12% up from the
+      // bottom edge (Dec 26 audit, F-122: the motion "plays before the
+      // content is on screen"). A whole section still starts at its edge.
+      { rootMargin: "0px 0px -12% 0px", threshold: items.length > 0 ? 0.2 : 0.05 }
     );
 
     for (const target of targets) observer.observe(target);

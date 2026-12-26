@@ -41,7 +41,7 @@ const FEATURES: { heading: string; items: Feature[] } = {
       // a runner, marking and saved attempts, all pinned in truth.test.ts.
       id: "past-papers",
       title: "Released past papers",
-      body: "Work through released past papers section by section. Each answer is marked and saved the moment you give it.",
+      body: "Work through past papers from the paper SAT, section by section. Each answer is marked and saved the moment you give it.",
       status: "live",
     },
     {
@@ -76,7 +76,7 @@ const FEATURES: { heading: string; items: Feature[] } = {
       // to be true first, and refuses the words until then.
       id: "courses",
       title: "Video courses",
-      body: "Video lessons from our own teachers, with chapter markers where a lesson has them.",
+      body: "Video lessons on SAT topics, with chapter markers where a lesson has them.",
       status: "live",
     },
     {
@@ -375,11 +375,12 @@ function ExplainedQuestion() {
         <SampleChoice letter="A" look="incorrect">
           −7
         </SampleChoice>
-        <SampleChoice letter="B" className="hidden sm:flex">
-          7
-        </SampleChoice>
+        <SampleChoice letter="B">7</SampleChoice>
         <SampleChoice letter="C" look="correct">
           4
+        </SampleChoice>
+        <SampleChoice letter="D">
+          1/4
         </SampleChoice>
       </ul>
       <p className="mt-5 font-heading text-lg font-semibold">Explanation</p>

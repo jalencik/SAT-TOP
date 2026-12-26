@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRightIcon, MountainIcon } from "@/components/app/icons";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { looksSignedIn } from "@/lib/signed-in-hint";
 
 // ROOT-RELATIVE, not bare fragments. "#features" resolves against whatever
 // path the visitor is on, so on /sat-mavzulari, /sat-imtihon-sanalari, the 29
@@ -28,6 +29,7 @@ const ENGLISH = {
   ],
   signIn: "Log in",
   start: "Start free",
+  open: "Open SAT TOP",
   other: { href: "/uz", label: "O'zbekcha", lang: "uz" },
   // Not on the screen, only read aloud.
   skip: "Skip to content",
@@ -47,6 +49,7 @@ const UZBEK: typeof ENGLISH = {
   ],
   signIn: "Kirish",
   start: "Boshlash",
+  open: "SAT TOP'ni ochish",
   other: { href: "/", label: "English", lang: "en" },
   skip: "Asosiy qismga o'tish",
   home: "SAT TOP bosh sahifasi",
@@ -81,6 +84,19 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
     : UZBEK_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`));
   const onHero = pathname === "/" || pathname === "/uz";
   const words = uzbek ? UZBEK : ENGLISH;
+
+  // SIGNED IN ALREADY? (Dec 26 audit, F-128: a signed-in student saw "Log in",
+  // and the button went through the sign-in page to Home.) These pages are
+  // the same for everyone, so the server cannot say; Clerk's own
+  // __client_uat cookie can. It holds the time of the last sign-in, and 0
+  // once signed out. Read after the first paint, so the server's HTML and the
+  // first client render agree; then the two buttons become one "Open SAT TOP"
+  // that goes straight to Home.
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (looksSignedIn()) setSignedIn(true);
+  }, []);
 
   // Over the hero the bar starts transparent and turns solid past the fold.
   // Off it there is nothing to float over and page content would otherwise
@@ -256,22 +272,24 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
           )}
           <ThemeToggle className={`min-w-11 justify-center px-2 ${quiet}`} />
 
-          <Link
-            href="/sign-in"
-            className={`hidden min-h-11 items-center rounded-control px-3 transition-colors sm:flex ${quiet}`}
-          >
-            {words.signIn}
-          </Link>
+          {!signedIn && (
+            <Link
+              href="/sign-in"
+              className={`hidden min-h-11 items-center rounded-control px-3 transition-colors sm:flex ${quiet}`}
+            >
+              {words.signIn}
+            </Link>
+          )}
 
           {/* Not yellow: that is the big button in the hero and the flag on the
               summit, and a third would stand right above the one it repeats. */}
           <Link
-            href="/sign-in"
+            href={signedIn ? "/app" : "/sign-in"}
             className={`flex min-h-11 items-center gap-1.5 rounded-control px-3 text-sm font-semibold hover:brightness-110 sm:px-4 ${
               solid ? "bg-blue-button text-on-accent" : "bg-sky-ink text-white"
             }`}
           >
-            {words.start}
+            {signedIn ? words.open : words.start}
             <ArrowRightIcon className="h-4 w-4" strokeWidth={2} />
           </Link>
 
@@ -333,13 +351,15 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
             {link.label}
           </Link>
         ))}
-        <Link
-          href="/sign-in"
-          onClick={() => setMenuOpen(false)}
-          className="flex min-h-12 items-center border-b border-divider text-base text-text-2 hover:text-text sm:hidden"
-        >
-          {words.signIn}
-        </Link>
+        {!signedIn && (
+          <Link
+            href="/sign-in"
+            onClick={() => setMenuOpen(false)}
+            className="flex min-h-12 items-center border-b border-divider text-base text-text-2 hover:text-text sm:hidden"
+          >
+            {words.signIn}
+          </Link>
+        )}
         {!language && (
           <Link
             href={words.other.href}

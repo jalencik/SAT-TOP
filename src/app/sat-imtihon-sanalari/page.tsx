@@ -10,7 +10,8 @@ import {
 } from "@/lib/exam-countdown";
 import { Footer } from "@/components/landing/Footer";
 import { LandingNav } from "@/components/landing/LandingNav";
-import { BESIDE_START, StartLink } from "@/components/landing/StartLink";
+import { BESIDE_START } from "@/components/landing/start-styles";
+import { StartLink } from "@/components/landing/StartLink";
 import { SummitEnd } from "@/components/landing/SummitEnd";
 import { uzDate, uzNumber } from "@/lib/uz-words";
 
