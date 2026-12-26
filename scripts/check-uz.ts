@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { hasUzbek } from "../src/lib/i18n/translate";
-import { UZ_PARTS } from "../src/lib/i18n/uz";
+import { UZ, UZ_PARTS } from "../src/lib/i18n/uz";
 
 const ROOT = join(__dirname, "..");
 
@@ -148,6 +148,6 @@ if (require.main === module) {
     for (const l of left) console.log(`LEFT ${l.file}:${l.line}  ${l.text}`);
     console.log(`${left.length} English lines outside t()`);
   }
-  console.log(`${missing.length} missing, ${clashes.length} clashes, ${Object.keys(require("../src/lib/i18n/uz").UZ).length} Uzbek lines`);
+  console.log(`${missing.length} missing, ${clashes.length} clashes, ${Object.keys(UZ).length} Uzbek lines`);
   if (missing.length || clashes.length) process.exitCode = 1;
 }
