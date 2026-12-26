@@ -27,8 +27,8 @@ describe("Uzbek version of the app", () => {
   });
 
   test("slots fill in, and a filled English line still finds its Uzbek", () => {
-    assert.equal(translate("uz", "{n} unread messages", { n: 3 }), "3 ta o'qilmagan xabar");
-    assert.equal(translate("uz", "4 unread messages"), "4 ta o'qilmagan xabar");
+    assert.equal(translate("uz", "{n} unread messages", { n: 3 }), "3 ta yangi xabar");
+    assert.equal(translate("uz", "4 unread messages"), "4 ta yangi xabar");
     assert.equal(translate("en", "{n} unread messages", { n: 3 }), "3 unread messages");
   });
 

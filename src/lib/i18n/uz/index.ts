@@ -2,6 +2,7 @@
 // (and checked by the teacher) on its own. Keys are the English lines exactly
 // as the app writes them; see ../translate.ts and ../GLOSSARY.md.
 import { common } from "./common";
+import { shared } from "./shared";
 import { practiceScreen } from "./practice-screen";
 import { practiceLists } from "./practice-lists";
 import { pastPapers } from "./past-papers";
@@ -11,6 +12,7 @@ import { vocabCommunity } from "./vocab-community";
 
 export const UZ_PARTS: Record<string, Record<string, string>> = {
   common,
+  shared,
   practiceScreen,
   practiceLists,
   pastPapers,

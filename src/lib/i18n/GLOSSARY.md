@@ -1,63 +1,80 @@
 # Uzbek glossary for the SAT TOP app
 
-The signed-in app is translated into Uzbek (Latin script). This page keeps the
-same thing called the same way on every screen.
+The signed-in app has an Uzbek version (Latin script). The owner, a native
+speaker, rejected the first draft as unnatural: it read like a dictionary
+translation. This page is the standard now.
+
+## The one rule
+
+Write what an Uzbek SAT teacher would type to a student in Telegram, or what
+Click, Payme or Uzum show on a button: short, everyday, polite ("siz"). Read
+the English, understand what the screen needs to say, then say THAT the way
+Uzbeks say it. Do not translate word by word. Dropping words is fine.
 
 ## How it reads
 
-- Formal but warm, short, the way a native teacher would write to a student.
-  Address the student as **siz**; requests end in **-ing** (Tanlang, Bosing,
-  Kiriting). Say it the natural Uzbek way, not word for word.
-- No filler and no exclamation marks the English does not have.
-- After a number the noun stays singular with **ta**: "5 ta savol" (both
-  "1 question" and "5 questions" become "{n} ta savol").
-- Plain ASCII apostrophe for o' g' and the tutuq belgisi: o'quvchi, ma'lumot.
-- Question content stays English: questions, passages, answer choices,
-  official explanations, and content titles that come from the database
-  (book names, "Practice Test 6", mock names).
-- Official College Board domain and skill names stay English (Information and
-  Ideas, Craft and Structure, Algebra, Advanced Math, Problem-Solving and Data
-  Analysis, Geometry and Trigonometry, and the skills under them), because
-  they match the questions and what students read elsewhere.
+- Buttons: short verb-noun, as Uzbek apps do: "Testni boshlash", "Davom etish",
+  "Tugatish", "Qayta urinish", "Saqlash".
+- Messages: plain and calm. "Javob saqlanmadi. Internetni tekshirib, qayta
+  urinib ko'ring." Not "Internet aloqasini tekshirib...". Say "internet", not
+  "server" or "ulanish".
+- Use the loanwords students use: test, mock test, modul, fokus rejimi,
+  statistika, profil, kurs, video, kalkulyator, formula, flashcard, onlayn,
+  link, filtr, chat.
+- No metaphors the English uses (mountain, summit, climb, "your next points").
+  Say the plain thing.
+- No bookish or made-up words: chalg'ish, bedor, marra, cho'qqi, tutash,
+  faollashtirish, amalga oshirish, mavjud emas, hisoblanadi, -lik nouns,
+  "ushbu". No "Iltimos" unless the English pleads.
+- Numbers: "{n} ta savol", "12/27", "{n}-savol". Prefer the short "7/11" over
+  "11 tadan 7 tasi".
+- Plain ASCII apostrophe: o'quvchi, ma'lumot.
+- Stays English: question content (questions, passages, answer choices,
+  official explanations), database titles (books, "Practice Test 6", mock
+  names), College Board domain and skill names, Reading and Writing, Math,
+  Desmos, Bluebook, College Board, SAT, "Module 1/2".
 
 ## Words
 
 | English | Uzbek |
 |---|---|
-| Reading and Writing, Math, Desmos, Module (Module 1) | keep as is |
-| question / answer / answer choice | savol / javob / javob varianti |
-| correct / incorrect | to'g'ri / noto'g'ri |
-| skipped, unanswered | o'tkazib yuborilgan, javob berilmagan |
-| explanation | tushuntirish |
-| hint / tip | maslahat |
-| mark for review, marked | keyinroq ko'rish uchun belgilash, belgilangan |
-| question bank | Savollar bazasi |
-| mock, mock exam | mock imtihon (heading: Mock imtihonlar) |
-| past papers / a past paper | O'tgan imtihonlar / o'tgan imtihon |
-| practice (noun, verb) | mashq, mashq qilish |
-| test, exam | test, imtihon |
-| section | bo'lim |
+| Home | Bosh sahifa |
+| Question Bank | Savollar banki |
+| Mocks, mock exam | Mock testlar, mock test |
+| Past Papers, a past paper | Real testlar, real test |
+| Practice | Mashq |
+| Saved / Mistakes / Performance | Saqlanganlar / Xatolar / Statistika |
+| Vocabulary, word bank, my words (My library) | Lug'at, So'zlar banki, Mening so'zlarim |
+| Flashcards | Flashcardlar |
+| Activate (write a definition from memory) | Yoddan yozish |
+| Community | Chat |
+| Messages, Settings, Profile, Courses, Materials | Xabarlar, Sozlamalar, Profil, Kurslar, Materiallar |
+| question / answer / choice | savol / javob / variant |
+| correct / incorrect | to'g'ri / xato |
+| unanswered, skipped | javobsiz, o'tkazib yuborilgan |
+| explanation | izoh |
+| hint, tip | maslahat |
+| Mark for review / Marked | Belgilash / Belgilangan |
+| cross out (a choice) | chizib tashlash |
+| highlight | belgilash (a highlight: belgi) |
+| note (student's own) | izoh (vs. explanation: izoh ham; use "eslatma" only if both are on one screen) |
+| Reference (formula sheet) | Formulalar |
+| Calculator | Kalkulyator |
+| Check / Next / Back | Tekshirish / Keyingi / Orqaga |
+| Finish (a set) | Tugatish |
+| Submit (a module) | Topshirish |
+| Review (look back) | Ko'rib chiqish |
+| results, score, estimated score | natijalar, ball, taxminiy ball |
+| section, module | bo'lim, modul |
 | break | tanaffus |
-| time, timer, time left | vaqt, taymer, qolgan vaqt |
-| score, target score, estimated score | ball, maqsad ball, taxminiy ball |
-| finish (a session) / hand in (an exam) / submit (a form) | yakunlash / topshirish / yuborish |
-| review (look back over) | ko'rib chiqish |
-| results | natijalar |
-| difficulty, Easy / Medium / Hard | qiyinlik darajasi, Oson / O'rta / Qiyin |
-| highlight, highlighter | belgilash, marker |
-| cross out an answer choice | variantni chizib qo'yish |
-| notes | eslatmalar |
-| calculator, reference sheet | kalkulyator, formulalar varag'i |
-| saved, mistakes, performance | Saqlanganlar, Xatolar, Ko'rsatkichlar |
-| vocabulary, word, word bank, my words | lug'at, so'z, so'zlar bazasi, mening so'zlarim |
-| flashcards | kartochkalar |
-| streak | ketma-ket kunlar |
-| course, lesson, chapter, book, materials | kurs, dars, bob, kitob, materiallar |
-| community, message, report (a message) | hamjamiyat, xabar, shikoyat qilish |
-| report a problem | muammo haqida xabar berish |
-| student, teacher, mentor | o'quvchi, o'qituvchi, mentor |
-| sign in / sign out | kirish / chiqish |
-| settings, profile | sozlamalar, profil |
-| Something went wrong | Nimadir xato ketdi |
-| No X yet | Hozircha X yo'q |
+| timer, time left | taymer, qolgan vaqt |
+| focus mode, leaving the window | fokus rejimi, oynadan chiqish |
+| streak | ketma-ket kunlar ("5 kun ketma-ket") |
+| skill (filter) | mavzu |
+| difficulty | qiyinligi; Easy / Medium / Hard: Oson / O'rta / Qiyin |
 | Loading… | Yuklanmoqda… |
+| Something went wrong | Xatolik yuz berdi |
+| No X yet | Hozircha X yo'q |
+| Report a problem | Muammo haqida yozish |
+| Contact support | Yordam so'rash |
+| Dark mode / Light mode | Tungi rejim / Kunduzgi rejim |
