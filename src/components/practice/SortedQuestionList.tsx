@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import type { QuestionListItem } from "@/lib/practice-session";
 import { FilterSelect } from "@/components/app/FilterControls";
 import { QuestionListCard } from "@/components/practice/QuestionListCard";
@@ -116,6 +117,13 @@ export function SortedQuestionList({
   );
 
   const groups = useMemo(() => groupByDomain(visible), [visible]);
+  const practiceTheseHref =
+    hrefBase +
+    "&start=0&only=" +
+    visible
+      .slice(0, 50)
+      .map((e) => encodeURIComponent(e.item.id))
+      .join(",");
   const filtered = type !== "all" || skill !== "all";
   const left = visible.length - limit;
 
@@ -163,9 +171,21 @@ export function SortedQuestionList({
       </div>
 
       {filtered && (
-        <p className="mt-2 text-sm text-text-2" aria-live="polite">
-          {visible.length} of {items.length} match
-        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-text-2" aria-live="polite">
+            {visible.length} of {items.length} match
+          </p>
+          {/* The set follows the filter (Dec 26 audit, F-057). One sitting is
+              50 at most, as on the practice route. */}
+          {visible.length > 0 && (
+            <Link
+              href={practiceTheseHref}
+              className="flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-blue-on-wash underline underline-offset-4"
+            >
+              {visible.length > 50 ? `Practice 50 of these ${visible.length}` : `Practice these ${visible.length}`}
+            </Link>
+          )}
+        </div>
       )}
 
       {visible.length === 0 ? (

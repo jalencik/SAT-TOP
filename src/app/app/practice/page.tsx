@@ -49,7 +49,15 @@ export default async function SourcePracticePage({
   if (!source || !(source in SOURCES)) notFound();
 
   const { loadIds, label } = SOURCES[source as SourceName];
-  const ids = await loadIds();
+  const allIds = await loadIds();
+  // "?only=" is the filtered list a student was looking at (Dec 26 audit,
+  // F-057: "Practice them all (63)" ignored the filter). It can only narrow
+  // the student's own list, never add to it: an id that is not on it is
+  // dropped, and a filter that keeps nothing falls back to the whole list.
+  const onlyParam = first(sp.only);
+  const only = onlyParam ? new Set(onlyParam.split(",")) : null;
+  const narrowed = only ? allIds.filter((id) => only.has(id)) : allIds;
+  const ids = narrowed.length > 0 ? narrowed : allIds;
 
   if (ids.length === 0) {
     return (
