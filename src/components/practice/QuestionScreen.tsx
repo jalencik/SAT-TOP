@@ -1038,7 +1038,10 @@ export function QuestionScreen({
   // Next lands on data that is already here. Deliberately delayed: Next
   // serialises server actions per router, so firing this immediately would put
   // it in the queue ahead of nothing useful and behind the question the
-  // student is actually waiting for. A second of reading time is plenty.
+  // student is actually waiting for. A third of a second is enough for that
+  // (it was 900ms until Dec 26: a student who answers fast pressed Next before
+  // the next question had been asked for, and waited for it - the owner:
+  // "moving between the questions there is a wait").
   //
   // AND THEN THE PICTURES IN IT, which is the half that was missing.
   //
@@ -1061,7 +1064,7 @@ export function QuestionScreen({
   // own sake, or one already in bundleCache from an earlier pass. Nothing is
   // fetched early merely to discover what it points at.
   //
-  // NOTHING HERE CAN DELAY THE CURRENT QUESTION. It starts 900ms after the
+  // NOTHING HERE CAN DELAY THE CURRENT QUESTION. It starts 350ms after the
   // student arrives on a question - by which time that question's own request,
   // if it needed one, was sent from goTo and is already ahead of it in the
   // queue. The pictures are skipped entirely on Data Saver and 2g
@@ -1100,7 +1103,7 @@ export function QuestionScreen({
         .catch(() => {
           // A failed prefetch is a non-event: the real load will run normally.
         });
-    }, 900);
+    }, 350);
     return () => {
       cancelled = true;
       clearTimeout(timer);

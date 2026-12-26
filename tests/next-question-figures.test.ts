@@ -230,7 +230,7 @@ describe("the next question's pictures are asked for before the student presses 
     // for the question in front of them to become tappable.
     const effect = region("const nextId = questionIds[index + 1]", "}, [index, questionIds]);");
     assert.match(effect, /setTimeout\(/);
-    assert.match(effect, /900/);
+    assert.match(effect, /\b350\b/);
     assert.doesNotMatch(effect, /await /, "the prefetch effect awaits something");
   });
 });
