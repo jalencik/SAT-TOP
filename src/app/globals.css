@@ -1744,11 +1744,16 @@ math > mi:last-child {
      box-shadow, deliberately - CLAUDE.md forbids gradients and glassmorphism,
      and this is neither: no background-image, no backdrop-filter, no blur of
      what is behind it. It is the same ink, spread. */
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--annotation-ink) 55%, transparent),
-    0 0 6px color-mix(in srgb, var(--annotation-ink) 35%, transparent);
+  /* ONE CONTINUOUS STROKE PER LINE, like Bluebook (Dec 26, the owner's
+     screenshot). A highlight is drawn as one <mark> per text node, and a
+     formula inside it is tinted as a box of its own. With a ring and a glow
+     round every fragment and rounded corners on each, a sentence came out as
+     a row of separate boxes, with thin bars where two met and halos lying over
+     the next fragment and the line below. Flat wash, square ends and no ring:
+     fragments that touch now read as one mark. */
+  box-shadow: none;
   color: inherit;
-  border-radius: 2px;
+  border-radius: 0;
   padding: 0;
   /* Overrides the Phase 10 `cursor: pointer`. A highlight is still passage
      text: the student can select through it, over it and past it, and the
@@ -1762,9 +1767,6 @@ math > mi:last-child {
      far stronger and tips into unreadable. 34% is the matched step up from
      22%. */
   background: color-mix(in srgb, var(--annotation-ink) 34%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--annotation-ink) 60%, transparent),
-    0 0 5px color-mix(in srgb, var(--annotation-ink) 30%, transparent);
 }
 .annotation-highlight[data-colour="yellow"] {
   --annotation-ink: var(--color-marker-yellow);
