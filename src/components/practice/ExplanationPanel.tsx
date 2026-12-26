@@ -131,7 +131,9 @@ export function ExplanationPanel({
       // working, before the student had a second to look at their own mistake.
       // The Explanation button in the bottom bar opens it.
       className={`${
-        expanded ? "fixed inset-0 z-[45] flex lg:static lg:z-auto lg:w-[26rem] lg:border-l" : "hidden"
+        expanded
+          ? "animate-panel-in fixed inset-0 z-[45] flex lg:static lg:z-auto lg:w-[26rem] lg:border-l"
+          : "hidden"
       } min-h-0 shrink-0 flex-col border-divider bg-surface`}
     >
       <div className="flex min-h-14 shrink-0 items-center gap-1 pt-1 pr-2 pl-5">

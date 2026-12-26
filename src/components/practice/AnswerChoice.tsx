@@ -100,18 +100,20 @@ export function AnswerChoice({
           onClick={onPick}
           aria-pressed={selected}
           data-choice={look}
-          className={`relative flex w-full gap-[0.9375rem] rounded-choice border px-[0.9375rem] py-3.5 text-left transition-colors ${
-            hasFigure ? "items-start" : "items-baseline"
-          } ${BOX[look]} ${eliminated ? "line-through opacity-60" : ""}`}
+          className={`relative flex w-full gap-[0.9375rem] rounded-choice border px-[0.9375rem] py-3.5 text-left transition-[background-color,border-color,color] ease-out ${
+            // A pick answers at once; the verdict eases in (Dec 26, the owner:
+            // "when you check the answer, it reacts too fast").
+            look === "correct" || look === "incorrect" ? "duration-300" : "duration-150"
+          } ${hasFigure ? "items-start" : "items-baseline"} ${BOX[look]} ${eliminated ? "line-through opacity-60" : ""}`}
         >
           <span
             data-choice-letter
-            className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-base font-semibold ${LETTER[look]}`}
+            className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-base font-semibold transition-[background-color,border-color,color] duration-300 ease-out ${LETTER[look]}`}
           >
             {label}
             {boxState !== "neutral" && (
               <span
-                className={`absolute -right-1.5 -bottom-1.5 flex h-[1.125rem] w-[1.125rem] items-center justify-center rounded-full border border-current bg-canvas ${
+                className={`animate-verdict absolute -right-1.5 -bottom-1.5 flex h-[1.125rem] w-[1.125rem] items-center justify-center rounded-full border border-current bg-canvas ${
                   boxState === "correct" ? "text-green" : "text-red"
                 }`}
               >
