@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
-import { heightOf } from "../src/components/climb/way";
 import * as aiLimits from "../src/lib/ai-explain-limits";
 import * as aiSwitch from "../src/lib/ai-switch";
 import * as practiceFilters from "../src/lib/practice-filters";
@@ -152,6 +151,8 @@ const openRun = (section: Section, position: number, total: number): Run => ({
 // Home for a student who last answered in this section and has these runs open.
 async function home(resumeSection: Section | null, runs: Partial<Record<Section, Run>>): Promise<Piece[]> {
   const icons = { BookIcon: nothing, ChevronRightIcon: nothing, MountainIcon: nothing };
+  const sectionTile = appFile("src/components/climb/SectionTile.tsx", { "@/components/app/icons": icons });
+  const climbDayModule = appFile("src/lib/climb-day.ts", {});
   const { default: Home } = appFile("src/app/app/page.tsx", {
     "@/lib/profile": {
       syncCurrentProfile: async () => ({ name: "Aziza K", email: null, examDate: null, targetScore: null }),
@@ -180,9 +181,17 @@ async function home(resumeSection: Section | null, runs: Partial<Record<Section,
     "@/components/app/TargetScoreCard": { TargetScoreCard: nothing },
     "@/components/app/icons": icons,
     "@/components/app/AuthToast": { DashboardNotice: nothing },
-    "@/components/climb/Mountain": { Mountain: nothing },
-    "@/components/climb/SectionTile": appFile("src/components/climb/SectionTile.tsx", { "@/components/app/icons": icons }),
-    "@/components/climb/way": { heightOf },
+    "@/components/climb/SectionTile": sectionTile,
+    // The owner's "My climb" card (January 2027): run whole, with the drawing
+    // itself left out, so its button is read like the rest of the page.
+    "@/components/climb/ClimbHomeCard": appFile("src/components/climb/ClimbHomeCard.tsx", {
+      "@/components/climb/ClimbBanner": { ClimbBanner: nothing },
+      "@/components/climb/ClimbScene": { heightOfDay: () => 0.5, stageOfDay: () => "ridge" },
+      "@/components/landing/MountainMark": { BrandSquare: nothing },
+      "@/lib/climb-day": climbDayModule,
+    }),
+    "@/lib/climb-day": climbDayModule,
+    "@/lib/next-step": appFile("src/lib/next-step.ts", { "@/components/climb/SectionTile": sectionTile }),
     // The English lines, as an English-speaking student sees them.
     "@/lib/i18n/server": { getT: async () => makeT("en") },
   });
@@ -478,7 +487,10 @@ describe("a failed read or close of the open set never ends or swaps it silently
 
   test("Home sends an unknown open set to the section page, never to a new draw", () => {
     assert.match(home, /getActiveSession\("rw"\)\.catch\(\(\) => "unknown" as const\)/);
-    assert.match(home, /activeRun === "unknown"\s*\?\s*\{ href: `\/app\/question-bank\/\$\{resumeSection\}`/);
+    // The choice is made in src/lib/next-step.ts, which Home and the 30-day climb share.
+    assert.match(home, /nextStep\(t, stats\.resumeSection/);
+    const step = readFileSync(path.join(__dirname, "..", "src/lib/next-step.ts"), "utf8");
+    assert.match(step, /activeRun === "unknown"\s*\?\s*\{ href: `\/app\/question-bank\/\$\{section\}`/);
   });
 
   test("Start stops when the old set could not be closed", () => {

@@ -10,11 +10,14 @@ export function ClimbBanner({
   stage,
   height,
   className = "",
+  trim = 0,
 }: {
   stage: ClimbStage;
   /** 0 to 1: how far up the trail the climber stands. */
   height: number;
   className?: string;
+  /** Sky to leave off the top on a computer, for a short, wide box (Home). */
+  trim?: number;
 }) {
   return (
     <div
@@ -22,7 +25,12 @@ export function ClimbBanner({
       style={{ backgroundColor: skyTop(stage) }}
       className={`pointer-events-none absolute inset-0 -z-10 ${className}`}
     >
-      <ClimbScene stage={stage} height={height} className="absolute inset-0 hidden h-full w-full md:block" />
+      <ClimbScene
+        stage={stage}
+        height={height}
+        viewBox={`0 ${trim} 1440 ${720 - trim}`}
+        className="absolute inset-0 hidden h-full w-full md:block"
+      />
       <ClimbScene
         stage={stage}
         height={height}

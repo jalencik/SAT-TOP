@@ -366,7 +366,9 @@ describe("Home makes one parallel wave of reads", () => {
   });
 
   test("it still offers the run for the section the student last answered in", () => {
-    assert.match(page, /stats\.resumeSection \?\? "rw"/);
+    // The choice is made in src/lib/next-step.ts, shared with the 30-day climb.
+    assert.match(page, /nextStep\(t, stats\.resumeSection/);
+    assert.match(stripComments(read("src/lib/next-step.ts")), /resume \?\? "rw"/);
     assert.match(page, /getActiveSession\("rw"\)/);
     assert.match(page, /getActiveSession\("math"\)/);
   });

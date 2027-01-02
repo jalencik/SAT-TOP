@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CLIMB_STAGES, ClimbScene } from "@/components/climb/ClimbScene";
 import { redirect } from "next/navigation";
 import { listMocks, startOrResumeSession, type MockListItem } from "@/lib/mock-session";
 import { MountainTile } from "@/components/climb/MountainTile";
@@ -78,8 +79,8 @@ export default async function MocksPage() {
           </p>
         ) : (
           <ul className="mt-6 grid grid-cols-1 gap-3 @min-[38rem]:grid-cols-2 @min-[38rem]:gap-4 @min-[58rem]:grid-cols-3">
-            {mocks.map((mock) => (
-              <MockCard key={mock.id} mock={mock} openMock={openMock} t={t} locale={locale} />
+            {mocks.map((mock, i) => (
+              <MockCard key={mock.id} mock={mock} index={i} openMock={openMock} t={t} locale={locale} />
             ))}
           </ul>
         )}
@@ -88,13 +89,36 @@ export default async function MocksPage() {
   );
 }
 
+// THE COVER OF A TEST, from the owner's January 2027 design: the four stages
+// of the climb in turn, the climber higher on each, and the test's own number
+// (read from its title, "Practice Test 6" -> 6) behind the mountain.
+const COVER_HEIGHTS = [0.12, 0.42, 0.72, 1];
+
+function MockCover({ title, index }: { title: string; index: number }) {
+  const stage = CLIMB_STAGES[index % 4].stage;
+  const named = Number(title.match(/(\d+)\s*$/)?.[1]);
+  return (
+    <ClimbScene
+      variant="card"
+      stage={stage}
+      height={COVER_HEIGHTS[index % 4]}
+      number={Number.isFinite(named) && named > 0 && named < 100 ? named : index + 1}
+      viewBox="0 95 600 595"
+      fit="xMidYMid slice"
+      className="block aspect-[600/595] w-full"
+    />
+  );
+}
+
 function MockCard({
   mock,
+  index,
   openMock,
   t,
   locale,
 }: {
   mock: MockListItem;
+  index: number;
   openMock: (formData: FormData) => Promise<void>;
   t: T;
   locale: Locale;
@@ -141,7 +165,10 @@ function MockCard({
     mock.lastResultSessionId === mock.sessionId ? t("View results") : t("View last result");
 
   return (
-    <li className="flex h-full flex-col rounded-card bg-surface p-4 @min-[38rem]:p-5">
+    <li className="flex h-full flex-col overflow-hidden rounded-card bg-surface p-4 @min-[38rem]:p-5">
+      <div data-cover="" className="-mx-4 -mt-4 mb-4 @min-[38rem]:-mx-5 @min-[38rem]:-mt-5">
+        <MockCover title={mock.title} index={index} />
+      </div>
       {/* THE BRAND MARK, and the only yellow a card has. One on every card is
           more yellow than a screen should have, and it is the exception the
           owner asked for by name - so the line below stays quiet, and so do the

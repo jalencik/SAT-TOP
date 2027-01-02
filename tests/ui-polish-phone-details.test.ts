@@ -118,7 +118,8 @@ describe("Home never shows more than two yellows (CLAUDE.md design tokens)", () 
   // page would never find a third one. text-on-sun is the dark ink ON the yellow
   // and is not counted.
   const HOME = "src/app/app/page.tsx";
-  const MOUNTAIN = "src/components/climb/Mountain.tsx";
+  // Since January 2027 the mountain on Home is the owner's climb, drawn in code.
+  const MOUNTAIN = "src/components/climb/ClimbScene.tsx";
   const spent = new Map<string, string[]>();
   (function count(file: string) {
     if (spent.has(file)) return;
@@ -153,11 +154,13 @@ describe("Home never shows more than two yellows (CLAUDE.md design tokens)", () 
     // The way up is drawn twice, for a phone's picture and for a wide one, and
     // the window hides one of them. (tests/flows.test.ts holds the two copies of
     // the button to the same rule.)
-    const mountain = stripComments(read(MOUNTAIN));
-    const phone = /<Way view=\{PHONE\}[^>]*className="min-\[(\d+)px\]:hidden"/.exec(mountain);
-    const wide = /<Way view=\{WIDE\}[^>]*className="max-\[(\d+)px\]:hidden"/.exec(mountain);
-    assert.ok(phone && wide, "cannot tell when each of the two ways up is hidden");
-    assert.equal(Number(phone[1]), Number(wide[1]) + 1, "at some width there are two flags, or none");
+    const banner = stripComments(read("src/components/climb/ClimbBanner.tsx"));
+    const cuts = [...banner.matchAll(/<ClimbScene[\s\S]*?className="([^"]*)"/g)].map((m) => m[1].split(/\s+/));
+    assert.equal(cuts.length, 2, "cannot find the two cuts of the way up");
+    const [wide, phone] = cuts;
+    // Hidden below md and shown from md, against shown below md and hidden from it.
+    assert.ok(wide.includes("hidden") && wide.includes("md:block"), "the wide way up is not hidden on a phone");
+    assert.ok(phone.includes("md:hidden") && !phone.includes("hidden"), "the phone's way up is not the one a phone sees");
   });
 });
 

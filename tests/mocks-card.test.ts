@@ -164,6 +164,12 @@ const mocksPage = () => {
     }),
     "@/components/mock/ResumeLink": appFile("src/components/mock/ResumeLink.tsx", {}),
     "@/lib/tashkent-time": tashkentTime,
+    // The cover drawing (January 2027 design) is a picture, with no words or
+    // controls to check here.
+    "@/components/climb/ClimbScene": {
+      CLIMB_STAGES: ["base", "climb", "ridge", "summit"].map((stage) => ({ stage })),
+      ClimbScene: nothing,
+    },
   });
   return draw(jsx(Page, {}));
 };
@@ -306,7 +312,8 @@ describe("the card is the Past Papers box, populated with mock numbers", () => {
 
   test("the head is a heading-font title with what the exam is under it", async () => {
     for (const [state, card] of await cards()) {
-      const [head, under] = card.inside.filter((p): p is Drawn => typeof p !== "string");
+      // The cover picture (January 2027 design) stands above the head.
+      const [head, under] = card.inside.filter((p): p is Drawn => typeof p !== "string" && p.props["data-cover"] === undefined);
       assert.equal(head.tag, "h2");
       assert.equal(text([head]), `Mock: ${state}`);
       assert.ok(has(head, "font-heading") && has(head, "text-text"), `${state}: the title is ${classOf(head)}`);
