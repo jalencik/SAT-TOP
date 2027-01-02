@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Mountain } from "@/components/climb/Mountain";
+import { ClimbBanner } from "@/components/climb/ClimbBanner";
 
 // THE END OF A PUBLIC PAGE: the mountain with the climber on the summit, and
 // beside it the one thing to do next. The landing page, the page for parents and
@@ -22,14 +22,16 @@ export function SummitEnd({
   actions: ReactNode;
 }) {
   return (
-    <section className="relative isolate overflow-hidden bg-sky text-sky-ink">
-      <Mountain lazy motion="draw" climb={{ height: 1, label: climber, flag }} className="lg:h-[max(520px,30vw)]" />
-      {/* The forest runs into the footer, not into the page. */}
-      <div aria-hidden="true" className="mountain-foot absolute inset-x-0 bottom-0 -z-10 h-14 [--foot:var(--color-bar)]" />
-      <div className="mx-auto w-full max-w-6xl px-5 pt-12 pb-[20.5rem] sm:px-8 lg:min-h-[35rem] lg:pt-24 lg:pb-16">
+    <section className="relative isolate overflow-hidden text-white">
+      {/* The owner's summit at night: the climber on top with the flag. */}
+      <ClimbBanner stage="summit" height={1} />
+      <p className="sr-only">
+        {climber}: {flag}
+      </p>
+      <div className="mx-auto w-full max-w-6xl px-5 pt-12 pb-[calc(80vw-1rem)] sm:px-8 md:min-h-[36rem] md:pt-20 md:pb-16 lg:pt-24">
         <div className="max-w-[34rem]">
           <h2 className="font-heading text-[1.75rem] leading-tight font-semibold text-balance sm:text-[2.75rem]">{title}</h2>
-          <p className="mt-4 max-w-[28rem] text-[1.0625rem] leading-relaxed text-pretty text-sky-ink-2 lg:text-lg">
+          <p className="mt-4 max-w-[28rem] text-[1.0625rem] leading-relaxed text-pretty text-white/85 lg:text-lg">
             {children}
           </p>
           <div className="mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4 lg:mt-8">{actions}</div>

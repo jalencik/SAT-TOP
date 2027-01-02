@@ -7,6 +7,8 @@ import { Reveal } from "@/components/landing/Reveal";
 import { Features } from "@/components/landing/Features";
 import { Results } from "@/components/landing/Results";
 import { Mocks } from "@/components/landing/Mocks";
+import { PracticeTests } from "@/components/landing/PracticeTests";
+import { ThirtyDays } from "@/components/landing/ThirtyDays";
 import { Teachers } from "@/components/landing/Teachers";
 import { Courses } from "@/components/landing/Courses";
 import { FinalCta } from "@/components/landing/FinalCta";
@@ -89,7 +91,8 @@ const JSON_LD = {
   ],
 };
 
-// Section order is the founder's: features, results, mocks, teachers,
+// Section order is the founder's: features, then (from the January 2027
+// design) practice tests and the 30-day climb, results, mocks, teachers,
 // courses, close.
 export default async function Home() {
   const content = await getSiteContent();
@@ -113,6 +116,12 @@ export default async function Home() {
         <Hero stats={content.results.stats} />
         <Reveal>
           <Features />
+        </Reveal>
+        <Reveal>
+          <PracticeTests />
+        </Reveal>
+        <Reveal>
+          <ThirtyDays />
         </Reveal>
         <Reveal>
           <Results content={content.results} />

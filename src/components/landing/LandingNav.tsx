@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRightIcon, MountainIcon } from "@/components/app/icons";
+import { ArrowRightIcon } from "@/components/app/icons";
+import { BrandSquare } from "@/components/landing/MountainMark";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { looksSignedIn } from "@/lib/signed-in-hint";
 
@@ -23,8 +24,8 @@ import { looksSignedIn } from "@/lib/signed-in-hint";
 const ENGLISH = {
   links: [
     { href: "/#features", label: "Features" },
-    { href: "/#results", label: "Results" },
-    { href: "/#mocks", label: "Mocks" },
+    { href: "/#practice-tests", label: "Practice tests" },
+    { href: "/#climb", label: "30 days" },
     { href: "/#courses", label: "Pricing" },
   ],
   signIn: "Log in",
@@ -83,6 +84,9 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
     ? language === "uz"
     : UZBEK_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`));
   const onHero = pathname === "/" || pathname === "/uz";
+  // The English page opens on the dusk mountain of the owner's January 2027
+  // design, so the bar over it is white; the page for parents keeps its sky.
+  const darkHero = pathname === "/";
   const words = uzbek ? UZBEK : ENGLISH;
 
   // SIGNED IN ALREADY? (Dec 26 audit, F-128: a signed-in student saw "Log in",
@@ -186,13 +190,14 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
   // colors of the page. Over the sky there is no ground, and the words are the
   // sky's own navy in both themes, because the sky is the same in both.
   const solid = !onHero || scrolled || menuOpen;
-  const quiet = solid ? "text-text-2 hover:text-text" : "text-sky-ink-2 hover:text-sky-ink";
+  const quiet =
+    darkHero && !solid ? "text-white/85 hover:text-white" : solid ? "text-text-2 hover:text-text" : "text-sky-ink-2 hover:text-sky-ink";
 
   return (
     <header
       lang={uzbek ? "uz" : undefined}
       className={`sticky top-0 z-50 border-b transition-[background-color,border-color,color] duration-300 ${
-        solid ? "border-divider bg-canvas text-text" : "border-transparent text-sky-ink"
+        darkHero && !solid ? "border-transparent text-white" : solid ? "border-divider bg-canvas text-text" : "border-transparent text-sky-ink"
       }`}
     >
       {/* How far down the page the visitor has climbed: a yellow line under
@@ -228,7 +233,7 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
           className="flex min-h-11 min-w-0 items-center gap-2 max-[374px]:-ml-2 max-[374px]:px-2"
           aria-label={words.home}
         >
-          <MountainIcon className="h-7 w-7 shrink-0" strokeWidth={2.25} />
+          <BrandSquare className="h-8 w-8 shrink-0" />
           {/* 375px IS MEASURED, not picked. In a 375px row, less 20px on both
               sides, the group on the right takes 201px and cannot give (44 the
               theme, 105 "Start free", 44 the menu, 4 between them). With the
@@ -236,7 +241,7 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
               needs 80. It once came up 4px short and the brand read "SAT T..."
               on the most important screen there is. Below 375px the mark stands
               alone. truncate is the last resort, if a font ever comes out wider. */}
-          <span className="hidden truncate font-heading text-base font-semibold tracking-tight min-[375px]:block">
+          <span className="hidden truncate font-heading text-base font-semibold tracking-tight [word-spacing:0.18em] min-[375px]:block">
             SAT TOP
           </span>
         </Link>
@@ -286,7 +291,7 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
           <Link
             href={signedIn ? "/app" : "/sign-in"}
             className={`flex min-h-11 items-center gap-1.5 rounded-control px-3 text-sm font-semibold hover:brightness-110 sm:px-4 ${
-              solid ? "bg-blue-button text-on-accent" : "bg-sky-ink text-white"
+              darkHero ? "bg-blue-button text-on-accent" : solid ? "bg-blue-button text-on-accent" : "bg-sky-ink text-white"
             }`}
           >
             {signedIn ? words.open : words.start}

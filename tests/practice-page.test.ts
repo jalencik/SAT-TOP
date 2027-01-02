@@ -56,7 +56,8 @@ describe("the landing hero's picture on a phone", () => {
   const picture = mountain.match(/<picture>([\s\S]*?)<\/picture>/)?.[1] ?? "";
 
   test("the hero shows the shared mountain, and brings no picture of its own", () => {
-    assert.match(hero, /<Mountain\b/);
+    // Since January 2027 the shared drawing is the owner's climb, drawn in code.
+    assert.match(hero, /<ClimbBanner\b/);
     assert.doesNotMatch(hero, /next\/image|<(?:img|Image|picture|source)\b|\.(?:webp|avif|png|jpe?g)\b/);
   });
 

@@ -11,7 +11,7 @@ type FeatureStatus = "live" | "soon";
 type Feature = { id: string; title: string; body: string; status: FeatureStatus };
 
 const FEATURES: { heading: string; items: Feature[] } = {
-  heading: "Every part of the Digital SAT, in one place.",
+  heading: "Your gear for the climb",
   items: [
     {
       // ADDED 2026-09-10, and it is the reason this grid existed at all.
@@ -155,7 +155,9 @@ export function Features() {
     <Section id="features">
       <div className="grid items-center gap-6 lg:grid-cols-2 lg:gap-14">
         <div data-reveal-item="">
-          <SectionTitle>{FEATURES.heading}</SectionTitle>
+          <SectionTitle>
+            Your gear for <span className="text-blue">the climb</span>
+          </SectionTitle>
           <h3 className="mt-7 font-heading text-xl font-semibold text-balance text-text sm:mt-9 sm:text-2xl">{first.title}</h3>
           <p className="mt-2 max-w-md text-base leading-relaxed text-pretty text-text-2 sm:text-lg">{first.body}</p>
         </div>

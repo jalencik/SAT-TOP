@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import {
+
   applyCourseSittings,
   courseProgramDays,
   resolveCourseSitting,
@@ -12,6 +13,9 @@ import {
   type ExamSitting,
   type Teacher,
 } from "@/lib/site-content";
+
+// The owner's headline, a target for the student (see "no hard-typed mentor score").
+const HEADLINE = /Climb to your <span className="text-yellow">1500\+<\/span>/;
 
 // Claims the site makes about itself, pinned.
 //
@@ -226,7 +230,10 @@ describe("the homepage claims only what the codebase actually does", () => {
     // sections below published a 1470 and an EBRW-only 710+. Any score printed
     // on this page has to come from that list, so no SAT-shaped number may be
     // typed into the file at all.
-    const hero = stripComments(read("src/components/landing/Hero.tsx"));
+    // The one exception is the owner's own headline, "Climb to your 1500+"
+    // (January 2027 design): a target for the student, not a claim about
+    // anyone's score. Exactly that headline is taken out before the check.
+    const hero = stripComments(read("src/components/landing/Hero.tsx")).replace(HEADLINE, "");
     assert.doesNotMatch(hero, /\b1[0-6]\d0\+?\b/);
   });
 
@@ -536,7 +543,7 @@ describe("the landing hero states no figure of its own", () => {
   test("no SAT-shaped total is written into the markup", () => {
     // 400-1600 is the scale. Any bare four-digit number in that range sitting
     // in this file is a score somebody typed.
-    const literals = [...hero.matchAll(/\b(1[0-5]\d{2}|1600)\b/g)].map((m) => m[1]);
+    const literals = [...hero.replace(HEADLINE, "").matchAll(/\b(1[0-5]\d{2}|1600)\b/g)].map((m) => m[1]);
     assert.deepEqual(
       literals,
       [],

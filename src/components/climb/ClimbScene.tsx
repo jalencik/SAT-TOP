@@ -124,6 +124,12 @@ const PALETTES: Record<ClimbStage, Palette> = {
   },
 };
 
+// The colour at the very top of a stage's sky: the ground a banner shows where
+// the drawing does not reach.
+export function skyTop(stage: ClimbStage): string {
+  return PALETTES[stage].sky[0][1];
+}
+
 export const STAGE_INK: Record<ClimbStage, string> = {
   base: PALETTES.base.pines,
   climb: PALETTES.climb.pines,
@@ -292,8 +298,10 @@ export type ClimbSceneProps = {
   number?: number;
   /** Fades the far trail; the dots ahead of the climber are dimmer. */
   className?: string;
-  /** The wide scene is cut at the bottom by default; this keeps a ground band. */
-  ground?: boolean;
+  /** A part of the picture to show, e.g. the mountain alone on a phone. */
+  viewBox?: string;
+  /** How the picture is fitted and cut to its box (SVG preserveAspectRatio). */
+  fit?: string;
 };
 
 const FRAMES: Record<"card" | "wide", Frame> = {
@@ -446,12 +454,12 @@ export function ClimbLayers({ stage, height, variant = "card", number }: Omit<Cl
 
 // The banner version: the picture fills its box and is cut to fit, like a
 // background photo, with the mountain kept in view.
-export function ClimbScene({ className, variant = "wide", ...props }: ClimbSceneProps) {
+export function ClimbScene({ className, variant = "wide", viewBox, fit, ...props }: ClimbSceneProps) {
   const f = FRAMES[variant];
   return (
     <svg
-      viewBox={`0 0 ${f.w} ${f.h}`}
-      preserveAspectRatio={variant === "wide" ? "xMaxYMax slice" : "xMidYMid meet"}
+      viewBox={viewBox ?? `0 0 ${f.w} ${f.h}`}
+      preserveAspectRatio={fit ?? (variant === "wide" ? "xMaxYMax slice" : "xMidYMid meet")}
       className={className}
       aria-hidden="true"
       focusable="false"

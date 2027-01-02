@@ -1,12 +1,10 @@
-import { Mountain } from "@/components/climb/Mountain";
+import { ClimbBanner } from "@/components/climb/ClimbBanner";
 import { CountUp } from "@/components/landing/CountUp";
-import { HeroAtmosphere } from "@/components/landing/HeroAtmosphere";
-import { BESIDE_START } from "@/components/landing/start-styles";
 import { StartLink } from "@/components/landing/StartLink";
 import { getQuestionCount, getTopMentorScore, type ResultsStats } from "@/lib/site-content";
 
-// THE FIRST SCREEN: the same mountain a student sees on Home, with the visitor
-// at the foot of it. FinalCta closes the page on the summit.
+// THE FIRST SCREEN: the owner's climb, a student near the summit of the dusk
+// mountain. FinalCta closes the page on the summit at night.
 //
 // EVERY FIGURE IS READ, NEVER TYPED. The bank is counted on every render, the
 // average and the gain come from the students published further down, and the
@@ -18,47 +16,33 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
 
   return (
     <>
-      {/* The menu above is 65px high with its line, and the sky begins under it:
-          the menu has no ground of its own there. Same sky in both themes. */}
-      <section className="relative isolate -mt-[65px] overflow-hidden bg-sky pt-[65px] text-sky-ink">
-        <HeroAtmosphere>
-          <div aria-hidden="true" className="hero-parallax absolute inset-0 -z-10">
-            {/* Two boxes, two movements: the cursor leans the outer one, the
-                scroll sinks this one (globals.css, hero-scroll). */}
-            <div className="hero-scroll absolute inset-0">
-              <Mountain
-                motion="here"
-                climb={{ height: 0, label: "You, today", flag: "Your target score" }}
-                className="lg:h-[max(520px,30vw)]"
-              />
-            </div>
-          </div>
-        </HeroAtmosphere>
-        {/* The page's navy over the last rows of the forest. It stays where it is
-            while the mountain leans, so no edge ever shows. */}
-        <div aria-hidden="true" className="mountain-foot absolute inset-x-0 bottom-0 -z-10 h-5" />
-
-        {/* On a phone the words stand over the mountain, and 19rem of sky and
-            rock are kept free under them. From lg they stand beside it. */}
-        <div className="mx-auto w-full max-w-6xl px-5 pt-4 pb-[19rem] sm:px-8 sm:pt-8 lg:min-h-[35rem] lg:pt-14 lg:pb-16">
+      {/* THE OWNER'S JANUARY 2027 HERO: "Climb to your 1500+" over the dusk
+          mountain, the climber near the summit with the flag. The menu above is
+          65px high and floats over the sky. The drawing is code
+          (components/climb), so it costs no picture download. */}
+      <section className="relative isolate -mt-[65px] overflow-hidden pt-[65px] text-white">
+        <ClimbBanner stage="base" height={0.93} />
+        {/* On a phone the words stand over the sky and 20rem is kept free for
+            the mountain under them. From md they stand beside it. */}
+        <div className="mx-auto w-full max-w-6xl px-5 pt-8 pb-[calc(80vw-1rem)] sm:px-8 md:min-h-[38rem] md:pt-16 md:pb-24 lg:min-h-[42rem] lg:pt-20">
           <div className="hero-words max-w-[34rem]">
-            <h1 className="hero-in font-heading text-[2.125rem] leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.375rem]">
-              Reach your target SAT score.
+            <h1 className="hero-in font-heading text-[2.5rem] leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl lg:text-[4.25rem]">
+              Climb to your <span className="text-yellow">1500+</span>
             </h1>
-            <p style={{ ["--d" as string]: "90ms" }} className="hero-in mt-4 max-w-[30rem] text-[1.0625rem] leading-relaxed text-pretty text-sky-ink-2 lg:mt-5 lg:text-lg">
-              Practice {questions === null ? "" : `${questions} `}Digital SAT questions with official
-              explanations, take full-length mocks and work through released past papers.{" "}
+            <p style={{ ["--d" as string]: "90ms" }} className="hero-in mt-5 max-w-[28rem] text-[1.0625rem] leading-relaxed text-pretty text-white/90 lg:text-lg">
+              Mock tests, daily practice and lessons for the Digital SAT
+              {questions === null ? "" : `, with ${questions} questions explained`}. One step higher every day.
               {topScore === null
-                ? "Taught by mentors who sat this exam themselves."
-                : `Taught by mentors who scored up to ${topScore}.`}
+                ? " Taught by mentors who sat this exam themselves."
+                : ` Taught by mentors who scored up to ${topScore}.`}
             </p>
-            <div style={{ ["--d" as string]: "180ms" }} className="hero-in mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4 lg:mt-8">
-              <StartLink>Start practicing free</StartLink>
+            <div style={{ ["--d" as string]: "180ms" }} className="hero-in mt-7 flex flex-col gap-3 sm:flex-row sm:items-center lg:mt-9">
+              <StartLink>Take a free mock test</StartLink>
               <a
-                href="#results"
-                className={BESIDE_START}
+                href="#climb"
+                className="flex min-h-14 items-center justify-center rounded-card border-2 border-white/85 px-5 font-semibold text-white transition-colors hover:bg-white/10"
               >
-                See student results
+                See the 30-day climb
               </a>
             </div>
           </div>

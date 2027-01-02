@@ -35,7 +35,9 @@ describe("UI-02: the header nav has to work off the homepage too", () => {
     // are the entire menu. Footer.tsx has always used the "/#features" form.
     const hrefs = [...src.matchAll(/href="(#[^"]*)"/g)].map((m) => m[1]);
     assert.deepEqual(hrefs, [], `bare fragment hrefs left in LandingNav: ${hrefs.join(", ")}`);
-    for (const anchor of ["features", "results", "mocks", "courses"]) {
+    // The four of the owner's January 2027 design: Features, Practice tests,
+    // 30 days, Pricing (the courses and their prices).
+    for (const anchor of ["features", "practice-tests", "climb", "courses"]) {
       assert.ok(
         src.includes(`href: "/#${anchor}"`),
         `LandingNav must link to /#${anchor}, root-relative`
