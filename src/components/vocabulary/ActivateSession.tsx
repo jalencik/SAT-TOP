@@ -251,34 +251,21 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
             }}
           />
 
+          {/* NO "HOW WELL DID YOU KNOW IT?" ANY MORE (the owner, Jan 2 2027):
+              the Hard / Medium / Easy row asked the student to grade
+              themselves after every word, and the words have no difficulty
+              of their own for that choice to lead anywhere. One tap goes on;
+              the word is saved as seen and comes back tomorrow, as "medium"
+              did. Nothing else about the schedule changed. */}
           {answeredId === card.id && (
-            <>
-              <h2 className="mt-6 text-center text-text">{t("How well did you know it?")}</h2>
-              {/* Never disabled by a save in flight - see handleRate. */}
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleRate("hard")}
-                  className="min-h-13 rounded-control border border-red bg-red/10 px-2 font-medium text-text hover:bg-red/20"
-                >
-                  {t("Hard")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRate("medium")}
-                  className="min-h-13 rounded-control border border-orange bg-orange/10 px-2 font-medium text-text hover:bg-orange/20"
-                >
-                  {t("Medium")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRate("easy")}
-                  className="min-h-13 rounded-control border border-green bg-green/10 px-2 font-medium text-text hover:bg-green/20"
-                >
-                  {t("Easy")}
-                </button>
-              </div>
-            </>
+            <button
+              type="button"
+              onClick={() => handleRate("medium")}
+              className="mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-control bg-blue-button px-5 font-medium text-on-accent hover:brightness-110"
+            >
+              {t("Next word")}
+              <ChevronRightIcon className="h-5 w-5" />
+            </button>
           )}
 
           <div className="mt-4 flex items-center justify-between gap-2">
@@ -329,8 +316,8 @@ export function ActivateSession({ initialCards }: { initialCards: PracticeCard[]
 
       {/* BELOW the rating row, never above it. A failed save arrives at a
           moment nobody chose, often while the student is reaching for the
-          next card's rating; drawn above the row, it would push Hard, Medium
-          and Easy down under that finger. */}
+          next card's Next word; drawn above it, it would push the button down
+          under that finger. */}
       {saveProblems}
 
       {!card && (

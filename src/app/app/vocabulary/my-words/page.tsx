@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { countWords, listWords, type DifficultyFilter } from "@/lib/vocabulary";
+import { countWords, listWords } from "@/lib/vocabulary";
 import { WordCard } from "@/components/vocabulary/WordCard";
 import { AddWordButton } from "@/components/vocabulary/AddWordButton";
 import { LibrarySearchForm, OwnDefinitionForm } from "@/components/vocabulary/BankSearch";
@@ -10,36 +10,24 @@ export async function generateMetadata() {
   return { title: t("My library") };
 }
 
-const DIFFICULTY_OPTIONS: { value: DifficultyFilter; label: string; className: string }[] = [
-  { value: "easy", label: "Easy", className: "has-[:checked]:border-green has-[:checked]:bg-green/15 has-[:checked]:text-text" },
-  { value: "medium", label: "Medium", className: "has-[:checked]:border-orange has-[:checked]:bg-orange/15 has-[:checked]:text-text" },
-  { value: "hard", label: "Hard", className: "has-[:checked]:border-red has-[:checked]:bg-red/15 has-[:checked]:text-text" },
-  // text-blue-on-wash for the same reason as the Math chip: blue on blue/15 is
-  // the one accent pairing in this palette that misses AA. Its three siblings
-  // above are all 5.2-8.1:1 on their own washes and need nothing.
-  { value: "unrated", label: "Unrated", className: "has-[:checked]:border-blue has-[:checked]:bg-blue/15 has-[:checked]:text-blue-on-wash" },
-];
+// NO EASY / MEDIUM / HARD FILTER (the owner, Jan 2 2027). It filtered by the
+// grade a student gave themselves in Activate, and Activate asks for no grade
+// any more, so it would only ever have matched old words.
 
 export default async function VocabularyMyWordsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; difficulty?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }) {
-  const { q: rawQ, difficulty } = await searchParams;
+  const { q: rawQ } = await searchParams;
   // A repeated query key (e.g. a duplicated share-link param) parses to a
   // string[] here despite the narrower type above - listWords() calls
   // .trim() on this, which throws on an array. Same hazard the difficulty
   // guard right below already handles; q just needs the single-value half
   // of that same normalisation.
   const q = Array.isArray(rawQ) ? rawQ[0] : rawQ;
-  // A single checked box arrives as a string, several as an array - normalise
-  // to the array listWords() already knows how to filter by (its own rating,
-  // set in Activate - there is no editorial difficulty here).
-  const selected = (Array.isArray(difficulty) ? difficulty : difficulty ? [difficulty] : []).filter(
-    (d): d is DifficultyFilter => DIFFICULTY_OPTIONS.some((opt) => opt.value === d)
-  );
   const [words, totalCount, t] = await Promise.all([
-    listWords(q, selected.length > 0 ? selected : undefined),
+    listWords(q),
     countWords(),
     getT(),
   ]);
@@ -69,16 +57,16 @@ export default async function VocabularyMyWordsPage({
 
       {/* A client navigation with a "Searching…" button, not the document
           reload a bare GET <form> was - see LibrarySearchForm for why. The
-          fields below are unchanged and still post the same q/difficulty.
+          fields below are unchanged and still post the same q.
 
           KEYED BY THE URL'S FILTERS. A soft navigation keeps this page
           mounted when only the query changes (Next keys a page without its
           search params), and these inputs are uncontrolled, so Back to an
           earlier search - or the My library tab, which clears it - would
-          leave the box and the chips showing the old filter over a list that
+          leave the box showing the old search over a list that
           no longer matches. A new key makes them re-read the URL. */}
       <LibrarySearchForm
-        key={JSON.stringify([q ?? "", selected])}
+        key={q ?? ""}
         action="/app/vocabulary/my-words"
         className="mt-4 flex flex-col gap-3"
       >
@@ -95,38 +83,6 @@ export default async function VocabularyMyWordsPage({
             className="min-h-11 w-full rounded-control border border-input-border bg-canvas px-3 text-text placeholder:text-text-3"
           />
         </div>
-
-        <div className="flex flex-col gap-1">
-          <span className="text-sm text-text-2">{t("Filter by difficulty")}</span>
-          <div className="flex flex-wrap gap-2">
-            {/* has-[:focus-visible] is the whole point of this line, not a
-                flourish. The real control here is the checkbox below, and it
-                is sr-only - clipped to a 1x1 box - so when a keyboard student
-                Tabs onto it the app-wide :focus-visible outline in globals.css
-                is drawn around a pixel nobody can see. These four filters were
-                the only controls in the product with NO visible focus state at
-                all: a student could Tab into the difficulty row and have no
-                way of knowing which of the four they were about to toggle.
-                The parent label wears the ring on the input's behalf, in the
-                same 2px blue at the same 2px offset as every other control, so
-                the box that lights up is the box that reacts to Space. */}
-            {DIFFICULTY_OPTIONS.map((opt) => (
-              <label
-                key={opt.value}
-                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-input-border px-3 text-sm text-text hover:bg-lift has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${opt.className}`}
-              >
-                <input
-                  type="checkbox"
-                  name="difficulty"
-                  value={opt.value}
-                  defaultChecked={selected.includes(opt.value)}
-                  className="sr-only"
-                />
-                {t(opt.label)}
-              </label>
-            ))}
-          </div>
-        </div>
       </LibrarySearchForm>
 
       <ul className="mt-4 flex flex-col gap-2">
@@ -135,29 +91,9 @@ export default async function VocabularyMyWordsPage({
         ))}
         {words.length === 0 && (
           <li className="rounded-card bg-surface p-4 text-text-2">
-            {/* A FILTER FINDING NOTHING IS NOT AN EMPTY LIBRARY.
-                This branched on the search box alone, so ticking a difficulty
-                chip and matching nothing printed "No words saved yet" directly
-                underneath a heading that said "25 words saved" - the screen
-                contradicting itself, and telling the student to go and look a
-                word up when the fix was to untick the chip.
-
-                It is not an edge case: listWords treats an ungraded word as
-                "unrated", and a word has no rating until it is graded in
-                Activate (Flashcards has no grading). So on a student's FIRST visit after
-                saving words, three of the four chips match nothing at all. */}
-            {q || selected.length > 0 ? (
-              q ? (
-                t('No saved words match "{q}".', { q })
-              ) : (
-                <>
-                  {t("No saved words have that difficulty yet. A word gets one the first time you grade it in")}{" "}
-                  <Link href="/app/vocabulary/activate" className="text-blue underline">
-                    {t("Activate")}
-                  </Link>
-                  .
-                </>
-              )
+            {/* A search finding nothing is not an empty library. */}
+            {q ? (
+              t('No saved words match "{q}".', { q })
             ) : (
               <>
                 {t("No words saved yet. Look one up in the")}{" "}

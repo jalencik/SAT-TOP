@@ -261,8 +261,10 @@ describe("Activate: a rating moves to the next card at once", () => {
   test("the rating buttons are not frozen while an earlier rating saves", () => {
     // The old row disabled all six controls on isPending, so each card meant
     // a greyed-out row until the round trip came back.
+    // One Next word button since Jan 2 2027 (the owner took Hard, Medium and
+    // Easy away); the rule is the same for it.
     const buttons = openingTags(activate, "button").filter((b) => /onClick=\{\(\) => handleRate\(/.test(b));
-    assert.equal(buttons.length, 3, "expected the Hard, Medium and Easy buttons");
+    assert.equal(buttons.length, 1, "expected the one Next word button");
     for (const b of buttons) {
       assert.doesNotMatch(b, /disabled=/, `a rating button waits on the network: ${b.slice(0, 80)}`);
     }
@@ -297,9 +299,7 @@ describe("Activate: a rating moves to the next card at once", () => {
       const around = enclosingExpressions(block.text, at - block.start);
       return around.some((e) => e.startsWith(`{${condition} && (`));
     };
-    for (const rating of ["hard", "medium", "easy"]) {
-      assert.ok(inside(`onClick={() => handleRate("${rating}")}`, "answeredId === card.id"), `"${rating}" can be pressed before the answer`);
-    }
+    assert.ok(inside(`onClick={() => handleRate("medium")}`, "answeredId === card.id"), "Next word can be pressed before the answer");
     assert.ok(inside("{card.definition}", 'checkState.status === "done"'), "the meaning is there before the student has tried");
 
     // Checking an answer and asking for it are the two ways to the meaning, and
@@ -396,7 +396,7 @@ describe("Activate: a rating moves to the next card at once", () => {
     // the row pushes Hard, Medium and Easy down under that finger.
     const block = returnBlockAround(activate, activate.indexOf("onClick={() => handleRate("));
     const row = [...block.text.matchAll(/handleRate\(|\bhandleNeverShowAgain\b|aria-label=\{t\("(Previous|Next)"\)\}/g)];
-    assert.ok(row.length >= 6, "expected the rating row's six controls");
+    assert.ok(row.length >= 4, "expected Next word and the row under it");
     const rowEnd = Math.max(...row.map((m) => m.index));
     const failures = [...block.text.matchAll(/\bsaveProblems\b|\bunsavedSentence\(|\barchiveError\b|role="alert"/g)];
     assert.ok(failures.length > 0, "the deck no longer shows a failed save at all");
@@ -749,9 +749,9 @@ describe("My library's search is a navigation, not a reload", () => {
   });
 
   test("the fields themselves stay in the page, untouched", () => {
-    // tests/a11y.test.ts pins the focus ring and the empty state in this file.
     assert.match(myWords, /name="q"/);
-    assert.match(myWords, /name="difficulty"/);
+    // The Easy / Medium / Hard filter went with Activate's grades (Jan 2 2027).
+    assert.doesNotMatch(myWords, /name="difficulty"/);
   });
 });
 
@@ -776,18 +776,12 @@ describe("adding a word answers, refuses a second press, and says when it alread
   });
 });
 
-// MY LIBRARY NAMES THE EXERCISE THAT REALLY GRADES A WORD (2026-12-23).
-// A difficulty chip that matched nothing told the student to grade the word in
-// Flashcards. Flashcards has no grading at all; the only caller of rateWord is
-// Activate. So the student went looking for buttons that do not exist.
-describe("My library sends a student to Activate to grade a word", () => {
-  test("the empty-difficulty line names Activate and links to it, not Flashcards", () => {
-    const at = myWords.indexOf("have that difficulty yet");
-    assert.ok(at > 0, "the empty-difficulty line is still on the page");
-    const line = myWords.slice(at, at + 400);
-    assert.doesNotMatch(line, /Flashcards/);
-    assert.match(line, /href="\/app\/vocabulary\/activate"/);
-    assert.match(line, />\s*\{t\("Activate"\)\}\s*</);
+// MY LIBRARY HAS NO DIFFICULTY FILTER ANY MORE (Jan 2 2027). It filtered by
+// the grade a student gave in Activate, and Activate asks for no grade now.
+describe("My library and the grades", () => {
+  test("no Easy / Medium / Hard filter is left on My library", () => {
+    assert.doesNotMatch(myWords, /have that difficulty yet/);
+    assert.doesNotMatch(myWords, /Filter by difficulty/);
   });
 
   test("Flashcards really has no grading, and Activate does", () => {

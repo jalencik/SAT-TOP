@@ -5,8 +5,12 @@ import { LockIcon } from "@/components/app/icons";
 import { BookCover } from "@/components/books/BookCover";
 import { BookLabel, BookSheet } from "@/components/books/BookSheet";
 import { ProgressBar } from "@/components/books/ProgressBar";
+import { ClimbMap } from "@/components/books/ClimbMap";
 import { enterBooks, getBook } from "@/lib/books";
 import { getChapters, getContents } from "@/lib/book-questions";
+import { readWordChapters } from "@/lib/book-words";
+import { mayOpenStop, stopStates } from "@/lib/climb-stops";
+import { isStaffRole, type Role } from "@/lib/roles";
 import { TELEGRAM_ADMIN_USERNAME } from "@/lib/landing-data";
 import { syncCurrentProfile } from "@/lib/profile";
 import { getT } from "@/lib/i18n/server";
@@ -22,13 +26,26 @@ export async function generateMetadata({ params }: { params: Promise<{ book: str
   return { title: book?.title ?? t("Book") };
 }
 
-export default async function BookPage({ params }: { params: Promise<{ book: string }> }) {
-  const [{ book: bookId }, profile, t] = await Promise.all([params, syncCurrentProfile(), getT()]);
+export default async function BookPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ book: string }>;
+  searchParams: Promise<{ reached?: string | string[] }>;
+}) {
+  const [{ book: bookId }, { reached }, profile, t] = await Promise.all([
+    params,
+    searchParams,
+    syncCurrentProfile(),
+    getT(),
+  ]);
   const [book, open] = await Promise.all([
     getBook(bookId),
     enterBooks(profile.email, profile.role),
   ]);
   if (!book) notFound();
+  // Counted behind the door only: a closed book shows names and counts.
+  const words = open ? wordCount(await readWordChapters(book.id)) : 0;
 
   return (
     <BookSheet running="Mundarija">
@@ -46,12 +63,18 @@ export default async function BookPage({ params }: { params: Promise<{ book: str
             {book.title}
           </h1>
           <p lang="uz" className="mt-2 text-text-2 tabular-nums">
-            {book.questions} ta savol, {book.chapters} ta bob
+            {words > 0
+              ? `${words.toLocaleString("fr-FR")} ta so‘z, ${book.chapters} ta bob, ${book.questions} ta savol`
+              : `${book.questions} ta savol, ${book.chapters} ta bob`}
           </p>
         </div>
       </div>
       {open ? (
-        <OpenBook bookId={book.id} userId={profile.id} />
+        <OpenBook bookId={book.id}
+          userId={profile.id}
+          role={profile.role}
+          reached={Array.isArray(reached) ? reached[0] : reached}
+        />
       ) : (
         <ClosedBook bookId={book.id} email={profile.email} />
       )}
@@ -59,7 +82,25 @@ export default async function BookPage({ params }: { params: Promise<{ book: str
   );
 }
 
-async function OpenBook({ bookId, userId }: { bookId: string; userId: string }) {
+function wordCount(chapters: Map<string, { words: unknown[] }>): number {
+  return [...chapters.values()].reduce((sum, c) => sum + c.words.length, 0);
+}
+
+async function OpenBook({
+  bookId,
+  userId,
+  role,
+  reached,
+}: {
+  bookId: string;
+  userId: string;
+  role: Role;
+  reached: string | undefined;
+}) {
+  // A book of words (the Vocabook) is climbed: its contents page is a trail.
+  if (wordCount(await readWordChapters(bookId)) > 0) {
+    return <WordBook bookId={bookId} userId={userId} role={role} reached={reached} />;
+  }
   const chapters = await getChapters(bookId, userId);
   const total = chapters.reduce((sum, c) => sum + c.questions.length, 0);
   const done = chapters.reduce((sum, c) => sum + c.done, 0);
@@ -113,6 +154,39 @@ async function OpenBook({ bookId, userId }: { bookId: string; userId: string }) 
         keyin uning o‘zbekcha yechimi ochiladi.
       </BookNote>
     </div>
+  );
+}
+
+async function WordBook({
+  bookId,
+  userId,
+  role,
+  reached,
+}: {
+  bookId: string;
+  userId: string;
+  role: Role;
+  reached: string | undefined;
+}) {
+  const chapters = await getChapters(bookId, userId);
+  const states = stopStates(chapters.map((c) => ({ done: c.done, total: c.questions.length })));
+  const staff = isStaffRole(role);
+  return (
+    <ClimbMap
+      bookId={bookId}
+      reached={reached && chapters.some((c) => c.slug === reached) ? reached : null}
+      stops={chapters.map((c, i) => ({
+        slug: c.slug,
+        position: c.position,
+        title: c.title,
+        subtitle: c.subtitle,
+        state: states[i],
+        open: mayOpenStop(states[i], staff),
+        done: c.done,
+        right: c.right,
+        total: c.questions.length,
+      }))}
+    />
   );
 }
 

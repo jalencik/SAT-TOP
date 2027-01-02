@@ -188,6 +188,7 @@ export const dashboard: Record<string, string> = {
   "New features and courses, first": "Yangi imkoniyatlar va kurslarni birinchi bo'lib bilasiz",
   "Join our Telegram": "Telegram kanalimizga qo'shiling",
   "Join on Telegram": "Qo'shilish",
+  "Up the trail to the next stop": "Keyingi bekatga chiqish",
   "Fast answers from our team": "Jamoamizdan tezkor javoblar",
   "Study reminders that keep you on track": "Rejadan chiqmaslik uchun eslatmalar",
   "First to hear about new mock exams": "Yangi mock testlarni birinchi bo'lib bilasiz",

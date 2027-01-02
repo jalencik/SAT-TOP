@@ -2,6 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 import { enterBooks, getBook } from "@/lib/books";
 import { getChapters, getSolutions, SITTING } from "@/lib/book-questions";
+import { readWordChapters } from "@/lib/book-words";
+import { mayOpenStop, stopStates } from "@/lib/climb-stops";
+import { isStaffRole } from "@/lib/roles";
 import { readOpeningQuestion } from "@/lib/opening-question";
 import { syncCurrentProfile } from "@/lib/profile";
 import { getT } from "@/lib/i18n/server";
@@ -35,8 +38,19 @@ export default async function BookPracticePage({
   if (!book) notFound();
   if (!open) redirect(`/app/materials/${book.id}`);
 
-  const chapter = (await getChapters(book.id, profile.id)).find((c) => c.slug === slug);
+  const [chapters, wordChapters] = await Promise.all([
+    getChapters(book.id, profile.id),
+    readWordChapters(book.id),
+  ]);
+  const chapter = chapters.find((c) => c.slug === slug);
   if (!chapter || chapter.questions.length === 0) notFound();
+  // A book of words is climbed one stop at a time, and a finished test goes
+  // back up the trail, where the climber walks on to the next stop.
+  const climbed = wordChapters.has(chapter.id);
+  if (climbed) {
+    const states = stopStates(chapters.map((c) => ({ done: c.done, total: c.questions.length })));
+    if (!mayOpenStop(states[chapter.position - 1], isStaffRole(profile.role))) redirect(`/app/materials/${book.id}`);
+  }
 
   // A number the chapter does not have opens the chapter at its start.
   const asked = Number(Array.isArray(from) ? from[0] : from);
@@ -65,8 +79,9 @@ export default async function BookPracticePage({
           label: `${book.title} — ${chapter.title}`,
           numbers: sitting.map((q) => q.number),
           solutions,
-          next:
-            after.length > 0
+          next: climbed
+            ? { href: `/app/materials/${book.id}?reached=${chapter.slug}`, note: "Up the trail to the next stop" }
+            : after.length > 0
               ? {
                   href: `${base}/practice?from=${after[0].number}`,
                   note: `Questions ${after[0].number} to ${after[after.length - 1].number}`,

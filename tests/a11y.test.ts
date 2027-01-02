@@ -502,18 +502,9 @@ describe("R6-04: keyboard highlighting keeps focus after every action", () => {
   });
 });
 
-describe("R6-05: the My Words difficulty filters have a visible focus ring", () => {
-  const src = stripComments(read("src/app/app/vocabulary/my-words/page.tsx"));
-
-  test("the label wears the ring for its sr-only checkbox", () => {
-    // The real control is clipped to 1x1 by sr-only, so the app-wide
-    // :focus-visible outline lands on a pixel nobody can see.
-    assert.match(src, /className="sr-only"/);
-    assert.match(src, /has-\[:focus-visible\]:outline-2/);
-    assert.match(src, /has-\[:focus-visible\]:outline-blue/);
-    assert.match(src, /has-\[:focus-visible\]:outline-offset-2/);
-  });
-});
+// R6-05 was the focus ring on My Words' difficulty filters. The filters are
+// gone (Jan 2 2027, the owner: no Hard / Easy in Vocabulary), so it has
+// nothing left to guard.
 
 describe("R6-06: no ARIA role promises a keyboard contract that is not there", () => {
   const menu = stripComments(read("src/components/practice/MoreMenu.tsx"));
@@ -990,19 +981,11 @@ describe("no destination is reachable only from an expanded sidebar", () => {
   });
 });
 
-describe("an empty filter result is not reported as an empty library", () => {
+describe("an empty search is not reported as an empty library", () => {
   const page = read("src/app/app/vocabulary/my-words/page.tsx");
 
-  test("the empty state accounts for the difficulty chips, not just search", () => {
-    // listWords treats an ungraded word as "unrated", and a word has no
-    // rating until it is graded in Flashcards - so on a student's first visit
-    // after saving words, three of the four chips match nothing. The screen
-    // said "No words saved yet" directly under "25 words saved".
-    assert.match(
-      page,
-      /\{q \|\| selected\.length > 0 \?/,
-      "the empty state still branches on the search box alone",
-    );
+  test("the empty state says the search found nothing, not that nothing is saved", () => {
+    assert.match(page, /\{q \? \(/, "the empty state no longer tells a search apart");
   });
 });
 

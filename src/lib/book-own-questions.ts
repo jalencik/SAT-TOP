@@ -3,6 +3,7 @@ import { answerIsList, howToType, isAnswerCorrect } from "@/lib/answer-check";
 import { isBookOwnId } from "@/lib/book-own-id";
 import { bookBlocks, bookPicture, bookSolution, type BookPicture } from "@/lib/book-text";
 import { canOpenBooks } from "@/lib/books";
+import { storyOfOwnQuestion } from "@/lib/book-words";
 import { getCurrentUserId } from "@/lib/current-user";
 import { assertNotInLiveExam } from "@/lib/exam-containment";
 import type { AttemptState, QuestionData, QuestionListItem } from "@/lib/practice-session";
@@ -74,7 +75,7 @@ const withPicture = (html: string, picture: BookPicture | null) => html + (pictu
 
 export async function getOwnQuestion(id: string): Promise<{ question: QuestionData; attempt: AttemptState }> {
   const userId = await getCurrentUserId();
-  const [{ number, steps, own, chapter }, , { data: attempt, error }] = await Promise.all([
+  const [{ number, steps, own, chapter }, , { data: attempt, error }, story] = await Promise.all([
     readPlace(id),
     // A mock can hold a book's question (mock-questions.ts), so its answer
     // waits for the end of the exam like the answer to any other.
@@ -85,6 +86,9 @@ export async function getOwnQuestion(id: string): Promise<{ question: QuestionDa
       .eq("user_id", userId)
       .eq("question_id", id)
       .maybeSingle(),
+    // A chapter of words (the Vocabook) asks its questions about its story,
+    // which stands beside them as a Reading question's passage does.
+    storyOfOwnQuestion(id),
   ]);
   if (error) throw error;
 
@@ -96,7 +100,7 @@ export async function getOwnQuestion(id: string): Promise<{ question: QuestionDa
       skill: own.skill,
       difficulty: own.difficulty,
       questionType: own.question_type,
-      stimulusHtml: null,
+      stimulusHtml: story ? bookBlocks(story.join("\n"), { centred: false }) : null,
       stemHtml: withPicture(bookBlocks(own.question), own.picture),
       choices:
         own.choices?.map((choice) => ({

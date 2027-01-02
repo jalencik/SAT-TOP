@@ -74,6 +74,8 @@ function world({ open = true, live = false, rows = {} }: { open?: boolean; live?
       },
     },
     "@/lib/profile": { syncCurrentProfile: async () => ({ email: "aziza@mail.ru", role: "student" }) },
+    // A chapter of words brings its story; these questions have none.
+    "@/lib/book-words": { storyOfOwnQuestion: async () => null },
     "@/lib/books": { canOpenBooks: async (email: string, role: string) => open && email === "aziza@mail.ru" && role === "student" },
   };
   const js = ts.transpileModule(source, {

@@ -4,8 +4,12 @@ import { BackLink } from "@/components/app/BackLink";
 import { BookLabel, BookSheet } from "@/components/books/BookSheet";
 import { MarkedText } from "@/components/books/MarkedText";
 import { ProgressBar } from "@/components/books/ProgressBar";
+import { WordChapter } from "@/components/books/WordChapter";
 import { enterBooks, getBook } from "@/lib/books";
 import { getChapters, type ChapterQuestion } from "@/lib/book-questions";
+import { readWordChapters } from "@/lib/book-words";
+import { mayOpenStop, stopStates } from "@/lib/climb-stops";
+import { isStaffRole } from "@/lib/roles";
 import { syncCurrentProfile } from "@/lib/profile";
 import { getT } from "@/lib/i18n/server";
 
@@ -41,8 +45,18 @@ export default async function BookChapterPage({
   if (!book) notFound();
   if (!open) redirect(`/app/materials/${book.id}`);
 
-  const chapter = (await getChapters(book.id, profile.id)).find((c) => c.slug === slug);
+  const [chapters, wordChapters] = await Promise.all([
+    getChapters(book.id, profile.id),
+    readWordChapters(book.id),
+  ]);
+  const chapter = chapters.find((c) => c.slug === slug);
   if (!chapter) notFound();
+  const words = wordChapters.get(chapter.id);
+  if (words) {
+    // A stop above the one the student stands at is still locked.
+    const states = stopStates(chapters.map((c) => ({ done: c.done, total: c.questions.length })));
+    if (!mayOpenStop(states[chapter.position - 1], isStaffRole(profile.role))) redirect(`/app/materials/${book.id}`);
+  }
   const base = `/app/materials/${book.id}/${chapter.slug}`;
   const total = chapter.questions.length;
   // Not always 1: the math books leave some numbers out.
@@ -70,6 +84,18 @@ export default async function BookChapterPage({
         </p>
       </div>
 
+      {words ? (
+        <WordChapter
+          words={words.words}
+          story={words.story}
+          test={{
+            total,
+            done: chapter.done,
+            right: chapter.right,
+            href: `${base}/practice?from=${chapter.next ?? first}`,
+          }}
+        />
+      ) : (
       <div lang="uz">
         <div className="mt-6">
           <ProgressBar done={chapter.done} total={total} label={progress} />
@@ -119,6 +145,7 @@ export default async function BookChapterPage({
           </ul>
         </section>
       </div>
+      )}
     </BookSheet>
   );
 }

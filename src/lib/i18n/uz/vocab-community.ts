@@ -23,6 +23,7 @@ export const vocabCommunity: Record<string, string> = {
   "Card {n} of {total}": "{n}/{total}",
   "Previous card": "Oldingi karta",
   "Next card": "Keyingi karta",
+  "Next word": "Keyingi so'z",
   "Pronounce word": "So'zni eshitish",
   "Tap to flip": "Ag'darish uchun bosing",
   "Pronounce definition": "Ta'rifni eshitish",
