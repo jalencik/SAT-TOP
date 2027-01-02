@@ -22,6 +22,7 @@ import {
   SettingsIcon,
   GlobeIcon,
   ChevronsLeftIcon,
+  FlagIcon,
 } from "@/components/app/icons";
 import { SocialModal } from "@/components/app/SocialModal";
 import { LANGUAGE_NAMES } from "@/components/app/LanguageSwitch";
@@ -56,6 +57,7 @@ function buildGroups(opts: {
       title: "Practice",
       items: [
         { label: "Home", href: "/app", icon: HomeIcon },
+        { label: "30-day climb", href: "/app/climb", icon: FlagIcon },
         { label: "Question Bank", href: "/app/question-bank", icon: BookIcon },
         { label: "Mocks", href: "/app/mocks", icon: TimerIcon },
         { label: "Past Papers", href: "/app/past-papers", icon: PastPapersIcon },

@@ -22,6 +22,7 @@ import {
   BugIcon,
   ShieldIcon,
   ListIcon,
+  FlagIcon,
 } from "@/components/app/icons";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { LanguageToggle } from "@/components/app/LanguageSwitch";
@@ -82,6 +83,7 @@ const MORE_LINKS = [
   // using the app looks for it first, and this is the row their thumb lands
   // on when they open the sheet. It also puts it next to Mistakes, which is
   // the pair the sidebar already groups together.
+  { label: "30-day climb", href: "/app/climb", icon: FlagIcon },
   { label: "Saved", href: "/app/saved", icon: SavedIcon },
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
   { label: "Performance", href: "/app/performance", icon: PerformanceIcon },

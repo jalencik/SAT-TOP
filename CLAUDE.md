@@ -35,25 +35,30 @@ The owner cannot read code or debug. Optimise every decision for
 
 ## Design tokens - use these, never raw hex in components
 
-The design is "The climb" (chosen by the owner in December 2026): a student is
-on the way up a mountain, and the flag on the summit is their target score.
-Its picture, path and lines are in src/components/climb.
+The design is "The climb" (chosen by the owner in December 2026, recoloured to
+the owner's January 2027 design): a student is on the way up a mountain at
+dusk, and the flag on the summit is their target score. The picture is drawn in
+code by src/components/climb/ClimbScene.tsx (four stages: Base camp, The climb,
+Final ridge, Summit push); the 30 "Daily practice" cards and the practice-test
+covers are DayCard.tsx. The skies inside those drawings are gradients on
+purpose: they are the owner's artwork. The rest of the UI stays flat.
 
 Every colour is a token in src/app/globals.css, with one value for the dark
-theme and one for the light one. The dark ones:
+theme and one for the light one. The dark ones (plum and muted orange):
 
-canvas #10235A / surface #182E6D / lift #203B84 / divider #2F4891 / input-border #6F86C4
-text #F4F7FF / text-2 #BCCAEE / text-3 #9FB1DD
-blue #79A8FF / blue-button #2F63E6 / yellow #FFC53D / green #4ADE98 / red #FF8C8C
+canvas #150E1F / surface #21172F / lift #2D2040 / divider #3E2E55 / input-border #8E7BA6
+text #FFF6EC / text-2 #D9CBDC / text-3 #BBA9C5
+blue (the accent, now orange) #F0A56F / blue-button #DF8749 / yellow #F6D47A / green #4ADE98 / red #FF8C8C
 
-The same in both themes: bar #0B1A45 (the menu) / sun #FFC53D (the one main
-button and the flag) / sky #B9D0FF / math #79A8FF / rw #FF9176
+The same in both themes: bar #0F0A17 (the menu) / sun #DF8749 (the one main
+button and the flag) / sky #F6DCC3 / math #79A8FF / rw #FF9176
 
 Fonts: Unbounded (numbers and headings), Onest (everything else). Both are files
 in src/app/fonts.
 Radius: 6px on chips, 12px on controls, 14px on cards and answers, 0 on tables.
 Cards have no border. The books in Materials keep the look of the printed pages.
-No gradients. No glassmorphism. Yellow appears at most twice per screen.
+No gradients outside the climb drawings. No glassmorphism. The orange main
+button appears at most twice per screen.
 
 ## Validation loop - run before you say a task is done
 

@@ -378,3 +378,12 @@ export function MountainIcon(props: IconProps) {
     </Icon>
   );
 }
+
+// The 30-day climb: a flag on a pole, the flag the climber carries.
+export function FlagIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 21V4M6 4h11l-2.5 4L17 12H6" />
+    </Icon>
+  );
+}

@@ -269,4 +269,18 @@ export const dashboard: Record<string, string> = {
   "Open": "Ochish",
   "See inside": "Ichini ko'rish",
   "Practice: {book}": "Mashq: {book}",
+
+  // The 30-day climb (the owner's daily practice cards)
+  "30-day climb": "30 kunlik reja",
+  "Practice every day and move one day up. Miss a day and the count starts again from day 1.": "Har kuni mashq qiling va bir kun oldinga o'ting. Bir kun o'tkazib yuborsangiz, hisob 1-kundan qayta boshlanadi.",
+  "All 30 days done": "30 kunning hammasi bajarildi",
+  "Day {n} of {total}": "{n}/{total}-kun",
+  "Today is done": "Bugungi mashq bajarildi",
+  "Today is still to do": "Bugungi mashq hali qilinmadi",
+  "Start today's practice": "Bugungi mashqni boshlash",
+  "Base camp": "1-bosqich",
+  "The climb": "2-bosqich",
+  "Final ridge": "3-bosqich",
+  "Summit push": "4-bosqich",
+  "Days {from}–{to}": "{from}–{to}-kunlar",
 };

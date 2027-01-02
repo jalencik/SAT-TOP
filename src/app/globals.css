@@ -21,38 +21,38 @@
    value. tests/climb-colours.test.ts checks that, and that every pair of ink
    and ground in use is readable (4.5:1 for words, 3:1 for the edge of a field). */
 @theme {
-  --color-canvas: #10235a;
+  --color-canvas: #150e1f;
   /* A card on the page. The step is small on purpose: the edge draws the card. */
-  --color-surface: #182e6d;
+  --color-surface: #21172f;
   /* One step up again: the item you are on, the choice under your finger. */
-  --color-lift: #203b84;
-  --color-divider: #2f4891;
-  --color-input-border: #6f86c4;
+  --color-lift: #2d2040;
+  --color-divider: #3e2e55;
+  --color-input-border: #8e7ba6;
 
-  --color-text: #f4f7ff;
-  --color-text-2: #bccaee;
-  --color-text-3: #9fb1dd;
+  --color-text: #fff6ec;
+  --color-text-2: #d9cbdc;
+  --color-text-3: #bba9c5;
 
-  --color-blue: #79a8ff;
+  --color-blue: #f0a56f;
   /* Blue words on a wash of blue, where the plain blue is too faint. */
-  --color-blue-on-wash: #8fb7ff;
-  --color-blue-button: #2f63e6;
-  --color-yellow: #ffc53d;
+  --color-blue-on-wash: #f5b688;
+  --color-blue-button: #df8749;
+  --color-yellow: #f6d47a;
   --color-green: #4ade98;
   --color-red: #ff8c8c;
   /* Skill progress has four steps: red, orange, yellow, green. */
   --color-orange: #ffa25c;
 
   /* Words on a filled button, and words on the lighter --color-blue fill. */
-  --color-on-accent: #ffffff;
-  --color-on-blue: #10235a;
+  --color-on-accent: #1c1008;
+  --color-on-blue: #1c1008;
 
   /* An answer choice, and the one that is picked. */
-  --color-choice: #1d3679;
+  --color-choice: #271b38;
   /* Darker than the buttons: a picked answer has the watermark behind its white
      words, and on #2f63e6 they drop to 3.83:1 there. Here it is 4.77:1. */
-  --color-picked: #2450c7;
-  --color-picked-edge: #79a8ff;
+  --color-picked: #8a4016;
+  --color-picked-edge: #f0a56f;
   --color-on-picked: #ffffff;
 
   /* The card a College Board figure sits on. Those figures are black strokes on
@@ -60,21 +60,21 @@
      shows nothing at all. The frame has to be seen against the plate inside it
      and against the page outside it. */
   --color-figure-plate: #ffffff;
-  --color-figure-frame: #6f86c4;
+  --color-figure-frame: #8e7ba6;
 
   /* THE SAME IN EVERY SET. The deep blue of the menu and the phone's tab bar;
      the one yellow button on a screen, the thing to do next; the two sections;
      the sky the mountain stands in; and the bars that show how much is right.
      The third step of those is the yellow above. */
-  --color-bar: #0b1a45;
-  --color-sun: #ffc53d;
-  --color-on-sun: #10235a;
+  --color-bar: #0f0a17;
+  --color-sun: #df8749;
+  --color-on-sun: #1c1008;
   --color-math: #79a8ff;
   --color-rw: #ff9176;
-  --color-on-tile: #10235a;
-  --color-sky: #b9d0ff;
-  --color-sky-ink: #10235a;
-  --color-sky-ink-2: #2b4180;
+  --color-on-tile: #150e1f;
+  --color-sky: #f6dcc3;
+  --color-sky-ink: #2a1430;
+  --color-sky-ink-2: #5b3447;
   --color-step-red: #f2555a;
   --color-step-orange: #f5872e;
   --color-step-green: #2fb56e;
@@ -125,19 +125,19 @@
    orange are dark here because they are used as words, on white and on a wash
    of themselves. */
 :root[data-theme="light"] {
-  --color-canvas: #eaf1ff;
+  --color-canvas: #fbf3ec;
   --color-surface: #ffffff;
-  --color-lift: #d8e5ff;
-  --color-divider: #c3d2f0;
-  --color-input-border: #7081b0;
+  --color-lift: #f6e2d2;
+  --color-divider: #ead3c2;
+  --color-input-border: #8c7467;
 
-  --color-text: #14234f;
-  --color-text-2: #43527f;
-  --color-text-3: #55638f;
+  --color-text: #2a1430;
+  --color-text-2: #5b3f55;
+  --color-text-3: #6c5266;
 
-  --color-blue: #2450c7;
-  --color-blue-on-wash: #2450c7;
-  --color-blue-button: #2450c7;
+  --color-blue: #a04a14;
+  --color-blue-on-wash: #8e3f0f;
+  --color-blue-button: #a04a14;
   --color-yellow: #875104;
   --color-green: #136c34;
   --color-red: #b01b1b;
@@ -147,12 +147,12 @@
   --color-on-blue: #ffffff;
 
   --color-choice: #ffffff;
-  --color-picked: #2450c7;
-  --color-picked-edge: #2450c7;
+  --color-picked: #8f4212;
+  --color-picked-edge: #a04a14;
   --color-on-picked: #ffffff;
 
   --color-figure-plate: #ffffff;
-  --color-figure-frame: #c3d2f0;
+  --color-figure-frame: #ead3c2;
 }
 
 /* PAGE: the white sheet. The same pale blue for a choice in both themes, so a
@@ -163,18 +163,18 @@
    and the sheet takes the navy set instead. */
 :root:not([data-page="dark"]) [data-paper="page"] {
   --color-canvas: #ffffff;
-  --color-surface: #f4f8ff;
-  --color-lift: #dbe6ff;
-  --color-divider: #cbd8f2;
-  --color-input-border: #7081b0;
+  --color-surface: #fdf7f2;
+  --color-lift: #f7e4d4;
+  --color-divider: #ecd8c8;
+  --color-input-border: #8c7467;
 
-  --color-text: #14234f;
-  --color-text-2: #43527f;
-  --color-text-3: #55638f;
+  --color-text: #2a1430;
+  --color-text-2: #5b3f55;
+  --color-text-3: #6c5266;
 
-  --color-blue: #2450c7;
-  --color-blue-on-wash: #2450c7;
-  --color-blue-button: #2450c7;
+  --color-blue: #a04a14;
+  --color-blue-on-wash: #8e3f0f;
+  --color-blue-button: #a04a14;
   --color-yellow: #875104;
   --color-green: #136c34;
   --color-red: #b01b1b;
@@ -183,13 +183,13 @@
   --color-on-accent: #ffffff;
   --color-on-blue: #ffffff;
 
-  --color-choice: #e8efff;
-  --color-picked: #2450c7;
-  --color-picked-edge: #2450c7;
+  --color-choice: #fbefe5;
+  --color-picked: #8f4212;
+  --color-picked-edge: #a04a14;
   --color-on-picked: #ffffff;
 
   --color-figure-plate: #ffffff;
-  --color-figure-frame: #cbd8f2;
+  --color-figure-frame: #ecd8c8;
 }
 
 /* NAVY again, for whatever stays night-blue inside something lighter: every bar
@@ -198,34 +198,34 @@
 [data-theme="dark"],
 [data-bar],
 :root[data-page="dark"] [data-paper="page"] {
-  --color-canvas: #10235a;
-  --color-surface: #182e6d;
-  --color-lift: #203b84;
-  --color-divider: #2f4891;
-  --color-input-border: #6f86c4;
+  --color-canvas: #150e1f;
+  --color-surface: #21172f;
+  --color-lift: #2d2040;
+  --color-divider: #3e2e55;
+  --color-input-border: #8e7ba6;
 
-  --color-text: #f4f7ff;
-  --color-text-2: #bccaee;
-  --color-text-3: #9fb1dd;
+  --color-text: #fff6ec;
+  --color-text-2: #d9cbdc;
+  --color-text-3: #bba9c5;
 
-  --color-blue: #79a8ff;
-  --color-blue-on-wash: #8fb7ff;
-  --color-blue-button: #2f63e6;
-  --color-yellow: #ffc53d;
+  --color-blue: #f0a56f;
+  --color-blue-on-wash: #f5b688;
+  --color-blue-button: #df8749;
+  --color-yellow: #f6d47a;
   --color-green: #4ade98;
   --color-red: #ff8c8c;
   --color-orange: #ffa25c;
 
-  --color-on-accent: #ffffff;
-  --color-on-blue: #10235a;
+  --color-on-accent: #1c1008;
+  --color-on-blue: #1c1008;
 
-  --color-choice: #1d3679;
-  --color-picked: #2450c7;
-  --color-picked-edge: #79a8ff;
+  --color-choice: #271b38;
+  --color-picked: #8a4016;
+  --color-picked-edge: #f0a56f;
   --color-on-picked: #ffffff;
 
   --color-figure-plate: #ffffff;
-  --color-figure-frame: #6f86c4;
+  --color-figure-frame: #8e7ba6;
 }
 /* Words without a colour of their own take the page's, not the set's. */
 [data-bar],
@@ -1305,7 +1305,7 @@ html {
                              instead of on a black card.
    the plate and the frame   are painted on the same element the filter runs on,
                              so what is written here is what gets turned over:
-                             white becomes nothing, and #7d8bbc the frame's blue.
+                             white becomes nothing, and #8f7fa5 the frame colour.
 
    WHO GETS IT. A student who asked for dark figures; the navy app, unless the
    student asked for white cards; and a question page the student made dark. On
@@ -1316,7 +1316,7 @@ html {
   --figure-ink: invert(1) hue-rotate(180deg);
   --figure-blend: screen;
   --color-figure-plate: #ffffff;
-  --color-figure-frame: #7d8bbc;
+  --color-figure-frame: #8f7fa5;
 }
 
 /* === wave5-figure-size-and-zoom === */
@@ -1731,14 +1731,14 @@ math > mi:last-child {
                      "this is the yellow pen". */
 @theme {
   --color-pink: #ff8fd0;
-  --color-on-yellow: #10235a;
+  --color-on-yellow: #150e1f;
   --color-marker-yellow: #ffc53d;
   /* Ink for a control FILLED with --color-marker-yellow. Theme-invariant for
      the same reason --color-on-accent is: the fill it sits on does not move,
      so neither can the ink. 12.40:1 on #ffc53d. Distinct from
      --color-on-yellow, which is ink for the THEME's yellow and therefore does
      flip (navy on the navy set's #ffc53d, white on light's amber). */
-  --color-on-marker: #10235a;
+  --color-on-marker: #150e1f;
 }
 :root[data-theme="light"] {
   --color-pink: #b83280;
@@ -1748,7 +1748,7 @@ math > mi:last-child {
 [data-bar],
 :root[data-page="dark"] [data-paper="page"] {
   --color-pink: #ff8fd0;
-  --color-on-yellow: #10235a;
+  --color-on-yellow: #150e1f;
 }
 
 /* Bluebook item 28: three cursors, and which one you see tells you what the

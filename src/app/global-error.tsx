@@ -65,15 +65,15 @@ export default function GlobalError({
             align-items: center;
             justify-content: center;
             padding: 48px 20px;
-            background: #B9D0FF;            /* sky */
-            color: #10235A;                 /* sky-ink */
+            background: #F6DCC3;            /* sky */
+            color: #2A1430;                 /* sky-ink */
             font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
             text-align: center;
             -webkit-font-smoothing: antialiased;
           }
           .ge-wrap { display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; max-width: 26rem; }
           .ge-wrap h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; }
-          .ge-wrap p { margin: 12px 0 0; font-size: 17px; line-height: 1.6; color: #2B4180; } /* sky-ink-2 */
+          .ge-wrap p { margin: 12px 0 0; font-size: 17px; line-height: 1.6; color: #5B3447; } /* sky-ink-2 */
           .ge-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; }
           @media (min-width: 480px) { .ge-actions { flex-direction: row; justify-content: center; } }
           /* 44px is the least any button may be, and 48px is what the others
@@ -84,8 +84,8 @@ export default function GlobalError({
             border-radius: 12px; font-size: 16px; font-family: inherit;
             text-decoration: none; cursor: pointer;
           }
-          .ge-primary { background: #FFC53D; color: #10235A; border: 0; font-weight: 600; } /* sun, on-sun */
-          .ge-secondary { background: #FFFFFF; color: #10235A; border: 0; font-weight: 500; }
+          .ge-primary { background: #DF8749; color: #1C1008; border: 0; font-weight: 600; } /* sun, on-sun */
+          .ge-secondary { background: #FFFFFF; color: #2A1430; border: 0; font-weight: 500; }
           .ge-wrap .ge-ref { margin: 0; font-size: 14px; }
         `}</style>
         <main className="ge-wrap">
