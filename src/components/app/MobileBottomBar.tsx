@@ -23,6 +23,7 @@ import {
   ShieldIcon,
   ListIcon,
   FlagIcon,
+  TargetIcon,
 } from "@/components/app/icons";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { LanguageToggle } from "@/components/app/LanguageSwitch";
@@ -89,6 +90,7 @@ const MORE_LINKS = [
   // on when they open the sheet. It also puts it next to Mistakes, which is
   // the pair the sidebar already groups together.
   { label: "30-day climb", href: "/app/climb", icon: FlagIcon },
+  { label: "My plan", href: "/app/plan", icon: TargetIcon },
   { label: "Saved", href: "/app/saved", icon: SavedIcon },
   { label: "Mistakes", href: "/app/mistakes", icon: MistakesIcon },
   { label: "Performance", href: "/app/performance", icon: PerformanceIcon },

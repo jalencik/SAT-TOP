@@ -48,4 +48,53 @@ export const pro: Record<string, string> = {
   "No new questions. Sleep early.": "Yangi savol yo'q. Erta uxlang.",
   "Good luck. You are ready for this.": "Omad! Siz bunga tayyorsiz.",
   Tomorrow: "Ertaga",
+
+  // Personal plan
+  "My plan": "Mening rejam",
+  "What to do every day until your SAT.": "SAT'gacha har kuni nima qilish kerak.",
+  "A day-by-day plan up to your SAT": "SAT'gacha kunma-kun reja",
+  "What to practice every day until the test, built from your level and your mocks, and rebuilt after every mock.":
+    "Imtihongacha har kuni nimani mashq qilish kerakligi. Darajangiz va mock testlaringiz asosida tuziladi, har bir mock testdan keyin yangilanadi.",
+  "days to the SAT": "SAT'gacha kun",
+  "no SAT date yet": "SAT sanasi yo'q",
+  "your score now": "hozirgi ball",
+  "your target": "maqsad",
+  "Built from {title}, your latest mock. It changes after your next one.":
+    "Oxirgi mock testingiz ({title}) asosida tuzildi. Keyingisidan keyin yangilanadi.",
+  "Built from your level check. Your first mock will make it sharper.":
+    "Daraja testingiz asosida tuzildi. Birinchi mock testdan keyin aniqroq bo'ladi.",
+  "Take a mock first, so the plan knows your level.": "Avval bitta mock test ishlang, shunda reja darajangizni biladi.",
+  "Set your SAT date on Home to plan up to it.": "Reja o'sha kungacha tuzilishi uchun Bosh sahifada SAT sanasini belgilang.",
+  "Set your target score on Home.": "Bosh sahifada maqsad ballni belgilang.",
+  "This week": "Shu hafta",
+  "After that": "Keyingi haftalar",
+  "From {date}": "{date} dan",
+  "The SAT is this week": "SAT shu haftada",
+  "{sets} practice days": "{sets} kun mashq",
+  "1 mock · {sets} practice days": "1 ta mock · {sets} kun mashq",
+  "{mocks} mocks · {sets} practice days": "{mocks} ta mock · {sets} kun mashq",
+
+  // Mistake notebook
+  "Mistakes, from practice and mocks, come back until you get the skill right twice.":
+    "Mashq va mock testlardagi xatolar mavzuni ikki marta to'g'ri ishlamaguningizcha qaytib keladi.",
+  "Every wrong answer stays here until you get its skill right twice in a row.":
+    "Har bir xato javob shu mavzuni ketma-ket ikki marta to'g'ri ishlamaguningizcha shu yerda turadi.",
+  "Mistakes that come back until you get them right": "To'g'ri ishlamaguningizcha qaytib keladigan xatolar",
+  "Every wrong answer, from practice and from mocks, is kept with its explanation. Similar questions come back until you get that skill right twice in a row.":
+    "Mashq va mock testlardagi har bir xato izohi bilan saqlanadi. O'sha mavzuni ketma-ket ikki marta to'g'ri ishlamaguningizcha o'xshash savollar qaytib keladi.",
+  "The notebook is being switched on. Until then, every mistake is still in Mistakes.":
+    "Daftar hozir yoqilmoqda. Hozircha barcha xatolar Xatolar bo'limida.",
+  "Nothing open in your notebook": "Daftarda ochiq xato yo'q",
+  "A wrong answer lands here by itself and leaves once you get its skill right twice in a row.":
+    "Xato javob bu yerga o'zi tushadi va mavzuni ketma-ket ikki marta to'g'ri ishlaganingizda chiqib ketadi.",
+  "{n} open": "{n} ta ochiq",
+  "{n} from mocks": "{n} tasi mock testlardan",
+  "Practice {n} of them": "{n} tasini mashq qilish",
+  "Practice them ({n})": "Mashq qilish ({n})",
+  "By skill": "Mavzular bo'yicha",
+  "{n} open · {m} right once, one more to go": "{n} ta ochiq · {m} tasi bir marta to'g'ri, yana bir marta qoldi",
+  "Every open mistake": "Barcha ochiq xatolar",
+  "Open one to answer it again. The explanation shows once you have answered.":
+    "Qayta ishlash uchun birini oching. Javob bergach izoh chiqadi.",
+  "Your mistake notebook is empty.": "Xatolar daftaringiz bo'sh.",
 };
