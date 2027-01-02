@@ -1596,23 +1596,6 @@ export function QuestionScreen({
     return row;
   }
 
-  // Questions reached from Mistakes/Saved load already answered, which would
-  // otherwise leave every input disabled - the one thing a student on the
-  // Mistakes page actually came to do is attempt it again.
-  function handleTryAgain() {
-    setChecked(false);
-    // Try again empties the answer box, so the verdict it would be sitting
-    // above no longer describes anything on screen.
-    setAttempted(false);
-    setPendingChoice(null);
-    setSprValue("");
-    setEliminatedMap((prev) => ({ ...prev, [currentId]: [] }));
-    if (session?.id) void toggleSessionEliminated(session.id, session.section, currentId, []);
-    clock.resetQuestion();
-    setCommunityStats(null);
-    setExplanationExpanded(false);
-  }
-
   // Set when a write to question_attempts fails. CLAUDE.md non-negotiable #5
   // is that a student's answer reaches the server the moment it is given, and
   // the honest failure mode when it does not is to say so - NOT to leave the
@@ -1690,10 +1673,7 @@ export function QuestionScreen({
   // disclosing is worse - a student stuck on a question would have no way out.
   // So the answer waits until the retry the copy already promises has been
   // spent: "try once more" means exactly one more.
-  //
-  // Deliberately NOT reset by handleTryAgain - that is the retry being taken,
-  // and resetting there would make the counter unable to ever reach 2. It
-  // resets per question, in goTo and handleRestart.
+
   // Every option tried and failed on the current question. Replaces a plain
   // counter: the owner wants a wrong pick to STAY marked while the student
   // works through the rest, which needs the labels, not a tally.
@@ -2712,9 +2692,14 @@ export function QuestionScreen({
                   />
                 }
                 // The question's details, one quiet line over it, where
-                // oneprep.com puts them (the owner, Jan 2). It stays put when
-                // the answer is checked. For a book question, where it is
-                // printed follows, for a student with the book open too.
+                // oneprep.com puts them (the owner, Jan 2). It opens only once
+                // the student has found the right answer - the same moment
+                // the right choice turns green - so the topic and "Hard" never
+                // steer them while they work (the owner: "it should not
+                // manipulate the students"). A student who never finds it can
+                // still read it all in the explanation's Question info tab.
+                // For a book question, where it is printed follows, for a
+                // student with the book open too.
                 beforeStem={
                   <>
                     <QuestionMetaLine
@@ -2724,6 +2709,7 @@ export function QuestionScreen({
                       difficulty={question.difficulty}
                       id={question.own ? undefined : question.id}
                       source={question.own ? undefined : t("College Board")}
+                      shown={answeredCorrectly}
                     />
                     {question.own && <p className="-mt-2 mb-2 text-sm text-text-3">{question.own.place}</p>}
                   </>
@@ -2956,19 +2942,6 @@ export function QuestionScreen({
               </svg>
               {answeredCorrectly ? t("Correct") : t("Not quite")}
             </span>
-            {/* Only when they got it RIGHT. After a wrong answer the student can
-                simply give another one. A right one latches, and a question
-                opened from Saved or Mistakes loads ALREADY answered: without
-                this there would be no way to do it again. */}
-            {answeredCorrectly && (
-              <button
-                type="button"
-                onClick={handleTryAgain}
-                className="min-h-11 rounded-control px-3 text-base text-text-2 hover:bg-surface hover:text-text"
-              >
-                {t("Try again")}
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setExplanationExpanded((v) => !v)}

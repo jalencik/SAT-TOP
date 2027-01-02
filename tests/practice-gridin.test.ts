@@ -146,8 +146,11 @@ describe("a wrong grid-in answer says so", () => {
     assert.doesNotMatch(button, /\bhidden\b/, "the button is missing at some width, and it is the only one");
     assert.match(button, /\bmin-h-11\b/, "CLAUDE.md #6: still a 44px target");
     // Not inside the part that only a right answer shows.
-    const onlyRight = door.block.slice(door.block.indexOf("{answeredCorrectly && ("));
-    assert.ok(onlyRight.indexOf(")}") < onlyRight.indexOf("setExplanationExpanded"));
+    const rightGate = door.block.indexOf("{answeredCorrectly && (");
+    if (rightGate !== -1) {
+      const onlyRight = door.block.slice(rightGate);
+      assert.ok(onlyRight.indexOf(")}") < onlyRight.indexOf("setExplanationExpanded"));
+    }
 
     assert.equal(
       gateAround("<ExplanationPanel").flag,
@@ -193,21 +196,19 @@ describe("a wrong grid-in still gives nothing away", () => {
     assert.match(screen, /const answeredCorrectly =\s*\n\s*checked &&/);
   });
 
-  test("Try again is still offered only to a student who got it right", () => {
+  test("there is no Try again after a right answer (the owner, Jan 2)", () => {
+    // Students do not want to solve a question they just got right a second
+    // time; they check, read, and move on.
+    assert.doesNotMatch(screen, /handleTryAgain/);
     const { block } = gateAround('t("Not quite")}');
-    const again = block.match(/\{answeredCorrectly && \(([\s\S]*?)\)\}/);
-    assert.ok(again, "the retry button lost its condition");
-    assert.match(again[1], /onClick=\{handleTryAgain\}/);
-    assert.match(again[1], /Try again/);
-    assert.equal((screen.match(/onClick=\{handleTryAgain\}/g) ?? []).length, 1);
+    assert.doesNotMatch(block, /t\("Try again"\)/);
   });
 
   test("a verdict never outlives the answer it was about", () => {
-    // Four places clear it, and each one takes away the answer the verdict
-    // would otherwise still be judging: a different multiple-choice pick, the
-    // Try again button emptying the box, moving to another question, and typing
-    // in the box again.
-    for (const name of ["handlePick", "handleTryAgain", "clearQuestionView"]) {
+    // Three places clear it, and each one takes away the answer the verdict
+    // would otherwise still be judging: a different multiple-choice pick,
+    // moving to another question, and typing in the box again.
+    for (const name of ["handlePick", "clearQuestionView"]) {
       assert.match(fn(name), /setAttempted\(false\)/, `${name} leaves a stale verdict on screen`);
     }
     const typing = screen.slice(screen.indexOf("onSprChange={(next) => {"));

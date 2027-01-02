@@ -127,11 +127,17 @@ export function QuestionMetaLine({
   difficulty,
   id,
   source,
+  shown = true,
 }: {
   section: Section;
   domain?: string;
   skill?: string;
   difficulty: Difficulty;
+  // False until the student has found the right answer (the owner, Jan 2: the
+  // topic and the difficulty must not steer them while they work). The line
+  // then opens in place: its height grows from nothing while it fades in, so
+  // the question glides down a line instead of jumping.
+  shown?: boolean;
   // Left out for a question that stands only in a SAT TOP book.
   id?: string;
   // Already in the student's language, e.g. "College Board".
@@ -142,8 +148,16 @@ export function QuestionMetaLine({
   const path = [domain, skill].filter(Boolean) as string[];
   return (
     <div
+      aria-hidden={!shown}
+      inert={!shown}
+      className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
+        shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      }`}
+    >
+    <div className="min-h-0 overflow-hidden">
+    <div
       data-question-meta
-      className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-1 text-sm leading-relaxed"
+      className="flex flex-wrap items-start gap-x-3 gap-y-1 pb-4 text-sm leading-relaxed"
     >
       <span
         className={`mt-0.5 inline-flex shrink-0 items-center rounded-chip border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${diff.className}`}
@@ -180,6 +194,8 @@ export function QuestionMetaLine({
           {id && <CopyIdButton id={id} />}
         </span>
       )}
+    </div>
+    </div>
     </div>
   );
 }

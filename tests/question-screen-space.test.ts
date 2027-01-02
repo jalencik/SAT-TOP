@@ -53,7 +53,7 @@ describe("the question's details are one quiet line over it", () => {
   // somewhere else", like oneprep.com, which puts a small difficulty pill and
   // the skill in one line right over the question. It was the other way round
   // before (after the answer); this pins the owner's newer word.
-  test("the details line is in beforeStem, over the question, and does not wait for an answer", () => {
+  test("the details line is in beforeStem, over the question, and opens on the right answer", () => {
     const open = questionScreen.indexOf("<QuestionBody");
     const body = questionScreen.slice(open, questionScreen.indexOf("</QuestionBody>", open));
     const before = body.indexOf("beforeStem={");
@@ -63,6 +63,8 @@ describe("the question's details are one quiet line over it", () => {
     const tagEnds = body.search(/\n +>\n/);
     assert.ok(line < tagEnds, "the details line is under the answer, not over the question");
     assert.equal((questionScreen.match(/<QuestionMetaLine\b/g) ?? []).length, 1);
+    // It opens only once the right answer is found, so it never steers them.
+    assert.match(body.slice(line), /shown=\{answeredCorrectly\}/);
     // The old card under the answer is gone, not kept beside the new line.
     assert.equal((questionScreen.match(/<QuestionChips\b/g) ?? []).length, 0);
   });
