@@ -36,7 +36,7 @@ export function ClimbHomeCard({
 }) {
   return (
     <header className="relative isolate overflow-hidden text-white md:rounded-[20px]">
-        <ClimbBanner stage={stageOfDay(climb.day)} height={heightOfDay(climb.day)} trim={150} />
+        <ClimbBanner stage={stageOfDay(climb.day)} height={heightOfDay(climb.day)} trim={150} alive />
         <p className="sr-only">
           {srLine}
         </p>

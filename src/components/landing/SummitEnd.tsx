@@ -24,7 +24,7 @@ export function SummitEnd({
   return (
     <section className="relative isolate overflow-hidden text-white">
       {/* The owner's summit at night: the climber on top with the flag. */}
-      <ClimbBanner stage="summit" height={1} />
+      <ClimbBanner stage="summit" height={1} alive pose="cheer" />
       <p className="sr-only">
         {climber}: {flag}
       </p>

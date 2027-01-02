@@ -2425,6 +2425,115 @@ select:autofill {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   THE CLIMBER MOVES (the owner, Jan 2 2027: a mascot that is alive).
+   Climber in components/climb/ClimbScene.tsx carries .climber-alive and
+   .climber-<pose> only where a page asks for it. Transform only, so a cheap
+   phone hands all of it to the compositor; everything stops under
+   prefers-reduced-motion and the still picture is exactly the old one.
+   --------------------------------------------------------------------------- */
+@keyframes cl-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -0.9px, 0);
+  }
+}
+@keyframes cl-flutter {
+  0%,
+  100% {
+    transform: scaleX(1) skewY(0deg);
+  }
+  30% {
+    transform: scaleX(0.86) skewY(6deg);
+  }
+  60% {
+    transform: scaleX(1.04) skewY(-4deg);
+  }
+}
+@keyframes cl-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-34deg);
+  }
+}
+@keyframes cl-cheer {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    transform: translate3d(0, -5px, 0);
+  }
+  55% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes cl-step {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  40% {
+    transform: translate3d(1.5px, -6px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes cl-hold {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+.climber-alive .cl-fig,
+.climber-alive .cl-flag,
+.climber-alive .cl-free-arm {
+  transform-box: fill-box;
+}
+.climber-alive .cl-fig {
+  transform-origin: 50% 100%;
+  animation: cl-breathe 2.8s ease-in-out infinite;
+}
+.climber-alive .cl-flag {
+  transform-origin: 0% 50%;
+  animation: cl-flutter 1.6s ease-in-out infinite;
+}
+.climber-wave .cl-free-arm {
+  transform-origin: 100% 100%;
+  animation: cl-wave 1.1s ease-in-out infinite;
+}
+.climber-cheer .cl-fig {
+  animation: cl-cheer 0.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.climber-cheer .cl-flag {
+  animation-duration: 0.7s;
+}
+.climber-step .cl-fig {
+  animation: cl-step 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.climber-hold .cl-fig {
+  animation: cl-hold 0.9s ease-in-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .climber-alive .cl-fig,
+  .climber-alive .cl-flag,
+  .climber-alive .cl-free-arm {
+    animation: none;
+  }
+}
+
 /* A NUMBER THE PRINTED PAPER MARKS AND THIS TRANSCRIPTION COULD NOT SUPPLY.
    PaperSectionView tags these when a passage marks a question that is not in
    the file - 18 across the bank, nearly all of them graph questions the source

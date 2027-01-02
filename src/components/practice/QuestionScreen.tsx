@@ -35,6 +35,7 @@ import { AddVocabWordModal } from "@/components/practice/AddVocabWordModal";
 import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
 import { ExamActionBar } from "@/components/practice/ExamActionBar";
+import { ClimberFigure } from "@/components/climb/ClimberFigure";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
 import { QuestionMetaLine, TimingChip } from "@/components/practice/QuestionChips";
 import {
@@ -2977,6 +2978,9 @@ export function QuestionScreen({
                 answeredCorrectly ? "text-green" : "text-red"
               }`}
             >
+              {/* The climber reacts (the owner, Jan 2 2027): a step up the
+                  trail for a right answer, a hold on the rope for a miss. */}
+              <ClimberFigure pose={answeredCorrectly ? "step" : "hold"} className="h-10 w-10 shrink-0" />
               <svg
                 viewBox="0 0 24 24"
                 fill="none"

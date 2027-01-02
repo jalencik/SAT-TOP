@@ -272,18 +272,57 @@ function pines(f: Frame, top: number, seed: number, scale: number): string {
 }
 
 // The climber: a backpack, a raised flag, and a soft light around them.
-function Climber({ x, y, k, glow }: { x: number; y: number; k: number; glow: string }) {
+//
+// THE CLIMBER IS ALIVE where a page asks for it (the owner, Jan 2 2027: a
+// mascot that moves, not a picture). `alive` lets them breathe and the flag
+// flutter; `pose` is what they are doing. Every movement is a CSS animation on
+// transform only (globals.css, "THE CLIMBER MOVES"), switched off under
+// prefers-reduced-motion, so the server draws the same picture either way and
+// the 30 day cards, which are not alive, cost nothing.
+export type ClimberPose = "stand" | "wave" | "cheer" | "step" | "hold";
+
+export function Climber({
+  x,
+  y,
+  k,
+  glow,
+  alive = false,
+  pose = "stand",
+}: {
+  x: number;
+  y: number;
+  k: number;
+  glow: string;
+  alive?: boolean;
+  pose?: ClimberPose;
+}) {
+  const up = pose === "cheer";
   return (
     <g transform={`translate(${r1(x)} ${r1(y)}) scale(${k})`}>
-      <circle cx="2" cy="-20" r="26" fill={glow} opacity="0.28" />
-      <circle cx="2" cy="-20" r="15" fill={glow} opacity="0.3" />
-      <g stroke="#120a14" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none">
-        <path d="M-1 -24 L-2 -11 M-2 -11 L-6 0 M-2 -11 L3 -5 L4 0 M-1 -21 L6 -26" />
-        <path d="M8 -6 L8 -44" strokeWidth="1.8" />
+      <g className={alive ? `climber-alive climber-${pose}` : undefined} data-pose={pose}>
+        <circle cx="2" cy="-20" r="26" fill={glow} opacity="0.28" />
+        <circle cx="2" cy="-20" r="15" fill={glow} opacity="0.3" />
+        <g className="cl-fig">
+          <g stroke="#120a14" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path d="M-1 -24 L-2 -11 M-2 -11 L-6 0 M-2 -11 L3 -5 L4 0" />
+            {pose === "wave" && <path className="cl-free-arm" d="M-1 -21 L-8 -30" />}
+            {up && <path className="cl-free-arm" d="M-1 -21 L-6 -33" />}
+          </g>
+          <rect x="-7.5" y="-24" width="6" height="10" rx="2" fill="#120a14" />
+          <circle cx="0" cy="-29.5" r="4.2" fill="#120a14" />
+          <g className="cl-pole" transform={up ? "translate(0 -7)" : undefined}>
+            <path
+              d={up ? "M-1 -14 L8 -19" : "M-1 -21 L6 -26"}
+              stroke="#120a14"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path d="M8 -6 L8 -44" stroke="#120a14" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+            <path className="cl-flag" d="M8 -44 L23 -39 L8 -34 Z" fill="#df8749" />
+          </g>
+        </g>
       </g>
-      <rect x="-7.5" y="-24" width="6" height="10" rx="2" fill="#120a14" />
-      <circle cx="0" cy="-29.5" r="4.2" fill="#120a14" />
-      <path d="M8 -44 L23 -39 L8 -34 Z" fill="#df8749" />
     </g>
   );
 }
@@ -302,6 +341,10 @@ export type ClimbSceneProps = {
   viewBox?: string;
   /** How the picture is fitted and cut to its box (SVG preserveAspectRatio). */
   fit?: string;
+  /** The climber breathes and the flag flutters (see Climber). */
+  alive?: boolean;
+  /** What the climber is doing; only seen to move when `alive`. */
+  pose?: ClimberPose;
 };
 
 const FRAMES: Record<"card" | "wide", Frame> = {
@@ -323,7 +366,14 @@ function frameFor(variant: "card" | "wide", stage: ClimbStage): Frame {
 }
 
 // The picture alone, as the inside of an <svg>. DayCard and the banners wrap it.
-export function ClimbLayers({ stage, height, variant = "card", number }: Omit<ClimbSceneProps, "className">) {
+export function ClimbLayers({
+  stage,
+  height,
+  variant = "card",
+  number,
+  alive = false,
+  pose = "stand",
+}: Omit<ClimbSceneProps, "className" | "viewBox" | "fit">) {
   const p = PALETTES[stage];
   const f = frameFor(variant, stage);
   const id = `climb-${stage}-${variant}`;
@@ -443,7 +493,14 @@ export function ClimbLayers({ stage, height, variant = "card", number }: Omit<Cl
           opacity={d.ahead ? 0.28 : 0.95}
         />
       ))}
-      <Climber x={trail.point[0]} y={trail.point[1]} k={variant === "card" ? 1.05 : 1.55} glow={p.glow} />
+      <Climber
+        x={trail.point[0]}
+        y={trail.point[1]}
+        k={variant === "card" ? 1.05 : 1.55}
+        glow={p.glow}
+        alive={alive}
+        pose={pose}
+      />
 
       <rect y={f.base - 80 * unit} width={f.w} height={f.h - f.base + 80 * unit} fill={`url(#${id}-mist)`} opacity="0.55" />
       <path d={pines(f, f.base, 3 + stage.length, unit)} fill={p.pines} />
