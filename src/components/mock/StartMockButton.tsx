@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import { LoadingMountain } from "@/components/app/LoadingMountain";
+import { FinishingOverlay } from "@/components/practice/FinishingOverlay";
 
 // The mocks list button had no pending state at all: a plain <button
 // type="submit"> inside a server-action <form>. Starting or resuming a mock
@@ -37,11 +37,12 @@ export function StartMockButton({
       {/* Dec 26 audit, F-072: the list stayed on screen for three to four
         seconds while the exam was set up. The wait is the same; the screen now
         answers the tap with the loading mountain at once. */}
-      {pending && (
-        <div className="fixed inset-0 z-50 flex bg-canvas">
-          <LoadingMountain label={openingLabel} />
-        </div>
-      )}
+      {/* Jan 2 2027: the big rising mountain the owner chose for the end of
+          a set, not a page outline - opening a mock is an event, and the
+          screen that follows is the exam, not a page of cards. It fades in
+          only after a quarter of a second (.finish-wait), so a quick start
+          goes straight to the exam. */}
+      {pending && <FinishingOverlay label={openingLabel} />}
       <button
         type="submit"
         disabled={pending}

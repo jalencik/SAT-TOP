@@ -160,7 +160,7 @@ const mocksPage = () => {
     },
     "@/components/mock/StartMockButton": appFile("src/components/mock/StartMockButton.tsx", {
       "react-dom": { useFormStatus: idle },
-      "@/components/app/LoadingMountain": { LoadingMountain: () => null },
+      "@/components/practice/FinishingOverlay": { FinishingOverlay: () => null },
     }),
     "@/components/mock/ResumeLink": appFile("src/components/mock/ResumeLink.tsx", {}),
     "@/lib/tashkent-time": tashkentTime,
