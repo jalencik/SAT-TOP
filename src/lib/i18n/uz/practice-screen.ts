@@ -10,6 +10,12 @@ export const practiceScreen: Record<string, string> = {
   "Question {n}, {position} of {total} in this set": "{n}-savol, to'plamda {position}/{total}",
   "{position} of {total}": "{position}/{total}",
   "Source: College Board": "Manba: College Board",
+  // QuestionMetaLine: the details line over the question
+  "College Board": "College Board",
+  "SAT TOP, {book}": "SAT TOP, {book}",
+  "ID {id}": "ID {id}",
+  "Copy question ID {id}": "Savol ID {id} ni nusxalash",
+  Copied: "Nusxalandi",
   "Loading question {n}": "{n}-savol yuklanmoqda",
 
   // QuestionScreen: a question that is locked or did not load

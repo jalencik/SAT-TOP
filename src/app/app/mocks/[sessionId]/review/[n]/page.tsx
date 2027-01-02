@@ -6,7 +6,7 @@ import { MockReviewQuestion } from "@/components/mock/MockReviewQuestion";
 import { BookSolution } from "@/components/books/BookSolution";
 import { OfficialExplanation } from "@/components/practice/OfficialExplanation";
 import { QuestionBar, BottomBar, BACK_BUTTON, MAIN_BUTTON } from "@/components/practice/QuestionBar";
-import { QuestionChips } from "@/components/practice/QuestionChips";
+import { QuestionMetaLine } from "@/components/practice/QuestionChips";
 import { RidgeLine } from "@/components/climb/RidgeLine";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/app/icons";
 import { getT } from "@/lib/i18n/server";
@@ -133,6 +133,19 @@ export default async function MockReviewQuestionPage({
             </div>
           }
           beforeStem={
+            <>
+            {/* The question's details over it, as in the question bank (the
+                owner, Jan 2: not in a box at the bottom). */}
+            {row.difficulty && (
+              <QuestionMetaLine
+                section={row.section}
+                domain={row.domain ?? undefined}
+                skill={row.skill ?? undefined}
+                difficulty={row.difficulty}
+                id={detail.book ? undefined : detail.question.id}
+                source={detail.book ? t("SAT TOP, {book}", { book: detail.book }) : t("College Board")}
+              />
+            )}
             <Verdict
               verdict={row.verdict}
               withheld={row.withheld}
@@ -141,6 +154,7 @@ export default async function MockReviewQuestionPage({
               voided={sat?.voided ?? false}
               t={t}
             />
+            </>
           }
         >
           {/* QuestionBody draws a grid-in as the box the student typed into, and
@@ -188,21 +202,6 @@ export default async function MockReviewQuestionPage({
             )
           )}
 
-          {row.difficulty && (
-            <div className="mt-8 border-t border-divider pt-5">
-              <QuestionChips
-                section={row.section}
-                domain={row.domain ?? undefined}
-                skill={row.skill ?? undefined}
-                difficulty={row.difficulty}
-              />
-              <p className="mt-2 text-sm text-text-3">
-                {detail.book
-                  ? t("Source: SAT TOP, {book}.", { book: detail.book })
-                  : t("Question ID {id}. Source: College Board.", { id: detail.question.id })}
-              </p>
-            </div>
-          )}
         </MockReviewQuestion>
       </div>
 

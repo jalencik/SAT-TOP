@@ -36,7 +36,7 @@ import { QuestionBody, CHOICE_KEYS } from "@/components/practice/QuestionBody";
 import { QuestionHeaderBar } from "@/components/practice/QuestionHeaderBar";
 import { ExamActionBar } from "@/components/practice/ExamActionBar";
 import { SessionSummary, type SessionResult } from "@/components/practice/SessionSummary";
-import { QuestionChips, TimingChip } from "@/components/practice/QuestionChips";
+import { QuestionMetaLine, TimingChip } from "@/components/practice/QuestionChips";
 import {
   type PracticeClock,
   usePracticeClock,
@@ -2711,9 +2711,22 @@ export function QuestionScreen({
                     }}
                   />
                 }
-                // Where it is printed, for a student with the book open too.
+                // The question's details, one quiet line over it, where
+                // oneprep.com puts them (the owner, Jan 2). It stays put when
+                // the answer is checked. For a book question, where it is
+                // printed follows, for a student with the book open too.
                 beforeStem={
-                  question.own && <p className="mb-2 text-sm text-text-3">{question.own.place}</p>
+                  <>
+                    <QuestionMetaLine
+                      section={question.section}
+                      domain={question.domain}
+                      skill={question.skill}
+                      difficulty={question.difficulty}
+                      id={question.own ? undefined : question.id}
+                      source={question.own ? undefined : t("College Board")}
+                    />
+                    {question.own && <p className="-mt-2 mb-2 text-sm text-text-3">{question.own.place}</p>}
+                  </>
                 }
               >
                 {/* A highlight, note or removal the server did not take. Shown on
@@ -2728,30 +2741,6 @@ export function QuestionScreen({
                   >
                     {t(annotationFailure.message)}
                   </p>
-                )}
-                {/* AFTER the answer. Standing over the question, the topic and the
-                    word "Hard" were a hint on how to solve it, and on a phone they
-                    took the room the question needed. */}
-                {/* One quiet card under the answer (Dec 26, the owner: "that
-                    question metadata ... does not look good"): the two chips,
-                    the topic, and one small line for where the question is
-                    from. The id is shortened to its first eight characters,
-                    which is enough to find it; the whole id is in its title. */}
-                {attempted && (
-                  <div className="animate-rise mt-8 rounded-card bg-surface px-4 py-4 sm:px-5">
-                    <QuestionChips
-                      section={question.section}
-                      domain={question.domain}
-                      skill={question.skill}
-                      difficulty={question.difficulty}
-                    />
-                    {!question.own && (
-                      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
-                        <span title={question.id}>{t("Question ID {id}", { id: question.id.slice(0, 8) })}</span>
-                        <span>{t("Source: College Board")}</span>
-                      </p>
-                    )}
-                  </div>
                 )}
               </QuestionBody>
             </div>

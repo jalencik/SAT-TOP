@@ -7,8 +7,10 @@ import path from "node:path";
 //
 // 1. LABELS OVER THE QUESTION. The topic, the difficulty and the question's ID
 // used to stand over it. In a timed set at 320px they were 1473px tall, so none
-// of the question was on screen until the student scrolled past them. They come
-// after the answer now, where they are not a hint on how to solve it either.
+// of the question was on screen until the student scrolled past them. They
+// went under the answer for a while; since Jan 2 (the owner, after looking at
+// oneprep.com) they are back over the question as ONE small line, a few rows
+// tall on a 390px phone, not the tall stack of boxes they were.
 //
 // 2. EVERY ANSWER CHOICE CARRIED 13.5px OF MARGIN NOBODY ASKED FOR.
 //
@@ -46,22 +48,23 @@ const stripComments = (src: string) =>
 const css = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const questionScreen = stripComments(read("src/components/practice/QuestionScreen.tsx"));
 
-describe("nothing about the question stands over it", () => {
-  test("the topic and the difficulty come after the answer, under the choices", () => {
-    // QuestionBody draws its children under the answers. The row over the
-    // question and beforeStem are props, so a label moved into one of them is
-    // inside the opening tag and not after it.
+describe("the question's details are one quiet line over it", () => {
+  // Jan 2, the owner: the card under a checked answer "should have been
+  // somewhere else", like oneprep.com, which puts a small difficulty pill and
+  // the skill in one line right over the question. It was the other way round
+  // before (after the answer); this pins the owner's newer word.
+  test("the details line is in beforeStem, over the question, and does not wait for an answer", () => {
     const open = questionScreen.indexOf("<QuestionBody");
     const body = questionScreen.slice(open, questionScreen.indexOf("</QuestionBody>", open));
+    const before = body.indexOf("beforeStem={");
+    assert.notEqual(before, -1, "QuestionBody has no beforeStem");
+    const line = body.indexOf("<QuestionMetaLine");
+    assert.ok(line > before, "the details line is not in beforeStem");
     const tagEnds = body.search(/\n +>\n/);
-    assert.notEqual(tagEnds, -1, "QuestionBody has no children any more");
-    const gate = body.indexOf("{attempted && (", tagEnds);
-    assert.notEqual(gate, -1, "the labels do not wait for an answer");
-    const labels = body.indexOf("<QuestionChips");
-    assert.ok(labels > gate, "the labels are over the question, or there before the answer");
-    assert.equal((questionScreen.match(/<QuestionChips\b/g) ?? []).length, 1);
-    assert.equal((questionScreen.match(/Question ID/g) ?? []).length, 1);
-    assert.ok(body.indexOf("Question ID") > gate);
+    assert.ok(line < tagEnds, "the details line is under the answer, not over the question");
+    assert.equal((questionScreen.match(/<QuestionMetaLine\b/g) ?? []).length, 1);
+    // The old card under the answer is gone, not kept beside the new line.
+    assert.equal((questionScreen.match(/<QuestionChips\b/g) ?? []).length, 0);
   });
 });
 

@@ -3,6 +3,7 @@
 // A client module because the chips' words follow the student's language
 // (useT). Every prop is plain data, so the mock review page, a server
 // component, still draws QuestionChips as it did.
+import { useEffect, useState } from "react";
 import type { Section } from "@/lib/practice";
 import { ChevronRightIcon } from "@/components/app/icons";
 import { formatClock } from "@/components/practice/ExamTimer";
@@ -104,6 +105,126 @@ export function QuestionChips({
         </p>
       )}
     </div>
+  );
+}
+
+// THE QUESTION'S DETAILS, IN ONE LINE OVER THE QUESTION (Jan 2, the owner:
+// the beige card under a checked answer "should have been somewhere else",
+// and pointed at oneprep.com). OnePrep puts a small difficulty pill and the
+// skill in one quiet row right above the question text, and the row does not
+// move when the answer is checked. This is that row: the same facts the card
+// had (section, difficulty, domain, skill, id, source), none of the card.
+//
+// The difficulty is the one pill, because it is the one fact that has a colour.
+// The section is a dot in its tile colour beside plain words, and domain and
+// skill are the path after it. The id sits at the end of the row with a Copy
+// button: it is what a student quotes in a report, and eight characters are
+// enough to find it (the whole id is copied, and is in its title).
+export function QuestionMetaLine({
+  section,
+  domain,
+  skill,
+  difficulty,
+  id,
+  source,
+}: {
+  section: Section;
+  domain?: string;
+  skill?: string;
+  difficulty: Difficulty;
+  // Left out for a question that stands only in a SAT TOP book.
+  id?: string;
+  // Already in the student's language, e.g. "College Board".
+  source?: string;
+}) {
+  const t = useT();
+  const diff = DIFFICULTY_STYLE[difficulty];
+  const path = [domain, skill].filter(Boolean) as string[];
+  return (
+    <div
+      data-question-meta
+      className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-1 text-sm leading-relaxed"
+    >
+      <span
+        className={`mt-0.5 inline-flex shrink-0 items-center rounded-chip border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${diff.className}`}
+      >
+        {t(diff.label)}
+      </span>
+      {/* Plain words that wrap like a sentence, not a row of boxes: a skill
+          name like "One-variable data: Distributions and measures of center
+          and spread" flows onto a second line on a 375px phone. The 16rem
+          basis is what sends the id to its own line when the pane is narrow,
+          instead of squeezing the path into a one-word column. */}
+      <p className="min-w-0 flex-[1_1_16rem] break-words text-text-2">
+        <span
+          aria-hidden="true"
+          className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle ${section === "math" ? "bg-math" : "bg-rw"}`}
+        />
+        <span className="font-medium text-text">{t(SECTION_STYLE[section].label)}</span>
+        {path.map((part) => (
+          <span key={part}>
+            <span className="sr-only">, </span>
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="mx-1 inline-block h-3 w-3 align-[-1px] text-text-3"
+              strokeWidth={2.5}
+            />
+            {part}
+          </span>
+        ))}
+      </p>
+      {(id || source) && (
+        <span className="ml-auto inline-flex shrink-0 items-center gap-x-2 text-xs text-text-3">
+          {source && <span>{source}</span>}
+          {id && source && <span aria-hidden="true">·</span>}
+          {id && <CopyIdButton id={id} />}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CopyIdButton({ id }: { id: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      title={id}
+      aria-label={t("Copy question ID {id}", { id })}
+      onClick={() => {
+        // No clipboard (an old browser, or a page that is not https): the id
+        // is still on screen and in the title, so doing nothing is fine.
+        void navigator.clipboard?.writeText(id).then(() => setCopied(true), () => undefined);
+      }}
+      className="inline-flex min-h-8 items-center gap-1 rounded-control px-1.5 font-mono tabular-nums hover:bg-lift hover:text-text"
+    >
+      {copied ? t("Copied") : t("ID {id}", { id: id.slice(0, 8) })}
+      <CopyGlyph />
+    </button>
+  );
+}
+
+function CopyGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="h-3.5 w-3.5 shrink-0"
+    >
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+    </svg>
   );
 }
 
