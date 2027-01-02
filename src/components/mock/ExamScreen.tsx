@@ -2066,8 +2066,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   if (refreshing) {
     return (
       <Shell>
-        <div className="flex flex-1 items-center justify-center text-text-2" role="status">
-          {t("Loading…")}
+        <div className="finish-wait flex flex-1 flex-col items-center justify-center gap-4 text-text-2">
+          <WaitMountain />
+          <p role="status">{t("Loading…")}</p>
         </div>
       </Shell>
     );
@@ -2329,8 +2330,9 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   if (!activeModule || !current) {
     return (
       <Shell>
-        <div className="flex flex-1 items-center justify-center text-text-2" role="status">
-          {t("Loading…")}
+        <div className="finish-wait flex flex-1 flex-col items-center justify-center gap-4 text-text-2">
+          <WaitMountain />
+          <p role="status">{t("Loading…")}</p>
         </div>
       </Shell>
     );
@@ -3202,6 +3204,19 @@ function CheckYourWork({
           {t("Submitting ends this module. You cannot come back to it.")}
         </p>
       </div>
+    </div>
+  );
+}
+
+// A SHORT WAIT INSIDE THE EXAM (Jan 2 2027). It was the bare word "Loading..."
+// in the middle of the screen. Now the small rising mountain over the same
+// word, and only after a quarter of a second (.finish-wait on the box around
+// it, off for reduced motion): a quick load shows nothing at all, a slow one
+// shows something calm and clearly SAT TOP's, never a word alone.
+function WaitMountain() {
+  return (
+    <div aria-hidden="true" className="rounded-[1.5rem] bg-bar p-5">
+      <RisingMountain className="h-16 w-20" />
     </div>
   );
 }
