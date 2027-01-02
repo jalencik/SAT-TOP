@@ -9,6 +9,7 @@ import { pastPapers } from "./past-papers";
 import { mock } from "./mock";
 import { dashboard } from "./dashboard";
 import { vocabCommunity } from "./vocab-community";
+import { pro } from "./pro";
 
 export const UZ_PARTS: Record<string, Record<string, string>> = {
   common,
@@ -19,6 +20,7 @@ export const UZ_PARTS: Record<string, Record<string, string>> = {
   mock,
   dashboard,
   vocabCommunity,
+  pro,
 };
 
 export const UZ: Record<string, string> = Object.assign({}, ...Object.values(UZ_PARTS));

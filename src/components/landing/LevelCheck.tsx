@@ -5,7 +5,8 @@ import { ClimbScene } from "@/components/climb/ClimbScene";
 import { ClimberFigure } from "@/components/climb/ClimberFigure";
 import { Section, SectionTitle } from "@/components/landing/Section";
 import { StartLink } from "@/components/landing/StartLink";
-import { LEVEL_QUESTIONS, levelLine, levelResult } from "@/lib/level-check";
+import { LEVEL_QUESTIONS, levelCookieString, levelLine, levelResult } from "@/lib/level-check";
+import { tashkentToday } from "@/lib/study-plan";
 import { uzNumber } from "@/lib/uz-words";
 
 // Every word on the card, in English for / and in Uzbek for /uz. The five
@@ -73,8 +74,11 @@ export function LevelCheck({ lang = "en" }: { lang?: "en" | "uz" }) {
   }
 
   function next() {
-    if (last) setDone(true);
-    else setIndex((i) => i + 1);
+    if (last) {
+      // Kept for the personal plan inside the app (see LEVEL_COOKIE).
+      document.cookie = levelCookieString(levelResult(picks).score, tashkentToday());
+      setDone(true);
+    } else setIndex((i) => i + 1);
   }
 
   function again() {

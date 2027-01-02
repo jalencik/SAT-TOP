@@ -153,3 +153,27 @@ export function levelLine(r: LevelResult, lang: "en" | "uz" = "en"): string {
       return "You are near the summit. What is left is polish on the hardest questions.";
   }
 }
+
+// THE RESULT GOES WITH THE STUDENT INTO THE APP. The level check runs before
+// sign-up, so there is no account to save it on. It is kept in one small
+// first-party cookie instead - the score and the day, nothing else - and the
+// personal plan (src/app/app/plan) starts from it until the first mock gives a
+// better number. Read on the server, never sent anywhere.
+export const LEVEL_COOKIE = "satop-level";
+const LEVEL_COOKIE_DAYS = 120;
+
+export function levelCookieValue(score: number, day: string): string {
+  return `${score}.${day}`;
+}
+
+export function levelCookieString(score: number, day: string): string {
+  return `${LEVEL_COOKIE}=${levelCookieValue(score, day)}; Max-Age=${LEVEL_COOKIE_DAYS * 86400}; Path=/; SameSite=Lax`;
+}
+
+export function readLevelCookie(value: string | undefined): { score: number; on: string } | null {
+  const m = /^(\d{3,4})\.(\d{4}-\d{2}-\d{2})$/.exec(value ?? "");
+  if (!m) return null;
+  const score = Number(m[1]);
+  if (score < 400 || score > 1600) return null;
+  return { score, on: m[2] };
+}

@@ -2820,3 +2820,35 @@ select:autofill {
   border-color: var(--color-book-ink);
   color: var(--color-book-ink);
 }
+
+/* THE REPORT ON PAPER. A page that marks itself data-print-page (the score
+   report, the personal plan) prints as the sheet alone: the menus drop out,
+   and the shell's fixed-height scroller lets go so every page of it prints
+   instead of the first screen. Only while such a page is open, so printing
+   anything else behaves as it always has. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body:has([data-print-page]) nav,
+  body:has([data-print-page]) header[data-bar],
+  body:has([data-print-page]) [data-bar] {
+    display: none !important;
+  }
+  body:has([data-print-page]),
+  body:has([data-print-page]) .h-dvh,
+  body:has([data-print-page]) main {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body:has([data-print-page]) main {
+    padding: 0 !important;
+  }
+  body:has([data-print-page]) .pb-\[57px\] {
+    padding-bottom: 0 !important;
+  }
+  [data-print-page] * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

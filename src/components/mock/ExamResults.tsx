@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { FinishedModule } from "@/lib/mock-session";
 import type { SkillToPractice } from "@/lib/mock-review-grade";
 import { getSkillsToPractice } from "@/lib/mock-skills";
 import { scoreTier, type ScoreEstimate, type ScoreTier, type SectionScoreEstimate } from "@/lib/score-estimate";
 import { PracticeNext } from "@/components/mock/PracticeNext";
 import { ChevronDownIcon } from "@/components/practice/exam-icons";
+import { ChevronRightIcon } from "@/components/app/icons";
+import { ProBadge } from "@/components/pro/ProLock";
 import { useT } from "@/lib/i18n/client";
 
 // UNDER THE SCORE OF A FINISHED MOCK: the two sections, what to practice next,
@@ -142,6 +145,19 @@ export function ExamResults({
         <PracticeNext skills={skills} className="animate-rise order-2" />
 
         <div className="animate-rise order-4 flex flex-col gap-3">
+          {/* The one page to keep or send home (the report, a Pro screen). */}
+          <Link
+            href={`/app/mocks/${sessionId}/report`}
+            className="flex min-h-13 items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 hover:bg-lift"
+          >
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 text-base text-text">
+                {t("Score report for parents")} <ProBadge t={t} />
+              </span>
+              <span className="block text-sm text-text-2">{t("One page with the score, weak skills and next week's plan.")}</span>
+            </span>
+            <ChevronRightIcon className="h-5 w-5 shrink-0 text-text-2" />
+          </Link>
           {estimate && <HowEstimated estimate={estimate} />}
           <p className="text-sm text-text-2">
             {t(

@@ -175,6 +175,12 @@ export default async function MockReviewPage({ params }: { params: Promise<{ ses
 
       <div className="mt-10 flex flex-col gap-3 sm:flex-row">
         <Link
+          href={`/app/mocks/${sessionId}/report`}
+          className="flex min-h-12 items-center justify-center rounded-control border border-input-border px-5 text-base text-text hover:bg-surface"
+        >
+          {t("Score report for parents")}
+        </Link>
+        <Link
           href="/app/performance"
           className="flex min-h-12 items-center justify-center rounded-control border border-input-border px-5 text-base text-text hover:bg-surface"
         >
