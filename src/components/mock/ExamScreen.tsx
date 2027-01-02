@@ -53,6 +53,8 @@ import { useDialog } from "@/components/app/useDialog";
 import { lockAppChrome } from "@/components/app/AppShellClient";
 import { INTERRUPTION_GRACE_MS, STRIKE_LIMIT, createFocusWatch } from "@/lib/strike-policy";
 import { ExamResults, TierChip } from "@/components/mock/ExamResults";
+import { LineReader } from "@/components/mock/LineReader";
+import { DirectionsDialog } from "@/components/mock/DirectionsDialog";
 import { gridInTextAllowed } from "@/lib/mock-errors";
 import {
   getMockSessionAnnotations,
@@ -257,6 +259,8 @@ const MAX_ANNOTATION_READ_ATTEMPTS = 3;
 // the moment it appears, so a screen reader hears it whether or not it is
 // still on screen later, and Close takes it away sooner.
 const SAVE_NOTICE_MS = 8000;
+// Bluebook's five-minute alert stays up as long, then goes by itself.
+const FIVE_MINUTE_ALERT_MS = 8000;
 
 // The empty starting point of the pending -> stored id pairs NotesPanel is
 // handed, shared so the prop keeps one identity until a mark is first saved.
@@ -390,6 +394,16 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
   const [view, setView] = useState<"question" | "review">("question");
   const [navOpen, setNavOpen] = useState(false);
   const [timerVisible, setTimerVisible] = useState(true);
+  // Bluebook's tools that SAT TOP added on Jan 2 2027: the five-minute alert,
+  // the line reader and the section's directions.
+  const [fiveMinuteAlert, setFiveMinuteAlert] = useState(false);
+  const [lineReaderOn, setLineReaderOn] = useState(false);
+  const [directionsOpen, setDirectionsOpen] = useState(false);
+  useEffect(() => {
+    if (!fiveMinuteAlert) return;
+    const timer = window.setTimeout(() => setFiveMinuteAlert(false), FIVE_MINUTE_ALERT_MS);
+    return () => window.clearTimeout(timer);
+  }, [fiveMinuteAlert]);
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   // Why the last Submit did not close the module. "held": answers were still
@@ -2410,6 +2424,7 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             onHide={() => setTimerVisible(false)}
             onShow={() => setTimerVisible(true)}
             onExpire={handInAtZero}
+            onLastMinutes={() => setFiveMinuteAlert(true)}
           />
         }
         end={
@@ -2447,6 +2462,8 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
               <BatteryIndicator />
               <MoreMenu
                 hideFocusModeToggle
+                onDirections={() => setDirectionsOpen(true)}
+                lineReader={{ on: lineReaderOn, onToggle: () => setLineReaderOn((v) => !v) }}
                 onBugReport={() => setBugOpen(true)}
                 onContinueLater={() => openLeavePrompt("later")}
                 onCloseMock={() => openLeavePrompt("close")}
@@ -2493,6 +2510,19 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
             online={status.online}
             lastError={status.lastError}
           />
+          {fiveMinuteAlert && (
+            <div role="alert" className="flex items-center gap-2 border-b border-divider bg-surface py-0.5 pl-4 pr-1">
+              <p className="min-w-0 flex-1 text-sm font-medium text-red">{t("5 minutes left in this module.")}</p>
+              <button
+                type="button"
+                onClick={() => setFiveMinuteAlert(false)}
+                aria-label={t("Close the time alert")}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control px-3 text-sm font-medium text-text-2 hover:text-text"
+              >
+                {t("Close")}
+              </button>
+            </div>
+          )}
           {shownSaveNotice && (
             <div
               role="alert"
@@ -2516,6 +2546,11 @@ export function ExamScreen({ initialState }: { initialState: ExamState }) {
           )}
         </div>
       </div>
+
+      {lineReaderOn && <LineReader onClose={() => setLineReaderOn(false)} />}
+      {directionsOpen && (
+        <DirectionsDialog section={activeModule.section} onClose={() => setDirectionsOpen(false)} />
+      )}
 
       {/* THE PAGE. The calculator and the reference sheet live inside it, so
           neither can cover the clock or the buttons. question-page is what the
@@ -2962,6 +2997,7 @@ function Countdown({
   onHide,
   onShow,
   onExpire,
+  onLastMinutes,
 }: {
   // Names the server read remainingAtLoadMs comes from. Time is measured from
   // the first moment this page saw that read (examClockAnchors), so mounting
@@ -2976,6 +3012,8 @@ function Countdown({
   onHide: () => void;
   onShow: () => void;
   onExpire: () => void;
+  /** Bluebook's alert: called once, when the last five minutes start while the module is open. */
+  onLastMinutes?: () => void;
 }) {
   const t = useT();
   const [elapsedMs, setElapsedMs] = useState(() => examClockAnchors.elapsedSince(anchorKey));
@@ -3010,6 +3048,16 @@ function Countdown({
   );
   const firedRef = useRef(false);
   const onExpireRef = useRef(onExpire);
+  // Only a crossing is announced: a module opened with under five minutes
+  // left already shows the red clock, and Bluebook says nothing then either.
+  const startedInLastMinutes = useRef(lastMinutes);
+  const onLastMinutesRef = useRef(onLastMinutes);
+  useEffect(() => {
+    onLastMinutesRef.current = onLastMinutes;
+  }, [onLastMinutes]);
+  useEffect(() => {
+    if (lastMinutes && !startedInLastMinutes.current) onLastMinutesRef.current?.();
+  }, [lastMinutes]);
 
   useEffect(() => {
     onExpireRef.current = onExpire;
@@ -3202,6 +3250,10 @@ function CheckYourWork({
 
         <p className="mt-7 text-base text-text-2">
           {t("Submitting ends this module. You cannot come back to it.")}
+        </p>
+        {/* Bluebook's own note on its practice tests, said the same way. */}
+        <p className="mt-2 text-base text-text-2">
+          {t("On test day, you cannot move on to the next module until its time is up. Here you can submit when you are ready.")}
         </p>
       </div>
     </div>

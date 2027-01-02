@@ -97,4 +97,25 @@ export const pro: Record<string, string> = {
   "Open one to answer it again. The explanation shows once you have answered.":
     "Qayta ishlash uchun birini oching. Javob bergach izoh chiqadi.",
   "Your mistake notebook is empty.": "Xatolar daftaringiz bo'sh.",
+
+  // Bluebook tools in the mock
+  "5 minutes left in this module.": "Bu modul tugashiga 5 daqiqa qoldi.",
+  "Close the time alert": "Vaqt haqidagi xabarni yopish",
+  "Line reader": "Qator chizg'ichi",
+  "Hide line reader": "Qator chizg'ichini yopish",
+  "Move the line reader. Arrow keys move it up and down.":
+    "Qator chizg'ichini surish. Yuqoriga va pastga strelka tugmalari bilan suriladi.",
+  "On test day, you cannot move on to the next module until its time is up. Here you can submit when you are ready.":
+    "Haqiqiy imtihonda modul vaqti tugamaguncha keyingisiga o'tib bo'lmaydi. Bu yerda tayyor bo'lganingizda topshirishingiz mumkin.",
+  "The questions in this section cover reading and writing skills. Each question has one passage or a pair of passages, which may include a table or graph.":
+    "Bu bo'limdagi savollar o'qish va yozish ko'nikmalarini tekshiradi. Har bir savolda bitta matn yoki ikki matn bor, ba'zida jadval yoki grafik ham bo'ladi.",
+  "Read each passage and question carefully, then choose the best answer based on the passage.":
+    "Har bir matn va savolni diqqat bilan o'qing, keyin matnga tayanib eng to'g'ri javobni tanlang.",
+  "All questions are multiple choice with four answer choices. Each question has a single best answer.":
+    "Barcha savollar 4 ta variantli. Har bir savolning bitta eng to'g'ri javobi bor.",
+  "The questions in this section cover math skills. You may use the calculator and the reference sheet for every question.":
+    "Bu bo'limdagi savollar matematika ko'nikmalarini tekshiradi. Har bir savolda kalkulyator va formulalardan foydalanishingiz mumkin.",
+  "For multiple-choice questions, choose the one correct answer.": "Variantli savollarda bitta to'g'ri javobni tanlang.",
+  "For questions where you enter your own answer, you can enter a positive answer of up to 5 characters or a negative answer of up to 6, including the minus sign. Fractions and decimals are both accepted; do not enter symbols such as a percent sign, a comma or a dollar sign. If you find more than one correct answer, enter only one.":
+    "Javobni o'zingiz yozadigan savollarda musbat javob 5 belgigacha, manfiy javob minus bilan 6 belgigacha bo'lishi mumkin. Kasr ham, o'nli kasr ham qabul qilinadi; foiz, vergul yoki dollar belgisini yozmang. Bir nechta to'g'ri javob topsangiz, faqat bittasini yozing.",
 };

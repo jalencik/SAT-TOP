@@ -25,6 +25,8 @@ export function MoreMenu({
   onCloseMock,
   focusModeLabels,
   pageSwitch = true,
+  onDirections,
+  lineReader,
 }: {
   focusActive?: boolean;
   onToggleFocusMode?: () => void;
@@ -39,6 +41,10 @@ export function MoreMenu({
   // Off for a question out of a book: its page has the printed colours, and no
   // other ones to change to.
   pageSwitch?: boolean;
+  /** The mock only: the section's directions, as Bluebook keeps them one tap away. */
+  onDirections?: () => void;
+  /** The mock only: Bluebook's line reader. */
+  lineReader?: { on: boolean; onToggle: () => void };
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -117,6 +123,16 @@ export function MoreMenu({
             onClick={() => run(onToggleFocusMode)}
           />
         )}
+        {onDirections && (
+          <MenuItem icon={<InfoIcon className="h-5 w-5" />} label={t("Directions")} onClick={() => run(onDirections)} />
+        )}
+        {lineReader && (
+          <MenuItem
+            icon={<LineReaderIcon className="h-5 w-5" />}
+            label={lineReader.on ? t("Hide line reader") : t("Line reader")}
+            onClick={() => run(lineReader.onToggle)}
+          />
+        )}
         {pageSwitch && (
           <MenuItem
             icon={page === "dark" ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
@@ -163,5 +179,23 @@ function MenuItem({ icon, label, onClick }: { icon: ReactNode; label: string; on
       <span className="shrink-0 text-text-2">{icon}</span>
       {label}
     </button>
+  );
+}
+
+function InfoIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6M12 7.5v.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function LineReaderIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className} aria-hidden="true">
+      <rect x="3" y="9" width="18" height="6" rx="1.5" />
+      <path d="M3 5h18M3 19h18" strokeLinecap="round" opacity={0.5} />
+    </svg>
   );
 }
