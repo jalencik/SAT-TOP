@@ -57,23 +57,42 @@ export function MessageThread({
     });
   }, [threadId, viewerIsStaff]);
 
+  // THE MESSAGE IS IN THE THREAD THE MOMENT SEND IS PRESSED (Jan 2 2027). It
+  // used to stay in the box under "Sending..." through the save and a full
+  // redraw of the page. Now it moves into the thread at once, marked as on
+  // its way, and the box empties; the redraw then puts the stored copy in
+  // its place. A refused or failed send takes it back out, puts the words
+  // back in the box and says why.
+  const [outgoing, setOutgoing] = useState<{ body: string } | null>(null);
+  // The stored copy has arrived once the list from the server grows.
+  const [countAtSend, setCountAtSend] = useState(0);
+  if (outgoing && messages.length > countAtSend) setOutgoing(null);
+
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim()) return;
+    const text = body;
+    if (!text.trim()) return;
     setSending(true);
     setErrorMsg(null);
+    setCountAtSend(messages.length);
+    setOutgoing({ body: text });
+    setBody("");
+    const takeBack = (message: string) => {
+      setOutgoing(null);
+      setBody((now) => (now.trim() ? now : text));
+      setErrorMsg(message);
+    };
     try {
       // See ContactSupportPanel: refusals arrive as values because React
       // strips the message off anything a server action throws in production.
-      const result = await replyToThread(threadId, body);
+      const result = await replyToThread(threadId, text);
       if (!result.ok) {
-        setErrorMsg(t(result.message));
+        takeBack(t(result.message));
         return;
       }
-      setBody("");
       router.refresh();
     } catch {
-      setErrorMsg(t("Could not send. Check your connection and try again."));
+      takeBack(t("Could not send. Check your connection and try again."));
     } finally {
       setSending(false);
     }
@@ -113,6 +132,16 @@ export function MessageThread({
             </li>
           );
         })}
+        {outgoing && (
+          <li className="animate-rise flex justify-end">
+            <div className="max-w-[85%] rounded-card bg-lift px-4 py-3">
+              <p className="text-sm text-text-2">
+                {t("You")} · {t("Sending…")}
+              </p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-text">{outgoing.body}</p>
+            </div>
+          </li>
+        )}
       </ul>
 
       <form onSubmit={handleSend} className="mt-6 flex flex-col gap-2">
