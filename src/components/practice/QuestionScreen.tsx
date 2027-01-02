@@ -276,6 +276,21 @@ export type BookRun = {
 // Clamped at zero: running out of time reports that and nothing more. It does
 // NOT move on or submit: that would throw away an answer a student was in the
 // middle of typing, which is worse than a clock that has run over.
+// HOW MANY STUDENTS PICKED EACH ANSWER, kept for a few minutes per question.
+// The count moves slowly - one more student among thirty or three hundred -
+// so going back to a question, or opening it again from Mistakes, shows the
+// bars at once instead of asking the server again. A failed read is not kept.
+const COMMUNITY_STATS_TTL_MS = 5 * 60 * 1000;
+const communityStatsCache = new Map<string, { at: number; value: Promise<CommunityChoiceStat[] | null> }>();
+function cachedCommunityStats(questionId: string): Promise<CommunityChoiceStat[] | null> {
+  const hit = communityStatsCache.get(questionId);
+  if (hit && Date.now() - hit.at < COMMUNITY_STATS_TTL_MS) return hit.value;
+  const value = getCommunityStats(questionId);
+  communityStatsCache.set(questionId, { at: Date.now(), value });
+  value.catch(() => communityStatsCache.delete(questionId));
+  return value;
+}
+
 function LiveTimingChip({
   clock,
   allottedSeconds,
@@ -510,6 +525,10 @@ export function QuestionScreen({
   // a full sheet - and this is what that sheet's open/closed state is.
   const [explanationExpanded, setExplanationExpanded] = useState(false);
   const [communityStats, setCommunityStats] = useState<CommunityChoiceStat[] | null>(null);
+  // The question the last read was FOR, so the screen can tell "not enough
+  // answers yet" (read, and null) from "not read yet" (also null).
+  const [communityReadFor, setCommunityReadFor] = useState<string | null>(null);
+
   // Highlights are stored WITH the question they were loaded for, rather than
   // in a bare array that an effect clears on every question change. Two
   // reasons: clearing synchronously inside an effect is the cascading render
@@ -947,9 +966,12 @@ export function QuestionScreen({
     // quick moves must not paint one question's percentages on another's
     // choices.
     if (attempt.selectedChoice !== null && question.questionType === "mcq") {
-      getCommunityStats(question.id)
+      cachedCommunityStats(question.id)
         .then((stats) => {
-          if (shownIdRef.current === question.id) setCommunityStats(stats);
+          if (shownIdRef.current === question.id) {
+            setCommunityStats(stats);
+            setCommunityReadFor(question.id);
+          }
         })
         .catch(() => {
           // Below the response threshold this is null anyway; a lost read is
@@ -987,9 +1009,12 @@ export function QuestionScreen({
     usedOpeningBundles.add(seed);
     const { question: opening, attempt: openingAttempt } = seed;
     if (openingAttempt.selectedChoice !== null && opening.questionType === "mcq") {
-      getCommunityStats(opening.id)
+      cachedCommunityStats(opening.id)
         .then((stats) => {
-          if (shownIdRef.current === opening.id) setCommunityStats(stats);
+          if (shownIdRef.current === opening.id) {
+            setCommunityStats(stats);
+            setCommunityReadFor(opening.id);
+          }
         })
         .catch(() => {
           // Below the response threshold this is null anyway; a lost read is
@@ -1985,9 +2010,12 @@ export function QuestionScreen({
       // instant, so Check-then-Next would otherwise paint this question's
       // percentages on the next question's choices.
       const checkedId = question.id;
-      void getCommunityStats(checkedId)
+      void cachedCommunityStats(checkedId)
         .then((stats) => {
-          if (shownIdRef.current === checkedId) setCommunityStats(stats);
+          if (shownIdRef.current === checkedId) {
+            setCommunityStats(stats);
+            setCommunityReadFor(checkedId);
+          }
         })
         .catch(() => {});
     }
@@ -2653,6 +2681,14 @@ export function QuestionScreen({
                 sprHint={question.own?.hint}
                 sprTakesList={question.own?.takesList === true}
                 sprNumbersOnly={!question.own}
+                // How many students picked each answer - only once this student
+                // has found the right one (the owner, Jan 2), so the numbers
+                // never point the way while they work.
+                choicePercents={
+                  answeredCorrectly && question.questionType === "mcq" && communityStats && communityReadFor === question.id
+                    ? Object.fromEntries(communityStats.map((stat) => [stat.choice, stat.percent]))
+                    : null
+                }
                 // Highlights and notes are kept by bank question, so a question
                 // that stands only in a book is drawn without them.
                 renderHtml={question.own ? undefined : ({ html, block, className }) => (
@@ -2720,6 +2756,18 @@ export function QuestionScreen({
                     (or, for a recolour or note, kept on screen but not stored), so
                     this is the only thing that says why. It clears the next time
                     the student highlights on this question. */}
+                {/* Read, and too few answers to show honestly (under 30 - see
+                    getCommunityStats). Said once, quietly, instead of bars
+                    built on two or three students. */}
+                {answeredCorrectly &&
+                  question.questionType === "mcq" &&
+                  !question.own &&
+                  communityReadFor === question.id &&
+                  communityStats === null && (
+                    <p className="animate-rise mt-4 text-sm text-text-3">
+                      {t("How many students picked each answer shows here once 30 students have answered it.")}
+                    </p>
+                  )}
                 {annotationFailure?.questionId === currentId && (
                   <p
                     role="alert"

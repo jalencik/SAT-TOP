@@ -42,6 +42,7 @@ export const FUNCTIONS_THAT_READ: ReadonlySet<string> = new Set([
   "past_paper_section_results",
   "past_paper_section_takers",
   "question_choice_counts",
+  "question_first_choice_counts",
   "question_filter_count",
   "question_filter_draw",
   "question_filter_tree",

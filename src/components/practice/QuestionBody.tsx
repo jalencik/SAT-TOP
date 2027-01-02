@@ -123,6 +123,7 @@ export function QuestionBody({
   sprTakesList = false,
   sprNumbersOnly = false,
   sprVerdict = null,
+  choicePercents = null,
   children,
 }: {
   question: RenderableQuestion;
@@ -192,6 +193,9 @@ export function QuestionBody({
   // short ones. Clamped to the same MIN/MAX the drag obeys, so a caller
   // cannot start the divider somewhere it could never be dragged back to.
   defaultSplitPercent?: number;
+  // Practice only, once the right answer is found: how many students picked
+  // each answer, in percent, keyed by letter.
+  choicePercents?: Record<string, number> | null;
   // Rendered under the choices: practice's feedback, explanation and metadata.
   children?: ReactNode;
 }) {
@@ -785,6 +789,7 @@ export function QuestionBody({
             eliminateVisible={eliminateVisible}
             onPick={onPick}
             onToggleEliminate={onToggleEliminate}
+            choicePercents={choicePercents}
           />
         )}
 

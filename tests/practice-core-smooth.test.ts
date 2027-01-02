@@ -309,7 +309,7 @@ describe("faster moves do not let anything stale or late through", () => {
     // percentages on the next question's choices.
     const check = fn(screen, "handleCheck");
     const mcq = check.slice(check.indexOf("} else {"));
-    assert.match(mcq, /shownIdRef\.current === checkedId\) setCommunityStats\(/);
+    assert.match(mcq, /shownIdRef\.current === checkedId\) \{?\s*setCommunityStats\(/);
   });
 
   test("a failed bookmark puts back only the star of the question it was on", () => {

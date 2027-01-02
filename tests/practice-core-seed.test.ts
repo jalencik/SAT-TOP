@@ -299,8 +299,8 @@ describe("the seed is used once, and the mount does not show it again", () => {
     const at = component.indexOf("usedOpeningBundles.add(");
     const effect = component.slice(at, component.indexOf("}, [seed]);", at));
     assert.match(effect, /selectedChoice !== null && \w+\.questionType === "mcq"/);
-    assert.match(effect, /getCommunityStats\(/);
-    assert.match(effect, /shownIdRef\.current === \w+\.id\) setCommunityStats\(/);
+    assert.match(effect, /(get|cached)CommunityStats\(/);
+    assert.match(effect, /shownIdRef\.current === \w+\.id\) \{?\s*setCommunityStats\(/);
     assert.doesNotMatch(effect, /showBundle\(|setAttempt\(|setPendingChoice\(/, "the mount re-applies the seed");
   });
 });

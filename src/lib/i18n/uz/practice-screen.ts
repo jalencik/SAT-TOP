@@ -16,6 +16,9 @@ export const practiceScreen: Record<string, string> = {
   "ID {id}": "ID {id}",
   "Copy question ID {id}": "Savol ID {id} ni nusxalash",
   Copied: "Nusxalandi",
+  "of students chose this answer": "o'quvchi shu javobni tanlagan",
+  "How many students picked each answer shows here once 30 students have answered it.":
+    "Har bir javobni necha foiz o'quvchi tanlagani bu savolga 30 ta o'quvchi javob bergach shu yerda chiqadi.",
   "Loading question {n}": "{n}-savol yuklanmoqda",
 
   // QuestionScreen: a question that is locked or did not load

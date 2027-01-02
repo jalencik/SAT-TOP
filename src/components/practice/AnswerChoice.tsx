@@ -70,6 +70,7 @@ export function AnswerChoice({
   showEliminate,
   onPick,
   onToggleEliminate,
+  chosenPercent,
   t,
 }: {
   label: string;
@@ -86,6 +87,10 @@ export function AnswerChoice({
   showEliminate: boolean;
   onPick: () => void;
   onToggleEliminate: () => void;
+  // The share of students who picked this answer, once the right one has been
+  // found (practice only; the owner, Jan 2). Drawn as a soft bar behind the
+  // words and a number at the end of the row, so the row keeps its height.
+  chosenPercent?: number;
   // The screen's translator (useT), passed in - see the import above.
   t: T;
 }) {
@@ -121,6 +126,19 @@ export function AnswerChoice({
                 : ""
           } ${hasFigure ? "items-start" : "items-baseline"} ${BOX[look]} ${eliminated ? "line-through opacity-60" : ""}`}
         >
+          {chosenPercent !== undefined && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+            >
+              <span
+                className={`animate-stat-grow absolute inset-y-0 left-0 ${
+                  state === "correct" ? "bg-green/20" : "bg-blue/12"
+                }`}
+                style={{ width: `${Math.max(0, Math.min(100, chosenPercent))}%` }}
+              />
+            </span>
+          )}
           <span
             data-choice-letter
             className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-base font-semibold transition-[background-color,border-color,color] duration-300 ease-out ${LETTER[look]}`}
@@ -144,9 +162,20 @@ export function AnswerChoice({
               passage uses for it also makes a picture at least 320px wide, and
               no box on a phone has that. */}
           <span
-            className="prose-question choice-figures min-w-0 flex-1 break-words"
+            className="prose-question choice-figures relative min-w-0 flex-1 break-words"
             dangerouslySetInnerHTML={{ __html: html }}
           />
+
+          {chosenPercent !== undefined && (
+            <span
+              className={`animate-rise relative shrink-0 self-center text-sm font-semibold tabular-nums ${
+                state === "correct" ? "text-green" : "text-text-2"
+              }`}
+            >
+              {chosenPercent}%
+              <span className="sr-only"> {t("of students chose this answer")}</span>
+            </span>
+          )}
 
           {/* line-through strikes the words only. Formulas ignore it, and it
               ends where a short answer ends, so the line is also drawn across

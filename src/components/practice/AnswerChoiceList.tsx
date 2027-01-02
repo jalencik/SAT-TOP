@@ -15,6 +15,7 @@ export function AnswerChoiceList({
   eliminateVisible = true,
   onPick,
   onToggleEliminate,
+  choicePercents = null,
 }: {
   choices: { label: string; html: string }[];
   selectedChoice: string | null;
@@ -31,6 +32,9 @@ export function AnswerChoiceList({
   eliminateVisible?: boolean;
   onPick: (label: string) => void;
   onToggleEliminate: (label: string) => void;
+  // How many students picked each answer, in percent, keyed by letter. Given
+  // only once the right answer has been found; a letter nobody picked is 0.
+  choicePercents?: Record<string, number> | null;
 }) {
   const t = useT();
   return (
@@ -53,6 +57,7 @@ export function AnswerChoiceList({
             showEliminate={eliminateVisible && !locked}
             onPick={() => onPick(choice.label)}
             onToggleEliminate={() => onToggleEliminate(choice.label)}
+            chosenPercent={choicePercents ? (choicePercents[choice.label] ?? 0) : undefined}
             t={t}
           />
         );

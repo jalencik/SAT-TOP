@@ -155,26 +155,30 @@ export function QuestionMetaLine({
       }`}
     >
     <div className="min-h-0 overflow-hidden">
+    {/* A solid strip, not a thin line (the owner, Jan 2: "thick and premium,
+        looks solid"): a card of its own with an edge, the difficulty as a
+        filled pill, the section in weight, and the id in a chip. */}
+    <div className="pb-4">
     <div
       data-question-meta
-      className="flex flex-wrap items-start gap-x-3 gap-y-1 pb-4 text-sm leading-relaxed"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-divider bg-surface px-3.5 py-3 text-[0.9375rem] leading-snug shadow-[inset_0_1px_0_0_rgb(255_255_255/0.04)]"
     >
       <span
-        className={`mt-0.5 inline-flex shrink-0 items-center rounded-chip border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${diff.className}`}
+        className={`inline-flex shrink-0 items-center rounded-chip border px-2.5 py-1 text-sm font-semibold whitespace-nowrap ${diff.className}`}
       >
         {t(diff.label)}
       </span>
       {/* Plain words that wrap like a sentence, not a row of boxes: a skill
           name like "One-variable data: Distributions and measures of center
-          and spread" flows onto a second line on a 375px phone. The 16rem
+          and spread" flows onto a second line on a 375px phone. The 12rem
           basis is what sends the id to its own line when the pane is narrow,
           instead of squeezing the path into a one-word column. */}
-      <p className="min-w-0 flex-[1_1_16rem] break-words text-text-2">
+      <p className="min-w-0 flex-[1_1_12rem] break-words text-text-2">
         <span
           aria-hidden="true"
-          className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle ${section === "math" ? "bg-math" : "bg-rw"}`}
+          className={`mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle ${section === "math" ? "bg-math" : "bg-rw"}`}
         />
-        <span className="font-medium text-text">{t(SECTION_STYLE[section].label)}</span>
+        <span className="font-semibold text-text">{t(SECTION_STYLE[section].label)}</span>
         {path.map((part) => (
           <span key={part}>
             <span className="sr-only">, </span>
@@ -188,12 +192,13 @@ export function QuestionMetaLine({
         ))}
       </p>
       {(id || source) && (
-        <span className="ml-auto inline-flex shrink-0 items-center gap-x-2 text-xs text-text-3">
+        <span className="ml-auto inline-flex shrink-0 items-center gap-x-2 text-sm text-text-3">
           {source && <span>{source}</span>}
           {id && source && <span aria-hidden="true">·</span>}
           {id && <CopyIdButton id={id} />}
         </span>
       )}
+    </div>
     </div>
     </div>
     </div>
@@ -218,7 +223,7 @@ function CopyIdButton({ id }: { id: string }) {
         // is still on screen and in the title, so doing nothing is fine.
         void navigator.clipboard?.writeText(id).then(() => setCopied(true), () => undefined);
       }}
-      className="inline-flex min-h-8 items-center gap-1 rounded-control px-1.5 font-mono tabular-nums hover:bg-lift hover:text-text"
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-chip bg-lift px-2.5 font-mono text-[0.8125rem] text-text-2 tabular-nums transition-colors hover:bg-divider hover:text-text"
     >
       {copied ? t("Copied") : t("ID {id}", { id: id.slice(0, 8) })}
       <CopyGlyph />

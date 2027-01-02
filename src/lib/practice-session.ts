@@ -1330,7 +1330,15 @@ async function getChoiceStats(questionId: string): Promise<{ choice: string; cou
   // saying so - so past 1,000 attempts on a question the percentages would
   // have gone quietly wrong. At 10,000 students that is every popular
   // question. One GROUP BY on question_attempts_question_idx instead.
-  const { data, error } = await supabase.rpc("question_choice_counts", { p_question_id: questionId });
+  //
+  // FIRST answers, not standing ones (migration 20270102150000): a student who
+  // misses keeps trying until right, so the standing answer is mostly the
+  // right one and would inflate it. Until that file has been run on the
+  // database the function is missing, and the old count is used instead.
+  let { data, error } = await supabase.rpc("question_first_choice_counts", { p_question_id: questionId });
+  if (error && (error.code === "PGRST202" || error.code === "42883")) {
+    ({ data, error } = await supabase.rpc("question_choice_counts", { p_question_id: questionId }));
+  }
   if (error) throw error;
   return ((data ?? []) as { choice: string; n: number | string }[]).map((row) => ({
     choice: row.choice,
