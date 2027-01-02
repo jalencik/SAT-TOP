@@ -1,7 +1,7 @@
 import "server-only";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-// WHAT STAFF FILL IN FOR SAT TOP PRO (migration 20270102180000): the weekly
+// WHAT STAFF FILL IN FOR SAT TOP PRO (migration 20270102190000): the weekly
 // live lesson, the score promise's switch and terms, and the teacher videos.
 // Read on the server only - the join link is for Pro students - and read so
 // that a table the owner has not created yet is "nothing set", never a crash.
