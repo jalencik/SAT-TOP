@@ -4,6 +4,7 @@ import english1 from "./covers/english-1.webp";
 import english2 from "./covers/english-2.webp";
 import hardbook from "./covers/hardbook.webp";
 import mathBook1 from "./covers/math-book-1.webp";
+import vocabook from "./covers/vocabook.webp";
 import writingGuide from "./covers/writing-guide.webp";
 
 // THE PRINTED COVERS, by book id. They are the same files the books are printed
@@ -17,6 +18,9 @@ const COVERS: Record<string, StaticImageData> = {
   hardbook,
   "math-book-1": mathBook1,
   "writing-guide": writingGuide,
+  // Drawn from the printed Vocabook's cover (the notebook page), in the book's
+  // Uzbek wording: the owner's picture of it was too small to use as it is.
+  vocabook,
 };
 
 // Decorative on every page it is on: the title stands beside it in words.
