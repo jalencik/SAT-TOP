@@ -2534,6 +2534,84 @@ select:autofill {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   THE PAGE IS THE CLIMB (the owner's pick, Jan 2 2027). ScrollClimb draws a
+   trail beside the landing page and LandingNav a climber on the line under the
+   menu; both move with the scroll itself (animation-timeline: scroll()), so no
+   script runs per frame. Where the browser cannot tie an animation to the
+   scroll, or motion is reduced, neither is drawn at all.
+   --------------------------------------------------------------------------- */
+.scroll-climb,
+.page-climber {
+  display: none;
+}
+@keyframes rail-walk {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+@keyframes rail-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes rail-lit {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  20%,
+  80% {
+    opacity: 1;
+    color: var(--color-sun);
+  }
+}
+@keyframes page-climber {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(calc(100vw - 30px), 0, 0);
+  }
+}
+@supports (animation-timeline: scroll()) and (offset-path: path("M0 0")) {
+  @media (prefers-reduced-motion: no-preference) {
+    .page-climber {
+      display: block;
+      animation: page-climber linear both;
+      animation-timeline: scroll(root);
+    }
+    .scroll-climb-walker {
+      offset-anchor: 50% 100%;
+      offset-rotate: 0deg;
+      animation: rail-walk linear both;
+      animation-timeline: scroll(root);
+    }
+    .scroll-climb-done {
+      stroke-dasharray: 1 1;
+      stroke-dashoffset: 1;
+      animation: rail-draw linear both;
+      animation-timeline: scroll(root);
+    }
+    .scroll-climb-label {
+      animation: rail-lit linear both;
+      animation-timeline: scroll(root);
+      animation-range: var(--lit-from) var(--lit-to);
+    }
+  }
+  @media (min-width: 1400px) and (prefers-reduced-motion: no-preference) {
+    .scroll-climb {
+      display: block;
+    }
+    .page-climber {
+      display: none;
+    }
+  }
+}
+
 /* A NUMBER THE PRINTED PAPER MARKS AND THIS TRANSCRIPTION COULD NOT SUPPLY.
    PaperSectionView tags these when a passage marks a question that is not in
    the file - 18 across the bank, nearly all of them graph questions the source

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Climber } from "@/components/climb/ClimbScene";
 import { ArrowRightIcon } from "@/components/app/icons";
 import { BrandSquare } from "@/components/landing/MountainMark";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
@@ -203,6 +204,13 @@ export function LandingNav({ language }: { language?: "en" | "uz" }) {
       {/* How far down the page the visitor has climbed: a yellow line under
           the menu that grows with the scroll (globals.css, page-climb). */}
       <span aria-hidden="true" className="page-climb pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-sun" />
+      {/* And a small climber walking along it (globals.css, "THE PAGE IS THE
+          CLIMB"); hidden where the side trail of ScrollClimb shows. */}
+      <span aria-hidden="true" className="page-climber pointer-events-none absolute bottom-0.5 left-0 h-5 w-[30px]">
+        <svg viewBox="-15 -46 30 48" className="h-full w-full overflow-visible">
+          <Climber x={0} y={0} k={0.9} glow="#ffd9a0" ink="currentColor" alive />
+        </svg>
+      </span>
       {/* First focusable thing in the document, exactly as in the signed-in
           shell, and styled the same: invisible until focused, then a real
           44px-tall target in the top-left corner, which is where every

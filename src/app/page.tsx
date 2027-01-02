@@ -6,6 +6,7 @@ import { Hero } from "@/components/landing/Hero";
 import { Reveal } from "@/components/landing/Reveal";
 import { Features } from "@/components/landing/Features";
 import { LevelCheck } from "@/components/landing/LevelCheck";
+import { ScrollClimb } from "@/components/landing/ScrollClimb";
 import { Results } from "@/components/landing/Results";
 import { Mocks } from "@/components/landing/Mocks";
 import { PracticeTests } from "@/components/landing/PracticeTests";
@@ -107,6 +108,7 @@ export default async function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
       />
       <LandingNav />
+      <ScrollClimb />
       <main className="flex-1">
         {/* The hero is NOT wrapped. It is on screen the moment the page
             paints, and Reveal adds its starting state in an effect - after

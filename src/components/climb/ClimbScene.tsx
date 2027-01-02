@@ -288,6 +288,7 @@ export function Climber({
   glow,
   alive = false,
   pose = "stand",
+  ink = "#120a14",
 }: {
   x: number;
   y: number;
@@ -295,6 +296,8 @@ export function Climber({
   glow: string;
   alive?: boolean;
   pose?: ClimberPose;
+  /** The climber's own colour: near-black on the drawings, lighter on a dark page. */
+  ink?: string;
 }) {
   const up = pose === "cheer";
   return (
@@ -303,22 +306,22 @@ export function Climber({
         <circle cx="2" cy="-20" r="26" fill={glow} opacity="0.28" />
         <circle cx="2" cy="-20" r="15" fill={glow} opacity="0.3" />
         <g className="cl-fig">
-          <g stroke="#120a14" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <g stroke={ink} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none">
             <path d="M-1 -24 L-2 -11 M-2 -11 L-6 0 M-2 -11 L3 -5 L4 0" />
             {pose === "wave" && <path className="cl-free-arm" d="M-1 -21 L-8 -30" />}
             {up && <path className="cl-free-arm" d="M-1 -21 L-6 -33" />}
           </g>
-          <rect x="-7.5" y="-24" width="6" height="10" rx="2" fill="#120a14" />
-          <circle cx="0" cy="-29.5" r="4.2" fill="#120a14" />
+          <rect x="-7.5" y="-24" width="6" height="10" rx="2" fill={ink} />
+          <circle cx="0" cy="-29.5" r="4.2" fill={ink} />
           <g className="cl-pole" transform={up ? "translate(0 -7)" : undefined}>
             <path
               d={up ? "M-1 -14 L8 -19" : "M-1 -21 L6 -26"}
-              stroke="#120a14"
+              stroke={ink}
               strokeWidth="2.6"
               strokeLinecap="round"
               fill="none"
             />
-            <path d="M8 -6 L8 -44" stroke="#120a14" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+            <path d="M8 -6 L8 -44" stroke={ink} strokeWidth="1.8" strokeLinecap="round" fill="none" />
             <path className="cl-flag" d="M8 -44 L23 -39 L8 -34 Z" fill="#df8749" />
           </g>
         </g>
