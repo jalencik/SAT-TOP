@@ -1,4 +1,4 @@
-import { SignIn, ClerkLoading, ClerkProvider } from "@clerk/nextjs";
+import { SignIn, ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { AuthBoxSkeleton, AuthFrame } from "@/components/landing/AuthFrame";
@@ -60,11 +60,21 @@ export default async function SignInPage() {
             fallbackRedirectUrl, not forceRedirectUrl, so a student bounced
             here from a deep link (/sign-in?redirect_url=/app/mistakes) still
             lands back where they were going. ?auth=login fires the welcome
-            toast on the dashboard - see AuthToast.tsx. */}
-        <ClerkLoading>
-          <AuthBoxSkeleton />
-        </ClerkLoading>
-        <SignIn withSignUp signUpUrl="/sign-up" fallbackRedirectUrl="/app?auth=login" />
+            toast on the dashboard - see AuthToast.tsx.
+
+            fallback, NOT <ClerkLoading> (Jan 2 2027). The owner saw the grey
+            placeholder card stay on screen ABOVE the real form: two boxes.
+            <ClerkLoading> follows Clerk's loading status, which is not the
+            same moment as this form appearing, so for a while both were
+            drawn. Clerk's own fallback is shown exactly until the form has
+            mounted and hidden the moment it has, in the same place, so there
+            is only ever one box. */}
+        <SignIn
+          withSignUp
+          signUpUrl="/sign-up"
+          fallbackRedirectUrl="/app?auth=login"
+          fallback={<AuthBoxSkeleton />}
+        />
       </AuthFrame>
     </ClerkProvider>
   );

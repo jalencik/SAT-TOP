@@ -1,4 +1,4 @@
-import { SignUp, ClerkLoading, ClerkProvider } from "@clerk/nextjs";
+import { SignUp, ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { AuthBoxSkeleton, AuthFrame } from "@/components/landing/AuthFrame";
@@ -29,11 +29,9 @@ export default async function SignUpPage() {
       <AuthFrame line="It is free, and every answer you give is saved in your account.">
         {/* ?auth=signup fires the Changes.pdf item 13 welcome toast - see
             src/components/app/AuthToast.tsx and the matching comment in
-            src/app/sign-in/[[...sign-in]]/page.tsx. */}
-        <ClerkLoading>
-          <AuthBoxSkeleton />
-        </ClerkLoading>
-        <SignUp signInUrl="/sign-in" fallbackRedirectUrl="/app?auth=signup" />
+            src/app/sign-in/[[...sign-in]]/page.tsx. fallback rather than
+            <ClerkLoading>, for the two-boxes reason given there. */}
+        <SignUp signInUrl="/sign-in" fallbackRedirectUrl="/app?auth=signup" fallback={<AuthBoxSkeleton />} />
       </AuthFrame>
     </ClerkProvider>
   );
