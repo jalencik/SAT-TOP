@@ -99,18 +99,23 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
     runSearch(input);
   }
 
+  // "ADDED" THE MOMENT IT IS PRESSED (Jan 2 2027). The button used to say
+  // "Adding..." for the whole round trip. It now says Added at once and the
+  // save carries on behind it; a failed save takes the mark back and says so.
   function handleAdd(word: string, definition: string, example: string | null) {
     setSavingDefinition(definition);
+    setSavedDefinitions((prev) => new Set(prev).add(definition));
+    setMessage(t('Added "{word}" to My library.', { word }));
     startSave(async () => {
       try {
         const { outcome } = await addWordFromBank({ word, definition, example });
-        setSavedDefinitions((prev) => new Set(prev).add(definition));
-        setMessage(
-          outcome === "duplicate"
-            ? t('"{word}" is already in My library.', { word })
-            : t('Added "{word}" to My library.', { word })
-        );
+        if (outcome === "duplicate") setMessage(t('"{word}" is already in My library.', { word }));
       } catch {
+        setSavedDefinitions((prev) => {
+          const next = new Set(prev);
+          next.delete(definition);
+          return next;
+        });
         setMessage(t(SAVE_FAILED));
       }
     });
@@ -242,7 +247,7 @@ export function BankSearch({ daily }: { daily: Promise<DailyWord[]> }) {
                           : "border border-input-border text-text hover:bg-lift"
                       } ${isAddingThis ? "disabled:cursor-wait disabled:opacity-60" : "disabled:opacity-40"}`}
                     >
-                      {isAddingThis ? t("Adding…") : isSaved ? t("Added") : t("Add to My library")}
+                      {isSaved ? t("Added") : isAddingThis ? t("Adding…") : t("Add to My library")}
                     </button>
                   </li>
                 );

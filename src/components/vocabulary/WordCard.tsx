@@ -14,15 +14,22 @@ export function WordCard({ word }: { word: VocabularyWord }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // GONE THE MOMENT DELETE IS CONFIRMED (Jan 2 2027). The card used to sit
+  // on "Deleting..." until the server had deleted the word AND drawn the
+  // whole list again. It now leaves at once and the delete carries on
+  // behind it; if the delete fails, the card comes back with the error.
+  const [removed, setRemoved] = useState(false);
 
   const needsDefinition = word.definition.trim() === "";
 
   function handleDelete() {
     setError(null);
+    setRemoved(true);
     startTransition(async () => {
       try {
         await deleteWordForever(word.id);
       } catch {
+        setRemoved(false);
         // Deliberately not the thrown message, for the reason spelled out on
         // the save handler below: deleteWordForever is a server action, and
         // Next strips the message off anything thrown out of one in a
@@ -132,6 +139,8 @@ export function WordCard({ word }: { word: VocabularyWord }) {
       </li>
     );
   }
+
+  if (removed) return null;
 
   return (
     <li className="rounded-card bg-surface p-4">
