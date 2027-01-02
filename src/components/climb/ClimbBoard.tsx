@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { CLIMB_LENGTH, type ClimbDay } from "@/lib/climb-day";
 import type { NextStep } from "@/lib/next-step";
@@ -9,7 +10,7 @@ import { CheckIcon } from "@/components/app/icons";
 
 // The 30 cards of the climb, in their four stages, with today's card to press.
 // The page reads the student's days; this only draws them.
-export function ClimbBoard({ climb, next, t }: { climb: ClimbDay; next: NextStep; t: T }) {
+export function ClimbBoard({ climb, next, t, rope }: { climb: ClimbDay; next: NextStep; t: T; rope?: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-6xl flex-1 px-5 py-6 sm:px-8 sm:py-8">
       <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
@@ -49,6 +50,8 @@ export function ClimbBoard({ climb, next, t }: { climb: ClimbDay; next: NextStep
           )}
         </div>
       </header>
+
+      {rope}
 
       {CLIMB_STAGES.map((s) => (
         <section key={s.stage} aria-labelledby={`stage-${s.stage}`} className="mt-9">
