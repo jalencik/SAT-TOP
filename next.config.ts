@@ -189,6 +189,17 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     cpus: buildWorkers,
+    // HOW LONG A PAGE FETCHED AHEAD ON HOVER OR TOUCH STAYS USABLE (Jan 2 2027).
+    // The menu rows now start loading their page the moment a pointer rests
+    // on them (unstable_dynamicOnHover in Sidebar.tsx and MobileBottomBar.tsx).
+    // Next keeps such a page for `static` seconds, 300 by default - too long
+    // for an app whose Home, Mistakes and Performance change with every answer
+    // and whose answers do not clear this cache. 30 is the lowest Next allows.
+    // `dynamic` stays 0: a page opened normally is always fetched fresh.
+    staleTimes: {
+      dynamic: 0,
+      static: 30,
+    },
   },
   images: {
     remotePatterns: [
