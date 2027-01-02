@@ -28,6 +28,11 @@ import { SocialModal } from "@/components/app/SocialModal";
 import { LANGUAGE_NAMES } from "@/components/app/LanguageSwitch";
 import { useLocale, useSetLocale, useT } from "@/lib/i18n/client";
 
+// Next's app-router Link takes unstable_dynamicOnHover, but `next/link`'s
+// type file is the pages-router one, which does not list it. Spread as a
+// plain object so the prop reaches the Link without a type error.
+const START_ON_INTENT = { unstable_dynamicOnHover: true } as object;
+
 type NavItem = {
   label: string;
   href?: string;
@@ -532,7 +537,18 @@ function SidebarLink({
   // filter page or a practice session is a real navigation - half a second or
   // more on mobile data - that must still show the tap landed.
   return (
-    <Link href={item.href!} title={item.label} className={className} aria-current={active ? "page" : undefined}>
+    // unstable_dynamicOnHover (Jan 2 2027): the moment the pointer rests on a
+    // row, Next starts rendering that page on the server, so by the time the
+    // click lands most of the wait is already over. The owner: "do not make
+    // me wait". The answer is kept for 30s only (staleTimes in
+    // next.config.ts), so a row hovered long ago still loads fresh.
+    <Link
+      href={item.href!}
+      title={item.label}
+      className={className}
+      aria-current={active ? "page" : undefined}
+      {...START_ON_INTENT}
+    >
       <PendingBar isActive={here} />
       {content}
     </Link>

@@ -29,6 +29,11 @@ import { LanguageToggle } from "@/components/app/LanguageSwitch";
 import { useT } from "@/lib/i18n/client";
 import { CloseIcon } from "@/components/practice/exam-icons";
 
+// Next's app-router Link takes unstable_dynamicOnHover, but `next/link`'s
+// type file is the pages-router one, which does not list it. Spread as a
+// plain object so the prop reaches the Link without a type error.
+const START_ON_INTENT = { unstable_dynamicOnHover: true } as object;
+
 // Five tabs at 375px is 75px each - comfortably past the 44px minimum
 // (CLAUDE.md non-negotiable #6), and mocks are too central to bury in a menu.
 //
@@ -226,6 +231,10 @@ export function MobileBottomBar({
             <Link
               key={item.label}
               href={item.href}
+              // Starts the page on the server as the finger touches down,
+              // before it lifts - the same head start the sidebar gets on
+              // hover (see Sidebar.tsx, SidebarLink).
+              {...START_ON_INTENT}
               // Same reason as Sidebar's: colour alone is not a state a
               // screen reader can hear, and this bar is the ONLY navigation
               // a phone gets. "page" only on the tab's own route; inside its
@@ -336,6 +345,7 @@ export function MobileBottomBar({
                   <li key={item.label}>
                     <Link
                       href={item.href}
+                      {...START_ON_INTENT}
                       // Only the row for the page already on screen closes the
                       // sheet itself - the path will not change for it. Every
                       // other row leaves the sheet up, showing its pending
