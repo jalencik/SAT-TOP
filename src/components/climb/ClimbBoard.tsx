@@ -4,6 +4,7 @@ import type { NextStep } from "@/lib/next-step";
 import type { T } from "@/lib/i18n/translate";
 import { CLIMB_STAGES, heightOfDay, stageOfDay } from "@/components/climb/ClimbScene";
 import { DayCard } from "@/components/climb/DayCard";
+import { ShareDayCard } from "@/components/climb/ShareDayCard";
 import { CheckIcon } from "@/components/app/icons";
 
 // The 30 cards of the climb, in their four stages, with today's card to press.
@@ -28,12 +29,25 @@ export function ClimbBoard({ climb, next, t }: { climb: ClimbDay; next: NextStep
             </span>
           </p>
         </div>
-        <Link
-          href={next.href}
-          className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-sun px-5 font-semibold text-on-sun hover:brightness-105 md:min-w-[16rem]"
-        >
-          {climb.todayDone ? next.title : t("Start today's practice")}
-        </Link>
+        <div className="flex flex-col gap-3 md:min-w-[16rem]">
+          <Link
+            href={next.href}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-sun px-5 font-semibold text-on-sun hover:brightness-105"
+          >
+            {climb.todayDone ? next.title : t("Start today's practice")}
+          </Link>
+          {/* The card of the last finished day, as a picture to post. */}
+          {climb.done > 0 && (
+            <ShareDayCard
+              day={climb.done}
+              label={t("Day {n} of {total}", { n: climb.done, total: CLIMB_LENGTH })}
+              shareLabel={t("Share day {n}", { n: climb.done })}
+              busyLabel={t("Making the picture…")}
+              savedLabel={t("The picture is saved")}
+              shareText={t("Day {n} of my 30-day SAT climb is done. satop.uz", { n: climb.done })}
+            />
+          )}
+        </div>
       </header>
 
       {CLIMB_STAGES.map((s) => (
@@ -68,7 +82,13 @@ export function ClimbBoard({ climb, next, t }: { climb: ClimbDay; next: NextStep
                       {card}
                     </Link>
                   ) : (
-                    <div className={`overflow-hidden rounded-card ${isDone ? "" : "opacity-55 saturate-50"}`}>{card}</div>
+                    <div
+                      className={`overflow-hidden rounded-card ${isDone ? "" : "opacity-55 saturate-50"} ${
+                        climb.todayDone && day === climb.done ? "day-card-fresh" : ""
+                      }`}
+                    >
+                      {card}
+                    </div>
                   )}
                   {(isToday || isDone) && (
                     <span
