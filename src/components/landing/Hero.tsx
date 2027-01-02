@@ -21,7 +21,7 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
           65px high and floats over the sky. The drawing is code
           (components/climb), so it costs no picture download. */}
       <section className="relative isolate -mt-[65px] overflow-hidden pt-[65px] text-white">
-        <ClimbBanner stage="base" height={0.93} />
+        <ClimbBanner stage="base" height={0.93} alive pose="wave" />
         {/* On a phone the words stand over the sky and 20rem is kept free for
             the mountain under them. From md they stand beside it. */}
         <div className="mx-auto w-full max-w-6xl px-5 pt-8 pb-[calc(80vw-1rem)] sm:px-8 md:min-h-[38rem] md:pt-16 md:pb-24 lg:min-h-[42rem] lg:pt-20">
@@ -45,6 +45,13 @@ export async function Hero({ stats }: { stats: ResultsStats }) {
                 See the 30-day climb
               </a>
             </div>
+            <a
+              href="#level-check"
+              style={{ ["--d" as string]: "260ms" }}
+              className="hero-in mt-4 inline-flex min-h-11 items-center font-medium text-white/90 underline decoration-white/40 underline-offset-4 hover:decoration-white"
+            >
+              Or find your level in one minute
+            </a>
           </div>
         </div>
       </section>

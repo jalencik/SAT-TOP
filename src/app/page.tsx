@@ -5,6 +5,7 @@ import { LandingNav } from "@/components/landing/LandingNav";
 import { Hero } from "@/components/landing/Hero";
 import { Reveal } from "@/components/landing/Reveal";
 import { Features } from "@/components/landing/Features";
+import { LevelCheck } from "@/components/landing/LevelCheck";
 import { Results } from "@/components/landing/Results";
 import { Mocks } from "@/components/landing/Mocks";
 import { PracticeTests } from "@/components/landing/PracticeTests";
@@ -114,6 +115,9 @@ export default async function Home() {
             runs, which is why the same component is invisible work there and
             a flash here. See the note in Reveal.tsx. */}
         <Hero stats={content.results.stats} />
+        <Reveal>
+          <LevelCheck />
+        </Reveal>
         <Reveal>
           <Features />
         </Reveal>
