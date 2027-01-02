@@ -37,6 +37,7 @@ export const FUNCTIONS_THAT_READ: ReadonlySet<string> = new Set([
   "dashboard_stats",
   "mock_attempt_history",
   "mock_build_headroom",
+  "notebook_question_cards",
   "past_paper_improvement",
   "past_paper_performance",
   "past_paper_section_results",

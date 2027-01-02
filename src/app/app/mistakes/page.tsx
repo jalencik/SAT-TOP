@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getMistakeQuestions, type QuestionListItem } from "@/lib/practice-session";
 import { SortedQuestionList } from "@/components/practice/SortedQuestionList";
-import { MistakesIcon, TargetIcon } from "@/components/app/icons";
+import { ChevronRightIcon, MistakesIcon, TargetIcon } from "@/components/app/icons";
+import { ProBadge } from "@/components/pro/ProLock";
 import { BackLink } from "@/components/app/BackLink";
 import { MAIN_BUTTON } from "@/components/practice/QuestionBar";
 import { getT } from "@/lib/i18n/server";
@@ -54,6 +55,22 @@ export default async function MistakesPage() {
           </Link>
         )}
       </div>
+
+      {/* The notebook (Pro): the same mistakes, kept until the skill is right twice. */}
+      <Link
+        href="/app/notebook"
+        className="mt-5 flex min-h-14 items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 hover:bg-lift"
+      >
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 text-base text-text">
+            {t("Mistake notebook")} <ProBadge t={t} />
+          </span>
+          <span className="block text-sm text-text-2">
+            {t("Mistakes, from practice and mocks, come back until you get the skill right twice.")}
+          </span>
+        </span>
+        <ChevronRightIcon className="h-5 w-5 shrink-0 text-text-2" />
+      </Link>
 
       {items.length === 0 ? (
         <div className="mt-8 flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-10 text-center">

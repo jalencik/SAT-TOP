@@ -219,6 +219,8 @@ async function results(
     "@/lib/score-estimate": scoreEstimate,
     "@/components/mock/PracticeNext": practiceNext,
     "@/components/practice/exam-icons": { ChevronDownIcon: nothing },
+    "@/components/app/icons": { ChevronRightIcon: nothing },
+    "@/components/pro/ProLock": { ProBadge: nothing },
     ...english,
   });
   const screen = () => draw(jsx(ExamResults, { sessionId: SESSION, finished, estimate }));
@@ -300,8 +302,13 @@ describe("the results of a mock", () => {
       return SKILLS;
     });
     assert.deepEqual(asked, [SESSION]);
-    assert.equal(tags(first, "a").length, 0);
+    // The report link is there from the start; no skill link is yet.
+    const skillLinks = (pieces: Piece[]) =>
+      tags(pieces, "a").filter((a) => String(a.props.href).includes("/question-bank/"));
+    assert.equal(skillLinks(first).length, 0);
+    assert.equal(skillLinks(then).length, SKILLS.length);
     assert.match(text(then), /Lines, angles, and triangles/);
+    assert.ok(tags(first, "a").some((a) => a.props.href === `/app/mocks/${SESSION}/report`));
   });
 
   test("when they cannot be read, the section goes away and the results stay", async () => {
@@ -462,11 +469,19 @@ describe("the skills to practice come from the student's own finished exam, or n
       "@/lib/book-own-id": { isBookOwnId: () => false },
       "@/lib/mock-questions": { readOwnMockKeys: async () => [], readOwnReviewQuestion: async () => assert.fail() },
     });
+    const noted: { userId: string; questions: string[] }[] = [];
     const { getSkillsToPractice } = appFile("src/lib/mock-skills.ts", {
       "@/lib/mock-review": review,
       "@/lib/mock-review-grade": grade,
+      "@/lib/current-user": { getCurrentUserId: async () => who },
+      // The notebook (Pro) is handed the rows of the same review.
+      "@/lib/notebook": {
+        addMockMistakes: async (userId: string, rows: { questionId: string }[]) => {
+          noted.push({ userId, questions: rows.map((r) => r.questionId) });
+        },
+      },
     }) as { getSkillsToPractice: (id: string) => Promise<SkillToPractice[]> };
-    return { skills: await getSkillsToPractice(sessionId), reads: db.reads, states };
+    return { skills: await getSkillsToPractice(sessionId), reads: db.reads, states, noted };
   }
   const tablesRead = (reads: { table: string }[]) => reads.map((r) => r.table);
 
@@ -477,6 +492,14 @@ describe("the skills to practice come from the student's own finished exam, or n
       { section: "math", skill: "Linear inequalities", missed: 1, total: 2 },
     ]);
     assert.deepEqual(reads[0], { table: "mock_sessions", where: { id: SESSION, user_id: "student" } });
+  });
+
+  test("the notebook gets this exam's rows, for this student, and nobody else's", async () => {
+    const mine = await ask(SESSION, "student");
+    assert.equal(mine.noted.length, 1);
+    assert.equal(mine.noted[0].userId, "student");
+    assert.ok(mine.noted[0].questions.length > 0);
+    assert.deepEqual((await ask(SESSION, "somebody else")).noted, []);
   });
 
   test("anybody else gets an empty list, and nothing past the attempt itself is read", async () => {

@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { getSavedQuestionIds, getMistakeQuestionIds } from "@/lib/practice-session";
+import { notebookSitting } from "@/lib/notebook";
+import { getProAccess } from "@/lib/pro";
 import { readOpeningQuestion } from "@/lib/opening-question";
 import { QuestionScreen } from "@/components/practice/QuestionScreen";
 import { getT } from "@/lib/i18n/server";
@@ -37,9 +39,19 @@ const SOURCES = {
   // the student's language without gluing a name into the middle of it.
   saved: { loadIds: getSavedQuestionIds, empty: "Your Saved list is empty." },
   mistakes: { loadIds: getMistakeQuestionIds, empty: "Your Mistakes list is empty." },
+  // The mistake notebook (Pro): open entries, each followed by a similar
+  // question (src/lib/notebook.ts). Handed over newest-last, because the
+  // sitting below turns the list round to start from the oldest.
+  notebook: { loadIds: loadNotebookIds, empty: "Your mistake notebook is empty." },
 } as const;
 
 type SourceName = keyof typeof SOURCES;
+
+async function loadNotebookIds(): Promise<string[]> {
+  const { pro, profile } = await getProAccess();
+  if (!pro) return [];
+  return (await notebookSitting(profile.id)).reverse();
+}
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
