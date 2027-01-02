@@ -346,8 +346,10 @@ export function FilterTree({ section, domains }: { section: Section; domains: Do
           practice/loading.tsx draws, rather than a general page outline. The
           screen that answers Start is a question, so the tap turns straight
           into that screen's shape and the question fills it in - one
-          continuous move instead of one wait and then another picture. */}
-      {starting && <QuestionLoading label={t("Preparing your set")} />}
+          continuous move instead of one wait and then another picture.
+          finish-wait: it only fades in if the set takes longer than a
+          quarter of a second, so a quick start never shows it at all. */}
+      {starting && <QuestionLoading label={t("Preparing your set")} className="finish-wait" />}
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-4 pb-8">
         {showFinishedNotice && (
           <p role="status" className="mb-4 rounded-control bg-surface px-4 py-3 text-text">

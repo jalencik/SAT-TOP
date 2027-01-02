@@ -20,13 +20,19 @@ const CHOICES = 4;
 export function QuestionLoading({
   label,
   paper = "page",
+  className = "",
 }: {
   label: string;
   // A book's page has the book's colors and no ridge line.
   paper?: "page" | "book";
+  // "finish-wait" when this is laid over a page that is still on screen (the
+  // question bank's Start): it fades in after a short pause, so a quick start
+  // never flashes it. A loading.tsx leaves it out - there the old page is
+  // already gone, and a pause would be empty screen.
+  className?: string;
 }) {
   return (
-    <div data-paper={paper} className="fixed inset-0 z-50 flex flex-col bg-canvas">
+    <div data-paper={paper} className={"fixed inset-0 z-50 flex flex-col bg-canvas " + className}>
       {/* No aria-busy around it: some screen readers hold back what a busy box
           says until it is no longer busy, and this box is taken away before
           that. A student would tap Start and hear nothing. */}
