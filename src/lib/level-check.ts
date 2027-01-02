@@ -24,6 +24,9 @@ export type LevelQuestion = {
   answer: number;
   /** One line shown after the answer, in plain words. */
   why: string;
+  /** The same line in Uzbek, for /uz. The question itself stays English, as
+   * the SAT is (src/lib/i18n/GLOSSARY.md). */
+  whyUz: string;
 };
 
 export const LEVEL_QUESTIONS: LevelQuestion[] = [
@@ -35,6 +38,7 @@ export const LEVEL_QUESTIONS: LevelQuestion[] = [
     choices: ["3", "5", "7", "15"],
     answer: 1,
     why: "Take 7 from both sides: 3x = 15, so x = 5.",
+    whyUz: "Ikkala tomondan 7 ni ayiring: 3x = 15, demak x = 5.",
   },
   {
     id: "lc-2",
@@ -45,6 +49,7 @@ export const LEVEL_QUESTIONS: LevelQuestion[] = [
     choices: ["However,", "As a result,", "For example,", "Meanwhile,"],
     answer: 1,
     why: "The second sentence is what the training led to, so \u201cAs a result\u201d fits.",
+    whyUz: "Ikkinchi gap mashqning natijasi, shuning uchun \u201cAs a result\u201d to'g'ri keladi.",
   },
   {
     id: "lc-3",
@@ -55,6 +60,7 @@ export const LEVEL_QUESTIONS: LevelQuestion[] = [
     choices: ["6", "8", "10", "11.2"],
     answer: 1,
     why: "28,000 \u2212 8,000 = 20,000 soum for the distance, and 20,000 \u00f7 2,500 = 8.",
+    whyUz: "28 000 \u2212 8 000 = 20 000 so'm masofa uchun, 20 000 \u00f7 2 500 = 8.",
   },
   {
     id: "lc-4",
@@ -65,6 +71,7 @@ export const LEVEL_QUESTIONS: LevelQuestion[] = [
     choices: ["undermined", "corroborated", "ignored", "postponed"],
     answer: 1,
     why: "The results became accepted, so later studies supported them: \u201ccorroborated\u201d.",
+    whyUz: "Natijalar keyin tan olingan, demak keyingi tadqiqotlar ularni tasdiqlagan: \u201ccorroborated\u201d.",
   },
   {
     id: "lc-5",
@@ -75,6 +82,7 @@ export const LEVEL_QUESTIONS: LevelQuestion[] = [
     choices: ["3", "6", "9", "36"],
     answer: 2,
     why: "One point means the discriminant is 0: 36 \u2212 4k = 0, so k = 9.",
+    whyUz: "Bitta nuqta bo'lsa, diskriminant 0 ga teng: 36 \u2212 4k = 0, demak k = 9.",
   },
 ];
 
@@ -120,7 +128,20 @@ export function levelResult(picks: (number | null)[], questions: LevelQuestion[]
 }
 
 // One line on where that is, in the climb's own words.
-export function levelLine(r: LevelResult): string {
+export function levelLine(r: LevelResult, lang: "en" | "uz" = "en"): string {
+  if (lang === "uz") {
+    // Plain words, no mountain (GLOSSARY.md: the metaphor stays English).
+    switch (r.stage) {
+      case "base":
+        return "Endi boshlayapsiz. Eng tez qo'shiladigan ballar aynan shu bosqichda.";
+      case "climb":
+        return "Yaxshi boshlanish. Har kuni mashq qilsangiz, ball tez o'sadi.";
+      case "ridge":
+        return "Natijangiz yaxshi. Endi qiyin savollar ustida ishlash qoldi.";
+      default:
+        return "Natijangiz juda yaxshi. Eng qiyin savollarni puxta qilish qoldi.";
+    }
+  }
   switch (r.stage) {
     case "base":
       return "You are at base camp. Every climb starts here, and the first steps come fastest.";

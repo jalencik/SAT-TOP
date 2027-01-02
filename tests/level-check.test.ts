@@ -9,6 +9,7 @@ test("level check: five questions, each with four choices and an answer among th
     assert.ok(q.answer >= 0 && q.answer < q.choices.length, q.id);
     assert.equal(new Set(q.choices).size, 4, `${q.id} has two equal choices`);
     assert.ok(q.why.length > 0, q.id);
+    assert.ok(q.whyUz.length > 0, q.id);
   }
 });
 

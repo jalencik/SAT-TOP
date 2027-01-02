@@ -5,6 +5,7 @@ import { ArrowRightIcon, CheckIcon } from "@/components/app/icons";
 import { Mountain } from "@/components/climb/Mountain";
 import { Footer } from "@/components/landing/Footer";
 import { LandingNav } from "@/components/landing/LandingNav";
+import { LevelCheck } from "@/components/landing/LevelCheck";
 import { Reveal } from "@/components/landing/Reveal";
 import { ScoreRidge } from "@/components/landing/ScoreRidge";
 import { Section, SectionTitle } from "@/components/landing/Section";
@@ -177,6 +178,9 @@ export default async function ParentsPage() {
         </Section>
         </Reveal>
 
+        <Reveal>
+          <LevelCheck lang="uz" />
+        </Reveal>
         <Reveal>
         <Section id="natijalar">
           <div className="grid gap-6 lg:grid-cols-2 lg:items-center lg:gap-14">

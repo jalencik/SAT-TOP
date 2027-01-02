@@ -6,6 +6,46 @@ import { ClimberFigure } from "@/components/climb/ClimberFigure";
 import { Section, SectionTitle } from "@/components/landing/Section";
 import { StartLink } from "@/components/landing/StartLink";
 import { LEVEL_QUESTIONS, levelLine, levelResult } from "@/lib/level-check";
+import { uzNumber } from "@/lib/uz-words";
+
+// Every word on the card, in English for / and in Uzbek for /uz. The five
+// questions stay English in both, as the SAT is (lib/i18n/GLOSSARY.md).
+const WORDS = {
+  en: {
+    titleA: "Where are you on the ",
+    titleB: "mountain",
+    titleC: "?",
+    intro: "Five questions, about a minute, no sign-up. We made these five ourselves for this page.",
+    question: (n: number, total: number) => `Question ${n} of ${total}`,
+    right: "Right. ",
+    wrong: "Not this time. ",
+    next: "Next",
+    see: "See where I am",
+    count: (c: number, t: number) => `${c} of ${t} right`,
+    about: "About ",
+    note: "A rough first guess from five questions. A full mock test gives you a real estimate, with both sections.",
+    start: "Take a free mock test",
+    again: "Try again",
+    num: (n: number) => n.toLocaleString("en-US"),
+  },
+  uz: {
+    titleA: "Darajangizni ",
+    titleB: "1 daqiqada",
+    titleC: " bilib oling",
+    intro: "5 ta savol, ro'yxatdan o'tmasdan. Bu savollarni shu sahifa uchun o'zimiz tuzdik.",
+    question: (n: number, total: number) => `Savol ${n}/${total}`,
+    right: "To'g'ri. ",
+    wrong: "Xato. ",
+    next: "Keyingi",
+    see: "Natijani ko'rish",
+    count: (c: number, t: number) => `${c}/${t} to'g'ri`,
+    about: "Taxminan ",
+    note: "Bu 5 ta savol bo'yicha taxminiy ball. Aniq natijani to'liq mock test ko'rsatadi.",
+    start: "Bepul mock testni boshlash",
+    again: "Qayta urinish",
+    num: uzNumber,
+  },
+};
 
 // THE ONE-MINUTE LEVEL CHECK (the owner, Jan 2 2027): five questions right on
 // the landing page, no sign-up, and at the end the student sees where they
@@ -15,7 +55,8 @@ import { LEVEL_QUESTIONS, levelLine, levelResult } from "@/lib/level-check";
 // The climber reacts: a step up on a right answer, a hold on the rope on a
 // wrong one, a cheer at the end if they reached the ridge or higher.
 
-export function LevelCheck() {
+export function LevelCheck({ lang = "en" }: { lang?: "en" | "uz" }) {
+  const w = WORDS[lang];
   const [index, setIndex] = useState(0);
   const [picks, setPicks] = useState<(number | null)[]>(() => LEVEL_QUESTIONS.map(() => null));
   const [done, setDone] = useState(false);
@@ -48,10 +89,12 @@ export function LevelCheck() {
     <Section id="level-check">
       <div data-reveal-item="">
         <SectionTitle>
-          Where are you on the <span className="text-blue">mountain</span>?
+          {w.titleA}
+          <span className="text-blue">{w.titleB}</span>
+          {w.titleC}
         </SectionTitle>
         <p className="mt-3 max-w-2xl text-base text-text-2 sm:text-lg">
-          Five questions, about a minute, no sign-up. We made these five ourselves for this page.
+          {w.intro}
         </p>
       </div>
 
@@ -71,24 +114,24 @@ export function LevelCheck() {
             </div>
             <div className="flex flex-col justify-center gap-4 p-5 sm:p-8" aria-live="polite">
               <p className="text-sm font-medium text-text-2">
-                {result.correct} of {result.total} right
+                {w.count(result.correct, result.total)}
               </p>
               <p className="font-heading text-3xl leading-tight font-semibold text-text sm:text-4xl">
-                About <span className="whitespace-nowrap">{result.low.toLocaleString("en-US")}–{result.high.toLocaleString("en-US")}</span>
+                {w.about}
+                <span className="whitespace-nowrap">
+                  {w.num(result.low)}–{w.num(result.high)}
+                </span>
               </p>
-              <p className="text-base text-text-2 sm:text-lg">{levelLine(result)}</p>
-              <p className="text-sm text-text-3">
-                A rough first guess from five questions. A full mock test gives you a real estimate, with both
-                sections.
-              </p>
+              <p className="text-base text-text-2 sm:text-lg">{levelLine(result, lang)}</p>
+              <p className="text-sm text-text-3">{w.note}</p>
               <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <StartLink>Take a free mock test</StartLink>
+                <StartLink>{w.start}</StartLink>
                 <button
                   type="button"
                   onClick={again}
-                  className="min-h-12 rounded-control px-5 font-semibold text-blue transition-colors hover:bg-lift"
+                  className="min-h-12 rounded-control px-5 font-semibold whitespace-nowrap text-blue transition-colors hover:bg-lift"
                 >
-                  Try again
+                  {w.again}
                 </button>
               </div>
             </div>
@@ -102,7 +145,7 @@ export function LevelCheck() {
               />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-text-2">
-                  Question {index + 1} of {LEVEL_QUESTIONS.length} ·{" "}
+                  {w.question(index + 1, LEVEL_QUESTIONS.length)} ·{" "}
                   <span className={q.subject === "Math" ? "text-math" : "text-rw"}>{q.subject}</span>
                 </p>
                 <ol className="mt-2 flex gap-1.5" aria-hidden="true">
@@ -158,16 +201,16 @@ export function LevelCheck() {
               <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between" aria-live="polite">
                 <p className="text-base text-text-2">
                   <span className={`font-semibold ${right ? "text-green" : "text-red"}`}>
-                    {right ? "Right. " : "Not this time. "}
+                    {right ? w.right : w.wrong}
                   </span>
-                  {q.why}
+                  {lang === "uz" ? q.whyUz : q.why}
                 </p>
                 <button
                   type="button"
                   onClick={next}
                   className="min-h-12 shrink-0 rounded-control bg-blue-button px-6 font-semibold text-on-accent hover:brightness-110"
                 >
-                  {last ? "See where I am" : "Next"}
+                  {last ? w.see : w.next}
                 </button>
               </div>
             )}
