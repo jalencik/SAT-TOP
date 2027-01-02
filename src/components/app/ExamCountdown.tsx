@@ -19,9 +19,17 @@ const dateLabel = (o: ExamDateOption, locale: Locale) => (locale === "uz" ? long
 // The student's SAT date and the days left to it. Days only: hours, minutes and
 // seconds that tick away beside a question bank worry a student and tell them
 // nothing they can act on.
-export function ExamCountdown({ examDate, options }: { examDate: string | null; options: ExamDateOption[] }) {
+export function ExamCountdown({ examDate: savedDate, options }: { examDate: string | null; options: ExamDateOption[] }) {
   const t = useT();
   const locale = useLocale();
+  // THE NEW DATE SHOWS THE MOMENT "Set date" IS PRESSED (Jan 2 2027), as the
+  // target score beside it already does (TargetScoreCard). It used to sit on
+  // "Saving..." through the save AND Home being drawn again on the server -
+  // a second or more on mobile data, for a date the phone already knew. The
+  // save still goes out at once; if it fails, the card goes back to the old
+  // date, reopens the picker and says so.
+  const [shownDate, setShownDate] = useState<string | null>(null);
+  const examDate = shownDate ?? savedDate;
   const [editing, setEditing] = useState(false);
   const [choice, setChoice] = useState(() => startingChoice(examDate, options));
   const [saving, setSaving] = useState(false);
@@ -30,12 +38,16 @@ export function ExamCountdown({ examDate, options }: { examDate: string | null; 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!choice) return;
+    const before = shownDate;
     setSaving(true);
     setSaveError(null);
+    setShownDate(choice);
+    setEditing(false);
     try {
       await setExamDate(choice);
-      setEditing(false);
     } catch {
+      setShownDate(before);
+      setEditing(true);
       // Same reason as TargetScoreCard: a failed save that says nothing is
       // indistinguishable from a successful one, and the student will find
       // the old date still there next time they look.
