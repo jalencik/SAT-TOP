@@ -66,16 +66,29 @@ export function AuthFrame({ line, children }: { line: string; children: ReactNod
 // the email field, drawn as calm grey shapes that breathe, so the page is
 // whole from its first frame and the real form drops into the same place.
 export function AuthBoxSkeleton() {
+  // Jan 2 2027: drawn to the real form's own shape - centred title, outlined
+  // Google button, the "or" line, one labelled field, the orange button and
+  // the small line under the card - so when the form takes its place nothing
+  // below it jumps. It used to be ~80px shorter than the form, and the page
+  // moved down the moment the form arrived.
   return (
-    <div aria-hidden="true" className="rounded-card bg-surface px-5 py-6 sm:px-8 sm:py-7">
-      <div className="animate-pulse space-y-4 motion-reduce:animate-none">
-        <div className="h-6 w-40 rounded-chip bg-lift" />
-        <div className="h-4 w-56 rounded-chip bg-lift" />
-        <div className="h-12 rounded-control bg-lift" />
-        <div className="h-px bg-divider" />
-        <div className="h-4 w-24 rounded-chip bg-lift" />
-        <div className="h-12 rounded-control bg-lift" />
-        <div className="h-12 rounded-control bg-blue-button/50" />
+    <div aria-hidden="true" className="rounded-card bg-surface">
+      <div className="flex animate-pulse flex-col gap-6 px-5 py-6 motion-reduce:animate-none sm:px-8 sm:py-7">
+        <div className="mx-auto h-7 w-52 rounded-chip bg-lift" />
+        <div className="h-12 rounded-control border border-divider" />
+        <div className="flex items-center gap-4">
+          <div className="h-px flex-1 bg-divider" />
+          <div className="h-4 w-5 rounded-chip bg-lift" />
+          <div className="h-px flex-1 bg-divider" />
+        </div>
+        <div className="space-y-2">
+          <div className="h-5 w-28 rounded-chip bg-lift" />
+          <div className="h-12 rounded-control bg-lift" />
+        </div>
+        <div className="mt-2 h-12 rounded-control bg-blue-button/50" />
+      </div>
+      <div className="flex justify-center pb-5">
+        <div className="h-4 w-32 rounded-chip bg-lift" />
       </div>
     </div>
   );

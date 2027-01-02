@@ -35,7 +35,10 @@ export const clerkAppearance = {
     fontSize: "1rem",
   },
   elements: {
-    rootBox: "w-full",
+    // animate-loader-appear: the same 120ms fade the app's loaders use, so
+    // the form settles into the placeholder's place instead of snapping in.
+    // It already stops for reduced motion (globals.css).
+    rootBox: "w-full animate-loader-appear",
     cardBox: "w-full max-w-none rounded-card shadow-none",
     card: "gap-6 rounded-none bg-surface px-5 py-6 shadow-none sm:px-8 sm:py-7",
 
