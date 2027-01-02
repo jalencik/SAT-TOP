@@ -13,7 +13,8 @@ import { SectionTile } from "@/components/climb/SectionTile";
 import { ClimbHomeCard } from "@/components/climb/ClimbHomeCard";
 import { climbDay } from "@/lib/climb-day";
 import { nextStep } from "@/lib/next-step";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { ProHomeCards } from "@/components/pro/ProHomeCards";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -73,7 +74,7 @@ export default async function AppHomePage({
   // ONE WAVE, NOT TWO: every read of this page starts at once. The open run is
   // asked for in BOTH sections, because which one is wanted is only known once
   // the stats are back; one small indexed read is cheaper than a second trip.
-  const [profile, stats, examDates, { auth: authParam }, rwRun, mathRun, t] = await Promise.all([
+  const [profile, stats, examDates, { auth: authParam }, rwRun, mathRun, t, locale] = await Promise.all([
     syncCurrentProfile(),
     getDashboardStats(),
     listExamDates(),
@@ -82,6 +83,7 @@ export default async function AppHomePage({
     getActiveSession("rw").catch(() => "unknown" as const),
     getActiveSession("math").catch(() => "unknown" as const),
     getT(),
+    getLocale(),
   ]);
 
   // The one thing to do next: the open set, else a fresh one in the section
@@ -142,6 +144,8 @@ export default async function AppHomePage({
             <SectionTile key={s.section} section={s.section} note={t("{done} of {total} done", { done: count(s.solved), total: count(s.total) })} />
           ))}
         </div>
+
+        <ProHomeCards t={t} locale={locale} />
 
         <section
           aria-label={t("Your progress")}

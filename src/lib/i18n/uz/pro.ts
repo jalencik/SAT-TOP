@@ -118,4 +118,27 @@ export const pro: Record<string, string> = {
   "For multiple-choice questions, choose the one correct answer.": "Variantli savollarda bitta to'g'ri javobni tanlang.",
   "For questions where you enter your own answer, you can enter a positive answer of up to 5 characters or a negative answer of up to 6, including the minus sign. Fractions and decimals are both accepted; do not enter symbols such as a percent sign, a comma or a dollar sign. If you find more than one correct answer, enter only one.":
     "Javobni o'zingiz yozadigan savollarda musbat javob 5 belgigacha, manfiy javob minus bilan 6 belgigacha bo'lishi mumkin. Kasr ham, o'nli kasr ham qabul qilinadi; foiz, vergul yoki dollar belgisini yozmang. Bir nechta to'g'ri javob topsangiz, faqat bittasini yozing.",
+
+  // Teacher videos, live lesson, score promise
+  "A teacher explains this question": "O'qituvchi bu savolni tushuntiradi",
+  "{name} explains this question": "{name} bu savolni tushuntiradi",
+  "The video is for SAT TOP Pro students.": "Video SAT TOP Pro o'quvchilari uchun.",
+  "Live Pro lesson": "Jonli Pro dars",
+  "Join the lesson": "Darsga qo'shilish",
+  "The link appears here before the lesson starts.": "Dars boshlanishidan oldin link shu yerda chiqadi.",
+  "For SAT TOP Pro students.": "SAT TOP Pro o'quvchilari uchun.",
+  "What to do today, up to your SAT.": "Bugun nima qilish kerak, SAT'gacha.",
+  "Mistakes come back until you get them right.": "Xatolar to'g'ri ishlamaguningizcha qaytib keladi.",
+  "Score promise": "Ball kafolati",
+  "Your progress towards the promise.": "Kafolat bo'yicha holatingiz.",
+  "What SAT TOP promises Pro students who finish the 30-day climb and every mock. The terms below are the full promise.":
+    "SAT TOP 30 kunlik yo'lni va barcha mock testlarni tugatgan Pro o'quvchilarga nima va'da qiladi. To'liq shartlar quyida.",
+  "Staff preview. Students cannot see this page until the owner switches the promise on in Admin.":
+    "Faqat xodimlar uchun ko'rinish. Egasi Admin'da yoqmaguncha o'quvchilar bu sahifani ko'rmaydi.",
+  "The terms": "Shartlar",
+  "No terms written yet.": "Hozircha shartlar yozilmagan.",
+  "Where you are": "Hozir qayerdasiz",
+  "You have done both parts": "Ikkala shartni ham bajardingiz",
+  "Mock tests finished": "Tugatilgan mock testlar",
+  "First mock score {first}, latest {last}.": "Birinchi mock test balli {first}, oxirgisi {last}.",
 };

@@ -104,7 +104,21 @@ export default async function AdminOverviewPage() {
         </Link>
       )}
 
-      <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${admin ? "mt-4" : "mt-6"}`}>
+      <Link
+        href="/app/admin/pro"
+        className={`flex items-center justify-between gap-4 rounded-card bg-surface p-5 hover:bg-lift ${admin ? "mt-4" : "mt-6"}`}
+      >
+        <span>
+          <span className="block text-sm text-text-2">SAT TOP Pro</span>
+          <span className="mt-0.5 block font-heading text-lg font-semibold text-text">
+            Live lesson, teacher videos and the score promise
+          </span>
+          <span className="mt-0.5 block text-sm text-text-2">What Pro students see, and who has Pro</span>
+        </span>
+        <ChevronRightIcon className="h-5 w-5 shrink-0 text-text-2" />
+      </Link>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card
           index={0}
           href="/app/admin/signups"

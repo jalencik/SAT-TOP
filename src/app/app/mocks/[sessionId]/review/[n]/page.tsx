@@ -5,6 +5,7 @@ import { parseFilter, rowsFor, type ReviewFilter } from "@/lib/mock-review-grade
 import { MockReviewQuestion } from "@/components/mock/MockReviewQuestion";
 import { BookSolution } from "@/components/books/BookSolution";
 import { OfficialExplanation } from "@/components/practice/OfficialExplanation";
+import { TeacherVideo } from "@/components/pro/TeacherVideo";
 import { QuestionBar, BottomBar, BACK_BUTTON, MAIN_BUTTON } from "@/components/practice/QuestionBar";
 import { QuestionMetaLine } from "@/components/practice/QuestionChips";
 import { RidgeLine } from "@/components/climb/RidgeLine";
@@ -186,6 +187,8 @@ export default async function MockReviewQuestionPage({
                 <h2 id="explanation-heading" className="-mb-2 font-heading text-lg font-semibold text-text">
                   {t("Explanation")}
                 </h2>
+                {/* A teacher's clip on a hard question (SAT TOP Pro). */}
+                <TeacherVideo key={`video-${row.questionId}`} questionId={row.questionId} />
                 {/* Keyed, because which choice is open inside it has to start
                     again on the next question. */}
                 <OfficialExplanation

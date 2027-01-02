@@ -204,8 +204,8 @@ describe("the panel says what it is for, in words he uses", () => {
 
   test("the tiles are ordered by how often he needs them", () => {
     const hrefs = [...HOME.matchAll(/href="\/app\/admin\/([a-z-]+)"/g)].map((m) => m[1]);
-    // "content" is the Landing page banner above the grid, not a tile.
-    const tiles = hrefs.filter((h) => h !== "content");
+    // "content" and "pro" are the banners above the grid, not tiles.
+    const tiles = hrefs.filter((h) => h !== "content" && h !== "pro");
     assert.deepEqual(tiles, [
       // Lesson sign-ups leads. Everybody behind the other tiles is already a
       // student and will still be here tomorrow; somebody who left a phone

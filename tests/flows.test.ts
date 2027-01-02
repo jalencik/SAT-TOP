@@ -193,7 +193,9 @@ async function home(resumeSection: Section | null, runs: Partial<Record<Section,
     "@/lib/climb-day": climbDayModule,
     "@/lib/next-step": appFile("src/lib/next-step.ts", { "@/components/climb/SectionTile": sectionTile }),
     // The English lines, as an English-speaking student sees them.
-    "@/lib/i18n/server": { getT: async () => makeT("en") },
+    "@/lib/i18n/server": { getT: async () => makeT("en"), getLocale: async () => "en" },
+    // The Pro row (January 2027) reads its own data; it has no part in these flows.
+    "@/components/pro/ProHomeCards": { ProHomeCards: nothing },
   });
   return draw(jsx(Home, { searchParams: Promise.resolve({}) }));
 }

@@ -11,6 +11,7 @@ import { BookSolution } from "@/components/books/BookSolution";
 import type { DrawnSolution } from "@/lib/book-text";
 import type { QuestionData } from "@/lib/practice-session";
 import { useT } from "@/lib/i18n/client";
+import { TeacherVideo } from "@/components/pro/TeacherVideo";
 
 // The explanation surface, docked to the right of the question on desktop and
 // opening as a full sheet on a phone.
@@ -181,6 +182,9 @@ export function ExplanationPanel({
               {/* First, because it is short and in the student's own language.
                   The official explanation follows it, whole. */}
               {solution && <BookSolution {...solution} />}
+
+              {/* A teacher's clip on a hard question (SAT TOP Pro). */}
+              {!question.own && <TeacherVideo key={question.id} questionId={question.id} />}
 
               <OfficialExplanation
                 question={question}
